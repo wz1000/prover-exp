@@ -9,6 +9,7 @@ common lang
   default-extensions:
     DataKinds
     DerivingStrategies
+    GADTs
     LambdaCase
     NoFieldSelectors
     OverloadedRecordDot
@@ -28,11 +29,13 @@ library
     Kernel.Formula
     Kernel.Thm
     Kernel.Tree
+    Pretty
 
   build-depends:
-    , base          >=4.20 && <5
+    , base           >=4.20 && <5
     , containers
-    , debruijn      ^>=0.3.1
+    , debruijn       ^>=0.3.1
+    , prettyprinter
     , text
     , transformers
 
