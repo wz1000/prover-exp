@@ -32,6 +32,7 @@ library
     Pretty
     Tactic
     Tactic.Eval
+    Theorems.Divergence
 
   build-depends:
     , base           >=4.20 && <5
@@ -50,6 +51,7 @@ test-suite spec
     EvalSpec
     KernelSpec
     TacticSpec
+    TheoremSpec
 
   build-depends:
     , base
