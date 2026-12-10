@@ -52,7 +52,7 @@ treeWith var = go
       l :. r -> parensIf (p > 0) (go 1 l <+> "::" <+> go 0 r)
 
 parensIf :: Bool -> Doc ann -> Doc ann
-parensIf b = if b then parens else id
+parensIf b = if b then parens . align else id
 
 formula :: Fm0 -> Doc ann
 formula p = formulaWith (freeVars p) EmptyEnv 0 p
@@ -62,20 +62,31 @@ formulaWith :: Set Name -> Env ctx Name -> Int -> Fm ctx -> Doc ann
 formulaWith used names = go
   where
     tm = treeWith (variable names)
-    go p = \case
+    go p fm = case fm of
       Equal s t -> parensIf (p > 3) (tm 1 s <+> "=" <+> tm 1 t)
-      Eval k r c v -> parensIf (p > 3) (hsep ["Eval", tm 2 k, tm 2 r, tm 2 c, tm 2 v])
+      Eval k r c v -> parensIf (p > 3) (hang 2 (sep ["Eval", tm 2 k, tm 2 r, tm 2 c, tm 2 v]))
       Bot -> "⊥"
-      And l r -> parensIf (p > 2) (go 3 l <+> "∧" <+> go 2 r)
-      Or l r -> parensIf (p > 1) (go 2 l <+> "∨" <+> go 1 r)
+      And l r -> parensIf (p > 2) (sep [go 3 l, "∧" <+> go 2 r])
+      Or l r -> parensIf (p > 1) (sep [go 2 l, "∨" <+> go 1 r])
       Imp l Bot -> "¬" <> go 4 l
-      Imp l r -> parensIf (p > 0) (go 1 l <+> "→" <+> go 0 r)
-      All hint body -> binder "∀" p hint body
-      Ex hint body -> binder "∃" p hint body
-    binder symbol p (Hint hint) body =
+      Imp l r -> parensIf (p > 0) (sep [go 1 l, "→" <+> go 0 r])
+      All{} -> binder "∀" True p fm
+      Ex{} -> binder "∃" False p fm
+    binder symbol universal p fm =
+      let (vars, inner) = quantified universal used names fm
+       in parensIf (p > 0) (group (nest 2 (symbol <> hsep vars <> "." <> line <> inner)))
+
+-- | The variables of a run of like quantifiers, and what they govern.
+quantified :: Bool -> Set Name -> Env ctx Name -> Fm ctx -> ([Doc ann], Doc ann)
+quantified universal used names = \case
+  All (Hint hint) body | universal -> bind hint body
+  Ex (Hint hint) body | not universal -> bind hint body
+  fm -> ([], formulaWith used names 0 fm)
+  where
+    bind hint body =
       let name = unused used (Text.takeWhile (/= '#') hint)
-       in parensIf (p > 0) $
-            symbol <> pretty name <> "." <+> formulaWith (Set.insert name used) (names :> name) 0 body
+          (vars, inner) = quantified universal (Set.insert name used) (names :> name) body
+       in (pretty name : vars, inner)
 
 unused :: Set Name -> Name -> Name
 unused used hint = go (0 :: Int)
