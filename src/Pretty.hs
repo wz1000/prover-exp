@@ -73,7 +73,7 @@ formulaWith used names = go
       All hint body -> binder "∀" p hint body
       Ex hint body -> binder "∃" p hint body
     binder symbol p (Hint hint) body =
-      let name = unused used hint
+      let name = unused used (Text.takeWhile (/= '#') hint)
        in parensIf (p > 0) $
             symbol <> pretty name <> "." <+> formulaWith (Set.insert name used) (names :> name) 0 body
 
