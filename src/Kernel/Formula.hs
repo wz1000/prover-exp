@@ -107,7 +107,6 @@ weaken = fmap $ \case
 
 closed :: Tm0 -> Tm ctx
 closed = fmap $ \case
-  Bound i -> absurdIdx i
   Free x -> Free x
 
 instantiateWith :: Tm b -> Fm1 -> Fm b
@@ -120,7 +119,6 @@ instantiate = instantiateWith
 
 abstract :: Name -> Fm0 -> Fm1
 abstract x = subst $ \case
-  Bound i -> absurdIdx i
   Free y
     | y == x -> bound IZ
     | otherwise -> free y

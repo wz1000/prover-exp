@@ -7,7 +7,6 @@ module Kernel.Eval
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.State.Strict (StateT, evalStateT, get, put)
 import Data.Functor (($>))
-import Data.Void (absurd)
 
 import Kernel.Code
 import Kernel.Tree
@@ -63,7 +62,6 @@ go env code =
       (v, j) <- case s of
         x :. y -> go (x :. y :. env) onPair
         Atom _ -> go env onAtom
-        Var v -> absurd v
       pure (v, max i j)
     CEq a b same different -> do
       (x, i) <- go env a

@@ -8,7 +8,7 @@ module Kernel.Evaluation
   ) where
 
 import Data.Text (Text)
-import DeBruijn (Ctx4, absurdIdx, unIdx, pattern I1, pattern I2, pattern I3, pattern IZ)
+import DeBruijn (Ctx4, EmptyCtx, absurdIdx, unIdx, pattern I1, pattern I2, pattern I3, pattern IZ)
 
 import Kernel.Code
 import Kernel.Formula
@@ -116,8 +116,8 @@ clauses =
 body :: Fm Ctx4
 body = subst params (foldr1 Or (map disjunct clauses))
   where
+    params :: V EmptyCtx -> Tm Ctx4
     params = \case
-      Bound i -> absurdIdx i
       Free "$index" -> bound I3
       Free "$env" -> bound I2
       Free "$code" -> bound I1

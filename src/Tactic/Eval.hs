@@ -17,7 +17,7 @@ import Data.List (partition)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
-import DeBruijn (absurdIdx, pattern I1, pattern IZ)
+import DeBruijn (pattern I1, pattern IZ)
 
 import Kernel.Code
 import Kernel.Evaluation
@@ -39,7 +39,6 @@ evalBy name args premises = do
   let values = Map.fromList (zip c.vars args)
       at t =
         t >>= \case
-          Bound i -> absurdIdx i
           Free x -> Map.findWithDefault (free x) x values
       (k, r, cd, v) = (at c.index, at c.env, at c.code, at c.value)
   unfolded <- inject position (length clauses) (unfoldEval k r cd v) $ \disjunct -> do
