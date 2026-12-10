@@ -13,6 +13,7 @@ import Pretty qualified
 import Surface.Compile (load)
 import Surface.Parser (parseProgram)
 import Tactic (Tactic, failure, runTactic)
+import Theorems.Depth (variableAtAnyDepth)
 import Theorems.Divergence (omegaDiverges, selfApplicationLoops)
 import Theorems.Halting (halting)
 
@@ -22,7 +23,8 @@ budget = 10000000
 
 theorems :: [(Text, Tactic Thm)]
 theorems =
-  [ ("self-application loops", selfApplicationLoops)
+  [ ("a variable evaluates the same at every depth", variableAtAnyDepth)
+  , ("self-application loops", selfApplicationLoops)
   , ("omega diverges", omegaDiverges)
   , ("halting is undecidable", halting)
   ]
