@@ -1,6 +1,6 @@
 module TheoremSpec (tests) where
 
-import DeBruijn (pattern I1, pattern I2, pattern IZ)
+import DeBruijn (pattern I1, pattern I2, pattern I3, pattern I4, pattern IZ)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (testCase, (@?=))
 
@@ -11,6 +11,7 @@ import Kernel.Tree
 import Tactic (exI)
 import Tactic.Eval (evaluate)
 import TacticSpec (proved)
+import Theorems.Depth
 import Theorems.Divergence
 import Theorems.Halting
 
@@ -28,6 +29,11 @@ tests =
         thm.hyps @?= mempty
         thm.concl
           @?= All "k" (All "r" (All "v" (Imp (Eval (bound I2) (bound I1) omega (bound IZ)) Bot)))
+    , testCase "a variable evaluates the same at every depth" $ do
+        thm <- proved variableAtAnyDepth
+        thm.hyps @?= mempty
+        let at depth = Eval (bound depth) (bound I1) (CVar (bound I4)) (bound IZ)
+        thm.concl @?= (All "n" . All "k" . All "j" . All "r" . All "v") (Imp (at I3) (at I2))
     , testCase "halting and application are not vacuous" $ do
         let identity = Clo Nil (CVar Zero)
         halted <- proved $ evaluate [] Zero Nil (CQuote "A") >>= exI (halts (CQuote "A")) [Zero, "A"]

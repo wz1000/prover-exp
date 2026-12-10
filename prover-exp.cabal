@@ -35,6 +35,7 @@ library
     Surface.Syntax
     Tactic
     Tactic.Eval
+    Theorems.Depth
     Theorems.Divergence
     Theorems.Halting
 
