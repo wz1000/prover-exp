@@ -30,6 +30,9 @@ library
     Kernel.Thm
     Kernel.Tree
     Pretty
+    Surface.Compile
+    Surface.Parser
+    Surface.Syntax
     Tactic
     Tactic.Eval
     Theorems.Divergence
@@ -39,6 +42,7 @@ library
     , base           >=4.20 && <5
     , containers
     , debruijn       ^>=0.3.1
+    , megaparsec
     , prettyprinter
     , text
     , transformers
@@ -51,13 +55,15 @@ test-suite spec
   other-modules:
     EvalSpec
     KernelSpec
+    SurfaceSpec
     TacticSpec
     TheoremSpec
 
   build-depends:
     , base
+    , containers
     , debruijn
     , prover-exp
-    , text
     , tasty
     , tasty-hunit
+    , text

@@ -1,4 +1,4 @@
-module TacticSpec (tests, proved) where
+module TacticSpec (tests, proved, agrees) where
 
 import Data.Text qualified as Text
 import Test.Tasty (TestTree, testGroup)
