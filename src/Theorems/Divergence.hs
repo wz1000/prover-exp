@@ -85,6 +85,3 @@ omegaDiverges = do
     >>= allI v
     >>= allI r
     >>= allI k
-
-evaluations :: Leaf -> [Thm]
-evaluations leaf = [fact | fact <- leaf.facts, Eval{} <- [fact.concl]]

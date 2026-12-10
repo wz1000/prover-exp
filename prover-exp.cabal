@@ -33,6 +33,7 @@ library
     Tactic
     Tactic.Eval
     Theorems.Divergence
+    Theorems.Halting
 
   build-depends:
     , base           >=4.20 && <5

@@ -6,6 +6,7 @@ module Tactic.Eval
   , Leaf (..)
   , symex
   , adapt
+  , evaluations
   , evaluate
   ) where
 
@@ -121,6 +122,10 @@ symex depth rigid goal initial use = go [] (map (depth,) initial)
 -- | Bring a theorem from outside a leaf in line with its facts.
 adapt :: Leaf -> Thm -> Tactic Thm
 adapt leaf thm = foldM (flip rewrite) thm leaf.learned
+
+-- | The evaluations a leaf was left with.
+evaluations :: Leaf -> [Thm]
+evaluations leaf = [fact | fact <- leaf.facts, Eval{} <- [fact.concl]]
 
 isEquation :: Thm -> Bool
 isEquation thm = case thm.concl of
