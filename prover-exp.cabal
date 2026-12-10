@@ -1,0 +1,25 @@
+cabal-version:   3.0
+name:            prover-exp
+version:         0.1.0.0
+synopsis:        A small prover over an untyped language of trees
+build-type:      Simple
+
+common lang
+  default-language:   GHC2021
+  default-extensions:
+    DataKinds
+    DerivingStrategies
+    LambdaCase
+    OverloadedStrings
+    PatternSynonyms
+    ViewPatterns
+
+  ghc-options:        -Wall -Wno-unticked-promoted-constructors
+
+library
+  import:          lang
+  hs-source-dirs:  src
+  exposed-modules: Kernel.Tree
+  build-depends:
+    , base  >=4.20 && <5
+    , text
