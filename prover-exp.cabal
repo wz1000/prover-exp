@@ -54,6 +54,7 @@ executable prover-exp
   build-depends:
     , base
     , containers
+    , prettyprinter
     , prover-exp
     , text
 
