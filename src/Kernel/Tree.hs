@@ -1,4 +1,8 @@
+{-# LANGUAGE StrictData #-}
+
 -- | The one datatype: binary trees with named leaves.
+--
+-- Fields are strict, so every tree is finite.
 module Kernel.Tree
   ( T (..)
   , Tree

@@ -1,3 +1,5 @@
+{-# LANGUAGE StrictData #-}
+
 -- | The inference rules.
 --
 -- 'step' is the whole logic: one rule applied to the sequents of its
