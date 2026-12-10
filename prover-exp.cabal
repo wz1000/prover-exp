@@ -47,6 +47,16 @@ library
     , text
     , transformers
 
+executable prover-exp
+  import:         lang
+  hs-source-dirs: app
+  main-is:        Main.hs
+  build-depends:
+    , base
+    , containers
+    , prover-exp
+    , text
+
 test-suite spec
   import:         lang
   type:           exitcode-stdio-1.0

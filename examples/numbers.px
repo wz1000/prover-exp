@@ -1,0 +1,21 @@
+-- Numerals are Z and S :: n; the literal 3 is S :: S :: S :: Z.
+
+def rec add = fun m n ->
+  case m of
+    { 0 -> n
+    ; S :: k -> S :: add k n
+    }
+
+def rec mul = fun m n ->
+  case m of
+    { 0 -> 0
+    ; S :: k -> add n (mul k n)
+    }
+
+def rec factorial = fun n ->
+  case n of
+    { 0 -> 1
+    ; S :: k -> mul n (factorial k)
+    }
+
+def main = factorial 5

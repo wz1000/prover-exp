@@ -1,0 +1,26 @@
+-- A function is a value like any other: Clo captured body.
+
+def identity = fun x -> x
+
+def constant = fun a -> fun b -> a
+
+-- What a function captured when it was made.
+def captured = fun f ->
+  case f of
+    { Clo values body -> values
+    ; _ -> NotAFunction
+    }
+
+-- Whether two functions are the same program.
+def same = fun f g -> f == g
+
+-- The program that applies a function to itself, built as data.
+def selfApplication = fun f -> App (Quote f) (Quote f)
+
+def main =
+  [ Captured (captured identity)
+  , Captured (captured (constant A))
+  , Same (same identity (fun y -> y))
+  , Same (same identity (constant A))
+  , selfApplication identity
+  ]
