@@ -10,6 +10,8 @@ common lang
     DataKinds
     DerivingStrategies
     LambdaCase
+    NoFieldSelectors
+    OverloadedRecordDot
     OverloadedStrings
     PatternSynonyms
     ViewPatterns
@@ -22,10 +24,15 @@ library
   exposed-modules:
     Kernel.Code
     Kernel.Eval
+    Kernel.Evaluation
+    Kernel.Formula
+    Kernel.Thm
     Kernel.Tree
 
   build-depends:
     , base          >=4.20 && <5
+    , containers
+    , debruijn      ^>=0.3.1
     , text
     , transformers
 
@@ -34,9 +41,13 @@ test-suite spec
   type:           exitcode-stdio-1.0
   hs-source-dirs: test
   main-is:        Main.hs
-  other-modules:  EvalSpec
+  other-modules:
+    EvalSpec
+    KernelSpec
+
   build-depends:
     , base
+    , debruijn
     , prover-exp
     , tasty
     , tasty-hunit
