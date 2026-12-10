@@ -14,10 +14,13 @@ module Kernel.Formula
   , Fm0
   , Fm1
   , subst
+  , weaken
+  , closed
   , instantiate
   , instantiateWith
   , abstract
   , freeVars
+  , termFreeVars
   , notPair
   ) where
 
@@ -92,12 +95,17 @@ subst s = \case
 
 under :: (V a -> Tm b) -> V (S a) -> Tm (S b)
 under s = \case
-  Bound i -> unIdx (bound IZ) (shift . s . Bound) i
-  Free x -> shift (s (Free x))
+  Bound i -> unIdx (bound IZ) (weaken . s . Bound) i
+  Free x -> weaken (s (Free x))
 
-shift :: Tm b -> Tm (S b)
-shift = fmap $ \case
+weaken :: Tm b -> Tm (S b)
+weaken = fmap $ \case
   Bound i -> Bound (IS i)
+  Free x -> Free x
+
+closed :: Tm0 -> Tm ctx
+closed = fmap $ \case
+  Bound i -> absurdIdx i
   Free x -> Free x
 
 instantiateWith :: Tm b -> Fm1 -> Fm b
@@ -117,8 +125,8 @@ abstract x = subst $ \case
 
 freeVars :: Fm ctx -> Set Name
 freeVars = \case
-  Equal t u -> foldMap tmFreeVars [t, u]
-  Eval k r c v -> foldMap tmFreeVars [k, r, c, v]
+  Equal t u -> foldMap termFreeVars [t, u]
+  Eval k r c v -> foldMap termFreeVars [k, r, c, v]
   Bot -> mempty
   And p q -> freeVars p <> freeVars q
   Or p q -> freeVars p <> freeVars q
@@ -126,8 +134,8 @@ freeVars = \case
   All _ p -> freeVars p
   Ex _ p -> freeVars p
 
-tmFreeVars :: Tm ctx -> Set Name
-tmFreeVars = foldMap $ \case
+termFreeVars :: Tm ctx -> Set Name
+termFreeVars = foldMap $ \case
   Free x -> Set.singleton x
   Bound _ -> mempty
 

@@ -30,6 +30,8 @@ library
     Kernel.Thm
     Kernel.Tree
     Pretty
+    Tactic
+    Tactic.Eval
 
   build-depends:
     , base           >=4.20 && <5
@@ -47,10 +49,12 @@ test-suite spec
   other-modules:
     EvalSpec
     KernelSpec
+    TacticSpec
 
   build-depends:
     , base
     , debruijn
     , prover-exp
+    , text
     , tasty
     , tasty-hunit

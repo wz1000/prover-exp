@@ -4,6 +4,7 @@ import Test.Tasty (defaultMain, testGroup)
 
 import EvalSpec qualified
 import KernelSpec qualified
+import TacticSpec qualified
 
 main :: IO ()
-main = defaultMain (testGroup "prover-exp" [EvalSpec.tests, KernelSpec.tests])
+main = defaultMain (testGroup "prover-exp" [EvalSpec.tests, KernelSpec.tests, TacticSpec.tests])
