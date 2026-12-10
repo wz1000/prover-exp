@@ -19,7 +19,24 @@ common lang
 library
   import:          lang
   hs-source-dirs:  src
-  exposed-modules: Kernel.Tree
+  exposed-modules:
+    Kernel.Code
+    Kernel.Eval
+    Kernel.Tree
+
   build-depends:
-    , base  >=4.20 && <5
+    , base          >=4.20 && <5
     , text
+    , transformers
+
+test-suite spec
+  import:         lang
+  type:           exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is:        Main.hs
+  other-modules:  EvalSpec
+  build-depends:
+    , base
+    , prover-exp
+    , tasty
+    , tasty-hunit
