@@ -205,14 +205,16 @@ firstJust f = \case
 
 -- | Evaluate code forwards to a theorem @Eval index env code value@.
 --
--- The code and environment must be explicit enough to decide each step.
--- The body of an applied closure is looked up among the known facts
--- before it is evaluated, as are the denials that a comparison or a
--- split of an unknown value needs.
+-- A known evaluation is used wherever it applies. Elsewhere the code and
+-- environment must be explicit enough to decide each step; the denials
+-- that a comparison or a split of an unknown value needs are also looked
+-- up among the known facts.
 evaluate :: [Thm] -> Tm0 -> Tm0 -> Tm0 -> Tactic Thm
 evaluate known = go
   where
-    go k r code = case code of
+    go k r code = maybe (byClause k r code) pure (find (evaluates k r code) known)
+
+    byClause k r code = case code of
       CVar Zero | u :. rest <- r -> evalBy "var-here" [k, u, rest] []
       CVar (Succ n) | u :. rest <- r -> do
         (inner, v) <- valued (go k rest (CVar n))
@@ -230,7 +232,7 @@ evaluate known = go
         (argument, u) <- valued (go k' r a)
         case closure of
           Clo s b -> do
-            (body, v) <- valued (maybe (go k' (u :. s) b) pure (find (evaluates k' (u :. s) b) known))
+            (body, v) <- valued (go k' (u :. s) b)
             evalBy "app" [k', r, f, a, s, b, u, v] [function, argument, body]
           _ -> failWith "evaluate: applying something not known to be a closure"
       CLet a b -> do
