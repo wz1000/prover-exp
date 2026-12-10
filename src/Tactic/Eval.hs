@@ -6,6 +6,7 @@ module Tactic.Eval
   , Leaf (..)
   , symex
   , adapt
+  , adaptTerm
   , evaluations
   , evaluate
   ) where
@@ -58,10 +59,11 @@ inject i n target prove = case target of
 -- | One way an evaluation can have come about.
 data Case = Case
   { clause :: Text
+  , values :: [Tm0]
+  -- ^ Fresh variables standing for the clause's own, in its order.
   , premises :: [Thm]
   , equations :: [Thm]
-  -- ^ Between the arguments of the evaluation and the clause's patterns,
-  -- over fresh variables for the clause's own.
+  -- ^ Between the arguments of the evaluation and the clause's patterns.
   }
 
 -- | Reason by cases on the clause that produced an evaluation. Clauses
@@ -74,19 +76,21 @@ evalCases evaluation goal use = rule (EvalUnfold evaluation) >>= go clauses
       [c] -> one c disjunction
       c : rest -> orE disjunction (one c) (go rest)
     one c disjunct =
-      exEs (length c.vars) disjunct $ \_ body ->
+      exEs (length c.vars) disjunct $ \values body ->
         conjuncts (4 + length c.premises) body >>= \case
           index : env : code : value : premises ->
             decomposeAll [code, env, index, value] >>= \case
               Refuted bot -> exFalso goal bot
-              Equations equations -> use (Case c.name premises equations)
+              Equations equations -> use (Case c.name values premises equations)
           _ -> failWith "evalCases: malformed clause"
 
 -- | What symbolic execution could not take further.
 data Leaf = Leaf
   { facts :: [Thm]
   , learned :: [Thm]
-  -- ^ Equations @x = t@ used, in order, to replace @x@ in the facts.
+  -- ^ Equations @x = t@ used, in order, to replace @x@ by @t@.
+  , goal :: Fm0
+  -- ^ What is to be proved here: the goal after those replacements.
   }
 
 -- | Run evaluations backwards for as long as their code says how they
@@ -94,34 +98,49 @@ data Leaf = Leaf
 -- that are contradictory.
 --
 -- Each given fact may be taken through @depth@ nested applications.
--- Variables that turn out to equal a tree are replaced by it, except the
--- @rigid@ ones.
+-- Variables that turn out to equal a tree are replaced by it, in the
+-- facts and in the goal, except the @rigid@ ones.
 symex :: Int -> [Name] -> Fm0 -> [Thm] -> (Leaf -> Tactic Thm) -> Tactic Thm
-symex depth rigid goal initial use = go [] (map (depth,) initial)
+symex depth rigid goal0 initial use = go goal0 [] (map (depth,) initial)
   where
-    go learned facts = do
+    go goal learned facts = do
       let (equations, rest) = partition (isEquation . snd) facts
       decomposeAll (map snd equations) >>= \case
         Refuted bot -> exFalso goal bot
         Equations es -> case pickJust (orient rigid) es of
           Just (orientation, others) -> do
-            eq <- orientation
+            (x, t, eq) <- orientation
             es' <- traverse (rewrite eq) others
             rest' <- traverse (traverse (rewrite eq)) rest
-            go (eq : learned) (map (0,) es' <> rest')
+            let motive = abstract x goal
+            result <- go (instantiate t motive) (eq : learned) (map (0,) es' <> rest')
+            if x `Set.member` freeVars goal
+              then sym eq >>= \back -> rule (Subst motive back result)
+              else pure result
           Nothing ->
             firstJust absurdity (map snd rest) >>= \case
               Just bot -> exFalso goal bot
               Nothing -> case pickJust invertible rest of
-                Nothing -> use (Leaf (es <> map snd rest) (reverse learned))
+                Nothing -> use (Leaf (es <> map snd rest) (reverse learned) goal)
                 Just ((n, evaluation), others) ->
                   evalCases evaluation goal $ \c -> do
                     let n' = if c.clause == "app" then n - 1 else n
-                    go learned (map (0,) (c.equations <> es) <> map (n',) c.premises <> others)
+                    go goal learned (map (0,) (c.equations <> es) <> map (n',) c.premises <> others)
 
 -- | Bring a theorem from outside a leaf in line with its facts.
 adapt :: Leaf -> Thm -> Tactic Thm
 adapt leaf thm = foldM (flip rewrite) thm leaf.learned
+
+-- | A term from outside a leaf, as the leaf's facts would have it.
+adaptTerm :: Leaf -> Tm0 -> Tm0
+adaptTerm leaf term = foldl replaceVar term leaf.learned
+  where
+    replaceVar t eq = case eq.concl of
+      Equal (Var (Free x)) replacement ->
+        t >>= \case
+          Free y | y == x -> replacement
+          other -> Var other
+      _ -> t
 
 -- | The evaluations a leaf was left with.
 evaluations :: Leaf -> [Thm]
@@ -132,11 +151,12 @@ isEquation thm = case thm.concl of
   Equal _ _ -> True
   _ -> False
 
--- | The equation as @x = t@ for a variable to eliminate, if it has one.
-orient :: [Name] -> Thm -> Maybe (Tactic Thm)
+-- | A variable the equation lets us eliminate, the term to put in its
+-- place, and the equation oriented from the one to the other.
+orient :: [Name] -> Thm -> Maybe (Tactic (Name, Tm0, Thm))
 orient rigid eq = case eq.concl of
-  Equal s (Var (Free y)) | eliminable y s -> Just (sym eq)
-  Equal (Var (Free x)) t | eliminable x t -> Just (pure eq)
+  Equal s (Var (Free y)) | eliminable y s -> Just ((y,s,) <$> sym eq)
+  Equal (Var (Free x)) t | eliminable x t -> Just (pure (x, t, eq))
   _ -> Nothing
   where
     eliminable x t = x `notElem` rigid && x `Set.notMember` termFreeVars t

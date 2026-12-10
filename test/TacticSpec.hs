@@ -36,6 +36,12 @@ agrees env code = do
   built.hyps @?= mempty
   built.concl @?= ran.concl
 
+-- | The leaf's goal, when what it learned has made it an identity.
+trivially :: Leaf -> Tactic Thm
+trivially leaf = case leaf.goal of
+  Equal s t | s == t -> refl s
+  _ -> failWith "the goal did not become an identity"
+
 programs :: [(String, Tree, Tree)]
 programs =
   [ ("quote", Nil, CQuote "A")
@@ -66,7 +72,7 @@ tests =
             goal = Equal (free "v") "A"
         thm <- proved $ do
           evaluation <- assume run
-          symex 0 [] goal [evaluation] (\leaf -> pure (last leaf.learned)) >>= impI run
+          symex 0 [] goal [evaluation] trivially >>= impI run
         thm.hyps @?= mempty
         thm.concl @?= Imp run goal
     , testCase "a variable looks up its environment" $ do
@@ -74,7 +80,7 @@ tests =
             goal = Equal (free "v") "B"
         thm <- proved $ do
           evaluation <- assume run
-          symex 0 [] goal [evaluation] (\leaf -> pure (last leaf.learned)) >>= impI run
+          symex 0 [] goal [evaluation] trivially >>= impI run
         thm.concl @?= Imp run goal
     , testCase "an atom is not a function" $ do
         let run = Eval (free "k") Nil (CApp (CQuote "A") (CQuote "B")) (free "v")
