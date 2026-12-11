@@ -347,3 +347,9 @@ proof
   cases body as [k run]
   evaluate
 qed
+
+-- A function of two arguments, and of three, returns this for them.
+define returns2(f, a, b, w) := evaluates(Nil, App (App (Quote f) (Quote a)) (Quote b), w)
+
+define returns3(f, a, b, c, w) :=
+  evaluates(Nil, App (App (App (Quote f) (Quote a)) (Quote b)) (Quote c), w)

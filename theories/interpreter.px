@@ -1,14 +1,13 @@
 -- The interpreter that the checker written in the language uses for the
 -- rule that runs a program: what it returns is an evaluation.
+--
+-- "soundness" proves that of the interpreter whatever functions it is
+-- handed, if they do what it needs. Here the ones it is handed are
+-- proved to, and so it is proved of the interpreter as it is run.
 
 import ../self/eval
 import evaluation
-
--- A function of two arguments, and of three, returns this for them.
-define returns2(f, a, b, w) := evaluates(Nil, App (App (Quote f) (Quote a)) (Quote b), w)
-
-define returns3(f, a, b, c, w) :=
-  evaluates(Nil, App (App (App (Quote f) (Quote a)) (Quote b)) (Quote c), w)
+import soundness
 
 theorem max_is_over_both :
   forall i j m. returns2(max, i, j, m) -> within(i, m) /\ within(j, m)
@@ -156,4 +155,29 @@ proof
       { intro equal rewrite <- equal in isAtom contradiction }
     }
   }
+qed
+
+-- The interpreter, handed those functions, is run. So what it returns
+-- for a program is a value the program has, at the depth it gives.
+theorem the_interpreter_returns_evaluations :
+  forall count env c v d rest. returns3(run, count, env, c, Done v d rest) -> Eval d env c v
+proof
+  intro count env c v d rest returned
+  cases returned as [calledAt calling]
+  symex calling depth 6 closed runWith
+  have whole :
+    exists level.
+      Eval level Nil interpreting(spend, max, lookup, same, count, env, c) (Done v d rest) {
+    evaluate
+  }
+  cases whole as [level atLevel]
+  have helping : helpful(max, lookup, same) {
+    split
+    { exact max_is_over_both }
+    { split
+      { exact lookup_finds_what_the_variable_is }
+      { exact same_tells_whether_trees_are_the_same }
+    }
+  }
+  exact sound_whatever_it_is_handed helping atLevel
 qed

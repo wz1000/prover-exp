@@ -224,6 +224,7 @@ tests =
               @?= [ "max_is_over_both"
                   , "lookup_finds_what_the_variable_is"
                   , "same_tells_whether_trees_are_the_same"
+                  , "the_interpreter_returns_evaluations"
                   ]
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
         ]

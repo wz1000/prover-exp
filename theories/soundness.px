@@ -1,0 +1,401 @@
+-- What the checker's interpreter returns for a program is an evaluation
+-- of it, at the depth the interpreter says.
+--
+-- The interpreter is handed the functions it calls. It is proved here
+-- for any that do what it needs of them, so that their code does not
+-- come into it; "interpreter" then proves it of the ones it is in fact
+-- handed.
+
+import ../self/eval
+import evaluation
+
+-- What the interpreter needs of three of the functions handed to it.
+define helpful(mx, lk, sm) :=
+  (forall i j m. returns2(mx, i, j, m) -> within(i, m) /\ within(j, m))
+  /\ (forall n env v. returns2(lk, env, n, Some v) -> forall level. Eval level env (Var n) v)
+  /\ (forall x count y answer remaining.
+        returns3(sm, count, x, y, Known answer remaining)
+        -> (answer = True /\ x = y) \/ (answer = False /\ not (x = y)))
+
+-- A call of the interpreter, with these for the functions handed to it.
+notation interpreting(sp, mx, lk, sm, count, env, c) :=
+  App
+    (App
+      (App (App (Quote runWith) (Quote [sp, mx, lk, sm, whenDone])) (Quote count))
+      (Quote env))
+    (Quote c)
+
+-- A call that goes this deep and returns a value returns one the program
+-- has, at the depth it says.
+define soundAt(sp, mx, lk, sm, k) :=
+  forall count env c v d rest.
+    Eval k Nil interpreting(sp, mx, lk, sm, count, env, c) (Done v d rest) -> Eval d env c v
+
+-- One theorem for each form of code. Each goes through one call of the
+-- interpreter, stopping at its calls of itself, which are sound by
+-- hypothesis as they go less deep.
+
+theorem sound_on_a_variable :
+  forall sp mx lk sm level count env index v d rest.
+    helpful(mx, lk, sm)
+    -> Eval level Nil interpreting(sp, mx, lk, sm, count, env, Var index) (Done v d rest)
+    -> Eval d env (Var index) v
+proof
+  intro sp mx lk sm level count env index v d rest helpers calling
+  symex calling depth 26 opaque runWith
+  have found : returns2(lk, env, index, Some v) { evaluate }
+  cases helpers as [maxIsOver lookupFinds sameTells]
+  exact (lookupFinds[index, env, v] found)[0]
+qed
+
+theorem sound_on_a_quotation :
+  forall sp mx lk sm level count env quoted v d rest.
+    Eval level Nil interpreting(sp, mx, lk, sm, count, env, Quote quoted) (Done v d rest)
+    -> Eval d env (Quote quoted) v
+proof
+  intro sp mx lk sm level count env quoted v d rest calling
+  symex calling depth 26 opaque runWith
+  constructor quote
+qed
+
+theorem sound_on_a_function :
+  forall sp mx lk sm level count env captured inner v d rest.
+    soundAt(sp, mx, lk, sm, level)
+    -> Eval
+         (S :: level)
+         Nil
+         interpreting(sp, mx, lk, sm, count, env, Lam captured inner)
+         (Done v d rest)
+    -> Eval d env (Lam captured inner) v
+proof
+  intro sp mx lk sm level count env captured inner v d rest inductive calling
+  symex calling depth 26 opaque runWith
+  find Eval levelA [captured, helping, running, countA, env] bodyA (Done saved d rest)
+    as capturedRun
+  have capturedCall :
+    Eval level Nil interpreting(sp, mx, lk, sm, countA, env, captured) (Done saved d rest) {
+    evaluate
+  }
+  have capturedValue := inductive capturedCall
+  constructor lam
+qed
+
+theorem sound_on_a_pair :
+  forall sp mx lk sm level count env first second v d rest.
+    helpful(mx, lk, sm)
+    -> soundAt(sp, mx, lk, sm, level)
+    -> Eval
+         (S :: level)
+         Nil
+         interpreting(sp, mx, lk, sm, count, env, Pair first second)
+         (Done v d rest)
+    -> Eval d env (Pair first second) v
+proof
+  intro sp mx lk sm level count env first second v d rest helpers inductive calling
+  symex calling depth 26 opaque runWith
+  find Eval levelA [first, helping, running, countA, env] bodyA (Done valueA depthA countB)
+    as firstRun
+  find Eval levelB [second, helping, running, countB, env] bodyA (Done valueB depthB rest)
+    as secondRun
+  have firstCall :
+    Eval level Nil interpreting(sp, mx, lk, sm, countA, env, first) (Done valueA depthA countB) {
+    evaluate
+  }
+  have secondCall :
+    Eval level Nil interpreting(sp, mx, lk, sm, countB, env, second) (Done valueB depthB rest) {
+    evaluate
+  }
+  have firstValue := inductive firstCall
+  have secondValue := inductive secondCall
+  have maxed : returns2(mx, depthA, depthB, d) { evaluate }
+  cases helpers as [maxIsOver lookupFinds sameTells]
+  cases maxIsOver[depthA, depthB, d] maxed as [fromA fromB]
+  have deepFirst := fromA firstValue
+  have deepSecond := fromB secondValue
+  constructor pair
+qed
+
+theorem sound_on_a_let :
+  forall sp mx lk sm level count env bound inner v d rest.
+    helpful(mx, lk, sm)
+    -> soundAt(sp, mx, lk, sm, level)
+    -> Eval
+         (S :: level)
+         Nil
+         interpreting(sp, mx, lk, sm, count, env, Let bound inner)
+         (Done v d rest)
+    -> Eval d env (Let bound inner) v
+proof
+  intro sp mx lk sm level count env bound inner v d rest helpers inductive calling
+  symex calling depth 26 opaque runWith
+  find Eval levelA [bound, helping, running, countA, env] bodyA (Done input depthA countB)
+    as boundRun
+  find Eval levelB [inner, helping, running, countB, input :: env] bodyA (Done v depthB rest)
+    as innerRun
+  have boundCall :
+    Eval level Nil interpreting(sp, mx, lk, sm, countA, env, bound) (Done input depthA countB) {
+    evaluate
+  }
+  have innerCall :
+    Eval
+      level
+      Nil
+      interpreting(sp, mx, lk, sm, countB, input :: env, inner)
+      (Done v depthB rest) {
+    evaluate
+  }
+  have boundValue := inductive boundCall
+  have innerValue := inductive innerCall
+  have maxed : returns2(mx, depthA, depthB, d) { evaluate }
+  cases helpers as [maxIsOver lookupFinds sameTells]
+  cases maxIsOver[depthA, depthB, d] maxed as [fromA fromB]
+  have deepBound := fromA boundValue
+  have deepInner := fromB innerValue
+  constructor let
+qed
+
+theorem sound_on_a_split :
+  forall sp mx lk sm level count env scrutinee onPair onAtom v d rest.
+    helpful(mx, lk, sm)
+    -> soundAt(sp, mx, lk, sm, level)
+    -> Eval
+         (S :: level)
+         Nil
+         interpreting(sp, mx, lk, sm, count, env, Split scrutinee onPair onAtom)
+         (Done v d rest)
+    -> Eval d env (Split scrutinee onPair onAtom) v
+proof
+  intro sp mx lk sm level count env scrutinee onPair onAtom v d rest helpers inductive calling
+  cases helpers as [maxIsOver lookupFinds sameTells]
+  symex calling depth 26 opaque runWith
+  { find Eval levelA [scrutinee, helping, running, countA, env] bodyA
+      (Done (one :: two) depthA countB) as scrutineeRun
+    find Eval levelB [onPair, helping, running, countB, one :: two :: env] bodyA
+      (Done v depthB rest) as branchRun
+    have scrutineeCall :
+      Eval
+        level
+        Nil
+        interpreting(sp, mx, lk, sm, countA, env, scrutinee)
+        (Done (one :: two) depthA countB) {
+      evaluate
+    }
+    have branchCall :
+      Eval
+        level
+        Nil
+        interpreting(sp, mx, lk, sm, countB, one :: two :: env, onPair)
+        (Done v depthB rest) {
+      evaluate
+    }
+    have scrutineeValue := inductive scrutineeCall
+    have branchValue := inductive branchCall
+    have maxed : returns2(mx, depthA, depthB, d) { evaluate }
+    cases maxIsOver[depthA, depthB, d] maxed as [fromA fromB]
+    have deepScrutinee := fromA scrutineeValue
+    have deepBranch := fromB branchValue
+    constructor split-pair
+  }
+  { find Eval levelA [scrutinee, helping, running, countA, env] bodyA
+      (Done taken depthA countB) as scrutineeRun
+    find Eval levelB [onAtom, helping, running, countB, env] bodyA
+      (Done v depthB rest) as branchRun
+    have scrutineeCall :
+      Eval
+        level
+        Nil
+        interpreting(sp, mx, lk, sm, countA, env, scrutinee)
+        (Done taken depthA countB) {
+      evaluate
+    }
+    have branchCall :
+      Eval level Nil interpreting(sp, mx, lk, sm, countB, env, onAtom) (Done v depthB rest) {
+      evaluate
+    }
+    have scrutineeValue := inductive scrutineeCall
+    have branchValue := inductive branchCall
+    have maxed : returns2(mx, depthA, depthB, d) { evaluate }
+    cases maxIsOver[depthA, depthB, d] maxed as [fromA fromB]
+    have deepScrutinee := fromA scrutineeValue
+    have deepBranch := fromB branchValue
+    constructor split-atom
+  }
+qed
+
+theorem sound_on_an_application :
+  forall sp mx lk sm level count env fn arg v d rest.
+    helpful(mx, lk, sm)
+    -> soundAt(sp, mx, lk, sm, level)
+    -> Eval
+         (S :: level)
+         Nil
+         interpreting(sp, mx, lk, sm, count, env, App fn arg)
+         (Done v d rest)
+    -> Eval d env (App fn arg) v
+proof
+  intro sp mx lk sm level count env fn arg v d rest helpers inductive calling
+  cases helpers as [maxIsOver lookupFinds sameTells]
+  symex calling depth 30 opaque runWith
+  find Eval levelA [fn, helping, running, countA, env] bodyA
+    (Done (Clo saved inner) depthA countB) as fnRun
+  find Eval levelB [arg, helping, running, countB, env] bodyA
+    (Done input depthB countC) as argRun
+  find Eval levelC [inner, helping, running, countC, input :: saved] bodyA
+    (Done v depthC rest) as innerRun
+  have fnCall :
+    Eval
+      level
+      Nil
+      interpreting(sp, mx, lk, sm, countA, env, fn)
+      (Done (Clo saved inner) depthA countB) {
+    evaluate
+  }
+  have argCall :
+    Eval level Nil interpreting(sp, mx, lk, sm, countB, env, arg) (Done input depthB countC) {
+    evaluate
+  }
+  have innerCall :
+    Eval
+      level
+      Nil
+      interpreting(sp, mx, lk, sm, countC, input :: saved, inner)
+      (Done v depthC rest) {
+    evaluate
+  }
+  have fnValue := inductive fnCall
+  have argValue := inductive argCall
+  have innerValue := inductive innerCall
+  find Eval l1 (depthB :: scopeP) programP (Clo scopeQ programQ) as innerFirst
+  find Eval l2 (depthC :: scopeQ) programQ lower as innerSecond
+  find Eval l3 (depthA :: scopeP) programP (Clo scopeR programR) as outerFirst
+  find Eval l4 (lower :: scopeR) programR upper as outerSecond
+  have innerMax : returns2(mx, depthB, depthC, lower) { evaluate }
+  have outerMax : returns2(mx, depthA, lower, upper) { evaluate }
+  cases maxIsOver[depthB, depthC, lower] innerMax as [fromB fromC]
+  cases maxIsOver[depthA, lower, upper] outerMax as [fromA fromLower]
+  have deepFn := fromA fnValue
+  have deepArg := fromLower (fromB argValue)
+  have deepInner := fromLower (fromC innerValue)
+  constructor app
+qed
+
+theorem sound_on_a_comparison :
+  forall sp mx lk sm level count env first second whenSame whenDifferent v d rest.
+    helpful(mx, lk, sm)
+    -> soundAt(sp, mx, lk, sm, level)
+    -> Eval
+         (S :: level)
+         Nil
+         interpreting(sp, mx, lk, sm, count, env, Eq first second whenSame whenDifferent)
+         (Done v d rest)
+    -> Eval d env (Eq first second whenSame whenDifferent) v
+proof
+  intro sp mx lk sm level count env first second whenSame whenDifferent v d rest
+  intro helpers inductive calling
+  cases helpers as [maxIsOver lookupFinds sameTells]
+  symex calling depth 30 opaque runWith
+  { find Eval levelA [first, helping, running, countA, env] bodyA
+      (Done one depthA countB) as firstRun
+    find Eval levelB [second, helping, running, countB, env] bodyA
+      (Done two depthB countC) as secondRun
+    find Eval levelC [whenSame, helping, running, countD, env] bodyA
+      (Done v depthC rest) as branchRun
+    have firstCall :
+      Eval level Nil interpreting(sp, mx, lk, sm, countA, env, first) (Done one depthA countB) {
+      evaluate
+    }
+    have secondCall :
+      Eval level Nil interpreting(sp, mx, lk, sm, countB, env, second) (Done two depthB countC) {
+      evaluate
+    }
+    have branchCall :
+      Eval level Nil interpreting(sp, mx, lk, sm, countD, env, whenSame) (Done v depthC rest) {
+      evaluate
+    }
+    have firstValue := inductive firstCall
+    have secondValue := inductive secondCall
+    have branchValue := inductive branchCall
+    have compared : returns3(sm, countC, one, two, Known True countD) { evaluate }
+    have verdict := sameTells[one, countC, two, True, countD] compared
+    cases verdict as [isTrue agree]
+    { find Eval l1 (depthB :: scopeP) programP (Clo scopeQ programQ) as innerFirst
+      find Eval l2 (depthC :: scopeQ) programQ lower as innerSecond
+      have innerMax : returns2(mx, depthB, depthC, lower) { evaluate }
+      have outerMax : returns2(mx, depthA, lower, d) { evaluate }
+      cases maxIsOver[depthB, depthC, lower] innerMax as [fromB fromC]
+      cases maxIsOver[depthA, lower, d] outerMax as [fromA fromLower]
+      rewrite <- agree in secondValue
+      have deepFirst := fromA firstValue
+      have deepSecond := fromLower (fromB secondValue)
+      have deepBranch := fromLower (fromC branchValue)
+      constructor eq-same
+    }
+    { contradiction }
+  }
+  { find not (verdictIs = True) as differs
+    find Eval levelA [first, helping, running, countA, env] bodyA
+      (Done one depthA countB) as firstRun
+    find Eval levelB [second, helping, running, countB, env] bodyA
+      (Done two depthB countC) as secondRun
+    find Eval levelC [whenDifferent, helping, running, countD, env] bodyA
+      (Done v depthC rest) as branchRun
+    have firstCall :
+      Eval level Nil interpreting(sp, mx, lk, sm, countA, env, first) (Done one depthA countB) {
+      evaluate
+    }
+    have secondCall :
+      Eval level Nil interpreting(sp, mx, lk, sm, countB, env, second) (Done two depthB countC) {
+      evaluate
+    }
+    have branchCall :
+      Eval
+        level
+        Nil
+        interpreting(sp, mx, lk, sm, countD, env, whenDifferent)
+        (Done v depthC rest) {
+      evaluate
+    }
+    have firstValue := inductive firstCall
+    have secondValue := inductive secondCall
+    have branchValue := inductive branchCall
+    have compared : returns3(sm, countC, one, two, Known verdictIs countD) { evaluate }
+    have verdict := sameTells[one, countC, two, verdictIs, countD] compared
+    cases verdict as [isIt apart]
+    { contradiction }
+    { find Eval l1 (depthB :: scopeP) programP (Clo scopeQ programQ) as innerFirst
+      find Eval l2 (depthC :: scopeQ) programQ lower as innerSecond
+      have innerMax : returns2(mx, depthB, depthC, lower) { evaluate }
+      have outerMax : returns2(mx, depthA, lower, d) { evaluate }
+      cases maxIsOver[depthB, depthC, lower] innerMax as [fromB fromC]
+      cases maxIsOver[depthA, lower, d] outerMax as [fromA fromLower]
+      have deepFirst := fromA firstValue
+      have deepSecond := fromLower (fromB secondValue)
+      have deepBranch := fromLower (fromC branchValue)
+      constructor eq-different
+    }
+  }
+qed
+
+-- Every call, by induction on how deep it goes: the call is gone
+-- through as far as shows which form the code has.
+theorem sound_whatever_it_is_handed :
+  forall sp mx lk sm. helpful(mx, lk, sm) -> forall k. soundAt(sp, mx, lk, sm, k)
+proof
+  intro sp mx lk sm helpers k
+  induction k as head tail forHead forTail
+  { intro count env c v d rest calling
+    symex calling depth 1
+  }
+  { intro count env c v d rest calling
+    symex calling depth 18 opaque runWith whenDone
+    { exact sound_on_a_variable helpers calling }
+    { exact sound_on_a_quotation calling }
+    { exact sound_on_a_pair helpers forTail calling }
+    { exact sound_on_a_function forTail calling }
+    { exact sound_on_an_application helpers forTail calling }
+    { exact sound_on_a_let helpers forTail calling }
+    { exact sound_on_a_split helpers forTail calling }
+    { exact sound_on_a_comparison helpers forTail calling }
+  }
+qed
+
