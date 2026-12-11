@@ -129,6 +129,10 @@ data Tactic
     -- those of its variables that the goal does not settle.
     Constructor (Maybe Text) [(Name, Term)]
   | Evaluate
+  | -- | Evaluate by cases where a value does not decide how the code
+    -- goes, stopping at calls of the named functions of which nothing is
+    -- known.
+    EvaluateByCases [Name]
   | -- | Rewrite by an equation, right to left if so marked, in the goal
     -- or in the named hypothesis.
     Rewrite Bool Fact (Maybe Name)

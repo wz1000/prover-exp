@@ -34,6 +34,20 @@ countdown =
   , "  cases call as [level run]"
   ]
 
+-- | A function that goes down a tree, and the proof that it returns for
+-- every tree, as far as the call of itself.
+descent :: [Text]
+descent =
+  [ "def rec count = fun n -> case n of { S :: k -> count k ; _ -> Done }"
+  , "define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w"
+  , "theorem t : forall n. exists w. applies(count, n, w)"
+  , "proof"
+  , "  intro n"
+  , "  induction n as head tail forHead forTail"
+  , "  { evaluate_by_cases closed count }"
+  , "  { evaluate_by_cases closed count"
+  ]
+
 accepted :: [Text] -> Assertion
 accepted source = either (assertFailure . Text.unpack) (const (pure ())) (check source)
 
@@ -147,6 +161,25 @@ tests =
     , testCase "and only of a function that is defined" $
         refused "nothing is not a function" $
           countdown <> ["  symex run depth 4 opaque nothing", "  evaluate", "qed"]
+    , testCase "a program is run by cases on what its argument may be" $
+        accepted
+          [ "def kind = fun p -> case p of { A :: b -> One ; a :: b -> Two ; _ -> None }"
+          , "define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w"
+          , "theorem t : forall p. exists w. applies(kind, p, w) proof intro p evaluate_by_cases qed"
+          ]
+    , testCase "up to a call of a function it is not to go into" $
+        refused "still to prove" (descent <> ["  }", "qed"])
+    , testCase "and past it when what the call returns is known" $
+        accepted $
+          descent
+            <> [ "    cases forTail as [w level run]"
+               , "    symex run depth 4 closed count"
+               , "    evaluate"
+               , "  }"
+               , "qed"
+               ]
+    , testCase "but not for ever into a function that calls itself" $
+        refused "too many cases" (take 3 descent <> ["proof intro n evaluate_by_cases qed"])
     , testCase "a proof must finish" $
         refused "still to prove" ["theorem t : A = A /\\ B = B proof split { reflexivity } { } qed"]
     , testCase "a proof must stop when it has finished" $

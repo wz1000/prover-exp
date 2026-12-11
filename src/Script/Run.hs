@@ -348,19 +348,16 @@ execute context goal tactic next = case tactic of
           discharge goal next (map (fill found) premises) >>= byClause predicate c.name values
     _ -> failWith "the goal is not a defined predicate"
   Syntax.Evaluate -> do
-    (unknown, body) <- openExists goal.target
-    case body of
-      Eval k env code _ | Set.null (foldMap unknownsOf [env, code]) -> do
-        let known = map snd goal.facts
-            proved name = Map.lookup name context.theorems
-            deepening = Deepening (proved "evaluation_goes_deeper") (proved "depths_meet")
-            conclude thm = case match body thm.concl mempty of
-              Just found -> traverse (settle found mempty) unknown >>= \witnesses -> exI goal.target witnesses thm
-              Nothing -> failWith ("it evaluates otherwise:\n  " <> Pretty.render (Pretty.formula thm.concl))
-        case k of
-          Var (Free m) | isUnknown m -> evaluateAtSomeDepth deepening known env code conclude
-          _ -> evaluate deepening known k env code >>= conclude
-      _ -> failWith "the goal is not an evaluation of given code in a given environment"
+    (k, env, code, conclude) <- evaluation goal.target
+    let known = map snd goal.facts
+    case k of
+      Var (Free m) | isUnknown m -> evaluateAtSomeDepth deepening known env code conclude
+      _ -> evaluate deepening known k env code >>= conclude
+  Syntax.EvaluateByCases shut -> do
+    existing <- namesInUse
+    sealed <- traverse bodyOf shut
+    let toEvaluate target = (\(_, env, code, conclude) -> (env, code, conclude)) <$> evaluation target
+    evaluateByCases deepening sealed toEvaluate goal.target (map snd goal.facts) (atLeaf existing "branch")
   Syntax.Rewrite backwards written place -> do
     equation <- fact context goal written >>= if backwards then sym else pure
     case (place, equation.concl) of
@@ -431,6 +428,21 @@ execute context goal tactic next = case tactic of
     Equal s t -> next goal{target = Equal t s} >>= sym
     _ -> failWith "the goal is not an equation"
   where
+    deepening = Deepening (proved "evaluation_goes_deeper") (proved "depths_meet")
+    proved name = Map.lookup name context.theorems
+
+    -- The depth, environment and code of the evaluation that a goal says
+    -- there is, and the goal from an evaluation of them.
+    evaluation target = do
+      (unknown, body) <- openExists target
+      case body of
+        Eval k env code _
+          | Set.null (foldMap unknownsOf [env, code]) ->
+              pure . (k,env,code,) $ \thm -> case match body thm.concl mempty of
+                Just found -> traverse (settle found mempty) unknown >>= \witnesses -> exI target witnesses thm
+                Nothing -> failWith ("it evaluates otherwise:\n  " <> Pretty.render (Pretty.formula thm.concl))
+        _ -> failWith "the goal is not an evaluation of given code in a given environment"
+
     -- The code that runs once a function has all its arguments.
     bodyOf name = case Map.lookup name context.globals of
       Just (Clo _ body) -> pure (embed (innermost body))

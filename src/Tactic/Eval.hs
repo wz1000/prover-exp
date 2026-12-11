@@ -11,14 +11,17 @@ module Tactic.Eval
   , unaided
   , evaluate
   , evaluateAtSomeDepth
+  , evaluateByCases
   ) where
 
 import Control.Monad (foldM)
+import Control.Monad.Trans.Class (lift)
+import Control.Monad.Trans.Except (ExceptT, runExceptT, throwE)
 import Data.Foldable (find)
 import Data.List (nub, nubBy, partition)
 import Data.Set qualified as Set
 import Data.Text (Text)
-import DeBruijn (pattern I1, pattern IZ)
+import DeBruijn (pattern I1, pattern I2, pattern IZ)
 
 import Kernel.Code
 import Kernel.Definition (Clause (..), clauses, unfold)
@@ -344,7 +347,7 @@ depthOf thm = case thm.concl of
 -- up among the known facts.
 evaluate :: Deepening -> [Thm] -> Tm0 -> Tm0 -> Tm0 -> Tactic Thm
 evaluate deepening known k env code = do
-  p <- plan known env code
+  p <- unstuck (plan [] known env code)
   let (n, b) = successors k
       a = Aligned b (over' b known) deepening
   if p.need a > n
@@ -354,10 +357,133 @@ evaluate deepening known k env code = do
 -- | 'evaluate', at the least depth that will do, which may be one found
 -- for the purpose: the evaluation is handed on, not returned.
 evaluateAtSomeDepth :: Deepening -> [Thm] -> Tm0 -> Tm0 -> (Thm -> Tactic Thm) -> Tactic Thm
-evaluateAtSomeDepth deepening known env code use = do
-  p <- plan known env code
+evaluateAtSomeDepth deepening known env code use =
+  unstuck (plan [] known env code) >>= \p -> atSomeDepth deepening known p use
+
+atSomeDepth :: Deepening -> [Thm] -> Plan -> (Thm -> Tactic Thm) -> Tactic Thm
+atSomeDepth deepening known p use =
   aligned deepening known (nubBy (\x y -> x.concl == y.concl) p.uses) $ \a ->
     p.at a (p.need a) >>= use
+
+-- | Why code was not evaluated.
+data Stuck
+  = -- | A value to split, not known to be a pair or not to be.
+    Unsplit Tm0
+  | -- | Values to compare, not known to be the same or to differ.
+    Uncompared Tm0 Tm0
+  | -- | An environment and sealed code, with no evaluation of it known.
+    Unentered Tm0 Tm0
+  | Unevaluated Text
+
+unstuck :: ExceptT Stuck Tactic a -> Tactic a
+unstuck m =
+  runExceptT m >>= \case
+    Right done -> pure done
+    Left why -> failWith . ("evaluate: " <>) $ case why of
+      Unsplit _ -> "splitting a value not known to be an atom"
+      Uncompared _ _ -> "comparing values not known to differ"
+      Unentered _ _ -> "nothing is known of what a closed function returns here"
+      Unevaluated what -> what
+
+-- | Prove a goal that an evaluation of given code would prove, by cases
+-- where the code splits or compares a value that does not decide which
+-- way it goes: a variable is a pair or is not, and two trees are the
+-- same or are not.
+--
+-- @evaluation@ says, of the goal as it stands, what environment and code
+-- are to be evaluated, and how the goal follows from an evaluation of
+-- them. A variable that a case makes equal to a tree is replaced by it,
+-- in the goal and in what is known. Code that is @sealed@ is not gone
+-- into: where no evaluation of it is known, the goal is left to @use@.
+evaluateByCases
+  :: Deepening
+  -> [Tm0]
+  -> (Fm0 -> Tactic (Tm0, Tm0, Thm -> Tactic Thm))
+  -> Fm0
+  -> [Thm]
+  -> (Leaf -> Tactic Thm)
+  -> Tactic Thm
+evaluateByCases deepening sealed evaluation goal0 known0 use = go (64 :: Int) goal0 [] [] known0
+  where
+    -- The facts found on the way are kept apart as well, for the leaf.
+    go n goal learned found known
+      | n <= 0 = failWith "evaluate: too many cases; is a function that calls itself to be closed?"
+      | otherwise = do
+          (env, code, conclude) <- evaluation goal
+          runExceptT (plan sealed known env code) >>= \case
+            Right p -> atSomeDepth deepening known p conclude
+            Left (Unsplit (Var (Free x))) -> do
+              shape <- pairOrNot >>= allE (free x)
+              orE
+                shape
+                ( \some -> exEs 2 some $ \parts eq -> case parts of
+                    [a, b] ->
+                      replacing goal found known x (a :. b) eq $ \goal' found' known' ->
+                        go (n - 1) goal' (eq : learned) found' known'
+                    _ -> failWith "evaluate: a pair has two parts"
+                )
+                (\none -> go (n - 1) goal learned (none : found) (none : known))
+            Left (Uncompared a b) -> do
+              sameOrNot <- rule (EqDec a b)
+              orE
+                sameOrNot
+                ( \same ->
+                    decompose same >>= \case
+                      Refuted bot -> exFalso goal bot
+                      Equations es -> equating n goal learned found known es
+                )
+                (\differ -> go (n - 1) goal learned (differ : found) (differ : known))
+            Left (Unentered _ _) -> use (Leaf (reverse found) (reverse learned) goal)
+            Left why -> unstuck (throwE why)
+
+    equating n goal learned found known = \case
+      [] -> go (n - 1) goal learned found known
+      first : rest -> case orient [] first of
+        Nothing -> failWith "evaluate: two values are the same only if a tree is part of itself"
+        Just orientation -> do
+          (x, t, eq) <- orientation
+          rest' <- traverse (rewrite eq) rest
+          replacing goal found known x t eq $ \goal' found' known' ->
+            decomposeAll rest' >>= \case
+              Refuted bot -> exFalso goal' bot
+              Equations es -> equating n goal' (eq : learned) found' known' es
+
+    -- Go on with the variable replaced by what the equation says it is.
+    replacing goal found known x t eq continue = do
+      let motive = abstract x goal
+          moved thm = if mentions x thm.concl then rewrite eq thm else pure thm
+      found' <- traverse moved found
+      known' <- traverse moved known
+      result <- continue (instantiate t motive) found' known'
+      if mentions x goal
+        then sym eq >>= \back -> rule (Subst motive back result)
+        else pure result
+
+-- | @∀t. (∃a b. t = a :: b) ∨ ¬(∃a b. t = a :: b)@, the latter as
+-- 'notPair' has it.
+pairOrNot :: Tactic Thm
+pairOrNot = locally $ do
+  t <- fresh "t"
+  l <- fresh "l"
+  r <- fresh "r"
+  let isPair = Ex "a" (Ex "b" (Equal (bound I2) (bound I1 :. bound IZ))) :: Fm1
+      motive = Or isPair notPair
+      both = free l :. free r
+  atomCase <-
+    assume (instantiate (free t) notPair)
+      >>= rule . OrI2 (instantiate (free t) isPair)
+      >>= impI (instantiate (free t) notPair)
+      >>= allI t
+  pairCase <-
+    refl both
+      >>= exI (instantiate both isPair) [free l, free r]
+      >>= \some ->
+        rule (OrI1 some (instantiate both notPair))
+          >>= impI (instantiate (free r) motive)
+          >>= impI (instantiate (free l) motive)
+          >>= allI r
+          >>= allI l
+  rule (Induct motive atomCase pairCase)
 
 -- | The known evaluations at depths over a base, each with how far over.
 over' :: Tm0 -> [Thm] -> [(Fm0, (Int, Thm))]
@@ -392,25 +518,34 @@ aligned deepening known facts use = case (nub (map (snd . successors . depthOf) 
       Eval _ r c v -> foldM (flip allE) within [c, r, v] >>= (`mp` thm)
       _ -> pure thm
 
-plan :: [Thm] -> Tm0 -> Tm0 -> Tactic Plan
-plan known = go
+-- | How the code evaluates in the environment: by a known evaluation
+-- where there is one of it, and by the clauses elsewhere, though not
+-- into code that is @sealed@. If the code is itself a call, the body of
+-- the function called is gone into even so.
+plan :: [Tm0] -> [Thm] -> Tm0 -> Tm0 -> ExceptT Stuck Tactic Plan
+plan sealed known = orKnown (byClauses (orKnown (byClauses go)))
   where
-    go r code = case [(thm, v) | thm <- known, Eval _ r' code' v <- [thm.concl], r' == r, code' == code] of
-      (thm, v) : _ -> pure (Plan v [thm] (\a -> maybe 0 fst (lookup thm.concl a.placed)) (had thm r code))
-      [] -> byClauses r code
+    go = orKnown $ \r code ->
+      if code `elem` sealed then throwE (Unentered r code) else byClauses go r code
+
+    orKnown unknown r code =
+      case [(thm, v) | thm <- known, Eval _ r' code' v <- [thm.concl], r' == r, code' == code] of
+        (thm, v) : _ -> pure (Plan v [thm] (\a -> maybe 0 fst (lookup thm.concl a.placed)) (had thm r code))
+        [] -> unknown r code
 
     -- A known evaluation where it is placed, deeper by the theorem that
     -- it can be had deeper, or failing that by the clauses again.
     had thm r code a n = case (lookup thm.concl a.placed, a.deepening.deeper) of
       (Just (o, there), _) | n == o -> pure there
       (Just (o, there), Just lemma) | n > o -> foldM (\t _ -> deepen lemma t) there [o + 1 .. n]
-      _ -> byClauses r code >>= \p -> p.at a n
+      _ -> unstuck (byClauses go r code) >>= \p -> p.at a n
 
     deepen lemma thm = case thm.concl of
       Eval k r c v -> foldM (flip allE) lemma [k, c, r, v] >>= (`mp` thm)
       _ -> pure thm
 
-    byClauses r code = case code of
+    -- By the clause for the code's form, a function's body by @called@.
+    byClauses called r code = case code of
       CVar Zero | u :. rest <- r -> leaf u (\k -> evalBy "var-here" [k, u, rest] [])
       CVar (Succ n) | u :. rest <- r -> do
         inner <- go rest (CVar n)
@@ -431,7 +566,7 @@ plan known = go
         argument <- go r a
         case function.value of
           Clo s b -> do
-            body <- go (argument.value :. s) b
+            body <- called (argument.value :. s) b
             let parts = [function, argument, body]
                 applied al n
                   | n >= 1 =
@@ -439,7 +574,7 @@ plan known = go
                         >>= evalBy "app" [over al (n - 1), r, f, a, s, b, argument.value, body.value]
                   | otherwise = failWith "evaluate: an application needs a depth of at least one"
             pure (Plan body.value (concatMap (.uses) parts) (\al -> 1 + least parts al) applied)
-          _ -> failWith "evaluate: applying something not known to be a closure"
+          _ -> throwE (Unevaluated "applying something not known to be a closure")
       CLet a b -> do
         definition <- go r a
         body <- go (definition.value :. r) b
@@ -473,7 +608,7 @@ plan known = go
                 "eq-different"
                 [k, r, a, b, t, e, left.value, right.value, branch.value]
                 (insertAt 2 different parts)
-      _ -> failWith "evaluate: no clause applies"
+      _ -> throwE (Unevaluated "no clause applies")
 
     insertAt i x xs = take i xs <> [x] <> drop i xs
 
@@ -488,14 +623,14 @@ plan known = go
 
     isNotPair t = case (t, find ((== instantiate t notPair) . (.concl)) known) of
       (_, Just fact) -> pure fact
-      (Atom _, Nothing) -> do
+      (Atom _, Nothing) -> lift $ do
         let eq = Equal t (free "$x" :. free "$y")
         assume eq >>= rule . Clash >>= impI eq >>= allI "$y" >>= allI "$x"
-      _ -> failWith "evaluate: splitting a value not known to be an atom"
+      _ -> throwE (Unsplit t)
 
     distinct x y = case find ((== Imp (Equal x y) Bot) . (.concl)) known of
       Just fact -> pure fact
       Nothing ->
-        assume (Equal x y) >>= decompose >>= \case
-          Refuted bot -> impI (Equal x y) bot
-          Equations _ -> failWith "evaluate: comparing values not known to differ"
+        lift (assume (Equal x y) >>= decompose) >>= \case
+          Refuted bot -> lift (impI (Equal x y) bot)
+          Equations _ -> throwE (Uncompared x y)

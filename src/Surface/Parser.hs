@@ -78,6 +78,7 @@ tacticWords =
   , "symex"
   , "constructor"
   , "evaluate"
+  , "evaluate_by_cases"
   , "rewrite"
   , "induction"
   , "by_cases"
@@ -309,6 +310,7 @@ tactic =
         <*> names "closed"
     , Constructor <$ keyword "constructor" <*> optional clauseName <*> option [] bindings
     , Evaluate <$ keyword "evaluate"
+    , EvaluateByCases <$ keyword "evaluate_by_cases" <*> names "closed"
     , Rewrite <$ keyword "rewrite" <*> (isJust <$> optional (symbol "<-")) <*> fact <*> optional (keyword "in" *> name)
     , Induction <$ keyword "induction" <*> name <*> names "as"
     , ByCases <$ keyword "by_cases" <*> term <* equals <*> term <*> option "h" (keyword "as" *> name)
