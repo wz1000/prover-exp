@@ -310,11 +310,15 @@ unaided = Deepening Nothing Nothing
 -- | Where the known evaluations that a plan rests on are to be had: each
 -- so many successors over one base depth.
 data Aligned = Aligned
-  { base :: Tm0
-  , placed :: [(Fm0, (Int, Thm))]
+  { placed :: [(Fm0, (Int, Thm))]
   -- ^ By the statement of the evaluation as it was known.
   , deepening :: Deepening
+  , depths :: [Tm0]
+  -- ^ The base and its successors, each made once however often used.
   }
+
+alignedAt :: Tm0 -> [(Fm0, (Int, Thm))] -> Deepening -> Aligned
+alignedAt base known deepening = Aligned known deepening (iterate Succ base)
 
 -- | How code evaluates, short of the depth.
 data Plan = Plan
@@ -327,7 +331,7 @@ data Plan = Plan
   }
 
 over :: Aligned -> Int -> Tm0
-over a n = iterate Succ a.base !! n
+over a n = a.depths !! n
 
 -- | A depth as successors over what is not one.
 successors :: Tm0 -> (Int, Tm0)
@@ -350,7 +354,7 @@ evaluate :: Deepening -> [Thm] -> Tm0 -> Tm0 -> Tm0 -> Tactic Thm
 evaluate deepening known k env code = do
   p <- unstuck (plan [] known env code)
   let (n, b) = successors k
-      a = Aligned b (over' b known) deepening
+      a = alignedAt b (over' b known) deepening
   if p.need a > n
     then failWith "evaluate: that depth is not enough"
     else p.at a n
@@ -519,12 +523,12 @@ over' b known =
 -- if they share it, else carried to a depth they are all within.
 aligned :: Deepening -> [Thm] -> [Thm] -> (Aligned -> Tactic Thm) -> Tactic Thm
 aligned deepening known facts use = case (nub (map (snd . successors . depthOf) facts), deepening.meet, facts) of
-  ([], _, _) -> use (Aligned Zero (over' Zero known) deepening)
-  ([b], _, _) -> use (Aligned b (over' b known) deepening)
+  ([], _, _) -> use (alignedAt Zero (over' Zero known) deepening)
+  ([b], _, _) -> use (alignedAt b (over' b known) deepening)
   (_, Just lemma, first : rest) -> go lemma (depthOf first) [(first.concl, first)] rest
   _ -> failWith "evaluate: known evaluations at different depths"
   where
-    go _ m done [] = use (Aligned m [(c, (0, thm)) | (c, thm) <- done] deepening)
+    go _ m done [] = use (alignedAt m [(c, (0, thm)) | (c, thm) <- done] deepening)
     go lemma m done (next : rest) = do
       both <- allE m lemma >>= allE (depthOf next)
       exE both $ \m' withins ->
