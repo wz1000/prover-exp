@@ -249,7 +249,7 @@ rewrite eq thm = case eq.concl of
 -- any.
 occurrences :: Tm0 -> Fm0 -> Maybe Fm1
 occurrences s p
-  | hole `Set.member` freeVars replaced = Just (abstract hole replaced)
+  | mentions hole replaced = Just (abstract hole replaced)
   | otherwise = Nothing
   where
     replaced = replace s hole p
@@ -269,9 +269,15 @@ replace s z = go
       Ex h p -> Ex h (go p)
     tm :: Tm c -> Tm c
     tm t
-      | strengthen t == Just s = free z
+      | is s t = free z
       | l :. r <- t = tm l :. tm r
       | otherwise = t
+    -- The same tree, which one with a bound variable is not.
+    is :: Tm0 -> Tm c -> Bool
+    is (Atom a) (Atom b) = a == b
+    is (l :. r) (l' :. r') = is l l' && is r r'
+    is (Var (Free x)) (Var (Free y)) = x == y
+    is _ _ = False
 
 -- | A term that mentions no bound variable.
 strengthen :: Tm ctx -> Maybe Tm0

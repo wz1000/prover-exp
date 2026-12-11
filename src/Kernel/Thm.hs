@@ -101,7 +101,7 @@ step = \case
     Bot -> ok g p
     _ -> bad "BotE" [q]
   AllI x (Sequent g p)
-    | x `Set.member` foldMap freeVars g -> bad "AllI: variable free in a hypothesis" [p]
+    | any (mentions x) g -> bad "AllI: variable free in a hypothesis" [p]
     | otherwise -> ok g (All (Hint x) (abstract x p))
   AllE t (Sequent g p) -> case p of
     All _ q -> ok g (instantiate t q)
@@ -111,7 +111,7 @@ step = \case
     | otherwise -> bad "ExI" [p, instantiate t q]
   ExE x (Sequent g e) (Sequent d r) -> case e of
     Ex _ q
-      | x `Set.member` (freeVars q <> freeVars r <> foldMap freeVars rest) ->
+      | mentions x q || mentions x r || any (mentions x) rest ->
           bad "ExE: variable not fresh" [e, r]
       | otherwise -> ok (g <> rest) r
       where

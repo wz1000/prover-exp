@@ -22,6 +22,7 @@ module Kernel.Formula
   , abstract
   , freeVars
   , termFreeVars
+  , mentions
   , notPair
   , applies
   ) where
@@ -161,6 +162,24 @@ termFreeVars :: Tm ctx -> Set Name
 termFreeVars = foldMap $ \case
   Free x -> Set.singleton x
   Bound _ -> mempty
+
+-- | Whether a name is free in a formula: membership in 'freeVars', found
+-- without making the set.
+mentions :: Name -> Fm ctx -> Bool
+mentions x = \case
+  Equal t u -> inTerm t || inTerm u
+  Atomic _ ts -> any inTerm ts
+  Bot -> False
+  And p q -> mentions x p || mentions x q
+  Or p q -> mentions x p || mentions x q
+  Imp p q -> mentions x p || mentions x q
+  All _ p -> mentions x p
+  Ex _ p -> mentions x p
+  where
+    inTerm :: Tm c -> Bool
+    inTerm = any $ \case
+      Free y -> y == x
+      Bound _ -> False
 
 -- | The bound variable is not a pair, which for a tree means it is an atom.
 notPair :: Fm1
