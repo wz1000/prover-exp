@@ -180,8 +180,8 @@ tests =
           [ "def swap = fun p -> case p of { a :: b -> b :: a ; _ -> p }"
           , "define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w"
           , "theorem t : forall p. exists w."
-          , "  applies(swap, p, w) /\\ (w = p \\/ (exists a b. w = b :: a /\\ p = a :: b))"
-          , "proof intro p evaluate_by_cases reflexivity qed"
+          , "  applies(swap, p, w) /\\ (w = p \\/ (exists a b. w = b :: a /\\ applies(swap, w, p)))"
+          , "proof intro p evaluate_by_cases evaluate qed"
           ]
     , testCase "what is known of a call is used where other code makes it" $
         accepted
