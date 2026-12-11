@@ -1,0 +1,349 @@
+-- Evaluation without its depth. Since any evaluations can be had at one
+-- depth, the rules of evaluation hold of "has this value at some depth",
+-- forwards and backwards, and the depth need not be spoken of.
+
+import determinism
+
+-- The code has the value in the environment.
+define evaluates(r, c, v) := exists k. Eval k r c v
+
+-- The tree is not a pair.
+define atomic(u) := forall x y. not (u = x :: y)
+
+theorem three_evaluations_at_one_depth :
+  forall k1 r1 c1 v1 k2 r2 c2 v2 k3 r3 c3 v3.
+    Eval k1 r1 c1 v1
+    -> Eval k2 r2 c2 v2
+    -> Eval k3 r3 c3 v3
+    -> exists m. Eval m r1 c1 v1 /\ Eval m r2 c2 v2 /\ Eval m r3 c3 v3
+proof
+  intro k1 r1 c1 v1 k2 r2 c2 v2 k3 r3 c3 v3 one two three
+  cases depths_meet[k1, k2] as [m from1 from2]
+  cases depths_meet[m, k3] as [n fromM from3]
+  exists n
+  split
+  { exact fromM (from1 one) }
+  { split
+    { exact fromM (from2 two) }
+    { exact from3 three }
+  }
+qed
+
+theorem evaluates_one_value :
+  forall r c v w. evaluates(r, c, v) -> evaluates(r, c, w) -> v = w
+proof
+  intro r c v w first second
+  cases first as [k one]
+  cases second as [j two]
+  exact evaluation_has_one_value one two
+qed
+
+-- The rules.
+
+theorem evaluates_var_here : forall u r. evaluates(u :: r, Var 0, u)
+proof
+  intro u r
+  exists 0
+  constructor var-here
+qed
+
+theorem evaluates_var_there :
+  forall u r n v. evaluates(r, Var n, v) -> evaluates(u :: r, Var (S :: n), v)
+proof
+  intro u r n v inner
+  cases inner as [k run]
+  exists k
+  constructor var-there
+qed
+
+theorem evaluates_quote : forall r v. evaluates(r, Quote v, v)
+proof
+  intro r v
+  exists 0
+  constructor quote
+qed
+
+theorem evaluates_pair :
+  forall r a b x y. evaluates(r, a, x) -> evaluates(r, b, y) -> evaluates(r, Pair a b, x :: y)
+proof
+  intro r a b x y first second
+  cases first as [k one]
+  cases second as [j two]
+  cases two_evaluations_at_one_depth one two as [m oneM twoM]
+  exists m
+  constructor pair
+qed
+
+theorem evaluates_lam :
+  forall r e b s. evaluates(r, e, s) -> evaluates(r, Lam e b, Clo s b)
+proof
+  intro r e b s captured
+  cases captured as [k run]
+  exists k
+  constructor lam
+qed
+
+theorem evaluates_app :
+  forall r f a s b u v.
+    evaluates(r, f, Clo s b)
+    -> evaluates(r, a, u)
+    -> evaluates(u :: s, b, v)
+    -> evaluates(r, App f a, v)
+proof
+  intro r f a s b u v function argument body
+  cases function as [k1 one]
+  cases argument as [k2 two]
+  cases body as [k3 three]
+  cases three_evaluations_at_one_depth one two three as [m oneM twoM threeM]
+  exists (S :: m)
+  constructor app
+qed
+
+theorem evaluates_let :
+  forall r a b u v. evaluates(r, a, u) -> evaluates(u :: r, b, v) -> evaluates(r, Let a b, v)
+proof
+  intro r a b u v definition body
+  cases definition as [k one]
+  cases body as [j two]
+  cases two_evaluations_at_one_depth one two as [m oneM twoM]
+  exists m
+  constructor let
+qed
+
+theorem evaluates_split_pair :
+  forall r s a b x y v.
+    evaluates(r, s, x :: y) -> evaluates(x :: y :: r, a, v) -> evaluates(r, Split s a b, v)
+proof
+  intro r s a b x y v scrutinee branch
+  cases scrutinee as [k one]
+  cases branch as [j two]
+  cases two_evaluations_at_one_depth one two as [m oneM twoM]
+  exists m
+  constructor split-pair
+qed
+
+theorem evaluates_split_atom :
+  forall r s a b u v.
+    evaluates(r, s, u) -> atomic(u) -> evaluates(r, b, v) -> evaluates(r, Split s a b, v)
+proof
+  intro r s a b u v scrutinee isAtom branch
+  cases scrutinee as [k one]
+  cases branch as [j two]
+  cases two_evaluations_at_one_depth one two as [m oneM twoM]
+  exists m
+  constructor split-atom
+qed
+
+theorem evaluates_eq_same :
+  forall r a b t e x v.
+    evaluates(r, a, x) -> evaluates(r, b, x) -> evaluates(r, t, v) -> evaluates(r, Eq a b t e, v)
+proof
+  intro r a b t e x v first second branch
+  cases first as [k1 one]
+  cases second as [k2 two]
+  cases branch as [k3 three]
+  cases three_evaluations_at_one_depth one two three as [m oneM twoM threeM]
+  exists m
+  constructor eq-same
+qed
+
+theorem evaluates_eq_different :
+  forall r a b t e x y v.
+    evaluates(r, a, x)
+    -> evaluates(r, b, y)
+    -> not (x = y)
+    -> evaluates(r, e, v)
+    -> evaluates(r, Eq a b t e, v)
+proof
+  intro r a b t e x y v first second differ branch
+  cases first as [k1 one]
+  cases second as [k2 two]
+  cases branch as [k3 three]
+  cases three_evaluations_at_one_depth one two three as [m oneM twoM threeM]
+  exists m
+  constructor eq-different
+qed
+
+-- The rules, read backwards.
+
+theorem evaluated_var_here : forall u r v. evaluates(u :: r, Var 0, v) -> v = u
+proof
+  intro u r v whole
+  cases whole as [k run]
+  invert run
+  reflexivity
+qed
+
+theorem evaluated_var_there :
+  forall u r n v. evaluates(u :: r, Var (S :: n), v) -> evaluates(r, Var n, v)
+proof
+  intro u r n v whole
+  cases whole as [k run]
+  invert run
+  exists k
+  exact run1
+qed
+
+theorem evaluated_quote : forall r q v. evaluates(r, Quote q, v) -> v = q
+proof
+  intro r q v whole
+  cases whole as [k run]
+  invert run
+  reflexivity
+qed
+
+theorem evaluated_pair :
+  forall r a b v.
+    evaluates(r, Pair a b, v)
+    -> exists x y. v = x :: y /\ evaluates(r, a, x) /\ evaluates(r, b, y)
+proof
+  intro r a b v whole
+  cases whole as [k run]
+  invert run
+  find Eval k r a one as first
+  find Eval k r b two as second
+  exists one two
+  split
+  { reflexivity }
+  { split
+    { exists k exact first }
+    { exists k exact second }
+  }
+qed
+
+theorem evaluated_lam :
+  forall r e b v. evaluates(r, Lam e b, v) -> exists s. v = Clo s b /\ evaluates(r, e, s)
+proof
+  intro r e b v whole
+  cases whole as [k run]
+  invert run
+  find Eval k r e saved as captured
+  exists saved
+  split
+  { reflexivity }
+  { exists k exact captured }
+qed
+
+theorem evaluated_app :
+  forall r f a v.
+    evaluates(r, App f a, v)
+    -> exists s b u.
+         evaluates(r, f, Clo s b) /\ evaluates(r, a, u) /\ evaluates(u :: s, b, v)
+proof
+  intro r f a v whole
+  cases whole as [k run]
+  invert run
+  find Eval level r f (Clo saved body) as function
+  find Eval level r a input as argument
+  exists saved body input
+  split
+  { exists level exact function }
+  { split
+    { exists level exact argument }
+    { exists level exact run3 }
+  }
+qed
+
+theorem evaluated_let :
+  forall r a b v.
+    evaluates(r, Let a b, v) -> exists u. evaluates(r, a, u) /\ evaluates(u :: r, b, v)
+proof
+  intro r a b v whole
+  cases whole as [k run]
+  invert run
+  find Eval k r a input as definition
+  exists input
+  split
+  { exists k exact definition }
+  { exists k exact run2 }
+qed
+
+theorem evaluated_split :
+  forall r s a b v.
+    evaluates(r, Split s a b, v)
+    -> (exists x y. evaluates(r, s, x :: y) /\ evaluates(x :: y :: r, a, v))
+       \/ (exists u. evaluates(r, s, u) /\ atomic(u) /\ evaluates(r, b, v))
+proof
+  intro r s a b v whole
+  cases whole as [k run]
+  invert run
+  { left
+    find Eval k r s (one :: two) as scrutinee
+    exists one two
+    split
+    { exists k exact scrutinee }
+    { exists k exact run2 }
+  }
+  { right
+    find Eval k r s result as scrutinee
+    exists result
+    split
+    { exists k exact scrutinee }
+    { split
+      { exact run2 }
+      { exists k exact run3 }
+    }
+  }
+qed
+
+theorem evaluated_eq :
+  forall r a b t e v.
+    evaluates(r, Eq a b t e, v)
+    -> exists x y.
+         evaluates(r, a, x)
+         /\ evaluates(r, b, y)
+         /\ ((x = y /\ evaluates(r, t, v)) \/ (not (x = y) /\ evaluates(r, e, v)))
+proof
+  intro r a b t e v whole
+  cases whole as [k run]
+  invert run
+  { find Eval k r a one as first
+    exists one one
+    split
+    { exists k exact first }
+    { split
+      { exists k exact run2 }
+      { left
+        split
+        { reflexivity }
+        { exists k exact run3 }
+      }
+    }
+  }
+  { find Eval k r a one as first
+    find Eval k r b two as second
+    exists one two
+    split
+    { exists k exact first }
+    { split
+      { exists k exact second }
+      { right
+        split
+        { exact run3 }
+        { exists k exact run4 }
+      }
+    }
+  }
+qed
+
+-- Calling a function is running its body with the argument in front of
+-- what it captured.
+
+theorem a_call_runs_the_body :
+  forall s b a v. applies(Clo s b, a, v) -> evaluates(a :: s, b, v)
+proof
+  intro s b a v call
+  cases call as [k run]
+  invert run
+  find Eval level (a :: s) b v as body
+  exists level
+  exact body
+qed
+
+theorem running_the_body_is_a_call :
+  forall s b a v. evaluates(a :: s, b, v) -> applies(Clo s b, a, v)
+proof
+  intro s b a v body
+  cases body as [k run]
+  evaluate
+qed

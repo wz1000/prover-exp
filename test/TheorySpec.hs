@@ -57,6 +57,10 @@ decides h =
 below :: Tm ctx -> Tm ctx -> Fm ctx
 below i n = Ex "x" (Eval Zero (weaken n) (CVar (weaken i)) (bound IZ))
 
+-- | The code has the value in the environment, at some depth.
+evaluates :: Tm ctx -> Tm ctx -> Tm ctx -> Fm ctx
+evaluates r c v = Ex "k" (Eval (bound IZ) (weaken r) (weaken c) (weaken v))
+
 applySelf, omega :: T v
 applySelf = CApp (CVar Zero) (CVar Zero)
 omega = CApp (CLam (CQuote Nil) applySelf) (CLam (CQuote Nil) applySelf)
@@ -154,6 +158,23 @@ tests =
               )
         ]
     , testGroup
+        "evaluation"
+        [ proves evaluation "evaluates_app" $
+            (All "r" . All "f" . All "a" . All "s" . All "b" . All "u" . All "v")
+              ( evaluates (bound I6) (bound I5) (Clo (bound I3) (bound I2))
+                  `Imp` ( evaluates (bound I6) (bound I4) (bound I1)
+                            `Imp` ( evaluates (bound I1 :. bound I3) (bound I2) (bound IZ)
+                                      `Imp` evaluates (bound I6) (CApp (bound I5) (bound I4)) (bound IZ)
+                                  )
+                        )
+              )
+        , proves evaluation "running_the_body_is_a_call" $
+            (All "s" . All "b" . All "a" . All "v")
+              ( evaluates (bound I1 :. bound I3) (bound I2) (bound IZ)
+                  `Imp` applies (Clo (bound I3) (bound I2)) (bound I1) (bound IZ)
+              )
+        ]
+    , testGroup
         "pigeonhole"
         [ proves pigeonhole "pigeonhole" $
             let sent = applies (bound I3) (bound I1) (bound IZ) `And` below (bound IZ) (bound I2)
@@ -178,6 +199,7 @@ tests =
     pigeonhole = "theories/pigeonhole.px"
     depths = "theories/depth.px"
     determinism = "theories/determinism.px"
+    evaluation = "theories/evaluation.px"
     identity = Clo Nil (CVar Zero)
     -- Isect (U 0) (fun x -> Pi x (fun y -> x))
     polymorphicIdentity = TIsect (TUniverse Zero) (Clo Nil (listOf [CQuote "Pi", CVar Zero, constant]))
