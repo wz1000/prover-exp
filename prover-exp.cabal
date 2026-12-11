@@ -23,6 +23,7 @@ library
   import:          lang
   hs-source-dirs:  src
   exposed-modules:
+    Encode
     Kernel.Code
     Kernel.Definition
     Kernel.Eval
