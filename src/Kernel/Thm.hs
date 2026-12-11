@@ -179,4 +179,7 @@ instance HasField "proof" Thm Proof where
 by :: Rule Thm -> Either Error Thm
 by rule = do
   s <- step (fmap (\(Thm s _) -> s) rule)
-  pure (Thm s (Proof (fmap (\(Thm _ p) -> p) rule)))
+  -- The proofs of the premises are taken out of them now, or the proof
+  -- would hold on to the premises themselves.
+  let premises = fmap (\(Thm _ p) -> p) rule
+  pure (foldr seq (Thm s (Proof premises)) premises)
