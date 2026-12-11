@@ -67,6 +67,32 @@ tests =
             theorems <- theory computability
             mapM_ (\(_, thm) -> either (Left . show) (Right . (.concl)) (check thm.proof) @?= Right thm.concl) theorems
         ]
+    , testGroup
+        "types"
+        [ proves types "nat_is_a_type" (EqType 0 TNat TNat)
+        , proves types "zero_is_a_number" (EqMember 0 TNat Zero Zero)
+        , proves types "successor_is_a_number" $
+            All "n" (Imp (EqMember 0 TNat (bound IZ) (bound IZ)) (EqMember 0 TNat (Succ (bound IZ)) (Succ (bound IZ))))
+        , proves types "equal_numbers_are_identical" $
+            All "a" (All "b" (Imp (EqMember 0 TNat (bound I1) (bound IZ)) (Equal (bound I1) (bound IZ))))
+        , proves types "identity_is_a_function_on_numbers" $
+            EqMember 0 (TPi TNat (Clo (TNat :. Nil) (CVar (Succ Zero)))) identity identity
+        , testCase "every theorem of the file is proved without hypotheses" $ do
+            theorems <- theory types
+            map fst (reverse theorems)
+              @?= [ "nat_is_a_type"
+                  , "zero_is_a_number"
+                  , "successor_is_a_number"
+                  , "equal_numbers_are_identical"
+                  , "functions_on_numbers_form_a_type"
+                  , "identity_is_a_function_on_numbers"
+                  , "equal_functions_can_be_different_programs"
+                  , "every_member_has_a_program"
+                  ]
+            mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
+        ]
     ]
   where
     computability = "theories/computability.px"
+    types = "theories/types.px"
+    identity = Clo Nil (CVar Zero)
