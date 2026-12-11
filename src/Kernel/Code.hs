@@ -86,6 +86,8 @@ pattern TSet :: T v -> T v -> T v
 pattern TSet domain family = Atom "Set" :. domain :. family :. Nil
 
 -- | Inhabited, by 'TRefl', when the two are equal members of the type.
+-- A type whatever the two are, so that it can say of any tree that it
+-- is a member.
 pattern TId :: T v -> T v -> T v -> T v
 pattern TId ty a b = Atom "Id" :. ty :. a :. b :. Nil
 

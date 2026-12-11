@@ -134,7 +134,7 @@ sameType n =
       "id"
       ["t", "a", "b", "t'", "a'", "b'"]
       [TId t a b, TId t' a' b']
-      [EqType n t t', EqMember n t a a', EqMember n t b b']
+      [EqType n t t', EqMember n t a a' `Or` Equal a a', EqMember n t b b' `Or` Equal b b']
   ]
     <> [Clause (universe i) [] [TUniverse (numeral i), TUniverse (numeral i)] [] | i <- [0 .. n - 1]]
     <> [Clause "lower" ["t", "t'"] [t, t'] [EqType (n - 1) t t'] | n > 0]
