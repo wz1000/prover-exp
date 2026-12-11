@@ -43,6 +43,21 @@ everyTreeEqualsItself = do
     by (Refl (x :. y)) >>= by . ImpI yy >>= by . ImpI xx >>= by . AllI "y" >>= by . AllI "x"
   by (Induct (Equal (bound IZ) (bound IZ)) atomCase pairCase)
 
+-- | The tree that every tree equals, if there were one.
+equalsAll :: Tm ctx -> Fm ctx
+equalsAll t = All "w" (Equal (weaken t) (bound IZ))
+
+-- | @∀z. ¬(∀w. z = w)@, since @A@ and @B@ differ.
+nothingEqualsAll :: Either Error Thm
+nothingEqualsAll = do
+  h <- by (Assume (equalsAll (free "z")))
+  isA <- by (AllE "A" h)
+  isB <- by (AllE "B" h)
+  by (Subst (Equal (bound IZ) "B") isA isB)
+    >>= by . Clash
+    >>= by . ImpI (equalsAll (free "z"))
+    >>= by . AllI "z"
+
 tests :: TestTree
 tests =
   testGroup
@@ -56,6 +71,13 @@ tests =
         rejects (by (Assume (Equal x "A")) >>= by . AllI "x")
     , testCase "instantiation" $
         (by (Refl x) >>= by . AllI "x" >>= by . AllE "B") `proves` Equal "B" "B"
+    , testCase "instantiating with a variable named like a bound one does not capture it" $ do
+        let w = free "w"
+        (nothingEqualsAll >>= by . AllE w) `proves` Imp (equalsAll w) Bot
+        rejects $ do
+          everythingEqualsItself <- by (Refl w) >>= by . AllI "w"
+          atW <- nothingEqualsAll >>= by . AllE w
+          by (ImpE atW everythingEqualsItself)
     , testCase "distinct atoms are unequal" $
         (by (Assume aIsB) >>= by . Clash >>= by . ImpI aIsB) `proves` Imp aIsB Bot
     , testCase "an atom is not a pair" $
