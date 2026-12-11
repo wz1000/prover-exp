@@ -60,6 +60,7 @@ diagonal decider = Clo (decider :. Nil) contrary
 halting :: Tactic Thm
 halting = do
   loops <- selfApplicationLoops
+  claim "h"
   specification <- assume (decides h)
   atProgram <- allE program specification
   answers <- andE1 atProgram

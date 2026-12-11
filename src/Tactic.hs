@@ -6,7 +6,12 @@ module Tactic
   , Failure (..)
   , failure
   , failWith
+  , orElse
+  , explaining
   , fresh
+  , claim
+  , inUse
+  , locally
   , rule
   , assume
   , impI
@@ -21,10 +26,12 @@ module Tactic
   , allE
   , exI
   , exE
+  , exEAs
   , exEs
   , refl
   , sym
   , rewrite
+  , occurrences
   , Decomposed (..)
   , decompose
   , decomposeAll
@@ -32,8 +39,10 @@ module Tactic
   ) where
 
 import Control.Monad.Trans.Class (lift)
-import Control.Monad.Trans.State.Strict (StateT, evalStateT, get, put)
+import Control.Monad.Trans.State.Strict (StateT (..), evalStateT, get, put)
 import Data.Bifunctor (first)
+import Data.Char (isDigit)
+import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -53,24 +62,65 @@ failure = \case
   Rejected e -> Pretty.kernelError e
   Failed message -> pretty message
 
-newtype Tactic a = Tactic (StateT Int (Either Failure) a)
+-- | A proof in progress. The state is the variable names in use.
+newtype Tactic a = Tactic (StateT (Set Name) (Either Failure) a)
   deriving newtype (Functor, Applicative, Monad)
 
 instance MonadFail Tactic where
   fail = failWith . Text.pack
 
 runTactic :: Tactic a -> Either Failure a
-runTactic (Tactic m) = evalStateT m 0
+runTactic (Tactic m) = evalStateT m mempty
 
 failWith :: Text -> Tactic a
 failWith = Tactic . lift . Left . Failed
 
--- | A variable name not handed out before.
+-- | The second proof, if the first fails.
+orElse :: Tactic a -> Tactic a -> Tactic a
+orElse (Tactic a) (Tactic b) =
+  Tactic (StateT (\names -> either (const (runStateT b names)) Right (runStateT a names)))
+
+-- | Say more about a failure.
+explaining :: (Text -> Text) -> Tactic a -> Tactic a
+explaining more (Tactic m) = Tactic (StateT (first explain . runStateT m))
+  where
+    explain = \case
+      Failed message -> Failed (more message)
+      Rejected e -> Failed (more (Pretty.render (Pretty.kernelError e)))
+
+-- | A variable name not in use: the hint, or the hint and a number.
 fresh :: Name -> Tactic Name
 fresh hint = Tactic $ do
-  n <- get
-  put (n + 1)
-  pure (Text.takeWhile (/= '#') hint <> "#" <> Text.pack (show n))
+  names <- get
+  let stem = Text.dropWhileEnd isDigit hint
+      numbered n
+        | candidate `Set.member` names = numbered (n + 1)
+        | otherwise = candidate
+        where
+          candidate = stem <> Text.pack (show (n :: Int))
+      name = if hint `Set.member` names then numbered 1 else hint
+  put (Set.insert name names)
+  pure name
+
+-- | Take a particular variable name into use.
+claim :: Name -> Tactic ()
+claim name = Tactic $ do
+  names <- get
+  if name `Set.member` names
+    then lift (Left (Failed ("the name " <> name <> " is already in use")))
+    else put (Set.insert name names)
+
+inUse :: Name -> Tactic Bool
+inUse name = Tactic (Set.member name <$> get)
+
+-- | A proof that leaves the names in use as it found them, so that the
+-- next branch can use the same ones.
+locally :: Tactic a -> Tactic a
+locally (Tactic m) = Tactic $ do
+  names <- get
+  result <- m
+  put names
+  pure result
 
 rule :: Rule Thm -> Tactic Thm
 rule = Tactic . lift . first Rejected . by
@@ -105,8 +155,8 @@ conjuncts n thm
 orE :: Thm -> (Thm -> Tactic Thm) -> (Thm -> Tactic Thm) -> Tactic Thm
 orE disjunction left right = case disjunction.concl of
   Or p q -> do
-    fromLeft <- assume p >>= left
-    fromRight <- assume q >>= right
+    fromLeft <- locally (assume p >>= left)
+    fromRight <- locally (assume q >>= right)
     rule (OrE disjunction fromLeft fromRight)
   _ -> failWith "orE: not a disjunction"
 
@@ -130,8 +180,14 @@ exI target witnesses thm = case (target, witnesses) of
 -- for the witness and the fact about it, and must not let it escape.
 exE :: Thm -> (Tm0 -> Thm -> Tactic Thm) -> Tactic Thm
 exE existential use = case existential.concl of
-  Ex (Hint hint) body -> do
-    x <- fresh hint
+  Ex (Hint hint) _ -> fresh hint >>= \x -> exEAs x existential use
+  _ -> failWith "exE: not an existential"
+
+-- | 'exE' with the variable's name given. The name must be in use
+-- already, and for nothing else.
+exEAs :: Name -> Thm -> (Tm0 -> Thm -> Tactic Thm) -> Tactic Thm
+exEAs x existential use = case existential.concl of
+  Ex _ body -> do
     result <- assume (instantiate (free x) body) >>= use (free x)
     rule (ExE x existential result)
   _ -> failWith "exE: not an existential"
@@ -146,21 +202,27 @@ refl = rule . Refl
 
 sym :: Thm -> Tactic Thm
 sym eq = case eq.concl of
-  Equal s _ -> do
-    z <- fresh "z"
-    refl s >>= rule . Subst (abstract z (Equal (free z) s)) eq
+  Equal s _ -> refl s >>= rule . Subst (abstract hole (Equal (free hole) s)) eq
   _ -> failWith "sym: not an equation"
+
+-- | A name for the place a motive abstracts. No variable has it.
+hole :: Name
+hole = "$hole"
 
 -- | Replace every occurrence of the equation's left side by its right.
 rewrite :: Thm -> Thm -> Tactic Thm
 rewrite eq thm = case eq.concl of
-  Equal s _ -> do
-    z <- fresh "z"
-    let replaced = replace s z thm.concl
-    if z `Set.member` freeVars replaced
-      then rule (Subst (abstract z replaced) eq thm)
-      else pure thm
+  Equal s _ -> maybe (pure thm) (\motive -> rule (Subst motive eq thm)) (occurrences s thm.concl)
   _ -> failWith "rewrite: not an equation"
+
+-- | The formula with every occurrence of the term abstracted, if it has
+-- any.
+occurrences :: Tm0 -> Fm0 -> Maybe Fm1
+occurrences s p
+  | hole `Set.member` freeVars replaced = Just (abstract hole replaced)
+  | otherwise = Nothing
+  where
+    replaced = replace s hole p
 
 replace :: Tm0 -> Name -> Fm ctx -> Fm ctx
 replace s z = go

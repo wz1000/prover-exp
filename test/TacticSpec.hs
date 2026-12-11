@@ -36,6 +36,10 @@ agrees env code = do
   built.hyps @?= mempty
   built.concl @?= ran.concl
 
+-- | With the given variable names taken into use.
+named :: [Name] -> Tactic a -> Tactic a
+named names tactic = mapM_ claim names *> tactic
+
 -- | The leaf's goal, when what it learned has made it an identity.
 trivially :: Leaf -> Tactic Thm
 trivially leaf = case leaf.goal of
@@ -71,7 +75,7 @@ tests =
         let run = Eval (free "k") (free "r") (CQuote "A") (free "v")
             goal = Equal (free "v") "A"
         thm <- proved $ do
-          evaluation <- assume run
+          evaluation <- named ["k", "r", "v"] (assume run)
           symex 0 [] goal [evaluation] trivially >>= impI run
         thm.hyps @?= mempty
         thm.concl @?= Imp run goal
@@ -79,13 +83,13 @@ tests =
         let run = Eval (free "k") ("A" :. "B" :. Nil) (var 1) (free "v")
             goal = Equal (free "v") "B"
         thm <- proved $ do
-          evaluation <- assume run
+          evaluation <- named ["k", "v"] (assume run)
           symex 0 [] goal [evaluation] trivially >>= impI run
         thm.concl @?= Imp run goal
     , testCase "an atom is not a function" $ do
         let run = Eval (free "k") Nil (CApp (CQuote "A") (CQuote "B")) (free "v")
         thm <- proved $ do
-          evaluation <- assume run
+          evaluation <- named ["k", "v"] (assume run)
           symex 1 [] Bot [evaluation] (\_ -> failWith "a case survived") >>= impI run
         thm.concl @?= Imp run Bot
     ]
