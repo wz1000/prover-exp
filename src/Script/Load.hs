@@ -18,7 +18,7 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import System.FilePath (normalise, takeDirectory, (<.>), (</>))
 
-import Kernel.Thm (Thm)
+import Kernel.Thm (Rule (Cited), Thm, by)
 import Script.Elaborate (Scope (..))
 import Script.Elaborate qualified as Elaborate
 import Script.Run
@@ -78,7 +78,8 @@ load textOf budget = \path -> evalStateT (runExceptT (file [] (normalise path)))
         declared "define" name (Context globals notations (Map.insert name abbreviation abbreviations) theorems)
       Theorem name written script -> do
         statement <- about name (Elaborate.formula closed written)
-        thm <- about name (prove loaded.context statement script)
+        unnamed <- about name (prove loaded.context statement script)
+        thm <- about name (first (const "cannot be named") (by (Cited name unnamed)))
         added <- declared "theorem" name (Context globals notations abbreviations (Map.insert name thm theorems))
         pure (Loaded added.context added.origins ((name, thm) : loaded.proved))
       where

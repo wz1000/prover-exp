@@ -63,6 +63,9 @@ data Rule r
   | Unfold r
   | -- | Run closed code in a closed environment within a step budget.
     EvalRun Int Tree Tree
+  | -- | What was proved, with a name for the proof. The rule asks
+    -- nothing; a checker of proofs can go through a named one once.
+    Cited Name r
   deriving stock (Functor, Foldable, Traversable)
 
 data Sequent = Sequent
@@ -146,6 +149,7 @@ step = \case
   EvalRun budget env code -> case eval budget env code of
     Right (v, depth) -> ok mempty (Eval (numeral depth) (embed env) (embed code) (embed v))
     Left _ -> bad "EvalRun: no value within budget" []
+  Cited _ s -> Right s
   where
     ok g p = Right (Sequent g p)
     bad rule ps = Left (Error rule ps)

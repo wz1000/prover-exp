@@ -20,3 +20,10 @@ def rec map = fun f xs -> case xs of { [] -> [] ; x :: rest -> f x :: map f rest
 def rec all = fun f xs -> case xs of { [] -> True ; x :: rest -> if f x then all f rest else False }
 
 def rec length = fun xs -> case xs of { [] -> 0 ; x :: rest -> S :: length rest }
+
+-- What a key is paired with in a list of pairs.
+def rec find = fun key pairs ->
+  case pairs of
+    { (k :: v) :: rest -> if k == key then Some v else find key rest
+    ; _ -> None
+    }

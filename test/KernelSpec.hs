@@ -132,6 +132,8 @@ tests =
             >>= by . Fold Evaluates [free "k", free "r", free "c", "A"]
     , testCase "a predicate with the wrong number of arguments does not unfold" $
         rejects (by (Assume (Atomic (SameType 0) [free "a"])) >>= by . Unfold)
+    , testCase "a proof given a name proves what it did" $
+        (by (Refl "A") >>= by . Cited "same") `proves` Equal "A" "A"
     , testCase "a proof replays to the theorem it came from" $
         case everyTreeEqualsItself of
           Left e -> assertFailure (show e)

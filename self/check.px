@@ -1,9 +1,10 @@
 -- The rules of the logic.
 --
 -- A proof is a rule with its arguments, the proofs of its premises among
--- them. Checking one gives Proved with the sequent it proves, hypotheses
--- a list without repeats and then the conclusion, or Refused with the rule
--- that was misapplied.
+-- them, or Cite with the name of a proof checked before. Checking one
+-- gives Proved with the sequent it proves, hypotheses a list without
+-- repeats and then the conclusion, or Refused with the rule that was
+-- misapplied.
 
 import definitions
 import eval
@@ -42,11 +43,12 @@ def apart = fun equation ->
     ; _ -> None
     }
 
--- A proof checked, given some formulas already known to be closed ones:
--- the hypotheses that the rules around the proof discharge, which it has
--- no need to look into again.
-def rec checkGiven = fun known proof ->
-  let check = checkGiven known in
+-- A proof checked, given what checking the proofs it cites by name gave,
+-- and some formulas already known to be closed ones: the hypotheses that
+-- the rules around the proof discharge, which it has no need to look
+-- into again.
+def rec checkGiven = fun cited known proof ->
+  let check = checkGiven cited known in
   case proof of
     { Assume p ->
         if (if member p known then True else isFormula 0 p)
@@ -55,7 +57,7 @@ def rec checkGiven = fun known proof ->
     ; ImpI p d ->
         if isFormula 0 p
           then
-            whenProved (checkGiven (p :: known) d) (fun g q ->
+            whenProved (checkGiven cited (p :: known) d) (fun g q ->
             Proved (remove p g) (Imp p q))
           else Refused ImpI
     ; ImpE d e ->
@@ -84,8 +86,8 @@ def rec checkGiven = fun known proof ->
         whenProved (check d) (fun g pq ->
         case pq of
           { Or p q ->
-              whenProved (checkGiven (p :: known) e) (fun h1 r1 ->
-              whenProved (checkGiven (q :: known) f) (fun h2 r2 ->
+              whenProved (checkGiven cited (p :: known) e) (fun h1 r1 ->
+              whenProved (checkGiven cited (q :: known) f) (fun h2 r2 ->
               if r1 == r2
                 then Proved (union g (union (remove p h1) (remove q h2))) r1
                 else Refused OrE))
@@ -119,7 +121,7 @@ def rec checkGiven = fun known proof ->
               if isAtom x
                 then
                   (let body = instantiate (Free x) q in
-                   whenProved (checkGiven (body :: known) e) (fun h r ->
+                   whenProved (checkGiven cited (body :: known) e) (fun h r ->
                    let rest = remove body h in
                    if both (avoids x q) (both (avoids x r) (all (avoids x) rest))
                      then Proved (union g rest) r
@@ -198,7 +200,22 @@ def rec checkGiven = fun known proof ->
               Proved [] (evaluates (Const depth) (Const env) (Const code) (Const v))
           ; _ -> Refused EvalRun
           }
+    ; Cite name -> case find name cited of { Some answer -> answer ; None -> Refused Cite }
     ; _ -> Refused Proof
     }
 
-def check = fun proof -> checkGiven [] proof
+-- Proofs checked in turn under their names, each free to cite those
+-- before it: every name with what checking its proof gave.
+def rec checkAll = fun cited proofs ->
+  case proofs of
+    { (name :: proof) :: rest ->
+        checkAll ((name :: checkGiven cited [] proof) :: cited) rest
+    ; _ -> cited
+    }
+
+-- A proof, after the proofs it cites.
+def check = fun given ->
+  case given of
+    { [proofs, proof] -> checkGiven (checkAll [] proofs) [] proof
+    ; _ -> Refused Proof
+    }

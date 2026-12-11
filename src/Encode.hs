@@ -7,11 +7,13 @@
 -- A term without variables is @Const@ of the tree it stands for, so a
 -- @Pair@ has a variable somewhere in it. A bound variable is the number
 -- of binders between it and its own. A proof is a rule of "Kernel.Thm"
--- with its arguments in order, hints left out.
+-- with its arguments in order, hints left out, and for a proof that has
+-- a name the name alone.
 module Encode
   ( term
   , formula
   , proof
+  , bundle
   , verdict
   ) where
 
@@ -84,6 +86,20 @@ proof (Proof rule) = case fmap proof rule of
   Fold p args d -> node "Fold" [predicate p, list (map term args), d]
   Unfold d -> node "Unfold" [d]
   EvalRun budget env code -> node "EvalRun" [count budget, env, code]
+  Cited name _ -> node "Cite" [Atom name]
+
+-- | A proof as a checker takes it: the proofs it cites, each once under
+-- its name and before anything that cites it, and then the proof.
+bundle :: Proof -> Tree
+bundle p = list [list (reverse (snd (visit (mempty, []) p))), proof p]
+  where
+    visit acc@(seen, _) (Proof rule) = case rule of
+      Cited name sub
+        | name `Set.member` seen -> acc
+        | otherwise ->
+            let (seen', done) = visit acc sub
+             in (Set.insert name seen', (Atom name :. proof sub) : done)
+      _ -> foldl' visit acc rule
 
 -- | What checking a proof came to: @Proved hyps concl@ with the
 -- hypotheses sorted as trees, or @Refused rule@.

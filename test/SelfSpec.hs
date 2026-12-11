@@ -46,11 +46,12 @@ refused self name p = testCase name $ do
   assertBool "the kernel accepts it" (isLeft (check p))
   agrees self p
 
--- | The checker refuses a tree, naming the rule.
+-- | The checker refuses a tree given as a proof that cites nothing,
+-- naming the rule.
 notAProof :: IO Globals -> String -> Tree -> Tree -> TestTree
 notAProof self name rule tree = testCase name $ do
   checker <- function self "check"
-  answer budget checker tree @?= Right (list ["Refused", rule])
+  answer budget checker (list [Nil, tree]) @?= Right (list ["Refused", rule])
 
 -- | The checker proves each theorem of a file as stated.
 theory :: IO Globals -> FilePath -> TestTree
@@ -166,6 +167,12 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
         , accepted self "Unfold, Fold, at trees" $
             roundTrip Evaluates [numeral 1, Nil, CApp (embed identity) (CQuote "A"), "A"]
         , accepted self "EvalRun" (Proof (EvalRun 100 Nil (CApp identity (CQuote "A"))))
+        , accepted self "a proof cited twice" $
+            let lemma = Proof (Cited "lemma" (assume aIsB |> ImpI aIsB))
+             in Proof (AndI lemma lemma)
+        , accepted self "a cited proof that cites another" $
+            let lemma = Proof (Cited "lemma" (assume aIsB |> ImpI aIsB))
+             in Proof (Cited "twice" (Proof (AndI lemma lemma))) |> AndE1
         ]
     , testGroup
         "refuses what the kernel refuses, by the same rule"
@@ -221,6 +228,8 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
             Proof (EvalRun 100 Nil (CApp (CQuote "A") (CQuote "B")))
         , refused self "a rule after one that is refused" $
             Proof (AndI (assume xIsA) (assume xIsA |> AndE1)) |> ImpI xIsA
+        , refused self "a cited proof that is refused" $
+            Proof (Cited "lemma" (assume xIsA |> AndE1)) |> ImpI xIsA
         ]
     , testCase "runs a program for exactly as many steps as the kernel" $ do
         append <- function self "append"
@@ -231,7 +240,11 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
           Just enough -> mapM_ (agrees self . within) [0, enough - 1, enough, enough + 1]
     , testGroup
         "refuses what is not a proof"
-        [ notAProof self "an atom" "Proof" "Junk"
+        [ testCase "what is not proofs and a proof" $ do
+            checker <- function self "check"
+            answer budget checker "Junk" @?= Right (list ["Refused", "Proof"])
+        , notAProof self "an atom" "Proof" "Junk"
+        , notAProof self "the name of no proof" "Cite" (list ["Cite", "nothing"])
         , notAProof self "a rule there is not" "Proof" $
             list ["Trust", Encode.formula aIsB]
         , notAProof self "a rule short of an argument" "Proof" $
