@@ -26,7 +26,8 @@ import Script.Load
 import Script.Run (Context (..))
 
 checked :: FilePath -> IO Loaded
-checked file = load (fmap Just . Text.readFile) 100000 file >>= either (assertFailure . Text.unpack) pure
+checked file =
+  load (fmap Just . Text.readFile) 10000000 file >>= either (assertFailure . Text.unpack) pure
 
 -- | The theorems a file proves, latest first.
 theory :: FilePath -> IO [(Text, Thm)]
@@ -295,6 +296,7 @@ tests =
         [ rests "theories/shapes.px" "pairedWith_returns"
         , rests "theories/substitution.px" "avoiding_shaped_ones_returns"
         , rests "theories/running.px" "run_always_returns"
+        , rests "theories/unfolding.px" "unfold_returns_shaped"
         ]
     , testGroup
         "pigeonhole"

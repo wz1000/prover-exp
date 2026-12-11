@@ -1,0 +1,557 @@
+-- What a predicate means at given arguments, as the checker written in
+-- the language works it out: for a predicate it accepts, and as many
+-- arguments as the predicate takes, it returns, with a shaped formula.
+--
+-- The meaning is put together from the predicate's clauses. A clause is
+-- good for so many arguments if its variables are counted by a number,
+-- it has that many patterns, and its premises are shaped.
+
+import ../self/definitions
+import evaluation
+import bounded
+import termination
+import shapes
+import substitution
+
+def isClause = fun a c ->
+  case c of
+    { Clause m patterns premises ->
+        both (isNumber m) (both (length patterns == a) (areShaped premises))
+    ; _ -> False
+    }
+
+def rec areClauses = fun a cs ->
+  case cs of { [] -> True ; c :: rest -> both (isClause a c) (areClauses a rest) ; _ -> False }
+
+define clauseFor(a, c) := returns2(isClause, a, c, True)
+
+define clausesFor(a, cs) := returns2(areClauses, a, cs, True)
+
+theorem the_first_of_clauses_is_a_clause :
+  forall a c cs. clausesFor(a, c :: cs) -> clauseFor(a, c) /\ clausesFor(a, cs)
+proof
+  intro a c cs whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque areClauses closed isClause
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem append_returns_clauses :
+  forall xs ys a.
+    clausesFor(a, xs) -> clausesFor(a, ys)
+    -> exists w. returns2(append, xs, ys, w) /\ clausesFor(a, w)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro ys a are others
+    cases are as [level testing]
+    symex testing depth 6 closed isClause
+    evaluate
+  }
+  { intro ys a are others
+    cases the_first_of_clauses_is_a_clause are as [headClause tailClauses]
+    cases forTail[ys, a] tailClauses others as [w1 ran1 clauses1]
+    evaluate
+    evaluate
+  }
+qed
+
+-- A list of shaped formulas with at least one in it.
+define someShaped(ps) := allShaped(ps) /\ (exists p rest. ps = p :: rest)
+
+theorem append_returns_shaped :
+  forall xs ys.
+    allShaped(xs) -> allShaped(ys) -> exists w. returns2(append, xs, ys, w) /\ allShaped(w)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro ys are others
+    cases are as [level testing]
+    symex testing depth 6 closed isShaped
+    evaluate
+  }
+  { intro ys are others
+    cases the_first_of_shaped_ones_is_shaped are as [headShaped tailShaped]
+    cases forTail[ys] tailShaped others as [w1 ran1 shaped1]
+    evaluate
+    evaluate
+  }
+qed
+
+theorem append_onto_some_shaped :
+  forall xs ys.
+    someShaped(xs) -> allShaped(ys) -> exists w. returns2(append, xs, ys, w) /\ someShaped(w)
+proof
+  intro xs ys some others
+  cases some as [are first rest isPair]
+  rewrite isPair in are
+  rewrite isPair
+  cases the_first_of_shaped_ones_is_shaped are as [firstShaped restShaped]
+  cases append_returns_shaped restShaped others as [w1 ran1 shaped1]
+  evaluate
+  evaluate
+qed
+
+theorem conj_returns_shaped :
+  forall ps. someShaped(ps) -> exists w. returns1(conj, ps, w) /\ shaped(w)
+proof
+  intro ps
+  induction ps as head tail forHead forTail
+  { intro some
+    cases some as [are first rest isPair]
+    have never := atom isPair
+    contradiction
+  }
+  { intro some
+    cases some as [are first rest isPair]
+    cases the_first_of_shaped_ones_is_shaped are as [headShaped tailShaped]
+    cases a_tree_is_a_pair_or_not[tail] as [second more isTail]
+    { have tailSome : someShaped(tail) {
+        split
+        { exact tailShaped }
+        { exists second more exact isTail }
+      }
+      cases forTail tailSome as [w1 ran1 shaped1]
+      rewrite isTail
+      rewrite isTail in ran1
+      evaluate
+      evaluate
+    }
+    { cases tailShaped as [level testing]
+      symex testing depth 6 closed isShaped
+      evaluate
+    }
+  }
+qed
+
+theorem disj_returns_shaped :
+  forall ps. someShaped(ps) -> exists w. returns1(disj, ps, w) /\ shaped(w)
+proof
+  intro ps
+  induction ps as head tail forHead forTail
+  { intro some
+    cases some as [are first rest isPair]
+    have never := atom isPair
+    contradiction
+  }
+  { intro some
+    cases some as [are first rest isPair]
+    cases the_first_of_shaped_ones_is_shaped are as [headShaped tailShaped]
+    cases a_tree_is_a_pair_or_not[tail] as [second more isTail]
+    { have tailSome : someShaped(tail) {
+        split
+        { exact tailShaped }
+        { exists second more exact isTail }
+      }
+      cases forTail tailSome as [w1 ran1 shaped1]
+      rewrite isTail
+      rewrite isTail in ran1
+      evaluate
+      evaluate
+    }
+    { cases tailShaped as [level testing]
+      symex testing depth 6 closed isShaped
+      evaluate
+    }
+  }
+qed
+
+theorem forSome_returns_shaped :
+  forall n p. numeral(n) -> shaped(p) -> exists w. returns2(forSome, n, p, w) /\ shaped(w)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro p isNumeral hasShape
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    evaluate
+  }
+  { intro p isNumeral hasShape
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have lower : numeral(tail) { evaluate }
+    cases forTail[p] lower hasShape as [w1 ran1 shaped1]
+    evaluate
+    evaluate
+  }
+qed
+
+-- The equations between the arguments and a clause's patterns, when
+-- there are as many of the one as of the other.
+theorem equations_returns_shaped :
+  forall actual patterns a.
+    returns1(length, actual, a) -> returns1(length, patterns, a)
+    -> exists w. returns2(equations, actual, patterns, w) /\ allShaped(w)
+proof
+  intro actual
+  induction actual as head tail forHead forTail
+  { intro patterns a counted alike
+    cases counted as [level counting]
+    symex counting depth 6 opaque length
+    evaluate
+    evaluate
+  }
+  { intro patterns a counted alike
+    cases counted as [level counting]
+    symex counting depth 6 opaque length
+    find Eval lower (tail :: others) body fewer as countedTail
+    have shorter : returns1(length, tail, fewer) { evaluate }
+    cases alike as [level2 counting2]
+    symex counting2 depth 6 opaque length
+    have isPatterns : patterns = patterns { reflexivity }
+    find (pattern1 :: otherPatterns) = allPatterns as patternParts
+    have shorter2 : returns1(length, otherPatterns, fewer) { evaluate }
+    cases forTail[otherPatterns, fewer] shorter shorter2 as [w1 ran1 shaped1]
+    evaluate
+    evaluate
+  }
+qed
+
+theorem equations_returns_some_shaped :
+  forall actual patterns b.
+    returns1(length, actual, S :: b) -> returns1(length, patterns, S :: b)
+    -> exists w. returns2(equations, actual, patterns, w) /\ someShaped(w)
+proof
+  intro actual patterns b counted alike
+  cases counted as [level counting]
+  symex counting depth 6 opaque length
+  have isActual : actual = actual { reflexivity }
+  find (actual1 :: otherActual) = allActual as actualParts
+  have shorter : returns1(length, otherActual, b) { evaluate }
+  cases alike as [level2 counting2]
+  symex counting2 depth 6 opaque length
+  have isPatterns : patterns = patterns { reflexivity }
+  find (pattern1 :: otherPatterns) = allPatterns as patternParts
+  have shorter2 : returns1(length, otherPatterns, b) { evaluate }
+  cases equations_returns_shaped shorter shorter2 as [w1 ran1 shaped1]
+  evaluate
+  evaluate
+qed
+
+-- A clause at given arguments.
+theorem holds_returns_shaped :
+  forall actual c b.
+    clauseFor(S :: b, c) -> returns1(length, actual, S :: b)
+    -> exists w. returns2(holds, actual, c, w) /\ shaped(w)
+proof
+  intro actual c b good counted
+  cases good as [level testing]
+  symex testing depth 8 closed isNumber length areShaped
+  have isC : c = c { reflexivity }
+  find (Clause vars patterns premises) = clause0 as clauseParts
+  have varsNumeral : numeral(vars) { evaluate }
+  have patternsCounted : returns1(length, patterns, S :: b) { evaluate }
+  have premisesShaped : allShaped(premises) { evaluate }
+  cases equations_returns_some_shaped counted patternsCounted as [w1 ran1 some1]
+  cases append_onto_some_shaped some1 premisesShaped as [w2 ran2 some2]
+  cases conj_returns_shaped some2 as [w3 ran3 shaped3]
+  cases forSome_returns_shaped varsNumeral shaped3 as [w4 ran4 shaped4]
+  evaluate
+qed
+
+theorem holding_each_clause_returns :
+  forall cs actual b.
+    clausesFor(S :: b, cs) -> returns1(length, actual, S :: b)
+    -> exists w.
+         evaluates(Nil, mapOver(App (Quote holds) (Quote actual), cs), w)
+         /\ allShaped(w)
+         /\ (forall c rest. cs = c :: rest -> exists p others. w = p :: others)
+proof
+  intro cs
+  induction cs as head tail forHead forTail
+  { intro actual b are counted
+    cases are as [level testing]
+    symex testing depth 6 closed isClause
+    evaluate
+    { evaluate }
+    { intro c rest same contradiction }
+  }
+  { intro actual b are counted
+    cases the_first_of_clauses_is_a_clause are as [headClause tailClauses]
+    cases forTail[actual, b] tailClauses counted as [w1 ran1 shaped1 some1]
+    cases holds_returns_shaped headClause counted as [w2 ran2 shaped2]
+    evaluate
+    { evaluate }
+    { intro c rest same exists w2 w1 reflexivity }
+  }
+qed
+
+-- From a predicate's clauses, if there are any, to what it means.
+theorem a_predicate_unfolds_from_its_clauses :
+  forall cs args b.
+    clausesFor(S :: b, cs) -> (exists c rest. cs = c :: rest) -> returns1(length, args, S :: b)
+    -> exists ws w.
+         evaluates(Nil, mapOver(App (Quote holds) (Quote args), cs), ws)
+         /\ returns1(disj, ws, w)
+         /\ shaped(w)
+proof
+  intro cs args b clauses some counted
+  cases some as [c rest isPair]
+  cases holding_each_clause_returns clauses counted as [ws ranMap shapedWs someWs]
+  have isSome : someShaped(ws) {
+    split
+    { exact shapedWs }
+    { exact someWs isPair }
+  }
+  cases disj_returns_shaped isSome as [w ranDisj shapedW]
+  exists ws w
+  split
+  { exact ranMap }
+  { split
+    { exact ranDisj }
+    { exact shapedW }
+  }
+qed
+
+-- The clauses of the predicates. Those worked out beforehand are good by
+-- working it out; those for a level that is only known to be a number,
+-- by what the level's own are and the ones every level has.
+
+theorem the_clauses_of_evaluation_are_clauses : clausesFor(4, evaluation)
+proof
+  evaluate
+qed
+
+theorem the_clauses_of_types_are_clauses : clausesFor(2, types0) /\ clausesFor(2, types1)
+proof
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem the_clauses_of_members_are_clauses : clausesFor(3, members0) /\ clausesFor(3, members1)
+proof
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem universeType_is_a_clause :
+  forall k. exists c. returns1(universeType, k, c) /\ clauseFor(2, c)
+proof
+  intro k
+  evaluate
+  evaluate
+qed
+
+theorem universeTypes_are_clauses :
+  forall n. numeral(n) -> exists w. returns1(universeTypes, n, w) /\ clausesFor(2, w)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    evaluate
+    evaluate
+  }
+  { intro isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have lower : numeral(tail) { evaluate }
+    cases forTail lower as [w1 ran1 clauses1]
+    cases universeType_is_a_clause[tail] as [c ran2 clause2]
+    have single : clausesFor(2, [c]) { evaluate }
+    cases append_returns_clauses clauses1 single as [w3 ran3 clauses3]
+    evaluate
+  }
+qed
+
+theorem lowerType_is_a_clause :
+  forall m. numeral(m) -> exists c. returns1(lowerType, m, c) /\ clauseFor(2, c)
+proof
+  intro m isNumeral
+  evaluate
+  evaluate
+qed
+
+theorem lowerTypes_are_clauses :
+  forall n. numeral(n) -> exists w. returns1(lowerTypes, n, w) /\ clausesFor(2, w)
+proof
+  intro n isNumeral
+  cases isNumeral as [level testing]
+  symex testing depth 6 opaque isNumber
+  { evaluate evaluate }
+  { have isN : n = n { reflexivity }
+    find (S :: lesser) = wholeN as nParts
+    have lower : numeral(lesser) { evaluate }
+    cases lowerType_is_a_clause lower as [c ran1 clause1]
+    evaluate
+    evaluate
+  }
+qed
+
+theorem typeClauses_are_clauses :
+  forall n.
+    numeral(n)
+    -> exists w. returns1(typeClauses, n, w) /\ clausesFor(2, w) /\ (exists c rest. w = c :: rest)
+proof
+  intro n isNumeral
+  cases universeTypes_are_clauses isNumeral as [w1 ran1 clauses1]
+  cases lowerTypes_are_clauses isNumeral as [w2 ran2 clauses2]
+  cases append_returns_clauses clauses1 clauses2 as [w3 ran3 clauses3]
+  evaluate
+  evaluate
+qed
+
+theorem universeMember_is_a_clause :
+  forall k. numeral(k) -> exists c. returns1(universeMember, k, c) /\ clauseFor(3, c)
+proof
+  intro k isNumeral
+  evaluate
+  evaluate
+qed
+
+theorem universeMembers_are_clauses :
+  forall n. numeral(n) -> exists w. returns1(universeMembers, n, w) /\ clausesFor(3, w)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    evaluate
+    evaluate
+  }
+  { intro isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have lower : numeral(tail) { evaluate }
+    cases forTail lower as [w1 ran1 clauses1]
+    cases universeMember_is_a_clause lower as [c ran2 clause2]
+    have single : clausesFor(3, [c]) { evaluate }
+    cases append_returns_clauses clauses1 single as [w3 ran3 clauses3]
+    evaluate
+  }
+qed
+
+theorem lowerMember_is_a_clause :
+  forall m. numeral(m) -> exists c. returns1(lowerMember, m, c) /\ clauseFor(3, c)
+proof
+  intro m isNumeral
+  evaluate
+  evaluate
+qed
+
+theorem lowerMembers_are_clauses :
+  forall n. numeral(n) -> exists w. returns1(lowerMembers, n, w) /\ clausesFor(3, w)
+proof
+  intro n isNumeral
+  cases isNumeral as [level testing]
+  symex testing depth 6 opaque isNumber
+  { evaluate evaluate }
+  { have isN : n = n { reflexivity }
+    find (S :: lesser) = wholeN as nParts
+    have lower : numeral(lesser) { evaluate }
+    cases lowerMember_is_a_clause lower as [c ran1 clause1]
+    evaluate
+    evaluate
+  }
+qed
+
+theorem memberClauses_are_clauses :
+  forall n.
+    numeral(n)
+    -> exists w.
+         returns1(memberClauses, n, w) /\ clausesFor(3, w) /\ (exists c rest. w = c :: rest)
+proof
+  intro n isNumeral
+  cases universeMembers_are_clauses isNumeral as [w1 ran1 clauses1]
+  cases lowerMembers_are_clauses isNumeral as [w2 ran2 clauses2]
+  cases append_returns_clauses clauses1 clauses2 as [w3 ran3 clauses3]
+  evaluate
+  evaluate
+qed
+
+-- What a predicate that the checker accepts means, at as many arguments
+-- as it takes.
+theorem unfold_returns_shaped :
+  forall q args a.
+    returns1(isPredicate, q, True) -> returns1(arity, q, a) -> returns1(length, args, a)
+    -> exists w. returns2(unfold, q, args, w) /\ shaped(w)
+proof
+  intro q args a accepted takes counted
+  cases accepted as [level testing]
+  symex testing depth 6 closed isNumber
+  { cases takes as [level2 taking]
+    symex taking depth 4
+    have isTable : evaluation = evaluation { reflexivity }
+    find (clause1 :: others) = table as tableParts
+    have some : exists c rest. evaluation = c :: rest { exists clause1 others reflexivity }
+    cases a_predicate_unfolds_from_its_clauses the_clauses_of_evaluation_are_clauses some counted
+      as [ws w ranMap ranDisj shapedW]
+    evaluate
+  }
+  { cases takes as [level2 taking]
+    symex taking depth 4
+    have isQ : q = q { reflexivity }
+    find (SameType universe) = predicate as qParts
+    have isNumeral : numeral(universe) { evaluate }
+    cases isNumeral as [level3 numbering]
+    symex numbering depth 6 opaque isNumber
+    { cases the_clauses_of_types_are_clauses as [forZero forOne]
+      have isTable : types0 = types0 { reflexivity }
+      find (clause1 :: others) = table as tableParts
+      have some : exists c rest. types0 = c :: rest { exists clause1 others reflexivity }
+      cases a_predicate_unfolds_from_its_clauses forZero some counted
+        as [ws w ranMap ranDisj shapedW]
+      evaluate
+    }
+    { have isUniverse : universe = universe { reflexivity }
+      find (S :: lesser) = wholeUniverse as universeParts
+      by_cases lesser = 0 as isZero
+      { rewrite isZero
+        cases the_clauses_of_types_are_clauses as [forZero forOne]
+        have isTable : types1 = types1 { reflexivity }
+        find (clause1 :: others) = table as tableParts
+        have some : exists c rest. types1 = c :: rest { exists clause1 others reflexivity }
+        cases a_predicate_unfolds_from_its_clauses forOne some counted
+          as [ws w ranMap ranDisj shapedW]
+        evaluate
+      }
+      { have higher : numeral(universe) { evaluate }
+        cases typeClauses_are_clauses higher as [cs ranTable clauses some]
+        cases a_predicate_unfolds_from_its_clauses clauses some counted
+          as [ws w ranMap ranDisj shapedW]
+        evaluate
+      }
+    }
+  }
+  { cases takes as [level2 taking]
+    symex taking depth 4
+    have isQ : q = q { reflexivity }
+    find (SameMember universe) = predicate as qParts
+    have isNumeral : numeral(universe) { evaluate }
+    cases isNumeral as [level3 numbering]
+    symex numbering depth 6 opaque isNumber
+    { cases the_clauses_of_members_are_clauses as [forZero forOne]
+      have isTable : members0 = members0 { reflexivity }
+      find (clause1 :: others) = table as tableParts
+      have some : exists c rest. members0 = c :: rest { exists clause1 others reflexivity }
+      cases a_predicate_unfolds_from_its_clauses forZero some counted
+        as [ws w ranMap ranDisj shapedW]
+      evaluate
+    }
+    { have isUniverse : universe = universe { reflexivity }
+      find (S :: lesser) = wholeUniverse as universeParts
+      by_cases lesser = 0 as isZero
+      { rewrite isZero
+        cases the_clauses_of_members_are_clauses as [forZero forOne]
+        have isTable : members1 = members1 { reflexivity }
+        find (clause1 :: others) = table as tableParts
+        have some : exists c rest. members1 = c :: rest { exists clause1 others reflexivity }
+        cases a_predicate_unfolds_from_its_clauses forOne some counted
+          as [ws w ranMap ranDisj shapedW]
+        evaluate
+      }
+      { have higher : numeral(universe) { evaluate }
+        cases memberClauses_are_clauses higher as [cs ranTable clauses some]
+        cases a_predicate_unfolds_from_its_clauses clauses some counted
+          as [ws w ranMap ranDisj shapedW]
+        evaluate
+      }
+    }
+  }
+qed
