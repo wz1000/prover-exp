@@ -183,6 +183,14 @@ tests =
           , "  applies(swap, p, w) /\\ (w = p \\/ (exists a b. w = b :: a /\\ p = a :: b))"
           , "proof intro p evaluate_by_cases reflexivity qed"
           ]
+    , testCase "what is known of a call is used where other code makes it" $
+        accepted
+          [ "def rec count = fun n -> case n of { S :: k -> count k ; _ -> Done }"
+          , "def twice = fun n -> [count n, count n]"
+          , "define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w"
+          , "theorem t : forall n w. applies(count, n, w) -> applies(twice, n, [w, w])"
+          , "proof intro n w known evaluate qed"
+          ]
     , testCase "up to a call of a function it is not to go into" $
         refused "still to prove" (descent <> ["  }", "qed"])
     , testCase "and past it when what the call returns is known" $

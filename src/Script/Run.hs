@@ -347,18 +347,18 @@ execute context goal tactic next = case tactic of
           values <- traverse (valueOf found) c.vars
           discharge goal next (map (fill found) premises) >>= byClause predicate c.name values
     _ -> failWith "the goal is not a defined predicate"
-  Syntax.Evaluate -> do
-    (k, env, code, conclude) <- evaluation goal.target
-    let known = map snd goal.facts
-        finish = conclude known (\wanted -> next goal{target = wanted})
+  Syntax.Evaluate -> knowingCalls goal $ \g -> do
+    (k, env, code, conclude) <- evaluation g.target
+    let known = map snd g.facts
+        finish = conclude known (\wanted -> next g{target = wanted})
     case k of
       Var (Free m) | isUnknown m -> evaluateAtSomeDepth deepening known env code finish
       _ -> evaluate deepening known k env code >>= finish
-  Syntax.EvaluateByCases shut -> do
+  Syntax.EvaluateByCases shut -> knowingCalls goal $ \g -> do
     existing <- namesInUse
     sealed <- traverse bodyOf shut
     let toEvaluate target = (\(_, env, code, conclude) -> (env, code, conclude)) <$> evaluation target
-    evaluateByCases deepening sealed toEvaluate goal.target (map snd goal.facts) (atLeaf existing "branch")
+    evaluateByCases deepening sealed toEvaluate g.target (map snd g.facts) (atLeafOf g next existing "branch")
   Syntax.Rewrite backwards written place -> do
     equation <- fact context goal written >>= if backwards then sym else pure
     case (place, equation.concl) of
@@ -507,8 +507,10 @@ execute context goal tactic next = case tactic of
     -- and names already there are brought in line with it, a variable of
     -- theirs that it replaced becomes a name for what replaced it, and a
     -- branch that the hypotheses now make absurd is closed.
-    atLeaf existing name leaf = do
-      before <- traverse (traverse (adapt leaf)) goal.facts
+    atLeaf = atLeafOf goal next
+
+    atLeafOf g continue existing name leaf = do
+      before <- traverse (traverse (adapt leaf)) g.facts
       firstJust absurdity (map snd before) >>= \case
         Just bot -> exFalso leaf.goal bot
         Nothing -> do
@@ -519,8 +521,37 @@ execute context goal tactic next = case tactic of
                 , Equal (Var (Free x)) _ <- [thm.concl]
                 , x `Set.member` existing
                 ]
-              named = replaced <> [(n, adaptTerm leaf t) | (n, t) <- goal.terms]
-          next (Goal known named leaf.goal)
+              named = replaced <> [(n, adaptTerm leaf t) | (n, t) <- g.terms]
+          continue (Goal known named leaf.goal)
+
+    -- What is known of a function's call as a whole, that for some
+    -- arguments it returns a value, is first taken to what it says of
+    -- the function's body: which is where evaluating other code that
+    -- makes the call comes to.
+    knowingCalls = opening []
+
+    opening done g continue = firstJust unopened g.facts >>= \case
+      Nothing -> continue g
+      Just (name, whole, body) -> do
+        existing <- namesInUse
+        exE whole $ \_ call ->
+          symex 16 [] [] [body] g.target [call] $
+            atLeafOf g (\g' -> opening (name : done) g' continue) existing name
+      where
+        unopened (name, thm) = case thm.concl of
+          Ex _ at
+            | name `notElem` done
+            , Eval (Var (Free "$depth")) Nil code value <- instantiate (free "$depth") at
+            , "$depth" `Set.notMember` foldMap termFreeVars [code, value] ->
+                calledBody code >>= \case
+                  Just (env, body)
+                    | not (any (isBody env body value . (.concl) . snd) g.facts) ->
+                        pure (Just (name, thm, body))
+                  _ -> pure Nothing
+          _ -> pure Nothing
+        isBody env body value = \case
+          Eval _ env' body' value' -> env' == env && body' == body && value' == value
+          _ -> False
 
 -- | What to call the facts that come of a fact: after its own name, less
 -- any number that has.

@@ -12,6 +12,7 @@ module Tactic.Eval
   , evaluate
   , evaluateAtSomeDepth
   , evaluateByCases
+  , calledBody
   ) where
 
 import Control.Monad (foldM)
@@ -364,6 +365,22 @@ atSomeDepth :: Deepening -> [Thm] -> Plan -> (Thm -> Tactic Thm) -> Tactic Thm
 atSomeDepth deepening known p use =
   aligned deepening known (nubBy (\x y -> x.concl == y.concl) p.uses) $ \a ->
     p.at a (p.need a) >>= use
+
+-- | For a call of a function that is given whole, whatever its arguments
+-- evaluate to: the environment and the code that evaluating the call
+-- comes to once the function has the last of them.
+calledBody :: Tm0 -> Tactic (Maybe (Tm0, Tm0))
+calledBody = \case
+  CApp function argument | given function ->
+    runExceptT ((,) <$> plan [] [] Nil function <*> plan [] [] Nil argument) >>= \case
+      Right (f, a) | Clo s b <- f.value -> pure (Just (a.value :. s, b))
+      _ -> pure Nothing
+  _ -> pure Nothing
+  where
+    given = \case
+      CQuote f@(Clo _ _) -> null f
+      CApp function _ -> given function
+      _ -> False
 
 -- | Why code was not evaluated.
 data Stuck
