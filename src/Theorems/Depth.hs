@@ -10,6 +10,7 @@ import Kernel.Formula
 import Kernel.Thm
 import Kernel.Tree
 import Tactic
+import Tactic.Clause
 import Tactic.Eval
 
 -- | @∀n k j r v. Eval k r (Var n) v → Eval j r (Var n) v@: looking up a
@@ -34,7 +35,7 @@ variableAtAnyDepth = do
               lifted <- traverse (lift leaf) (evaluations leaf)
               Eval depth env code _ <- pure leaf.goal
               evaluate lifted depth env code
-        evalCases evaluation (at j n) (\c -> symex 0 [] (at j n) (extra <> c.equations <> c.premises) rebuild)
+        casesOf evaluation (at j n) (\c -> symex 0 [] (at j n) (extra <> c.equations <> c.premises) rebuild)
           >>= impI (at k n)
           >>= generalise
   atomCase <- do

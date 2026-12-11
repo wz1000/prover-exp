@@ -10,7 +10,8 @@ module Kernel.Formula
   , free
   , bound
   , Hint (..)
-  , Fm (..)
+  , Pred (..)
+  , Fm (.., Eval)
   , Fm0
   , Fm1
   , subst
@@ -22,6 +23,7 @@ module Kernel.Formula
   , freeVars
   , termFreeVars
   , notPair
+  , applies
   ) where
 
 import Data.Set (Set)
@@ -30,6 +32,7 @@ import Data.String (IsString)
 import Data.Text (Text)
 import DeBruijn (Ctx1, EmptyCtx, Idx, S, absurdIdx, unIdx, pattern I1, pattern I2, pattern IS, pattern IZ)
 
+import Kernel.Code
 import Kernel.Tree
 
 type Name = Text
@@ -59,11 +62,14 @@ instance Eq Hint where
 instance Ord Hint where
   compare _ _ = EQ
 
+-- | The predicates that "Kernel.Definition" gives meaning to.
+data Pred
+  = Evaluates
+  deriving stock (Eq, Ord, Show)
+
 data Fm ctx
   = Equal (Tm ctx) (Tm ctx)
-  | -- | @Eval k env code value@: @code@ evaluates to @value@ in @env@,
-    -- nesting applications at most @k@ deep.
-    Eval (Tm ctx) (Tm ctx) (Tm ctx) (Tm ctx)
+  | Atomic Pred [Tm ctx]
   | Bot
   | And (Fm ctx) (Fm ctx)
   | Or (Fm ctx) (Fm ctx)
@@ -77,6 +83,11 @@ deriving stock instance Ord (Fm ctx)
 
 deriving stock instance Show (Fm ctx)
 
+-- | @Eval k env code value@: @code@ evaluates to @value@ in @env@, nesting
+-- applications at most @k@ deep.
+pattern Eval :: Tm ctx -> Tm ctx -> Tm ctx -> Tm ctx -> Fm ctx
+pattern Eval k env code value = Atomic Evaluates [k, env, code, value]
+
 type Fm0 = Fm EmptyCtx
 
 type Fm1 = Fm Ctx1
@@ -85,7 +96,7 @@ type Fm1 = Fm Ctx1
 subst :: (V a -> Tm b) -> Fm a -> Fm b
 subst s = \case
   Equal t u -> Equal (t >>= s) (u >>= s)
-  Eval k r c v -> Eval (k >>= s) (r >>= s) (c >>= s) (v >>= s)
+  Atomic p ts -> Atomic p (map (>>= s) ts)
   Bot -> Bot
   And p q -> And (subst s p) (subst s q)
   Or p q -> Or (subst s p) (subst s q)
@@ -126,7 +137,7 @@ abstract x = subst $ \case
 freeVars :: Fm ctx -> Set Name
 freeVars = \case
   Equal t u -> foldMap termFreeVars [t, u]
-  Eval k r c v -> foldMap termFreeVars [k, r, c, v]
+  Atomic _ ts -> foldMap termFreeVars ts
   Bot -> mempty
   And p q -> freeVars p <> freeVars q
   Or p q -> freeVars p <> freeVars q
@@ -142,3 +153,8 @@ termFreeVars = foldMap $ \case
 -- | The bound variable is not a pair, which for a tree means it is an atom.
 notPair :: Fm1
 notPair = All "x" (All "y" (Imp (Equal (bound I2) (bound I1 :. bound IZ)) Bot))
+
+-- | The function, applied to the argument, gives the result.
+applies :: Tm ctx -> Tm ctx -> Tm ctx -> Fm ctx
+applies f a result =
+  Ex "k" (Eval (bound IZ) Nil (CApp (CQuote (weaken f)) (CQuote (weaken a))) (weaken result))

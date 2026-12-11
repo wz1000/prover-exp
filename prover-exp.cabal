@@ -25,7 +25,7 @@ library
   exposed-modules:
     Kernel.Code
     Kernel.Eval
-    Kernel.Evaluation
+    Kernel.Definition
     Kernel.Formula
     Kernel.Thm
     Kernel.Tree
@@ -34,6 +34,7 @@ library
     Surface.Parser
     Surface.Syntax
     Tactic
+    Tactic.Clause
     Tactic.Eval
     Theorems.Depth
     Theorems.Divergence

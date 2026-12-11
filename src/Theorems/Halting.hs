@@ -1,7 +1,6 @@
 -- | No program decides which programs halt.
 module Theorems.Halting
   ( halts
-  , applies
   , decides
   , halting
   ) where
@@ -19,11 +18,6 @@ import Theorems.Divergence
 -- | The code, run on its own, has a value.
 halts :: Tm ctx -> Fm ctx
 halts code = Ex "k" (Ex "v" (Eval (bound I1) Nil (weaken (weaken code)) (bound IZ)))
-
--- | The function applied to the argument gives the result.
-applies :: Tm ctx -> Tm ctx -> Tm ctx -> Fm ctx
-applies f a w =
-  Ex "k" (Eval (bound IZ) Nil (CApp (CQuote (weaken f)) (CQuote (weaken a))) (weaken w))
 
 -- | @h@ gives an answer for every piece of code, and whatever it answers
 -- is @True@ exactly when the code halts.

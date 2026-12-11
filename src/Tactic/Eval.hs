@@ -1,88 +1,33 @@
--- | Reasoning about evaluation, by the clauses of "Kernel.Evaluation".
+-- | Reasoning about evaluation.
 module Tactic.Eval
   ( evalBy
-  , Case (..)
-  , evalCases
   , Leaf (..)
   , symex
   , adapt
   , adaptTerm
   , evaluations
+  , absurdity
   , evaluate
+  , evaluateAtSomeDepth
   ) where
 
 import Control.Monad (foldM)
 import Data.Foldable (find)
-import Data.List (partition)
-import Data.Map.Strict qualified as Map
+import Data.List (nub, partition)
 import Data.Set qualified as Set
 import Data.Text (Text)
-import DeBruijn (absurdIdx, pattern I1, pattern IZ)
+import DeBruijn (pattern I1, pattern IZ)
 
 import Kernel.Code
-import Kernel.Evaluation
 import Kernel.Formula
 import Kernel.Thm
 import Kernel.Tree
 import Tactic
+import Tactic.Clause
 
--- | Conclude an evaluation by the named clause, given values for its
--- variables in order and proofs of its premises.
+-- | Conclude an evaluation by the named clause.
 evalBy :: Text -> [Tm0] -> [Thm] -> Tactic Thm
-evalBy name args premises = do
-  (position, c) <- case filter ((== name) . (.name) . snd) (zip [0 ..] clauses) of
-    [found] -> pure found
-    _ -> failWith ("evalBy: no clause " <> name)
-  if length args == length c.vars
-    then pure ()
-    else failWith ("evalBy: wrong number of variables for " <> name)
-  let values = Map.fromList (zip c.vars args)
-      at t =
-        t >>= \case
-          Bound i -> absurdIdx i
-          Free x -> Map.findWithDefault (free x) x values
-      (k, r, cd, v) = (at c.index, at c.env, at c.code, at c.value)
-  unfolded <- inject position (length clauses) (unfoldEval k r cd v) $ \disjunct -> do
-    equations <- traverse refl [k, r, cd, v]
-    conj (equations <> premises) >>= exI disjunct args
-  rule (EvalFold k r cd v unfolded)
-
--- | Prove a right-nested disjunction of @n@ parts from its @i@th.
-inject :: Int -> Int -> Fm0 -> (Fm0 -> Tactic Thm) -> Tactic Thm
-inject i n target prove = case target of
-  _ | n == 1 -> prove target
-  Or p q
-    | i == 0 -> prove p >>= \thm -> rule (OrI1 thm q)
-    | otherwise -> inject (i - 1) (n - 1) q prove >>= rule . OrI2 p
-  _ -> failWith "inject: not a disjunction"
-
--- | One way an evaluation can have come about.
-data Case = Case
-  { clause :: Text
-  , values :: [Tm0]
-  -- ^ Fresh variables standing for the clause's own, in its order.
-  , premises :: [Thm]
-  , equations :: [Thm]
-  -- ^ Between the arguments of the evaluation and the clause's patterns.
-  }
-
--- | Reason by cases on the clause that produced an evaluation. Clauses
--- whose patterns cannot match are dismissed.
-evalCases :: Thm -> Fm0 -> (Case -> Tactic Thm) -> Tactic Thm
-evalCases evaluation goal use = rule (EvalUnfold evaluation) >>= go clauses
-  where
-    go cs disjunction = case cs of
-      [] -> failWith "evalCases: no clauses"
-      [c] -> one c disjunction
-      c : rest -> orE disjunction (one c) (go rest)
-    one c disjunct =
-      exEs (length c.vars) disjunct $ \values body ->
-        conjuncts (4 + length c.premises) body >>= \case
-          index : env : code : value : premises ->
-            decomposeAll [code, env, index, value] >>= \case
-              Refuted bot -> exFalso goal bot
-              Equations equations -> use (Case c.name values premises equations)
-          _ -> failWith "evalCases: malformed clause"
+evalBy = byClause Evaluates
 
 -- | What symbolic execution could not take further.
 data Leaf = Leaf
@@ -123,7 +68,7 @@ symex depth rigid goal0 initial use = go goal0 [] (map (depth,) initial)
               Nothing -> case pickJust invertible rest of
                 Nothing -> use (Leaf (es <> map snd rest) (reverse learned) goal)
                 Just ((n, evaluation), others) ->
-                  evalCases evaluation goal $ \c -> do
+                  casesOf evaluation goal $ \c -> do
                     let n' = if c.clause == "app" then n - 1 else n
                     go goal learned (map (0,) (c.equations <> es) <> map (n',) c.premises <> others)
 
@@ -203,82 +148,136 @@ firstJust f = \case
   [] -> pure Nothing
   x : xs -> f x >>= maybe (firstJust f xs) (pure . Just)
 
--- | Evaluate code forwards to a theorem @Eval index env code value@.
+-- | The depth an evaluation can be had at.
+data Depth
+  = -- | Any numeral from this one up.
+    AtLeast Int
+  | -- | This one only: it rests on a known evaluation at a depth that is
+    -- not a numeral.
+    Exactly Tm0
+
+-- | How code evaluates, short of the depth.
+data Plan = Plan
+  { value :: Tm0
+  , depth :: Depth
+  , at :: Tm0 -> Tactic Thm
+  }
+
+-- | Evaluate code forwards to a theorem @Eval depth env code value@.
 --
 -- A known evaluation is used wherever it applies. Elsewhere the code and
 -- environment must be explicit enough to decide each step; the denials
 -- that a comparison or a split of an unknown value needs are also looked
 -- up among the known facts.
 evaluate :: [Thm] -> Tm0 -> Tm0 -> Tm0 -> Tactic Thm
-evaluate known = go
-  where
-    go k r code = maybe (byClause k r code) pure (find (evaluates k r code) known)
+evaluate known k env code = plan known env code >>= \p -> p.at k
 
-    byClause k r code = case code of
-      CVar Zero | u :. rest <- r -> evalBy "var-here" [k, u, rest] []
+-- | 'evaluate', at the least depth that will do.
+evaluateAtSomeDepth :: [Thm] -> Tm0 -> Tm0 -> Tactic Thm
+evaluateAtSomeDepth known env code = do
+  p <- plan known env code
+  p.at $ case p.depth of
+    AtLeast n -> numeral n
+    Exactly k -> k
+
+plan :: [Thm] -> Tm0 -> Tm0 -> Tactic Plan
+plan known = go
+  where
+    go r code = case [(thm, k, v) | thm <- known, Eval k r' code' v <- [thm.concl], r' == r, code' == code] of
+      (thm, k, v) : _ -> pure (Plan v (Exactly k) (only k thm))
+      [] -> byClauses r code
+
+    only k thm k'
+      | k == k' = pure thm
+      | otherwise = failWith "evaluate: a known evaluation is at another depth"
+
+    byClauses r code = case code of
+      CVar Zero | u :. rest <- r -> leaf u (\k -> evalBy "var-here" [k, u, rest] [])
       CVar (Succ n) | u :. rest <- r -> do
-        (inner, v) <- valued (go k rest (CVar n))
-        evalBy "var-there" [k, u, rest, n, v] [inner]
-      CQuote v -> evalBy "quote" [k, r, v] []
+        inner <- go rest (CVar n)
+        node [inner] inner.value $ \k ->
+          evalBy "var-there" [k, u, rest, n, inner.value]
+      CQuote v -> leaf v (\k -> evalBy "quote" [k, r, v] [])
       CPair a b -> do
-        (left, x) <- valued (go k r a)
-        (right, y) <- valued (go k r b)
-        evalBy "pair" [k, r, a, b, x, y] [left, right]
+        left <- go r a
+        right <- go r b
+        node [left, right] (left.value :. right.value) $ \k ->
+          evalBy "pair" [k, r, a, b, left.value, right.value]
       CLam e b -> do
-        (captured, s) <- valued (go k r e)
-        evalBy "lam" [k, r, e, b, s] [captured]
-      CApp f a | Succ k' <- k -> do
-        (function, closure) <- valued (go k' r f)
-        (argument, u) <- valued (go k' r a)
-        case closure of
+        captured <- go r e
+        node [captured] (Clo captured.value b) $ \k ->
+          evalBy "lam" [k, r, e, b, captured.value]
+      CApp f a -> do
+        function <- go r f
+        argument <- go r a
+        case function.value of
           Clo s b -> do
-            (body, v) <- valued (go k' (u :. s) b)
-            evalBy "app" [k', r, f, a, s, b, u, v] [function, argument, body]
+            body <- go (argument.value :. s) b
+            inner <- together [function, argument, body]
+            let parts k = traverse (\p -> p.at k) [function, argument, body]
+                applied = \case
+                  Succ k -> parts k >>= evalBy "app" [k, r, f, a, s, b, argument.value, body.value]
+                  _ -> failWith "evaluate: an application needs a depth of at least one"
+            pure (Plan body.value (deeper inner) applied)
           _ -> failWith "evaluate: applying something not known to be a closure"
       CLet a b -> do
-        (definition, u) <- valued (go k r a)
-        (body, v) <- valued (go k (u :. r) b)
-        evalBy "let" [k, r, a, b, u, v] [definition, body]
+        definition <- go r a
+        body <- go (definition.value :. r) b
+        node [definition, body] body.value $ \k ->
+          evalBy "let" [k, r, a, b, definition.value, body.value]
       CSplit s a b -> do
-        (scrutinee, sv) <- valued (go k r s)
-        case sv of
+        scrutinee <- go r s
+        case scrutinee.value of
           x :. y -> do
-            (branch, v) <- valued (go k (x :. y :. r) a)
-            evalBy "split-pair" [k, r, s, a, b, x, y, v] [scrutinee, branch]
-          _ -> do
+            branch <- go (x :. y :. r) a
+            node [scrutinee, branch] branch.value $ \k ->
+              evalBy "split-pair" [k, r, s, a, b, x, y, branch.value]
+          sv -> do
             atomic <- isNotPair sv
-            (branch, v) <- valued (go k r b)
-            evalBy "split-atom" [k, r, s, a, b, sv, v] [scrutinee, atomic, branch]
+            branch <- go r b
+            node [scrutinee, branch] branch.value $ \k parts ->
+              evalBy "split-atom" [k, r, s, a, b, sv, branch.value] (insertAt 1 atomic parts)
       CEq a b t e -> do
-        (left, x) <- valued (go k r a)
-        (right, y) <- valued (go k r b)
-        if x == y
+        left <- go r a
+        right <- go r b
+        if left.value == right.value
           then do
-            (branch, v) <- valued (go k r t)
-            evalBy "eq-same" [k, r, a, b, t, e, x, v] [left, right, branch]
+            branch <- go r t
+            node [left, right, branch] branch.value $ \k ->
+              evalBy "eq-same" [k, r, a, b, t, e, left.value, branch.value]
           else do
-            different <- distinct x y
-            (branch, v) <- valued (go k r e)
-            evalBy "eq-different" [k, r, a, b, t, e, x, y, v] [left, right, different, branch]
+            different <- distinct left.value right.value
+            branch <- go r e
+            node [left, right, branch] branch.value $ \k parts ->
+              evalBy
+                "eq-different"
+                [k, r, a, b, t, e, left.value, right.value, branch.value]
+                (insertAt 2 different parts)
       _ -> failWith "evaluate: no clause applies"
 
-    valued tactic = do
-      thm <- tactic
-      case thm.concl of
-        Eval _ _ _ v -> pure (thm, v)
-        _ -> failWith "evaluate: not an evaluation"
+    insertAt i x xs = take i xs <> [x] <> drop i xs
 
-    evaluates k r code thm = case thm.concl of
-      Eval k' r' code' _ -> (k', r', code') == (k, r, code)
-      _ -> False
+    leaf v at = pure (Plan v (AtLeast 0) at)
+
+    -- An evaluation at the same depth as the parts it rests on.
+    node parts v conclude = do
+      d <- together parts
+      pure (Plan v d (\k -> traverse (\p -> p.at k) parts >>= conclude k))
+
+    together parts = case nub [k | p <- parts, Exactly k <- [p.depth]] of
+      [] -> pure (AtLeast (maximum (0 : [n | p <- parts, AtLeast n <- [p.depth]])))
+      [k] -> pure (Exactly k)
+      _ -> failWith "evaluate: known evaluations at different depths"
+
+    deeper = \case
+      AtLeast n -> AtLeast (n + 1)
+      Exactly k -> Exactly (Succ k)
 
     isNotPair t = case (t, find ((== instantiate t notPair) . (.concl)) known) of
       (_, Just fact) -> pure fact
       (Atom _, Nothing) -> do
-        x <- fresh "x"
-        y <- fresh "y"
-        let eq = Equal t (free x :. free y)
-        assume eq >>= rule . Clash >>= impI eq >>= allI y >>= allI x
+        let eq = Equal t (free "$x" :. free "$y")
+        assume eq >>= rule . Clash >>= impI eq >>= allI "$y" >>= allI "$x"
       _ -> failWith "evaluate: splitting a value not known to be an atom"
 
     distinct x y = case find ((== Imp (Equal x y) Bot) . (.concl)) known of
@@ -287,4 +286,3 @@ evaluate known = go
         assume (Equal x y) >>= decompose >>= \case
           Refuted bot -> impI (Equal x y) bot
           Equations _ -> failWith "evaluate: comparing values not known to differ"
-

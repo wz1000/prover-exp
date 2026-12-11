@@ -5,6 +5,7 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (Assertion, assertFailure, testCase, (@?=))
 
 import Kernel.Code
+import Kernel.Definition (arity)
 import Kernel.Formula
 import Kernel.Thm
 import Kernel.Tree
@@ -116,15 +117,21 @@ tests =
           `proves` Eval (numeral 1) Nil (CApp (embed identity) (CQuote "A")) "A"
     , testCase "a program with no value within budget proves nothing" $
         rejects (by (EvalRun 100 Nil (CApp selfApply selfApply)))
-    , testCase "unfolding evaluation and folding it back" $ do
-        let run = Eval (free "k") (free "r") (free "c") (free "v")
-        (by (Assume run) >>= by . EvalUnfold >>= by . EvalFold (free "k") (free "r") (free "c") (free "v") >>= by . ImpI run)
-          `proves` Imp run run
+    , testGroup "unfolding a predicate and folding it back" $
+        [ testCase (show predicate) $
+            (by (Assume holds) >>= by . Unfold >>= by . Fold predicate args >>= by . ImpI holds)
+              `proves` Imp holds holds
+        | predicate <- [Evaluates]
+        , let args = take (arity predicate) (map free ["k", "r", "c", "v"])
+              holds = Atomic predicate args
+        ]
     , testCase "folding at the wrong arguments is rejected" $
         rejects $
           by (Assume (Eval (free "k") (free "r") (free "c") (free "v")))
-            >>= by . EvalUnfold
-            >>= by . EvalFold (free "k") (free "r") (free "c") "A"
+            >>= by . Unfold
+            >>= by . Fold Evaluates [free "k", free "r", free "c", "A"]
+    , testCase "a predicate with the wrong number of arguments does not unfold" $
+        rejects (by (Assume (Atomic Evaluates [free "a"])) >>= by . Unfold)
     , testCase "a proof replays to the theorem it came from" $
         case everyTreeEqualsItself of
           Left e -> assertFailure (show e)

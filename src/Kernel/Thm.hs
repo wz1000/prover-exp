@@ -20,8 +20,8 @@ import Data.Text (Text)
 import DeBruijn (pattern I1, pattern IZ)
 import GHC.Records (HasField (..))
 
+import Kernel.Definition (arity, unfold)
 import Kernel.Eval (eval)
-import Kernel.Evaluation (unfoldEval)
 import Kernel.Formula
 import Kernel.Tree
 
@@ -58,8 +58,9 @@ data Rule r
   | -- | Induction over trees: the motive for atoms, then for a pair given
     -- both halves.
     Induct Fm1 r r
-  | EvalFold Tm0 Tm0 Tm0 Tm0 r
-  | EvalUnfold r
+  | -- | From a predicate's clauses at some arguments, the predicate.
+    Fold Pred [Tm0] r
+  | Unfold r
   | -- | Run closed code in a closed environment within a step budget.
     EvalRun Int Tree Tree
   deriving stock (Functor, Foldable, Traversable)
@@ -135,12 +136,13 @@ step = \case
       forAtoms = All "a" (Imp notPair motive)
       forPairs = All "x" (All "y" (Imp (at (bound I1)) (Imp (at (bound IZ)) (at (bound I1 :. bound IZ)))))
       at t = instantiateWith t motive
-  EvalFold k r c v (Sequent g p)
-    | p == unfoldEval k r c v -> ok g (Eval k r c v)
-    | otherwise -> bad "EvalFold" [p, unfoldEval k r c v]
-  EvalUnfold (Sequent g p) -> case p of
-    Eval k r c v -> ok g (unfoldEval k r c v)
-    _ -> bad "EvalUnfold" [p]
+  Fold predicate args (Sequent g p)
+    | length args /= arity predicate -> bad "Fold: wrong number of arguments" [p]
+    | p == unfold predicate args -> ok g (Atomic predicate args)
+    | otherwise -> bad "Fold" [p, unfold predicate args]
+  Unfold (Sequent g p) -> case p of
+    Atomic predicate args | length args == arity predicate -> ok g (unfold predicate args)
+    _ -> bad "Unfold" [p]
   EvalRun budget env code -> case eval budget env code of
     Right (v, depth) -> ok mempty (Eval (numeral depth) (embed env) (embed code) (embed v))
     Left _ -> bad "EvalRun: no value within budget" []

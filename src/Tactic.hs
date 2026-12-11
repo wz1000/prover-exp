@@ -230,7 +230,7 @@ replace s z = go
     go :: Fm c -> Fm c
     go = \case
       Equal a b -> Equal (tm a) (tm b)
-      Eval k r c v -> Eval (tm k) (tm r) (tm c) (tm v)
+      Atomic p ts -> Atomic p (map tm ts)
       Bot -> Bot
       And p q -> And (go p) (go q)
       Or p q -> Or (go p) (go q)

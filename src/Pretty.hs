@@ -65,6 +65,7 @@ formulaWith used names = go
     go p fm = case fm of
       Equal s t -> parensIf (p > 3) (tm 1 s <+> "=" <+> tm 1 t)
       Eval k r c v -> parensIf (p > 3) (hang 2 (sep ["Eval", tm 2 k, tm 2 r, tm 2 c, tm 2 v]))
+      Atomic predicate ts -> parensIf (p > 3) (hsep (pretty (show predicate) : map (tm 2) ts))
       Bot -> "⊥"
       And l r -> parensIf (p > 2) (sep [go 3 l, "∧" <+> go 2 r])
       Or l r -> parensIf (p > 1) (sep [go 2 l, "∨" <+> go 1 r])
@@ -84,7 +85,7 @@ quantified universal used names = \case
   fm -> ([], formulaWith used names 0 fm)
   where
     bind hint body =
-      let name = unused used (Text.takeWhile (/= '#') hint)
+      let name = unused used hint
           (vars, inner) = quantified universal (Set.insert name used) (names :> name) body
        in (pretty name : vars, inner)
 
