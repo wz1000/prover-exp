@@ -65,6 +65,8 @@ formulaWith used names = go
     go p fm = case fm of
       Equal s t -> parensIf (p > 3) (tm 1 s <+> "=" <+> tm 1 t)
       Eval k r c v -> parensIf (p > 3) (hang 2 (sep ["Eval", tm 2 k, tm 2 r, tm 2 c, tm 2 v]))
+      EqType n a b -> parensIf (p > 3) (same a b <+> "type at" <+> pretty n)
+      EqMember n t a b -> parensIf (p > 3) (same a b <+> "in" <+> tm 1 t <+> "at" <+> pretty n)
       Atomic predicate ts -> parensIf (p > 3) (hsep (pretty (show predicate) : map (tm 2) ts))
       Bot -> "⊥"
       And l r -> parensIf (p > 2) (sep [go 3 l, "∧" <+> go 2 r])
@@ -73,6 +75,9 @@ formulaWith used names = go
       Imp l r -> parensIf (p > 0) (sep [go 1 l, "→" <+> go 0 r])
       All{} -> binder "∀" True p fm
       Ex{} -> binder "∃" False p fm
+    same a b
+      | a == b = tm 1 a
+      | otherwise = tm 1 a <+> "=" <+> tm 1 b
     binder symbol universal p fm =
       let (vars, inner) = quantified universal used names fm
        in parensIf (p > 0) (group (nest 2 (symbol <> hsep vars <> "." <> line <> inner)))

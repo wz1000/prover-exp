@@ -121,7 +121,7 @@ tests =
         [ testCase (show predicate) $
             (by (Assume holds) >>= by . Unfold >>= by . Fold predicate args >>= by . ImpI holds)
               `proves` Imp holds holds
-        | predicate <- [Evaluates]
+        | predicate <- [Evaluates, SameType 0, SameType 2, SameMember 0, SameMember 2]
         , let args = take (arity predicate) (map free ["k", "r", "c", "v"])
               holds = Atomic predicate args
         ]
@@ -131,7 +131,7 @@ tests =
             >>= by . Unfold
             >>= by . Fold Evaluates [free "k", free "r", free "c", "A"]
     , testCase "a predicate with the wrong number of arguments does not unfold" $
-        rejects (by (Assume (Atomic Evaluates [free "a"])) >>= by . Unfold)
+        rejects (by (Assume (Atomic (SameType 0) [free "a"])) >>= by . Unfold)
     , testCase "a proof replays to the theorem it came from" $
         case everyTreeEqualsItself of
           Left e -> assertFailure (show e)

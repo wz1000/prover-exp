@@ -11,7 +11,7 @@ module Kernel.Formula
   , bound
   , Hint (..)
   , Pred (..)
-  , Fm (.., Eval)
+  , Fm (.., Eval, EqType, EqMember)
   , Fm0
   , Fm1
   , subst
@@ -65,6 +65,10 @@ instance Ord Hint where
 -- | The predicates that "Kernel.Definition" gives meaning to.
 data Pred
   = Evaluates
+  | -- | Equal types at a level.
+    SameType Int
+  | -- | Equal members of a type at a level.
+    SameMember Int
   deriving stock (Eq, Ord, Show)
 
 data Fm ctx
@@ -87,6 +91,14 @@ deriving stock instance Show (Fm ctx)
 -- applications at most @k@ deep.
 pattern Eval :: Tm ctx -> Tm ctx -> Tm ctx -> Tm ctx -> Fm ctx
 pattern Eval k env code value = Atomic Evaluates [k, env, code, value]
+
+-- | @EqType n a b@: @a@ and @b@ are equal types at level @n@.
+pattern EqType :: Int -> Tm ctx -> Tm ctx -> Fm ctx
+pattern EqType n a b = Atomic (SameType n) [a, b]
+
+-- | @EqMember n t a b@: @a@ and @b@ are equal members of the type @t@.
+pattern EqMember :: Int -> Tm ctx -> Tm ctx -> Tm ctx -> Fm ctx
+pattern EqMember n t a b = Atomic (SameMember n) [t, a, b]
 
 type Fm0 = Fm EmptyCtx
 

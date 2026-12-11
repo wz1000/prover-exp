@@ -1,10 +1,13 @@
--- | The shapes of trees that evaluation treats as programs and closures.
---
--- Variables are de Bruijn indices into the environment, a right-nested
--- list of values. A 'CLam' names the code that builds the environment its
--- body will run in, so a closure 'Clo' holds exactly what it captured.
+-- | The shapes of trees that "Kernel.Definition" gives meaning to:
+-- programs, closures and types.
 module Kernel.Code
-  ( pattern CVar
+  ( -- * Programs
+    --
+    -- | Variables are de Bruijn indices into the environment, a
+    -- right-nested list of values. A 'CLam' names the code that builds the
+    -- environment its body will run in, so a closure 'Clo' holds exactly
+    -- what it captured.
+    pattern CVar
   , pattern CQuote
   , pattern CPair
   , pattern CLam
@@ -13,6 +16,19 @@ module Kernel.Code
   , pattern CSplit
   , pattern CEq
   , pattern Clo
+
+    -- * Types
+    --
+    -- | A family of types is a function from members to types.
+  , pattern TNat
+  , pattern TTree
+  , pattern TPi
+  , pattern TIsect
+  , pattern TSigma
+  , pattern TSet
+  , pattern TId
+  , pattern TUniverse
+  , pattern TRefl
   ) where
 
 import Kernel.Tree
@@ -44,3 +60,38 @@ pattern CEq a b same different = Atom "Eq" :. a :. b :. same :. different :. Nil
 
 pattern Clo :: T v -> T v -> T v
 pattern Clo captured body = Atom "Clo" :. captured :. body :. Nil
+
+-- | The numerals.
+pattern TNat :: T v
+pattern TNat = Atom "Nat"
+
+-- | All trees, equal only when identical.
+pattern TTree :: T v
+pattern TTree = Atom "Tree"
+
+-- | Functions taking equal members of the domain to equal members of the
+-- family there.
+pattern TPi :: T v -> T v -> T v
+pattern TPi domain family = Atom "Pi" :. domain :. family :. Nil
+
+-- | What belongs to every type of the family at once.
+pattern TIsect :: T v -> T v -> T v
+pattern TIsect domain family = Atom "Isect" :. domain :. family :. Nil
+
+pattern TSigma :: T v -> T v -> T v
+pattern TSigma domain family = Atom "Sigma" :. domain :. family :. Nil
+
+-- | The members of the type at which the family is inhabited.
+pattern TSet :: T v -> T v -> T v
+pattern TSet domain family = Atom "Set" :. domain :. family :. Nil
+
+-- | Inhabited, by 'TRefl', when the two are equal members of the type.
+pattern TId :: T v -> T v -> T v -> T v
+pattern TId ty a b = Atom "Id" :. ty :. a :. b :. Nil
+
+-- | The types of a lower level.
+pattern TUniverse :: T v -> T v
+pattern TUniverse level = Atom "U" :. level :. Nil
+
+pattern TRefl :: T v
+pattern TRefl = Atom "Refl"
