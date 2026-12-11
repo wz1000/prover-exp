@@ -246,7 +246,6 @@ proof
     cases the_first_of_shaped_ones_is_shaped are as [headShaped tailShaped]
     cases forTail[x] tailShaped as [w ran either]
     evaluate_by_cases closed member
-    evaluate
   }
 qed
 

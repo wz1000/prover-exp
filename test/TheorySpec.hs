@@ -294,6 +294,7 @@ tests =
         "what the checker's functions return for"
         [ rests "theories/shapes.px" "pairedWith_returns"
         , rests "theories/substitution.px" "avoiding_shaped_ones_returns"
+        , rests "theories/running.px" "run_always_returns"
         ]
     , testGroup
         "pigeonhole"

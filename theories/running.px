@@ -1,0 +1,517 @@
+-- The interpreter that the checker written in the language uses returns
+-- for every count of steps, environment and code: with a value, or with
+-- the count spent, or stuck.
+--
+-- Every count is spent after some number of spends, and the interpreter
+-- spends before it goes on. So by induction on that number: each time
+-- it runs something, what it runs on is spent sooner.
+
+import ../self/eval
+import evaluation
+import bounded
+import completeness
+
+-- After so many spends there is nothing left of the count.
+define spent(count, n) := returns2(spendMany, n, count, None)
+
+-- What is left is spent no later than the count.
+define lasting(count, rest) := forall n. spent(count, n) -> spent(rest, n)
+
+theorem spend_returns :
+  forall count.
+    exists w. returns1(spend, count, w) /\ ((exists rest. w = Some rest) \/ w = None)
+proof
+  intro count
+  induction count as head tail forHead forTail
+  { evaluate_by_cases closed spend }
+  { cases forTail as [w1 ran1 either]
+    cases either as [rest1 isSome]
+    { rewrite isSome in ran1 evaluate_by_cases closed spend }
+    { rewrite either1 in ran1 evaluate_by_cases closed spend }
+  }
+qed
+
+theorem spent_after_one_more :
+  forall count n.
+    spent(count, S :: n)
+    -> (exists rest. returns1(spend, count, Some rest) /\ spent(rest, n))
+       \/ returns1(spend, count, None)
+proof
+  intro count n all
+  cases all as [level paying]
+  symex paying depth 6 opaque spendMany closed spend
+  { find Eval lower (count :: others) body (Some rest) as spending
+    left
+    exists rest
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { right evaluate }
+qed
+
+theorem spent_after_more : forall n count. spent(count, n) -> spent(count, S :: n)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro count all
+    cases all as [level paying]
+    symex paying depth 6 opaque spendMany closed spend
+  }
+  { intro count all
+    by_cases head = S as isS
+    { rewrite isS in all
+      rewrite isS
+      cases spent_after_one_more all as [rest spending later]
+      { have longer := forTail later
+        evaluate
+      }
+      { evaluate }
+    }
+    { cases all as [level paying]
+      symex paying depth 6 opaque spendMany closed spend
+    }
+  }
+qed
+
+theorem what_is_left_after_a_spend_lasts_no_longer :
+  forall count rest. returns1(spend, count, Some rest) -> lasting(count, rest)
+proof
+  intro count rest spending n all
+  cases a_tree_is_a_pair_or_not[n] as [head tail isN]
+  { rewrite isN in all
+    by_cases head = S as isS
+    { rewrite isS in all
+      cases spent_after_one_more all as [other again later]
+      { have equal := evaluates_one_value spending again
+        have isOther : rest = other { cases equal assumption }
+        rewrite <- isOther in later
+        rewrite isN
+        rewrite isS
+        exact spent_after_more later
+      }
+      { cases spending as [level given]
+        have equal := evaluation_has_one_value given h
+        contradiction
+      }
+    }
+    { cases all as [level paying]
+      symex paying depth 6 opaque spendMany closed spend
+    }
+  }
+  { cases all as [level paying]
+    symex paying depth 6 opaque spendMany closed spend
+  }
+qed
+
+-- A count with a bit put under it is spent too, if later.
+theorem a_longer_count_is_spent :
+  forall n count.
+    spent(count, n)
+    -> (exists a. spent(O :: count, a)) /\ (exists b. spent(I :: count, b))
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro count all
+    cases all as [level paying]
+    symex paying depth 6 opaque spendMany closed spend
+  }
+  { intro count all
+    by_cases head = S as isS
+    { rewrite isS in all
+      cases spent_after_one_more all as [rest spending later]
+      { cases forTail later as [onO onI]
+        cases onI as [b afterI]
+        have forO : spent(O :: count, S :: b) { evaluate }
+        split
+        { exists (S :: b) exact forO }
+        { exists (S :: S :: b) evaluate }
+      }
+      { have forO : spent(O :: count, S :: 0) { evaluate }
+        split
+        { exists (S :: 0) exact forO }
+        { exists (S :: S :: 0) evaluate }
+      }
+    }
+    { cases all as [level paying]
+      symex paying depth 6 opaque spendMany closed spend
+    }
+  }
+qed
+
+theorem every_count_is_spent : forall count. exists n. spent(count, n)
+proof
+  intro count
+  induction count as head tail forHead forTail
+  { exists (S :: 0) evaluate }
+  { cases forTail as [m all]
+    cases a_longer_count_is_spent all as [onO onI]
+    by_cases head = O as isO
+    { rewrite isO exact onO }
+    { by_cases head = I as isI
+      { rewrite isI exact onI }
+      { exists (S :: 0) evaluate }
+    }
+  }
+qed
+
+-- What comparing two trees returns: an answer and what is left of the
+-- count, or that the count was spent.
+define compared(count, w) :=
+  (exists answer rest. w = Known answer rest /\ lasting(count, rest)) \/ w = Exhausted
+
+theorem same_returns :
+  forall x count y. exists w. returns3(same, count, x, y, w) /\ compared(count, w)
+proof
+  intro x
+  induction x as head tail forHead forTail
+  { intro count y
+    cases spend_returns[count] as [w0 ran0 eitherSpend]
+    cases eitherSpend as [fewer isSome]
+    { rewrite isSome in ran0
+      have shrink := what_is_left_after_a_spend_lasts_no_longer ran0
+      evaluate_by_cases closed same spend
+    }
+    { rewrite eitherSpend1 in ran0
+      evaluate
+    }
+  }
+  { intro count y
+    cases spend_returns[count] as [w0 ran0 eitherSpend]
+    cases eitherSpend as [fewer isSome]
+    { rewrite isSome in ran0
+      have shrink := what_is_left_after_a_spend_lasts_no_longer ran0
+      cases a_tree_is_a_pair_or_not[y] as [first others isY]
+      { rewrite isY
+        cases forHead[fewer, first] as [w1 ran1 outcomeHead]
+        cases outcomeHead as [answer1 rest1 isKnown1 lasting1]
+        { rewrite isKnown1 in ran1
+          by_cases answer1 = True as isTrue
+          { rewrite isTrue in ran1
+            cases forTail[rest1, others] as [w2 ran2 outcomeTail]
+            cases outcomeTail as [answer2 rest2 isKnown2 lasting2]
+            { rewrite isKnown2 in ran2
+              have through : lasting(count, rest2) {
+                intro n all
+                exact lasting2 (lasting1 (shrink all))
+              }
+              evaluate
+            }
+            { rewrite outcomeTail1 in ran2
+              evaluate
+            }
+          }
+          { have through : lasting(count, rest1) {
+              intro n all
+              exact lasting1 (shrink all)
+            }
+            evaluate
+          }
+        }
+        { rewrite outcomeHead1 in ran1
+          evaluate
+        }
+      }
+      { evaluate }
+    }
+    { rewrite eitherSpend1 in ran0
+      evaluate
+    }
+  }
+qed
+
+theorem lookup_returns :
+  forall env n. exists w. returns2(lookup, env, n, w) /\ ((exists v. w = Some v) \/ w = None)
+proof
+  intro env
+  induction env as head tail forHead forTail
+  { intro n evaluate_by_cases closed lookup }
+  { intro n
+    evaluate_by_cases closed lookup
+    cases forTail[b] as [w ran either]
+    evaluate
+  }
+qed
+
+-- What the interpreter returns: a value, with what is left of the
+-- count; or that the count was spent; or that the code is stuck.
+define halted(count, w) :=
+  (exists v d rest. w = Done v d rest /\ lasting(count, rest)) \/ w = Exhausted \/ w = Stuck
+
+define stops(n) :=
+  forall count env c.
+    spent(count, n) -> exists w. returns3(run, count, env, c, w) /\ halted(count, w)
+
+-- By induction on when the count is spent. The interpreter spends once;
+-- then whatever it runs, it runs on what is left, and that is spent
+-- sooner. Each thing it runs depends on what the one before returned,
+-- so the code is gone through as far as each in turn.
+theorem run_returns_when_spent : forall n. stops(n)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro count env c all
+    cases all as [level paying]
+    symex paying depth 6 opaque spendMany closed spend
+  }
+  { intro count env c all
+    by_cases head = S as isS
+    { rewrite isS in all
+      cases spent_after_one_more all as [fewer spending later]
+      { have shrink := what_is_left_after_a_spend_lasts_no_longer spending
+        cases a_tree_is_a_pair_or_not[c] as [tag parts isCode]
+        { rewrite isCode
+          cases a_tree_is_a_pair_or_not[parts] as [first rest isParts]
+          { rewrite isParts
+            by_cases tag = Var as isVar
+            { rewrite isVar
+              cases lookup_returns[env, first] as [w0 ran0 eitherFound]
+              cases eitherFound as [v isSome]
+              { rewrite isSome in ran0 evaluate_by_cases closed runWith spend lookup }
+              { find w0 = None as isNone
+                rewrite isNone in ran0
+                evaluate_by_cases closed runWith spend lookup
+              }
+            }
+            { cases forTail[fewer, env, first] later as [w1 ran1 outcome1]
+              cases outcome1 as [value1 deep1 left1 isDone1 lasting1]
+              { rewrite isDone1 in ran1
+                have through1 : lasting(count, left1) {
+                  intro m all2
+                  exact lasting1 (shrink all2)
+                }
+                have later1 := lasting1 later
+                evaluate_by_cases closed runWith spend lookup same max
+                { have isRest : rest = rest { reflexivity }
+                  find (second :: more) = whole as restParts
+                  cases forTail[left1, env, second] later1 as [w2 ran2 outcome2]
+                  cases outcome2 as [value2 deep2 left2 isDone2 lasting2]
+                  { rewrite isDone2 in ran2
+                    have through2 : lasting(count, left2) {
+                      intro m all2
+                      exact lasting2 (through1 all2)
+                    }
+                    cases max_always_returns[deep1, deep2] as [deepest maxed]
+                    evaluate
+                  }
+                  { find w2 = Exhausted as isExhausted
+                    rewrite isExhausted in ran2
+                    evaluate
+                  }
+                  { find w2 = Stuck as isStuck
+                    rewrite isStuck in ran2
+                    evaluate
+                  }
+                }
+                { have isRest : rest = rest { reflexivity }
+                  find (second :: more) = whole as restParts
+                  cases forTail[left1, env, second] later1 as [w2 ran2 outcome2]
+                  cases outcome2 as [argument deep2 left2 isDone2 lasting2]
+                  { rewrite isDone2 in ran2
+                    have through2 : lasting(count, left2) {
+                      intro m all2
+                      exact lasting2 (through1 all2)
+                    }
+                    have later2 := lasting2 later1
+                    evaluate_by_cases closed runWith spend lookup same max
+                    have isFunction : value1 = value1 { reflexivity }
+                    find (Clo captured inner) = function as functionParts
+                    cases forTail[left2, argument :: captured, inner] later2 as [w3 ran3 outcome3]
+                    cases outcome3 as [value3 deep3 left3 isDone3 lasting3]
+                    { rewrite isDone3 in ran3
+                      have through3 : lasting(count, left3) {
+                        intro m all2
+                        exact lasting3 (through2 all2)
+                      }
+                      cases max_always_returns[deep2, deep3] as [deeper innerMaxed]
+                      cases max_always_returns[deep1, deeper] as [deepest outerMaxed]
+                      evaluate
+                    }
+                    { find w3 = Exhausted as isExhausted
+                      rewrite isExhausted in ran3
+                      evaluate
+                    }
+                    { find w3 = Stuck as isStuck
+                      rewrite isStuck in ran3
+                      evaluate
+                    }
+                  }
+                  { find w2 = Exhausted as isExhausted
+                    rewrite isExhausted in ran2
+                    evaluate
+                  }
+                  { find w2 = Stuck as isStuck
+                    rewrite isStuck in ran2
+                    evaluate
+                  }
+                }
+                { have isRest : rest = rest { reflexivity }
+                  find (second :: more) = whole as restParts
+                  cases forTail[left1, value1 :: env, second] later1 as [w2 ran2 outcome2]
+                  cases outcome2 as [value2 deep2 left2 isDone2 lasting2]
+                  { rewrite isDone2 in ran2
+                    have through2 : lasting(count, left2) {
+                      intro m all2
+                      exact lasting2 (through1 all2)
+                    }
+                    cases max_always_returns[deep1, deep2] as [deepest maxed]
+                    evaluate
+                  }
+                  { find w2 = Exhausted as isExhausted
+                    rewrite isExhausted in ran2
+                    evaluate
+                  }
+                  { find w2 = Stuck as isStuck
+                    rewrite isStuck in ran2
+                    evaluate
+                  }
+                }
+                { have isRest : rest = rest { reflexivity }
+                  find (second :: more) = whole as restParts
+                  have isScrutinee : value1 = value1 { reflexivity }
+                  find (one :: two) = scrutinee as scrutineeParts
+                  cases forTail[left1, one :: two :: env, second] later1 as [w2 ran2 outcome2]
+                  cases outcome2 as [value2 deep2 left2 isDone2 lasting2]
+                  { rewrite isDone2 in ran2
+                    have through2 : lasting(count, left2) {
+                      intro m all2
+                      exact lasting2 (through1 all2)
+                    }
+                    cases max_always_returns[deep1, deep2] as [deepest maxed]
+                    evaluate
+                  }
+                  { find w2 = Exhausted as isExhausted
+                    rewrite isExhausted in ran2
+                    evaluate
+                  }
+                  { find w2 = Stuck as isStuck
+                    rewrite isStuck in ran2
+                    evaluate
+                  }
+                }
+                { have isRest : rest = rest { reflexivity }
+                  find (second :: third :: more) = whole as restParts
+                  cases forTail[left1, env, third] later1 as [w2 ran2 outcome2]
+                  cases outcome2 as [value2 deep2 left2 isDone2 lasting2]
+                  { rewrite isDone2 in ran2
+                    have through2 : lasting(count, left2) {
+                      intro m all2
+                      exact lasting2 (through1 all2)
+                    }
+                    cases max_always_returns[deep1, deep2] as [deepest maxed]
+                    evaluate
+                  }
+                  { find w2 = Exhausted as isExhausted
+                    rewrite isExhausted in ran2
+                    evaluate
+                  }
+                  { find w2 = Stuck as isStuck
+                    rewrite isStuck in ran2
+                    evaluate
+                  }
+                }
+                { have isRest : rest = rest { reflexivity }
+                  find (second :: third :: fourth :: more) = whole as restParts
+                  cases forTail[left1, env, second] later1 as [w2 ran2 outcome2]
+                  cases outcome2 as [value2 deep2 left2 isDone2 lasting2]
+                  { rewrite isDone2 in ran2
+                    have through2 : lasting(count, left2) {
+                      intro m all2
+                      exact lasting2 (through1 all2)
+                    }
+                    have later2 := lasting2 later1
+                    cases same_returns[value1, left2, value2] as [w3 ran3 outcome3]
+                    cases outcome3 as [equal left3 isKnown3 lasting3]
+                    { rewrite isKnown3 in ran3
+                      have through3 : lasting(count, left3) {
+                        intro m all2
+                        exact lasting3 (through2 all2)
+                      }
+                      have later3 := lasting3 later2
+                      by_cases equal = True as isTrue
+                      { rewrite isTrue in ran3
+                        cases forTail[left3, env, third] later3 as [w4 ran4 outcome4]
+                        cases outcome4 as [value4 deep4 left4 isDone4 lasting4]
+                        { rewrite isDone4 in ran4
+                          have through4 : lasting(count, left4) {
+                            intro m all2
+                            exact lasting4 (through3 all2)
+                          }
+                          cases max_always_returns[deep2, deep4] as [deeper innerMaxed]
+                          cases max_always_returns[deep1, deeper] as [deepest outerMaxed]
+                          evaluate
+                        }
+                        { find w4 = Exhausted as isExhausted
+                          rewrite isExhausted in ran4
+                          evaluate
+                        }
+                        { find w4 = Stuck as isStuck
+                          rewrite isStuck in ran4
+                          evaluate
+                        }
+                      }
+                      { cases forTail[left3, env, fourth] later3 as [w4 ran4 outcome4]
+                        cases outcome4 as [value4 deep4 left4 isDone4 lasting4]
+                        { rewrite isDone4 in ran4
+                          have through4 : lasting(count, left4) {
+                            intro m all2
+                            exact lasting4 (through3 all2)
+                          }
+                          cases max_always_returns[deep2, deep4] as [deeper innerMaxed]
+                          cases max_always_returns[deep1, deeper] as [deepest outerMaxed]
+                          evaluate
+                        }
+                        { find w4 = Exhausted as isExhausted
+                          rewrite isExhausted in ran4
+                          evaluate
+                        }
+                        { find w4 = Stuck as isStuck
+                          rewrite isStuck in ran4
+                          evaluate
+                        }
+                      }
+                    }
+                    { find w3 = Exhausted as isExhausted
+                      rewrite isExhausted in ran3
+                      evaluate
+                    }
+                  }
+                  { find w2 = Exhausted as isExhausted
+                    rewrite isExhausted in ran2
+                    evaluate
+                  }
+                  { find w2 = Stuck as isStuck
+                    rewrite isStuck in ran2
+                    evaluate
+                  }
+                }
+              }
+              { find w1 = Exhausted as isExhausted
+                rewrite isExhausted in ran1
+                evaluate_by_cases closed runWith spend lookup same max
+              }
+              { find w1 = Stuck as isStuck
+                rewrite isStuck in ran1
+                evaluate_by_cases closed runWith spend lookup same max
+              }
+            }
+          }
+          { evaluate_by_cases closed runWith spend lookup same max }
+        }
+        { evaluate_by_cases closed runWith spend lookup same max }
+      }
+      { evaluate }
+    }
+    { cases all as [level paying]
+      symex paying depth 6 opaque spendMany closed spend
+    }
+  }
+qed
+
+theorem run_always_returns :
+  forall count env c. exists w. returns3(run, count, env, c, w) /\ halted(count, w)
+proof
+  intro count env c
+  cases every_count_is_spent[count] as [n all]
+  exact run_returns_when_spent[n, count, env, c] all
+qed
