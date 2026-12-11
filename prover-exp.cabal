@@ -31,6 +31,7 @@ library
     Kernel.Thm
     Kernel.Tree
     Pretty
+    Recheck
     Script.Elaborate
     Script.Load
     Script.Match
@@ -72,6 +73,7 @@ test-suite spec
     EvalSpec
     KernelSpec
     ScriptSpec
+    SelfSpec
     SurfaceSpec
     TacticSpec
     TheorySpec

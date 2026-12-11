@@ -1,0 +1,144 @@
+-- Terms and formulas, as trees.
+--
+--   term    ::= Const v | Pair l r | Bound i | Free x
+--   formula ::= Equal s t | Atomic p ts | Bot
+--             | And p q | Or p q | Imp p q | All p | Ex p
+--
+-- A term without variables is Const of the tree it stands for, so a Pair
+-- has a variable somewhere in it. A bound variable is the number of
+-- binders between it and its own.
+
+import lists
+
+def both = fun a b -> if a then b else False
+
+def isAtom = fun t -> case t of { x :: y -> False ; _ -> True }
+
+-- The term for a pair of two.
+def pair = fun l r ->
+  case l of
+    { Const a -> case r of { Const b -> Const (a :: b) ; _ -> Pair l r }
+    ; _ -> Pair l r
+    }
+
+-- The halves of a term that is a pair.
+def halves = fun t ->
+  case t of
+    { Pair l r -> Some (l :: r)
+    ; Const (a :: b) -> Some (Const a :: Const b)
+    ; _ -> None
+    }
+
+def rec isNumber = fun n -> case n of { 0 -> True ; S :: k -> isNumber k ; _ -> False }
+
+def rec add = fun m n -> case m of { 0 -> n ; S :: k -> S :: add k n }
+
+def rec less = fun m n ->
+  case n of
+    { S :: n1 -> case m of { 0 -> True ; S :: m1 -> less m1 n1 ; _ -> False }
+    ; _ -> False
+    }
+
+-- Whether a tree is a term, with no variable bound further out than k
+-- binders around it.
+def rec isTerm = fun k t ->
+  case t of
+    { Const v -> True
+    ; Pair (Const a) (Const b) -> False
+    ; Pair l r -> both (isTerm k l) (isTerm k r)
+    ; Bound i -> less i k
+    ; Free x -> isAtom x
+    ; _ -> False
+    }
+
+def rec areTerms = fun k ts ->
+  case ts of
+    { [] -> True
+    ; t :: rest -> both (isTerm k t) (areTerms k rest)
+    ; _ -> False
+    }
+
+def isPredicate = fun q ->
+  case q of
+    { Evaluates -> True
+    ; SameType n -> isNumber n
+    ; SameMember n -> isNumber n
+    ; _ -> False
+    }
+
+def rec isFormula = fun k p ->
+  case p of
+    { Equal s t -> both (isTerm k s) (isTerm k t)
+    ; Atomic q ts -> both (isPredicate q) (areTerms k ts)
+    ; Imp a b -> both (isFormula k a) (isFormula k b)
+    ; And a b -> both (isFormula k a) (isFormula k b)
+    ; Or a b -> both (isFormula k a) (isFormula k b)
+    ; All a -> isFormula (S :: k) a
+    ; Ex a -> isFormula (S :: k) a
+    ; Bot -> True
+    ; _ -> False
+    }
+
+-- A formula with each of its terms changed, given the number of binders
+-- the term is under.
+def rec overTerms = fun f k p ->
+  case p of
+    { Equal s t -> Equal (f k s) (f k t)
+    ; Atomic q ts -> Atomic q (map (f k) ts)
+    ; Imp a b -> Imp (overTerms f k a) (overTerms f k b)
+    ; And a b -> And (overTerms f k a) (overTerms f k b)
+    ; Or a b -> Or (overTerms f k a) (overTerms f k b)
+    ; All a -> All (overTerms f (S :: k) a)
+    ; Ex a -> Ex (overTerms f (S :: k) a)
+    ; Bot -> Bot
+    }
+
+-- A term taken under k more binders.
+def rec raise = fun k t ->
+  case t of
+    { Pair l r -> Pair (raise k l) (raise k r)
+    ; Bound i -> Bound (add k i)
+    ; _ -> t
+    }
+
+-- A term, with t for the variable bound k binders out.
+def rec fillTerm = fun t k s ->
+  case s of
+    { Pair l r -> pair (fillTerm t k l) (fillTerm t k r)
+    ; Bound i -> if i == k then raise k t else s
+    ; _ -> s
+    }
+
+-- The body of a quantifier, at a term.
+def instantiate = fun t body -> overTerms (fillTerm t) 0 body
+
+-- A term, its free variable x bound k binders out.
+def rec bindTerm = fun x k s ->
+  case s of
+    { Pair l r -> Pair (bindTerm x k l) (bindTerm x k r)
+    ; Free y -> if y == x then Bound k else s
+    ; _ -> s
+    }
+
+-- A formula as the body of a quantifier over one of its free variables.
+def abstract = fun x p -> overTerms (bindTerm x) 0 p
+
+def rec avoidsTerm = fun x s ->
+  case s of
+    { Pair l r -> both (avoidsTerm x l) (avoidsTerm x r)
+    ; Free y -> if y == x then False else True
+    ; _ -> True
+    }
+
+-- Whether a variable is not free in a formula.
+def rec avoids = fun x p ->
+  case p of
+    { Equal s t -> both (avoidsTerm x s) (avoidsTerm x t)
+    ; Atomic q ts -> all (avoidsTerm x) ts
+    ; Imp a b -> both (avoids x a) (avoids x b)
+    ; And a b -> both (avoids x a) (avoids x b)
+    ; Or a b -> both (avoids x a) (avoids x b)
+    ; All a -> avoids x a
+    ; Ex a -> avoids x a
+    ; Bot -> True
+    }

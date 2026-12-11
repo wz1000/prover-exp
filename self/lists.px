@@ -1,0 +1,22 @@
+-- Lists.
+
+def rec append = fun xs ys -> case xs of { [] -> ys ; x :: rest -> x :: append rest ys }
+
+def rec member = fun x xs ->
+  case xs of { [] -> False ; y :: rest -> if x == y then True else member x rest }
+
+def rec remove = fun x xs ->
+  case xs of { [] -> [] ; y :: rest -> if x == y then remove x rest else y :: remove x rest }
+
+-- A list without repeats of what is in either of two such lists.
+def rec union = fun xs ys ->
+  case xs of
+    { [] -> ys
+    ; x :: rest -> if member x ys then union rest ys else x :: union rest ys
+    }
+
+def rec map = fun f xs -> case xs of { [] -> [] ; x :: rest -> f x :: map f rest }
+
+def rec all = fun f xs -> case xs of { [] -> True ; x :: rest -> if f x then all f rest else False }
+
+def rec length = fun xs -> case xs of { [] -> 0 ; x :: rest -> S :: length rest }

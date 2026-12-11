@@ -1,0 +1,94 @@
+-- The evaluator, within a count of steps.
+--
+-- A count is a number in binary, lowest bit first. Evaluating code takes
+-- a step, and so does each node met when comparing two trees.
+
+def rec spend = fun count ->
+  case count of
+    { I :: rest -> Some (O :: rest)
+    ; O :: rest -> case spend rest of { Some less -> Some (I :: less) ; None -> None }
+    ; _ -> None
+    }
+
+def rec max = fun m n ->
+  case m of
+    { S :: m1 -> case n of { S :: n1 -> S :: max m1 n1 ; _ -> m }
+    ; _ -> n
+    }
+
+def rec lookup = fun env n ->
+  case env of
+    { v :: rest -> case n of { 0 -> Some v ; S :: m -> lookup rest m ; _ -> None }
+    ; _ -> None
+    }
+
+def rec same = fun count x y ->
+  case spend count of
+    { None -> Exhausted
+    ; Some left ->
+        case x of
+          { a :: b ->
+              case y of
+                { c :: d ->
+                    case same left a c of
+                      { Known True rest -> same rest b d
+                      ; other -> other
+                      }
+                ; _ -> Known False left
+                }
+          ; _ -> case y of { c :: d -> Known False left ; _ -> Known (x == y) left }
+          }
+    }
+
+def whenDone = fun result next ->
+  case result of { Done v depth left -> next v depth left ; stopped -> stopped }
+
+-- The value of code in an environment, the deepest nesting of
+-- applications used to reach it, and the steps left over.
+def rec run = fun count env code ->
+  case spend count of
+    { None -> Exhausted
+    ; Some left ->
+        case code of
+          { Var n -> case lookup env n of { Some v -> Done v 0 left ; None -> Stuck }
+          ; Quote v -> Done v 0 left
+          ; Pair a b ->
+              whenDone (run left env a) (fun x i left1 ->
+              whenDone (run left1 env b) (fun y j left2 ->
+              Done (x :: y) (max i j) left2))
+          ; Lam captured body ->
+              whenDone (run left env captured) (fun r i left1 -> Done (Clo r body) i left1)
+          ; App f a ->
+              whenDone (run left env f) (fun function i left1 ->
+              whenDone (run left1 env a) (fun argument j left2 ->
+              case function of
+                { Clo captured body ->
+                    whenDone (run left2 (argument :: captured) body) (fun v d left3 ->
+                    Done v (S :: max i (max j d)) left3)
+                ; _ -> Stuck
+                }))
+          ; Let a b ->
+              whenDone (run left env a) (fun x i left1 ->
+              whenDone (run left1 (x :: env) b) (fun v j left2 ->
+              Done v (max i j) left2))
+          ; Split scrutinee onPair onAtom ->
+              whenDone (run left env scrutinee) (fun s i left1 ->
+              whenDone
+                (case s of
+                  { x :: y -> run left1 (x :: y :: env) onPair
+                  ; _ -> run left1 env onAtom
+                  })
+                (fun v j left2 -> Done v (max i j) left2))
+          ; Eq a b whenSame whenDifferent ->
+              whenDone (run left env a) (fun x i left1 ->
+              whenDone (run left1 env b) (fun y j left2 ->
+              case same left2 x y of
+                { Known equal left3 ->
+                    whenDone
+                      (run left3 env (if equal then whenSame else whenDifferent))
+                      (fun v d left4 -> Done v (max i (max j d)) left4)
+                ; _ -> Exhausted
+                }))
+          ; _ -> Stuck
+          }
+    }

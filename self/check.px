@@ -1,0 +1,204 @@
+-- The rules of the logic.
+--
+-- A proof is a rule with its arguments, the proofs of its premises among
+-- them. Checking one gives Proved with the sequent it proves, hypotheses
+-- a list without repeats and then the conclusion, or Refused with the rule
+-- that was misapplied.
+
+import definitions
+import eval
+
+def whenProved = fun result next ->
+  case result of { Proved g p -> next g p ; refused -> refused }
+
+-- An atom equals neither a different atom nor a pair.
+def clash = fun s t ->
+  case s of
+    { Const a ->
+        if isAtom a
+          then
+            (case t of
+              { Const b -> if a == b then False else True
+              ; Pair l r -> True
+              ; _ -> False
+              })
+          else (case t of { Const b -> isAtom b ; _ -> False })
+    ; Pair l r -> case t of { Const b -> isAtom b ; _ -> False }
+    ; _ -> False
+    }
+
+-- From an equation between pairs, those between their halves.
+def apart = fun equation ->
+  case equation of
+    { Equal s t ->
+        case halves s of
+          { Some (a :: b) ->
+              case halves t of
+                { Some (c :: d) -> Some (Equal a c :: Equal b d)
+                ; None -> None
+                }
+          ; None -> None
+          }
+    ; _ -> None
+    }
+
+-- A proof checked, given some formulas already known to be closed ones:
+-- the hypotheses that the rules around the proof discharge, which it has
+-- no need to look into again.
+def rec checkGiven = fun known proof ->
+  let check = checkGiven known in
+  case proof of
+    { Assume p ->
+        if (if member p known then True else isFormula 0 p)
+          then Proved [p] p
+          else Refused Assume
+    ; ImpI p d ->
+        if isFormula 0 p
+          then
+            whenProved (checkGiven (p :: known) d) (fun g q ->
+            Proved (remove p g) (Imp p q))
+          else Refused ImpI
+    ; ImpE d e ->
+        whenProved (check d) (fun g pq ->
+        whenProved (check e) (fun h p ->
+        case pq of
+          { Imp p1 q -> if p == p1 then Proved (union g h) q else Refused ImpE
+          ; _ -> Refused ImpE
+          }))
+    ; AndI d e ->
+        whenProved (check d) (fun g p ->
+        whenProved (check e) (fun h q -> Proved (union g h) (And p q)))
+    ; AndE1 d ->
+        whenProved (check d) (fun g pq ->
+        case pq of { And p q -> Proved g p ; _ -> Refused AndE1 })
+    ; AndE2 d ->
+        whenProved (check d) (fun g pq ->
+        case pq of { And p q -> Proved g q ; _ -> Refused AndE2 })
+    ; OrI1 d q ->
+        whenProved (check d) (fun g p ->
+        if isFormula 0 q then Proved g (Or p q) else Refused OrI1)
+    ; OrI2 p d ->
+        whenProved (check d) (fun g q ->
+        if isFormula 0 p then Proved g (Or p q) else Refused OrI2)
+    ; OrE d e f ->
+        whenProved (check d) (fun g pq ->
+        case pq of
+          { Or p q ->
+              whenProved (checkGiven (p :: known) e) (fun h1 r1 ->
+              whenProved (checkGiven (q :: known) f) (fun h2 r2 ->
+              if r1 == r2
+                then Proved (union g (union (remove p h1) (remove q h2))) r1
+                else Refused OrE))
+          ; _ ->
+              whenProved (check e) (fun h1 r1 ->
+              whenProved (check f) (fun h2 r2 -> Refused OrE))
+          })
+    ; BotE p d ->
+        whenProved (check d) (fun g q ->
+        if both (q == Bot) (isFormula 0 p) then Proved g p else Refused BotE)
+    ; AllI x d ->
+        whenProved (check d) (fun g p ->
+        if both (isAtom x) (all (avoids x) g)
+          then Proved g (All (abstract x p))
+          else Refused AllI)
+    ; AllE t d ->
+        whenProved (check d) (fun g p ->
+        case p of
+          { All q -> if isTerm 0 t then Proved g (instantiate t q) else Refused AllE
+          ; _ -> Refused AllE
+          })
+    ; ExI q t d ->
+        whenProved (check d) (fun g p ->
+        if both (isFormula 1 q) (isTerm 0 t)
+          then (if p == instantiate t q then Proved g (Ex q) else Refused ExI)
+          else Refused ExI)
+    ; ExE x d e ->
+        whenProved (check d) (fun g some ->
+        case some of
+          { Ex q ->
+              if isAtom x
+                then
+                  (let body = instantiate (Free x) q in
+                   whenProved (checkGiven (body :: known) e) (fun h r ->
+                   let rest = remove body h in
+                   if both (avoids x q) (both (avoids x r) (all (avoids x) rest))
+                     then Proved (union g rest) r
+                     else Refused ExE))
+                else Refused ExE
+          ; _ -> whenProved (check e) (fun h r -> Refused ExE)
+          })
+    ; Refl t -> if isTerm 0 t then Proved [] (Equal t t) else Refused Refl
+    ; Subst motive d e ->
+        whenProved (check d) (fun g equation ->
+        whenProved (check e) (fun h p ->
+        case equation of
+          { Equal s t ->
+              if isFormula 1 motive
+                then
+                  (if p == instantiate s motive
+                     then Proved (union g h) (instantiate t motive)
+                     else Refused Subst)
+                else Refused Subst
+          ; _ -> Refused Subst
+          }))
+    ; PairInj1 d ->
+        whenProved (check d) (fun g equation ->
+        case apart equation of
+          { Some (first :: second) -> Proved g first
+          ; None -> Refused PairInj1
+          })
+    ; PairInj2 d ->
+        whenProved (check d) (fun g equation ->
+        case apart equation of
+          { Some (first :: second) -> Proved g second
+          ; None -> Refused PairInj2
+          })
+    ; Clash d ->
+        whenProved (check d) (fun g equation ->
+        case equation of
+          { Equal s t -> if clash s t then Proved g Bot else Refused Clash
+          ; _ -> Refused Clash
+          })
+    ; EqDec s t ->
+        if both (isTerm 0 s) (isTerm 0 t)
+          then Proved [] (Or (Equal s t) (Imp (Equal s t) Bot))
+          else Refused EqDec
+    ; Induct motive d e ->
+        whenProved (check d) (fun g atomCase ->
+        whenProved (check e) (fun h pairCase ->
+        if isFormula 1 motive
+          then
+            (let at = fun t -> instantiate t motive in
+             let forAtoms = All (Imp (notPair (Bound 0)) motive) in
+             let forPairs =
+               All (All (Imp (at (Bound 1))
+                 (Imp (at (Bound 0)) (at (Pair (Bound 1) (Bound 0)))))) in
+             if both (atomCase == forAtoms) (pairCase == forPairs)
+               then Proved (union g h) (All motive)
+               else Refused Induct)
+          else Refused Induct))
+    ; Fold q args d ->
+        whenProved (check d) (fun g p ->
+        if both (isPredicate q) (areTerms 0 args)
+          then
+            (if length args == arity q
+               then (if p == unfold q args then Proved g (Atomic q args) else Refused Fold)
+               else Refused Fold)
+          else Refused Fold)
+    ; Unfold d ->
+        whenProved (check d) (fun g p ->
+        case p of
+          { Atomic q args ->
+              if length args == arity q then Proved g (unfold q args) else Refused Unfold
+          ; _ -> Refused Unfold
+          })
+    ; EvalRun count env code ->
+        case run count env code of
+          { Done v depth left ->
+              Proved [] (evaluates (Const depth) (Const env) (Const code) (Const v))
+          ; _ -> Refused EvalRun
+          }
+    ; _ -> Refused Proof
+    }
+
+def check = fun proof -> checkGiven [] proof

@@ -1,0 +1,225 @@
+-- What the predicates mean: for each, the ways it can come to hold.
+--
+-- Evaluates depth env code value. Only an application adds to the depth.
+-- SameType n a b and SameMember n t a b: the types of level n, each a
+-- partial equivalence relation on values.
+
+import formula
+
+def rec listTerm = fun ts -> case ts of { [] -> Const Nil ; t :: rest -> pair t (listTerm rest) }
+
+-- A tree made of an atom and arguments, as a term.
+def con = fun name args -> pair (Const name) (listTerm args)
+
+def zero = Const Z
+
+def succ = fun n -> pair (Const S) n
+
+def cvar = fun n -> con Var [n]
+def cquote = fun v -> con Quote [v]
+def cpair = fun a b -> con Pair [a, b]
+def clam = fun captured body -> con Lam [captured, body]
+def capp = fun f a -> con App [f, a]
+def clet = fun a b -> con Let [a, b]
+def csplit = fun s onPair onAtom -> con Split [s, onPair, onAtom]
+def ceq = fun a b same different -> con Eq [a, b, same, different]
+def clo = fun captured body -> con Clo [captured, body]
+
+def tnat = Const Nat
+def ttree = Const Tree
+def tpi = fun d f -> con Pi [d, f]
+def tisect = fun d f -> con Isect [d, f]
+def tsigma = fun d f -> con Sigma [d, f]
+def tset = fun d f -> con Set [d, f]
+def tid = fun t a b -> con Id [t, a, b]
+def tuniverse = fun i -> con U [Const i]
+def trefl = Const Refl
+
+def evaluates = fun k r c v -> Atomic Evaluates [k, r, c, v]
+def sameType = fun n a b -> Atomic (SameType n) [a, b]
+def sameMember = fun n t a b -> Atomic (SameMember n) [t, a, b]
+
+-- The tree is not a pair, which for a tree means it is an atom.
+def notPair = fun u -> All (All (Imp (Equal (raise 2 u) (Pair (Bound 1) (Bound 0))) Bot))
+
+-- The function, applied to the argument, gives the result.
+def applies = fun f a w ->
+  Ex (evaluates (Bound 0) (Const Nil) (capp (cquote (raise 1 f)) (cquote (raise 1 a))) (raise 1 w))
+
+-- A term, then a formula, under binders for the variables, the first
+-- outermost.
+def rec bindTerms = fun vars t ->
+  case vars of { [] -> t ; x :: rest -> bindTerms rest (bindTerm x (length rest) t) }
+
+def rec bindAll = fun vars p ->
+  case vars of { [] -> p ; x :: rest -> bindAll rest (overTerms (bindTerm x) (length rest) p) }
+
+-- One way for a predicate to hold: for some values of the variables, its
+-- arguments are these and the premises hold. Kept as the number of
+-- variables, and the arguments and premises under binders for them.
+def clause = fun vars args premises ->
+  Clause (length vars) (map (bindTerms vars) args) (map (bindAll vars) premises)
+
+def evaluation =
+  let a = Free A in
+  let b = Free B in
+  let e = Free E in
+  let f = Free F in
+  let k = Free K in
+  let n = Free N in
+  let r = Free R in
+  let s = Free S in
+  let t = Free T in
+  let u = Free U in
+  let v = Free V in
+  let x = Free X in
+  let y = Free Y in
+  [ clause [K, U, R] [k, Pair u r, cvar zero, u] []
+  , clause [K, U, R, N, V] [k, Pair u r, cvar (succ n), v] [evaluates k r (cvar n) v]
+  , clause [K, R, V] [k, r, cquote v, v] []
+  , clause [K, R, A, B, X, Y] [k, r, cpair a b, Pair x y] [evaluates k r a x, evaluates k r b y]
+  , clause [K, R, E, B, S] [k, r, clam e b, clo s b] [evaluates k r e s]
+  , clause [K, R, F, A, S, B, U, V] [succ k, r, capp f a, v]
+      [evaluates k r f (clo s b), evaluates k r a u, evaluates k (Pair u s) b v]
+  , clause [K, R, A, B, U, V] [k, r, clet a b, v] [evaluates k r a u, evaluates k (Pair u r) b v]
+  , clause [K, R, S, A, B, X, Y, V] [k, r, csplit s a b, v]
+      [evaluates k r s (Pair x y), evaluates k (Pair x (Pair y r)) a v]
+  , clause [K, R, S, A, B, U, V] [k, r, csplit s a b, v]
+      [evaluates k r s u, notPair u, evaluates k r b v]
+  , clause [K, R, A, B, T, E, X, V] [k, r, ceq a b t e, v]
+      [evaluates k r a x, evaluates k r b x, evaluates k r t v]
+  , clause [K, R, A, B, T, E, X, Y, V] [k, r, ceq a b t e, v]
+      [evaluates k r a x, evaluates k r b y, Imp (Equal x y) Bot, evaluates k r e v]
+  ]
+
+-- The numbers below a number, least first.
+def rec below = fun n -> case n of { 0 -> [] ; S :: k -> append (below k) [k] }
+
+-- Families over equal domains that are equal at equal arguments.
+def sameFamily = fun n d f g ->
+  All (All (Imp (sameMember n d (Bound 1) (Bound 0))
+    (Ex (Ex
+      (And (applies f (Bound 3) (Bound 1))
+      (And (applies g (Bound 2) (Bound 0))
+           (sameType n (Bound 1) (Bound 0))))))))
+
+-- Types are equal when built alike from equal parts; a type of the level
+-- below is a type.
+def typeClauses = fun n ->
+  let a = Free A in
+  let a2 = Free A2 in
+  let b = Free B in
+  let b2 = Free B2 in
+  let d = Free D in
+  let d2 = Free D2 in
+  let f = Free F in
+  let f2 = Free F2 in
+  let t = Free T in
+  let t2 = Free T2 in
+  let binder = fun form ->
+    clause [D, F, D2, F2] [form d f, form d2 f2] [sameType n d d2, sameFamily n d f f2] in
+  append
+    [ clause [] [tnat, tnat] []
+    , clause [] [ttree, ttree] []
+    , binder tpi
+    , binder tisect
+    , binder tsigma
+    , binder tset
+    , clause [T, A, B, T2, A2, B2] [tid t a b, tid t2 a2 b2]
+        [ sameType n t t2
+        , Or (sameMember n t a a2) (Equal a a2)
+        , Or (sameMember n t b b2) (Equal b b2)
+        ]
+    ]
+    (append
+      (map (fun i -> clause [] [tuniverse i, tuniverse i] []) (below n))
+      (case n of { 0 -> [] ; S :: m -> [clause [T, T2] [t, t2] [sameType m t t2]] }))
+
+def memberClauses = fun n ->
+  let a = Free A in
+  let a2 = Free A2 in
+  let b = Free B in
+  let b2 = Free B2 in
+  let c = Free C in
+  let d = Free D in
+  let f = Free F in
+  let t = Free T in
+  let w = Free W in
+  -- Equal arguments go to equal results in the family at the argument.
+  let pointwise =
+    All (All (Imp (sameMember n d (Bound 1) (Bound 0))
+      (Ex (Ex (Ex
+        (And (applies f (Bound 4) (Bound 2))
+        (And (applies a (Bound 4) (Bound 1))
+        (And (applies b (Bound 3) (Bound 0))
+             (sameMember n (Bound 2) (Bound 1) (Bound 0)))))))))) in
+  -- Equal in the family at every argument.
+  let everywhere =
+    All (All (Imp (sameMember n d (Bound 1) (Bound 0))
+      (Ex (And (applies f (Bound 2) (Bound 0)) (sameMember n (Bound 0) a b))))) in
+  append
+    [ clause [] [tnat, zero, zero] []
+    , clause [A, B] [tnat, succ a, succ b] [sameMember n tnat a b]
+    , clause [A] [ttree, a, a] []
+    , clause [D, F, A, B] [tpi d f, a, b] [sameType n (tpi d f) (tpi d f), pointwise]
+    , clause [D, F, A, B] [tisect d f, a, b] [sameType n (tisect d f) (tisect d f), everywhere]
+    , clause [D, F, A, A2, B, B2, C] [tsigma d f, Pair a a2, Pair b b2]
+        [ sameType n (tsigma d f) (tsigma d f)
+        , sameMember n d a b
+        , applies f a c
+        , sameMember n c a2 b2
+        ]
+    , clause [D, F, A, B, C, W] [tset d f, a, b]
+        [ sameType n (tset d f) (tset d f)
+        , sameMember n d a b
+        , applies f a c
+        , sameMember n c w w
+        ]
+    , clause [T, A, B] [tid t a b, trefl, trefl]
+        [sameType n (tid t a b) (tid t a b), sameMember n t a b]
+    ]
+    (append
+      (map (fun i -> clause [A, B] [tuniverse i, a, b] [sameType i a b]) (below n))
+      (case n of { 0 -> [] ; S :: m -> [clause [T, A, B] [t, a, b] [sameMember m t a b]] }))
+
+def arity = fun p -> case p of { Evaluates -> 4 ; SameType n -> 2 ; SameMember n -> 3 }
+
+def types0 = typeClauses 0
+def types1 = typeClauses 1
+def members0 = memberClauses 0
+def members1 = memberClauses 1
+
+-- The clauses of a predicate. Those most asked for are worked out once.
+def clauses = fun p ->
+  case p of
+    { Evaluates -> evaluation
+    ; SameType 0 -> types0
+    ; SameType 1 -> types1
+    ; SameType n -> typeClauses n
+    ; SameMember 0 -> members0
+    ; SameMember 1 -> members1
+    ; SameMember n -> memberClauses n
+    }
+
+def rec conj = fun ps -> case ps of { [p] -> p ; p :: rest -> And p (conj rest) }
+
+def rec disj = fun ps -> case ps of { [p] -> p ; p :: rest -> Or p (disj rest) }
+
+def rec forSome = fun n p -> case n of { 0 -> p ; S :: k -> Ex (forSome k p) }
+
+def rec equations = fun actual patterns ->
+  case actual of
+    { [] -> []
+    ; a :: rest -> case patterns of { p :: others -> Equal a p :: equations rest others }
+    }
+
+-- A clause at closed arguments, as many as the predicate takes.
+def holds = fun actual c ->
+  case c of
+    { Clause n patterns premises ->
+        forSome n (conj (append (equations actual patterns) premises))
+    }
+
+-- What a predicate means at closed arguments, as many as it takes: the
+-- disjunction of its clauses. It holds exactly when this does.
+def unfold = fun p args -> disj (map (holds args) (clauses p))

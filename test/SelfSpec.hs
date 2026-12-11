@@ -1,0 +1,262 @@
+module SelfSpec (tests) where
+
+import Data.Either (isLeft, isRight)
+import Data.List (find)
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text qualified as Text
+import Data.Text.IO qualified as Text
+import DeBruijn (pattern IZ)
+import Test.Tasty (TestTree, testGroup, withResource)
+import Test.Tasty.HUnit (Assertion, assertBool, assertEqual, assertFailure, testCase, (@?=))
+
+import Encode qualified
+import Kernel.Code
+import Kernel.Definition (arity)
+import Kernel.Formula
+import Kernel.Thm
+import Kernel.Tree
+import Recheck (answer, recheck)
+import Script.Load
+import Script.Run (Context (..))
+import Surface.Compile (Globals)
+
+budget :: Int
+budget = maxBound
+
+loaded :: FilePath -> IO Loaded
+loaded file =
+  load (fmap Just . Text.readFile) 10000000 file >>= either (assertFailure . Text.unpack) pure
+
+-- | A function of the checker.
+function :: IO Globals -> Text -> IO Tree
+function self name = self >>= maybe (assertFailure "not defined") pure . Map.lookup name
+
+-- | The checker answers for the proof what the kernel does.
+agrees :: IO Globals -> Proof -> Assertion
+agrees self p = do
+  checker <- function self "check"
+  recheck budget checker p @?= Right (Encode.verdict (check p))
+
+accepted, refused :: IO Globals -> String -> Proof -> TestTree
+accepted self name p = testCase name $ do
+  assertBool "the kernel refuses it" (isRight (check p))
+  agrees self p
+refused self name p = testCase name $ do
+  assertBool "the kernel accepts it" (isLeft (check p))
+  agrees self p
+
+-- | The checker refuses a tree, naming the rule.
+notAProof :: IO Globals -> String -> Tree -> Tree -> TestTree
+notAProof self name rule tree = testCase name $ do
+  checker <- function self "check"
+  answer budget checker tree @?= Right (list ["Refused", rule])
+
+-- | The checker proves each theorem of a file as stated.
+theory :: IO Globals -> FilePath -> TestTree
+theory self file = testCase file $ do
+  checker <- function self "check"
+  theorems <- (.proved) <$> loaded file
+  mapM_
+    ( \(name, thm) ->
+        assertEqual
+          (Text.unpack name)
+          (Right (Encode.verdict (Right (Sequent thm.hyps thm.concl))))
+          (recheck budget checker thm.proof)
+    )
+    (reverse theorems)
+
+infixl 1 |>
+
+(|>) :: Proof -> (Proof -> Rule Proof) -> Proof
+d |> rule = Proof (rule d)
+
+assume :: Fm0 -> Proof
+assume = Proof . Assume
+
+refl :: Tm0 -> Proof
+refl = Proof . Refl
+
+x, y :: Tm ctx
+x = free "x"
+y = free "y"
+
+xIsA, xIsB, yIsB, aIsB, someIsA :: Fm0
+xIsA = Equal x "A"
+xIsB = Equal x "B"
+yIsB = Equal y "B"
+aIsB = Equal "A" "B"
+someIsA = Ex "z" isA
+
+isA, isB, selfEqual :: Fm1
+isA = Equal (bound IZ) "A"
+isB = Equal (bound IZ) "B"
+selfEqual = Equal (bound IZ) (bound IZ)
+
+both :: Proof
+both = Proof (AndI (assume xIsA) (assume yIsB))
+
+atomCase, pairCase :: Proof
+atomCase = refl x |> ImpI (instantiate x notPair) |> AllI "x"
+pairCase = refl (x :. y) |> ImpI (Equal y y) |> ImpI (Equal x x) |> AllI "y" |> AllI "x"
+
+-- | The tree that every tree equals, if there were one.
+equalsAll :: Tm ctx -> Fm ctx
+equalsAll t = All "w" (Equal (weaken t) (bound IZ))
+
+-- | @∀z. ¬(∀w. z = w)@, since @A@ and @B@ differ.
+nothingEqualsAll :: Proof
+nothingEqualsAll =
+  Proof (Subst isB (h |> AllE "A") (h |> AllE "B"))
+    |> Clash
+    |> ImpI (equalsAll (free "z"))
+    |> AllI "z"
+  where
+    h = assume (equalsAll (free "z"))
+
+-- | A predicate unfolded and folded back.
+roundTrip :: Pred -> [Tm0] -> Proof
+roundTrip predicate args = assume holds |> Unfold |> Fold predicate args |> ImpI holds
+  where
+    holds = Atomic predicate args
+
+identity, selfApply :: Tree
+identity = CLam (CQuote Nil) (CVar Zero)
+selfApply = CLam (CQuote Nil) (CApp (CVar Zero) (CVar Zero))
+
+tests :: TestTree
+tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pure ())) $ \self ->
+  testGroup
+    "the checker written in the language"
+    [ testGroup
+        "accepts what the kernel accepts"
+        [ accepted self "Assume" (assume aIsB)
+        , accepted self "ImpI" (assume aIsB |> ImpI aIsB)
+        , accepted self "ImpI, of a hypothesis not used" (assume aIsB |> ImpI xIsA)
+        , accepted self "ImpE" (Proof (ImpE (assume (Imp xIsA yIsB)) (assume xIsA)))
+        , accepted self "AndE1" (both |> AndE1)
+        , accepted self "AndE2" (both |> AndE2)
+        , accepted self "OrE" $
+            Proof (OrE (assume (Or xIsA yIsB)) (assume xIsA |> OrI2 yIsB) (assume yIsB |> (`OrI1` xIsA)))
+        , accepted self "BotE" (assume Bot |> BotE aIsB)
+        , accepted self "AllE" (refl x |> AllI "x" |> AllE "B")
+        , accepted self "AllE, at a variable named like a bound one" $
+            nothingEqualsAll |> AllE (free "w")
+        , accepted self "AllE, leaving a term without variables" $
+            assume (All "w" (Equal (bound IZ :. "B") (bound IZ))) |> AllE "A"
+        , accepted self "ExE" $
+            Proof (ExE "x" (assume someIsA) (assume xIsA |> ExI "z" isA x)) |> ImpI someIsA
+        , accepted self "Subst" $
+            Proof (Subst (Equal (bound IZ) x) (assume (Equal x y)) (refl x))
+        , accepted self "PairInj1" (assume (Equal (x :. "A") (y :. "B")) |> PairInj1)
+        , accepted self "PairInj2" (assume (Equal (x :. "A") (y :. "B")) |> PairInj2)
+        , accepted self "PairInj1, of a pair without variables" $
+            assume (Equal ("A" :. "B") (x :. y)) |> PairInj1
+        , accepted self "Clash, of atoms" (assume aIsB |> Clash)
+        , accepted self "Clash, of an atom and a pair" (assume (Equal "A" (x :. y)) |> Clash)
+        , accepted self "Clash, of a pair and an atom" (assume (Equal ("A" :. "B") "A") |> Clash)
+        , accepted self "EqDec" (Proof (EqDec x (y :. "A")))
+        , accepted self "Induct" (Proof (Induct selfEqual atomCase pairCase))
+        , testGroup
+            "Unfold, Fold"
+            [ accepted self (show predicate) (roundTrip predicate args)
+            | predicate <- [Evaluates, SameType 0, SameType 2, SameMember 0, SameMember 2]
+            , let args = take (arity predicate) (map free ["k", "r", "c", "v"])
+            ]
+        , accepted self "Unfold, Fold, at trees" $
+            roundTrip Evaluates [numeral 1, Nil, CApp (embed identity) (CQuote "A"), "A"]
+        , accepted self "EvalRun" (Proof (EvalRun 100 Nil (CApp identity (CQuote "A"))))
+        ]
+    , testGroup
+        "refuses what the kernel refuses, by the same rule"
+        [ refused self "ImpE, of another antecedent" $
+            Proof (ImpE (assume (Imp xIsA yIsB)) (assume yIsB))
+        , refused self "ImpE, of what is not an implication" $
+            Proof (ImpE (assume xIsA) (assume xIsA))
+        , refused self "AndE1" (assume xIsA |> AndE1)
+        , refused self "AndE2" (assume xIsA |> AndE2)
+        , refused self "OrE, to two conclusions" $
+            Proof (OrE (assume (Or xIsA yIsB)) (assume xIsA) (assume yIsB))
+        , refused self "OrE, of what is not a disjunction" $
+            Proof (OrE (assume xIsA) (assume xIsA) (assume xIsA))
+        , refused self "BotE" (assume xIsA |> BotE aIsB)
+        , refused self "AllI, of a variable a hypothesis mentions" (assume xIsA |> AllI "x")
+        , refused self "AllE" (assume xIsA |> AllE "B")
+        , refused self "ExI, at another witness" (refl "A" |> ExI "z" isA "B")
+        , refused self "ExE, the witness in the conclusion" $
+            Proof (ExE "x" (assume someIsA) (assume xIsA))
+        , refused self "ExE, the witness in another hypothesis" $
+            Proof . ExE "x" (assume someIsA) $
+              Proof (AndI (assume xIsA) (assume xIsB |> ExI "z" isB x)) |> AndE2
+        , refused self "ExE, the witness in the existential" $
+            Proof . ExE "x" (assume (Ex "z" (Equal (bound IZ) x))) $
+              Proof (AndI (assume (Equal x x)) (refl "A")) |> AndE2
+        , refused self "ExE, of what is not an existential" $
+            Proof (ExE "x" (assume xIsA) (assume aIsB))
+        , refused self "Subst, by what is not an equation" $
+            Proof (Subst (Equal (bound IZ) x) (assume Bot) (refl x))
+        , refused self "Subst, in something else" $
+            Proof (Subst (Equal (bound IZ) x) (assume (Equal x y)) (refl y))
+        , refused self "PairInj1" (assume aIsB |> PairInj1)
+        , refused self "PairInj2" (assume (Equal (x :. y) "A") |> PairInj2)
+        , refused self "Clash, of an atom and itself" (assume (Equal "A" "A") |> Clash)
+        , refused self "Clash, of a variable" (assume xIsA |> Clash)
+        , refused self "Clash, of two pairs" (assume (Equal ("A" :. "B") ("B" :. "A")) |> Clash)
+        , refused self "Induct, the atom case" (Proof (Induct selfEqual pairCase pairCase))
+        , refused self "Induct, the pair case" (Proof (Induct selfEqual atomCase atomCase))
+        , refused self "Fold, at other arguments" $
+            assume (Eval (free "k") (free "r") (free "c") (free "v"))
+              |> Unfold
+              |> Fold Evaluates [free "k", free "r", free "c", "A"]
+        , refused self "Fold, of too few arguments" $
+            assume (Eval (free "k") (free "r") (free "c") (free "v"))
+              |> Unfold
+              |> Fold Evaluates [free "k", free "r", free "c"]
+        , refused self "Unfold, of too few arguments" $
+            assume (Atomic (SameType 0) [free "a"]) |> Unfold
+        , refused self "Unfold, of what is no predicate" (assume aIsB |> Unfold)
+        , refused self "EvalRun, of a program that loops" $
+            Proof (EvalRun 100 Nil (CApp selfApply selfApply))
+        , refused self "EvalRun, of a program that is stuck" $
+            Proof (EvalRun 100 Nil (CApp (CQuote "A") (CQuote "B")))
+        , refused self "a rule after one that is refused" $
+            Proof (AndI (assume xIsA) (assume xIsA |> AndE1)) |> ImpI xIsA
+        ]
+    , testCase "runs a program for exactly as many steps as the kernel" $ do
+        append <- function self "append"
+        let code = CApp (CApp (CQuote append) (CQuote (list ["A", "B"]))) (CQuote (list ["C"]))
+            within steps = Proof (EvalRun steps Nil code)
+        case find (isRight . check . within) [0 .. 10000] of
+          Nothing -> assertFailure "no value"
+          Just enough -> mapM_ (agrees self . within) [0, enough - 1, enough, enough + 1]
+    , testGroup
+        "refuses what is not a proof"
+        [ notAProof self "an atom" "Proof" "Junk"
+        , notAProof self "a rule there is not" "Proof" $
+            list ["Trust", Encode.formula aIsB]
+        , notAProof self "a rule short of an argument" "Proof" $
+            list ["ImpE", Encode.proof (assume aIsB)]
+        , notAProof self "a formula that is not one" "Assume" $
+            list ["Assume", "Junk"]
+        , notAProof self "a predicate there is not" "Assume" $
+            list ["Assume", list ["Atomic", "Holds", Nil]]
+        , notAProof self "a variable bound by nothing" "Refl" $
+            list ["Refl", list ["Bound", Zero]]
+        , notAProof self "a variable bound further out than the formula reaches" "Assume" $
+            list ["Assume", list ["All", list ["Equal", list ["Bound", numeral 1], list ["Bound", Zero]]]]
+        , notAProof self "a pair of trees not written as a tree" "Refl" $
+            list ["Refl", list ["Pair", list ["Const", "A"], list ["Const", "B"]]]
+        , notAProof self "a variable that is not a name" "AllI" $
+            list ["AllI", "x" :. "y", Encode.proof (refl x)]
+        , notAProof self "arguments that are not a list" "Fold" $
+            list ["Fold", "Evaluates", "Junk", Encode.proof (assume aIsB)]
+        , notAProof self "a count that is not a number" "EvalRun" $
+            list ["EvalRun", "Junk", Nil, CQuote "A"]
+        ]
+    , testGroup
+        "proves what the theories prove"
+        [ theory self "theories/types.px"
+        , theory self "theories/computability.px"
+        , theory self "theories/parametricity.px"
+        ]
+    ]
