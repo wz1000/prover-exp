@@ -43,6 +43,11 @@ decides h =
     code = bound I1
     isTrue = Equal (bound IZ) "True"
 
+-- | The first number is below the second: the second, as a list, has a
+-- place for it.
+below :: Tm ctx -> Tm ctx -> Fm ctx
+below i n = Ex "x" (Eval Zero (weaken n) (CVar (weaken i)) (bound IZ))
+
 applySelf, omega :: T v
 applySelf = CApp (CVar Zero) (CVar Zero)
 omega = CApp (CLam (CQuote Nil) applySelf) (CLam (CQuote Nil) applySelf)
@@ -109,11 +114,28 @@ tests =
             length theorems @?= 7
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
         ]
+    , testGroup
+        "pigeonhole"
+        [ proves pigeonhole "pigeonhole" $
+            let sent = applies (bound I3) (bound I1) (bound IZ) `And` below (bound IZ) (bound I2)
+                together =
+                  below (bound I2) (Succ (bound I3))
+                    `And` ( below (bound I1) (Succ (bound I3))
+                              `And` ( applies (bound I4) (bound I2) (bound IZ)
+                                        `And` applies (bound I4) (bound I1) (bound IZ)
+                                    )
+                          )
+             in (All "f" . All "n")
+                  ( All "i" (below (bound IZ) (Succ (bound I1)) `Imp` Ex "v" sent)
+                      `Imp` (Ex "i" . Ex "j" . Ex "v") (Imp (Equal (bound I2) (bound I1)) Bot `And` together)
+                  )
+        ]
     ]
   where
     computability = "theories/computability.px"
     types = "theories/types.px"
     parametricity = "theories/parametricity.px"
+    pigeonhole = "theories/pigeonhole.px"
     identity = Clo Nil (CVar Zero)
     -- Isect (U 0) (fun x -> Pi x (fun y -> x))
     polymorphicIdentity = TIsect (TUniverse Zero) (Clo Nil (listOf [CQuote "Pi", CVar Zero, constant]))

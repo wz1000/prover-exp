@@ -258,5 +258,6 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
         [ theory self "theories/types.px"
         , theory self "theories/computability.px"
         , theory self "theories/parametricity.px"
+        , theory self "theories/pigeonhole.px"
         ]
     ]

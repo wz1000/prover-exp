@@ -1,0 +1,461 @@
+-- The pigeonhole principle: a program that sends more pigeons to fewer
+-- holes sends two of them to the same hole.
+
+import programs
+
+-- Lists. Any tree is one: its entries are the heads along its right
+-- spine. An environment is such a list and a variable a place in it, so
+-- the i-th entry of l is what the variable i evaluates to there.
+define entry(l, i, x) := Eval 0 l (Var i) x
+
+-- l has an i-th entry.
+define reaches(l, i) := exists x. entry(l, i, x)
+
+-- x is an entry of l.
+define among(x, l) := exists i. entry(l, i, x)
+
+-- The first list has a place that the second has not.
+define longer(a, b) := exists i. reaches(a, i) /\ not reaches(b, i)
+
+theorem a_list_with_an_entry_has_a_first :
+  forall l i x. entry(l, i, x) -> reaches(l, 0)
+proof
+  intro l i x found
+  invert found
+  evaluate
+qed
+
+-- An entry can be taken out of a list: the others stay, and the list
+-- gets shorter.
+theorem an_entry_can_be_removed :
+  forall holes x.
+    among(x, holes)
+    -> exists fewer.
+         (forall y. among(y, holes) -> y = x \/ among(y, fewer))
+         /\ (forall i. reaches(fewer, i) -> reaches(holes, S :: i))
+proof
+  intro holes
+  induction holes as first rest forFirst forRest
+  { intro x isAmong
+    cases isAmong as [j found]
+    invert found
+  }
+  { intro x isAmong
+    cases isAmong as [j found]
+    invert found
+    { exists rest
+      split
+      { intro y yAmong
+        cases yAmong as [i yFound]
+        invert yFound
+        { left reflexivity }
+        { right
+          find entry(rest, place, y) as tail
+          exists place
+          exact tail
+        }
+      }
+      { intro i reach
+        cases reach as [z zFound]
+        exists z
+        constructor var-there
+      }
+    }
+    { find entry(rest, place, x) as tail
+      have inRest : among(x, rest) { exists place exact tail }
+      cases forRest[x] inRest as [fewer others shorter]
+      exists (first :: fewer)
+      split
+      { intro y yAmong
+        cases yAmong as [i yFound]
+        invert yFound
+        { right exists 0 evaluate }
+        { find entry(rest, spot, y) as yTail
+          have yInRest : among(y, rest) { exists spot exact yTail }
+          have options := others[y] yInRest
+          cases options as [slot kept]
+          { left exact options1 }
+          { right
+            exists (S :: slot)
+            constructor var-there
+          }
+        }
+      }
+      { intro i reach
+        cases reach as [z zFound]
+        invert zFound
+        { cases a_list_with_an_entry_has_a_first[rest, place, x] tail as [y yFound]
+          exists y
+          constructor var-there
+        }
+        { find entry(fewer, spot, z) as zTail
+          have reachFewer : reaches(fewer, spot) { exists z exact zTail }
+          cases shorter[spot] reachFewer as [w wFound]
+          exists w
+          constructor var-there
+        }
+      }
+    }
+  }
+qed
+
+-- f sends every entry of the first list to an entry of the second.
+define sends(f, pigeons, holes) :=
+  forall i a. entry(pigeons, i, a) -> exists v. applies(f, a, v) /\ among(v, holes)
+
+-- f sends two entries, at different places, to the same thing.
+define collides(f, pigeons) :=
+  exists i j a b v.
+    not (i = j)
+    /\ entry(pigeons, i, a)
+    /\ entry(pigeons, j, b)
+    /\ applies(f, a, v)
+    /\ applies(f, b, v)
+
+-- Whether any pigeon is sent to a given hole can be found out, there
+-- being finitely many: either one is, or each is sent somewhere else.
+theorem one_is_sent_there_or_all_elsewhere :
+  forall f v holes pigeons.
+    sends(f, pigeons, holes)
+    -> (exists i a. entry(pigeons, i, a) /\ applies(f, a, v))
+       \/ (forall i a.
+             entry(pigeons, i, a)
+             -> exists w. applies(f, a, w) /\ among(w, holes) /\ not (w = v))
+proof
+  intro f v holes pigeons
+  induction pigeons as first rest forFirst forRest
+  { intro all
+    right
+    intro i a found
+    invert found
+  }
+  { intro all
+    have later : sends(f, rest, holes) {
+      intro i a found
+      apply all[S :: i, a]
+      constructor var-there
+    }
+    have head : entry(first :: rest, 0, first) { evaluate }
+    cases all[0, first] head as [w run home]
+    by_cases w = v as same
+    { left
+      exists 0 first
+      split
+      { exact head }
+      { rewrite <- same exact run }
+    }
+    { have either := forRest later
+      cases either as [place other found there]
+      { left
+        exists (S :: place) other
+        split
+        { constructor var-there }
+        { exact there }
+      }
+      { right
+        intro i a found
+        invert found
+        { exists w
+          split
+          { exact run }
+          { split { exact home } { exact same } }
+        }
+        { find entry(rest, spot, a) as tail
+          exact either1[spot, a] tail
+        }
+      }
+    }
+  }
+qed
+
+-- By induction on the pigeons. The first is sent to some hole. If a
+-- later one is sent there too, those are the two. If not, take that hole
+-- away: the later pigeons are sent to the holes left, and still
+-- outnumber them.
+theorem pigeonhole_for_lists :
+  forall f pigeons holes.
+    sends(f, pigeons, holes) -> longer(pigeons, holes) -> collides(f, pigeons)
+proof
+  intro f pigeons
+  induction pigeons as first rest forFirst forRest
+  { intro holes all more
+    cases more as [i here missing]
+    cases here as [x found]
+    invert found
+  }
+  { intro holes all more
+    have head : entry(first :: rest, 0, first) { evaluate }
+    cases all[0, first] head as [v run home]
+    cases an_entry_can_be_removed[holes, v] home as [fewer others shorter]
+    have later : sends(f, rest, holes) {
+      intro i a found
+      apply all[S :: i, a]
+      constructor var-there
+    }
+    have either := one_is_sent_there_or_all_elsewhere[f, v, holes, rest] later
+    cases either as [place other found there]
+    { exists 0 (S :: place) first other v
+      split
+      { intro same contradiction }
+      { split
+        { exact head }
+        { split
+          { constructor var-there }
+          { split { exact run } { exact there } }
+        }
+      }
+    }
+    { have elsewhere : sends(f, rest, fewer) {
+        intro i a found
+        cases either1[i, a] found as [w run2 home2 differs]
+        exists w
+        split
+        { exact run2 }
+        { have options := others[w] home2
+          cases options as [slot kept]
+          { contradiction }
+          { exists slot exact kept }
+        }
+      }
+      have stillMore : longer(rest, fewer) {
+        cases more as [i here missing]
+        cases here as [x found]
+        invert found
+        { exfalso
+          apply missing
+          cases home as [j foundV]
+          exact a_list_with_an_entry_has_a_first[holes, j, v] foundV
+        }
+        { find entry(rest, spot, x) as tail
+          exists spot
+          split
+          { exists x exact tail }
+          { intro reach
+            apply missing
+            exact shorter[spot] reach
+          }
+        }
+      }
+      cases forRest[fewer] elsewhere stillMore as [i j a b w differ foundA foundB runA runB]
+      exists (S :: i) (S :: j) a b w
+      split
+      { intro same
+        cases same
+        contradiction
+      }
+      { split
+        { constructor var-there }
+        { split
+          { constructor var-there }
+          { split { exact runA } { exact runB } }
+        }
+      }
+    }
+  }
+qed
+
+-- Numbers. A number is a list of S's, so the numbers below it are the
+-- places it has.
+define below(i, n) := reaches(n, i)
+
+-- That is the usual order: nothing is below 0, 0 is below every
+-- successor, and i + 1 is below n + 1 just when i is below n.
+theorem below_is_the_order_of_numbers :
+  (forall i. not below(i, 0))
+  /\ (forall n. below(0, S :: n))
+  /\ (forall i n. below(S :: i, S :: n) -> below(i, n))
+  /\ (forall i n. below(i, n) -> below(S :: i, S :: n))
+proof
+  split
+  { intro i isBelow
+    cases isBelow as [x found]
+    invert found
+  }
+  { split
+    { intro n evaluate }
+    { split
+      { intro i n isBelow
+        cases isBelow as [x found]
+        invert found
+        find entry(n, i, x) as tail
+        exists x
+        exact tail
+      }
+      { intro i n isBelow
+        cases isBelow as [x found]
+        exists x
+        constructor var-there
+      }
+    }
+  }
+qed
+
+-- A list of the successors of the entries of a list.
+theorem successors_of_a_list :
+  forall l.
+    exists m.
+      (forall i x. entry(l, i, x) -> entry(m, i, S :: x))
+      /\ (forall i y. entry(m, i, y) -> exists x. entry(l, i, x) /\ y = S :: x)
+proof
+  intro l
+  induction l as first rest forFirst forRest
+  { exists Nil
+    split
+    { intro i x found invert found }
+    { intro i y found invert found }
+  }
+  { cases forRest as [m forward back]
+    exists ((S :: first) :: m)
+    split
+    { intro i x found
+      invert found
+      { evaluate }
+      { find entry(rest, place, x) as tail
+        constructor var-there
+        exact forward[place, x] tail
+      }
+    }
+    { intro i y found
+      invert found
+      { exists first
+        split { evaluate } { reflexivity }
+      }
+      { find entry(m, place, y) as tail
+        cases back[place, y] tail as [x origin same]
+        exists x
+        split { constructor var-there } { exact same }
+      }
+    }
+  }
+qed
+
+-- The numbers below a number, each at its own place in a list.
+theorem numbers_below :
+  forall n.
+    exists r.
+      (forall i. below(i, n) -> entry(r, i, i))
+      /\ (forall i x. entry(r, i, x) -> x = i /\ below(i, n))
+proof
+  intro n
+  induction n as first rest forFirst forRest
+  { exists Nil
+    split
+    { intro i isBelow cases isBelow as [x found] invert found }
+    { intro i x found invert found }
+  }
+  { cases forRest as [r has only]
+    cases successors_of_a_list[r] as [m forward back]
+    exists (0 :: m)
+    split
+    { intro i isBelow
+      cases isBelow as [x found]
+      invert found
+      { evaluate }
+      { find entry(rest, place, x) as tail
+        have placeBelow : below(place, rest) { exists x exact tail }
+        constructor var-there
+        exact forward[place, place] (has[place] placeBelow)
+      }
+    }
+    { intro i x found
+      invert found
+      { split { reflexivity } { evaluate } }
+      { find entry(m, place, x) as tail
+        cases back[place, x] tail as [y origin same]
+        cases only[place, y] origin as [isPlace placeBelow]
+        rewrite same
+        rewrite isPlace
+        split
+        { reflexivity }
+        { cases placeBelow as [z zFound]
+          exists z
+          constructor var-there
+        }
+      }
+    }
+  }
+qed
+
+-- A list with one more entry has a place the list has not.
+theorem one_more_is_longer : forall l x. longer(x :: l, l)
+proof
+  intro l
+  induction l as first rest forFirst forRest
+  { intro x
+    exists 0
+    split
+    { evaluate }
+    { intro reach cases reach as [y found] invert found }
+  }
+  { intro x
+    cases forRest[first] as [i here missing]
+    exists (S :: i)
+    split
+    { cases here as [y found]
+      exists y
+      constructor var-there
+    }
+    { intro reach
+      cases reach as [y found]
+      invert found
+      apply missing
+      find entry(rest, place, y) as tail
+      exists y
+      exact tail
+    }
+  }
+qed
+
+-- A program that sends each number below n + 1 to a number below n
+-- sends two different ones to the same number: list the numbers below
+-- each, and those are the pigeons and the holes.
+theorem pigeonhole :
+  forall f n.
+    (forall i. below(i, S :: n) -> exists v. applies(f, i, v) /\ below(v, n))
+    -> exists i j v.
+         not (i = j)
+         /\ below(i, S :: n)
+         /\ below(j, S :: n)
+         /\ applies(f, i, v)
+         /\ applies(f, j, v)
+proof
+  intro f n maps
+  cases numbers_below[S :: n] as [pigeons hasPigeon onlyPigeons]
+  cases numbers_below[n] as [holes hasHole onlyHoles]
+  have all : sends(f, pigeons, holes) {
+    intro i a found
+    cases onlyPigeons[i, a] found as [isPlace placeBelow]
+    cases maps[i] placeBelow as [v run vBelow]
+    exists v
+    split
+    { rewrite isPlace exact run }
+    { exists v exact hasHole[v] vBelow }
+  }
+  have more : longer(pigeons, holes) {
+    cases one_more_is_longer[n, S] as [i here missing]
+    exists i
+    split
+    { exists i exact hasPigeon[i] here }
+    { intro reach
+      cases reach as [x found]
+      cases onlyHoles[i, x] found as [isPlace placeBelow]
+      exact missing placeBelow
+    }
+  }
+  cases pigeonhole_for_lists[f, pigeons, holes] all more as [i j a b v differ foundA foundB runA runB]
+  cases onlyPigeons[i, a] foundA as [aIsPlace iBelow]
+  cases onlyPigeons[j, b] foundB as [bIsPlace jBelow]
+  exists i j v
+  split
+  { exact differ }
+  { split
+    { exact iBelow }
+    { split
+      { exact jBelow }
+      { split
+        { rewrite <- aIsPlace exact runA }
+        { rewrite <- bIsPlace exact runB }
+      }
+    }
+  }
+qed
