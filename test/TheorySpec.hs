@@ -91,8 +91,33 @@ tests =
                   ]
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
         ]
+    , testGroup
+        "parametricity"
+        [ proves parametricity "polymorphic_identity_is_identity" $
+            (All "f" . All "t" . All "a")
+              ( EqMember 1 polymorphicIdentity (bound I2) (bound I2)
+                  `Imp` ( EqType 0 (bound I1) (bound I1)
+                            `Imp` ( EqMember 0 (bound I1) (bound IZ) (bound IZ)
+                                      `Imp` Ex
+                                        "u"
+                                        ( applies (bound I3) (bound I1) (bound IZ)
+                                            `And` EqMember 1 (bound I2) (bound IZ) (bound I1)
+                                        )
+                                  )
+                        )
+              )
+        , testCase "its lemmas are proved without hypotheses" $ do
+            theorems <- theory parametricity
+            length theorems @?= 7
+            mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
+        ]
     ]
   where
     computability = "theories/computability.px"
     types = "theories/types.px"
+    parametricity = "theories/parametricity.px"
     identity = Clo Nil (CVar Zero)
+    -- Isect (U 0) (fun x -> Pi x (fun y -> x))
+    polymorphicIdentity = TIsect (TUniverse Zero) (Clo Nil (listOf [CQuote "Pi", CVar Zero, constant]))
+    constant = CLam (listOf [CVar Zero]) (CVar (Succ Zero))
+    listOf = foldr CPair (CQuote Nil)
