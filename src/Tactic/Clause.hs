@@ -7,8 +7,10 @@ module Tactic.Clause
   , overClauses
   ) where
 
+import Control.Monad (foldM)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as Text
 import DeBruijn (absurdIdx)
 
 import Kernel.Definition
@@ -27,16 +29,41 @@ byClause predicate name values premises = do
   if length values == length c.vars
     then pure ()
     else failWith ("wrong number of variables for clause " <> name)
-  let value = Map.fromList (zip c.vars values)
-      at t =
-        t >>= \case
-          Bound i -> absurdIdx i
-          Free x -> Map.findWithDefault (free x) x value
-      args = map at c.args
-  unfolded <- inject position (length table) (unfold predicate args) $ \disjunct -> do
+  -- The clause as a rule, from its premises to the predicate: the same
+  -- whatever the values, so proved once.
+  byRule <- remembered (Text.pack (show predicate) <> " by " <> name) $ do
+    let own = map ("$" <>) c.vars
+        value = Map.fromList (zip c.vars (map free own))
+        at t =
+          t >>= \case
+            Bound i -> absurdIdx i
+            Free x -> Map.findWithDefault (free x) x value
+        args = map at c.args
+        meaning = unfold predicate args
+        body = open (map free own) (pick position (length table) meaning)
+        wanted = drop (length args) (parts (length args + length c.premises) body)
+    assumed <- traverse assume wanted
     equations <- traverse refl args
-    conj (equations <> premises) >>= exI disjunct values
-  rule (Fold predicate args unfolded)
+    unfolded <-
+      inject position (length table) meaning $ \disjunct ->
+        conj (equations <> assumed) >>= exI disjunct (map free own)
+    folded <- rule (Fold predicate args unfolded)
+    discharged <- foldM (flip impI) folded (reverse wanted)
+    foldM (flip allI) discharged (reverse own)
+  foldM (flip allE) byRule values >>= \instance' -> foldM mp instance' premises
+  where
+    pick :: Int -> Int -> Fm0 -> Fm0
+    pick i n p = case p of
+      Or first rest
+        | n > 1 -> if i == 0 then first else pick (i - 1) (n - 1) rest
+      _ -> p
+    open ts p = case (ts, p) of
+      (t : rest, Ex _ q) -> open rest (instantiate t q)
+      _ -> p
+    parts :: Int -> Fm0 -> [Fm0]
+    parts n p = case p of
+      And first rest | n > 1 -> first : parts (n - 1) rest
+      _ -> [p]
 
 -- | Prove a right-nested disjunction of @n@ parts from its @i@th.
 inject :: Int -> Int -> Fm0 -> (Fm0 -> Tactic Thm) -> Tactic Thm

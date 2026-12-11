@@ -89,13 +89,14 @@ runTactic :: Tactic a -> Either Failure a
 runTactic (Tactic m) = evalStateT m (Progress mempty 0 mempty)
 
 -- | A theorem that depends on nothing around it, proved the first time
--- it is asked for under the name and kept for the times after.
+-- it is asked for under the name and kept for the times after. Its proof
+-- is cited by the name, so the name must say what the theorem is.
 remembered :: Text -> Tactic Thm -> Tactic Thm
 remembered name prove =
   Tactic ((.kept) <$> get) >>= \known -> case Map.lookup name known of
     Just thm -> pure thm
     Nothing -> do
-      thm <- locally prove
+      thm <- locally prove >>= rule . Cited name
       Tactic (get >>= \s -> put s{kept = Map.insert name thm s.kept})
       pure thm
 
