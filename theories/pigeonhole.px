@@ -3,6 +3,7 @@
 
 import programs
 import lists
+import determinism
 
 -- An entry can be taken out of a list: the others stay, and the list
 -- gets shorter.
@@ -386,9 +387,9 @@ proof
 qed
 
 -- A program that sends each number below n + 1 to a number below n
--- sends two different ones to the same number: list the numbers below
--- each, and those are the pigeons and the holes.
-theorem pigeonhole :
+-- returns the same number for two different ones: list the numbers
+-- below each, and those are the pigeons and the holes.
+theorem two_numbers_share_a_value :
   forall f n.
     (forall i. below(i, S :: n) -> exists v. applies(f, i, v) /\ below(v, n))
     -> exists i j v.
@@ -434,6 +435,38 @@ proof
       { split
         { rewrite <- aIsPlace exact runA }
         { rewrite <- bIsPlace exact runB }
+      }
+    }
+  }
+qed
+
+-- The pigeonhole principle. A program returns one thing for an argument,
+-- so the number those two share is all that it returns for either:
+-- whatever it returns for the one is what it returns for the other.
+theorem pigeonhole :
+  forall f n.
+    (forall i. below(i, S :: n) -> exists v. applies(f, i, v) /\ below(v, n))
+    -> exists i j.
+         not (i = j)
+         /\ below(i, S :: n)
+         /\ below(j, S :: n)
+         /\ (forall v w. applies(f, i, v) -> applies(f, j, w) -> v = w)
+proof
+  intro f n maps
+  cases two_numbers_share_a_value[f, n] maps as [i j shared differ iBelow jBelow atI atJ]
+  exists i j
+  split
+  { exact differ }
+  { split
+    { exact iBelow }
+    { split
+      { exact jBelow }
+      { intro v w forI forJ
+        have isShared := a_program_returns_one_value[f, i, v, shared] forI atI
+        have alsoShared := a_program_returns_one_value[f, j, w, shared] forJ atJ
+        rewrite isShared
+        rewrite alsoShared
+        reflexivity
       }
     }
   }

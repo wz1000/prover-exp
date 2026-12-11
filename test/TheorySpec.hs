@@ -157,16 +157,17 @@ tests =
         "pigeonhole"
         [ proves pigeonhole "pigeonhole" $
             let sent = applies (bound I3) (bound I1) (bound IZ) `And` below (bound IZ) (bound I2)
+                sameValue =
+                  (All "v" . All "w")
+                    ( applies (bound I5) (bound I3) (bound I1)
+                        `Imp` (applies (bound I5) (bound I2) (bound IZ) `Imp` Equal (bound I1) (bound IZ))
+                    )
                 together =
-                  below (bound I2) (Succ (bound I3))
-                    `And` ( below (bound I1) (Succ (bound I3))
-                              `And` ( applies (bound I4) (bound I2) (bound IZ)
-                                        `And` applies (bound I4) (bound I1) (bound IZ)
-                                    )
-                          )
+                  below (bound I1) (Succ (bound I2))
+                    `And` (below (bound IZ) (Succ (bound I2)) `And` sameValue)
              in (All "f" . All "n")
                   ( All "i" (below (bound IZ) (Succ (bound I1)) `Imp` Ex "v" sent)
-                      `Imp` (Ex "i" . Ex "j" . Ex "v") (Imp (Equal (bound I2) (bound I1)) Bot `And` together)
+                      `Imp` (Ex "i" . Ex "j") (Imp (Equal (bound I1) (bound IZ)) Bot `And` together)
                   )
         ]
     ]
