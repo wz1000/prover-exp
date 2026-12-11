@@ -61,6 +61,23 @@ below i n = Ex "x" (Eval Zero (weaken n) (CVar (weaken i)) (bound IZ))
 evaluates :: Tm ctx -> Tm ctx -> Tm ctx -> Fm ctx
 evaluates r c v = Ex "k" (Eval (bound IZ) (weaken r) (weaken c) (weaken v))
 
+-- | What either program returns for an argument, the other returns too.
+alike :: Tm ctx -> Tm ctx -> Fm ctx
+alike c d = All "a" (All "v" (Imp (does c) (does d) `And` Imp (does d) (does c)))
+  where
+    does f = applies (weaken (weaken f)) (bound I1) (bound IZ)
+
+-- | The program answers for every program, alike for those that are.
+judges :: Tm ctx -> Fm ctx
+judges p =
+  All "c" (Ex "w" (applies (weaken (weaken p)) (bound I1) (bound IZ)))
+    `And` (All "c" . All "d" . All "w")
+      ( alike (bound I2) (bound I1)
+          `Imp` (applies p' (bound I2) (bound IZ) `Imp` applies p' (bound I1) (bound IZ))
+      )
+  where
+    p' = weaken (weaken (weaken p))
+
 applySelf, omega :: T v
 applySelf = CApp (CVar Zero) (CVar Zero)
 omega = CApp (CLam (CQuote Nil) applySelf) (CLam (CQuote Nil) applySelf)
@@ -192,6 +209,14 @@ tests =
                   )
         ]
     , testGroup
+        "recursion"
+        [ proves recursion "rice" $
+            All "p" $
+              judges (bound IZ)
+                `Imp` (All "yes" . All "no")
+                  (applies (bound I2) (bound I1) "True" `Imp` applies (bound I2) (bound IZ) "True")
+        ]
+    , testGroup
         "pigeonhole"
         [ proves pigeonhole "pigeonhole" $
             let sent = applies (bound I3) (bound I1) (bound IZ) `And` below (bound IZ) (bound I2)
@@ -219,6 +244,7 @@ tests =
     evaluation = "theories/evaluation.px"
     bounded = "theories/bounded.px"
     members = "theories/members.px"
+    recursion = "theories/recursion.px"
     identity = Clo Nil (CVar Zero)
     -- Isect (U 0) (fun x -> Pi x (fun y -> x))
     polymorphicIdentity = TIsect (TUniverse Zero) (Clo Nil (listOf [CQuote "Pi", CVar Zero, constant]))
