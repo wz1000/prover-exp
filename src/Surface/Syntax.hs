@@ -120,8 +120,10 @@ data Tactic
   | -- | The ways a defined predicate can have come to hold, keeping the
     -- named variables as they are.
     Invert Fact [Name]
-  | -- | Run an evaluation backwards through so many applications.
-    Symex Fact Int [Name]
+  | -- | Run an evaluation backwards through so many applications,
+    -- keeping the named variables as they are and stopping at calls of
+    -- the named functions.
+    Symex Fact Int [Name] [Name]
   | -- | Prove a defined predicate by one of its clauses, with values for
     -- those of its variables that the goal does not settle.
     Constructor (Maybe Text) [(Name, Term)]

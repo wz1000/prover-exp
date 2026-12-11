@@ -32,7 +32,7 @@ agrees :: Tree -> Tree -> Assertion
 agrees env code = do
   ran <- either (assertFailure . show) pure (by (EvalRun 1000 env code))
   Eval k _ _ _ <- pure ran.concl
-  built <- proved (evaluate [] k (embed env) (embed code))
+  built <- proved (evaluate unaided [] k (embed env) (embed code))
   built.hyps @?= mempty
   built.concl @?= ran.concl
 
@@ -68,7 +68,7 @@ tests =
     [ testGroup "evaluating by clauses agrees with the evaluator" $
         [testCase name (agrees env code) | (name, env, code) <- programs]
     , testCase "an index below the application depth proves nothing" $
-        case runTactic (evaluate [] Zero Nil (CApp identity (CQuote "A"))) of
+        case runTactic (evaluate unaided [] Zero Nil (CApp identity (CQuote "A"))) of
           Left _ -> pure ()
           Right thm -> assertFailure (show thm.concl)
     , testCase "a quotation evaluates only to what it quotes" $ do
@@ -76,7 +76,7 @@ tests =
             goal = Equal (free "v") "A"
         thm <- proved $ do
           evaluation <- named ["k", "r", "v"] (assume run)
-          symex 0 [] goal [evaluation] trivially >>= impI run
+          symex 0 [] [] goal [evaluation] trivially >>= impI run
         thm.hyps @?= mempty
         thm.concl @?= Imp run goal
     , testCase "a variable looks up its environment" $ do
@@ -84,12 +84,12 @@ tests =
             goal = Equal (free "v") "B"
         thm <- proved $ do
           evaluation <- named ["k", "v"] (assume run)
-          symex 0 [] goal [evaluation] trivially >>= impI run
+          symex 0 [] [] goal [evaluation] trivially >>= impI run
         thm.concl @?= Imp run goal
     , testCase "an atom is not a function" $ do
         let run = Eval (free "k") Nil (CApp (CQuote "A") (CQuote "B")) (free "v")
         thm <- proved $ do
           evaluation <- named ["k", "v"] (assume run)
-          symex 1 [] Bot [evaluation] (\_ -> failWith "a case survived") >>= impI run
+          symex 1 [] [] Bot [evaluation] (\_ -> failWith "a case survived") >>= impI run
         thm.concl @?= Imp run Bot
     ]

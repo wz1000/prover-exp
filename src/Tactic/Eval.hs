@@ -7,13 +7,15 @@ module Tactic.Eval
   , adaptTerm
   , evaluations
   , absurdity
+  , Deepening (..)
+  , unaided
   , evaluate
   , evaluateAtSomeDepth
   ) where
 
 import Control.Monad (foldM)
 import Data.Foldable (find)
-import Data.List (nub, partition)
+import Data.List (nub, nubBy, partition)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import DeBruijn (pattern I1, pattern IZ)
@@ -44,10 +46,17 @@ data Leaf = Leaf
 --
 -- Each given fact may be taken through @depth@ nested applications.
 -- Variables that turn out to equal a tree are replaced by it, in the
--- facts and in the goal, except the @rigid@ ones.
-symex :: Int -> [Name] -> Fm0 -> [Thm] -> (Leaf -> Tactic Thm) -> Tactic Thm
-symex depth rigid goal0 initial use = go goal0 [] (map (depth,) initial)
+-- facts and in the goal, except the @rigid@ ones. An evaluation of
+-- @frozen@ code is left as it is: the body of a function, to stop at
+-- its calls. A given fact is exempt, and if it is a call so is the body
+-- called, that a function can be taken through one call of itself.
+symex :: Int -> [Name] -> [Tm0] -> Fm0 -> [Thm] -> (Leaf -> Tactic Thm) -> Tactic Thm
+symex depth rigid frozen goal0 initial use = go goal0 [] (map ((depth, True),) initial)
   where
+    invertible ((n, exempt), thm) = case thm.concl of
+      Eval _ _ code _ | exempt || code `notElem` frozen, decided n code -> Just ((n, exempt), thm)
+      _ -> Nothing
+
     go goal learned facts = do
       let (equations, rest) = partition (isEquation . snd) facts
       decomposeAll (map snd equations) >>= \case
@@ -58,7 +67,7 @@ symex depth rigid goal0 initial use = go goal0 [] (map (depth,) initial)
             es' <- traverse (rewrite eq) others
             rest' <- traverse (traverse (rewrite eq)) rest
             let motive = abstract x goal
-            result <- go (instantiate t motive) (eq : learned) (map (0,) es' <> rest')
+            result <- go (instantiate t motive) (eq : learned) (map (spent,) es' <> rest')
             if x `Set.member` freeVars goal
               then sym eq >>= \back -> rule (Subst motive back result)
               else pure result
@@ -67,10 +76,16 @@ symex depth rigid goal0 initial use = go goal0 [] (map (depth,) initial)
               Just bot -> exFalso goal bot
               Nothing -> case pickJust invertible rest of
                 Nothing -> use (Leaf (es <> map snd rest) (reverse learned) goal)
-                Just ((n, evaluation), others) ->
+                Just (((n, exempt), evaluation), others) ->
                   casesOf evaluation goal $ \c -> do
-                    let n' = if c.clause == "app" then n - 1 else n
-                    go goal learned (map (0,) (c.equations <> es) <> map (n',) c.premises <> others)
+                    let applied = c.clause == "app"
+                        n' = if applied then n - 1 else n
+                        -- Of an application's premises the body is last.
+                        marks = if applied && exempt then [False, False, True] else repeat False
+                        premises = zipWith (\mark p -> ((n', mark), p)) marks c.premises
+                    go goal learned (map (spent,) (c.equations <> es) <> premises <> others)
+
+    spent = (0, False)
 
 -- | Bring a theorem from outside a leaf in line with its facts.
 adapt :: Leaf -> Thm -> Tactic Thm
@@ -106,22 +121,22 @@ orient rigid eq = case eq.concl of
   where
     eliminable x t = x `notElem` rigid && x `Set.notMember` termFreeVars t
 
-invertible :: (Int, Thm) -> Maybe (Int, Thm)
-invertible (n, thm) = case thm.concl of
-  Eval _ _ code _ | decided code -> Just (n, thm)
-  _ -> Nothing
-  where
-    decided = \case
-      CVar Zero -> True
-      CVar (Succ _) -> True
-      CQuote _ -> True
-      CPair _ _ -> True
-      CLam _ _ -> True
-      CLet _ _ -> True
-      CSplit{} -> True
-      CEq{} -> True
-      CApp _ _ -> n > 0
-      _ -> False
+-- | Whether code says which clauses can have evaluated it, with so many
+-- applications still to be gone through.
+decided :: Int -> Tm0 -> Bool
+decided n = \case
+  CVar Zero -> True
+  CVar (Succ _) -> True
+  CQuote _ -> True
+  CPair _ _ -> True
+  CLam _ _ -> True
+  CLet _ _ -> True
+  CSplit{} -> True
+  CEq{} -> True
+  CApp _ _ -> n > 0
+  -- An atom is not code: no clause, so no such evaluation.
+  Atom _ -> True
+  _ -> False
 
 -- | Falsity, from a fact that denies a trivial equation or says that a
 -- pair is not one.
@@ -148,20 +163,50 @@ firstJust f = \case
   [] -> pure Nothing
   x : xs -> f x >>= maybe (firstJust f xs) (pure . Just)
 
--- | The depth an evaluation can be had at.
-data Depth
-  = -- | Any numeral from this one up.
-    AtLeast Int
-  | -- | This one only: it rests on a known evaluation at a depth that is
-    -- not a numeral.
-    Exactly Tm0
+-- | Theorems that let a known evaluation be used where its own depth
+-- would not do. Without them it is used at that depth or not at all.
+data Deepening = Deepening
+  { deeper :: Maybe Thm
+  -- ^ @∀k c r v. Eval k r c v → Eval (S :: k) r c v@
+  , meet :: Maybe Thm
+  -- ^ @∀k j. ∃m. (∀c r v. Eval k r c v → Eval m r c v) ∧ (∀c r v. Eval j r c v → Eval m r c v)@
+  }
+
+unaided :: Deepening
+unaided = Deepening Nothing Nothing
+
+-- | Where the known evaluations that a plan rests on are to be had: each
+-- so many successors over one base depth.
+data Aligned = Aligned
+  { base :: Tm0
+  , placed :: [(Fm0, (Int, Thm))]
+  -- ^ By the statement of the evaluation as it was known.
+  , deepening :: Deepening
+  }
 
 -- | How code evaluates, short of the depth.
 data Plan = Plan
   { value :: Tm0
-  , depth :: Depth
-  , at :: Tm0 -> Tactic Thm
+  , uses :: [Thm]
+  -- ^ The known evaluations it rests on.
+  , need :: Aligned -> Int
+  -- ^ The fewest successors over the base at which it can be had.
+  , at :: Aligned -> Int -> Tactic Thm
   }
+
+over :: Aligned -> Int -> Tm0
+over a n = iterate Succ a.base !! n
+
+-- | A depth as successors over what is not one.
+successors :: Tm0 -> (Int, Tm0)
+successors = \case
+  Succ k -> let (n, b) = successors k in (n + 1, b)
+  b -> (0, b)
+
+depthOf :: Thm -> Tm0
+depthOf thm = case thm.concl of
+  Eval k _ _ _ -> k
+  _ -> Zero
 
 -- | Evaluate code forwards to a theorem @Eval depth env code value@.
 --
@@ -169,28 +214,73 @@ data Plan = Plan
 -- environment must be explicit enough to decide each step; the denials
 -- that a comparison or a split of an unknown value needs are also looked
 -- up among the known facts.
-evaluate :: [Thm] -> Tm0 -> Tm0 -> Tm0 -> Tactic Thm
-evaluate known k env code = plan known env code >>= \p -> p.at k
-
--- | 'evaluate', at the least depth that will do.
-evaluateAtSomeDepth :: [Thm] -> Tm0 -> Tm0 -> Tactic Thm
-evaluateAtSomeDepth known env code = do
+evaluate :: Deepening -> [Thm] -> Tm0 -> Tm0 -> Tm0 -> Tactic Thm
+evaluate deepening known k env code = do
   p <- plan known env code
-  p.at $ case p.depth of
-    AtLeast n -> numeral n
-    Exactly k -> k
+  let (n, b) = successors k
+      a = Aligned b (over' b known) deepening
+  if p.need a > n
+    then failWith "evaluate: that depth is not enough"
+    else p.at a n
+
+-- | 'evaluate', at the least depth that will do, which may be one found
+-- for the purpose: the evaluation is handed on, not returned.
+evaluateAtSomeDepth :: Deepening -> [Thm] -> Tm0 -> Tm0 -> (Thm -> Tactic Thm) -> Tactic Thm
+evaluateAtSomeDepth deepening known env code use = do
+  p <- plan known env code
+  aligned deepening known (nubBy (\x y -> x.concl == y.concl) p.uses) $ \a ->
+    p.at a (p.need a) >>= use
+
+-- | The known evaluations at depths over a base, each with how far over.
+over' :: Tm0 -> [Thm] -> [(Fm0, (Int, Thm))]
+over' b known =
+  [ (thm.concl, (o, thm))
+  | thm <- known
+  , Eval k _ _ _ <- [thm.concl]
+  , let (o, b') = successors k
+  , b' == b
+  ]
+
+-- | Bring the evaluations a plan uses under one base depth: as they are
+-- if they share it, else carried to a depth they are all within.
+aligned :: Deepening -> [Thm] -> [Thm] -> (Aligned -> Tactic Thm) -> Tactic Thm
+aligned deepening known facts use = case (nub (map (snd . successors . depthOf) facts), deepening.meet, facts) of
+  ([], _, _) -> use (Aligned Zero (over' Zero known) deepening)
+  ([b], _, _) -> use (Aligned b (over' b known) deepening)
+  (_, Just lemma, first : rest) -> go lemma (depthOf first) [(first.concl, first)] rest
+  _ -> failWith "evaluate: known evaluations at different depths"
+  where
+    go _ m done [] = use (Aligned m [(c, (0, thm)) | (c, thm) <- done] deepening)
+    go lemma m done (next : rest) = do
+      both <- allE m lemma >>= allE (depthOf next)
+      exE both $ \m' withins ->
+        conjuncts 2 withins >>= \case
+          [fromM, fromNext] -> do
+            moved <- traverse (traverse (carry fromM)) done
+            new <- carry fromNext next
+            go lemma m' ((next.concl, new) : moved) rest
+          _ -> failWith "evaluate: depths_meet is not what it should be"
+    carry within thm = case thm.concl of
+      Eval _ r c v -> foldM (flip allE) within [c, r, v] >>= (`mp` thm)
+      _ -> pure thm
 
 plan :: [Thm] -> Tm0 -> Tm0 -> Tactic Plan
 plan known = go
   where
-    go r code = case [(thm, k, v) | thm <- known, Eval k r' code' v <- [thm.concl], r' == r, code' == code] of
-      (thm, k, v) : _ -> pure (Plan v (Exactly k) (known' k thm r code))
+    go r code = case [(thm, v) | thm <- known, Eval _ r' code' v <- [thm.concl], r' == r, code' == code] of
+      (thm, v) : _ -> pure (Plan v [thm] (\a -> maybe 0 fst (lookup thm.concl a.placed)) (had thm r code))
       [] -> byClauses r code
 
-    -- A known evaluation, or at another depth the clauses again.
-    known' k thm r code k'
-      | k == k' = pure thm
-      | otherwise = byClauses r code >>= \p -> p.at k'
+    -- A known evaluation where it is placed, deeper by the theorem that
+    -- it can be had deeper, or failing that by the clauses again.
+    had thm r code a n = case (lookup thm.concl a.placed, a.deepening.deeper) of
+      (Just (o, there), _) | n == o -> pure there
+      (Just (o, there), Just lemma) | n > o -> foldM (\t _ -> deepen lemma t) there [o + 1 .. n]
+      _ -> byClauses r code >>= \p -> p.at a n
+
+    deepen lemma thm = case thm.concl of
+      Eval k r c v -> foldM (flip allE) lemma [k, c, r, v] >>= (`mp` thm)
+      _ -> pure thm
 
     byClauses r code = case code of
       CVar Zero | u :. rest <- r -> leaf u (\k -> evalBy "var-here" [k, u, rest] [])
@@ -214,12 +304,13 @@ plan known = go
         case function.value of
           Clo s b -> do
             body <- go (argument.value :. s) b
-            inner <- together [function, argument, body]
-            let parts k = traverse (\p -> p.at k) [function, argument, body]
-                applied = \case
-                  Succ k -> parts k >>= evalBy "app" [k, r, f, a, s, b, argument.value, body.value]
-                  _ -> failWith "evaluate: an application needs a depth of at least one"
-            pure (Plan body.value (deeper inner) applied)
+            let parts = [function, argument, body]
+                applied al n
+                  | n >= 1 =
+                      traverse (\p -> p.at al (n - 1)) parts
+                        >>= evalBy "app" [over al (n - 1), r, f, a, s, b, argument.value, body.value]
+                  | otherwise = failWith "evaluate: an application needs a depth of at least one"
+            pure (Plan body.value (concatMap (.uses) parts) (\al -> 1 + least parts al) applied)
           _ -> failWith "evaluate: applying something not known to be a closure"
       CLet a b -> do
         definition <- go r a
@@ -258,21 +349,14 @@ plan known = go
 
     insertAt i x xs = take i xs <> [x] <> drop i xs
 
-    leaf v at = pure (Plan v (AtLeast 0) at)
+    leaf v conclude = pure (Plan v [] (const 0) (\al n -> conclude (over al n)))
 
     -- An evaluation at the same depth as the parts it rests on.
-    node parts v conclude = do
-      d <- together parts
-      pure (Plan v d (\k -> traverse (\p -> p.at k) parts >>= conclude k))
+    node parts v conclude =
+      pure . Plan v (concatMap (.uses) parts) (least parts) $ \al n ->
+        traverse (\p -> p.at al n) parts >>= conclude (over al n)
 
-    together parts = case nub [k | p <- parts, Exactly k <- [p.depth]] of
-      [] -> pure (AtLeast (maximum (0 : [n | p <- parts, AtLeast n <- [p.depth]])))
-      [k] -> pure (Exactly k)
-      _ -> failWith "evaluate: known evaluations at different depths"
-
-    deeper = \case
-      AtLeast n -> AtLeast (n + 1)
-      Exactly k -> Exactly (Succ k)
+    least parts al = maximum (0 : map (\p -> p.need al) parts)
 
     isNotPair t = case (t, find ((== instantiate t notPair) . (.concl)) known) of
       (_, Just fact) -> pure fact

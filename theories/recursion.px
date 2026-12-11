@@ -36,9 +36,6 @@ proof
     cases second as [k2 callG]
     symex callH depth 1
     symex callG depth 1
-    cases two_evaluations_at_one_depth callH1 callG1 as [m atH atG]
-    have deeperH := evaluation_goes_deeper atH
-    have deeperG := evaluation_goes_deeper (evaluation_goes_deeper atG)
     evaluate
   }
 qed
@@ -96,7 +93,6 @@ proof
     cases call as [k2 callNo]
     symex callP depth 1
     symex callNo depth 1
-    cases two_evaluations_at_one_depth callP1 callNo1 as [m atP atNo]
     evaluate
   }
 qed
@@ -124,7 +120,6 @@ proof
     cases call as [k2 callYes]
     symex callP depth 1
     symex callYes depth 1
-    cases two_evaluations_at_one_depth callP1 callYes1 as [m atP atYes]
     evaluate
   }
 qed

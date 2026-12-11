@@ -22,6 +22,18 @@ checkFiles files = case files of
 lemma :: [Text]
 lemma = ["theorem swap : forall x y. x = y -> y = x proof intro x y h symmetry exact h qed"]
 
+-- | A function that counts down, and the start of a proof that what it
+-- returns for a successor it returns for the number before.
+countdown :: [Text]
+countdown =
+  [ "def rec count = fun n -> case n of { 0 -> Done ; S :: k -> count k }"
+  , "define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w"
+  , "theorem t : forall n w. applies(count, S :: n, w) -> applies(count, n, w)"
+  , "proof"
+  , "  intro n w call"
+  , "  cases call as [level run]"
+  ]
+
 accepted :: [Text] -> Assertion
 accepted source = either (assertFailure . Text.unpack) (const (pure ())) (check source)
 
@@ -118,6 +130,11 @@ tests =
           , "define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w"
           , "theorem t : applies(flip, A :: B, B :: A) proof evaluate qed"
           ]
+    , testCase "symbolic execution stops at a call of a named function" $
+        accepted (countdown <> ["  symex run depth 4 opaque count", "  evaluate", "qed"])
+    , testCase "and only of a function that is defined" $
+        refused "nothing is not a function" $
+          countdown <> ["  symex run depth 4 opaque nothing", "  evaluate", "qed"]
     , testCase "a proof must finish" $
         refused "still to prove" ["theorem t : A = A /\\ B = B proof split { reflexivity } { } qed"]
     , testCase "a proof must stop when it has finished" $

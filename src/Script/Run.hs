@@ -20,7 +20,7 @@ import DeBruijn (absurdIdx)
 import Numeric (showHex)
 import Prettyprinter (indent, pretty, vsep, (<+>))
 
-import Kernel.Code (pattern Clo)
+import Kernel.Code
 import Kernel.Definition (Clause (..), clauses)
 import Kernel.Formula
 import Kernel.Thm
@@ -325,11 +325,12 @@ execute context goal tactic next = case tactic of
     thm <- fact context goal written
     existing <- namesInUse
     casesOf thm goal.target $ \c ->
-      symex 0 rigid goal.target (c.equations <> c.premises) (atLeaf existing (stem written))
-  Syntax.Symex written depth rigid -> do
+      symex 0 rigid [] goal.target (c.equations <> c.premises) (atLeaf existing (stem written))
+  Syntax.Symex written depth rigid opaque -> do
     thm <- fact context goal written
     existing <- namesInUse
-    symex depth rigid goal.target [thm] (atLeaf existing (stem written))
+    frozen <- traverse bodyOf opaque
+    symex depth rigid frozen goal.target [thm] (atLeaf existing (stem written))
   Syntax.Constructor chosen written -> case goal.target of
     Atomic predicate args -> do
       given <- traverse (\(var, t) -> (unknownFor var,) <$> term context goal t) written
@@ -350,12 +351,14 @@ execute context goal tactic next = case tactic of
     case body of
       Eval k env code _ | Set.null (foldMap unknownsOf [env, code]) -> do
         let known = map snd goal.facts
-        thm <- case k of
-          Var (Free m) | isUnknown m -> evaluateAtSomeDepth known env code
-          _ -> evaluate known k env code
-        case match body thm.concl mempty of
-          Just found -> traverse (settle found mempty) unknown >>= \witnesses -> exI goal.target witnesses thm
-          Nothing -> failWith ("it evaluates otherwise:\n  " <> Pretty.render (Pretty.formula thm.concl))
+            proved name = Map.lookup name context.theorems
+            deepening = Deepening (proved "evaluation_goes_deeper") (proved "depths_meet")
+            conclude thm = case match body thm.concl mempty of
+              Just found -> traverse (settle found mempty) unknown >>= \witnesses -> exI goal.target witnesses thm
+              Nothing -> failWith ("it evaluates otherwise:\n  " <> Pretty.render (Pretty.formula thm.concl))
+        case k of
+          Var (Free m) | isUnknown m -> evaluateAtSomeDepth deepening known env code conclude
+          _ -> evaluate deepening known k env code >>= conclude
       _ -> failWith "the goal is not an evaluation of given code in a given environment"
   Syntax.Rewrite backwards written place -> do
     equation <- fact context goal written >>= if backwards then sym else pure
@@ -427,6 +430,15 @@ execute context goal tactic next = case tactic of
     Equal s t -> next goal{target = Equal t s} >>= sym
     _ -> failWith "the goal is not an equation"
   where
+    -- The code that runs once a function has all its arguments.
+    bodyOf name = case Map.lookup name context.globals of
+      Just (Clo _ body) -> pure (embed (innermost body))
+      _ -> failWith (name <> " is not a function defined here")
+    innermost = \case
+      CLam _ body -> innermost body
+      CLet _ rest@(CLam _ _) -> innermost rest
+      body -> body
+
     introduce names g = case (names, g.target) of
       ([], _) -> next g
       (x : more, All _ body) -> do
