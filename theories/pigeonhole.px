@@ -2,28 +2,7 @@
 -- holes sends two of them to the same hole.
 
 import programs
-
--- Lists. Any tree is one: its entries are the heads along its right
--- spine. An environment is such a list and a variable a place in it, so
--- the i-th entry of l is what the variable i evaluates to there.
-define entry(l, i, x) := Eval 0 l (Var i) x
-
--- l has an i-th entry.
-define reaches(l, i) := exists x. entry(l, i, x)
-
--- x is an entry of l.
-define among(x, l) := exists i. entry(l, i, x)
-
--- The first list has a place that the second has not.
-define longer(a, b) := exists i. reaches(a, i) /\ not reaches(b, i)
-
-theorem a_list_with_an_entry_has_a_first :
-  forall l i x. entry(l, i, x) -> reaches(l, 0)
-proof
-  intro l i x found
-  invert found
-  evaluate
-qed
+import lists
 
 -- An entry can be taken out of a list: the others stay, and the list
 -- gets shorter.
