@@ -175,6 +175,12 @@ tests =
               )
         ]
     , testGroup
+        "bounded"
+        [ proves bounded "evaluation_within_a_depth_is_decided" $
+            let some = Ex "v" (Eval (bound I3) (bound I1) (bound I2) (bound IZ))
+             in (All "k" . All "c" . All "r") (some `Or` Imp some Bot)
+        ]
+    , testGroup
         "pigeonhole"
         [ proves pigeonhole "pigeonhole" $
             let sent = applies (bound I3) (bound I1) (bound IZ) `And` below (bound IZ) (bound I2)
@@ -200,6 +206,7 @@ tests =
     depths = "theories/depth.px"
     determinism = "theories/determinism.px"
     evaluation = "theories/evaluation.px"
+    bounded = "theories/bounded.px"
     identity = Clo Nil (CVar Zero)
     -- Isect (U 0) (fun x -> Pi x (fun y -> x))
     polymorphicIdentity = TIsect (TUniverse Zero) (Clo Nil (listOf [CQuote "Pi", CVar Zero, constant]))

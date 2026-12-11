@@ -262,5 +262,6 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
         , theory self "theories/depth.px"
         , theory self "theories/determinism.px"
         , theory self "theories/evaluation.px"
+        , theory self "theories/bounded.px"
         ]
     ]

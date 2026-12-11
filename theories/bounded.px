@@ -1,0 +1,482 @@
+-- Whether code has a value within a given depth can be found out, though
+-- whether it has one at all cannot.
+
+import evaluation
+
+-- At depth k in the environment the code has a value, or it has none.
+define decided(k, r, c) := (exists v. Eval k r c v) \/ not (exists v. Eval k r c v)
+
+theorem a_tree_is_a_pair_or_not : forall t. (exists a b. t = a :: b) \/ atomic(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { right exact atom }
+  { left exists head tail reflexivity }
+qed
+
+theorem a_tree_is_a_function_or_not :
+  forall t. (exists s b. t = Clo s b) \/ not (exists s b. t = Clo s b)
+proof
+  intro t
+  have whole := a_tree_is_a_pair_or_not[t]
+  cases whole as [tag fields isWhole]
+  { have inner := a_tree_is_a_pair_or_not[fields]
+    cases inner as [saved others isFields]
+    { have last := a_tree_is_a_pair_or_not[others]
+      cases last as [body finish isOthers]
+      { by_cases t = Clo saved body as isFunction
+        { left exists saved body exact isFunction }
+        { right
+          intro some
+          cases some as [s b same]
+          apply isFunction
+          rewrite isWhole in same
+          rewrite isFields in same
+          rewrite isOthers in same
+          cases same as [isTag isSaved isBody isEnd]
+          rewrite isWhole
+          rewrite isFields
+          rewrite isOthers
+          rewrite isTag
+          rewrite isEnd
+          reflexivity
+        }
+      }
+      { right
+        intro some
+        cases some as [s b same]
+        rewrite isWhole in same
+        rewrite isFields in same
+        cases same as [isTag isSaved isShort]
+        rewrite isShort in last1
+        contradiction
+      }
+    }
+    { right
+      intro some
+      cases some as [s b same]
+      rewrite isWhole in same
+      cases same as [isTag isShort]
+      rewrite isShort in inner1
+      contradiction
+    }
+  }
+  { right
+    intro some
+    cases some as [s b same]
+    rewrite same in whole1
+    contradiction
+  }
+qed
+
+theorem a_variable_is_decided : forall n k r. decided(k, r, Var n)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro k r
+    by_cases n = 0 as isZero
+    { rewrite isZero
+      have shape := a_tree_is_a_pair_or_not[r]
+      cases shape as [top rest isEnv]
+      { left rewrite isEnv evaluate }
+      { right intro some cases some as [v run] invert run }
+    }
+    { right intro some cases some as [v run] invert run }
+  }
+  { intro k r
+    by_cases head = S as isS
+    { rewrite isS
+      have shape := a_tree_is_a_pair_or_not[r]
+      cases shape as [top rest isEnv]
+      { rewrite isEnv
+        have inner := forTail[k, rest]
+        cases inner as [w found]
+        { left exists w constructor var-there }
+        { right
+          intro some
+          cases some as [v run]
+          invert run
+          apply inner1
+          evaluate
+        }
+      }
+      { right intro some cases some as [v run] invert run }
+    }
+    { right intro some cases some as [v run] invert run }
+  }
+qed
+
+-- By induction on the code, with the depth below for applications. The
+-- code is first taken apart to see which form it has: one that no rule
+-- speaks of has no value. Then its parts are decided in the order they
+-- are evaluated, and since each has one value at most, a part without a
+-- value, or with the wrong one, leaves the whole without.
+theorem decided_by_the_depth_below :
+  forall k.
+    (forall j. k = S :: j -> forall c r. decided(j, r, c)) -> forall c r. decided(k, r, c)
+proof
+  intro k below
+  have both :
+    forall c.
+      (forall r. decided(k, r, c))
+      /\ (forall i x. entry(c, i, x) -> forall r. decided(k, r, x)) {
+    intro c
+    induction c as head tail forHead forTail
+    { split
+      { intro r right intro some cases some as [v run] invert run }
+      { intro i x found invert found }
+    }
+    { cases forHead as [headDecided headParts]
+      cases forTail as [tailDecided parts]
+      split
+      { intro r
+        have fields := a_tree_is_a_pair_or_not[tail]
+        cases fields as [first rest1 isTail]
+        { have firstPart : entry(tail, 0, first) { rewrite isTail evaluate }
+          rewrite isTail
+          by_cases head = Var as isVar
+          { rewrite isVar
+            by_cases rest1 = Nil as isEnd
+            { rewrite isEnd exact a_variable_is_decided[first, k, r] }
+            { right intro some cases some as [v run] invert run }
+          }
+          { by_cases head = Quote as isQuote
+            { rewrite isQuote
+              by_cases rest1 = Nil as isEnd
+              { rewrite isEnd left exists first constructor quote }
+              { right intro some cases some as [v run] invert run }
+            }
+            { have more := a_tree_is_a_pair_or_not[rest1]
+              cases more as [second rest2 isRest1]
+              { have secondPart : entry(tail, 1, second) {
+                  rewrite isTail rewrite isRest1 evaluate
+                }
+                rewrite isRest1
+                by_cases head = Pair as isPair
+                { rewrite isPair
+                  by_cases rest2 = Nil as isEnd
+                  { rewrite isEnd
+                    have decideFirst := (parts firstPart)[r]
+                    cases decideFirst as [x runFirst]
+                    { have decideSecond := (parts secondPart)[r]
+                      cases decideSecond as [y runSecond]
+                      { left exists (x :: y) constructor pair }
+                      { right
+                        intro some
+                        cases some as [v run]
+                        invert run
+                        apply decideSecond1
+                        evaluate
+                      }
+                    }
+                    { right
+                      intro some
+                      cases some as [v run]
+                      invert run
+                      apply decideFirst1
+                      evaluate
+                    }
+                  }
+                  { right intro some cases some as [v run] invert run }
+                }
+                { by_cases head = Lam as isLam
+                  { rewrite isLam
+                    by_cases rest2 = Nil as isEnd
+                    { rewrite isEnd
+                      have decideFirst := (parts firstPart)[r]
+                      cases decideFirst as [saved runFirst]
+                      { left exists (Clo saved second) constructor lam }
+                      { right
+                        intro some
+                        cases some as [v run]
+                        invert run
+                        apply decideFirst1
+                        evaluate
+                      }
+                    }
+                    { right intro some cases some as [v run] invert run }
+                  }
+                  { by_cases head = App as isApp
+                    { rewrite isApp
+                      by_cases rest2 = Nil as isEnd
+                      { rewrite isEnd
+                        have depthShape := a_tree_is_a_pair_or_not[k]
+                        cases depthShape as [kHead j isDepth]
+                        { by_cases kHead = S as isS
+                          { have same : k = S :: j { rewrite isDepth rewrite isS reflexivity }
+                            have lower := below[j] same
+                            rewrite same
+                            have decideFn := lower[first, r]
+                            cases decideFn as [fn runFn]
+                            { have shape := a_tree_is_a_function_or_not[fn]
+                              cases shape as [saved body isFn]
+                              { rewrite isFn in runFn
+                                have decideArg := lower[second, r]
+                                cases decideArg as [input runArg]
+                                { have decideBody := lower[body, input :: saved]
+                                  cases decideBody as [w runBody]
+                                  { left exists w constructor app }
+                                  { right
+                                    intro some
+                                    cases some as [v run]
+                                    invert run
+                                    have sameFn := evaluation_has_one_value runFn run1
+                                    cases sameFn as [sameSaved sameBody]
+                                    have sameInput := evaluation_has_one_value runArg run2
+                                    rewrite <- sameSaved in run3
+                                    rewrite <- sameBody in run3
+                                    rewrite <- sameInput in run3
+                                    apply decideBody1
+                                    evaluate
+                                  }
+                                }
+                                { right
+                                  intro some
+                                  cases some as [v run]
+                                  invert run
+                                  apply decideArg1
+                                  evaluate
+                                }
+                              }
+                              { right
+                                intro some
+                                cases some as [v run]
+                                invert run
+                                have sameFn := evaluation_has_one_value runFn run1
+                                apply shape1
+                                find Eval j r first (Clo otherSaved otherBody) as again
+                                exists otherSaved otherBody
+                                exact sameFn
+                              }
+                            }
+                            { right
+                              intro some
+                              cases some as [v run]
+                              invert run
+                              apply decideFn1
+                              evaluate
+                            }
+                          }
+                          { right
+                            intro some
+                            cases some as [v run]
+                            rewrite isDepth in run
+                            invert run
+                          }
+                        }
+                        { right intro some cases some as [v run] invert run }
+                      }
+                      { right intro some cases some as [v run] invert run }
+                    }
+                    { by_cases head = Let as isLet
+                      { rewrite isLet
+                        by_cases rest2 = Nil as isEnd
+                        { rewrite isEnd
+                          have decideFirst := (parts firstPart)[r]
+                          cases decideFirst as [input runFirst]
+                          { have decideSecond := (parts secondPart)[input :: r]
+                            cases decideSecond as [w runSecond]
+                            { left exists w constructor let }
+                            { right
+                              intro some
+                              cases some as [v run]
+                              invert run
+                              have sameInput := evaluation_has_one_value runFirst run1
+                              rewrite <- sameInput in run2
+                              apply decideSecond1
+                              evaluate
+                            }
+                          }
+                          { right
+                            intro some
+                            cases some as [v run]
+                            invert run
+                            apply decideFirst1
+                            evaluate
+                          }
+                        }
+                        { right intro some cases some as [v run] invert run }
+                      }
+                      { have evenMore := a_tree_is_a_pair_or_not[rest2]
+                        cases evenMore as [third rest3 isRest2]
+                        { have thirdPart : entry(tail, 2, third) {
+                            rewrite isTail rewrite isRest1 rewrite isRest2 evaluate
+                          }
+                          rewrite isRest2
+                          by_cases head = Split as isSplit
+                          { rewrite isSplit
+                            by_cases rest3 = Nil as isEnd
+                            { rewrite isEnd
+                              have decideFirst := (parts firstPart)[r]
+                              cases decideFirst as [taken runFirst]
+                              { have shape := a_tree_is_a_pair_or_not[taken]
+                                cases shape as [one two isTaken]
+                                { rewrite isTaken in runFirst
+                                  have decideSecond := (parts secondPart)[one :: two :: r]
+                                  cases decideSecond as [w runSecond]
+                                  { left exists w constructor split-pair }
+                                  { right
+                                    intro some
+                                    cases some as [v run]
+                                    invert run
+                                    { have samePair := evaluation_has_one_value runFirst run1
+                                      cases samePair as [sameOne sameTwo]
+                                      rewrite <- sameOne in run2
+                                      rewrite <- sameTwo in run2
+                                      apply decideSecond1
+                                      evaluate
+                                    }
+                                    { have isAPair := evaluation_has_one_value runFirst run1
+                                      rewrite <- isAPair in run2
+                                      contradiction
+                                    }
+                                  }
+                                }
+                                { have decideThird := (parts thirdPart)[r]
+                                  cases decideThird as [w runThird]
+                                  { left exists w constructor split-atom }
+                                  { right
+                                    intro some
+                                    cases some as [v run]
+                                    invert run
+                                    { have isAPair := evaluation_has_one_value runFirst run1
+                                      rewrite isAPair in shape1
+                                      contradiction
+                                    }
+                                    { apply decideThird1 evaluate }
+                                  }
+                                }
+                              }
+                              { right
+                                intro some
+                                cases some as [v run]
+                                invert run
+                                apply decideFirst1
+                                evaluate
+                              }
+                            }
+                            { right intro some cases some as [v run] invert run }
+                          }
+                          { have most := a_tree_is_a_pair_or_not[rest3]
+                            cases most as [fourth rest4 isRest3]
+                            { have fourthPart : entry(tail, 3, fourth) {
+                                rewrite isTail rewrite isRest1 rewrite isRest2 rewrite isRest3
+                                evaluate
+                              }
+                              rewrite isRest3
+                              by_cases head = Eq as isEq
+                              { rewrite isEq
+                                by_cases rest4 = Nil as isEnd
+                                { rewrite isEnd
+                                  have decideFirst := (parts firstPart)[r]
+                                  cases decideFirst as [x runFirst]
+                                  { have decideSecond := (parts secondPart)[r]
+                                    cases decideSecond as [y runSecond]
+                                    { by_cases x = y as isSame
+                                      { rewrite <- isSame in runSecond
+                                        have decideThird := (parts thirdPart)[r]
+                                        cases decideThird as [w runThird]
+                                        { left exists w constructor eq-same }
+                                        { right
+                                          intro some
+                                          cases some as [v run]
+                                          invert run
+                                          { apply decideThird1 evaluate }
+                                          { have sameFirst :=
+                                              evaluation_has_one_value runFirst run1
+                                            have sameSecond :=
+                                              evaluation_has_one_value runSecond run2
+                                            rewrite <- sameFirst in run3
+                                            rewrite <- sameSecond in run3
+                                            contradiction
+                                          }
+                                        }
+                                      }
+                                      { have decideFourth := (parts fourthPart)[r]
+                                        cases decideFourth as [w runFourth]
+                                        { left exists w constructor eq-different }
+                                        { right
+                                          intro some
+                                          cases some as [v run]
+                                          invert run
+                                          { have sameFirst :=
+                                              evaluation_has_one_value runFirst run1
+                                            have sameSecond :=
+                                              evaluation_has_one_value runSecond run2
+                                            rewrite sameFirst in isSame
+                                            rewrite sameSecond in isSame
+                                            contradiction
+                                          }
+                                          { apply decideFourth1 evaluate }
+                                        }
+                                      }
+                                    }
+                                    { right
+                                      intro some
+                                      cases some as [v run]
+                                      invert run
+                                      apply decideSecond1
+                                      evaluate
+                                    }
+                                  }
+                                  { right
+                                    intro some
+                                    cases some as [v run]
+                                    invert run
+                                    apply decideFirst1
+                                    evaluate
+                                  }
+                                }
+                                { right intro some cases some as [v run] invert run }
+                              }
+                              { right intro some cases some as [v run] invert run }
+                            }
+                            { right intro some cases some as [v run] invert run }
+                          }
+                        }
+                        { right intro some cases some as [v run] invert run }
+                      }
+                    }
+                  }
+                }
+              }
+              { right intro some cases some as [v run] invert run }
+            }
+          }
+        }
+        { right intro some cases some as [v run] invert run }
+      }
+      { intro i x found
+        invert found
+        { exact headDecided }
+        { find entry(tail, place, x) as spot
+          exact parts[place, x] spot
+        }
+      }
+    }
+  }
+  intro c r
+  cases both[c] as [whole parts]
+  exact whole[r]
+qed
+
+-- Whether code has a value within a depth is decided.
+theorem evaluation_within_a_depth_is_decided : forall k c r. decided(k, r, c)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { have none : forall j. k = S :: j -> forall c r. decided(j, r, c) {
+      intro j same
+      cases atom[S, j] same
+    }
+    exact decided_by_the_depth_below[k] none
+  }
+  { have step : forall j. head :: tail = S :: j -> forall c r. decided(j, r, c) {
+      intro j same
+      cases same as [isS isTail]
+      rewrite <- isTail
+      exact forTail
+    }
+    exact decided_by_the_depth_below[head :: tail] step
+  }
+qed
