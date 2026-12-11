@@ -229,6 +229,22 @@ tests =
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
         ]
     , testGroup
+        "termination"
+        [ testCase "the theorems of the file are proved without hypotheses" $ do
+            theorems <- theory "theories/termination.px"
+            map fst (reverse theorems)
+              @?= [ "isNumber_always_returns"
+                  , "less_always_returns"
+                  , "isTerm_returns_within"
+                  , "isTerm_always_returns"
+                  , "areTerms_always_returns"
+                  , "isPredicate_always_returns"
+                  , "isFormula_returns_within"
+                  , "isFormula_always_returns"
+                  ]
+            mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
+        ]
+    , testGroup
         "pigeonhole"
         [ proves pigeonhole "pigeonhole" $
             let sent = applies (bound I3) (bound I1) (bound IZ) `And` below (bound IZ) (bound I2)

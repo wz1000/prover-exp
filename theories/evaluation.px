@@ -348,7 +348,9 @@ proof
   evaluate
 qed
 
--- A function of two arguments, and of three, returns this for them.
+-- A function of one argument, of two, and of three, returns this for them.
+define returns1(f, a, w) := evaluates(Nil, App (Quote f) (Quote a), w)
+
 define returns2(f, a, b, w) := evaluates(Nil, App (App (Quote f) (Quote a)) (Quote b), w)
 
 define returns3(f, a, b, c, w) :=
