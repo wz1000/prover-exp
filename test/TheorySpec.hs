@@ -3,7 +3,16 @@ module TheorySpec (tests) where
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.IO qualified as Text
-import DeBruijn (pattern I1, pattern I2, pattern I3, pattern I4, pattern IZ)
+import DeBruijn
+  ( pattern I1
+  , pattern I2
+  , pattern I3
+  , pattern I4
+  , pattern I5
+  , pattern I6
+  , pattern I7
+  , pattern IZ
+  )
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
 
@@ -115,6 +124,23 @@ tests =
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
         ]
     , testGroup
+        "depth"
+        [ proves depths "evaluation_goes_deeper" $
+            let at k = Eval k (bound I1) (bound I2) (bound IZ)
+             in (All "k" . All "c" . All "r" . All "v") (at (bound I3) `Imp` at (Succ (bound I3)))
+        , proves depths "two_evaluations_at_one_depth" $
+            (All "k" . All "r" . All "c" . All "v" . All "j" . All "s" . All "d" . All "w")
+              ( Eval (bound I7) (bound I6) (bound I5) (bound I4)
+                  `Imp` ( Eval (bound I3) (bound I2) (bound I1) (bound IZ)
+                            `Imp` Ex
+                              "m"
+                              ( Eval (bound IZ) (bound I7) (bound I6) (bound I5)
+                                  `And` Eval (bound IZ) (bound I3) (bound I2) (bound I1)
+                              )
+                        )
+              )
+        ]
+    , testGroup
         "pigeonhole"
         [ proves pigeonhole "pigeonhole" $
             let sent = applies (bound I3) (bound I1) (bound IZ) `And` below (bound IZ) (bound I2)
@@ -136,6 +162,7 @@ tests =
     types = "theories/types.px"
     parametricity = "theories/parametricity.px"
     pigeonhole = "theories/pigeonhole.px"
+    depths = "theories/depth.px"
     identity = Clo Nil (CVar Zero)
     -- Isect (U 0) (fun x -> Pi x (fun y -> x))
     polymorphicIdentity = TIsect (TUniverse Zero) (Clo Nil (listOf [CQuote "Pi", CVar Zero, constant]))
