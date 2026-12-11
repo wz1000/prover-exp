@@ -1,0 +1,159 @@
+-- The interpreter that the checker written in the language uses for the
+-- rule that runs a program: what it returns is an evaluation.
+
+import ../self/eval
+import evaluation
+
+-- A function of two arguments, and of three, returns this for them.
+define returns2(f, a, b, w) := evaluates(Nil, App (App (Quote f) (Quote a)) (Quote b), w)
+
+define returns3(f, a, b, c, w) :=
+  evaluates(Nil, App (App (App (Quote f) (Quote a)) (Quote b)) (Quote c), w)
+
+theorem max_is_over_both :
+  forall i j m. returns2(max, i, j, m) -> within(i, m) /\ within(j, m)
+proof
+  intro i
+  induction i as head tail forHead forTail
+  { intro j m both
+    cases both as [calledAt calling]
+    symex calling depth 8 opaque max
+    split
+    { have none : forall lower. not (i = S :: lower) {
+        intro lower same
+        cases atom[S, lower] same
+      }
+      exact within_any_depth[i, m] none
+    }
+    { intro program env value run exact run }
+  }
+  { intro j m both
+    cases both as [calledAt calling]
+    symex calling depth 8 opaque max
+    { find Eval level (lowerJ :: others) body result as recursive
+      have sub : returns2(max, tail, lowerJ, result) { evaluate }
+      cases forTail[lowerJ, result] sub as [tailWithin lowerWithin]
+      split
+      { exact within_under_successors[tail, result] tailWithin }
+      { exact within_under_successors[lowerJ, result] lowerWithin }
+    }
+    { split
+      { intro program env value run exact run }
+      { have none : forall lower. not (j = S :: lower) {
+          intro lower same
+          cases same
+          contradiction
+        }
+        exact within_any_depth[j, m] none
+      }
+    }
+    { split
+      { intro program env value run exact run }
+      { have none : forall lower. not (j = S :: lower) {
+          intro lower same
+          exact calling1[S, lower] same
+        }
+        exact within_any_depth[j, m] none
+      }
+    }
+    { split
+      { have none : forall lower. not (head :: tail = S :: lower) {
+          intro lower same
+          cases same
+          contradiction
+        }
+        exact within_any_depth[head :: tail, m] none
+      }
+      { intro program env value run exact run }
+    }
+  }
+qed
+
+theorem lookup_finds_what_the_variable_is :
+  forall n env v. returns2(lookup, env, n, Some v) -> forall level. Eval level env (Var n) v
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro env v found level
+    cases found as [calledAt calling]
+    symex calling depth 8 opaque lookup
+    constructor var-here
+  }
+  { intro env v found level
+    cases found as [calledAt calling]
+    symex calling depth 8 opaque lookup
+    find Eval inner (index :: lowerEnv :: others) body (Some v) as recursive
+    have sub : returns2(lookup, lowerEnv, tail, Some v) { evaluate }
+    have below := forTail[lowerEnv, v] sub
+    constructor var-there
+    exact below[level]
+  }
+qed
+
+theorem same_tells_whether_trees_are_the_same :
+  forall x count y answer remaining.
+    returns3(same, count, x, y, Known answer remaining)
+    -> (answer = True /\ x = y) \/ (answer = False /\ not (x = y))
+proof
+  intro x
+  induction x as head tail forHead forTail
+  { intro count y answer remaining called
+    cases called as [calledAt calling]
+    symex calling depth 12 opaque same spend
+    { right
+      split
+      { reflexivity }
+      { intro equal rewrite equal in atom contradiction }
+    }
+    { left split { reflexivity } { reflexivity } }
+    { right split { reflexivity } { assumption } }
+  }
+  { intro count y answer remaining called
+    cases called as [calledAt calling]
+    symex calling depth 12 opaque same spend
+    { find Eval levelA [otherHead, countA, head, sameA] bodyA (Known True countB) as firstCall
+      find Eval levelB [otherTail, countB, tail, sameA] bodyA (Known answer remaining)
+        as secondCall
+      have subHead : returns3(same, countA, head, otherHead, Known True countB) { evaluate }
+      have subTail : returns3(same, countB, tail, otherTail, Known answer remaining) {
+        evaluate
+      }
+      have headSame := forHead[countA, otherHead, True, countB] subHead
+      cases headSame as [isTrue headFact]
+      { have tailSame := forTail[countB, otherTail, answer, remaining] subTail
+        cases tailSame as [answerIs tailFact]
+        { left
+          split
+          { exact answerIs }
+          { rewrite headFact rewrite tailFact reflexivity }
+        }
+        { right
+          split
+          { exact answerIs }
+          { intro equal cases equal as [headEqual tailEqual] exact tailFact tailEqual }
+        }
+      }
+      { contradiction }
+    }
+    { find Eval levelA [otherHead, countA, head, sameA] bodyA (Known answer remaining)
+        as firstCall
+      have subHead : returns3(same, countA, head, otherHead, Known answer remaining) {
+        evaluate
+      }
+      have headSame := forHead[countA, otherHead, answer, remaining] subHead
+      cases headSame as [answerIs headFact]
+      { contradiction }
+      { right
+        split
+        { exact answerIs }
+        { intro equal cases equal as [headEqual tailEqual] exact headFact headEqual }
+      }
+    }
+    { find forall p q. not (y = p :: q) as isAtom
+      right
+      split
+      { reflexivity }
+      { intro equal rewrite <- equal in isAtom contradiction }
+    }
+  }
+qed

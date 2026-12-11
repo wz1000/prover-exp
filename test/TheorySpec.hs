@@ -217,6 +217,17 @@ tests =
                   (applies (bound I2) (bound I1) "True" `Imp` applies (bound I2) (bound IZ) "True")
         ]
     , testGroup
+        "interpreter"
+        [ testCase "the theorems of the file are proved without hypotheses" $ do
+            theorems <- theory "theories/interpreter.px"
+            map fst (reverse theorems)
+              @?= [ "max_is_over_both"
+                  , "lookup_finds_what_the_variable_is"
+                  , "same_tells_whether_trees_are_the_same"
+                  ]
+            mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
+        ]
+    , testGroup
         "pigeonhole"
         [ proves pigeonhole "pigeonhole" $
             let sent = applies (bound I3) (bound I1) (bound IZ) `And` below (bound IZ) (bound I2)
