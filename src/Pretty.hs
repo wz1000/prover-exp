@@ -16,7 +16,6 @@ import Data.Text qualified as Text
 import Data.Void (absurd)
 import DeBruijn (Env, lookupEnv, pattern EmptyEnv, pattern (:>))
 import Prettyprinter hiding (list)
-import Prettyprinter qualified
 import Prettyprinter.Render.Text (renderStrict)
 
 import Kernel.Formula
@@ -45,7 +44,7 @@ treeWith var = go
       | Just n <- unNumeral t = pretty n
       | Just (Atom c : args@(_ : _)) <- unlist t =
           parensIf (p > 1) (hsep (pretty c : map (go 2) args))
-      | Just xs <- unlist t, not (null xs) = Prettyprinter.list (map (go 0) xs)
+      | Just xs <- unlist t, not (null xs) = brackets (hsep (punctuate comma (map (go 0) xs)))
     go p t = case t of
       Atom a -> pretty a
       Var v -> var v
