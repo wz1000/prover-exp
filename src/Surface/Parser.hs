@@ -92,7 +92,7 @@ logicWords :: [Text]
 logicWords =
   programWords
     <> tacticWords
-    <> ["proof", "qed", "forall", "not", "at", "type", "code", "the", "as", "keep", "opaque", "depth", "with"]
+    <> ["proof", "qed", "forall", "not", "at", "type", "code", "the", "as", "keep", "opaque", "closed", "depth", "with"]
 
 keyword :: Text -> Parser ()
 keyword w = lexeme (try (string w *> notFollowedBy (satisfy isIdentChar)))
@@ -299,7 +299,14 @@ tactic =
     , Let <$ keyword "let" <*> name <* symbol ":=" <*> term
     , Find <$ keyword "find" <*> formula <*> optional (keyword "as" *> name)
     , Invert <$ keyword "invert" <*> fact <*> names "keep"
-    , Symex <$ keyword "symex" <*> fact <* keyword "depth" <*> number <*> names "keep" <*> names "opaque"
+    , Symex
+        <$ keyword "symex"
+        <*> fact
+        <* keyword "depth"
+        <*> number
+        <*> names "keep"
+        <*> names "opaque"
+        <*> names "closed"
     , Constructor <$ keyword "constructor" <*> optional clauseName <*> option [] bindings
     , Evaluate <$ keyword "evaluate"
     , Rewrite <$ keyword "rewrite" <*> (isJust <$> optional (symbol "<-")) <*> fact <*> optional (keyword "in" *> name)

@@ -122,8 +122,9 @@ data Tactic
     Invert Fact [Name]
   | -- | Run an evaluation backwards through so many applications,
     -- keeping the named variables as they are and stopping at calls of
-    -- the named functions.
-    Symex Fact Int [Name] [Name]
+    -- the named functions: of the first, after the call it is given; of
+    -- the second, at that one too.
+    Symex Fact Int [Name] [Name] [Name]
   | -- | Prove a defined predicate by one of its clauses, with values for
     -- those of its variables that the goal does not settle.
     Constructor (Maybe Text) [(Name, Term)]

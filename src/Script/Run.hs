@@ -325,12 +325,13 @@ execute context goal tactic next = case tactic of
     thm <- fact context goal written
     existing <- namesInUse
     casesOf thm goal.target $ \c ->
-      symex 0 rigid [] goal.target (c.equations <> c.premises) (atLeaf existing (stem written))
-  Syntax.Symex written depth rigid opaque -> do
+      symex 0 rigid [] [] goal.target (c.equations <> c.premises) (atLeaf existing (stem written))
+  Syntax.Symex written depth rigid opaque shut -> do
     thm <- fact context goal written
     existing <- namesInUse
     frozen <- traverse bodyOf opaque
-    symex depth rigid frozen goal.target [thm] (atLeaf existing (stem written))
+    sealed <- traverse bodyOf shut
+    symex depth rigid frozen sealed goal.target [thm] (atLeaf existing (stem written))
   Syntax.Constructor chosen written -> case goal.target of
     Atomic predicate args -> do
       given <- traverse (\(var, t) -> (unknownFor var,) <$> term context goal t) written

@@ -1,8 +1,10 @@
 -- | Reasoning about a predicate by its clauses in "Kernel.Definition".
 module Tactic.Clause
   ( byClause
+  , inject
   , Case (..)
   , casesOf
+  , overClauses
   ) where
 
 import Data.Map.Strict qualified as Map
@@ -59,14 +61,18 @@ data Case = Case
 -- whose patterns cannot match are dismissed.
 casesOf :: Thm -> Fm0 -> (Case -> Tactic Thm) -> Tactic Thm
 casesOf fact goal use = case fact.concl of
-  Atomic predicate _ -> rule (Unfold fact) >>= go (arity predicate) (clauses predicate)
+  Atomic predicate _ -> rule (Unfold fact) >>= overClauses (arity predicate) (clauses predicate) goal use
   _ -> failWith "casesOf: not a defined predicate"
+
+-- | The same, of the disjunction of some clauses of a predicate with so
+-- many arguments.
+overClauses :: Int -> [Clause] -> Fm0 -> (Case -> Tactic Thm) -> Thm -> Tactic Thm
+overClauses n cs goal use disjunction = case cs of
+  [] -> failWith "casesOf: no clauses"
+  [c] -> one c disjunction
+  c : rest -> orE disjunction (one c) (overClauses n rest goal use)
   where
-    go n cs disjunction = case cs of
-      [] -> failWith "casesOf: no clauses"
-      [c] -> one n c disjunction
-      c : rest -> orE disjunction (one n c) (go n rest)
-    one n c disjunct =
+    one c disjunct =
       exEs (length c.vars) disjunct $ \values body -> do
         parts <- conjuncts (n + length c.premises) body
         let (patterns, premises) = splitAt n parts

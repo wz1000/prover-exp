@@ -76,7 +76,7 @@ tests =
             goal = Equal (free "v") "A"
         thm <- proved $ do
           evaluation <- named ["k", "r", "v"] (assume run)
-          symex 0 [] [] goal [evaluation] trivially >>= impI run
+          symex 0 [] [] [] goal [evaluation] trivially >>= impI run
         thm.hyps @?= mempty
         thm.concl @?= Imp run goal
     , testCase "a variable looks up its environment" $ do
@@ -84,12 +84,12 @@ tests =
             goal = Equal (free "v") "B"
         thm <- proved $ do
           evaluation <- named ["k", "v"] (assume run)
-          symex 0 [] [] goal [evaluation] trivially >>= impI run
+          symex 0 [] [] [] goal [evaluation] trivially >>= impI run
         thm.concl @?= Imp run goal
     , testCase "an atom is not a function" $ do
         let run = Eval (free "k") Nil (CApp (CQuote "A") (CQuote "B")) (free "v")
         thm <- proved $ do
           evaluation <- named ["k", "v"] (assume run)
-          symex 1 [] [] Bot [evaluation] (\_ -> failWith "a case survived") >>= impI run
+          symex 1 [] [] [] Bot [evaluation] (\_ -> failWith "a case survived") >>= impI run
         thm.concl @?= Imp run Bot
     ]

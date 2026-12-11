@@ -132,6 +132,18 @@ tests =
           ]
     , testCase "symbolic execution stops at a call of a named function" $
         accepted (countdown <> ["  symex run depth 4 opaque count", "  evaluate", "qed"])
+    , testCase "or before going into the function at all" $
+        accepted
+          [ "def rec count = fun n -> case n of { 0 -> Done ; S :: k -> count k }"
+          , "define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w"
+          , "theorem t : forall n w. applies(count, n, w) -> applies(count, n, w)"
+          , "proof"
+          , "  intro n w call"
+          , "  cases call as [level run]"
+          , "  symex run depth 4 closed count"
+          , "  evaluate"
+          , "qed"
+          ]
     , testCase "and only of a function that is defined" $
         refused "nothing is not a function" $
           countdown <> ["  symex run depth 4 opaque nothing", "  evaluate", "qed"]

@@ -21,6 +21,7 @@ import Data.Text (Text)
 import DeBruijn (pattern I1, pattern IZ)
 
 import Kernel.Code
+import Kernel.Definition (Clause (..), clauses, unfold)
 import Kernel.Formula
 import Kernel.Thm
 import Kernel.Tree
@@ -49,43 +50,170 @@ data Leaf = Leaf
 -- facts and in the goal, except the @rigid@ ones. An evaluation of
 -- @frozen@ code is left as it is: the body of a function, to stop at
 -- its calls. A given fact is exempt, and if it is a call so is the body
--- called, that a function can be taken through one call of itself.
-symex :: Int -> [Name] -> [Tm0] -> Fm0 -> [Thm] -> (Leaf -> Tactic Thm) -> Tactic Thm
-symex depth rigid frozen goal0 initial use = go goal0 [] (map ((depth, True),) initial)
+-- called, that a function can be taken through one call of itself;
+-- unless the code is also @sealed@, which nothing opens.
+symex :: Int -> [Name] -> [Tm0] -> [Tm0] -> Fm0 -> [Thm] -> (Leaf -> Tactic Thm) -> Tactic Thm
+symex = symexWith True
+
+-- | 'symex', with or without the short ways, which use it themselves.
+symexWith
+  :: Bool -> Int -> [Name] -> [Tm0] -> [Tm0] -> Fm0 -> [Thm] -> (Leaf -> Tactic Thm) -> Tactic Thm
+symexWith short depth rigid frozen sealed goal0 initial use =
+  go goal0 [] (map (held (depth, True)) initial)
   where
-    invertible ((n, exempt), thm) = case thm.concl of
-      Eval _ _ code _ | exempt || code `notElem` frozen, decided n code -> Just ((n, exempt), thm)
+    -- A variable looked up in an environment that has a place for it:
+    -- what it is, by 'lookedUp', in place of a step for each place.
+    variable (_, (thm, _)) = case thm.concl of
+      Eval k env (CVar index) v
+        | short
+        , Just n <- unNumeral index
+        , Just (entries, rest) <- places (n + 1) env ->
+            Just (lookedUp n >>= \lemma -> foldM (flip allE) lemma ([k] <> entries <> [rest, v]) >>= (`mp` thm))
+      _ -> Nothing
+    places :: Int -> Tm0 -> Maybe ([Tm0], Tm0)
+    places 0 env = Just ([], env)
+    places n (x :. env) = (\(xs, rest) -> (x : xs, rest)) <$> places (n - 1) env
+    places _ _ = Nothing
+
+    -- A fact is held with the variables it mentions, so that one that
+    -- does not mention a variable is not gone through to replace it.
+    held mark thm = (mark, (thm, freeVars thm.concl))
+    fact = fst . snd
+
+    invertible ((n, exempt), (thm, _)) = case thm.concl of
+      Eval _ _ code _
+        | code `notElem` sealed
+        , exempt || code `notElem` frozen
+        , decided n code ->
+            Just ((n, exempt), thm)
       _ -> Nothing
 
     go goal learned facts = do
-      let (equations, rest) = partition (isEquation . snd) facts
-      decomposeAll (map snd equations) >>= \case
+      let (equations, rest) = partition (isEquation . fact) facts
+      decomposeAll (map fact equations) >>= \case
         Refuted bot -> exFalso goal bot
         Equations es -> case pickJust (orient rigid) es of
           Just (orientation, others) -> do
             (x, t, eq) <- orientation
             es' <- traverse (rewrite eq) others
-            rest' <- traverse (traverse (rewrite eq)) rest
+            let replaced entry@(mark, (thm, vars))
+                  | x `Set.member` vars =
+                      (\thm' -> (mark, (thm', Set.delete x vars <> termFreeVars t))) <$> rewrite eq thm
+                  | otherwise = pure entry
+            rest' <- traverse replaced rest
             let motive = abstract x goal
-            result <- go (instantiate t motive) (eq : learned) (map (spent,) es' <> rest')
+            result <- go (instantiate t motive) (eq : learned) (map (held spent) es' <> rest')
             if x `Set.member` freeVars goal
               then sym eq >>= \back -> rule (Subst motive back result)
               else pure result
           Nothing ->
-            firstJust absurdity (map snd rest) >>= \case
+            firstJust absurdity (map fact rest) >>= \case
               Just bot -> exFalso goal bot
-              Nothing -> case pickJust invertible rest of
-                Nothing -> use (Leaf (es <> map snd rest) (reverse learned) goal)
-                Just (((n, exempt), evaluation), others) ->
-                  casesOf evaluation goal $ \c -> do
+              Nothing -> case (pickJust variable rest, pickJust invertible rest) of
+                (Just (found, others), _) ->
+                  found >>= \eq -> go goal learned (held spent eq : map (held spent) es <> others)
+                (Nothing, Nothing) -> use (Leaf (es <> map fact rest) (reverse learned) goal)
+                (Nothing, Just (((n, exempt), evaluation), others)) ->
+                  (if short then casesOfForm else casesOf) evaluation goal $ \c -> do
                     let applied = c.clause == "app"
                         n' = if applied then n - 1 else n
                         -- Of an application's premises the body is last.
                         marks = if applied && exempt then [False, False, True] else repeat False
-                        premises = zipWith (\mark p -> ((n', mark), p)) marks c.premises
-                    go goal learned (map (spent,) (c.equations <> es) <> premises <> others)
+                        premises = zipWith (\mark p -> held (n', mark) p) marks c.premises
+                    go goal learned (map (held spent) (c.equations <> es) <> premises <> others)
 
     spent = (0, False)
+
+-- | 'casesOf' for an evaluation of code whose form is known. The clauses
+-- that cannot apply to that form are set aside for the form over
+-- variables, where they are small, and what is left is then taken at the
+-- code itself.
+casesOfForm :: Thm -> Fm0 -> (Case -> Tactic Thm) -> Tactic Thm
+casesOfForm evaluation goal use = case evaluation.concl of
+  Eval k r code v | Just (rebuild, parts) <- form code -> do
+    (lemma, kept) <- locally $ do
+      k' <- fresh "k"
+      r' <- fresh "r"
+      ps <- traverse (const (fresh "c")) parts
+      v' <- fresh "v"
+      let actual = [free k', free r', rebuild (map free ps), free v']
+          table = clauses Evaluates
+          disjuncts = spread (length table) (unfold Evaluates actual)
+          keeps c = not (or (zipWith clashes actual c.args))
+          kept = filter keeps table
+          reduced = case [d | (c, d) <- zip table disjuncts, keeps c] of
+            [] -> Bot
+            ds -> foldr1 Or ds
+          positions = scanl (\j c -> if keeps c then j + 1 else j) (0 :: Int) table
+          one (c, j) disjunct
+            | keeps c = inject j (length kept) reduced (\_ -> pure disjunct)
+            | otherwise =
+                exEs (length c.vars) disjunct $ \_ body ->
+                  conjuncts (4 + length c.premises) body >>= decomposeAll . take 4 >>= \case
+                    Refuted bot -> exFalso reduced bot
+                    Equations _ -> failWith "symex: a clause was wrongly set aside"
+          narrow = \case
+            [] -> \_ -> failWith "symex: no clauses"
+            [entry] -> one entry
+            entry : rest -> \disjunction -> orE disjunction (one entry) (narrow rest)
+          run = Atomic Evaluates actual
+      assumed <- assume run
+      thm <-
+        rule (Unfold assumed)
+          >>= narrow (zip table positions)
+          >>= impI run
+          >>= \proved -> foldM (flip allI) proved (reverse ([k', r'] <> ps <> [v']))
+      pure (thm, kept)
+    there <- foldM (flip allE) lemma ([k, r] <> parts <> [v]) >>= (`mp` evaluation)
+    case kept of
+      [] -> exFalso goal there
+      _ -> overClauses 4 kept goal use there
+  _ -> casesOf evaluation goal use
+  where
+    spread :: Int -> Fm0 -> [Fm0]
+    spread n = \case
+      Or p q | n > 1 -> p : spread (n - 1) q
+      p -> [p]
+    clashes :: Tm0 -> Tm0 -> Bool
+    clashes (Atom a) (Atom b) = a /= b
+    clashes (Atom _) (_ :. _) = True
+    clashes (_ :. _) (Atom _) = True
+    clashes (a :. b) (c :. d) = clashes a c || clashes b d
+    clashes _ _ = False
+
+-- | Code of a known form: the form, given what stands at its places, and
+-- what stands at them.
+form :: Tm0 -> Maybe ([Tm0] -> Tm0, [Tm0])
+form code = case code of
+  CQuote q -> Just (\case [q'] -> CQuote q'; _ -> code, [q])
+  CPair a b -> two CPair a b
+  CLam e b -> two CLam e b
+  CApp f a -> two CApp f a
+  CLet a b -> two CLet a b
+  CSplit s a b -> Just (\case [s', a', b'] -> CSplit s' a' b'; _ -> code, [s, a, b])
+  CEq a b t e -> Just (\case [a', b', t', e'] -> CEq a' b' t' e'; _ -> code, [a, b, t, e])
+  _ -> Nothing
+  where
+    two make x y = Just (\case [x', y'] -> make x' y'; _ -> code, [x, y])
+
+-- | @∀k x0 … xn r v. Eval k (x0 :: … :: xn :: r) (Var n) v → v = xn@.
+-- Proved of variables, where each step is small, to be used of
+-- environments that are not.
+lookedUp :: Int -> Tactic Thm
+lookedUp n = locally $ do
+  k <- fresh "k"
+  xs <- traverse (const (fresh "x")) [0 .. n]
+  r <- fresh "r"
+  v <- fresh "v"
+  let env = foldr (\x rest -> free x :. rest) (free r) xs
+      run = Eval (free k) env (CVar (numeral n)) (free v)
+      identical leaf = case leaf.goal of
+        Equal a b | a == b -> refl a
+        _ -> failWith "symex: a variable was not looked up"
+  assumed <- assume run
+  symexWith False 0 [] [] [] (Equal (free v) (free (last xs))) [assumed] identical
+    >>= impI run
+    >>= \thm -> foldM (flip allI) thm (reverse ([k] <> xs <> [r, v]))
 
 -- | Bring a theorem from outside a leaf in line with its facts.
 adapt :: Leaf -> Thm -> Tactic Thm
