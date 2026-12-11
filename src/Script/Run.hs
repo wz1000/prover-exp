@@ -350,9 +350,10 @@ execute context goal tactic next = case tactic of
   Syntax.Evaluate -> do
     (k, env, code, conclude) <- evaluation goal.target
     let known = map snd goal.facts
+        finish = conclude known (\wanted -> next goal{target = wanted})
     case k of
-      Var (Free m) | isUnknown m -> evaluateAtSomeDepth deepening known env code conclude
-      _ -> evaluate deepening known k env code >>= conclude
+      Var (Free m) | isUnknown m -> evaluateAtSomeDepth deepening known env code finish
+      _ -> evaluate deepening known k env code >>= finish
   Syntax.EvaluateByCases shut -> do
     existing <- namesInUse
     sealed <- traverse bodyOf shut
@@ -432,16 +433,56 @@ execute context goal tactic next = case tactic of
     proved name = Map.lookup name context.theorems
 
     -- The depth, environment and code of the evaluation that a goal says
-    -- there is, and the goal from an evaluation of them.
+    -- there is, and the goal from an evaluation of them. The goal may go
+    -- on to say more of the value: that is proved once the value is had,
+    -- from what is known and with a way to have something proved.
     evaluation target = do
-      (unknown, body) <- openExists target
-      case body of
+      (outer, body) <- openExists target
+      let (running, more) = case body of
+            And first rest -> (first, Just rest)
+            _ -> (body, Nothing)
+      (inner, evaluating) <- openExists running
+      case evaluating of
         Eval k env code _
           | Set.null (foldMap unknownsOf [env, code]) ->
-              pure . (k,env,code,) $ \thm -> case match body thm.concl mempty of
-                Just found -> traverse (settle found mempty) unknown >>= \witnesses -> exI target witnesses thm
+              pure . (k,env,code,) $ \known further thm -> case match evaluating thm.concl mempty of
                 Nothing -> failWith ("it evaluates otherwise:\n  " <> Pretty.render (Pretty.formula thm.concl))
+                Just found -> do
+                  ran <- traverse (settle found mempty) inner >>= \ws -> exI (fill found running) ws thm
+                  whole <- case more of
+                    Nothing -> pure ran
+                    Just said -> saidOf known further (fill found said) >>= \held -> conj [ran, held]
+                  traverse (settle found mempty) outer >>= \ws -> exI target ws whole
         _ -> failWith "the goal is not an evaluation of given code in a given environment"
+
+    -- What a goal says of a value: known already; or that it is of one
+    -- of several forms, by the first that it is of, with what that form
+    -- comes with left to prove; or left to prove as it stands.
+    saidOf known further wanted = case find ((== wanted) . (.concl)) known of
+      Just thm -> pure thm
+      Nothing -> ofAForm further wanted >>= maybe (further wanted) pure
+
+    ofAForm further = \case
+      Or p q ->
+        ofAForm further p >>= \case
+          Just thm -> Just <$> rule (OrI1 thm q)
+          Nothing -> ofAForm further q >>= traverse (rule . OrI2 p)
+      p -> do
+        (xs, body) <- openExists p
+        let (equation, with) = case body of
+              And first rest -> (first, Just rest)
+              _ -> (body, Nothing)
+        case equation of
+          Equal s t
+            | Set.null (unknownsOf s)
+            , Just found <- matchTerm t s mempty
+            , all (`Map.member` found) xs -> do
+                same <- refl s
+                inner <- case with of
+                  Nothing -> pure same
+                  Just rest -> further (fill found rest) >>= \held -> conj [same, held]
+                Just <$> exI p (map (found Map.!) xs) inner
+          _ -> pure Nothing
 
     -- The code that runs once a function has all its arguments.
     bodyOf name = case Map.lookup name context.globals of

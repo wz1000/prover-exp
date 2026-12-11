@@ -167,6 +167,22 @@ tests =
           , "define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w"
           , "theorem t : forall p. exists w. applies(kind, p, w) proof intro p evaluate_by_cases qed"
           ]
+    , testCase "and the goal can say which of several forms the value has" $
+        accepted
+          [ "def kind = fun p -> case p of { A :: b -> One ; a :: b -> Two ; _ -> None }"
+          , "define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w"
+          , "theorem t : forall p. exists w. applies(kind, p, w) /\\ (w = One \\/ w = Two \\/ w = None)"
+          , "proof intro p evaluate_by_cases qed"
+          , "theorem u : exists w. applies(kind, A :: B, w) /\\ w = One proof evaluate qed"
+          ]
+    , testCase "with what a form comes with left to prove" $
+        accepted
+          [ "def swap = fun p -> case p of { a :: b -> b :: a ; _ -> p }"
+          , "define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w"
+          , "theorem t : forall p. exists w."
+          , "  applies(swap, p, w) /\\ (w = p \\/ (exists a b. w = b :: a /\\ p = a :: b))"
+          , "proof intro p evaluate_by_cases reflexivity qed"
+          ]
     , testCase "up to a call of a function it is not to go into" $
         refused "still to prove" (descent <> ["  }", "qed"])
     , testCase "and past it when what the call returns is known" $

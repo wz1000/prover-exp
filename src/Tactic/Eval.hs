@@ -392,13 +392,15 @@ unstuck m =
 --
 -- @evaluation@ says, of the goal as it stands, what environment and code
 -- are to be evaluated, and how the goal follows from an evaluation of
--- them. A variable that a case makes equal to a tree is replaced by it,
--- in the goal and in what is known. Code that is @sealed@ is not gone
--- into: where no evaluation of it is known, the goal is left to @use@.
+-- them: given what is known in the case, and a way to have something
+-- more proved there. A variable that a case makes equal to a tree is
+-- replaced by it, in the goal and in what is known. Code that is
+-- @sealed@ is not gone into: where no evaluation of it is known, the
+-- goal is left to @use@, as is whatever more is to be proved in a case.
 evaluateByCases
   :: Deepening
   -> [Tm0]
-  -> (Fm0 -> Tactic (Tm0, Tm0, Thm -> Tactic Thm))
+  -> (Fm0 -> Tactic (Tm0, Tm0, [Thm] -> (Fm0 -> Tactic Thm) -> Thm -> Tactic Thm))
   -> Fm0
   -> [Thm]
   -> (Leaf -> Tactic Thm)
@@ -410,8 +412,9 @@ evaluateByCases deepening sealed evaluation goal0 known0 use = go (64 :: Int) go
       | n <= 0 = failWith "evaluate: too many cases; is a function that calls itself to be closed?"
       | otherwise = do
           (env, code, conclude) <- evaluation goal
+          let inCase wanted = use (Leaf (reverse found) (reverse learned) wanted)
           runExceptT (plan sealed known env code) >>= \case
-            Right p -> atSomeDepth deepening known p conclude
+            Right p -> atSomeDepth deepening known p (conclude known inCase)
             Left (Unsplit (Var (Free x))) -> do
               shape <- pairOrNot >>= allE (free x)
               orE
@@ -433,7 +436,7 @@ evaluateByCases deepening sealed evaluation goal0 known0 use = go (64 :: Int) go
                       Equations es -> equating n goal learned found known es
                 )
                 (\differ -> go (n - 1) goal learned (differ : found) (differ : known))
-            Left (Unentered _ _) -> use (Leaf (reverse found) (reverse learned) goal)
+            Left (Unentered _ _) -> inCase goal
             Left why -> unstuck (throwE why)
 
     equating n goal learned found known = \case
