@@ -45,6 +45,7 @@ library
     , base           >=4.20 && <5
     , containers
     , debruijn       ^>=0.3.1
+    , filepath
     , megaparsec
     , prettyprinter
     , text

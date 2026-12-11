@@ -146,7 +146,10 @@ data Step = Step
   deriving stock (Eq, Show)
 
 data Decl
-  = Def Bool Name Exp
+  = -- | Everything another file declares, by its path less the extension,
+    -- from the directory of this one.
+    Import Text
+  | Def Bool Name Exp
   | -- | A name for a tree that depends on others.
     Notation Name [Name] Term
   | -- | A name for a formula about some trees.

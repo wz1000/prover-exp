@@ -1,15 +1,26 @@
 module ScriptSpec (tests) where
 
+import Data.Functor.Identity (runIdentity)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Test.Tasty (TestTree, testGroup)
-import Test.Tasty.HUnit (Assertion, assertFailure, testCase)
+import Test.Tasty.HUnit (Assertion, assertFailure, testCase, (@?=))
 
 import Script.Load
-import Surface.Parser (parseProgram)
 
 check :: [Text] -> Either Text Loaded
-check source = parseProgram "test" (Text.unlines source) >>= load 100000
+check = loadSource 100000 "test" . Text.unlines
+
+-- | Check the first of some files held in memory.
+checkFiles :: [(FilePath, [Text])] -> Either Text Loaded
+checkFiles files = case files of
+  (first, _) : _ -> runIdentity (load (pure . (`lookup` texts)) 100000 first)
+  [] -> Left "no files"
+  where
+    texts = [(path, Text.unlines source) | (path, source) <- files]
+
+lemma :: [Text]
+lemma = ["theorem swap : forall x y. x = y -> y = x proof intro x y h symmetry exact h qed"]
 
 accepted :: [Text] -> Assertion
 accepted source = either (assertFailure . Text.unpack) (const (pure ())) (check source)
@@ -123,4 +134,50 @@ tests =
         refused "already in use" ["theorem t : forall x y. x = y -> x = y proof intro x x h exact h qed"]
     , testCase "a failure shows the goal" $
         refused "⊢ a = B" ["theorem t : forall a. a = A -> a = B proof intro a h exact h qed"]
+    , testCase "a name is declared once" $
+        refused "t is already declared" $
+          ["theorem t : A = A proof reflexivity qed", "theorem t : B = B proof reflexivity qed"]
+    , testGroup
+        "imports"
+        [ testCase "an imported theorem can be used" $
+            imports
+              [ ("main.px", ["import lemmas", "theorem t : forall a. a = A -> A = a proof intro a h exact swap h qed"])
+              , ("lemmas.px", lemma)
+              ]
+        , testCase "a path is taken from the directory of the importing file" $
+            imports
+              [ ("top/main.px", ["import lib/a", "theorem t : B = B proof exact swap[B, B] same qed"])
+              , ("top/lib/a.px", ["import b", "theorem same : B = B proof reflexivity qed"])
+              , ("top/lib/b.px", lemma)
+              ]
+        , testCase "a file reached by two routes is one file" $
+            imports
+              [ ("main.px", ["import left_", "import right_", "theorem t : A = A proof reflexivity qed"])
+              , ("left_.px", ["import lemmas"])
+              , ("right_.px", ["import lemmas"])
+              , ("lemmas.px", lemma)
+              ]
+        , testCase "only a file's own theorems are counted as its own" $
+            fmap (map fst . (.proved)) (checkFiles [("main.px", ["import lemmas", "theorem t : A = A proof reflexivity qed"]), ("lemmas.px", lemma)])
+              `gives` Right ["t"]
+        , testCase "two files cannot declare the same name" $
+            clashes "swap is declared in both" $
+              [ ("main.px", ["import one", "import two"])
+              , ("one.px", lemma)
+              , ("two.px", lemma)
+              ]
+        , testCase "nor a file what it imports" $
+            clashes "swap is already declared, in lemmas.px" [("main.px", "import lemmas" : lemma), ("lemmas.px", lemma)]
+        , testCase "a file cannot import itself by way of another" $
+            clashes "imports itself" [("a.px", ["import b"]), ("b.px", ["import a"])]
+        , testCase "an imported file must exist" $
+            clashes "cannot read missing.px" [("main.px", ["import missing"])]
+        ]
     ]
+  where
+    imports files = either (assertFailure . Text.unpack) (const (pure ())) (checkFiles files)
+    clashes reason files = case checkFiles files of
+      Left e | reason `Text.isInfixOf` e -> pure ()
+      Left e -> assertFailure ("refused, but for another reason:\n" <> Text.unpack e)
+      Right _ -> assertFailure "accepted"
+    gives result expected = either (Left . Text.unpack) Right result @?= expected

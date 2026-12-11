@@ -43,7 +43,8 @@ symbol = void . L.symbol space
 -- | Words that cannot name a variable of a program.
 programWords :: [Text]
 programWords =
-  [ "def"
+  [ "import"
+  , "def"
   , "rec"
   , "fun"
   , "let"
@@ -132,8 +133,11 @@ equals :: Parser ()
 equals = lexeme (try (char '=' *> notFollowedBy (char '=')))
 
 decl :: Parser Decl
-decl = choice [definition, notation, abbreviation, theorem]
+decl = choice [imported, definition, notation, abbreviation, theorem]
   where
+    imported = do
+      keyword "import"
+      Import <$> lexeme (takeWhile1P (Just "path") (\c -> isIdentChar c || c `elem` ['/', '-', '.']))
     definition = do
       keyword "def"
       Def <$> (isJust <$> optional (keyword "rec")) <*> variable <* equals <*> expr

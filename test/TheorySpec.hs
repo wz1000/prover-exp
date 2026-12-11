@@ -12,13 +12,11 @@ import Kernel.Formula
 import Kernel.Thm
 import Kernel.Tree
 import Script.Load
-import Surface.Parser (parseProgram)
 
 -- | The theorems a file proves, latest first.
 theory :: FilePath -> IO [(Text, Thm)]
-theory file = do
-  source <- Text.readFile file
-  case parseProgram file source >>= load 100000 of
+theory file =
+  load (fmap Just . Text.readFile) 100000 file >>= \case
     Left e -> assertFailure (Text.unpack e)
     Right loaded -> pure loaded.proved
 

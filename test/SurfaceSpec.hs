@@ -8,14 +8,14 @@ import Test.Tasty.HUnit (Assertion, assertFailure, testCase, (@?=))
 
 import Kernel.Code
 import Kernel.Tree
-import Script.Load (Loaded (..), load)
+import Script.Load (Loaded (..), loadSource)
 import Script.Run (Context (..))
 import Surface.Compile
 import Surface.Parser
 import TacticSpec (agrees)
 
 definitions :: Text -> Either Text Globals
-definitions source = (.context.globals) <$> (parseProgram "test" source >>= load 100000)
+definitions source = (.context.globals) <$> loadSource 100000 "test" source
 
 run :: Text -> Either Text Tree
 run source = definitions source >>= maybe (Left "no main") Right . Map.lookup "main"
