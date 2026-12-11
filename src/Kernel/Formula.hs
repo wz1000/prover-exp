@@ -1,5 +1,3 @@
-{-# LANGUAGE StrictData #-}
-
 -- | First-order formulas about trees.
 --
 -- Bound variables are well-scoped de Bruijn indices; free variables are
