@@ -200,7 +200,8 @@ def rec checkGiven = fun cited known proof ->
               Proved [] (evaluates (Const depth) (Const env) (Const code) (Const v))
           ; _ -> Refused EvalRun
           }
-    ; Cite name -> case find name cited of { Some answer -> answer ; None -> Refused Cite }
+    ; Cite name ->
+        case pairedWith name cited of { Some answer -> answer ; None -> Refused Cite }
     ; _ -> Refused Proof
     }
 

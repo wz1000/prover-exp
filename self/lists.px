@@ -22,8 +22,8 @@ def rec all = fun f xs -> case xs of { [] -> True ; x :: rest -> if f x then all
 def rec length = fun xs -> case xs of { [] -> 0 ; x :: rest -> S :: length rest }
 
 -- What a key is paired with in a list of pairs.
-def rec find = fun key pairs ->
+def rec pairedWith = fun key pairs ->
   case pairs of
-    { (k :: v) :: rest -> if k == key then Some v else find key rest
+    { (k :: v) :: rest -> if k == key then Some v else pairedWith key rest
     ; _ -> None
     }
