@@ -181,6 +181,17 @@ tests =
              in (All "k" . All "c" . All "r") (some `Or` Imp some Bot)
         ]
     , testGroup
+        "members"
+        [ proves members "the_identity_of_two_atoms_is_empty" $
+            (All "p" . All "q") (EqMember 0 (TId TTree "A" "B") (bound I1) (bound IZ) `Imp` Bot)
+        , proves members "functions_on_numbers_are_transitive" $
+            let equal = EqMember 0 (TPi TNat (Clo (TNat :. Nil) (CVar (Succ Zero))))
+             in (All "a" . All "b" . All "c")
+                  ( equal (bound I2) (bound I1)
+                      `Imp` (equal (bound I1) (bound IZ) `Imp` equal (bound I2) (bound IZ))
+                  )
+        ]
+    , testGroup
         "pigeonhole"
         [ proves pigeonhole "pigeonhole" $
             let sent = applies (bound I3) (bound I1) (bound IZ) `And` below (bound IZ) (bound I2)
@@ -207,6 +218,7 @@ tests =
     determinism = "theories/determinism.px"
     evaluation = "theories/evaluation.px"
     bounded = "theories/bounded.px"
+    members = "theories/members.px"
     identity = Clo Nil (CVar Zero)
     -- Isect (U 0) (fun x -> Pi x (fun y -> x))
     polymorphicIdentity = TIsect (TUniverse Zero) (Clo Nil (listOf [CQuote "Pi", CVar Zero, constant]))
