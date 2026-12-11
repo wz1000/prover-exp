@@ -4,6 +4,7 @@ import Test.Tasty (defaultMain, testGroup)
 
 import EvalSpec qualified
 import KernelSpec qualified
+import ScriptSpec qualified
 import SurfaceSpec qualified
 import TacticSpec qualified
 import TheorySpec qualified
@@ -16,6 +17,7 @@ main =
       [ EvalSpec.tests
       , KernelSpec.tests
       , TacticSpec.tests
-      , TheorySpec.tests
       , SurfaceSpec.tests
+      , ScriptSpec.tests
+      , TheorySpec.tests
       ]

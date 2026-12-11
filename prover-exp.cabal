@@ -69,6 +69,7 @@ test-suite spec
   other-modules:
     EvalSpec
     KernelSpec
+    ScriptSpec
     SurfaceSpec
     TacticSpec
     TheorySpec
