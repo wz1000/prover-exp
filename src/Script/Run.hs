@@ -351,8 +351,13 @@ execute context goal tactic next = case tactic of
     (k, env, code, conclude) <- evaluation g.target
     let known = map snd g.facts
         finish = conclude known (\wanted -> next g{target = wanted})
-    case k of
-      Var (Free m) | isUnknown m -> evaluateAtSomeDepth deepening known env code finish
+        byClauses = evaluateAtSomeDepth deepening known env code finish
+        -- Nothing in it to reason about: it is run.
+        whole = traverse (traverse (const Nothing)) [env, code]
+    case (k, whole) of
+      (Var (Free m), Just [env', code'])
+        | isUnknown m -> (rule (EvalRun 10000000 env' code') >>= finish) `orElse` byClauses
+      (Var (Free m), _) | isUnknown m -> byClauses
       _ -> evaluate deepening known k env code >>= finish
   Syntax.EvaluateByCases shut -> knowingCalls goal $ \g -> do
     existing <- namesInUse
