@@ -144,16 +144,43 @@ fact context goal = \case
   At general ts -> do
     thm <- fact context goal general
     traverse (term context goal) ts >>= foldM (flip allE) thm
-  From implication premise -> do
+  written@(From _ _) -> do
+    let (implication, premises) = spine written []
     major <- fact context goal implication
-    minor <- fact context goal premise
-    (unknown, body) <- open major.concl
-    case body of
-      Imp wanted rest | Just found <- match wanted minor.concl mempty -> do
-        values <- traverse (settle found (unknowns rest)) unknown
-        foldM (flip allE) major values >>= (`mp` minor)
-      Imp _ _ -> failWith "the second fact is not what the first asks for"
-      _ -> failWith "the first fact is not an implication"
+    traverse (fact context goal) premises >>= supply major
+  where
+    spine written premises = case written of
+      From implication premise -> spine implication (premise : premises)
+      _ -> (written, premises)
+
+-- | An implication, perhaps under quantifiers and with several premises,
+-- with its first premises supplied. What its variables must be is found
+-- from them; one they leave open stays quantified.
+supply :: Thm -> [Thm] -> Tactic Thm
+supply major minors = do
+  (steps, found) <- plan major.concl minors mempty
+  (thm, open') <- foldM (carry found) (major, []) steps
+  foldM (flip allI) thm open'
+  where
+    plan p premises found = case (premises, p) of
+      ([], _) -> pure ([], found)
+      (_, All _ body) -> do
+        unknown <- fresh "?"
+        (steps, found') <- plan (instantiate (free unknown) body) premises found
+        pure (Left unknown : steps, found')
+      (premise : others, Imp wanted rest) -> case match wanted premise.concl found of
+        Just found' -> do
+          (steps, found'') <- plan rest others found'
+          pure (Right premise : steps, found'')
+        Nothing -> failWith "a fact given is not what the implication asks for"
+      _ -> failWith "more facts given than the implication has premises"
+    carry found (thm, open') = \case
+      Right premise -> (,open') <$> mp thm premise
+      Left unknown -> case Map.lookup unknown found of
+        Just value -> (,open') <$> allE value thm
+        Nothing -> do
+          x <- fresh "x"
+          (,x : open') <$> allE (free x) thm
 
 -- | A universal formula with unknowns for its variables.
 open :: Fm0 -> Tactic ([Name], Fm0)
@@ -406,7 +433,8 @@ stem = \case
   _ -> "h"
 
 -- | Take a fact apart as far as conjunctions, existentials and
--- disjunctions go, or as far as the naming says.
+-- disjunctions go, or as far as the naming says. An equation between
+-- pairs comes apart into equations between their parts.
 apart :: Name -> Maybe Naming -> Thm -> Goal -> (Goal -> Tactic Thm) -> Tactic Thm
 apart fallback naming thm goal next = case (naming, thm.concl) of
   (Just (Whole name), _) -> next (assumed name thm goal)
@@ -426,6 +454,16 @@ apart fallback naming thm goal next = case (naming, thm.concl) of
     exEAs x thm (\_ body -> apart fallback forBody body goal next)
   (_, Or _ _) -> orE thm (\l -> apart fallback naming l goal next) (\r -> apart fallback naming r goal next)
   (_, Bot) -> exFalso goal.target thm
+  (_, Equal (_ :. _) (_ :. _)) ->
+    decompose thm >>= \case
+      Refuted bot -> exFalso goal.target bot
+      Equations parts ->
+        let names = case naming of
+              Just (Parts chosen) -> [name | Whole name <- chosen]
+              _ -> []
+            named sofar (part, name) = (maybe (unusedName fallback sofar) id name, part) : sofar
+            known = foldl named goal.facts (zip parts (map Just names <> repeat Nothing))
+         in next (Goal known goal.terms goal.target)
   _ -> next (assumed (unusedName fallback goal.facts) thm goal)
 
 -- | The ways to read a formula as premises and a conclusion.
