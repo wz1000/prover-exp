@@ -457,16 +457,26 @@ execute context goal tactic next = case tactic of
 
     -- What a goal says of a value: known already; or that it is of one
     -- of several forms, by the first that it is of, with what that form
-    -- comes with left to prove; or left to prove as it stands.
+    -- comes with; or as it stands.
     saidOf known further wanted = case find ((== wanted) . (.concl)) known of
       Just thm -> pure thm
-      Nothing -> ofAForm further wanted >>= maybe (further wanted) pure
+      Nothing -> ofAForm known further wanted >>= maybe (heldOr known further wanted) pure
 
-    ofAForm further = \case
+    -- Part by part: known already, or that a tree is of a form it is
+    -- of, or else left to prove.
+    heldOr known further wanted = case (find ((== wanted) . (.concl)) known, wanted) of
+      (Just thm, _) -> pure thm
+      (Nothing, And p q) -> do
+        first <- heldOr known further p
+        rest <- heldOr known further q
+        rule (AndI first rest)
+      (Nothing, _) -> ofAForm known further wanted >>= maybe (further wanted) pure
+
+    ofAForm known further = \case
       Or p q ->
-        ofAForm further p >>= \case
+        ofAForm known further p >>= \case
           Just thm -> Just <$> rule (OrI1 thm q)
-          Nothing -> ofAForm further q >>= traverse (rule . OrI2 p)
+          Nothing -> ofAForm known further q >>= traverse (rule . OrI2 p)
       p -> do
         (xs, body) <- openExists p
         let (equation, with) = case body of
@@ -480,7 +490,7 @@ execute context goal tactic next = case tactic of
                 same <- refl s
                 inner <- case with of
                   Nothing -> pure same
-                  Just rest -> further (fill found rest) >>= \held -> conj [same, held]
+                  Just rest -> heldOr known further (fill found rest) >>= \held -> conj [same, held]
                 Just <$> exI p (map (found Map.!) xs) inner
           _ -> pure Nothing
 
@@ -534,21 +544,29 @@ execute context goal tactic next = case tactic of
       Nothing -> continue g
       Just (name, whole, body) -> do
         existing <- namesInUse
-        exE whole $ \_ call ->
-          symex 16 [] [] [body] g.target [call] $
-            atLeafOf g (\g' -> opening (name : done) g' continue) existing name
+        let open' returned =
+              symex 16 [] [] [body] g.target [returned] $
+                atLeafOf g (\g' -> opening (name : done) g' continue) existing name
+        case whole.concl of
+          Ex _ _ -> exE whole (const open')
+          _ -> open' whole
       where
-        unopened (name, thm) = case thm.concl of
-          Ex _ at
-            | name `notElem` done
-            , Eval (Var (Free "$depth")) Nil code value <- instantiate (free "$depth") at
-            , "$depth" `Set.notMember` foldMap termFreeVars [code, value] ->
-                calledBody code >>= \case
-                  Just (env, body)
-                    | not (any (isBody env body value . (.concl) . snd) g.facts) ->
-                        pure (Just (name, thm, body))
-                  _ -> pure Nothing
-          _ -> pure Nothing
+        -- At some depth, or at one that is a variable and so any.
+        unopened (name, thm)
+          | name `elem` done = pure Nothing
+          | otherwise = case thm.concl of
+              Ex _ at
+                | Eval (Var (Free "$depth")) Nil code value <- instantiate (free "$depth") at
+                , "$depth" `Set.notMember` foldMap termFreeVars [code, value] ->
+                    call name thm code value
+              Eval (Var (Free _)) Nil code value -> call name thm code value
+              _ -> pure Nothing
+        call name thm code value =
+          calledBody code >>= \case
+            Just (env, body)
+              | not (any (isBody env body value . (.concl) . snd) g.facts) ->
+                  pure (Just (name, thm, body))
+            _ -> pure Nothing
         isBody env body value = \case
           Eval _ env' body' value' -> env' == env && body' == body && value' == value
           _ -> False
