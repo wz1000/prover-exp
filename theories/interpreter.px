@@ -1,13 +1,16 @@
 -- The interpreter that the checker written in the language uses for the
--- rule that runs a program: what it returns is an evaluation.
+-- rule that runs a program: what it returns is an evaluation, and it
+-- returns a value for code just when the code has that value.
 --
--- "soundness" proves that of the interpreter whatever functions it is
--- handed, if they do what it needs. Here the ones it is handed are
--- proved to, and so it is proved of the interpreter as it is run.
+-- "soundness" proves the first of the interpreter whatever functions it
+-- is handed, if they do what it needs. Here the ones it is handed are
+-- proved to, and so it is proved of the interpreter as it is run. That
+-- it finds every value is from "completeness".
 
 import ../self/eval
 import evaluation
 import soundness
+import completeness
 
 theorem max_is_over_both :
   forall i j m. returns2(max, i, j, m) -> within(i, m) /\ within(j, m)
@@ -180,4 +183,24 @@ proof
     }
   }
   exact sound_whatever_it_is_handed helping atLevel
+qed
+
+-- With enough steps, then, the interpreter returns a value for code just
+-- when the code has it.
+theorem the_interpreter_agrees_with_evaluation :
+  forall env c v.
+    (evaluates(env, c, v) -> exists count d rest. returns3(run, count, env, c, Done v d rest))
+    /\ ((exists count d rest. returns3(run, count, env, c, Done v d rest)) -> evaluates(env, c, v))
+proof
+  intro env c v
+  split
+  { intro has
+    cases has as [k given]
+    exact the_interpreter_finds_every_value given
+  }
+  { intro returned
+    cases returned as [count d rest ran]
+    exists d
+    exact the_interpreter_returns_evaluations ran
+  }
 qed

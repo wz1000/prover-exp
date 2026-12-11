@@ -1,0 +1,675 @@
+-- The interpreter that the checker written in the language uses finds
+-- every value: if code evaluates to a value, then given a count of steps
+-- large enough the interpreter returns that value.
+--
+-- How many steps is enough is kept as a number n, and "a count pays for
+-- n" as a program that spends from it n times. What is proved of code is
+-- that with enough for it and for m more, whatever m is, the interpreter
+-- returns and leaves enough for the m: so the steps for code that runs
+-- several pieces are found from the last piece back, and nothing is
+-- ever added up.
+
+import ../self/eval
+import evaluation
+import bounded
+
+-- Spend from a count n times.
+def rec spendMany = fun n count ->
+  case n of
+    { S :: m -> case spend count of { Some fewer -> spendMany m fewer ; None -> None }
+    ; _ -> Some count
+    }
+
+-- The count pays for n spends, which leave the rest of it.
+define spends(count, n, rest) := returns2(spendMany, n, count, Some rest)
+
+-- To pay for one more is to spend once and pay for the others.
+theorem spending_one_more :
+  forall count n rest.
+    spends(count, S :: n, rest)
+    -> exists fewer. returns1(spend, count, Some fewer) /\ spends(fewer, n, rest)
+proof
+  intro count n rest paid
+  cases paid as [level paying]
+  symex paying depth 6 opaque spendMany closed spend
+  find Eval lower (count :: others) body (Some fewer) as spending
+  exists fewer
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+-- A count that pays for some spends pays for one fewer.
+theorem spending_one_fewer :
+  forall n count rest. spends(count, S :: n, rest) -> exists other. spends(count, n, other)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro count rest paid exists count evaluate }
+  { intro count rest paid
+    by_cases head = S as isS
+    { cases spending_one_more paid as [fewer spent remaining]
+      rewrite isS in remaining
+      cases forTail remaining as [other fewerPaid]
+      cases spent as [level1 spending]
+      symex spending depth 4 closed spend
+      cases fewerPaid as [level2 paying]
+      symex paying depth 6 closed spendMany
+      rewrite isS
+      exists other
+      evaluate
+    }
+    { exists count evaluate }
+  }
+qed
+
+-- A count with a bit put under it pays for at least as much.
+theorem a_longer_count_spends_as_many :
+  forall n count rest.
+    spends(count, n, rest)
+    -> (exists other. spends(O :: count, n, other)) /\ (exists other. spends(I :: count, n, other))
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro count rest paid
+    split
+    { exists (O :: count) evaluate }
+    { exists (I :: count) evaluate }
+  }
+  { intro count rest paid
+    by_cases head = S as isS
+    { rewrite isS in paid
+      cases spending_one_more paid as [fewer spent remaining]
+      cases spent as [level1 spending]
+      symex spending depth 4 closed spend
+      split
+      { cases forTail remaining as [onO onI]
+        cases onI as [other level2 paying]
+        symex paying depth 6 closed spendMany
+        rewrite isS
+        exists other
+        evaluate
+      }
+      { cases spending_one_fewer paid as [early fewerPaid]
+        cases forTail fewerPaid as [onO onI]
+        cases onO as [other level2 paying]
+        symex paying depth 6 closed spendMany
+        rewrite isS
+        exists other
+        evaluate
+      }
+    }
+    { split
+      { exists (O :: count) evaluate }
+      { exists (I :: count) evaluate }
+    }
+  }
+qed
+
+-- However many spends, some count pays for them.
+theorem some_count_pays_for_any_number : forall n. exists count rest. spends(count, n, rest)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { exists Nil Nil evaluate }
+  { by_cases head = S as isS
+    { cases forTail as [count rest paid]
+      cases a_longer_count_spends_as_many paid as [onO onI]
+      cases onO as [other level paying]
+      symex paying depth 6 closed spendMany
+      rewrite isS
+      exists (I :: count) other
+      evaluate
+    }
+    { exists Nil Nil evaluate }
+  }
+qed
+
+-- What the interpreter needs of the functions it is handed, to return.
+
+theorem max_always_returns : forall i j. exists m. returns2(max, i, j, m)
+proof
+  intro i
+  induction i as head tail forHead forTail
+  { intro j evaluate_by_cases closed max }
+  { intro j
+    evaluate_by_cases closed max
+    cases forTail[b] as [m level calling]
+    symex calling depth 6 closed max
+    evaluate
+  }
+qed
+
+theorem lookup_finds_every_variable :
+  forall n level env v. Eval level env (Var n) v -> returns2(lookup, env, n, Some v)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro level env v given
+    invert given
+    evaluate
+  }
+  { intro level env v given
+    invert given
+    cases forTail given1 as [calledAt calling]
+    symex calling depth 6 closed lookup
+    evaluate
+  }
+qed
+
+-- With spends enough to compare the two trees and for m more after, the
+-- comparison gives this answer and leaves enough for the m.
+define compares(x, y, answer) :=
+  forall m. exists n. forall count rest.
+    spends(count, n, rest)
+    -> exists mid. returns3(same, count, x, y, Known answer mid) /\ spends(mid, m, rest)
+
+theorem same_finds_whether_trees_are_the_same :
+  forall x y. (x = y -> compares(x, y, True)) /\ (not (x = y) -> compares(x, y, False))
+proof
+  intro x
+  induction x as head tail forHead forTail
+  { intro y
+    split
+    { intro equal m
+      exists (S :: m)
+      intro count rest paid
+      cases spending_one_more paid as [fewer spent remaining]
+      cases spent as [level spending]
+      symex spending depth 4 closed spend
+      exists fewer
+      split
+      { rewrite <- equal evaluate }
+      { exact remaining }
+    }
+    { intro differs m
+      exists (S :: m)
+      intro count rest paid
+      cases spending_one_more paid as [fewer spent remaining]
+      cases spent as [level spending]
+      symex spending depth 4 closed spend
+      exists fewer
+      split
+      { evaluate_by_cases closed spend }
+      { exact remaining }
+    }
+  }
+  { intro y
+    cases a_tree_is_a_pair_or_not[y] as [first others isY]
+    { rewrite isY
+      cases forHead[first] as [headSame headDiffers]
+      cases forTail[others] as [tailSame tailDiffers]
+      by_cases head = first as sameHead
+      { by_cases tail = others as sameTail
+        { split
+          { intro equal m
+            cases (tailSame sameTail)[m] as [n2 thenTail]
+            cases (headSame sameHead)[n2] as [n1 thenHead]
+            exists (S :: n1)
+            intro count rest paid
+            cases spending_one_more paid as [fewer spent remaining]
+            cases spent as [level spending]
+            symex spending depth 4 closed spend
+            cases thenHead remaining as [mid1 ran1 paid1]
+            cases thenTail paid1 as [mid2 ran2 paid2]
+            cases ran1 as [level1 running1]
+            symex running1 depth 8 closed same
+            cases ran2 as [level2 running2]
+            symex running2 depth 8 closed same
+            exists mid2
+            split
+            { evaluate }
+            { exact paid2 }
+          }
+          { intro differs
+            have equal : head :: tail = first :: others {
+              rewrite sameHead rewrite sameTail reflexivity
+            }
+            have never := differs equal
+            contradiction
+          }
+        }
+        { split
+          { intro equal
+            cases equal as [headEqual tailEqual]
+            have never := sameTail tailEqual
+            contradiction
+          }
+          { intro differs m
+            cases (tailDiffers sameTail)[m] as [n2 thenTail]
+            cases (headSame sameHead)[n2] as [n1 thenHead]
+            exists (S :: n1)
+            intro count rest paid
+            cases spending_one_more paid as [fewer spent remaining]
+            cases spent as [level spending]
+            symex spending depth 4 closed spend
+            cases thenHead remaining as [mid1 ran1 paid1]
+            cases thenTail paid1 as [mid2 ran2 paid2]
+            cases ran1 as [level1 running1]
+            symex running1 depth 8 closed same
+            cases ran2 as [level2 running2]
+            symex running2 depth 8 closed same
+            exists mid2
+            split
+            { evaluate }
+            { exact paid2 }
+          }
+        }
+      }
+      { split
+        { intro equal
+          cases equal as [headEqual tailEqual]
+          have never := sameHead headEqual
+          contradiction
+        }
+        { intro differs m
+          cases (headDiffers sameHead)[m] as [n1 thenHead]
+          exists (S :: n1)
+          intro count rest paid
+          cases spending_one_more paid as [fewer spent remaining]
+          cases spent as [level spending]
+          symex spending depth 4 closed spend
+          cases thenHead remaining as [mid1 ran1 paid1]
+          cases ran1 as [level1 running1]
+          symex running1 depth 8 closed same
+          exists mid1
+          split
+          { evaluate }
+          { exact paid1 }
+        }
+      }
+    }
+    { find forall p q. not (y = p :: q) as isAtom
+      split
+      { intro equal rewrite <- equal in isAtom contradiction }
+      { intro differs m
+        exists (S :: m)
+        intro count rest paid
+        cases spending_one_more paid as [fewer spent remaining]
+        cases spent as [level spending]
+        symex spending depth 4 closed spend
+        exists fewer
+        split
+        { evaluate }
+        { exact remaining }
+      }
+    }
+  }
+qed
+
+-- With spends enough for the code and for m more after, the interpreter
+-- returns the value, with a depth, and leaves enough for the m.
+define interpreted(env, c, v) :=
+  exists d. forall m. exists n. forall count rest.
+    spends(count, n, rest)
+    -> exists mid. returns3(run, count, env, c, Done v d mid) /\ spends(mid, m, rest)
+
+-- What the code evaluates to at depth k, the interpreter finds.
+define finds(k, c) := forall r v. Eval k r c v -> interpreted(r, c, v)
+
+-- By the rule the evaluation ended with. Its parts are found, by the
+-- parts of the code or for an application by the depth below; the steps
+-- they need are had from the last back, each leaving enough for the
+-- next; and the interpreter is run through them.
+theorem found_by_the_depth_below :
+  forall k. (forall j. k = S :: j -> forall c. finds(j, c)) -> forall c. finds(k, c)
+proof
+  intro k below
+  have both : forall c. finds(k, c) /\ (forall i x. entry(c, i, x) -> finds(k, x)) {
+    intro c
+    induction c as head tail forHead forTail
+    { split
+      { intro r v given invert given }
+      { intro i x place invert place }
+    }
+    { cases forHead as [headFinds headParts]
+      cases forTail as [tailFinds parts]
+      split
+      { intro r v given
+        invert given
+        { exists 0
+          intro extra
+          exists (S :: extra)
+          intro count rest paid
+          cases spending_one_more paid as [fewer spent remaining]
+          cases spent as [level spending]
+          symex spending depth 4 closed spend
+          cases lookup_finds_every_variable given as [lookedAt looking]
+          symex looking depth 6 closed lookup
+          exists fewer
+          split
+          { evaluate }
+          { exact remaining }
+        }
+        { exists 0
+          intro extra
+          exists (S :: extra)
+          intro count rest paid
+          cases spending_one_more paid as [fewer spent remaining]
+          cases spent as [level spending]
+          symex spending depth 4 closed spend
+          cases lookup_finds_every_variable given as [lookedAt looking]
+          symex looking depth 6 closed lookup
+          exists fewer
+          split
+          { evaluate }
+          { exact remaining }
+        }
+        { exists 0
+          intro extra
+          exists (S :: extra)
+          intro count rest paid
+          cases spending_one_more paid as [fewer spent remaining]
+          cases spent as [level spending]
+          symex spending depth 4 closed spend
+          exists fewer
+          split
+          { evaluate }
+          { exact remaining }
+        }
+        { find Eval k r (Pair one two) v as whole
+          have onePart : entry(tail, 0, one) { evaluate }
+          have twoPart : entry(tail, 1, two) { evaluate }
+          cases parts onePart given1 as [d1 first]
+          cases parts twoPart given2 as [d2 second]
+          cases max_always_returns[d1, d2] as [deepest maxed]
+          exists deepest
+          intro extra
+          cases second[extra] as [n2 thenSecond]
+          cases first[n2] as [n1 thenFirst]
+          exists (S :: n1)
+          intro count rest paid
+          cases spending_one_more paid as [fewer spent remaining]
+          cases spent as [level spending]
+          symex spending depth 4 closed spend
+          cases thenFirst remaining as [mid1 ran1 paid1]
+          cases thenSecond paid1 as [mid2 ran2 paid2]
+          cases ran1 as [level1 running1]
+          symex running1 depth 8 closed runWith
+          cases ran2 as [level2 running2]
+          symex running2 depth 8 closed runWith
+          cases maxed as [level3 maxing]
+          symex maxing depth 6 closed max
+          exists mid2
+          split
+          { evaluate }
+          { exact paid2 }
+        }
+        { find Eval k r (Lam captured inner) v as whole
+          have capturedPart : entry(tail, 0, captured) { evaluate }
+          cases parts capturedPart given1 as [d1 first]
+          exists d1
+          intro extra
+          cases first[extra] as [n1 thenFirst]
+          exists (S :: n1)
+          intro count rest paid
+          cases spending_one_more paid as [fewer spent remaining]
+          cases spent as [level spending]
+          symex spending depth 4 closed spend
+          cases thenFirst remaining as [mid1 ran1 paid1]
+          cases ran1 as [level1 running1]
+          symex running1 depth 8 closed runWith
+          exists mid1
+          split
+          { evaluate }
+          { exact paid1 }
+        }
+        { find Eval (S :: lower) r (App fn arg) v as whole
+          have isLower : S :: lower = S :: lower { reflexivity }
+          cases below isLower given1 as [d1 first]
+          cases below isLower given2 as [d2 second]
+          cases below isLower given3 as [d3 third]
+          cases max_always_returns[d2, d3] as [deeper innerMaxed]
+          cases max_always_returns[d1, deeper] as [deepest outerMaxed]
+          exists (S :: deepest)
+          intro extra
+          cases third[extra] as [n3 thenThird]
+          cases second[n3] as [n2 thenSecond]
+          cases first[n2] as [n1 thenFirst]
+          exists (S :: n1)
+          intro count rest paid
+          cases spending_one_more paid as [fewer spent remaining]
+          cases spent as [level spending]
+          symex spending depth 4 closed spend
+          cases thenFirst remaining as [mid1 ran1 paid1]
+          cases thenSecond paid1 as [mid2 ran2 paid2]
+          cases thenThird paid2 as [mid3 ran3 paid3]
+          cases ran1 as [level1 running1]
+          symex running1 depth 8 closed runWith
+          cases ran2 as [level2 running2]
+          symex running2 depth 8 closed runWith
+          cases ran3 as [level3 running3]
+          symex running3 depth 8 closed runWith
+          cases innerMaxed as [level4 innerMaxing]
+          symex innerMaxing depth 6 closed max
+          cases outerMaxed as [level5 outerMaxing]
+          symex outerMaxing depth 6 closed max
+          exists mid3
+          split
+          { evaluate }
+          { exact paid3 }
+        }
+        { find Eval k r (Let bound inner) v as whole
+          have boundPart : entry(tail, 0, bound) { evaluate }
+          have innerPart : entry(tail, 1, inner) { evaluate }
+          cases parts boundPart given1 as [d1 first]
+          cases parts innerPart given2 as [d2 second]
+          cases max_always_returns[d1, d2] as [deepest maxed]
+          exists deepest
+          intro extra
+          cases second[extra] as [n2 thenSecond]
+          cases first[n2] as [n1 thenFirst]
+          exists (S :: n1)
+          intro count rest paid
+          cases spending_one_more paid as [fewer spent remaining]
+          cases spent as [level spending]
+          symex spending depth 4 closed spend
+          cases thenFirst remaining as [mid1 ran1 paid1]
+          cases thenSecond paid1 as [mid2 ran2 paid2]
+          cases ran1 as [level1 running1]
+          symex running1 depth 8 closed runWith
+          cases ran2 as [level2 running2]
+          symex running2 depth 8 closed runWith
+          cases maxed as [level3 maxing]
+          symex maxing depth 6 closed max
+          exists mid2
+          split
+          { evaluate }
+          { exact paid2 }
+        }
+        { find Eval k r (Split scrutinee onPair onAtom) v as whole
+          have scrutineePart : entry(tail, 0, scrutinee) { evaluate }
+          have branchPart : entry(tail, 1, onPair) { evaluate }
+          cases parts scrutineePart given1 as [d1 first]
+          cases parts branchPart given2 as [d2 second]
+          cases max_always_returns[d1, d2] as [deepest maxed]
+          exists deepest
+          intro extra
+          cases second[extra] as [n2 thenSecond]
+          cases first[n2] as [n1 thenFirst]
+          exists (S :: n1)
+          intro count rest paid
+          cases spending_one_more paid as [fewer spent remaining]
+          cases spent as [level spending]
+          symex spending depth 4 closed spend
+          cases thenFirst remaining as [mid1 ran1 paid1]
+          cases thenSecond paid1 as [mid2 ran2 paid2]
+          cases ran1 as [level1 running1]
+          symex running1 depth 8 closed runWith
+          cases ran2 as [level2 running2]
+          symex running2 depth 8 closed runWith
+          cases maxed as [level3 maxing]
+          symex maxing depth 6 closed max
+          exists mid2
+          split
+          { evaluate }
+          { exact paid2 }
+        }
+        { find Eval k r (Split scrutinee onPair onAtom) v as whole
+          have scrutineePart : entry(tail, 0, scrutinee) { evaluate }
+          have branchPart : entry(tail, 2, onAtom) { evaluate }
+          cases parts scrutineePart given1 as [d1 first]
+          cases parts branchPart given3 as [d2 second]
+          cases max_always_returns[d1, d2] as [deepest maxed]
+          exists deepest
+          intro extra
+          cases second[extra] as [n2 thenSecond]
+          cases first[n2] as [n1 thenFirst]
+          exists (S :: n1)
+          intro count rest paid
+          cases spending_one_more paid as [fewer spent remaining]
+          cases spent as [level spending]
+          symex spending depth 4 closed spend
+          cases thenFirst remaining as [mid1 ran1 paid1]
+          cases thenSecond paid1 as [mid2 ran2 paid2]
+          cases ran1 as [level1 running1]
+          symex running1 depth 8 closed runWith
+          cases ran2 as [level2 running2]
+          symex running2 depth 8 closed runWith
+          cases maxed as [level3 maxing]
+          symex maxing depth 6 closed max
+          exists mid2
+          split
+          { evaluate }
+          { exact paid2 }
+        }
+        { find Eval k r (Eq one two whenSame whenDifferent) v as whole
+          find Eval k r one value as oneRun
+          have onePart : entry(tail, 0, one) { evaluate }
+          have twoPart : entry(tail, 1, two) { evaluate }
+          have branchPart : entry(tail, 2, whenSame) { evaluate }
+          cases parts onePart given1 as [d1 first]
+          cases parts twoPart given2 as [d2 second]
+          cases parts branchPart given3 as [d3 third]
+          have alike : value = value { reflexivity }
+          cases same_finds_whether_trees_are_the_same[value, value] as [ifSame ifDifferent]
+          have comparing := ifSame alike
+          cases max_always_returns[d2, d3] as [deeper innerMaxed]
+          cases max_always_returns[d1, deeper] as [deepest outerMaxed]
+          exists deepest
+          intro extra
+          cases third[extra] as [n4 thenThird]
+          cases comparing[n4] as [n3 thenCompared]
+          cases second[n3] as [n2 thenSecond]
+          cases first[n2] as [n1 thenFirst]
+          exists (S :: n1)
+          intro count rest paid
+          cases spending_one_more paid as [fewer spent remaining]
+          cases spent as [level spending]
+          symex spending depth 4 closed spend
+          cases thenFirst remaining as [mid1 ran1 paid1]
+          cases thenSecond paid1 as [mid2 ran2 paid2]
+          cases thenCompared paid2 as [mid3 compared paid3]
+          cases thenThird paid3 as [mid4 ran3 paid4]
+          cases ran1 as [level1 running1]
+          symex running1 depth 8 closed runWith
+          cases ran2 as [level2 running2]
+          symex running2 depth 8 closed runWith
+          cases compared as [level3 comparison]
+          symex comparison depth 8 closed same
+          cases ran3 as [level4 running3]
+          symex running3 depth 8 closed runWith
+          cases innerMaxed as [level5 innerMaxing]
+          symex innerMaxing depth 6 closed max
+          cases outerMaxed as [level6 outerMaxing]
+          symex outerMaxing depth 6 closed max
+          exists mid4
+          split
+          { evaluate }
+          { exact paid4 }
+        }
+        { find Eval k r (Eq one two whenSame whenDifferent) v as whole
+          have onePart : entry(tail, 0, one) { evaluate }
+          have twoPart : entry(tail, 1, two) { evaluate }
+          have branchPart : entry(tail, 3, whenDifferent) { evaluate }
+          cases parts onePart given1 as [d1 first]
+          cases parts twoPart given2 as [d2 second]
+          cases parts branchPart given4 as [d3 third]
+          find not (valueOne = valueTwo) as unlike
+          cases same_finds_whether_trees_are_the_same[valueOne, valueTwo]
+            as [ifSame ifDifferent]
+          have comparing := ifDifferent unlike
+          cases max_always_returns[d2, d3] as [deeper innerMaxed]
+          cases max_always_returns[d1, deeper] as [deepest outerMaxed]
+          exists deepest
+          intro extra
+          cases third[extra] as [n4 thenThird]
+          cases comparing[n4] as [n3 thenCompared]
+          cases second[n3] as [n2 thenSecond]
+          cases first[n2] as [n1 thenFirst]
+          exists (S :: n1)
+          intro count rest paid
+          cases spending_one_more paid as [fewer spent remaining]
+          cases spent as [level spending]
+          symex spending depth 4 closed spend
+          cases thenFirst remaining as [mid1 ran1 paid1]
+          cases thenSecond paid1 as [mid2 ran2 paid2]
+          cases thenCompared paid2 as [mid3 compared paid3]
+          cases thenThird paid3 as [mid4 ran3 paid4]
+          cases ran1 as [level1 running1]
+          symex running1 depth 8 closed runWith
+          cases ran2 as [level2 running2]
+          symex running2 depth 8 closed runWith
+          cases compared as [level3 comparison]
+          symex comparison depth 8 closed same
+          cases ran3 as [level4 running3]
+          symex running3 depth 8 closed runWith
+          cases innerMaxed as [level5 innerMaxing]
+          symex innerMaxing depth 6 closed max
+          cases outerMaxed as [level6 outerMaxing]
+          symex outerMaxing depth 6 closed max
+          exists mid4
+          split
+          { evaluate }
+          { exact paid4 }
+        }
+      }
+      { intro i x place
+        invert place
+        { exact headFinds }
+        { find entry(tail, spot, x) as there
+          exact parts[spot, x] there
+        }
+      }
+    }
+  }
+  intro c
+  cases both[c] as [whole parts]
+  exact whole
+qed
+
+theorem found_at_every_depth : forall k c. finds(k, c)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { have none : forall j. k = S :: j -> forall c. finds(j, c) {
+      intro j isDeeper
+      cases atom[S, j] isDeeper
+    }
+    exact found_by_the_depth_below[k] none
+  }
+  { have step : forall j. head :: tail = S :: j -> forall c. finds(j, c) {
+      intro j isDeeper
+      cases isDeeper as [isS isTail]
+      rewrite <- isTail
+      exact forTail
+    }
+    exact found_by_the_depth_below[head :: tail] step
+  }
+qed
+
+-- A value the code has, the interpreter returns, given a count of steps
+-- large enough.
+theorem the_interpreter_finds_every_value :
+  forall k env c v.
+    Eval k env c v -> exists count d rest. returns3(run, count, env, c, Done v d rest)
+proof
+  intro k env c v given
+  cases found_at_every_depth[k, c] given as [d withSpends]
+  cases withSpends[0] as [needed enough]
+  cases some_count_pays_for_any_number[needed] as [count rest paid]
+  cases enough paid as [mid ran after]
+  exists count d mid
+  exact ran
+qed
+

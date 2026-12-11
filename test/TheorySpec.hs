@@ -1,5 +1,6 @@
 module TheorySpec (tests) where
 
+import Data.Map qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.IO qualified as Text
@@ -21,13 +22,14 @@ import Kernel.Formula
 import Kernel.Thm
 import Kernel.Tree
 import Script.Load
+import Script.Run (Context (..))
+
+checked :: FilePath -> IO Loaded
+checked file = load (fmap Just . Text.readFile) 100000 file >>= either (assertFailure . Text.unpack) pure
 
 -- | The theorems a file proves, latest first.
 theory :: FilePath -> IO [(Text, Thm)]
-theory file =
-  load (fmap Just . Text.readFile) 100000 file >>= \case
-    Left e -> assertFailure (Text.unpack e)
-    Right loaded -> pure loaded.proved
+theory file = (.proved) <$> checked file
 
 proves :: FilePath -> Text -> Fm0 -> TestTree
 proves file name statement = testCase (Text.unpack name) $ do
@@ -60,6 +62,18 @@ below i n = Ex "x" (Eval Zero (weaken n) (CVar (weaken i)) (bound IZ))
 -- | The code has the value in the environment, at some depth.
 evaluates :: Tm ctx -> Tm ctx -> Tm ctx -> Fm ctx
 evaluates r c v = Ex "k" (Eval (bound IZ) (weaken r) (weaken c) (weaken v))
+
+-- | The interpreter, for some count of steps, returns the value for the
+-- code in the environment.
+interprets :: Tree -> Tm ctx -> Tm ctx -> Tm ctx -> Fm ctx
+interprets run r c v =
+  Ex "count" . Ex "d" . Ex "rest" $
+    evaluates
+      Nil
+      (CApp (CApp (CApp (CQuote (embed run)) (CQuote (bound I2))) (CQuote (up r))) (CQuote (up c)))
+      (list ["Done", up v, bound I1, bound IZ])
+  where
+    up = weaken . weaken . weaken
 
 -- | What either program returns for an argument, the other returns too.
 alike :: Tm ctx -> Tm ctx -> Fm ctx
@@ -218,13 +232,37 @@ tests =
         ]
     , testGroup
         "interpreter"
-        [ testCase "the theorems of the file are proved without hypotheses" $ do
-            theorems <- theory "theories/interpreter.px"
-            map fst (reverse theorems)
+        [ testCase "it returns a value for code just when the code has it" $ do
+            loaded <- checked "theories/interpreter.px"
+            map fst (reverse loaded.proved)
               @?= [ "max_is_over_both"
                   , "lookup_finds_what_the_variable_is"
                   , "same_tells_whether_trees_are_the_same"
                   , "the_interpreter_returns_evaluations"
+                  , "the_interpreter_agrees_with_evaluation"
+                  ]
+            mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
+            run <- maybe (assertFailure "no interpreter") pure (Map.lookup "run" loaded.context.globals)
+            let has = evaluates (bound I2) (bound I1) (bound IZ)
+                found = interprets run (bound I2) (bound I1) (bound IZ)
+            fmap (.concl) (lookup "the_interpreter_agrees_with_evaluation" loaded.proved)
+              @?= Just (All "env" . All "c" . All "v" $ Imp has found `And` Imp found has)
+        ]
+    , testGroup
+        "completeness"
+        [ testCase "the theorems of the file are proved without hypotheses" $ do
+            theorems <- theory "theories/completeness.px"
+            map fst (reverse theorems)
+              @?= [ "spending_one_more"
+                  , "spending_one_fewer"
+                  , "a_longer_count_spends_as_many"
+                  , "some_count_pays_for_any_number"
+                  , "max_always_returns"
+                  , "lookup_finds_every_variable"
+                  , "same_finds_whether_trees_are_the_same"
+                  , "found_by_the_depth_below"
+                  , "found_at_every_depth"
+                  , "the_interpreter_finds_every_value"
                   ]
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
         ]
