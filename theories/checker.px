@@ -1,0 +1,696 @@
+-- The checker written in the language returns for every tree it is
+-- given as a proof: with a refusal, or with a sequent.
+--
+-- Its functions on lists and formulas only return for lists and for
+-- trees built as formulas, so what is proved is more: that what it
+-- returns as proved is a list of shaped formulas and a shaped formula.
+-- Then whatever a rule does with what its premises proved, it does to
+-- shaped formulas.
+
+import ../self/check
+import evaluation
+import bounded
+import termination
+import shapes
+import substitution
+import unfolding
+import running
+
+theorem length_returns : forall xs. listed(xs) -> exists w. returns1(length, xs, w)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro isList
+    cases isList as [level testing]
+    symex testing depth 6 opaque isList
+    evaluate
+  }
+  { intro isList
+    cases isList as [level testing]
+    symex testing depth 6 opaque isList
+    have others : listed(tail) { evaluate }
+    cases forTail others as [w ran]
+    evaluate
+  }
+qed
+
+theorem arity_returns :
+  forall q. returns1(isPredicate, q, True) -> exists a. returns1(arity, q, a)
+proof
+  intro q accepted
+  cases accepted as [level testing]
+  symex testing depth 6 closed isNumber
+  { evaluate }
+  { evaluate }
+  { evaluate }
+qed
+
+-- The test of a formula, with what follows when it is passed.
+theorem a_formula_is_tested :
+  forall k p.
+    exists w. returns2(isFormula, k, p, w) /\ ((w = True /\ shaped(p)) \/ not (w = True))
+proof
+  intro k p
+  cases isFormula_always_returns[k, p] as [w ran]
+  by_cases w = True as accepted
+  { rewrite accepted in ran
+    have hasShape := a_formula_is_shaped ran
+    exists True
+    split
+    { exact ran }
+    { left
+      split
+      { reflexivity }
+      { exact hasShape }
+    }
+  }
+  { exists w
+    split
+    { exact ran }
+    { right exact accepted }
+  }
+qed
+
+-- What checking gives: a sequent of shaped formulas, or a refusal.
+define checked(w) :=
+  (exists g p. w = Proved g p /\ allShaped(g) /\ shaped(p)) \/ (exists rule. w = Refused rule)
+
+-- A table of what was checked under each name.
+define cited(table) :=
+  forall name answer. returns2(pairedWith, name, table, Some answer) -> checked(answer)
+
+define checks(d) :=
+  forall table known.
+    cited(table) -> allShaped(known)
+    -> exists w. returns3(checkGiven, table, known, d, w) /\ checked(w)
+
+-- The proofs of a rule's premises are among the first three of what
+-- follows its name.
+define checksWithin(t) :=
+  checks(t)
+  /\ (forall a r. t = a :: r -> checks(a))
+  /\ (forall a b r. t = a :: b :: r -> checks(b))
+  /\ (forall a b c r. t = a :: b :: c :: r -> checks(c))
+
+-- By induction on the proof. The checker is run by cases on what the
+-- proof is, as far as the first thing its rule calls for that is not yet
+-- known: what a premise proves, by the induction, or what one of the
+-- checker's functions returns, by its theorem. That found, it is run
+-- further; and so on to what the rule gives. The cases below are the
+-- rules in the checker's order.
+theorem checking_returns_within : forall t. checksWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro table known tableGood knownShaped
+      evaluate_by_cases closed checkGiven
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { split
+        { intro a b r same have never := atom same contradiction }
+        { intro a b c r same have never := atom same contradiction }
+      }
+    }
+  }
+  { cases forHead as [headChecks headFirst headSecond headThird]
+    cases forTail as [tailChecks tailFirst tailSecond tailThird]
+    split
+    { intro table known tableGood knownShaped
+      evaluate_by_cases closed checkGiven isFormula isTerm areTerms isPredicate member remove
+        union instantiate abstract avoids all unfold run pairedWith length arity
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases member_returns_among_shaped[known, one] knownShaped as [w1 ran1 either1]
+        cases either1 as [isTrue oneShaped]
+        { rewrite isTrue in ran1
+          evaluate
+          evaluate
+        }
+        { find w1 = False as isFalse
+          rewrite isFalse in ran1
+          cases a_formula_is_tested[0, one] as [w2 ran2 either2]
+          cases either2 as [accepted oneShaped]
+          { rewrite accepted in ran2
+            evaluate
+            evaluate
+          }
+          { evaluate }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases a_formula_is_tested[0, one] as [w1 ran1 either1]
+        cases either1 as [accepted oneShaped]
+        { rewrite accepted in ran1
+          have longer := one_more_shaped_is_shaped oneShaped knownShaped
+          cases (tailSecond isTail)[table, one :: known] tableGood longer as [w2 ran2 result2]
+          cases result2 as [g2 p2 isProved2 gShaped2 pShaped2]
+          { rewrite isProved2 in ran2
+            cases remove_returns_shaped[g2, one] gShaped2 as [w3 ran3 shaped3]
+            evaluate
+            evaluate
+          }
+          { find w2 = Refused why as isRefused
+            rewrite isRefused in ran2
+            evaluate
+          }
+        }
+        { evaluate }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases (tailFirst isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases (tailSecond isTail)[table, known] tableGood knownShaped as [w2 ran2 result2]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          cases result2 as [g2 p2 isProved2 gShaped2 pShaped2]
+          { rewrite isProved2 in ran2
+            cases union_returns_shaped gShaped1 gShaped2 as [w3 ran3 shaped3]
+            evaluate_by_cases closed checkGiven union
+            cases the_parts_of_an_implication_are_shaped pShaped1 as [before after]
+            exact after
+          }
+          { find w2 = Refused why as isRefused
+            rewrite isRefused in ran2
+            evaluate
+          }
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases (tailFirst isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases (tailSecond isTail)[table, known] tableGood knownShaped as [w2 ran2 result2]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          cases result2 as [g2 p2 isProved2 gShaped2 pShaped2]
+          { rewrite isProved2 in ran2
+            cases union_returns_shaped gShaped1 gShaped2 as [w3 ran3 shaped3]
+            evaluate
+            evaluate
+          }
+          { find w2 = Refused why as isRefused
+            rewrite isRefused in ran2
+            evaluate
+          }
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases (tailFirst isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          evaluate_by_cases closed checkGiven
+          cases the_parts_of_a_conjunction_are_shaped pShaped1 as [before after]
+          exact before
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases (tailFirst isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          evaluate_by_cases closed checkGiven
+          cases the_parts_of_a_conjunction_are_shaped pShaped1 as [before after]
+          exact after
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases (tailFirst isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases a_formula_is_tested[0, two] as [w2 ran2 either2]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          cases either2 as [accepted twoShaped]
+          { rewrite accepted in ran2
+            evaluate
+            evaluate
+          }
+          { evaluate }
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases (tailSecond isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases a_formula_is_tested[0, one] as [w2 ran2 either2]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          cases either2 as [accepted oneShaped]
+          { rewrite accepted in ran2
+            evaluate
+            evaluate
+          }
+          { evaluate }
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        cases (tailFirst isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          cases (tailSecond isTail)[table, known] tableGood knownShaped as [w4 ran4 result4]
+          cases (tailThird isTail)[table, known] tableGood knownShaped as [w5 ran5 result5]
+          evaluate_by_cases closed checkGiven remove union
+          cases the_parts_of_a_disjunction_are_shaped pShaped1 as [before after]
+          have isOr : p1 = p1 { reflexivity }
+          find (Or onePart otherPart) = disjunction as orParts
+          have longerOne := one_more_shaped_is_shaped before knownShaped
+          have longerOther := one_more_shaped_is_shaped after knownShaped
+          cases (tailSecond isTail)[table, onePart :: known] tableGood longerOne
+            as [w2 ran2 result2]
+          cases result2 as [g2 p2 isProved2 gShaped2 pShaped2]
+          { rewrite isProved2 in ran2
+            cases (tailThird isTail)[table, otherPart :: known] tableGood longerOther
+              as [w3 ran3 result3]
+            cases result3 as [g3 p3 isProved3 gShaped3 pShaped3]
+            { rewrite isProved3 in ran3
+              cases remove_returns_shaped[g2, onePart] gShaped2 as [w6 ran6 shaped6]
+              cases remove_returns_shaped[g3, otherPart] gShaped3 as [w7 ran7 shaped7]
+              cases union_returns_shaped shaped6 shaped7 as [w8 ran8 shaped8]
+              cases union_returns_shaped gShaped1 shaped8 as [w9 ran9 shaped9]
+              evaluate_by_cases closed checkGiven remove union
+            }
+            { find w3 = Refused why as isRefused
+              rewrite isRefused in ran3
+              evaluate
+            }
+          }
+          { find w2 = Refused why as isRefused
+            rewrite isRefused in ran2
+            evaluate
+          }
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases (tailSecond isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases a_formula_is_tested[0, one] as [w2 ran2 either2]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          cases either2 as [accepted oneShaped]
+          { rewrite accepted in ran2
+            evaluate_by_cases closed checkGiven
+          }
+          { evaluate_by_cases closed checkGiven }
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases (tailSecond isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          cases avoiding_shaped_ones_returns[g1, one] gShaped1 as [w2 ran2]
+          cases abstract_returns_shaped[one, p1] pShaped1 as [w3 ran3 shaped3]
+          evaluate_by_cases closed checkGiven all abstract
+          evaluate
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases (tailSecond isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases isTerm_always_returns[0, one] as [w2 ran2]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          evaluate_by_cases closed checkGiven isTerm instantiate
+          have bodyShaped := the_body_of_a_universal_is_shaped pShaped1
+          have isAll : p1 = p1 { reflexivity }
+          find (All inner) = universal as allParts
+          cases instantiate_returns_shaped[one, inner] bodyShaped as [w3 ran3 shaped3]
+          evaluate
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        cases (tailThird isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases a_formula_is_tested[1, one] as [w2 ran2 either2]
+        cases isTerm_always_returns[0, two] as [w3 ran3]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          cases either2 as [accepted oneShaped]
+          { rewrite accepted in ran2
+            cases instantiate_returns_shaped[two, one] oneShaped as [w4 ran4 shaped4]
+            evaluate_by_cases closed checkGiven isFormula isTerm instantiate
+            evaluate
+          }
+          { evaluate_by_cases closed checkGiven isFormula isTerm instantiate }
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        cases (tailSecond isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          cases (tailThird isTail)[table, known] tableGood knownShaped as [w9 ran9 result9]
+          evaluate_by_cases closed checkGiven instantiate remove avoids all union
+          have bodyShaped := the_body_of_an_existential_is_shaped pShaped1
+          have isEx : p1 = p1 { reflexivity }
+          find (Ex inner) = existential as exParts
+          cases instantiate_returns_shaped[Free one, inner] bodyShaped as [w2 ran2 shaped2]
+          have longer := one_more_shaped_is_shaped shaped2 knownShaped
+          cases (tailThird isTail)[table, w2 :: known] tableGood longer as [w3 ran3 result3]
+          cases result3 as [g3 p3 isProved3 gShaped3 pShaped3]
+          { rewrite isProved3 in ran3
+            cases remove_returns_shaped[g3, w2] gShaped3 as [w4 ran4 shaped4]
+            cases avoids_returns[inner, one] bodyShaped as [w5 ran5]
+            cases avoids_returns[p3, one] pShaped3 as [w6 ran6]
+            cases avoiding_shaped_ones_returns[w4, one] shaped4 as [w7 ran7]
+            cases union_returns_shaped gShaped1 shaped4 as [w8 ran8 shaped8]
+            evaluate_by_cases closed checkGiven instantiate remove avoids all union
+          }
+          { find w3 = Refused why as isRefused
+            rewrite isRefused in ran3
+            evaluate
+          }
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases isTerm_always_returns[0, one] as [w1 ran1]
+        evaluate_by_cases closed checkGiven isTerm
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        cases (tailSecond isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases (tailThird isTail)[table, known] tableGood knownShaped as [w2 ran2 result2]
+        cases a_formula_is_tested[1, one] as [w3 ran3 either3]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          cases result2 as [g2 p2 isProved2 gShaped2 pShaped2]
+          { rewrite isProved2 in ran2
+            cases either3 as [accepted oneShaped]
+            { rewrite accepted in ran3
+              cases union_returns_shaped gShaped1 gShaped2 as [w4 ran4 shaped4]
+              evaluate_by_cases closed checkGiven isFormula instantiate union
+              have isEquation : p1 = p1 { reflexivity }
+              find (Equal lhs rhs) = equation as equationParts
+              cases instantiate_returns_shaped[lhs, one] oneShaped as [w5 ran5 shaped5]
+              cases instantiate_returns_shaped[rhs, one] oneShaped as [w6 ran6 shaped6]
+              evaluate_by_cases closed checkGiven isFormula instantiate union
+            }
+            { evaluate_by_cases closed checkGiven isFormula instantiate union }
+          }
+          { find w2 = Refused why as isRefused
+            rewrite isRefused in ran2
+            evaluate
+          }
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases (tailFirst isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          evaluate_by_cases closed checkGiven
+          evaluate
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases (tailFirst isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          evaluate_by_cases closed checkGiven
+          evaluate
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases (tailFirst isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          evaluate_by_cases closed checkGiven
+          evaluate
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases isTerm_always_returns[0, one] as [w1 ran1]
+        cases isTerm_always_returns[0, two] as [w2 ran2]
+        evaluate_by_cases closed checkGiven isTerm
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        cases (tailSecond isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases (tailThird isTail)[table, known] tableGood knownShaped as [w2 ran2 result2]
+        cases a_formula_is_tested[1, one] as [w3 ran3 either3]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          cases result2 as [g2 p2 isProved2 gShaped2 pShaped2]
+          { rewrite isProved2 in ran2
+            cases either3 as [accepted oneShaped]
+            { rewrite accepted in ran3
+              cases instantiate_returns_shaped[Bound 1, one] oneShaped as [w4 ran4 shaped4]
+              cases instantiate_returns_shaped[Bound 0, one] oneShaped as [w5 ran5 shaped5]
+              cases instantiate_returns_shaped[Pair (Bound 1) (Bound 0), one] oneShaped
+                as [w6 ran6 shaped6]
+              cases union_returns_shaped gShaped1 gShaped2 as [w7 ran7 shaped7]
+              evaluate_by_cases closed checkGiven isFormula instantiate union
+              evaluate
+            }
+            { evaluate }
+          }
+          { find w2 = Refused why as isRefused
+            rewrite isRefused in ran2
+            evaluate
+          }
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        cases (tailThird isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases isPredicate_always_returns[one] as [w2 ran2]
+        cases areTerms_always_returns[two, 0] as [w3 ran3]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          by_cases w2 = True as isPred
+          { rewrite isPred in ran2
+            by_cases w3 = True as areOnes
+            { rewrite areOnes in ran3
+              have twoListed := terms_are_a_list ran3
+              cases length_returns twoListed as [w4 ran4]
+              cases arity_returns ran2 as [w5 ran5]
+              by_cases w4 = w5 as sameCount
+              { rewrite sameCount in ran4
+                cases unfold_returns_shaped ran2 ran5 ran4 as [w6 ran6 shaped6]
+                evaluate_by_cases closed checkGiven isPredicate areTerms length arity unfold
+                evaluate
+              }
+              { evaluate }
+            }
+            { evaluate }
+          }
+          { evaluate }
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases (tailFirst isTail)[table, known] tableGood knownShaped as [w1 ran1 result1]
+        cases result1 as [g1 p1 isProved1 gShaped1 pShaped1]
+        { rewrite isProved1 in ran1
+          evaluate_by_cases closed checkGiven length arity unfold
+          cases a_shaped_atom_has_a_predicate_and_a_list pShaped1 as [isPred argsListed]
+          cases length_returns argsListed as [w4 ran4]
+          cases arity_returns isPred as [w5 ran5]
+          by_cases w4 = w5 as sameCount
+          { rewrite sameCount in ran4
+            cases unfold_returns_shaped isPred ran5 ran4 as [w6 ran6 shaped6]
+            evaluate
+          }
+          { evaluate }
+        }
+        { find w1 = Refused why as isRefused
+          rewrite isRefused in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        cases run_always_returns[one, two, three] as [w1 ran1 outcome]
+        cases outcome as [value deep rest isDone lasting1]
+        { rewrite isDone in ran1
+          evaluate
+          evaluate
+        }
+        { find w1 = Exhausted as isExhausted
+          rewrite isExhausted in ran1
+          evaluate
+        }
+        { find w1 = Stuck as isStuck
+          rewrite isStuck in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases pairedWith_returns[table, one] as [w1 ran1 either1]
+        cases either1
+        { find w1 = None as isNone
+          rewrite isNone in ran1
+          evaluate
+        }
+        { find w1 = Some answer as isSome
+          rewrite isSome in ran1
+          have good := tableGood ran1
+          evaluate
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headChecks
+      }
+      { split
+        { intro a b r same
+          cases same as [sameHead sameTail]
+          exact tailFirst sameTail
+        }
+        { intro a b c r same
+          cases same as [sameHead sameTail]
+          exact tailSecond sameTail
+        }
+      }
+    }
+  }
+qed
+
+theorem checkGiven_returns :
+  forall d table known.
+    cited(table) -> allShaped(known)
+    -> exists w. returns3(checkGiven, table, known, d, w) /\ checked(w)
+proof
+  intro d
+  cases checking_returns_within[d] as [whole first second third]
+  exact whole
+qed
+
+-- A table with one more name, and what was checked under it.
+theorem one_more_checked_is_cited :
+  forall table name w. cited(table) -> checked(w) -> cited((name :: w) :: table)
+proof
+  intro table name w tableGood good key answer looked
+  cases looked as [level looking]
+  symex looking depth 8 opaque pairedWith
+  { exact good }
+  { have earlier : returns2(pairedWith, key, table, Some answer) { evaluate }
+    exact tableGood earlier
+  }
+qed
+
+-- The proofs given under names, checked in turn.
+theorem checkAll_returns :
+  forall proofs table. cited(table) -> exists w. returns2(checkAll, table, proofs, w) /\ cited(w)
+proof
+  intro proofs
+  induction proofs as head tail forHead forTail
+  { intro table tableGood
+    evaluate_by_cases closed checkAll checkGiven
+  }
+  { intro table tableGood
+    evaluate_by_cases closed checkAll checkGiven
+    have isHead : head = head { reflexivity }
+    find (label :: body) = entry0 as headParts
+    have none : allShaped(Nil) { evaluate }
+    cases checkGiven_returns[body, table, Nil] tableGood none as [w1 ran1 good1]
+    have longer := one_more_checked_is_cited[table, label, w1] tableGood good1
+    cases forTail[(label :: w1) :: table] longer as [w2 ran2 good2]
+    evaluate
+  }
+qed
+
+theorem nothing_is_cited_in_an_empty_table : cited(Nil)
+proof
+  intro name answer looked
+  cases looked as [level looking]
+  symex looking depth 8 opaque pairedWith
+qed
+
+-- So the checker returns, whatever it is given.
+theorem the_checker_always_returns :
+  forall given. exists w. returns1(check, given, w) /\ checked(w)
+proof
+  intro given
+  evaluate_by_cases closed checkAll checkGiven
+  have isGiven : given = given { reflexivity }
+  find (named :: last :: others) = whole as givenParts
+  cases checkAll_returns[named, Nil] nothing_is_cited_in_an_empty_table as [w1 ran1 good1]
+  have none : allShaped(Nil) { evaluate }
+  cases checkGiven_returns[last, w1, Nil] good1 none as [w2 ran2 good2]
+  evaluate
+qed

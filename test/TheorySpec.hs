@@ -72,6 +72,10 @@ below i n = Ex "x" (Eval Zero (weaken n) (CVar (weaken i)) (bound IZ))
 evaluates :: Tm ctx -> Tm ctx -> Tm ctx -> Fm ctx
 evaluates r c v = Ex "k" (Eval (bound IZ) (weaken r) (weaken c) (weaken v))
 
+-- | The function, of one argument, returns the value for it.
+returns :: Tree -> Tm ctx -> Tm ctx -> Fm ctx
+returns f a = evaluates Nil (CApp (CQuote (embed f)) (CQuote a))
+
 -- | The interpreter, for some count of steps, returns the value for the
 -- code in the environment.
 interprets :: Tree -> Tm ctx -> Tm ctx -> Tm ctx -> Fm ctx
@@ -297,6 +301,28 @@ tests =
         , rests "theories/substitution.px" "avoiding_shaped_ones_returns"
         , rests "theories/running.px" "run_always_returns"
         , rests "theories/unfolding.px" "unfold_returns_shaped"
+        ]
+    , testGroup
+        "the checker written in the language"
+        [ testCase "returns a refusal or a shaped sequent, whatever it is given" $ do
+            loaded <- checked "theories/checker.px"
+            mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
+            let global name =
+                  maybe (assertFailure "a function is missing") pure $
+                    Map.lookup name loaded.context.globals
+            check <- global "check"
+            areShaped <- global "areShaped"
+            isShaped <- global "isShaped"
+            let proved =
+                  Ex "g" . Ex "p" $
+                    Equal (bound I2) (list ["Proved", bound I1, bound IZ])
+                      `And` (returns areShaped (bound I1) "True" `And` returns isShaped (bound IZ) "True")
+                refused = Ex "rule" (Equal (bound I1) (list ["Refused", bound IZ]))
+            fmap (.concl) (lookup "the_checker_always_returns" loaded.proved)
+              @?= Just
+                ( All "given" . Ex "w" $
+                    returns check (bound I1) (bound IZ) `And` (proved `Or` refused)
+                )
         ]
     , testGroup
         "pigeonhole"
