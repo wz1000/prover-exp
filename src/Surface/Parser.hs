@@ -1,6 +1,7 @@
 module Surface.Parser
   ( parseProgram
   , parseExp
+  , parseFormula
   ) where
 
 import Control.Monad (void)
@@ -24,6 +25,9 @@ parseProgram = run (many decl)
 parseExp :: FilePath -> Text -> Either Text Exp
 parseExp = run expr
 
+parseFormula :: FilePath -> Text -> Either Text Formula
+parseFormula = run formula
+
 run :: Parser a -> FilePath -> Text -> Either Text a
 run p file = first (Text.pack . errorBundlePretty) . parse (space *> p <* eof) file
 
@@ -36,8 +40,45 @@ lexeme = L.lexeme space
 symbol :: Text -> Parser ()
 symbol = void . L.symbol space
 
-keywords :: [Text]
-keywords = ["def", "rec", "fun", "let", "in", "case", "of", "if", "then", "else"]
+-- | Words that cannot name a variable of a program.
+programWords :: [Text]
+programWords =
+  ["def", "rec", "fun", "let", "in", "case", "of", "if", "then", "else", "define", "theorem"]
+
+-- | Words that begin a tactic.
+tacticWords :: [Text]
+tacticWords =
+  [ "intro"
+  , "find"
+  , "exact"
+  , "assumption"
+  , "have"
+  , "apply"
+  , "exists"
+  , "split"
+  , "left"
+  , "right"
+  , "exfalso"
+  , "cases"
+  , "invert"
+  , "symex"
+  , "constructor"
+  , "evaluate"
+  , "rewrite"
+  , "induction"
+  , "by_cases"
+  , "contradiction"
+  , "reflexivity"
+  , "symmetry"
+  ]
+
+-- | Words that cannot name a variable or a hypothesis in a formula or a
+-- proof.
+logicWords :: [Text]
+logicWords =
+  programWords
+    <> tacticWords
+    <> ["proof", "qed", "forall", "not", "at", "type", "code", "the", "as", "keep", "depth", "with"]
 
 keyword :: Text -> Parser ()
 keyword w = lexeme (try (string w *> notFollowedBy (satisfy isIdentChar)))
@@ -48,10 +89,18 @@ isIdentChar c = isAlphaNum c || c == '_' || c == '\''
 identifier :: (Char -> Bool) -> Parser Text
 identifier isStart = Text.cons <$> satisfy isStart <*> takeWhileP Nothing isIdentChar
 
-variable :: Parser Name
-variable = label "variable" . lexeme . try $ do
+lowercase :: [Text] -> Parser Name
+lowercase reserved = label "name" . lexeme . try $ do
   x <- identifier (\c -> isLower c || c == '_')
-  if x `elem` keywords || x == "_" then fail ("unexpected " <> Text.unpack x) else pure x
+  if x `elem` reserved || x == "_" then fail ("unexpected " <> Text.unpack x) else pure x
+
+-- | A variable of a program.
+variable :: Parser Name
+variable = lowercase programWords
+
+-- | A variable or hypothesis of the logic.
+name :: Parser Name
+name = lowercase logicWords
 
 atomName :: Parser Text
 atomName = label "atom" (lexeme (identifier isUpper))
@@ -63,9 +112,17 @@ equals :: Parser ()
 equals = lexeme (try (char '=' *> notFollowedBy (char '=')))
 
 decl :: Parser Decl
-decl = do
-  keyword "def"
-  Decl <$> (isJust <$> optional (keyword "rec")) <*> variable <* equals <*> expr
+decl = choice [definition, abbreviation, theorem]
+  where
+    definition = do
+      keyword "def"
+      Def <$> (isJust <$> optional (keyword "rec")) <*> variable <* equals <*> expr
+    abbreviation = do
+      keyword "define"
+      Define <$> name <*> parens (name `sepBy` symbol ",") <* symbol ":=" <*> formula
+    theorem = do
+      keyword "theorem"
+      Theorem <$> name <* symbol ":" <*> formula <* keyword "proof" <*> many step <* keyword "qed"
 
 expr :: Parser Exp
 expr = choice [lambda, letIn, caseOf, ifThenElse, comparison]
@@ -123,6 +180,117 @@ pattern_ = do
         , PList <$> brackets (pattern_ `sepBy` symbol ",")
         , parens pattern_
         ]
+
+term :: Parser Term
+term = do
+  left <- applied
+  maybe left (TCons left) <$> optional (symbol "::" *> term)
+  where
+    applied = try (TCon <$> atomName <*> some simpleTerm) <|> simpleTerm
+
+simpleTerm :: Parser Term
+simpleTerm =
+  choice
+    [ TWild <$ keyword "_"
+    , keyword "code" *> (TCode <$> option [] (brackets (variable `sepBy` symbol ",")) <*> parens expr)
+    , TVar <$> name
+    , TAtom <$> atomName
+    , TNum <$> number
+    , TList <$> brackets (term `sepBy` symbol ",")
+    , parens term
+    ]
+
+formula :: Parser Formula
+formula = quantified <|> implication
+  where
+    quantified = do
+      quantifier <-
+        (FAll <$ (keyword "forall" <|> symbol "∀"))
+          <|> (FEx <$ (keyword "exists" <|> symbol "∃"))
+      quantifier <$> some name <* symbol "." <*> formula
+    implication = do
+      left <- disjunction
+      maybe left (FImp left) <$> optional ((symbol "->" <|> symbol "→") *> formula)
+    disjunction = do
+      left <- conjunction
+      maybe left (FOr left) <$> optional ((symbol "\\/" <|> symbol "∨") *> disjunction)
+    conjunction = do
+      left <- negation
+      maybe left (FAnd left) <$> optional ((symbol "/\\" <|> symbol "∧") *> conjunction)
+    negation = (FNot <$ (keyword "not" <|> symbol "¬") <*> negation) <|> atomic
+    atomic =
+      choice
+        [ FFalse <$ symbol "⊥"
+        , keyword "Eval" *> (FEval <$> simpleTerm <*> simpleTerm <*> simpleTerm <*> simpleTerm)
+        , try (FCall <$> name <*> parens (term `sepBy` symbol ","))
+        , try (parens formula)
+        , try judgment
+        , FFalse <$ keyword "False"
+        ]
+    judgment = do
+      left <- term
+      let member a b = do
+            keyword "in"
+            ty <- term
+            keyword "at"
+            level <- number
+            pure (FMember level ty a b)
+          typed a b = FType <$ keyword "type" <* keyword "at" <*> number <*> pure a <*> pure b
+      choice
+        [ equals *> term >>= \right -> choice [member left right, typed left right, pure (FEqual left right)]
+        , member left left
+        , typed left left
+        ]
+
+fact :: Parser Fact
+fact = foldl1 From <$> some simpleFact
+  where
+    simpleFact = do
+      base <- choice [Known <$> name, The <$ keyword "the" <*> parens formula, parens fact]
+      foldl At base <$> many (brackets (term `sepBy1` symbol ","))
+
+step :: Parser Step
+step = do
+  line <- unPos . sourceLine <$> getSourcePos
+  Step line <$> tactic <*> many (braces (many step))
+
+tactic :: Parser Tactic
+tactic =
+  choice
+    [ Intro <$ keyword "intro" <*> some name
+    , Exact <$ keyword "exact" <*> fact
+    , Assumption <$ keyword "assumption"
+    , keyword "have" *> (name >>= have)
+    , Apply <$ keyword "apply" <*> fact
+    , Exists <$ keyword "exists" <*> some simpleTerm
+    , Split <$ keyword "split"
+    , Left_ <$ keyword "left"
+    , Right_ <$ keyword "right"
+    , Exfalso <$ keyword "exfalso"
+    , Cases <$ keyword "cases" <*> fact <*> optional (keyword "as" *> naming)
+    , Let <$ keyword "let" <*> name <* symbol ":=" <*> term
+    , Find <$ keyword "find" <*> formula <*> optional (keyword "as" *> name)
+    , Invert <$ keyword "invert" <*> fact <*> names "keep"
+    , Symex <$ keyword "symex" <*> fact <* keyword "depth" <*> number <*> names "keep"
+    , Constructor <$ keyword "constructor" <*> optional clauseName <*> option [] bindings
+    , Evaluate <$ keyword "evaluate"
+    , Rewrite <$ keyword "rewrite" <*> (isJust <$> optional (symbol "<-")) <*> fact <*> optional (keyword "in" *> name)
+    , Induction <$ keyword "induction" <*> name <*> names "as"
+    , ByCases <$ keyword "by_cases" <*> term <* equals <*> term <*> option "h" (keyword "as" *> name)
+    , Contradiction <$ keyword "contradiction"
+    , Reflexivity <$ keyword "reflexivity"
+    , Symmetry <$ keyword "symmetry"
+    ]
+  where
+    have hypothesis =
+      (Note hypothesis <$ symbol ":=" <*> fact)
+        <|> (Have hypothesis <$ symbol ":" <*> formula <*> braces (many step))
+    names word = option [] (keyword word *> some name)
+    naming = (Whole <$> name) <|> (Parts <$> brackets (many naming))
+    bindings = keyword "with" *> (((,) <$> name <* symbol ":=" <*> term) `sepBy1` symbol ",")
+    clauseName = lexeme . try $ do
+      clause <- takeWhile1P (Just "clause") (\c -> isAlphaNum c || c == '-')
+      if clause `elem` ("with" : tacticWords) then fail "not a clause" else pure clause
 
 parens, brackets, braces :: Parser a -> Parser a
 parens = between (symbol "(") (symbol ")")

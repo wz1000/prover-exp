@@ -8,14 +8,17 @@ import Test.Tasty.HUnit (Assertion, assertFailure, testCase, (@?=))
 
 import Kernel.Code
 import Kernel.Tree
+import Script.Load (Loaded (..), load)
+import Script.Run (Context (..))
 import Surface.Compile
 import Surface.Parser
 import TacticSpec (agrees)
 
+definitions :: Text -> Either Text Globals
+definitions source = (.context.globals) <$> (parseProgram "test" source >>= load 100000)
+
 run :: Text -> Either Text Tree
-run source = do
-  globals <- parseProgram "test" source >>= load 100000
-  maybe (Left "no main") Right (Map.lookup "main" globals)
+run source = definitions source >>= maybe (Left "no main") Right . Map.lookup "main"
 
 gives :: Text -> Tree -> Assertion
 gives source expected = run source @?= Right expected
@@ -73,7 +76,7 @@ tests =
     , testCase "syntax error" $ "def main = (A" `fails` "unexpected"
     , testCase "compiled code evaluates by the clauses as the evaluator runs it" $ do
         code <- either (assertFailure . Text.unpack) pure $ do
-          globals <- parseProgram "test" arithmetic >>= load 100000
+          globals <- definitions arithmetic
           parseExp "test" "add 2 (length [A, B])" >>= compileExp globals
         agrees Nil code
     ]

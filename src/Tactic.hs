@@ -8,9 +8,11 @@ module Tactic
   , failWith
   , orElse
   , explaining
+  , count
+  , counting
   , fresh
   , claim
-  , inUse
+  , namesInUse
   , locally
   , rule
   , assume
@@ -56,21 +58,30 @@ import Pretty qualified
 data Failure
   = Rejected Error
   | Failed Text
+  | -- | A failure that has been explained and needs no more said.
+    Reported Text
 
 failure :: Failure -> Doc ann
 failure = \case
   Rejected e -> Pretty.kernelError e
   Failed message -> pretty message
+  Reported message -> pretty message
 
--- | A proof in progress. The state is the variable names in use.
-newtype Tactic a = Tactic (StateT (Set Name) (Either Failure) a)
+data Progress = Progress
+  { names :: Set Name
+  -- ^ The variable names in use.
+  , counted :: Int
+  }
+
+-- | A proof in progress.
+newtype Tactic a = Tactic (StateT Progress (Either Failure) a)
   deriving newtype (Functor, Applicative, Monad)
 
 instance MonadFail Tactic where
   fail = failWith . Text.pack
 
 runTactic :: Tactic a -> Either Failure a
-runTactic (Tactic m) = evalStateT m mempty
+runTactic (Tactic m) = evalStateT m (Progress mempty 0)
 
 failWith :: Text -> Tactic a
 failWith = Tactic . lift . Left . Failed
@@ -78,48 +89,67 @@ failWith = Tactic . lift . Left . Failed
 -- | The second proof, if the first fails.
 orElse :: Tactic a -> Tactic a -> Tactic a
 orElse (Tactic a) (Tactic b) =
-  Tactic (StateT (\names -> either (const (runStateT b names)) Right (runStateT a names)))
+  Tactic (StateT (\s -> either (const (runStateT b s)) Right (runStateT a s)))
 
--- | Say more about a failure.
+-- | Say what a failure was a failure of, unless that has been said.
 explaining :: (Text -> Text) -> Tactic a -> Tactic a
 explaining more (Tactic m) = Tactic (StateT (first explain . runStateT m))
   where
     explain = \case
-      Failed message -> Failed (more message)
-      Rejected e -> Failed (more (Pretty.render (Pretty.kernelError e)))
+      Failed message -> Reported (more message)
+      Rejected e -> Reported (more (Pretty.render (Pretty.kernelError e)))
+      Reported message -> Reported message
+
+-- | Count one.
+count :: Tactic Int
+count = Tactic $ do
+  s <- get
+  put s{counted = s.counted + 1}
+  pure s.counted
+
+-- | A proof, and how much it counted.
+counting :: Tactic a -> Tactic (a, Int)
+counting (Tactic m) = Tactic $ do
+  before <- get
+  put before{counted = 0}
+  result <- m
+  after <- get
+  put after{counted = before.counted}
+  pure (result, after.counted)
 
 -- | A variable name not in use: the hint, or the hint and a number.
 fresh :: Name -> Tactic Name
 fresh hint = Tactic $ do
-  names <- get
+  s <- get
   let stem = Text.dropWhileEnd isDigit hint
       numbered n
-        | candidate `Set.member` names = numbered (n + 1)
+        | candidate `Set.member` s.names = numbered (n + 1)
         | otherwise = candidate
         where
           candidate = stem <> Text.pack (show (n :: Int))
-      name = if hint `Set.member` names then numbered 1 else hint
-  put (Set.insert name names)
+      name = if hint `Set.member` s.names then numbered 1 else hint
+  put s{names = Set.insert name s.names}
   pure name
 
 -- | Take a particular variable name into use.
 claim :: Name -> Tactic ()
 claim name = Tactic $ do
-  names <- get
-  if name `Set.member` names
+  s <- get
+  if name `Set.member` s.names
     then lift (Left (Failed ("the name " <> name <> " is already in use")))
-    else put (Set.insert name names)
+    else put s{names = Set.insert name s.names}
 
-inUse :: Name -> Tactic Bool
-inUse name = Tactic (Set.member name <$> get)
+namesInUse :: Tactic (Set Name)
+namesInUse = Tactic ((.names) <$> get)
 
 -- | A proof that leaves the names in use as it found them, so that the
 -- next branch can use the same ones.
 locally :: Tactic a -> Tactic a
 locally (Tactic m) = Tactic $ do
-  names <- get
+  before <- get
   result <- m
-  put names
+  after <- get
+  put after{names = before.names}
   pure result
 
 rule :: Rule Thm -> Tactic Thm

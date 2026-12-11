@@ -2,10 +2,10 @@
 module Surface.Compile
   ( Globals
   , compileExp
-  , load
+  , compileIn
+  , define
   ) where
 
-import Control.Monad (foldM)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.State.Strict (StateT, evalStateT, get, put)
 import Data.List (elemIndex, nub)
@@ -17,26 +17,28 @@ import Data.Text qualified as Text
 import Kernel.Code
 import Kernel.Eval (Stop (..), eval)
 import Kernel.Tree
-import Surface.Syntax
+import Surface.Syntax (Exp (..), Name, Pat (..))
 
 -- | The values of the definitions so far.
 type Globals = Map Name Tree
 
 -- | Code for an expression that mentions no local variables.
 compileExp :: Globals -> Exp -> Either Text Tree
-compileExp globals e = evalStateT (desugar e) 0 >>= compile globals []
+compileExp globals = compileIn globals []
 
--- | Evaluate each definition in turn, within a step budget each.
-load :: Int -> [Decl] -> Either Text Globals
-load budget = foldM define Map.empty
-  where
-    define globals d = do
-      let e = if d.recursive then ELetRec d.name d.body (EVar d.name) else d.body
-      code <- compileExp globals e
-      case eval budget Nil code of
-        Right (value, _) -> Right (Map.insert d.name value globals)
-        Left Stuck -> Left ("evaluating " <> d.name <> " got stuck")
-        Left Exhausted -> Left ("evaluating " <> d.name <> " ran out of steps")
+-- | Code for an expression whose local variables are the given ones,
+-- nearest first, as the environment will hold them.
+compileIn :: Globals -> [Name] -> Exp -> Either Text Tree
+compileIn globals scope e = evalStateT (desugar e) 0 >>= compile globals scope
+
+-- | Evaluate a definition, within a step budget, and add its value.
+define :: Int -> Globals -> Bool -> Name -> Exp -> Either Text Globals
+define budget globals recursive name body = do
+  code <- compileExp globals (if recursive then ELetRec name body (EVar name) else body)
+  case eval budget Nil code of
+    Right (value, _) -> Right (Map.insert name value globals)
+    Left Stuck -> Left ("evaluating " <> name <> " got stuck")
+    Left Exhausted -> Left ("evaluating " <> name <> " ran out of steps")
 
 -- | Expressions without patterns or recursion.
 data Core

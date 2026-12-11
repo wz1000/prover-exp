@@ -184,12 +184,13 @@ plan :: [Thm] -> Tm0 -> Tm0 -> Tactic Plan
 plan known = go
   where
     go r code = case [(thm, k, v) | thm <- known, Eval k r' code' v <- [thm.concl], r' == r, code' == code] of
-      (thm, k, v) : _ -> pure (Plan v (Exactly k) (only k thm))
+      (thm, k, v) : _ -> pure (Plan v (Exactly k) (known' k thm r code))
       [] -> byClauses r code
 
-    only k thm k'
+    -- A known evaluation, or at another depth the clauses again.
+    known' k thm r code k'
       | k == k' = pure thm
-      | otherwise = failWith "evaluate: a known evaluation is at another depth"
+      | otherwise = byClauses r code >>= \p -> p.at k'
 
     byClauses r code = case code of
       CVar Zero | u :. rest <- r -> leaf u (\k -> evalBy "var-here" [k, u, rest] [])

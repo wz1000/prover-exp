@@ -1,0 +1,449 @@
+-- | Proofs as written: a goal, and steps that reduce it to none.
+module Script.Run
+  ( Context (..)
+  , prove
+  ) where
+
+import Control.Applicative ((<|>))
+import Control.Monad (foldM, unless, when)
+import Data.Foldable (find)
+import Data.List (sortOn)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
+import Data.Set qualified as Set
+import Data.Text (Text)
+import Data.Text qualified as Text
+import DeBruijn (absurdIdx)
+import Prettyprinter (indent, pretty, vsep, (<+>))
+
+import Kernel.Definition (Clause (..), clauses)
+import Kernel.Formula
+import Kernel.Thm
+import Kernel.Tree
+import Pretty qualified
+import Script.Elaborate (Abbreviation, Scope (..))
+import Script.Elaborate qualified as Elaborate
+import Script.Match
+import Surface.Compile (Globals)
+import Surface.Syntax (Fact (..), Formula, Naming (..), Step (..), Term)
+import Surface.Syntax qualified as Syntax
+import Tactic
+import Tactic.Clause
+import Tactic.Eval
+
+-- | What a proof may refer to.
+data Context = Context
+  { globals :: Globals
+  , abbreviations :: Map Name Abbreviation
+  , theorems :: Map Name Thm
+  }
+
+data Goal = Goal
+  { facts :: [(Name, Thm)]
+  -- ^ What is known, newest first.
+  , terms :: [(Name, Tm0)]
+  -- ^ Names given to trees.
+  , target :: Fm0
+  }
+
+-- | Prove a closed formula by a script.
+prove :: Context -> Fm0 -> [Step] -> Either Text Thm
+prove context statement script = case runTactic (run context (Goal [] [] statement) script) of
+  Left e -> Left (Pretty.render (failure e))
+  Right thm
+    | thm.concl /= statement -> Left "the proof proves something other than what was stated"
+    | not (null thm.hyps) -> Left "the proof rests on something it assumed and never discharged"
+    | otherwise -> Right thm
+
+run :: Context -> Goal -> [Step] -> Tactic Thm
+run _ goal [] = explaining (<> "\n\n" <> display goal) (failWith "the proof ends with this still to prove")
+run context goal (current : rest) = do
+  (thm, used) <- counting (explaining located (execute context goal current.tactic next))
+  let given = length current.cases
+      complain = explaining located . failWith
+  when (given == 0 && used == 0 && not (null rest)) $
+    complain "nothing is left to prove, but the proof goes on"
+  when (given /= 0 && not (null rest)) $
+    complain "the proof goes on after the cases have each been proved"
+  when (given /= 0 && used /= given) $
+    complain (Text.pack (show used) <> " cases, but " <> Text.pack (show given) <> " proofs")
+  pure thm
+  where
+    next subgoal = do
+      i <- count
+      case (current.cases, drop i current.cases) of
+        ([], _) -> run context subgoal rest
+        (_, block : _) -> run context subgoal block
+        (_, []) -> failWith "more cases than proofs"
+    located message =
+      "line " <> Text.pack (show current.line) <> ": " <> message <> "\n\n" <> display goal
+
+-- | The goal, with named trees shown by their names.
+display :: Goal -> Text
+display goal =
+  Pretty.render . indent 2 . vsep $
+    [pretty name <+> ":=" <+> Pretty.term (inside name t) | (name, t) <- reverse goal.terms]
+      <> [pretty name <+> ":" <+> shown thm.concl | (name, thm) <- reverse goal.facts]
+      <> ["⊢" <+> shown goal.target]
+  where
+    named = sortOn (negate . size . snd) [entry | entry@(_, _ :. _) <- goal.terms]
+    shown p = Pretty.formula (foldl (\q (name, t) -> maybe q (instantiate (free name)) (occurrences t q)) p named)
+    inside name = \case
+      l :. r -> byName others l :. byName others r
+      t -> t
+      where
+        others = filter ((/= name) . fst) named
+    byName names t = case (find ((== t) . snd) names, t) of
+      (Just (name, _), _) -> free name
+      (Nothing, l :. r) -> byName names l :. byName names r
+      _ -> t
+    size :: Tm0 -> Int
+    size = \case
+      l :. r -> 1 + size l + size r
+      _ -> 1
+
+assumed :: Name -> Thm -> Goal -> Goal
+assumed name thm goal = Goal ((name, thm) : goal.facts) goal.terms goal.target
+
+-- | A name for a new hypothesis: the given one, or it and a number.
+unusedName :: Name -> [(Name, Thm)] -> Name
+unusedName base facts = go (0 :: Int)
+  where
+    go n
+      | isJust (lookup candidate facts) = go (n + 1)
+      | otherwise = candidate
+      where
+        candidate = if n == 0 then base else base <> Text.pack (show n)
+
+elaborate :: (Scope -> a -> Either Text b) -> Context -> Goal -> a -> Tactic b
+elaborate how context goal written = do
+  variables <- namesInUse
+  let scope = Scope context.globals context.abbreviations (Map.fromList goal.terms) variables
+  either failWith pure (how scope written)
+
+term :: Context -> Goal -> Term -> Tactic Tm0
+term = elaborate Elaborate.term
+
+formula :: Context -> Goal -> Formula -> Tactic Fm0
+formula = elaborate Elaborate.formula
+
+fact :: Context -> Goal -> Fact -> Tactic Thm
+fact context goal = \case
+  Known name -> case lookup name goal.facts <|> Map.lookup name context.theorems of
+    Just thm -> pure thm
+    Nothing -> failWith ("nothing is known as " <> name)
+  The written -> do
+    (wanted, _) <- elaborate Elaborate.shape context goal written
+    case find (\thm -> isJust (match wanted thm.concl mempty)) (map snd goal.facts) of
+      Just thm -> pure thm
+      Nothing -> failWith "no hypothesis has that shape"
+  At general ts -> do
+    thm <- fact context goal general
+    traverse (term context goal) ts >>= foldM (flip allE) thm
+  From implication premise -> do
+    major <- fact context goal implication
+    minor <- fact context goal premise
+    (unknown, body) <- open major.concl
+    case body of
+      Imp wanted rest | Just found <- match wanted minor.concl mempty -> do
+        values <- traverse (settle found (unknowns rest)) unknown
+        foldM (flip allE) major values >>= (`mp` minor)
+      Imp _ _ -> failWith "the second fact is not what the first asks for"
+      _ -> failWith "the first fact is not an implication"
+
+-- | A universal formula with unknowns for its variables.
+open :: Fm0 -> Tactic ([Name], Fm0)
+open = \case
+  All _ body -> do
+    unknown <- fresh "?"
+    (others, inner) <- open (instantiate (free unknown) body)
+    pure (unknown : others, inner)
+  p -> pure ([], p)
+
+-- | An existential formula with unknowns for its variables.
+openExists :: Fm0 -> Tactic ([Name], Fm0)
+openExists = \case
+  Ex _ body -> do
+    unknown <- fresh "?"
+    (others, inner) <- openExists (instantiate (free unknown) body)
+    pure (unknown : others, inner)
+  p -> pure ([], p)
+
+-- | What an unknown was found to be. One that nothing depends on can be
+-- anything.
+settle :: Found -> Set.Set Name -> Name -> Tactic Tm0
+settle found needed unknown = case Map.lookup unknown found of
+  Just value -> pure value
+  Nothing
+    | unknown `Set.member` needed -> failWith "cannot tell what a variable should be"
+    | otherwise -> pure Nil
+
+-- | Find the unknowns of each formula in turn among the facts, where the
+-- formulas before it have not settled them.
+search :: Goal -> Found -> [Fm0] -> Tactic Found
+search goal = foldM $ \found wanted ->
+  let partly = fill found wanted
+   in if Set.null (unknowns partly)
+        then pure found
+        else case [f | (_, thm) <- goal.facts, Just f <- [match partly thm.concl found]] of
+          f : _ -> pure f
+          [] -> failWith "cannot tell what a variable should be, and no hypothesis settles it"
+
+-- | Prove each formula: by a hypothesis if it is one, else as a new goal.
+discharge :: Goal -> (Goal -> Tactic Thm) -> [Fm0] -> Tactic [Thm]
+discharge goal next = traverse $ \wanted ->
+  case find ((== wanted) . (.concl)) (map snd goal.facts) of
+    Just thm -> pure thm
+    Nothing -> next goal{target = wanted}
+
+execute :: Context -> Goal -> Syntax.Tactic -> (Goal -> Tactic Thm) -> Tactic Thm
+execute context goal tactic next = case tactic of
+  Syntax.Intro names -> introduce names goal
+  Syntax.Exact written -> do
+    thm <- fact context goal written
+    if thm.concl == goal.target
+      then pure thm
+      else failWith ("that proves something else:\n  " <> Pretty.render (Pretty.formula thm.concl))
+  Syntax.Assumption -> case find ((== goal.target) . (.concl)) (map snd goal.facts) of
+    Just thm -> pure thm
+    Nothing -> failWith "the goal is not among the hypotheses"
+  Syntax.Have name written script -> do
+    wanted <- formula context goal written
+    thm <- locally (run context goal{target = wanted} script)
+    next (assumed name thm goal)
+  Syntax.Note name written -> do
+    thm <- fact context goal written
+    next (assumed name thm goal)
+  Syntax.Let name written -> do
+    t <- term context goal written
+    next (Goal goal.facts ((name, t) : goal.terms) goal.target)
+  Syntax.Find written name -> do
+    (wanted, open') <- elaborate Elaborate.shape context goal written
+    case [(thm, found) | (_, thm) <- goal.facts, Just found <- [match wanted thm.concl mempty]] of
+      (thm, found) : _ -> do
+        let named = [(x, t) | x <- open', Just t <- [Map.lookup (unknownFor x) found]]
+            known = maybe goal.facts (\n -> (n, thm) : goal.facts) name
+        next (Goal known (named <> goal.terms) goal.target)
+      [] -> failWith "no hypothesis has that shape"
+  Syntax.Apply written -> do
+    thm <- fact context goal written
+    (unknown, body) <- open thm.concl
+    let ways = [(premises, found) | (premises, conclusion) <- splits body, Just found <- [match conclusion goal.target mempty]]
+    case ways of
+      [] -> failWith "the goal is not what that would prove"
+      (premises, found0) : _ -> do
+        found <- search goal found0 premises
+        values <- traverse (settle found (foldMap (unknowns . fill found) premises)) unknown
+        general <- foldM (flip allE) thm values
+        discharge goal next (map (fill found) premises) >>= foldM mp general
+  Syntax.Exists written -> do
+    witnesses <- traverse (term context goal) written
+    let at p witness = case p of
+          Ex _ body -> pure (instantiate witness body)
+          _ -> failWith "more witnesses than the goal asks for"
+    inner <- foldM at goal.target witnesses
+    next goal{target = inner} >>= exI goal.target witnesses
+  Syntax.Split -> case goal.target of
+    And p q -> do
+      left <- locally (next goal{target = p})
+      right <- locally (next goal{target = q})
+      conj [left, right]
+    _ -> failWith "the goal is not a conjunction"
+  Syntax.Left_ -> case goal.target of
+    Or p q -> next goal{target = p} >>= \thm -> rule (OrI1 thm q)
+    _ -> failWith "the goal is not a disjunction"
+  Syntax.Right_ -> case goal.target of
+    Or p q -> next goal{target = q} >>= rule . OrI2 p
+    _ -> failWith "the goal is not a disjunction"
+  Syntax.Exfalso -> next goal{target = Bot} >>= exFalso goal.target
+  Syntax.Cases written naming -> do
+    thm <- fact context goal written
+    apart (stem written) naming thm goal next
+  Syntax.Invert written rigid -> do
+    thm <- fact context goal written
+    existing <- namesInUse
+    casesOf thm goal.target $ \c ->
+      symex 0 rigid goal.target (c.equations <> c.premises) (atLeaf existing (stem written))
+  Syntax.Symex written depth rigid -> do
+    thm <- fact context goal written
+    existing <- namesInUse
+    symex depth rigid goal.target [thm] (atLeaf existing (stem written))
+  Syntax.Constructor chosen written -> case goal.target of
+    Atomic predicate args -> do
+      given <- traverse (\(var, t) -> (unknownFor var,) <$> term context goal t) written
+      let fits c = foldM (\found (wanted, actual) -> matchTerm wanted actual found) (Map.fromList given) (zip (map asUnknowns c.args) args)
+      case [(c, found) | c <- clauses predicate, maybe True (== c.name) chosen, Just found <- [fits c]] of
+        [] -> failWith "no such clause concludes the goal"
+        (c, found0) : _ -> do
+          let premises = map (subst (asUnknowns . Var)) c.premises
+              valueOf found var = case Map.lookup (unknownFor var) found of
+                Just value -> pure value
+                Nothing -> failWith ("say what the clause's " <> var <> " is: with " <> var <> " := ..")
+          found <- search goal found0 premises
+          values <- traverse (valueOf found) c.vars
+          discharge goal next (map (fill found) premises) >>= byClause predicate c.name values
+    _ -> failWith "the goal is not a defined predicate"
+  Syntax.Evaluate -> do
+    (unknown, body) <- openExists goal.target
+    case body of
+      Eval k env code _ | Set.null (foldMap unknownsOf [env, code]) -> do
+        let known = map snd goal.facts
+        thm <- case k of
+          Var (Free m) | isUnknown m -> evaluateAtSomeDepth known env code
+          _ -> evaluate known k env code
+        case match body thm.concl mempty of
+          Just found -> traverse (settle found mempty) unknown >>= \witnesses -> exI goal.target witnesses thm
+          Nothing -> failWith ("it evaluates otherwise:\n  " <> Pretty.render (Pretty.formula thm.concl))
+      _ -> failWith "the goal is not an evaluation of given code in a given environment"
+  Syntax.Rewrite backwards written place -> do
+    equation <- fact context goal written >>= if backwards then sym else pure
+    case (place, equation.concl) of
+      (Just name, _) -> case lookup name goal.facts of
+        Just thm -> do
+          rewritten <- rewrite equation thm
+          let known = [(n, if n == name then rewritten else t) | (n, t) <- goal.facts]
+          next (Goal known goal.terms goal.target)
+        Nothing -> failWith ("no hypothesis " <> name)
+      (Nothing, Equal s t) -> case occurrences s goal.target of
+        Just motive -> do
+          thm <- next goal{target = instantiate t motive}
+          back <- sym equation
+          rule (Subst motive back thm)
+        Nothing -> failWith "the goal does not mention the left side of that equation"
+      _ -> failWith "that is not an equation"
+  Syntax.Induction x names -> do
+    inUse <- Set.member x <$> namesInUse
+    unless inUse (failWith (x <> " is not a variable here"))
+    when (any (Set.member x . freeVars . (.concl) . snd) goal.facts) $
+      failWith ("a hypothesis mentions " <> x <> "; induct before introducing it")
+    let motive = abstract x goal.target
+        at t = instantiate t motive
+        atomic = instantiate (free x) notPair
+        (chosen, hypotheses) = splitAt 2 names
+    atomCase <- locally $ do
+      isAtom <- assume atomic
+      next (assumed (unusedName "atom" goal.facts) isAtom goal) >>= impI atomic >>= allI x
+    pairCase <- locally $ do
+      (l, r) <- case chosen of
+        [l, r] -> claim l *> claim r *> pure (l, r)
+        _ -> (,) <$> fresh x <*> fresh x
+      forLeft <- assume (at (free l))
+      forRight <- assume (at (free r))
+      let withLeft = case hypotheses of
+            name : _ -> (name, forLeft) : goal.facts
+            [] -> (unusedName "ih" goal.facts, forLeft) : goal.facts
+          withBoth = case hypotheses of
+            [_, name] -> (name, forRight) : withLeft
+            _ -> (unusedName "ih" withLeft, forRight) : withLeft
+      next (Goal withBoth goal.terms (at (free l :. free r)))
+        >>= impI (at (free r))
+        >>= impI (at (free l))
+        >>= allI r
+        >>= allI l
+    rule (Induct motive atomCase pairCase) >>= allE (free x)
+  Syntax.ByCases left right name -> do
+    l <- term context goal left
+    r <- term context goal right
+    decided <- rule (EqDec l r)
+    orE decided (\yes -> next (assumed name yes goal)) (\no -> next (assumed name no goal))
+  Syntax.Contradiction -> do
+    let known = map snd goal.facts
+        refuted thm = case thm.concl of
+          Equal _ _ ->
+            decompose thm >>= \case
+              Refuted bot -> pure (Just bot)
+              Equations _ -> pure Nothing
+          Imp p Bot | Just proof <- find ((== p) . (.concl)) known -> Just <$> mp thm proof
+          _ -> absurdity thm
+    firstJust refuted known >>= \case
+      Just bot -> exFalso goal.target bot
+      Nothing -> failWith "no hypothesis is plainly absurd"
+  Syntax.Reflexivity -> case goal.target of
+    Equal s t | s == t -> refl s
+    _ -> failWith "the goal is not an equation between identical trees"
+  Syntax.Symmetry -> case goal.target of
+    Equal s t -> next goal{target = Equal t s} >>= sym
+    _ -> failWith "the goal is not an equation"
+  where
+    introduce names g = case (names, g.target) of
+      ([], _) -> next g
+      (x : more, All _ body) -> do
+        claim x
+        introduce more g{target = instantiate (free x) body} >>= allI x
+      (h : more, Imp p q) -> do
+        hypothesis <- assume p
+        introduce more (assumed h hypothesis g){target = q} >>= impI p
+      _ -> failWith "nothing more to introduce"
+
+    -- What symbolic execution leaves becomes hypotheses. The hypotheses
+    -- and names already there are brought in line with it, a variable of
+    -- theirs that it replaced becomes a name for what replaced it, and a
+    -- branch that the hypotheses now make absurd is closed.
+    atLeaf existing name leaf = do
+      before <- traverse (traverse (adapt leaf)) goal.facts
+      firstJust absurdity (map snd before) >>= \case
+        Just bot -> exFalso leaf.goal bot
+        Nothing -> do
+          let known = foldl (\facts thm -> (unusedName name facts, thm) : facts) before leaf.facts
+              replaced =
+                [ (x, adaptTerm leaf (free x))
+                | thm <- leaf.learned
+                , Equal (Var (Free x)) _ <- [thm.concl]
+                , x `Set.member` existing
+                ]
+              named = replaced <> [(n, adaptTerm leaf t) | (n, t) <- goal.terms]
+          next (Goal known named leaf.goal)
+
+stem :: Fact -> Name
+stem = \case
+  Known name -> name
+  _ -> "h"
+
+-- | Take a fact apart as far as conjunctions, existentials and
+-- disjunctions go, or as far as the naming says.
+apart :: Name -> Maybe Naming -> Thm -> Goal -> (Goal -> Tactic Thm) -> Tactic Thm
+apart fallback naming thm goal next = case (naming, thm.concl) of
+  (Just (Whole name), _) -> next (assumed name thm goal)
+  (Just (Parts [only]), _) -> apart fallback (Just only) thm goal next
+  (_, And _ _) -> do
+    left <- andE1 thm
+    right <- andE2 thm
+    let (forLeft, forRight) = case naming of
+          Just (Parts (first : others)) -> (Just first, Just (Parts others))
+          _ -> (Nothing, Nothing)
+    apart fallback forLeft left goal (\goal' -> apart fallback forRight right goal' next)
+  (_, Ex (Hint hint) _) -> do
+    (x, forBody) <- case naming of
+      Just (Parts (Whole chosen : others)) -> claim chosen *> pure (chosen, Just (Parts others))
+      Just (Parts (_ : _)) -> failWith "name the variable of an existential before what it governs"
+      _ -> (,Nothing) <$> fresh hint
+    exEAs x thm (\_ body -> apart fallback forBody body goal next)
+  (_, Or _ _) -> orE thm (\l -> apart fallback naming l goal next) (\r -> apart fallback naming r goal next)
+  (_, Bot) -> exFalso goal.target thm
+  _ -> next (assumed (unusedName fallback goal.facts) thm goal)
+
+-- | The ways to read a formula as premises and a conclusion.
+splits :: Fm0 -> [([Fm0], Fm0)]
+splits p =
+  ([], p) : case p of
+    Imp premise rest -> [(premise : premises, conclusion) | (premises, conclusion) <- splits rest]
+    _ -> []
+
+unknownFor :: Name -> Name
+unknownFor = ("?" <>)
+
+-- | A clause's own variables, as unknowns.
+asUnknowns :: Tm0 -> Tm0
+asUnknowns t =
+  t >>= \case
+    Bound i -> absurdIdx i
+    Free var -> free (unknownFor var)
+
+unknownsOf :: Tm0 -> Set.Set Name
+unknownsOf = Set.filter isUnknown . termFreeVars
+
+firstJust :: (a -> Tactic (Maybe b)) -> [a] -> Tactic (Maybe b)
+firstJust f = \case
+  [] -> pure Nothing
+  x : xs -> f x >>= maybe (firstJust f xs) (pure . Just)

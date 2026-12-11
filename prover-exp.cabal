@@ -24,12 +24,16 @@ library
   hs-source-dirs:  src
   exposed-modules:
     Kernel.Code
-    Kernel.Eval
     Kernel.Definition
+    Kernel.Eval
     Kernel.Formula
     Kernel.Thm
     Kernel.Tree
     Pretty
+    Script.Elaborate
+    Script.Load
+    Script.Match
+    Script.Run
     Surface.Compile
     Surface.Parser
     Surface.Syntax
