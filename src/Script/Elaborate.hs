@@ -4,6 +4,8 @@
 -- only by abstracting such a name.
 module Script.Elaborate
   ( Scope (..)
+  , Notation
+  , notation
   , Abbreviation
   , abbreviation
   , term
@@ -20,20 +22,24 @@ import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
-import DeBruijn (absurdIdx)
+import DeBruijn (EmptyCtx, absurdIdx)
 
 import Kernel.Formula
 import Kernel.Tree
 import Surface.Compile (Globals, compileIn)
-import Surface.Syntax hiding (Name)
+import Surface.Syntax (Formula (..), Term (..))
 
 data Scope = Scope
   { globals :: Globals
+  , notations :: Map Name Notation
   , abbreviations :: Map Name Abbreviation
   , terms :: Map Name Tm0
   -- ^ Names given to trees.
   , variables :: Set Name
   }
+
+-- | A tree over numbered places for its arguments.
+data Notation = Notation Int Tm0
 
 -- | A formula over numbered places for its arguments.
 data Abbreviation = Abbreviation Int Fm0
@@ -41,14 +47,29 @@ data Abbreviation = Abbreviation Int Fm0
 place :: Int -> Name
 place i = Text.pack ('$' : show i)
 
+-- | The parameters, as places.
+places :: [Name] -> V EmptyCtx -> Tm0
+places params = \case
+  Bound i -> absurdIdx i
+  Free v -> free (maybe v place (elemIndex v params))
+
+-- | Places, as the arguments given.
+arguments :: [Tm0] -> V EmptyCtx -> Tm0
+arguments args = \case
+  Bound i -> absurdIdx i
+  Free v -> Map.findWithDefault (free v) v given
+  where
+    given = Map.fromList (zip (map place [0 ..]) args)
+
+notation :: Scope -> [Name] -> Term -> Either Text Notation
+notation scope params body = do
+  t <- term scope{variables = Set.fromList params, terms = mempty} body
+  pure (Notation (length params) (t >>= places params))
+
 abbreviation :: Scope -> [Name] -> Formula -> Either Text Abbreviation
 abbreviation scope params body = do
-  p <- formula scope{variables = Set.fromList params} body
-  pure (Abbreviation (length params) (subst places p))
-  where
-    places = \case
-      Bound i -> absurdIdx i
-      Free v -> free (maybe v place (elemIndex v params))
+  p <- formula scope{variables = Set.fromList params, terms = mempty} body
+  pure (Abbreviation (length params) (subst (places params) p))
 
 term :: Scope -> Term -> Either Text Tm0
 term scope t = fst <$> runStateT (termIn False scope t) (Unknowns 0 [])
@@ -93,6 +114,11 @@ termIn shaping scope = go
       TCons a b -> (:.) <$> go a <*> go b
       TCon c ts -> list . (Atom c :) <$> traverse go ts
       TCode names e -> embed <$> lift (compileIn scope.globals names e)
+      TCall name args -> case Map.lookup name scope.notations of
+        Just (Notation arity body)
+          | arity == length args -> (\given -> body >>= arguments given) <$> traverse go args
+          | otherwise -> refuse (name <> " takes " <> Text.pack (show arity) <> " arguments")
+        Nothing -> refuse ("no notation " <> name)
       TWild
         | shaping -> do
             u <- get
@@ -110,7 +136,7 @@ formulaIn shaping = go
       FMember n ty a b -> EqMember n <$> tm ty <*> tm a <*> tm b
       FCall name args -> case Map.lookup name scope.abbreviations of
         Just (Abbreviation arity body)
-          | arity == length args -> expand body <$> traverse tm args
+          | arity == length args -> (\given -> subst (arguments given) body) <$> traverse tm args
           | otherwise -> refuse (name <> " takes " <> Text.pack (show arity) <> " arguments")
         Nothing -> refuse ("no formula is defined as " <> name)
       FFalse -> pure Bot
@@ -128,11 +154,3 @@ formulaIn shaping = go
         , terms = foldr Map.delete scope.terms names
         }
     quantify quantifier names body = foldr (\x p -> quantifier (Hint x) (abstract x p)) body names
-
-expand :: Fm0 -> [Tm0] -> Fm0
-expand body args = subst argument body
-  where
-    argument = \case
-      Bound i -> absurdIdx i
-      Free v -> Map.findWithDefault (free v) v given
-    given = Map.fromList (zip (map place [0 ..]) args)

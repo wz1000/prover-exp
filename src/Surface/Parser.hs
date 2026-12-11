@@ -43,7 +43,20 @@ symbol = void . L.symbol space
 -- | Words that cannot name a variable of a program.
 programWords :: [Text]
 programWords =
-  ["def", "rec", "fun", "let", "in", "case", "of", "if", "then", "else", "define", "theorem"]
+  [ "def"
+  , "rec"
+  , "fun"
+  , "let"
+  , "in"
+  , "case"
+  , "of"
+  , "if"
+  , "then"
+  , "else"
+  , "notation"
+  , "define"
+  , "theorem"
+  ]
 
 -- | Words that begin a tactic.
 tacticWords :: [Text]
@@ -90,17 +103,24 @@ identifier :: (Char -> Bool) -> Parser Text
 identifier isStart = Text.cons <$> satisfy isStart <*> takeWhileP Nothing isIdentChar
 
 lowercase :: [Text] -> Parser Name
-lowercase reserved = label "name" . lexeme . try $ do
+lowercase reserved = label "name" . try $ do
   x <- identifier (\c -> isLower c || c == '_')
   if x `elem` reserved || x == "_" then fail ("unexpected " <> Text.unpack x) else pure x
 
 -- | A variable of a program.
 variable :: Parser Name
-variable = lowercase programWords
+variable = lexeme (lowercase programWords)
 
 -- | A variable or hypothesis of the logic.
 name :: Parser Name
-name = lowercase logicWords
+name = lexeme (lowercase logicWords)
+
+-- | A name applied to arguments: the parenthesis follows it directly.
+call :: (Name -> [a] -> b) -> Parser a -> Parser b
+call form argument =
+  form
+    <$> try (lowercase logicWords <* lookAhead (char '('))
+    <*> parens (argument `sepBy` symbol ",")
 
 atomName :: Parser Text
 atomName = label "atom" (lexeme (identifier isUpper))
@@ -112,11 +132,14 @@ equals :: Parser ()
 equals = lexeme (try (char '=' *> notFollowedBy (char '=')))
 
 decl :: Parser Decl
-decl = choice [definition, abbreviation, theorem]
+decl = choice [definition, notation, abbreviation, theorem]
   where
     definition = do
       keyword "def"
       Def <$> (isJust <$> optional (keyword "rec")) <*> variable <* equals <*> expr
+    notation = do
+      keyword "notation"
+      Notation <$> name <*> parens (name `sepBy` symbol ",") <* symbol ":=" <*> term
     abbreviation = do
       keyword "define"
       Define <$> name <*> parens (name `sepBy` symbol ",") <* symbol ":=" <*> formula
@@ -193,6 +216,7 @@ simpleTerm =
   choice
     [ TWild <$ keyword "_"
     , keyword "code" *> (TCode <$> option [] (brackets (variable `sepBy` symbol ",")) <*> parens expr)
+    , call TCall term
     , TVar <$> name
     , TAtom <$> atomName
     , TNum <$> number
@@ -222,9 +246,9 @@ formula = quantified <|> implication
       choice
         [ FFalse <$ symbol "⊥"
         , keyword "Eval" *> (FEval <$> simpleTerm <*> simpleTerm <*> simpleTerm <*> simpleTerm)
-        , try (FCall <$> name <*> parens (term `sepBy` symbol ","))
         , try (parens formula)
         , try judgment
+        , call FCall term
         , FFalse <$ keyword "False"
         ]
     judgment = do

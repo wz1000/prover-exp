@@ -1,4 +1,4 @@
--- | A file: definitions to evaluate, formulas to name, theorems to prove.
+-- | A file: definitions to evaluate, names to give, theorems to prove.
 module Script.Load
   ( Loaded (..)
   , load
@@ -24,21 +24,23 @@ data Loaded = Loaded
 
 -- | Take each declaration in turn. A definition may use a step budget.
 load :: Int -> [Decl] -> Either Text Loaded
-load budget = foldM declare (Loaded (Context mempty mempty mempty) [])
+load budget = foldM declare (Loaded (Context mempty mempty mempty mempty) [])
   where
     declare (Loaded context proved) decl =
-      let closed = Scope context.globals context.abbreviations mempty mempty
+      let Context globals notations abbreviations theorems = context
+          closed = Scope globals notations abbreviations mempty mempty
        in case decl of
             Def recursive name body -> do
-              globals <- define budget context.globals recursive name body
-              pure (Loaded (Context globals context.abbreviations context.theorems) proved)
+              defined <- define budget globals recursive name body
+              pure (Loaded (Context defined notations abbreviations theorems) proved)
+            Notation name params body -> do
+              notation <- about name (Elaborate.notation closed params body)
+              pure (Loaded (Context globals (Map.insert name notation notations) abbreviations theorems) proved)
             Define name params body -> do
               abbreviation <- about name (Elaborate.abbreviation closed params body)
-              let abbreviations = Map.insert name abbreviation context.abbreviations
-              pure (Loaded (Context context.globals abbreviations context.theorems) proved)
+              pure (Loaded (Context globals notations (Map.insert name abbreviation abbreviations) theorems) proved)
             Theorem name written script -> do
               statement <- about name (Elaborate.formula closed written)
               thm <- about name (prove context statement script)
-              let theorems = Map.insert name thm context.theorems
-              pure (Loaded (Context context.globals context.abbreviations theorems) ((name, thm) : proved))
+              pure (Loaded (Context globals notations abbreviations (Map.insert name thm theorems)) ((name, thm) : proved))
     about name = first (\message -> name <> ": " <> message)

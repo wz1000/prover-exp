@@ -6,6 +6,7 @@ module Script.Run
 
 import Control.Applicative ((<|>))
 import Control.Monad (foldM, unless, when)
+import Data.Char (isDigit)
 import Data.Foldable (find)
 import Data.List (sortOn)
 import Data.Map.Strict (Map)
@@ -22,7 +23,7 @@ import Kernel.Formula
 import Kernel.Thm
 import Kernel.Tree
 import Pretty qualified
-import Script.Elaborate (Abbreviation, Scope (..))
+import Script.Elaborate (Abbreviation, Notation, Scope (..))
 import Script.Elaborate qualified as Elaborate
 import Script.Match
 import Surface.Compile (Globals)
@@ -35,6 +36,7 @@ import Tactic.Eval
 -- | What a proof may refer to.
 data Context = Context
   { globals :: Globals
+  , notations :: Map Name Notation
   , abbreviations :: Map Name Abbreviation
   , theorems :: Map Name Thm
   }
@@ -119,7 +121,8 @@ unusedName base facts = go (0 :: Int)
 elaborate :: (Scope -> a -> Either Text b) -> Context -> Goal -> a -> Tactic b
 elaborate how context goal written = do
   variables <- namesInUse
-  let scope = Scope context.globals context.abbreviations (Map.fromList goal.terms) variables
+  let named = Map.fromList goal.terms
+      scope = Scope context.globals context.notations context.abbreviations named variables
   either failWith pure (how scope written)
 
 term :: Context -> Goal -> Term -> Tactic Tm0
@@ -395,9 +398,11 @@ execute context goal tactic next = case tactic of
               named = replaced <> [(n, adaptTerm leaf t) | (n, t) <- goal.terms]
           next (Goal known named leaf.goal)
 
+-- | What to call the facts that come of a fact: after its own name, less
+-- any number that has.
 stem :: Fact -> Name
 stem = \case
-  Known name -> name
+  Known name | base <- Text.dropWhileEnd isDigit name, not (Text.null base) -> base
   _ -> "h"
 
 -- | Take a fact apart as far as conjunctions, existentials and

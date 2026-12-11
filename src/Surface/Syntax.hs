@@ -55,6 +55,8 @@ data Term
   | -- | The code of a program whose free variables are the named ones, to
     -- be found in the environment in that order.
     TCode [Name] Exp
+  | -- | A notation at arguments.
+    TCall Name [Term]
   | -- | In a pattern: any tree.
     TWild
   deriving stock (Eq, Show)
@@ -145,6 +147,9 @@ data Step = Step
 
 data Decl
   = Def Bool Name Exp
-  | Define Name [Name] Formula
+  | -- | A name for a tree that depends on others.
+    Notation Name [Name] Term
+  | -- | A name for a formula about some trees.
+    Define Name [Name] Formula
   | Theorem Name Formula [Step]
   deriving stock (Eq, Show)
