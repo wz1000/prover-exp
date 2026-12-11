@@ -141,6 +141,19 @@ tests =
               )
         ]
     , testGroup
+        "determinism"
+        [ proves determinism "evaluation_has_one_value" $
+            (All "k" . All "j" . All "r" . All "c" . All "v" . All "w")
+              ( Eval (bound I5) (bound I3) (bound I2) (bound I1)
+                  `Imp` (Eval (bound I4) (bound I3) (bound I2) (bound IZ) `Imp` Equal (bound I1) (bound IZ))
+              )
+        , proves determinism "a_program_returns_one_value" $
+            (All "f" . All "a" . All "v" . All "w")
+              ( applies (bound I3) (bound I2) (bound I1)
+                  `Imp` (applies (bound I3) (bound I2) (bound IZ) `Imp` Equal (bound I1) (bound IZ))
+              )
+        ]
+    , testGroup
         "pigeonhole"
         [ proves pigeonhole "pigeonhole" $
             let sent = applies (bound I3) (bound I1) (bound IZ) `And` below (bound IZ) (bound I2)
@@ -163,6 +176,7 @@ tests =
     parametricity = "theories/parametricity.px"
     pigeonhole = "theories/pigeonhole.px"
     depths = "theories/depth.px"
+    determinism = "theories/determinism.px"
     identity = Clo Nil (CVar Zero)
     -- Isect (U 0) (fun x -> Pi x (fun y -> x))
     polymorphicIdentity = TIsect (TUniverse Zero) (Clo Nil (listOf [CQuote "Pi", CVar Zero, constant]))

@@ -1,0 +1,195 @@
+-- Evaluation is a function: code has at most one value in an
+-- environment, whatever the depths at which it is found.
+
+import depth
+
+theorem a_variable_has_one_value :
+  forall n k j r v w. Eval k r (Var n) v -> Eval j r (Var n) w -> v = w
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro k j r v w first second
+    invert first
+    invert second
+    reflexivity
+  }
+  { intro k j r v w first second
+    invert first
+    invert second
+    exact forTail first1 second1
+  }
+qed
+
+-- At depth k the code has at most one value.
+define settles(k, c) := forall r v w. Eval k r c v -> Eval k r c w -> v = w
+
+-- Two evaluations of the same code in the same environment ended with
+-- the same rule, or with two that ask opposite things of a value the
+-- parts have already settled. An application is settled by the depth
+-- below, the rest by the parts of the code.
+theorem one_value_by_the_depth_below :
+  forall k. (forall j. k = S :: j -> forall c. settles(j, c)) -> forall c. settles(k, c)
+proof
+  intro k below
+  have both : forall c. settles(k, c) /\ (forall i x. entry(c, i, x) -> settles(k, x)) {
+    intro c
+    induction c as head tail forHead forTail
+    { split
+      { intro r v w first second invert first }
+      { intro i x found invert found }
+    }
+    { cases forHead as [headSettles headParts]
+      cases forTail as [tailSettles parts]
+      split
+      { intro r v w first second
+        invert first
+        { invert second
+          reflexivity
+        }
+        { invert second
+          exact a_variable_has_one_value first1 second1
+        }
+        { invert second
+          reflexivity
+        }
+        { invert second
+          find Eval k r (Pair one two) v as whole
+          have onePart : entry(tail, 0, one) { evaluate }
+          have twoPart : entry(tail, 1, two) { evaluate }
+          have sameOne := parts onePart first1 second1
+          have sameTwo := parts twoPart first2 second2
+          rewrite sameOne
+          rewrite sameTwo
+          reflexivity
+        }
+        { invert second
+          find Eval k r (Lam captured body) v as whole
+          have capturedPart : entry(tail, 0, captured) { evaluate }
+          have sameSaved := parts capturedPart first1 second1
+          rewrite sameSaved
+          reflexivity
+        }
+        { invert second
+          find Eval (S :: level) r (App fn arg) v as whole
+          have same : S :: level = S :: level { reflexivity }
+          have sameClosure := below same first1 second1
+          cases sameClosure as [sameSaved sameBody]
+          have sameInput := below same first2 second2
+          rewrite <- sameSaved in second3
+          rewrite <- sameBody in second3
+          rewrite <- sameInput in second3
+          exact below same first3 second3
+        }
+        { invert second
+          find Eval k r (Let bound body) v as whole
+          have boundPart : entry(tail, 0, bound) { evaluate }
+          have bodyPart : entry(tail, 1, body) { evaluate }
+          have sameInput := parts boundPart first1 second1
+          rewrite <- sameInput in second2
+          exact parts bodyPart first2 second2
+        }
+        { find Eval k r (Split scrutinee onPair onAtom) v as whole
+          have scrutineePart : entry(tail, 0, scrutinee) { evaluate }
+          have branchPart : entry(tail, 1, onPair) { evaluate }
+          invert second
+          { have samePair := parts scrutineePart first1 second1
+            cases samePair as [sameHead sameTail]
+            rewrite <- sameHead in second2
+            rewrite <- sameTail in second2
+            exact parts branchPart first2 second2
+          }
+          { have isPair := parts scrutineePart first1 second1
+            rewrite <- isPair in second2
+            contradiction
+          }
+        }
+        { find Eval k r (Split scrutinee onPair onAtom) v as whole
+          have scrutineePart : entry(tail, 0, scrutinee) { evaluate }
+          have branchPart : entry(tail, 2, onAtom) { evaluate }
+          invert second
+          { have isPair := parts scrutineePart first1 second1
+            rewrite isPair in first2
+            contradiction
+          }
+          { exact parts branchPart first3 second3 }
+        }
+        { find Eval k r (Eq one two same different) v as whole
+          have onePart : entry(tail, 0, one) { evaluate }
+          have twoPart : entry(tail, 1, two) { evaluate }
+          have branchPart : entry(tail, 2, same) { evaluate }
+          invert second
+          { exact parts branchPart first3 second3 }
+          { have sameOne := parts onePart first1 second1
+            have sameTwo := parts twoPart first2 second2
+            rewrite <- sameOne in second3
+            rewrite <- sameTwo in second3
+            contradiction
+          }
+        }
+        { find Eval k r (Eq one two same different) v as whole
+          have onePart : entry(tail, 0, one) { evaluate }
+          have twoPart : entry(tail, 1, two) { evaluate }
+          have branchPart : entry(tail, 3, different) { evaluate }
+          invert second
+          { have sameOne := parts onePart first1 second1
+            have sameTwo := parts twoPart first2 second2
+            rewrite sameOne in first3
+            rewrite sameTwo in first3
+            contradiction
+          }
+          { exact parts branchPart first4 second4 }
+        }
+      }
+      { intro i x found
+        invert found
+        { exact headSettles }
+        { find entry(tail, place, x) as spot
+          exact parts[place, x] spot
+        }
+      }
+    }
+  }
+  intro c
+  cases both[c] as [whole parts]
+  exact whole
+qed
+
+theorem one_value_at_a_depth : forall k c. settles(k, c)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { have none : forall j. k = S :: j -> forall c. settles(j, c) {
+      intro j same
+      cases atom[S, j] same
+    }
+    exact one_value_by_the_depth_below[k] none
+  }
+  { have step : forall j. head :: tail = S :: j -> forall c. settles(j, c) {
+      intro j same
+      cases same as [isS isTail]
+      rewrite <- isTail
+      exact forTail
+    }
+    exact one_value_by_the_depth_below[head :: tail] step
+  }
+qed
+
+-- Two evaluations at different depths can both be had at one, and there
+-- they agree.
+theorem evaluation_has_one_value :
+  forall k j r c v w. Eval k r c v -> Eval j r c w -> v = w
+proof
+  intro k j r c v w first second
+  cases two_evaluations_at_one_depth[k, r, c, v, j, r, c, w] first second as [m one two]
+  exact one_value_at_a_depth[m, c, r, v, w] one two
+qed
+
+-- So a program is a function of its argument.
+theorem a_program_returns_one_value :
+  forall f a v w. applies(f, a, v) -> applies(f, a, w) -> v = w
+proof
+  intro f a v w first second
+  cases first as [k run]
+  cases second as [j again]
+  exact evaluation_has_one_value run again
+qed
