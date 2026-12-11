@@ -14,6 +14,7 @@ module Tactic
   , claim
   , namesInUse
   , locally
+  , remembered
   , rule
   , assume
   , impI
@@ -44,6 +45,8 @@ import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.State.Strict (StateT (..), evalStateT, get, put)
 import Data.Bifunctor (first)
 import Data.Char (isDigit)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -71,6 +74,8 @@ data Progress = Progress
   { names :: Set Name
   -- ^ The variable names in use.
   , counted :: Int
+  , kept :: Map Text Thm
+  -- ^ Theorems proved once to be used many times.
   }
 
 -- | A proof in progress.
@@ -81,7 +86,18 @@ instance MonadFail Tactic where
   fail = failWith . Text.pack
 
 runTactic :: Tactic a -> Either Failure a
-runTactic (Tactic m) = evalStateT m (Progress mempty 0)
+runTactic (Tactic m) = evalStateT m (Progress mempty 0 mempty)
+
+-- | A theorem that depends on nothing around it, proved the first time
+-- it is asked for under the name and kept for the times after.
+remembered :: Text -> Tactic Thm -> Tactic Thm
+remembered name prove =
+  Tactic ((.kept) <$> get) >>= \known -> case Map.lookup name known of
+    Just thm -> pure thm
+    Nothing -> do
+      thm <- locally prove
+      Tactic (get >>= \s -> put s{kept = Map.insert name thm s.kept})
+      pure thm
 
 failWith :: Text -> Tactic a
 failWith = Tactic . lift . Left . Failed

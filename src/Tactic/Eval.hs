@@ -21,6 +21,7 @@ import Data.Foldable (find)
 import Data.List (nub, nubBy, partition)
 import Data.Set qualified as Set
 import Data.Text (Text)
+import Data.Text qualified as Text
 import DeBruijn (pattern I1, pattern I2, pattern IZ)
 
 import Kernel.Code
@@ -133,17 +134,18 @@ symexWith short depth rigid frozen sealed goal0 initial use =
 -- code itself.
 casesOfForm :: Thm -> Fm0 -> (Case -> Tactic Thm) -> Tactic Thm
 casesOfForm evaluation goal use = case evaluation.concl of
-  Eval k r code v | Just (rebuild, parts) <- form code -> do
-    (lemma, kept) <- locally $ do
-      k' <- fresh "k"
-      r' <- fresh "r"
-      ps <- traverse (const (fresh "c")) parts
-      v' <- fresh "v"
-      let actual = [free k', free r', rebuild (map free ps), free v']
-          table = clauses Evaluates
-          disjuncts = spread (length table) (unfold Evaluates actual)
-          keeps c = not (or (zipWith clashes actual c.args))
-          kept = filter keeps table
+  Eval k r code v | Just (rebuild, parts) <- form code, Atom tag :. _ <- code -> do
+    let k' = "$k"
+        r' = "$r"
+        ps = ["$c" <> Text.pack (show i) | i <- [1 .. length parts]]
+        v' = "$v"
+        actual = [free k', free r', rebuild (map free ps), free v']
+        table = clauses Evaluates
+        keeps c = not (or (zipWith clashes actual c.args))
+        kept = filter keeps table
+    -- The same for all code of the form, so proved once.
+    lemma <- remembered ("clauses of " <> tag) $ do
+      let disjuncts = spread (length table) (unfold Evaluates actual)
           reduced = case [d | (c, d) <- zip table disjuncts, keeps c] of
             [] -> Bot
             ds -> foldr1 Or ds
@@ -161,12 +163,10 @@ casesOfForm evaluation goal use = case evaluation.concl of
             entry : rest -> \disjunction -> orE disjunction (one entry) (narrow rest)
           run = Atomic Evaluates actual
       assumed <- assume run
-      thm <-
-        rule (Unfold assumed)
-          >>= narrow (zip table positions)
-          >>= impI run
-          >>= \proved -> foldM (flip allI) proved (reverse ([k', r'] <> ps <> [v']))
-      pure (thm, kept)
+      rule (Unfold assumed)
+        >>= narrow (zip table positions)
+        >>= impI run
+        >>= \proved -> foldM (flip allI) proved (reverse ([k', r'] <> ps <> [v']))
     there <- foldM (flip allE) lemma ([k, r] <> parts <> [v]) >>= (`mp` evaluation)
     case kept of
       [] -> exFalso goal there
@@ -203,7 +203,7 @@ form code = case code of
 -- Proved of variables, where each step is small, to be used of
 -- environments that are not.
 lookedUp :: Int -> Tactic Thm
-lookedUp n = locally $ do
+lookedUp n = remembered ("variable " <> Text.pack (show n)) $ do
   k <- fresh "k"
   xs <- traverse (const (fresh "x")) [0 .. n]
   r <- fresh "r"
