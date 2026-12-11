@@ -1,0 +1,303 @@
+-- What the checker written in the language needs of the trees it works
+-- on, to go on working: that a list is a list, and that what it takes
+-- for a formula is built as one.
+--
+-- The functions on lists and on formulas match on what they expect and
+-- on nothing else, so on another tree they do not return. These are the
+-- trees they do return for. A shaped tree need not be a formula: its
+-- terms can be anything.
+
+import ../self/formula
+import evaluation
+import bounded
+import termination
+
+def rec isList = fun xs -> case xs of { [] -> True ; x :: rest -> isList rest ; _ -> False }
+
+def rec isShaped = fun p ->
+  case p of
+    { Equal s t -> True
+    ; Atomic q ts -> both (isPredicate q) (isList ts)
+    ; Imp a b -> both (isShaped a) (isShaped b)
+    ; And a b -> both (isShaped a) (isShaped b)
+    ; Or a b -> both (isShaped a) (isShaped b)
+    ; All a -> isShaped a
+    ; Ex a -> isShaped a
+    ; Bot -> True
+    ; _ -> False
+    }
+
+def rec areShaped = fun ps ->
+  case ps of { [] -> True ; p :: rest -> both (isShaped p) (areShaped rest) ; _ -> False }
+
+define listed(xs) := returns1(isList, xs, True)
+
+define shaped(p) := returns1(isShaped, p, True)
+
+define allShaped(ps) := returns1(areShaped, ps, True)
+
+theorem terms_are_a_list : forall ts k. returns2(areTerms, k, ts, True) -> listed(ts)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro k are
+    cases are as [level testing]
+    symex testing depth 6 closed isTerm
+    evaluate
+  }
+  { intro k are
+    cases are as [level testing]
+    symex testing depth 8 opaque areTerms closed isTerm
+    have others : returns2(areTerms, k, tail, True) { evaluate }
+    have tailListed := forTail others
+    evaluate
+  }
+qed
+
+theorem the_parts_of_an_implication_are_shaped :
+  forall a b. shaped(Imp a b) -> shaped(a) /\ shaped(b)
+proof
+  intro a b whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque isShaped
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem the_parts_of_a_conjunction_are_shaped :
+  forall a b. shaped(And a b) -> shaped(a) /\ shaped(b)
+proof
+  intro a b whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque isShaped
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem the_parts_of_a_disjunction_are_shaped :
+  forall a b. shaped(Or a b) -> shaped(a) /\ shaped(b)
+proof
+  intro a b whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque isShaped
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem the_body_of_a_universal_is_shaped : forall a. shaped(All a) -> shaped(a)
+proof
+  intro a whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque isShaped
+  evaluate
+qed
+
+theorem the_body_of_an_existential_is_shaped : forall a. shaped(Ex a) -> shaped(a)
+proof
+  intro a whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque isShaped
+  evaluate
+qed
+
+theorem a_shaped_atom_has_a_predicate_and_a_list :
+  forall q ts. shaped(Atomic q ts) -> returns1(isPredicate, q, True) /\ listed(ts)
+proof
+  intro q ts whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque isShaped closed isPredicate isList
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem the_first_of_shaped_ones_is_shaped :
+  forall p ps. allShaped(p :: ps) -> shaped(p) /\ allShaped(ps)
+proof
+  intro p ps whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque areShaped closed isShaped
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem one_more_shaped_is_shaped :
+  forall p ps. shaped(p) -> allShaped(ps) -> allShaped(p :: ps)
+proof
+  intro p ps one others
+  evaluate
+qed
+
+-- What the checker takes for a formula is shaped. Its parts are the
+-- first and second of what follows its head.
+define shapely(p) := forall k. returns2(isFormula, k, p, True) -> shaped(p)
+
+define shapelyWithin(t) :=
+  shapely(t)
+  /\ (forall a r. t = a :: r -> shapely(a))
+  /\ (forall a b r. t = a :: b :: r -> shapely(b))
+
+theorem a_formula_is_shaped_within : forall t. shapelyWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro k accepted
+      cases accepted as [level testing]
+      symex testing depth 12 opaque isFormula closed isTerm areTerms isPredicate
+      evaluate
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headShapely headFirst headSecond]
+    cases forTail as [tailShapely tailFirst tailSecond]
+    split
+    { intro k accepted
+      cases accepted as [level testing]
+      symex testing depth 10 opaque isFormula closed isTerm areTerms isPredicate
+      { evaluate }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have are : returns2(areTerms, k, two, True) { evaluate }
+        have twoListed := terms_are_a_list are
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have first : returns2(isFormula, k, one, True) { evaluate }
+        have second : returns2(isFormula, k, two, True) { evaluate }
+        have shapedOne := tailFirst isTail first
+        have shapedTwo := tailSecond isTail second
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have first : returns2(isFormula, k, one, True) { evaluate }
+        have second : returns2(isFormula, k, two, True) { evaluate }
+        have shapedOne := tailFirst isTail first
+        have shapedTwo := tailSecond isTail second
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have first : returns2(isFormula, k, one, True) { evaluate }
+        have second : returns2(isFormula, k, two, True) { evaluate }
+        have shapedOne := tailFirst isTail first
+        have shapedTwo := tailSecond isTail second
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have inner : returns2(isFormula, S :: k, one, True) { evaluate }
+        have shapedOne := tailFirst isTail inner
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have inner : returns2(isFormula, S :: k, one, True) { evaluate }
+        have shapedOne := tailFirst isTail inner
+        evaluate
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headShapely
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem a_formula_is_shaped : forall k p. returns2(isFormula, k, p, True) -> shaped(p)
+proof
+  intro k p accepted
+  cases a_formula_is_shaped_within[p] as [whole first second]
+  exact whole accepted
+qed
+
+-- The functions on lists, on a list of shaped trees: they return, and
+-- what they return is again one.
+
+theorem member_returns_among_shaped :
+  forall xs x.
+    allShaped(xs)
+    -> exists w. returns2(member, x, xs, w) /\ ((w = True /\ shaped(x)) \/ w = False)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro x are
+    cases are as [level testing]
+    symex testing depth 6 closed isShaped
+    evaluate
+  }
+  { intro x are
+    cases the_first_of_shaped_ones_is_shaped are as [headShaped tailShaped]
+    cases forTail[x] tailShaped as [w ran either]
+    evaluate_by_cases closed member
+    evaluate
+  }
+qed
+
+theorem remove_returns_shaped :
+  forall xs x. allShaped(xs) -> exists w. returns2(remove, x, xs, w) /\ allShaped(w)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro x are
+    cases are as [level testing]
+    symex testing depth 6 closed isShaped
+    evaluate
+  }
+  { intro x are
+    cases the_first_of_shaped_ones_is_shaped are as [headShaped tailShaped]
+    cases forTail[x] tailShaped as [w ran still]
+    evaluate_by_cases closed remove
+    evaluate
+  }
+qed
+
+theorem union_returns_shaped :
+  forall xs ys.
+    allShaped(xs) -> allShaped(ys) -> exists w. returns2(union, xs, ys, w) /\ allShaped(w)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro ys are others
+    cases are as [level testing]
+    symex testing depth 6 closed isShaped
+    evaluate
+  }
+  { intro ys are others
+    cases the_first_of_shaped_ones_is_shaped are as [headShaped tailShaped]
+    cases forTail[ys] tailShaped others as [w ran still]
+    cases member_returns_among_shaped[ys, head] others as [isIn looked either]
+    evaluate_by_cases closed union member
+    evaluate
+  }
+qed
+
+-- What a key is paired with in a table, if with anything.
+theorem pairedWith_returns :
+  forall pairs key.
+    exists w. returns2(pairedWith, key, pairs, w) /\ (w = None \/ (exists v. w = Some v))
+proof
+  intro pairs
+  induction pairs as head tail forHead forTail
+  { intro key evaluate_by_cases closed pairedWith }
+  { intro key
+    cases forTail[key] as [w ran either]
+    evaluate_by_cases closed pairedWith
+  }
+qed

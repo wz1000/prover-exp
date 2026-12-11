@@ -1,0 +1,688 @@
+-- The checker's functions that put a term for a variable, or a variable
+-- for a name, return for every term; and over a shaped formula they
+-- return, with a shaped formula.
+
+import ../self/formula
+import evaluation
+import bounded
+import termination
+import shapes
+
+define numeral(k) := returns1(isNumber, k, True)
+
+theorem add_returns : forall m n. numeral(m) -> exists w. returns2(add, m, n, w)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro n isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6
+    evaluate
+  }
+  { intro n isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have lower : numeral(tail) { evaluate }
+    cases forTail[n] lower as [w ran]
+    evaluate
+  }
+qed
+
+-- A term's parts are the first and second of what follows its head, so
+-- each induction is on a statement that covers a tree and those two.
+define raises(t) := forall k. numeral(k) -> exists w. returns2(raise, k, t, w)
+
+define raisesWithin(t) :=
+  raises(t)
+  /\ (forall a r. t = a :: r -> raises(a))
+  /\ (forall a b r. t = a :: b :: r -> raises(b))
+
+theorem raise_returns_within : forall t. raisesWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro k isNumeral evaluate_by_cases closed raise add }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headRaises headFirst headSecond]
+    cases forTail as [tailRaises tailFirst tailSecond]
+    split
+    { intro k isNumeral
+      cases a_tree_is_a_pair_or_not[tail] as [first rest isTail]
+      { cases tailFirst isTail isNumeral as [w1 ran1]
+        cases add_returns[k, first] isNumeral as [w2 ran2]
+        cases a_tree_is_a_pair_or_not[rest] as [second more isRest]
+        { have isBoth : tail = first :: second :: more {
+            rewrite isTail rewrite isRest reflexivity
+          }
+          cases tailSecond isBoth isNumeral as [w3 ran3]
+          rewrite isBoth
+          evaluate_by_cases closed raise add
+        }
+        { rewrite isTail evaluate_by_cases closed raise add }
+      }
+      { evaluate_by_cases closed raise add }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headRaises
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem raise_returns : forall t k. numeral(k) -> exists w. returns2(raise, k, t, w)
+proof
+  intro t
+  cases raise_returns_within[t] as [whole first second]
+  exact whole
+qed
+
+define fills(s) := forall t k. numeral(k) -> exists w. returns3(fillTerm, t, k, s, w)
+
+define fillsWithin(s) :=
+  fills(s)
+  /\ (forall a r. s = a :: r -> fills(a))
+  /\ (forall a b r. s = a :: b :: r -> fills(b))
+
+theorem fillTerm_returns_within : forall s. fillsWithin(s)
+proof
+  intro s
+  induction s as head tail forHead forTail
+  { split
+    { intro t k isNumeral evaluate_by_cases closed fillTerm raise }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headFills headFirst headSecond]
+    cases forTail as [tailFills tailFirst tailSecond]
+    split
+    { intro t k isNumeral
+      cases raise_returns[t, k] isNumeral as [raised ranRaise]
+      cases a_tree_is_a_pair_or_not[tail] as [first rest isTail]
+      { cases (tailFirst isTail)[t, k] isNumeral as [w1 ran1]
+        cases a_tree_is_a_pair_or_not[rest] as [second more isRest]
+        { have isBoth : tail = first :: second :: more {
+            rewrite isTail rewrite isRest reflexivity
+          }
+          cases (tailSecond isBoth)[t, k] isNumeral as [w2 ran2]
+          rewrite isBoth
+          evaluate_by_cases closed fillTerm raise
+        }
+        { rewrite isTail evaluate_by_cases closed fillTerm raise }
+      }
+      { evaluate_by_cases closed fillTerm raise }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headFills
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem fillTerm_returns :
+  forall s t k. numeral(k) -> exists w. returns3(fillTerm, t, k, s, w)
+proof
+  intro s
+  cases fillTerm_returns_within[s] as [whole first second]
+  exact whole
+qed
+
+define binds(s) := forall x k. exists w. returns3(bindTerm, x, k, s, w)
+
+define bindsWithin(s) :=
+  binds(s)
+  /\ (forall a r. s = a :: r -> binds(a))
+  /\ (forall a b r. s = a :: b :: r -> binds(b))
+
+theorem bindTerm_returns_within : forall s. bindsWithin(s)
+proof
+  intro s
+  induction s as head tail forHead forTail
+  { split
+    { intro x k evaluate_by_cases closed bindTerm }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headBinds headFirst headSecond]
+    cases forTail as [tailBinds tailFirst tailSecond]
+    split
+    { intro x k
+      cases a_tree_is_a_pair_or_not[tail] as [first rest isTail]
+      { cases (tailFirst isTail)[x, k] as [w1 ran1]
+        cases a_tree_is_a_pair_or_not[rest] as [second more isRest]
+        { have isBoth : tail = first :: second :: more {
+            rewrite isTail rewrite isRest reflexivity
+          }
+          cases (tailSecond isBoth)[x, k] as [w2 ran2]
+          rewrite isBoth
+          evaluate_by_cases closed bindTerm
+        }
+        { rewrite isTail evaluate_by_cases closed bindTerm }
+      }
+      { evaluate_by_cases closed bindTerm }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headBinds
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem bindTerm_returns : forall s x k. exists w. returns3(bindTerm, x, k, s, w)
+proof
+  intro s
+  cases bindTerm_returns_within[s] as [whole first second]
+  exact whole
+qed
+
+define avoided(s) := forall x. exists w. returns2(avoidsTerm, x, s, w)
+
+define avoidedWithin(s) :=
+  avoided(s)
+  /\ (forall a r. s = a :: r -> avoided(a))
+  /\ (forall a b r. s = a :: b :: r -> avoided(b))
+
+theorem avoidsTerm_returns_within : forall s. avoidedWithin(s)
+proof
+  intro s
+  induction s as head tail forHead forTail
+  { split
+    { intro x evaluate_by_cases closed avoidsTerm }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headAvoided headFirst headSecond]
+    cases forTail as [tailAvoided tailFirst tailSecond]
+    split
+    { intro x
+      cases a_tree_is_a_pair_or_not[tail] as [first rest isTail]
+      { cases (tailFirst isTail)[x] as [w1 ran1]
+        cases a_tree_is_a_pair_or_not[rest] as [second more isRest]
+        { have isBoth : tail = first :: second :: more {
+            rewrite isTail rewrite isRest reflexivity
+          }
+          cases (tailSecond isBoth)[x] as [w2 ran2]
+          rewrite isBoth
+          evaluate_by_cases closed avoidsTerm
+        }
+        { rewrite isTail evaluate_by_cases closed avoidsTerm }
+      }
+      { evaluate_by_cases closed avoidsTerm }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headAvoided
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem avoidsTerm_returns : forall s x. exists w. returns2(avoidsTerm, x, s, w)
+proof
+  intro s
+  cases avoidsTerm_returns_within[s] as [whole first second]
+  exact whole
+qed
+
+-- Over the terms of an atom. The function given to map and to all is
+-- code here, as it is where the checker calls them: one of the functions
+-- above with some of its arguments.
+
+notation filler(t) := App (Quote fillTerm) (Quote t)
+
+notation binder(x) := App (Quote bindTerm) (Quote x)
+
+notation mapOver(f, xs) := App (App (Quote map) f) (Quote xs)
+
+notation allOver(f, xs) := App (App (Quote all) f) (Quote xs)
+
+theorem filling_a_list_returns :
+  forall ts t k.
+    numeral(k) -> listed(ts)
+    -> exists w. evaluates(Nil, mapOver(App filler(t) (Quote k), ts), w) /\ listed(w)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro t k isNumeral isList
+    cases isList as [level testing]
+    symex testing depth 6
+    evaluate
+  }
+  { intro t k isNumeral isList
+    cases isList as [level testing]
+    symex testing depth 6 opaque isList
+    have others : listed(tail) { evaluate }
+    cases forTail[t, k] isNumeral others as [w1 ran1 listed1]
+    cases fillTerm_returns[head, t, k] isNumeral as [w2 ran2]
+    evaluate
+    evaluate
+  }
+qed
+
+theorem binding_a_list_returns :
+  forall ts x k.
+    listed(ts) -> exists w. evaluates(Nil, mapOver(App binder(x) (Quote k), ts), w) /\ listed(w)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro x k isList
+    cases isList as [level testing]
+    symex testing depth 6
+    evaluate
+  }
+  { intro x k isList
+    cases isList as [level testing]
+    symex testing depth 6 opaque isList
+    have others : listed(tail) { evaluate }
+    cases forTail[x, k] others as [w1 ran1 listed1]
+    cases bindTerm_returns[head, x, k] as [w2 ran2]
+    evaluate
+    evaluate
+  }
+qed
+
+theorem avoiding_a_list_returns :
+  forall ts x.
+    listed(ts) -> exists w. evaluates(Nil, allOver(App (Quote avoidsTerm) (Quote x), ts), w)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro x isList
+    cases isList as [level testing]
+    symex testing depth 6
+    evaluate
+  }
+  { intro x isList
+    cases isList as [level testing]
+    symex testing depth 6 opaque isList
+    have others : listed(tail) { evaluate }
+    cases forTail[x] others as [w1 ran1]
+    cases avoidsTerm_returns[head, x] as [w2 ran2]
+    evaluate_by_cases closed all avoidsTerm
+  }
+qed
+
+-- Over a shaped formula, which is first taken apart by how it came to
+-- be shaped. A formula's parts are again the first and second of what
+-- follows its head.
+
+notation overWith(f, k, p) := App (App (App (Quote overTerms) f) (Quote k)) (Quote p)
+
+define filled(p) :=
+  forall t k.
+    numeral(k) -> shaped(p)
+    -> exists w. evaluates(Nil, overWith(filler(t), k, p), w) /\ shaped(w)
+
+define filledWithin(p) :=
+  filled(p)
+  /\ (forall a r. p = a :: r -> filled(a))
+  /\ (forall a b r. p = a :: b :: r -> filled(b))
+
+theorem filling_a_formula_returns_within : forall p. filledWithin(p)
+proof
+  intro p
+  induction p as head tail forHead forTail
+  { split
+    { intro t k isNumeral hasShape
+      cases hasShape as [level testing]
+      symex testing depth 12 opaque isShaped closed isPredicate isList
+      evaluate
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headFilled headFirst headSecond]
+    cases forTail as [tailFilled tailFirst tailSecond]
+    split
+    { intro t k isNumeral hasShape
+      cases hasShape as [level testing]
+      symex testing depth 10 opaque isShaped closed isPredicate isList
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases fillTerm_returns[one, t, k] isNumeral as [w1 ran1]
+        cases fillTerm_returns[two, t, k] isNumeral as [w2 ran2]
+        evaluate
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have twoListed : listed(two) { evaluate }
+        cases filling_a_list_returns[two, t, k] isNumeral twoListed as [w1 ran1 listed1]
+        evaluate
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[t, k] isNumeral shapedOne as [w1 ran1 shaped1]
+        cases (tailSecond isTail)[t, k] isNumeral shapedTwo as [w2 ran2 shaped2]
+        evaluate
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[t, k] isNumeral shapedOne as [w1 ran1 shaped1]
+        cases (tailSecond isTail)[t, k] isNumeral shapedTwo as [w2 ran2 shaped2]
+        evaluate
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[t, k] isNumeral shapedOne as [w1 ran1 shaped1]
+        cases (tailSecond isTail)[t, k] isNumeral shapedTwo as [w2 ran2 shaped2]
+        evaluate
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have deeper : numeral(S :: k) { evaluate }
+        cases (tailFirst isTail)[t, S :: k] deeper shapedOne as [w1 ran1 shaped1]
+        evaluate
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have deeper : numeral(S :: k) { evaluate }
+        cases (tailFirst isTail)[t, S :: k] deeper shapedOne as [w1 ran1 shaped1]
+        evaluate
+        evaluate
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headFilled
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+-- The body of a quantifier at a term.
+theorem instantiate_returns_shaped :
+  forall t q. shaped(q) -> exists w. returns2(instantiate, t, q, w) /\ shaped(w)
+proof
+  intro t q hasShape
+  cases filling_a_formula_returns_within[q] as [whole first second]
+  have zero : numeral(0) { evaluate }
+  cases whole[t, 0] zero hasShape as [w ran shapedW]
+  evaluate
+qed
+
+define bound(p) :=
+  forall x k. shaped(p) -> exists w. evaluates(Nil, overWith(binder(x), k, p), w) /\ shaped(w)
+
+define boundWithin(p) :=
+  bound(p)
+  /\ (forall a r. p = a :: r -> bound(a))
+  /\ (forall a b r. p = a :: b :: r -> bound(b))
+
+theorem binding_a_formula_returns_within : forall p. boundWithin(p)
+proof
+  intro p
+  induction p as head tail forHead forTail
+  { split
+    { intro x k hasShape
+      cases hasShape as [level testing]
+      symex testing depth 12 opaque isShaped closed isPredicate isList
+      evaluate
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headBound headFirst headSecond]
+    cases forTail as [tailBound tailFirst tailSecond]
+    split
+    { intro x k hasShape
+      cases hasShape as [level testing]
+      symex testing depth 10 opaque isShaped closed isPredicate isList
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases bindTerm_returns[one, x, k] as [w1 ran1]
+        cases bindTerm_returns[two, x, k] as [w2 ran2]
+        evaluate
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have twoListed : listed(two) { evaluate }
+        cases binding_a_list_returns[two, x, k] twoListed as [w1 ran1 listed1]
+        evaluate
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[x, k] shapedOne as [w1 ran1 shaped1]
+        cases (tailSecond isTail)[x, k] shapedTwo as [w2 ran2 shaped2]
+        evaluate
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[x, k] shapedOne as [w1 ran1 shaped1]
+        cases (tailSecond isTail)[x, k] shapedTwo as [w2 ran2 shaped2]
+        evaluate
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[x, k] shapedOne as [w1 ran1 shaped1]
+        cases (tailSecond isTail)[x, k] shapedTwo as [w2 ran2 shaped2]
+        evaluate
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases (tailFirst isTail)[x, S :: k] shapedOne as [w1 ran1 shaped1]
+        evaluate
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases (tailFirst isTail)[x, S :: k] shapedOne as [w1 ran1 shaped1]
+        evaluate
+        evaluate
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headBound
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+-- A formula as the body of a quantifier over one of its names.
+theorem abstract_returns_shaped :
+  forall x p. shaped(p) -> exists w. returns2(abstract, x, p, w) /\ shaped(w)
+proof
+  intro x p hasShape
+  cases binding_a_formula_returns_within[p] as [whole first second]
+  cases whole[x, 0] hasShape as [w ran shapedW]
+  evaluate
+qed
+
+define free(p) := forall x. shaped(p) -> exists w. returns2(avoids, x, p, w)
+
+define freeWithin(p) :=
+  free(p)
+  /\ (forall a r. p = a :: r -> free(a))
+  /\ (forall a b r. p = a :: b :: r -> free(b))
+
+theorem avoids_returns_within : forall p. freeWithin(p)
+proof
+  intro p
+  induction p as head tail forHead forTail
+  { split
+    { intro x hasShape
+      cases hasShape as [level testing]
+      symex testing depth 12 opaque isShaped closed isPredicate isList
+      evaluate
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headFree headFirst headSecond]
+    cases forTail as [tailFree tailFirst tailSecond]
+    split
+    { intro x hasShape
+      cases hasShape as [level testing]
+      symex testing depth 10 opaque isShaped closed isPredicate isList
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases avoidsTerm_returns[one, x] as [w1 ran1]
+        cases avoidsTerm_returns[two, x] as [w2 ran2]
+        evaluate_by_cases closed avoids avoidsTerm all
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have twoListed : listed(two) { evaluate }
+        cases avoiding_a_list_returns[two, x] twoListed as [w1 ran1]
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[x] shapedOne as [w1 ran1]
+        cases (tailSecond isTail)[x] shapedTwo as [w2 ran2]
+        evaluate_by_cases closed avoids avoidsTerm all
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[x] shapedOne as [w1 ran1]
+        cases (tailSecond isTail)[x] shapedTwo as [w2 ran2]
+        evaluate_by_cases closed avoids avoidsTerm all
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[x] shapedOne as [w1 ran1]
+        cases (tailSecond isTail)[x] shapedTwo as [w2 ran2]
+        evaluate_by_cases closed avoids avoidsTerm all
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases (tailFirst isTail)[x] shapedOne as [w1 ran1]
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases (tailFirst isTail)[x] shapedOne as [w1 ran1]
+        evaluate
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headFree
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+-- Whether a name is in none of a shaped formula, or of a list of them.
+theorem avoids_returns : forall p x. shaped(p) -> exists w. returns2(avoids, x, p, w)
+proof
+  intro p
+  cases avoids_returns_within[p] as [whole first second]
+  exact whole
+qed
+
+theorem avoiding_shaped_ones_returns :
+  forall g x.
+    allShaped(g) -> exists w. evaluates(Nil, allOver(App (Quote avoids) (Quote x), g), w)
+proof
+  intro g
+  induction g as head tail forHead forTail
+  { intro x are
+    cases are as [level testing]
+    symex testing depth 6 closed isShaped
+    evaluate
+  }
+  { intro x are
+    cases the_first_of_shaped_ones_is_shaped are as [headShaped tailShaped]
+    cases forTail[x] tailShaped as [w1 ran1]
+    cases avoids_returns[head, x] headShaped as [w2 ran2]
+    evaluate_by_cases closed all avoids
+  }
+qed
+

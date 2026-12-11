@@ -1,6 +1,7 @@
 module TheorySpec (tests) where
 
 import Data.Map qualified as Map
+import Data.Maybe (listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.IO qualified as Text
@@ -30,6 +31,13 @@ checked file = load (fmap Just . Text.readFile) 100000 file >>= either (assertFa
 -- | The theorems a file proves, latest first.
 theory :: FilePath -> IO [(Text, Thm)]
 theory file = (.proved) <$> checked file
+
+-- | The file's theorems are proved, down to its last, on no hypotheses.
+rests :: FilePath -> Text -> TestTree
+rests file lastOne = testCase file $ do
+  theorems <- theory file
+  fmap fst (listToMaybe theorems) @?= Just lastOne
+  mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
 
 proves :: FilePath -> Text -> Fm0 -> TestTree
 proves file name statement = testCase (Text.unpack name) $ do
@@ -281,6 +289,11 @@ tests =
                   , "isFormula_always_returns"
                   ]
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
+        ]
+    , testGroup
+        "what the checker's functions return for"
+        [ rests "theories/shapes.px" "pairedWith_returns"
+        , rests "theories/substitution.px" "avoiding_shaped_ones_returns"
         ]
     , testGroup
         "pigeonhole"
