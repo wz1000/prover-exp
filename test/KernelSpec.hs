@@ -1,5 +1,7 @@
 module KernelSpec (tests) where
 
+import Data.List (sort)
+import Data.Void (absurd)
 import DeBruijn (pattern IZ)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (Assertion, assertFailure, testCase, (@?=))
@@ -59,11 +61,37 @@ nothingEqualsAll = do
     >>= by . ImpI (equalsAll (free "z"))
     >>= by . AllI "z"
 
+-- | A closed tree, and the same tree with its pairs open.
+held, open :: Tm0
+held = embed (("A" :. "B") :. "C" :. "D")
+open = absurd <$> bare (("A" :. "B") :. "C" :. "D")
+
 tests :: TestTree
 tests =
   testGroup
     "kernel"
-    [ testCase "reflexivity" $ by (Refl "A") `proves` Equal "A" "A"
+    [ testGroup
+        "a tree is the same however its closed parts are held"
+        [ testCase "whole or open" $ do
+            open @?= held
+            held @?= open
+            compare open held @?= EQ
+        , testCase "inside another" $ do
+            (open :. x) @?= (held :. x :: Tm0)
+            compare (x :. held) (x :. open :: Tm0) @?= EQ
+        , testCase "when a variable in it is replaced" $
+            ((("A" :. x) :. "C" :. y :: Tm0) >>= \case Free "x" -> "B"; _ -> "D") @?= held
+        , testCase "and its halves are its halves" $ case held of
+            l :. r -> (l, r) @?= ("A" :. "B", "C" :. "D")
+            _ -> assertFailure "not a pair"
+        , testCase "atoms come first, and variables last" $
+            sort [x, held, "B", "A" :. "A", "A", open :. "A"]
+              @?= ["A", "B", "A" :. "A", held, held :. "A", x :: Tm0]
+        , testCase "a different tree is different" $ do
+            (held == embed (("A" :. "B") :. "C" :. "E")) @?= False
+            (open == "A" :. x) @?= False
+        ]
+    , testCase "reflexivity" $ by (Refl "A") `proves` Equal "A" "A"
     , testCase "implication" $
         (by (Assume aIsB) >>= by . ImpI aIsB) `proves` Imp aIsB aIsB
     , testCase "generalisation" $

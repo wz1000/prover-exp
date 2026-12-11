@@ -270,8 +270,11 @@ replace s z = go
     tm :: Tm c -> Tm c
     tm t
       | is s t = free z
+      | open, null t = t
       | l :. r <- t = tm l :. tm r
       | otherwise = t
+    -- With a variable in it, it is in no tree without one.
+    open = not (null s)
     -- The same tree, which one with a bound variable is not.
     is :: Tm0 -> Tm c -> Bool
     is (Atom a) (Atom b) = a == b

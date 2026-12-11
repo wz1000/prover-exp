@@ -24,7 +24,7 @@ type E = StateT Int (Either Stop)
 -- | @eval budget env code@ is the value of @code@ in @env@, together with
 -- the deepest nesting of applications used to reach it.
 eval :: Int -> Tree -> Tree -> Either Stop (Tree, Int)
-eval budget env code = evalStateT (go env code) budget
+eval budget env code = evalStateT (go (bare env) (bare code)) budget
 
 tick :: E ()
 tick = do
