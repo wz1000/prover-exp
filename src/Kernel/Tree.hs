@@ -1,3 +1,5 @@
+{-# LANGUAGE MagicHash #-}
+
 -- | The one datatype: binary trees with named leaves.
 module Kernel.Tree
   ( T (Atom, (:.), Var)
@@ -18,6 +20,7 @@ import Data.String (IsString (..))
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Void (Void, absurd)
+import GHC.Exts (isTrue#, reallyUnsafePtrEquality#)
 
 -- | Trees with variables drawn from @v@. Substitution is '>>='.
 --
@@ -63,28 +66,40 @@ whole = \case
   Whole t -> Just t
   _ -> Nothing
 
+-- | Whether two trees are one and the same in memory, as the parts of a
+-- tree that was never copied are. It saves comparing them; trees that
+-- are not may be equal all the same.
+identical :: T v -> T v -> Bool
+identical s t = isTrue# (reallyUnsafePtrEquality# s t)
+{-# INLINE identical #-}
+
 instance Eq v => Eq (T v) where
-  Leaf a == Leaf b = a == b
-  Fork a b == Fork c d = a == c && b == d
-  Variable a == Variable b = a == b
-  Whole a == Whole b = a == b
-  Whole (Fork a b) == Fork c d = embed a == c && embed b == d
-  Fork a b == Whole (Fork c d) = a == embed c && b == embed d
-  _ == _ = False
+  s == t =
+    identical s t || case (s, t) of
+      (Leaf a, Leaf b) -> a == b
+      (Fork a b, Fork c d) -> a == c && b == d
+      (Variable a, Variable b) -> a == b
+      (Whole a, Whole b) -> a == b
+      (Whole (Fork a b), Fork c d) -> embed a == c && embed b == d
+      (Fork a b, Whole (Fork c d)) -> a == embed c && b == embed d
+      _ -> False
 
 -- | Atoms, then pairs, then variables.
 instance Ord v => Ord (T v) where
-  compare (Leaf a) (Leaf b) = compare a b
-  compare (Leaf _) _ = LT
-  compare _ (Leaf _) = GT
-  compare (Variable a) (Variable b) = compare a b
-  compare (Variable _) _ = GT
-  compare _ (Variable _) = LT
-  compare (Whole a) (Whole b) = compare a b
-  compare (Fork a b) (Fork c d) = compare a c <> compare b d
-  compare (Whole (Fork a b)) (Fork c d) = compare (embed a) c <> compare (embed b) d
-  compare (Fork a b) (Whole (Fork c d)) = compare a (embed c) <> compare b (embed d)
-  compare _ _ = EQ
+  compare s t
+    | identical s t = EQ
+    | otherwise = case (s, t) of
+        (Leaf a, Leaf b) -> compare a b
+        (Leaf _, _) -> LT
+        (_, Leaf _) -> GT
+        (Variable a, Variable b) -> compare a b
+        (Variable _, _) -> GT
+        (_, Variable _) -> LT
+        (Whole a, Whole b) -> compare a b
+        (Fork a b, Fork c d) -> compare a c <> compare b d
+        (Whole (Fork a b), Fork c d) -> compare (embed a) c <> compare (embed b) d
+        (Fork a b, Whole (Fork c d)) -> compare a (embed c) <> compare b (embed d)
+        _ -> EQ
 
 instance Show v => Show (T v) where
   showsPrec d = \case
