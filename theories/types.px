@@ -2,7 +2,7 @@
 -- judgements "A type at n" and "a = b in A at n"; the usual typing rules
 -- are theorems about them.
 
-define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w
+import programs
 
 def arrow = fun a b -> Pi a (fun x -> b)
 

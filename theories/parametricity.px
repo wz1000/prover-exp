@@ -2,7 +2,7 @@
 -- never sees the type, so it is in the type of each singleton, and can
 -- only return what it was given.
 
-define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w
+import programs
 
 -- The members of t that equal a.
 notation singleton(t, a) := Set t (Clo [t, a] code[z, t, a](Id t z a))

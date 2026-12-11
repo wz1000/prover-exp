@@ -1,0 +1,5 @@
+-- Programs run on their own, and functions applied to arguments.
+
+define halts(c) := exists k v. Eval k Nil c v
+
+define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w

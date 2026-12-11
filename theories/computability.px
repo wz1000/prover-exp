@@ -1,8 +1,6 @@
 -- What programs can and cannot do, proved about the programs themselves.
 
-define halts(c) := exists k v. Eval k Nil c v
-
-define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w
+import programs
 
 -- The function that applies its argument to itself never returns when
 -- applied to itself: an evaluation at one depth needs one at the depth
