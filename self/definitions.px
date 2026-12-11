@@ -92,8 +92,30 @@ def evaluation =
       [evaluates k r a x, evaluates k r b y, Imp (Equal x y) Bot, evaluates k r e v]
   ]
 
--- The numbers below a number, least first.
-def rec below = fun n -> case n of { 0 -> [] ; S :: k -> append (below k) [k] }
+-- The universe of a level is a type.
+def universeType = fun k -> clause [] [tuniverse k, tuniverse k] []
+
+-- For the universes of the levels below a number, least first.
+def rec universeTypes = fun n ->
+  case n of { 0 -> [] ; S :: k -> append (universeTypes k) [universeType k] }
+
+-- A type of a level is a type of the next.
+def lowerType = fun m -> clause [T, T2] [Free T, Free T2] [sameType m (Free T) (Free T2)]
+
+def lowerTypes = fun n -> case n of { 0 -> [] ; S :: m -> [lowerType m] }
+
+-- The members of the universe of a level are the types of that level.
+def universeMember = fun k ->
+  clause [A, B] [tuniverse k, Free A, Free B] [sameType k (Free A) (Free B)]
+
+def rec universeMembers = fun n ->
+  case n of { 0 -> [] ; S :: k -> append (universeMembers k) [universeMember k] }
+
+-- A member at a level is a member at the next.
+def lowerMember = fun m ->
+  clause [T, A, B] [Free T, Free A, Free B] [sameMember m (Free T) (Free A) (Free B)]
+
+def lowerMembers = fun n -> case n of { 0 -> [] ; S :: m -> [lowerMember m] }
 
 -- Families over equal domains that are equal at equal arguments.
 def sameFamily = fun n d f g ->
@@ -131,9 +153,7 @@ def typeClauses = fun n ->
         , Or (sameMember n t b b2) (Equal b b2)
         ]
     ]
-    (append
-      (map (fun i -> clause [] [tuniverse i, tuniverse i] []) (below n))
-      (case n of { 0 -> [] ; S :: m -> [clause [T, T2] [t, t2] [sameType m t t2]] }))
+    (append (universeTypes n) (lowerTypes n))
 
 def memberClauses = fun n ->
   let a = Free A in
@@ -178,9 +198,7 @@ def memberClauses = fun n ->
     , clause [T, A, B] [tid t a b, trefl, trefl]
         [sameType n (tid t a b) (tid t a b), sameMember n t a b]
     ]
-    (append
-      (map (fun i -> clause [A, B] [tuniverse i, a, b] [sameType i a b]) (below n))
-      (case n of { 0 -> [] ; S :: m -> [clause [T, A, B] [t, a, b] [sameMember m t a b]] }))
+    (append (universeMembers n) (lowerMembers n))
 
 def arity = fun p -> case p of { Evaluates -> 4 ; SameType n -> 2 ; SameMember n -> 3 }
 
