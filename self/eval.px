@@ -45,7 +45,12 @@ def whenDone = fun result next ->
 
 -- The value of code in an environment, the deepest nesting of
 -- applications used to reach it, and the steps left over.
-def rec run = fun count env code ->
+--
+-- The functions above are handed to it and not named in it, so that what
+-- it does can be proved of it whatever they are, given what they do.
+def rec runWith = fun helpers count env code ->
+  case helpers of { [spend, max, lookup, same, whenDone] ->
+  let run = runWith helpers in
   case spend count of
     { None -> Exhausted
     ; Some left ->
@@ -92,3 +97,6 @@ def rec run = fun count env code ->
           ; _ -> Stuck
           }
     }
+  }
+
+def run = runWith [spend, max, lookup, same, whenDone]
