@@ -657,4 +657,7 @@ plan sealed known = orKnown (byClauses (orKnown (byClauses go)))
       Nothing ->
         lift (assume (Equal x y) >>= decompose) >>= \case
           Refuted bot -> lift (impI (Equal x y) bot)
-          Equations _ -> throwE (Uncompared x y)
+          -- Or they differ in a part that is known to.
+          Equations es -> case [(e, n) | e <- es, n <- known, n.concl == Imp e.concl Bot] of
+            (e, denial) : _ -> lift (mp denial e >>= impI (Equal x y))
+            [] -> throwE (Uncompared x y)
