@@ -6,7 +6,7 @@ import EvalSpec qualified
 import KernelSpec qualified
 import SurfaceSpec qualified
 import TacticSpec qualified
-import TheoremSpec qualified
+import TheorySpec qualified
 
 main :: IO ()
 main =
@@ -16,6 +16,6 @@ main =
       [ EvalSpec.tests
       , KernelSpec.tests
       , TacticSpec.tests
-      , TheoremSpec.tests
+      , TheorySpec.tests
       , SurfaceSpec.tests
       ]

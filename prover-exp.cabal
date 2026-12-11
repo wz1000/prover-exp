@@ -40,9 +40,6 @@ library
     Tactic
     Tactic.Clause
     Tactic.Eval
-    Theorems.Depth
-    Theorems.Divergence
-    Theorems.Halting
 
   build-depends:
     , base           >=4.20 && <5
@@ -74,7 +71,7 @@ test-suite spec
     KernelSpec
     SurfaceSpec
     TacticSpec
-    TheoremSpec
+    TheorySpec
 
   build-depends:
     , base

@@ -1,0 +1,88 @@
+-- What programs can and cannot do, proved about the programs themselves.
+
+define halts(c) := exists k v. Eval k Nil c v
+
+define applies(f, a, w) := exists k. Eval k Nil (App (Quote f) (Quote a)) w
+
+-- The function that applies its argument to itself never returns when
+-- applied to itself: an evaluation at one depth needs one at the depth
+-- below.
+theorem self_application_loops :
+  forall k v. not (Eval k [Clo Nil (App (Var 0) (Var 0))] (App (Var 0) (Var 0)) v)
+proof
+  intro k
+  induction k
+  { intro v run
+    symex run depth 1
+  }
+  { intro v run
+    symex run depth 1
+    exact ih1 run1
+  }
+qed
+
+theorem omega_diverges :
+  forall k r v. not (Eval k r code((fun x -> x x) (fun x -> x x)) v)
+proof
+  intro k r v run
+  symex run depth 1
+  apply self_application_loops
+qed
+
+-- h answers for every program, and answers True exactly for those that
+-- halt.
+define decides(h) :=
+  forall c.
+    (exists w. applies(h, c, w))
+    /\ (forall w. applies(h, c, w) -> (w = True -> halts(c)) /\ (halts(c) -> w = True))
+
+-- Given a decider, the diagonal function asks it whether its argument
+-- halts when applied to itself, and does the opposite. Applied to itself
+-- it cannot halt, since then the decider would say so and it would loop;
+-- but then the decider answers something else, on which it halts.
+theorem halting : forall h. not decides(h)
+proof
+  intro h decider
+  let diagonal :=
+    Clo [h] code[x, h](if h (App (Quote x) (Quote x)) then (fun y -> y y) (fun y -> y y) else Unit)
+  let program := App (Quote diagonal) (Quote diagonal)
+  cases decider[program] as [answers correct]
+  have never : not halts(program) {
+    intro runs
+    cases runs as [k v run]
+    symex run depth 2
+    { apply self_application_loops }
+    { find not (w = True) as differs
+      have answer : applies(h, program, w) { evaluate }
+      cases correct[w] answer as [whenTrue whenHalts]
+      exact differs (whenHalts runs)
+    }
+  }
+  cases answers as [w answer]
+  cases correct[w] answer as [whenTrue whenHalts]
+  by_cases w = True as isTrue
+  { exact never (whenTrue isTrue) }
+  { apply never
+    cases answer as [k run]
+    symex run depth 1
+    evaluate
+  }
+qed
+
+-- Looking up a variable applies nothing, so it goes the same way at any
+-- depth.
+theorem variable_at_any_depth :
+  forall n k j r v. Eval k r (Var n) v -> Eval j r (Var n) v
+proof
+  intro n
+  induction n
+  { intro k j r v run
+    invert run
+    evaluate
+  }
+  { intro k j r v run
+    invert run
+    have below := ih1[k, j] run1
+    evaluate
+  }
+qed
