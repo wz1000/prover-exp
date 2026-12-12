@@ -14,7 +14,8 @@ define proves(proofs, d, p) :=
   /\ returns1(check, [proofs, d], Proved Nil p)
 
 -- The code has the value in the environment at some depth.
-notation evaluatesSomewhere(env, c, v) := Ex (Atomic Evaluates [Bound 0, Const env, Const c, Const v])
+notation evaluatesSomewhere(env, c, v) :=
+  Ex (Atomic Evaluates [Bound 0, Const env, Const c, Const v])
 
 -- The program halts: it has some value at some depth.
 notation itHalts(c) := Ex (Ex (Atomic Evaluates [Bound 1, Const Nil, Const c, Bound 0]))
@@ -47,7 +48,8 @@ theorem every_evaluation_is_proved :
     Eval k env c v
     -> exists d count.
          Eval d env c v
-         /\ proves(Nil, EvalRun count env c, Atomic Evaluates [Const d, Const env, Const c, Const v])
+         /\ proves(
+              Nil, EvalRun count env c, Atomic Evaluates [Const d, Const env, Const c, Const v])
 proof
   intro k env c v given
   cases the_interpreter_finds_every_value given as [count d rest ran]

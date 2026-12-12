@@ -1,0 +1,46 @@
+-- Settling by proofs whether programs halt.
+
+import check
+import firstorder
+import search
+
+-- The formula that says the program halts: it has some value at some
+-- depth, run with nothing around it.
+def haltsFormula = fun c -> Ex (Ex (evaluates (Bound 1) (Const []) (Const c) (Bound 0)))
+
+def loopsFormula = fun c -> Imp (haltsFormula c) Bot
+
+-- Some True when t is a proof of the logic of trees with evaluation, with
+-- the proofs it cites, that the program halts, from no hypotheses; Some
+-- False when it is one that the program does not halt; None otherwise.
+def settling = fun c t ->
+  case t of
+    { [proofs, d] ->
+        if both (areWithEvaluation proofs) (withEvaluation d)
+          then
+            (case check t of
+              { Proved g p ->
+                  if g == []
+                    then
+                      (if p == haltsFormula c
+                         then Some True
+                         else (if p == loopsFormula c then Some False else None))
+                    else None
+              ; _ -> None
+              })
+          else None
+    ; _ -> None
+    }
+
+-- Whether a program halts, by the first proof that settles it among the
+-- trees made of the atoms of w and of the program. If there is none, it
+-- never returns.
+def decide = fun w c -> case search (settling c) (w :: c) of { t :: answer -> answer ; _ -> None }
+
+-- Some False when t is a proof that the program does not halt, None
+-- otherwise.
+def refuting = fun c t -> case settling c t of { Some False -> Some False ; _ -> None }
+
+-- What the proof a function finds for a program says, if it settles
+-- whether the program halts.
+def answerFor = fun f c -> case settling c (f c) of { Some a -> a ; _ -> None }
