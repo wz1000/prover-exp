@@ -1,0 +1,189 @@
+-- Induction along the terms of the Veblen function, for the families of
+-- level 0.
+--
+-- Every J_a keeps progressive families progressive once every J_g with g
+-- below a does (phijumps.px); what is needed is induction along the
+-- indices for that statement, which speaks of every family. Over the
+-- numbers it is induction on the number. A claim outside the language:
+-- the terms with indices below k stand for the ordinals below φ(k, 0),
+-- those over all the numbers for the ordinals below φ(ω, 0).
+
+import phijumps
+import sums
+
+define keepsAll(m, l, a) := keepsFamilies(m, l, a) /\ keepsProgress(m, l, a)
+
+theorem the_jump_keeps_all_if_those_below_do :
+  forall m l a.
+    anOrder(m, l) -> linearOn(m, l) -> returns1(m, a, True)
+    -> (forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> keepsAll(m, l, g))
+    -> keepsAll(m, l, a)
+proof
+  intro m l a order linear aIn lower
+  have famLower : forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> keepsFamilies(m, l, g) {
+    intro g gIn gBelow
+    cases lower[g] gIn gBelow as [keepsFam keepsProg]
+    exact keepsFam
+  }
+  have allLower :
+    forall g.
+      returns1(m, g, True) -> returns2(l, g, a, True) -> keepsFamilies(m, l, g) /\ keepsProgress(m, l, g) {
+    intro g gIn gBelow
+    exact lower[g] gIn gBelow
+  }
+  split
+  { exact the_jump_keeps_families[m, l, a] order linear famLower }
+  { exact the_jump_keeps_progress[m, l, a] order linear aIn allLower }
+qed
+
+-- Indices that are numbers, in their order.
+
+theorem every_jump_over_numbers_keeps_all :
+  forall m.
+    anOrder(m, numberBelow) -> linearOn(m, numberBelow)
+    -> forall b. returns1(m, b, True) -> keepsAll(m, numberBelow, b)
+proof
+  intro m order linear
+  have below :
+    forall n k. returns2(numberBelow, k, n, True) -> returns1(m, k, True) -> keepsAll(m, numberBelow, k) {
+    intro n
+    induction n as head tail forHead forTail
+    { intro k isBelow kIn
+      cases below_only_what_is_next isBelow as [j isN]
+      have never := atom[S, j]
+      contradiction
+    }
+    { intro k isBelow kIn
+      cases below_only_what_is_next isBelow as [j isN]
+      cases isN as [isS isTail]
+      rewrite isS in isBelow
+      by_cases k = tail as same
+      { rewrite same
+        rewrite same in kIn
+        have lower :
+          forall g. returns1(m, g, True) -> returns2(numberBelow, g, tail, True)
+            -> keepsAll(m, numberBelow, g) {
+          intro g gIn gBelow
+          exact forTail[g] gBelow gIn
+        }
+        exact the_jump_keeps_all_if_those_below_do[m, numberBelow, tail] order linear kIn lower
+      }
+      { exact forTail[k] (below_the_next_and_not_the_one_before isBelow same) kIn }
+    }
+  }
+  intro b bIn
+  exact below[S :: b, b] the_number_before_is_below[b] bIn
+qed
+
+theorem induction_along_the_terms_over_numbers :
+  forall m.
+    anOrder(m, numberBelow) -> linearOn(m, numberBelow)
+    -> inductionAlong(phiTerms(m, numberBelow), phiTermOrder(m, numberBelow))
+proof
+  intro m order linear
+  exact induction_along_the_terms_if_every_jump_keeps_progress[m, numberBelow] order linear
+    (every_jump_over_numbers_keeps_all[m] order linear)
+qed
+
+theorem the_numbers_are_an_order : anOrder(isNumber, numberBelow)
+proof
+  split
+  { intro a
+    exact isNumber_returns[a]
+  }
+  { split
+    { intro a b
+      exact numberBelow_returns[b, a]
+    }
+    { intro a b c first second
+      exact numberBelow_is_transitive[c, a, b] first second
+    }
+  }
+qed
+
+theorem the_numbers_are_linearly_ordered : linearOn(isNumber, numberBelow)
+proof
+  split
+  { intro a aIn
+    exact no_number_is_below_itself[a]
+  }
+  { intro a b aIn bIn differs notBelow
+    exact numbers_are_connected[b, a] aIn bIn differs notBelow
+  }
+qed
+
+-- Transfinite induction up to φ(ω, 0).
+theorem transfinite_induction_up_to_phi_omega_zero :
+  inductionAlong(phiTerms(isNumber, numberBelow), phiTermOrder(isNumber, numberBelow))
+proof
+  exact induction_along_the_terms_over_numbers[isNumber]
+    the_numbers_are_an_order the_numbers_are_linearly_ordered
+qed
+
+-- The numbers below k.
+notation numbersBelow(k) := Clo [k] code[g, k](both (isNumber g) (numberBelow g k))
+
+theorem the_numbers_below_answer :
+  forall k g. exists w. returns1(numbersBelow(k), g, w)
+proof
+  intro k g
+  cases isNumber_returns[g] as [w1 ran1]
+  cases numberBelow_returns[k, g] as [w2 ran2]
+  evaluate_by_cases
+qed
+
+theorem what_is_among_the_numbers_below :
+  forall k g. returns1(numbersBelow(k), g, True) -> returns1(isNumber, g, True)
+proof
+  intro k g isIn
+  cases isNumber_returns[g] as [w1 ran1]
+  cases numberBelow_returns[k, g] as [w2 ran2]
+  by_cases w1 = True as isTrue
+  { rewrite isTrue in ran1
+    exact ran1
+  }
+  { have other : returns1(numbersBelow(k), g, False) { evaluate }
+    have same := evaluates_one_value isIn other
+    contradiction
+  }
+qed
+
+theorem the_numbers_below_are_an_order : forall k. anOrder(numbersBelow(k), numberBelow)
+proof
+  intro k
+  split
+  { intro a
+    exact the_numbers_below_answer[k, a]
+  }
+  { split
+    { intro a b
+      exact numberBelow_returns[b, a]
+    }
+    { intro a b c first second
+      exact numberBelow_is_transitive[c, a, b] first second
+    }
+  }
+qed
+
+theorem the_numbers_below_are_linearly_ordered : forall k. linearOn(numbersBelow(k), numberBelow)
+proof
+  intro k
+  split
+  { intro a aIn
+    exact no_number_is_below_itself[a]
+  }
+  { intro a b aIn bIn differs notBelow
+    exact numbers_are_connected[b, a] (what_is_among_the_numbers_below[k, a] aIn)
+      (what_is_among_the_numbers_below[k, b] bIn) differs notBelow
+  }
+qed
+
+-- Transfinite induction up to φ(k, 0), for every number k.
+theorem transfinite_induction_up_to_phi_of_every_number :
+  forall k.
+    inductionAlong(phiTerms(numbersBelow(k), numberBelow), phiTermOrder(numbersBelow(k), numberBelow))
+proof
+  intro k
+  exact induction_along_the_terms_over_numbers[numbersBelow(k)]
+    the_numbers_below_are_an_order[k] the_numbers_below_are_linearly_ordered[k]
+qed
