@@ -1,4 +1,4 @@
-module TheorySpec (tests) where
+module TheorySpec (tests, heaviest) where
 
 import Control.Concurrent.MVar (modifyMVar, newMVar, swapMVar)
 import Control.Monad (void)
@@ -137,6 +137,26 @@ judges p =
 applySelf, omega :: T v
 applySelf = CApp (CVar Zero) (CVar Zero)
 omega = CApp (CLam (CQuote Nil) applySelf) (CLam (CQuote Nil) applySelf)
+
+-- | The theories that take nearly all the memory there is, each checked
+-- alone and best after every other test.
+heaviest :: TestTree
+heaviest =
+  testGroup
+    "the step inside the logic"
+    [ rests
+        checked
+        "theories/stepinside.px"
+        "the_step_is_proved_by_a_proof_made_of_the_atoms_of_the_stock"
+    , rests
+        checked
+        "theories/accepted.px"
+        "the_consistency_sentence_is_true_and_not_proved_if_a_proof_of_the_step_theorem_is_made_of_the_stock"
+    , rests
+        checked
+        "theories/stockedproof.px"
+        "the_step_is_proved_of_the_stock_if_the_checker_accepts_the_proof"
+    ]
 
 tests :: TestTree
 tests =
@@ -568,22 +588,6 @@ tests =
             theories
             "theories/unprovedconsistency.px"
             "the_consistency_sentence_is_true_and_not_proved_if_the_steps_are"
-        ]
-    , -- Each checked alone: together they do not fit in memory.
-      testGroup
-        "the step inside the logic"
-        [ rests
-            checked
-            "theories/stepinside.px"
-            "the_step_is_proved_by_a_proof_made_of_the_atoms_of_the_stock"
-        , rests
-            checked
-            "theories/accepted.px"
-            "the_consistency_sentence_is_true_and_not_proved_if_a_proof_of_the_step_theorem_is_made_of_the_stock"
-        , rests
-            checked
-            "theories/stockedproof.px"
-            "the_step_is_proved_of_the_stock_if_the_checker_accepts_the_proof"
         ]
     ]
   where

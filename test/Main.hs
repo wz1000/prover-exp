@@ -26,4 +26,5 @@ main =
       , TheorySpec.tests
       , SelfSpec.tests
       , AgdaSpec.tests
+      , TheorySpec.heaviest
       ]
