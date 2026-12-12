@@ -58,6 +58,9 @@ cd agda && agda Everything.agda
 | `ProgramOrder`, `ProgramTrue`, `ExactEvaluation` | With the program's order: induction below each ω_k from the equations, the ordinals laid along it, and all of it together. |
 | `Unfolded`, `Applied`, `Folded` | What the evaluation of each form of code comes to, proved in the fragment with evaluation. |
 | `Uniqueness` | Every model of the equations of the order reads it as `Exact` does. |
+| `Veblen`, `VeblenArithmetic` | The ordinals below Γ₀ in Veblen normal form: an order that can be decided, linear and well-founded; sums, ω^ and the binary Veblen function, with their laws. |
+| `VeblenCantor`, `GammaZero`, `VeblenExamples` | The ordinals below ε₀ among them; the ladder γ_n up to Γ₀; comparisons decided by computation. |
+| `VeblenElimination`, `VeblenPredicative` | Predicative cut elimination for any infinitary calculus whose cuts can be reduced, and the arithmetic of the notations it calls. |
 
 The clauses of the type predicates are not an inductive definition:
 a family of types is asked for at the members of its domain, so
@@ -385,6 +388,47 @@ What this does not say:
   that some hint is accepted. Three of the equations are not among
   those Gentzen's proof uses, and one of them, that b ∙ a is a notation
   when its parts are, asks for two calls of unbounded depth at once.
+
+## Beyond ε₀: the notations below Γ₀
+
+A logic with levels of types is measured by longer orders than ε₀; the
+modules from `Veblen` on make the notations and the cut elimination
+that measure them, so far apart from the kernel.
+
+A term φ⟨ a , b ⟩+ c is read as φ(a, b) + c, φ being the binary Veblen
+function: φ(0, b) = ω^b, and φ(a, ·) for a > 0 enumerates the common
+fixed points of the φ(a′, ·) with a′ < a (`Veblen`). Below Γ₀, the
+least α with φ(α, 0) = α, no other function is needed. The order is
+defined on every term, and is there a strict order that can be
+decided; on the terms in normal form (terms added not increasing, and
+no b a fixed point of φ(a, ·)) it is linear and well-founded, and
+being in normal form can be decided. `VeblenArithmetic` has the sums,
+ω^ and φ on the ordinals, with the laws cut elimination asks of them:
+φ is strictly monotone in its second argument and monotone in its
+first, φ(α, φ(β, γ)) = φ(β, γ) when α < β, each φ(α, β) is above α and
+at least β and closed under sums, and is an ε-number when α > 0.
+
+`VeblenCantor` embeds the Cantor normal forms of `Cantor`, ω^ a + b
+being φ(0, a) + b: the embedding keeps and reflects the order, sums and
+ω^, and its image is exactly the ordinals below ε₀ = φ(1, 0).
+`GammaZero` climbs to Γ₀ by the ladder γ_0 = ε₀, γ_{n+1} = φ(γ_n, 0):
+it increases, and every notation is below some γ_n.
+
+`VeblenPredicative` is the second stage of cut elimination, for an
+abstract calculus: derivations of a height and a bound on the rank of
+their cuts, made of rules with any set of premises (ω-rules among
+them) and of cuts. Given that a cut of rank σ on derivations with cuts
+below σ is replaced by one whose height is the sum of theirs, the cuts
+of ranks from β up to β + ω^ρ are eliminated, the height α becoming
+φ(ρ, α):
+
+```agda
+elim : ∀ ρ → ⊢[ α , β ⊕ ω^⟨ ρ ⟩ ] s → ⊢[ φ ρ α , β ] s
+```
+
+by induction on ρ and, inside it, on the derivation; `VeblenElimination`
+has the facts about the notations this calls. It is not yet applied to
+a calculus of the kernel: nothing here is about the type levels.
 
 ## What it rests on
 

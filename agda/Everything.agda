@@ -17,6 +17,7 @@ import ExactEvaluation
 import Examples
 import FirstOrder
 import Folded
+import GammaZero
 import Gentzen
 import Notations
 import Plain
@@ -29,4 +30,10 @@ import Truth
 import Unfolded
 import Uniqueness
 import UpperBound
+import Veblen
+import VeblenArithmetic
+import VeblenCantor
+import VeblenElimination
+import VeblenExamples
+import VeblenPredicative
 import WithEvaluation
