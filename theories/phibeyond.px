@@ -1,0 +1,710 @@
+-- Past φ(ε₀, 0): orders along which induction holds at level 1 give,
+-- through the Veblen function over them (phihigh.px), orders along which
+-- it holds at level 0. One such order is the sum of two: the members of
+-- the first, tagged Low, all before those of the second, tagged High.
+-- Over the sum of the notations below ε₀ with themselves the terms stand
+-- for the ordinals below φ(ε₀ · 2, 0), among them φ(ε₀, ξ) for every ξ
+-- below that; a claim outside the language.
+
+import phihigh
+
+def twoIn = fun ma mb x -> case x of { Low :: a -> ma a ; High :: b -> mb b ; _ -> False }
+
+def twoBelow = fun la lb x y ->
+  case x of
+    { Low :: a -> (case y of { Low :: b -> la a b ; High :: b -> True ; _ -> False })
+    ; High :: a -> (case y of { High :: b -> lb a b ; _ -> False })
+    ; _ -> False
+    }
+
+notation twoMember(ma, mb) := Clo [ma, mb] code[x, ma, mb](twoIn ma mb x)
+
+notation twoOrder(la, lb) := Clo [la, lb] code[x, la, lb](twoBelow la lb x)
+
+theorem a_low_member_is_in_the_sum :
+  forall ma mb a w. returns1(ma, a, w) -> returns1(twoMember(ma, mb), Low :: a, w)
+proof
+  intro ma mb a w ran
+  cases ran as [level running]
+  symex running depth 1
+  evaluate
+qed
+
+theorem a_high_member_is_in_the_sum :
+  forall ma mb b w. returns1(mb, b, w) -> returns1(twoMember(ma, mb), High :: b, w)
+proof
+  intro ma mb b w ran
+  cases ran as [level running]
+  symex running depth 1
+  evaluate
+qed
+
+theorem low_ones_compare_in_the_sum :
+  forall la lb a b w. returns2(la, a, b, w) -> returns2(twoOrder(la, lb), Low :: a, Low :: b, w)
+proof
+  intro la lb a b w ran
+  cases ran as [level running]
+  symex running depth 2
+  evaluate
+qed
+
+theorem high_ones_compare_in_the_sum :
+  forall la lb a b w. returns2(lb, a, b, w) -> returns2(twoOrder(la, lb), High :: a, High :: b, w)
+proof
+  intro la lb a b w ran
+  cases ran as [level running]
+  symex running depth 2
+  evaluate
+qed
+
+theorem a_low_one_is_below_a_high_one :
+  forall la lb a b. returns2(twoOrder(la, lb), Low :: a, High :: b, True)
+proof
+  intro la lb a b
+  evaluate
+qed
+
+-- What is in the sum, and how it compares.
+
+theorem a_low_one_in_the_sum_is_in_the_first :
+  forall ma mb a. returns1(twoMember(ma, mb), Low :: a, True) -> returns1(ma, a, True)
+proof
+  intro ma mb a isIn
+  cases isIn as [level testing]
+  symex testing depth 6 opaque twoIn
+  evaluate
+qed
+
+theorem a_high_one_in_the_sum_is_in_the_second :
+  forall ma mb b. returns1(twoMember(ma, mb), High :: b, True) -> returns1(mb, b, True)
+proof
+  intro ma mb b isIn
+  cases isIn as [level testing]
+  symex testing depth 6 opaque twoIn
+  evaluate
+qed
+
+theorem nothing_else_is_in_the_sum :
+  forall ma mb t c.
+    not (t = Low) -> not (t = High) -> returns1(twoMember(ma, mb), t :: c, False)
+proof
+  intro ma mb t c notLow notHigh
+  evaluate
+qed
+
+theorem nothing_atomic_is_in_the_sum :
+  forall ma mb x. atomic(x) -> returns1(twoMember(ma, mb), x, False)
+proof
+  intro ma mb x isAtom
+  evaluate
+qed
+
+theorem low_ones_below_in_the_sum :
+  forall la lb a b. returns2(twoOrder(la, lb), Low :: a, Low :: b, True) -> returns2(la, a, b, True)
+proof
+  intro la lb a b isBelow
+  cases isBelow as [level comparing]
+  symex comparing depth 6 opaque twoBelow
+  evaluate
+qed
+
+theorem high_ones_below_in_the_sum :
+  forall la lb a b. returns2(twoOrder(la, lb), High :: a, High :: b, True) -> returns2(lb, a, b, True)
+proof
+  intro la lb a b isBelow
+  cases isBelow as [level comparing]
+  symex comparing depth 6 opaque twoBelow
+  evaluate
+qed
+
+theorem no_high_one_is_below_a_low_one :
+  forall la lb a b. returns2(twoOrder(la, lb), High :: a, Low :: b, False)
+proof
+  intro la lb a b
+  evaluate
+qed
+
+notation lowPart(f) := Clo [f] code[a, f](f (Low :: a))
+
+notation highPart(f) := Clo [f] code[b, f](f (High :: b))
+
+theorem what_the_low_part_makes :
+  forall f a t. applies(f, Low :: a, t) -> applies(lowPart(f), a, t)
+proof
+  intro f a t ran
+  cases ran as [level running]
+  symex running depth 1
+  evaluate
+qed
+
+theorem what_the_high_part_makes :
+  forall f b t. applies(f, High :: b, t) -> applies(highPart(f), b, t)
+proof
+  intro f b t ran
+  cases ran as [level running]
+  symex running depth 1
+  evaluate
+qed
+
+theorem the_low_part_makes_propositions :
+  forall f. propositionsHigh(f) -> propositionsHigh(lowPart(f))
+proof
+  intro f props a
+  cases props[Low :: a] as [t ran tProp]
+  exists t
+  split
+  { exact what_the_low_part_makes[f, a, t] ran }
+  { exact tProp }
+qed
+
+theorem the_high_part_makes_propositions :
+  forall f. propositionsHigh(f) -> propositionsHigh(highPart(f))
+proof
+  intro f props b
+  cases props[High :: b] as [t ran tProp]
+  exists t
+  split
+  { exact what_the_high_part_makes[f, b, t] ran }
+  { exact tProp }
+qed
+
+theorem holding_in_the_low_part :
+  forall f a. propositionsHigh(f) -> holdsAtHigh(lowPart(f), a) -> holdsAtHigh(f, Low :: a)
+proof
+  intro f a props holding
+  cases holding as [t ran standing]
+  cases props[Low :: a] as [t2 ran2 tProp]
+  have same := a_program_returns_one_value ran (what_the_low_part_makes[f, a, t2] ran2)
+  rewrite same in standing
+  exists t2
+  split
+  { exact ran2 }
+  { exact standing }
+qed
+
+theorem holding_in_the_high_part :
+  forall f b. propositionsHigh(f) -> holdsAtHigh(highPart(f), b) -> holdsAtHigh(f, High :: b)
+proof
+  intro f b props holding
+  cases holding as [t ran standing]
+  cases props[High :: b] as [t2 ran2 tProp]
+  have same := a_program_returns_one_value ran (what_the_high_part_makes[f, b, t2] ran2)
+  rewrite same in standing
+  exists t2
+  split
+  { exact ran2 }
+  { exact standing }
+qed
+
+theorem holding_as_the_low_part :
+  forall f a. holdsAtHigh(f, Low :: a) -> holdsAtHigh(lowPart(f), a)
+proof
+  intro f a holding
+  cases holding as [t ran standing]
+  exists t
+  split
+  { exact what_the_low_part_makes[f, a, t] ran }
+  { exact standing }
+qed
+
+theorem holding_as_the_high_part :
+  forall f b. holdsAtHigh(f, High :: b) -> holdsAtHigh(highPart(f), b)
+proof
+  intro f b holding
+  cases holding as [t ran standing]
+  exists t
+  split
+  { exact what_the_high_part_makes[f, b, t] ran }
+  { exact standing }
+qed
+
+-- Induction at level 1 along a sum of two orders along which it holds:
+-- first along the low part, then along the high part, below which all of
+-- the low part lies.
+theorem induction_at_level_one_along_a_sum_of_two :
+  forall ma la mb lb.
+    inductionAlongHigh(ma, la) -> inductionAlongHigh(mb, lb)
+    -> inductionAlongHigh(twoMember(ma, mb), twoOrder(la, lb))
+proof
+  intro ma la mb lb indA indB f props prog
+  have lowProg : progressiveAlongHigh(ma, la, lowPart(f)) {
+    intro a aIn lower
+    have below :
+      forall x.
+        returns1(twoMember(ma, mb), x, True) -> returns2(twoOrder(la, lb), x, Low :: a, True)
+        -> holdsAtHigh(f, x) {
+      intro x xIn xBelow
+      cases a_tree_is_a_pair_or_not[x] as [t c isX]
+      { rewrite isX
+        rewrite isX in xIn
+        rewrite isX in xBelow
+        by_cases t = Low as isLow
+        { rewrite isLow
+          rewrite isLow in xIn
+          rewrite isLow in xBelow
+          have cIn := a_low_one_in_the_sum_is_in_the_first[ma, mb, c] xIn
+          exact holding_in_the_low_part[f, c] props
+            (lower[c] cIn (low_ones_below_in_the_sum[la, lb, c, a] xBelow))
+        }
+        { by_cases t = High as isHigh
+          { rewrite isHigh in xBelow
+            have never := evaluates_one_value xBelow no_high_one_is_below_a_low_one[la, lb, c, a]
+            contradiction
+          }
+          { have never := evaluates_one_value xIn
+              (nothing_else_is_in_the_sum[ma, mb, t, c] isLow isHigh)
+            contradiction
+          }
+        }
+      }
+      { have never := evaluates_one_value xIn
+          (nothing_atomic_is_in_the_sum[ma, mb, x] (the (atomic(x))))
+        contradiction
+      }
+    }
+    exact holding_as_the_low_part[f, a]
+      (prog[Low :: a] (a_low_member_is_in_the_sum[ma, mb, a, True] aIn) below)
+  }
+  have lowAll := indA[lowPart(f)] (the_low_part_makes_propositions[f] props) lowProg
+  have highProg : progressiveAlongHigh(mb, lb, highPart(f)) {
+    intro b bIn lower
+    have below :
+      forall x.
+        returns1(twoMember(ma, mb), x, True) -> returns2(twoOrder(la, lb), x, High :: b, True)
+        -> holdsAtHigh(f, x) {
+      intro x xIn xBelow
+      cases a_tree_is_a_pair_or_not[x] as [t c isX]
+      { rewrite isX
+        rewrite isX in xIn
+        rewrite isX in xBelow
+        by_cases t = Low as isLow
+        { rewrite isLow
+          rewrite isLow in xIn
+          have cIn := a_low_one_in_the_sum_is_in_the_first[ma, mb, c] xIn
+          exact holding_in_the_low_part[f, c] props (lowAll[c] cIn)
+        }
+        { by_cases t = High as isHigh
+          { rewrite isHigh
+            rewrite isHigh in xIn
+            rewrite isHigh in xBelow
+            have cIn := a_high_one_in_the_sum_is_in_the_second[ma, mb, c] xIn
+            exact holding_in_the_high_part[f, c] props
+              (lower[c] cIn (high_ones_below_in_the_sum[la, lb, c, b] xBelow))
+          }
+          { have never := evaluates_one_value xIn
+              (nothing_else_is_in_the_sum[ma, mb, t, c] isLow isHigh)
+            contradiction
+          }
+        }
+      }
+      { have never := evaluates_one_value xIn
+          (nothing_atomic_is_in_the_sum[ma, mb, x] (the (atomic(x))))
+        contradiction
+      }
+    }
+    exact holding_as_the_high_part[f, b]
+      (prog[High :: b] (a_high_member_is_in_the_sum[ma, mb, b, True] bIn) below)
+  }
+  have highAll := indB[highPart(f)] (the_high_part_makes_propositions[f] props) highProg
+  intro x xIn
+  cases a_tree_is_a_pair_or_not[x] as [t c isX]
+  { rewrite isX
+    rewrite isX in xIn
+    by_cases t = Low as isLow
+    { rewrite isLow
+      rewrite isLow in xIn
+      exact holding_in_the_low_part[f, c] props
+        (lowAll[c] (a_low_one_in_the_sum_is_in_the_first[ma, mb, c] xIn))
+    }
+    { by_cases t = High as isHigh
+      { rewrite isHigh
+        rewrite isHigh in xIn
+        exact holding_in_the_high_part[f, c] props
+          (highAll[c] (a_high_one_in_the_sum_is_in_the_second[ma, mb, c] xIn))
+      }
+      { have never := evaluates_one_value xIn (nothing_else_is_in_the_sum[ma, mb, t, c] isLow isHigh)
+        contradiction
+      }
+    }
+  }
+  { have never := evaluates_one_value xIn (nothing_atomic_is_in_the_sum[ma, mb, x] (the (atomic(x))))
+    contradiction
+  }
+qed
+
+theorem a_low_one_is_below_no_untagged_one :
+  forall la lb a u b. not (u = Low) -> not (u = High) -> returns2(twoOrder(la, lb), Low :: a, u :: b, False)
+proof
+  intro la lb a u b notLow notHigh
+  evaluate
+qed
+
+theorem a_high_one_is_below_only_high_ones :
+  forall la lb a u b. not (u = High) -> returns2(twoOrder(la, lb), High :: a, u :: b, False)
+proof
+  intro la lb a u b notHigh
+  evaluate
+qed
+
+theorem an_untagged_one_is_below_nothing :
+  forall la lb t a y. not (t = Low) -> not (t = High) -> returns2(twoOrder(la, lb), t :: a, y, False)
+proof
+  intro la lb t a y notLow notHigh
+  evaluate
+qed
+
+theorem nothing_atomic_is_below_in_the_sum_of_two :
+  forall la lb x y. atomic(x) -> returns2(twoOrder(la, lb), x, y, False)
+proof
+  intro la lb x y isAtom
+  evaluate
+qed
+
+theorem nothing_is_below_what_is_atomic_in_the_sum_of_two :
+  forall la lb t a y. atomic(y) -> returns2(twoOrder(la, lb), t :: a, y, False)
+proof
+  intro la lb t a y isAtom
+  evaluate_by_cases
+qed
+
+theorem only_pairs_compare_in_the_sum_of_two :
+  forall la lb x y. returns2(twoOrder(la, lb), x, y, True) -> exists t a u b. x = t :: a /\ y = u :: b
+proof
+  intro la lb x y isBelow
+  cases a_tree_is_a_pair_or_not[x] as [t a isX]
+  { cases a_tree_is_a_pair_or_not[y] as [u b isY]
+    { exists t a u b
+      split
+      { exact isX }
+      { exact isY }
+    }
+    { rewrite isX in isBelow
+      have other := nothing_is_below_what_is_atomic_in_the_sum_of_two[la, lb, t, a, y] (the (atomic(y)))
+      have same := evaluates_one_value isBelow other
+      contradiction
+    }
+  }
+  { have other := nothing_atomic_is_below_in_the_sum_of_two[la, lb, x, y] (the (atomic(x)))
+    have same := evaluates_one_value isBelow other
+    contradiction
+  }
+qed
+
+theorem the_sum_of_two_is_transitive :
+  forall ma la mb lb.
+    anOrder(ma, la) -> anOrder(mb, lb)
+    -> forall x y z.
+         returns2(twoOrder(la, lb), x, y, True) -> returns2(twoOrder(la, lb), y, z, True)
+         -> returns2(twoOrder(la, lb), x, z, True)
+proof
+  intro ma la mb lb orderA orderB x y z first second
+  cases orderA as [maAnswers laAnswers laTransitive]
+  cases orderB as [mbAnswers lbAnswers lbTransitive]
+  cases only_pairs_compare_in_the_sum_of_two[la, lb, x, y] first as [t a u b isX isY]
+  cases only_pairs_compare_in_the_sum_of_two[la, lb, y, z] second as [u2 b2 v c isY2 isZ]
+  rewrite isX
+  rewrite isX in first
+  rewrite isY in first
+  rewrite isY in second
+  rewrite isZ
+  rewrite isZ in second
+  by_cases t = Low as tLow
+  { rewrite tLow
+    rewrite tLow in first
+    by_cases u = Low as uLow
+    { rewrite uLow in first
+      rewrite uLow in second
+      have ab := low_ones_below_in_the_sum[la, lb, a, b] first
+      by_cases v = Low as vLow
+      { rewrite vLow
+        rewrite vLow in second
+        have bc := low_ones_below_in_the_sum[la, lb, b, c] second
+        exact low_ones_compare_in_the_sum[la, lb, a, c, True] (laTransitive ab bc)
+      }
+      { by_cases v = High as vHigh
+        { rewrite vHigh
+          exact a_low_one_is_below_a_high_one[la, lb, a, c]
+        }
+        { have never := evaluates_one_value second
+            (a_low_one_is_below_no_untagged_one[la, lb, b, v, c] vLow vHigh)
+          contradiction
+        }
+      }
+    }
+    { by_cases u = High as uHigh
+      { rewrite uHigh in second
+        by_cases v = High as vHigh
+        { rewrite vHigh
+          exact a_low_one_is_below_a_high_one[la, lb, a, c]
+        }
+        { have never := evaluates_one_value second (a_high_one_is_below_only_high_ones[la, lb, b, v, c] vHigh)
+          contradiction
+        }
+      }
+      { have never := evaluates_one_value first (a_low_one_is_below_no_untagged_one[la, lb, a, u, b] uLow uHigh)
+        contradiction
+      }
+    }
+  }
+  { by_cases t = High as tHigh
+    { rewrite tHigh
+      rewrite tHigh in first
+      by_cases u = High as uHigh
+      { rewrite uHigh in first
+        rewrite uHigh in second
+        have ab := high_ones_below_in_the_sum[la, lb, a, b] first
+        by_cases v = High as vHigh
+        { rewrite vHigh
+          rewrite vHigh in second
+          have bc := high_ones_below_in_the_sum[la, lb, b, c] second
+          exact high_ones_compare_in_the_sum[la, lb, a, c, True] (lbTransitive ab bc)
+        }
+        { have never := evaluates_one_value second (a_high_one_is_below_only_high_ones[la, lb, b, v, c] vHigh)
+          contradiction
+        }
+      }
+      { have never := evaluates_one_value first (a_high_one_is_below_only_high_ones[la, lb, a, u, b] uHigh)
+        contradiction
+      }
+    }
+    { have never := evaluates_one_value first (an_untagged_one_is_below_nothing[la, lb, t, a, u :: b] tLow tHigh)
+      contradiction
+    }
+  }
+qed
+
+theorem the_sum_of_two_is_an_order :
+  forall ma la mb lb. anOrder(ma, la) -> anOrder(mb, lb) -> anOrder(twoMember(ma, mb), twoOrder(la, lb))
+proof
+  intro ma la mb lb orderA orderB
+  have orderA2 := orderA
+  have orderB2 := orderB
+  cases orderA2 as [maAnswers laAnswers laTransitive]
+  cases orderB2 as [mbAnswers lbAnswers lbTransitive]
+  split
+  { intro x
+    cases a_tree_is_a_pair_or_not[x] as [t a isX]
+    { rewrite isX
+      by_cases t = Low as tLow
+      { rewrite tLow
+        cases maAnswers[a] as [w ran]
+        exists w
+        exact a_low_member_is_in_the_sum[ma, mb, a, w] ran
+      }
+      { by_cases t = High as tHigh
+        { rewrite tHigh
+          cases mbAnswers[a] as [w ran]
+          exists w
+          exact a_high_member_is_in_the_sum[ma, mb, a, w] ran
+        }
+        { exists False
+          exact nothing_else_is_in_the_sum[ma, mb, t, a] tLow tHigh
+        }
+      }
+    }
+    { exists False
+      exact nothing_atomic_is_in_the_sum[ma, mb, x] (the (atomic(x)))
+    }
+  }
+  { split
+    { intro x y
+      cases a_tree_is_a_pair_or_not[x] as [t a isX]
+      { rewrite isX
+        cases a_tree_is_a_pair_or_not[y] as [u b isY]
+        { rewrite isY
+          by_cases t = Low as tLow
+          { rewrite tLow
+            by_cases u = Low as uLow
+            { rewrite uLow
+              cases laAnswers[a, b] as [w ran]
+              exists w
+              exact low_ones_compare_in_the_sum[la, lb, a, b, w] ran
+            }
+            { by_cases u = High as uHigh
+              { rewrite uHigh
+                exists True
+                exact a_low_one_is_below_a_high_one[la, lb, a, b]
+              }
+              { exists False
+                exact a_low_one_is_below_no_untagged_one[la, lb, a, u, b] uLow uHigh
+              }
+            }
+          }
+          { by_cases t = High as tHigh
+            { rewrite tHigh
+              by_cases u = High as uHigh
+              { rewrite uHigh
+                cases lbAnswers[a, b] as [w ran]
+                exists w
+                exact high_ones_compare_in_the_sum[la, lb, a, b, w] ran
+              }
+              { exists False
+                exact a_high_one_is_below_only_high_ones[la, lb, a, u, b] uHigh
+              }
+            }
+            { exists False
+              exact an_untagged_one_is_below_nothing[la, lb, t, a, u :: b] tLow tHigh
+            }
+          }
+        }
+        { exists False
+          exact nothing_is_below_what_is_atomic_in_the_sum_of_two[la, lb, t, a, y] (the (atomic(y)))
+        }
+      }
+      { exists False
+        exact nothing_atomic_is_below_in_the_sum_of_two[la, lb, x, y] (the (atomic(x)))
+      }
+    }
+    { intro x y z first second
+      exact (the_sum_of_two_is_transitive[ma, la, mb, lb] orderA orderB)[x, y, z] first second
+    }
+  }
+qed
+
+theorem the_sum_of_two_is_linear :
+  forall ma la mb lb.
+    anOrder(ma, la) -> anOrder(mb, lb) -> linearOn(ma, la) -> linearOn(mb, lb)
+    -> linearOn(twoMember(ma, mb), twoOrder(la, lb))
+proof
+  intro ma la mb lb orderA orderB linearA linearB
+  cases orderA as [maAnswers laAnswers laTransitive]
+  cases orderB as [mbAnswers lbAnswers lbTransitive]
+  cases linearA as [irreflexiveA connectedA]
+  cases linearB as [irreflexiveB connectedB]
+  split
+  { intro x xIn isBelow
+    cases only_pairs_compare_in_the_sum_of_two[la, lb, x, x] isBelow as [t a u b isX isX2]
+    rewrite isX in xIn
+    rewrite isX in isBelow
+    by_cases t = Low as tLow
+    { rewrite tLow in xIn
+      rewrite tLow in isBelow
+      exact irreflexiveA[a] (a_low_one_in_the_sum_is_in_the_first[ma, mb, a] xIn)
+        (low_ones_below_in_the_sum[la, lb, a, a] isBelow)
+    }
+    { by_cases t = High as tHigh
+      { rewrite tHigh in xIn
+        rewrite tHigh in isBelow
+        exact irreflexiveB[a] (a_high_one_in_the_sum_is_in_the_second[ma, mb, a] xIn)
+          (high_ones_below_in_the_sum[la, lb, a, a] isBelow)
+      }
+      { have never := evaluates_one_value xIn (nothing_else_is_in_the_sum[ma, mb, t, a] tLow tHigh)
+        contradiction
+      }
+    }
+  }
+  { intro x y xIn yIn differs notBelow
+    cases a_tree_is_a_pair_or_not[x] as [t a isX]
+    { cases a_tree_is_a_pair_or_not[y] as [u b isY]
+      { rewrite isX
+        rewrite isY
+        rewrite isX in xIn
+        rewrite isY in yIn
+        rewrite isX in differs
+        rewrite isY in differs
+        rewrite isX in notBelow
+        rewrite isY in notBelow
+        by_cases t = Low as tLow
+        { rewrite tLow
+          rewrite tLow in xIn
+          rewrite tLow in differs
+          rewrite tLow in notBelow
+          have aIn := a_low_one_in_the_sum_is_in_the_first[ma, mb, a] xIn
+          by_cases u = Low as uLow
+          { rewrite uLow
+            rewrite uLow in yIn
+            rewrite uLow in differs
+            rewrite uLow in notBelow
+            have bIn := a_low_one_in_the_sum_is_in_the_first[ma, mb, b] yIn
+            have abDiffer : not (a = b) {
+              intro same
+              apply differs
+              rewrite same
+              reflexivity
+            }
+            have notAB : not returns2(la, a, b, True) {
+              intro ab
+              exact notBelow (low_ones_compare_in_the_sum[la, lb, a, b, True] ab)
+            }
+            exact low_ones_compare_in_the_sum[la, lb, b, a, True] (connectedA[a, b] aIn bIn abDiffer notAB)
+          }
+          { by_cases u = High as uHigh
+            { rewrite uHigh in notBelow
+              have never := notBelow a_low_one_is_below_a_high_one[la, lb, a, b]
+              contradiction
+            }
+            { have never := evaluates_one_value yIn (nothing_else_is_in_the_sum[ma, mb, u, b] uLow uHigh)
+              contradiction
+            }
+          }
+        }
+        { by_cases t = High as tHigh
+          { rewrite tHigh
+            rewrite tHigh in xIn
+            rewrite tHigh in differs
+            rewrite tHigh in notBelow
+            have aIn := a_high_one_in_the_sum_is_in_the_second[ma, mb, a] xIn
+            by_cases u = Low as uLow
+            { rewrite uLow
+              exact a_low_one_is_below_a_high_one[la, lb, b, a]
+            }
+            { by_cases u = High as uHigh
+              { rewrite uHigh
+                rewrite uHigh in yIn
+                rewrite uHigh in differs
+                rewrite uHigh in notBelow
+                have bIn := a_high_one_in_the_sum_is_in_the_second[ma, mb, b] yIn
+                have abDiffer : not (a = b) {
+                  intro same
+                  apply differs
+                  rewrite same
+                  reflexivity
+                }
+                have notAB : not returns2(lb, a, b, True) {
+                  intro ab
+                  exact notBelow (high_ones_compare_in_the_sum[la, lb, a, b, True] ab)
+                }
+                exact high_ones_compare_in_the_sum[la, lb, b, a, True]
+                  (connectedB[a, b] aIn bIn abDiffer notAB)
+              }
+              { have never := evaluates_one_value yIn
+                  (nothing_else_is_in_the_sum[ma, mb, u, b] uLow uHigh)
+                contradiction
+              }
+            }
+          }
+          { have never := evaluates_one_value xIn (nothing_else_is_in_the_sum[ma, mb, t, a] tLow tHigh)
+            contradiction
+          }
+        }
+      }
+      { have never := evaluates_one_value yIn (nothing_atomic_is_in_the_sum[ma, mb, y] (the (atomic(y))))
+        contradiction
+      }
+    }
+    { have never := evaluates_one_value xIn (nothing_atomic_is_in_the_sum[ma, mb, x] (the (atomic(x))))
+      contradiction
+    }
+  }
+qed
+
+-- Transfinite induction up to φ(ε₀ · 2, 0): along the terms whose
+-- indices are the notations below ε₀, tagged Low, and after them the
+-- same notations tagged High, which stand for ε₀ + α.
+theorem transfinite_induction_up_to_phi_of_epsilon_zero_times_two :
+  inductionAlong(
+    phiTerms(twoMember(isOrdinal, isOrdinal), twoOrder(precedes, precedes)),
+    phiTermOrder(twoMember(isOrdinal, isOrdinal), twoOrder(precedes, precedes)))
+proof
+  exact induction_at_level_one_along_the_indices_gives_induction_along_the_terms[
+      twoMember(isOrdinal, isOrdinal), twoOrder(precedes, precedes)]
+    (the_sum_of_two_is_an_order[isOrdinal, precedes, isOrdinal, precedes]
+      the_notations_below_epsilon_zero_are_an_order the_notations_below_epsilon_zero_are_an_order)
+    (the_sum_of_two_is_linear[isOrdinal, precedes, isOrdinal, precedes]
+      the_notations_below_epsilon_zero_are_an_order the_notations_below_epsilon_zero_are_an_order
+      the_notations_below_epsilon_zero_are_linearly_ordered
+      the_notations_below_epsilon_zero_are_linearly_ordered)
+    (induction_at_level_one_along_a_sum_of_two[isOrdinal, precedes, isOrdinal, precedes]
+      induction_along_the_notations_below_epsilon_zero_at_level_one
+      induction_along_the_notations_below_epsilon_zero_at_level_one)
+qed
