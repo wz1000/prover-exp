@@ -129,24 +129,24 @@ universe : ℕ → String
 universe i = "universe-" <> show i
 
 -- Types are equal when built alike from equal parts; a type of a lower
--- level is a type.
-sameType : ℕ → List Clause
-sameType l =
-  ( clause "nat" [] (TNat ∷ TNat ∷ []) []
-      ∷ clause "tree" [] (TTree ∷ TTree ∷ []) []
-      ∷ binder "pi" (λ d f → TPi d f)
-      ∷ binder "isect" (λ d f → TIsect d f)
-      ∷ binder "sigma" (λ d f → TSigma d f)
-      ∷ binder "set" (λ d f → TSet d f)
-      ∷ clause
-        "id"
-        ("t" ∷ "a" ∷ "b" ∷ "t'" ∷ "a'" ∷ "b'" ∷ [])
-        (TId t a b ∷ TId t′ a′ b′ ∷ [])
-        (EqType l t t′ ∷ Or (EqMember l t a a′) (Equal a a′) ∷ Or (EqMember l t b b′) (Equal b b′) ∷ [])
-      ∷ []
-  )
-    ++ applyUpTo (λ i → clause (universe i) [] (TUniverse (embed (numeral i)) ∷ TUniverse (embed (numeral i)) ∷ []) []) l
-    ++ lower l
+-- level is a type. The clauses come in three lots, as in the kernel:
+-- those every level has, one for each universe below, and one for the
+-- level below if there is one.
+
+typeFormers : ℕ → List Clause
+typeFormers l =
+  clause "nat" [] (TNat ∷ TNat ∷ []) []
+    ∷ clause "tree" [] (TTree ∷ TTree ∷ []) []
+    ∷ binder "pi" (λ d f → TPi d f)
+    ∷ binder "isect" (λ d f → TIsect d f)
+    ∷ binder "sigma" (λ d f → TSigma d f)
+    ∷ binder "set" (λ d f → TSet d f)
+    ∷ clause
+      "id"
+      ("t" ∷ "a" ∷ "b" ∷ "t'" ∷ "a'" ∷ "b'" ∷ [])
+      (TId t a b ∷ TId t′ a′ b′ ∷ [])
+      (EqType l t t′ ∷ Or (EqMember l t a a′) (Equal a a′) ∷ Or (EqMember l t b b′) (Equal b b′) ∷ [])
+    ∷ []
   where
     a = ` "a"
     a′ = ` "a'"
@@ -167,54 +167,59 @@ sameType l =
         (form d f ∷ form d′ f′ ∷ [])
         (EqType l d d′ ∷ sameFamily l d f f′ ∷ [])
 
-    lower : ℕ → List Clause
-    lower zero = []
-    lower (suc below) = clause "lower" ("t" ∷ "t'" ∷ []) (t ∷ t′ ∷ []) (EqType below t t′ ∷ []) ∷ []
+universeType : ℕ → Clause
+universeType i =
+  clause (universe i) [] (TUniverse (embed (numeral i)) ∷ TUniverse (embed (numeral i)) ∷ []) []
 
-sameMember : ℕ → List Clause
-sameMember l =
-  ( clause "zero" [] (TNat ∷ Zero ∷ Zero ∷ []) []
-      ∷ clause "succ" ("a" ∷ "b" ∷ []) (TNat ∷ Succ a ∷ Succ b ∷ []) (EqMember l TNat a b ∷ [])
-      ∷ clause "tree" ("a" ∷ []) (TTree ∷ a ∷ a ∷ []) []
-      ∷ clause
-        "pi"
-        ("d" ∷ "f" ∷ "a" ∷ "b" ∷ [])
-        (TPi d f ∷ a ∷ b ∷ [])
-        (EqType l (TPi d f) (TPi d f) ∷ pointwise ∷ [])
-      ∷ clause
-        "isect"
-        ("d" ∷ "f" ∷ "a" ∷ "b" ∷ [])
-        (TIsect d f ∷ a ∷ b ∷ [])
-        (EqType l (TIsect d f) (TIsect d f) ∷ everywhere ∷ [])
-      ∷ clause
-        "sigma"
-        ("d" ∷ "f" ∷ "a" ∷ "a'" ∷ "b" ∷ "b'" ∷ "c" ∷ [])
-        (TSigma d f ∷ a ∙ a′ ∷ b ∙ b′ ∷ [])
-        ( EqType l (TSigma d f) (TSigma d f)
-            ∷ EqMember l d a b
-            ∷ applies f a c
-            ∷ EqMember l c a′ b′
-            ∷ []
-        )
-      ∷ clause
-        "set"
-        ("d" ∷ "f" ∷ "a" ∷ "b" ∷ "c" ∷ "w" ∷ [])
-        (TSet d f ∷ a ∷ b ∷ [])
-        ( EqType l (TSet d f) (TSet d f)
-            ∷ EqMember l d a b
-            ∷ applies f a c
-            ∷ EqMember l c w w
-            ∷ []
-        )
-      ∷ clause
-        "id"
-        ("t" ∷ "a" ∷ "b" ∷ [])
-        (TId t a b ∷ TRefl ∷ TRefl ∷ [])
-        (EqType l (TId t a b) (TId t a b) ∷ EqMember l t a b ∷ [])
-      ∷ []
-  )
-    ++ applyUpTo (λ i → clause (universe i) ("a" ∷ "b" ∷ []) (TUniverse (embed (numeral i)) ∷ a ∷ b ∷ []) (EqType i a b ∷ [])) l
-    ++ lower l
+lowerTypes : ℕ → List Clause
+lowerTypes zero = []
+lowerTypes (suc below) =
+  clause "lower" ("t" ∷ "t'" ∷ []) (` "t" ∷ ` "t'" ∷ []) (EqType below (` "t") (` "t'") ∷ []) ∷ []
+
+sameType : ℕ → List Clause
+sameType l = typeFormers l ++ applyUpTo universeType l ++ lowerTypes l
+
+memberFormers : ℕ → List Clause
+memberFormers l =
+  clause "zero" [] (TNat ∷ Zero ∷ Zero ∷ []) []
+    ∷ clause "succ" ("a" ∷ "b" ∷ []) (TNat ∷ Succ a ∷ Succ b ∷ []) (EqMember l TNat a b ∷ [])
+    ∷ clause "tree" ("a" ∷ []) (TTree ∷ a ∷ a ∷ []) []
+    ∷ clause
+      "pi"
+      ("d" ∷ "f" ∷ "a" ∷ "b" ∷ [])
+      (TPi d f ∷ a ∷ b ∷ [])
+      (EqType l (TPi d f) (TPi d f) ∷ pointwise ∷ [])
+    ∷ clause
+      "isect"
+      ("d" ∷ "f" ∷ "a" ∷ "b" ∷ [])
+      (TIsect d f ∷ a ∷ b ∷ [])
+      (EqType l (TIsect d f) (TIsect d f) ∷ everywhere ∷ [])
+    ∷ clause
+      "sigma"
+      ("d" ∷ "f" ∷ "a" ∷ "a'" ∷ "b" ∷ "b'" ∷ "c" ∷ [])
+      (TSigma d f ∷ a ∙ a′ ∷ b ∙ b′ ∷ [])
+      ( EqType l (TSigma d f) (TSigma d f)
+          ∷ EqMember l d a b
+          ∷ applies f a c
+          ∷ EqMember l c a′ b′
+          ∷ []
+      )
+    ∷ clause
+      "set"
+      ("d" ∷ "f" ∷ "a" ∷ "b" ∷ "c" ∷ "w" ∷ [])
+      (TSet d f ∷ a ∷ b ∷ [])
+      ( EqType l (TSet d f) (TSet d f)
+          ∷ EqMember l d a b
+          ∷ applies f a c
+          ∷ EqMember l c w w
+          ∷ []
+      )
+    ∷ clause
+      "id"
+      ("t" ∷ "a" ∷ "b" ∷ [])
+      (TId t a b ∷ TRefl ∷ TRefl ∷ [])
+      (EqType l (TId t a b) (TId t a b) ∷ EqMember l t a b ∷ [])
+    ∷ []
   where
     a = ` "a"
     a′ = ` "a'"
@@ -240,10 +245,26 @@ sameMember l =
       All (All (Imp (EqMember l (up2 d) (# 1F) (# 0F))
         (Ex (And (applies (up3 f) (# 2F) (# 0F)) (EqMember l (# 0F) (up3 a) (up3 b))))))
 
-    lower : ℕ → List Clause
-    lower zero = []
-    lower (suc below) =
-      clause "lower" ("t" ∷ "a" ∷ "b" ∷ []) (t ∷ a ∷ b ∷ []) (EqMember below t a b ∷ []) ∷ []
+universeMember : ℕ → Clause
+universeMember i =
+  clause
+    (universe i)
+    ("a" ∷ "b" ∷ [])
+    (TUniverse (embed (numeral i)) ∷ ` "a" ∷ ` "b" ∷ [])
+    (EqType i (` "a") (` "b") ∷ [])
+
+lowerMembers : ℕ → List Clause
+lowerMembers zero = []
+lowerMembers (suc below) =
+  clause
+    "lower"
+    ("t" ∷ "a" ∷ "b" ∷ [])
+    (` "t" ∷ ` "a" ∷ ` "b" ∷ [])
+    (EqMember below (` "t") (` "a") (` "b") ∷ [])
+    ∷ []
+
+sameMember : ℕ → List Clause
+sameMember l = memberFormers l ++ applyUpTo universeMember l ++ lowerMembers l
 
 clauses : Pred → List Clause
 clauses Evaluates = evaluation
