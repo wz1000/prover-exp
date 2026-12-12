@@ -1,0 +1,413 @@
+-- Truth at level 1, for the formulas of the logic with their quantifiers.
+--
+-- A formula is true at level 1, with given trees for its variables, when
+-- the type of level 1 made of it has Refl for a member there. It does of
+-- each connective and quantifier what Tarski's definition of truth does.
+-- Evaluation holds when it does, and so do equality of types and of
+-- members at level 0, which types of level 1 can say; the predicates of
+-- the levels above count as never holding.
+
+import meaninghigh
+
+define trueHigh(bs, fs, p) := exists t. returns3(meaningHigh, bs, fs, p, t) /\ standsHigh(t)
+
+theorem a_meaning_at_level_one_is_one_type :
+  forall bs fs p t u.
+    returns3(meaningHigh, bs, fs, p, t) -> returns3(meaningHigh, bs, fs, p, u) -> t = u
+proof
+  intro bs fs p t u first second
+  cases first as [depth1 run1]
+  cases second as [depth2 run2]
+  exact evaluation_has_one_value run1 run2
+qed
+
+theorem what_is_false_is_not_true_at_level_one : forall bs fs. not trueHigh(bs, fs, Bot)
+proof
+  intro bs fs
+  have computed := the_meaning_at_level_one_of_what_is_false[bs, fs]
+  intro claimed
+  cases claimed as [made ran standing]
+  have same := a_meaning_at_level_one_is_one_type ran computed
+  rewrite same in standing
+  exact nothing_is_in_never_at_level_one[Refl, Refl] standing
+qed
+
+-- An atom is true when the type made of what its terms stand for has
+-- Refl for a member.
+theorem the_truth_of_an_atom_at_level_one :
+  forall bs fs q ts vs t.
+    returns3(valuesIn, bs, fs, ts, vs) -> returns2(atomTypeHigh, q, vs, t)
+    -> (trueHigh(bs, fs, Atomic q ts) -> standsHigh(t)) /\ (standsHigh(t) -> trueHigh(bs, fs, Atomic q ts))
+proof
+  intro bs fs q ts vs t valued made
+  have computed : returns3(meaningHigh, bs, fs, Atomic q ts, t) { evaluate }
+  split
+  { intro claimed
+    cases claimed as [type1 ran standing]
+    have same := a_meaning_at_level_one_is_one_type ran computed
+    rewrite same in standing
+    exact standing
+  }
+  { intro standing
+    exists t
+    split
+    { exact computed }
+    { exact standing }
+  }
+qed
+
+-- An evaluation is true when it holds of what its terms stand for.
+theorem an_evaluation_is_true_at_level_one_when_it_holds :
+  forall bs fs ts k r c v.
+    returns3(valuesIn, bs, fs, ts, [k, r, c, v])
+    -> (trueHigh(bs, fs, Atomic Evaluates ts) -> Eval k r c v)
+       /\ (Eval k r c v -> trueHigh(bs, fs, Atomic Evaluates ts))
+proof
+  intro bs fs ts k r c v valued
+  cases evalAt_returns[k, r, c] as [w ran]
+  have made : returns2(atomTypeHigh, Evaluates, [k, r, c, v], Id Tree w (Some v)) { evaluate }
+  cases the_truth_of_an_atom_at_level_one valued made as [forth back]
+  split
+  { intro claimed
+    have standing := forth claimed
+    have equal := a_test_that_stands_high_passed[w, Some v] standing
+    rewrite equal in ran
+    exact what_the_evaluator_finds_is_an_evaluation ran
+  }
+  { intro run
+    have found := the_evaluator_finds_each_evaluation run
+    have same := evaluates_one_value ran found
+    apply back
+    rewrite same
+    exact an_equation_stands_at_level_one[Some v]
+  }
+qed
+
+-- Two types of level 0 are equal when they are.
+theorem an_equality_of_types_is_true_when_it_holds :
+  forall bs fs ts a b.
+    returns3(valuesIn, bs, fs, ts, [a, b])
+    -> (trueHigh(bs, fs, Atomic (SameType 0) ts) -> a = b type at 0)
+       /\ (a = b type at 0 -> trueHigh(bs, fs, Atomic (SameType 0) ts))
+proof
+  intro bs fs ts a b valued
+  have made : returns2(atomTypeHigh, SameType 0, [a, b], Id (U 0) a b) { evaluate }
+  cases the_truth_of_an_atom_at_level_one valued made as [forth back]
+  split
+  { intro claimed
+    cases a_type_equation_with_a_member_has_equal_types[a, b, Refl, Refl] (forth claimed)
+      as [isW isU same]
+    exact same
+  }
+  { intro same
+    exact back (a_type_equation_stands_when_the_types_are_equal same)
+  }
+qed
+
+-- Two members of a type of level 0 are equal when they are.
+theorem an_equality_of_members_is_true_when_it_holds :
+  forall bs fs ts t a b.
+    returns3(valuesIn, bs, fs, ts, [t, a, b])
+    -> (trueHigh(bs, fs, Atomic (SameMember 0) ts) -> a = b in t at 0)
+       /\ (a = b in t at 0 -> trueHigh(bs, fs, Atomic (SameMember 0) ts))
+proof
+  intro bs fs ts t a b valued
+  have low := equalLow_returns[t, a, b]
+  have made :
+    returns2(atomTypeHigh, SameMember 0, [t, a, b], holdsLow(always(Id t a b), Nil)) {
+    evaluate
+  }
+  cases the_truth_of_an_atom_at_level_one valued made as [forth back]
+  split
+  { intro claimed
+    exact a_member_equation_that_stands_has_equal_members (forth claimed)
+  }
+  { intro same
+    exact back (a_member_equation_stands_when_the_members_are_equal same)
+  }
+qed
+
+theorem another_predicate_is_not_true_at_level_one :
+  forall bs fs q ts.
+    not (q = Evaluates) -> not (q = SameType 0) -> not (q = SameMember 0)
+    -> not trueHigh(bs, fs, Atomic q ts)
+proof
+  intro bs fs q ts notEvaluates notType notMember claimed
+  cases valuesIn_returns[ts, bs, fs] as [vs valued]
+  have made := another_predicate_means_never_at_level_one[q, vs] notEvaluates notType notMember
+  cases the_truth_of_an_atom_at_level_one valued made as [forth back]
+  exact nothing_is_in_never_at_level_one[Refl, Refl] (forth claimed)
+qed
+
+-- An equation is true when its sides stand for the same tree.
+
+theorem a_true_equation_has_equal_sides_at_level_one :
+  forall bs fs s t.
+    trueHigh(bs, fs, Equal s t)
+    -> exists v. returns3(valueIn, bs, fs, s, v) /\ returns3(valueIn, bs, fs, t, v)
+proof
+  intro bs fs s t
+  cases valueIn_returns[s, bs, fs] as [value1 valued1]
+  cases valueIn_returns[t, bs, fs] as [value2 valued2]
+  have computed : returns3(meaningHigh, bs, fs, Equal s t, Id Tree value1 value2) { evaluate }
+  intro claimed
+  cases claimed as [made ran standing]
+  have same := a_meaning_at_level_one_is_one_type ran computed
+  rewrite same in standing
+  have equal := a_test_that_stands_high_passed[value1, value2] standing
+  rewrite <- equal in valued2
+  exists value1
+  split
+  { exact valued1 }
+  { exact valued2 }
+qed
+
+theorem an_equation_with_equal_sides_is_true_at_level_one :
+  forall bs fs s t v.
+    returns3(valueIn, bs, fs, s, v) -> returns3(valueIn, bs, fs, t, v)
+    -> trueHigh(bs, fs, Equal s t)
+proof
+  intro bs fs s t v first second
+  exists (Id Tree v v)
+  split
+  { evaluate }
+  { exact an_equation_stands_at_level_one[v] }
+qed
+
+-- A conjunction is true when both are.
+
+theorem a_true_conjunction_has_both_at_level_one :
+  forall bs fs a b.
+    shaped(a) -> shaped(b) -> trueHigh(bs, fs, And a b) -> trueHigh(bs, fs, a) /\ trueHigh(bs, fs, b)
+proof
+  intro bs fs a b shapedA shapedB
+  cases a_meaning_is_a_proposition_at_level_one[a, bs, fs] shapedA as [type1 ran1 isType1 canon1]
+  cases a_meaning_is_a_proposition_at_level_one[b, bs, fs] shapedB as [type2 ran2 isType2 canon2]
+  have computed : returns3(meaningHigh, bs, fs, And a b, both(type1, type2)) { evaluate }
+  intro claimed
+  cases claimed as [made ran standing]
+  have same := a_meaning_at_level_one_is_one_type ran computed
+  rewrite same in standing
+  cases both_have_members_at_level_one standing as [first second]
+  cases first as [member1 in1]
+  cases second as [member2 in2]
+  split
+  { exists type1
+    split
+    { exact ran1 }
+    { exact canon1[member1, member1] in1 }
+  }
+  { exists type2
+    split
+    { exact ran2 }
+    { exact canon2[member2, member2] in2 }
+  }
+qed
+
+theorem both_true_make_a_true_conjunction_at_level_one :
+  forall bs fs a b.
+    shaped(a) -> shaped(b) -> trueHigh(bs, fs, a) -> trueHigh(bs, fs, b) -> trueHigh(bs, fs, And a b)
+proof
+  intro bs fs a b shapedA shapedB
+  cases a_meaning_is_a_proposition_at_level_one[a, bs, fs] shapedA as [type1 ran1 isType1 canon1]
+  cases a_meaning_is_a_proposition_at_level_one[b, bs, fs] shapedB as [type2 ran2 isType2 canon2]
+  have computed : returns3(meaningHigh, bs, fs, And a b, both(type1, type2)) { evaluate }
+  intro first second
+  cases first as [made1 again1 stands1]
+  cases second as [made2 again2 stands2]
+  have same1 := a_meaning_at_level_one_is_one_type again1 ran1
+  have same2 := a_meaning_at_level_one_is_one_type again2 ran2
+  rewrite same1 in stands1
+  rewrite same2 in stands2
+  exists both(type1, type2)
+  split
+  { exact computed }
+  { exact both_stand_at_level_one isType1 isType2 stands1 stands2 }
+qed
+
+-- A disjunction is true when one of the two is.
+
+theorem a_true_disjunction_has_one_at_level_one :
+  forall bs fs a b.
+    shaped(a) -> shaped(b) -> trueHigh(bs, fs, Or a b) -> trueHigh(bs, fs, a) \/ trueHigh(bs, fs, b)
+proof
+  intro bs fs a b shapedA shapedB
+  cases a_meaning_is_a_proposition_at_level_one[a, bs, fs] shapedA as [type1 ran1 isType1 canon1]
+  cases a_meaning_is_a_proposition_at_level_one[b, bs, fs] shapedB as [type2 ran2 isType2 canon2]
+  have computed : returns3(meaningHigh, bs, fs, Or a b, either(type1, type2)) { evaluate }
+  intro claimed
+  cases claimed as [made ran standing]
+  have same := a_meaning_at_level_one_is_one_type ran computed
+  rewrite same in standing
+  cases either_has_one_at_level_one standing
+  { find member1 in type1 at 1 as in1
+    left
+    exists type1
+    split
+    { exact ran1 }
+    { exact canon1[member1, member1] in1 }
+  }
+  { find member2 in type2 at 1 as in2
+    right
+    exists type2
+    split
+    { exact ran2 }
+    { exact canon2[member2, member2] in2 }
+  }
+qed
+
+theorem the_first_true_makes_a_true_disjunction_at_level_one :
+  forall bs fs a b. shaped(a) -> shaped(b) -> trueHigh(bs, fs, a) -> trueHigh(bs, fs, Or a b)
+proof
+  intro bs fs a b shapedA shapedB
+  cases a_meaning_is_a_proposition_at_level_one[a, bs, fs] shapedA as [type1 ran1 isType1 canon1]
+  cases a_meaning_is_a_proposition_at_level_one[b, bs, fs] shapedB as [type2 ran2 isType2 canon2]
+  have computed : returns3(meaningHigh, bs, fs, Or a b, either(type1, type2)) { evaluate }
+  intro first
+  cases first as [made1 again1 stands1]
+  have same1 := a_meaning_at_level_one_is_one_type again1 ran1
+  rewrite same1 in stands1
+  exists either(type1, type2)
+  split
+  { exact computed }
+  { exact either_stands_by_the_first_at_level_one isType1 isType2 stands1 }
+qed
+
+theorem the_second_true_makes_a_true_disjunction_at_level_one :
+  forall bs fs a b. shaped(a) -> shaped(b) -> trueHigh(bs, fs, b) -> trueHigh(bs, fs, Or a b)
+proof
+  intro bs fs a b shapedA shapedB
+  cases a_meaning_is_a_proposition_at_level_one[a, bs, fs] shapedA as [type1 ran1 isType1 canon1]
+  cases a_meaning_is_a_proposition_at_level_one[b, bs, fs] shapedB as [type2 ran2 isType2 canon2]
+  have computed : returns3(meaningHigh, bs, fs, Or a b, either(type1, type2)) { evaluate }
+  intro second
+  cases second as [made2 again2 stands2]
+  have same2 := a_meaning_at_level_one_is_one_type again2 ran2
+  rewrite same2 in stands2
+  exists either(type1, type2)
+  split
+  { exact computed }
+  { exact either_stands_by_the_second_at_level_one isType1 isType2 stands2 }
+qed
+
+-- An implication is true when the second is true if the first is.
+
+theorem a_true_implication_passes_on_at_level_one :
+  forall bs fs a b.
+    shaped(a) -> shaped(b) -> trueHigh(bs, fs, Imp a b) -> trueHigh(bs, fs, a) -> trueHigh(bs, fs, b)
+proof
+  intro bs fs a b shapedA shapedB
+  cases a_meaning_is_a_proposition_at_level_one[a, bs, fs] shapedA as [type1 ran1 isType1 canon1]
+  cases a_meaning_is_a_proposition_at_level_one[b, bs, fs] shapedB as [type2 ran2 isType2 canon2]
+  have computed : returns3(meaningHigh, bs, fs, Imp a b, givesHigh(type1, type2)) { evaluate }
+  intro claimed first
+  cases claimed as [made ran standing]
+  have same := a_meaning_at_level_one_is_one_type ran computed
+  rewrite same in standing
+  cases first as [made1 again1 stands1]
+  have same1 := a_meaning_at_level_one_is_one_type again1 ran1
+  rewrite same1 in stands1
+  exists type2
+  split
+  { exact ran2 }
+  { exact (a_high_implication_passes_on standing)[Refl, Refl] isType1 stands1 }
+qed
+
+theorem what_passes_on_is_a_true_implication_at_level_one :
+  forall bs fs a b.
+    shaped(a) -> shaped(b) -> (trueHigh(bs, fs, a) -> trueHigh(bs, fs, b))
+    -> trueHigh(bs, fs, Imp a b)
+proof
+  intro bs fs a b shapedA shapedB
+  cases a_meaning_is_a_proposition_at_level_one[a, bs, fs] shapedA as [type1 ran1 isType1 canon1]
+  cases a_meaning_is_a_proposition_at_level_one[b, bs, fs] shapedB as [type2 ran2 isType2 canon2]
+  have computed : returns3(meaningHigh, bs, fs, Imp a b, givesHigh(type1, type2)) { evaluate }
+  intro passing
+  have fromMembers : forall former latter. former = latter in type1 at 1 -> standsHigh(type2) {
+    intro former latter same
+    have stands1 := canon1[former, latter] same
+    have first : trueHigh(bs, fs, a) {
+      exists type1
+      split
+      { exact ran1 }
+      { exact stands1 }
+    }
+    cases passing first as [made2 again2 stands2]
+    have same2 := a_meaning_at_level_one_is_one_type again2 ran2
+    rewrite same2 in stands2
+    exact stands2
+  }
+  exists givesHigh(type1, type2)
+  split
+  { exact computed }
+  { exact a_high_implication_stands isType1 isType2 fromMembers }
+qed
+
+-- A universal is true when its body is true of every tree, and an
+-- existential when of some.
+
+theorem a_true_universal_is_true_of_each_at_level_one :
+  forall bs fs a. shaped(a) -> trueHigh(bs, fs, All a) -> forall v. trueHigh(v :: bs, fs, a)
+proof
+  intro bs fs a shapedA claimed any
+  cases claimed as [made ran standing]
+  have same := a_meaning_at_level_one_is_one_type ran the_meaning_at_level_one_of_a_universal[bs, fs, a]
+  rewrite same in standing
+  cases a_meaning_is_a_proposition_at_level_one[a, any :: bs, fs] shapedA as [type1 ran1 isType1 canon1]
+  have applying : applies(underHigh(bs, fs, a), any, type1) { evaluate }
+  exists type1
+  split
+  { exact ran1 }
+  { exact every_holds_of_each_at_level_one standing applying }
+qed
+
+theorem what_is_true_of_each_is_a_true_universal_at_level_one :
+  forall bs fs a. shaped(a) -> (forall v. trueHigh(v :: bs, fs, a)) -> trueHigh(bs, fs, All a)
+proof
+  intro bs fs a shapedA each
+  have isFamily := a_body_makes_a_family_at_level_one[a, bs, fs] shapedA
+  have eachStands : forall any made. applies(underHigh(bs, fs, a), any, made) -> standsHigh(made) {
+    intro any made applying
+    cases each[any] as [type1 ran1 stands1]
+    have computed : applies(underHigh(bs, fs, a), any, type1) { evaluate }
+    have same := a_program_returns_one_value applying computed
+    rewrite same
+    exact stands1
+  }
+  exists every(underHigh(bs, fs, a))
+  split
+  { exact the_meaning_at_level_one_of_a_universal[bs, fs, a] }
+  { exact every_stands_at_level_one isFamily eachStands }
+qed
+
+theorem a_true_existential_is_true_of_one_at_level_one :
+  forall bs fs a. shaped(a) -> trueHigh(bs, fs, Ex a) -> exists v. trueHigh(v :: bs, fs, a)
+proof
+  intro bs fs a shapedA claimed
+  cases claimed as [made ran standing]
+  have same := a_meaning_at_level_one_is_one_type ran the_meaning_at_level_one_of_an_existential[bs, fs, a]
+  rewrite same in standing
+  cases some_has_one_at_level_one standing as [any made1 member1 applying in1]
+  cases a_meaning_is_a_proposition_at_level_one[a, any :: bs, fs] shapedA as [type1 ran1 isType1 canon1]
+  have computed : applies(underHigh(bs, fs, a), any, type1) { evaluate }
+  have same1 := a_program_returns_one_value applying computed
+  rewrite same1 in in1
+  exists any
+  exists type1
+  split
+  { exact ran1 }
+  { exact canon1[member1, member1] in1 }
+qed
+
+theorem what_is_true_of_one_is_a_true_existential_at_level_one :
+  forall bs fs a v. shaped(a) -> trueHigh(v :: bs, fs, a) -> trueHigh(bs, fs, Ex a)
+proof
+  intro bs fs a any shapedA one
+  have isFamily := a_body_makes_a_family_at_level_one[a, bs, fs] shapedA
+  cases one as [type1 ran1 stands1]
+  have applying : applies(underHigh(bs, fs, a), any, type1) { evaluate }
+  exists some(underHigh(bs, fs, a))
+  split
+  { exact the_meaning_at_level_one_of_an_existential[bs, fs, a] }
+  { exact some_stands_at_level_one isFamily applying stands1 }
+qed

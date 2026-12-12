@@ -1,0 +1,749 @@
+-- What the program that makes a type of level 1 of a formula makes of
+-- each form of formula, and that it is a proposition of level 1.
+--
+-- The types that say that both of two things hold, or one of them, or
+-- that something holds of some tree, are those of level 0, taken at level
+-- 1: a member of them at level 1 is made of members at level 1 of their
+-- parts, or of members at level 0, which are members at level 1 too.
+
+import meaning
+import lifted
+
+-- That a type has a member.
+
+theorem being_inhabited_is_a_type_at_level_one : forall c. c type at 1 -> inhabited(c) type at 1
+proof
+  intro c isType
+  constructor set
+  { exact an_identity_of_trees_is_a_type_at_level_one[Nil, Nil] }
+  { intro x y same
+    exists c c
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { exact isType }
+    }
+  }
+qed
+
+theorem a_member_makes_inhabited_at_level_one :
+  forall c w. c type at 1 -> w in c at 1 -> standsHigh(inhabited(c))
+proof
+  intro c w isType member
+  constructor set with c := c, w := w
+  { exact being_inhabited_is_a_type_at_level_one isType }
+  { exact an_equation_stands_at_level_one[Nil] }
+  { evaluate }
+qed
+
+theorem what_is_inhabited_has_a_member_at_level_one :
+  forall c p q. p = q in inhabited(c) at 1 -> exists w. w in c at 1
+proof
+  intro c p q equal
+  invert equal
+  { cases equal3 as [level run]
+    symex run depth 2
+    exists w
+    exact equal4
+  }
+  { cases what_is_inhabited_has_a_member equal1 as [w member]
+    exists w
+    constructor lower
+  }
+qed
+
+theorem what_is_inhabited_stands_at_level_one :
+  forall c p q. c type at 1 -> p = q in inhabited(c) at 1 -> standsHigh(inhabited(c))
+proof
+  intro c p q isType equal
+  cases what_is_inhabited_has_a_member_at_level_one equal as [w member]
+  exact a_member_makes_inhabited_at_level_one isType member
+qed
+
+-- A member of a sum, at level 1.
+theorem members_of_a_sum_at_level_one :
+  forall d f p q.
+    p = q in Sigma d f at 1
+    -> exists a x b y t. p = a :: x /\ q = b :: y /\ a = b in d at 1 /\ applies(f, a, t) /\ x = y in t at 1
+proof
+  intro d f p q equal
+  invert equal
+  { find one = other in d at 1 as heads
+    find applies(f, one, family) as typed
+    find first = second in family at 1 as tails
+    exists one first other second family
+    split
+    { reflexivity }
+    { split
+      { reflexivity }
+      { split { exact heads } { split { exact typed } { exact tails } } }
+    }
+  }
+  { cases members_of_a_sum_are_pairs equal1 as [one first other second family isP isQ heads typed tails]
+    exists one first other second family
+    split
+    { exact isP }
+    { split
+      { exact isQ }
+      { split
+        { constructor lower }
+        { split { exact typed } { constructor lower } }
+      }
+    }
+  }
+qed
+
+-- Both of two.
+
+theorem pairs_form_a_type_at_level_one :
+  forall p q. p type at 1 -> q type at 1 -> Sigma p always(q) type at 1
+proof
+  intro p q pType qType
+  constructor sigma
+  intro x y same
+  exists q q
+  split
+  { evaluate }
+  { split
+    { evaluate }
+    { exact qType }
+  }
+qed
+
+theorem both_is_a_type_at_level_one :
+  forall p q. p type at 1 -> q type at 1 -> both(p, q) type at 1
+proof
+  intro p q pType qType
+  exact being_inhabited_is_a_type_at_level_one (pairs_form_a_type_at_level_one pType qType)
+qed
+
+theorem both_stand_at_level_one :
+  forall p q a b.
+    p type at 1 -> q type at 1 -> a in p at 1 -> b in q at 1 -> standsHigh(both(p, q))
+proof
+  intro p q a b pType qType first second
+  have isType := pairs_form_a_type_at_level_one pType qType
+  have pair : a :: b in Sigma p always(q) at 1 {
+    constructor sigma with c := q
+    evaluate
+  }
+  exact a_member_makes_inhabited_at_level_one isType pair
+qed
+
+theorem both_have_members_at_level_one :
+  forall p q w v.
+    w = v in both(p, q) at 1 -> (exists a. a in p at 1) /\ (exists b. b in q at 1)
+proof
+  intro p q w v equal
+  cases what_is_inhabited_has_a_member_at_level_one equal as [pair member]
+  cases members_of_a_sum_at_level_one member as [one first other second family isP isQ heads typed tails]
+  rewrite isP in isQ
+  cases isQ as [sameHead sameTail]
+  rewrite <- sameHead in heads
+  rewrite <- sameTail in tails
+  cases typed as [level run]
+  symex run depth 2
+  split
+  { exists one exact heads }
+  { exists first exact tails }
+qed
+
+-- One of two.
+
+theorem choices_form_a_type_at_level_one :
+  forall p q. p type at 1 -> q type at 1 -> Sigma Tree choice(p, q) type at 1
+proof
+  intro p q pType qType
+  constructor sigma
+  { constructor tree }
+  { intro x y same
+    have identical := equal_trees_are_identical_at_level_one[x, y] same
+    rewrite identical
+    by_cases y = A as isA
+    { rewrite isA
+      exists p p
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { exact pType }
+      }
+    }
+    { exists q q
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { exact qType }
+      }
+    }
+  }
+qed
+
+theorem either_is_a_type_at_level_one :
+  forall p q. p type at 1 -> q type at 1 -> either(p, q) type at 1
+proof
+  intro p q pType qType
+  exact being_inhabited_is_a_type_at_level_one (choices_form_a_type_at_level_one pType qType)
+qed
+
+theorem either_stands_by_the_first_at_level_one :
+  forall p q a. p type at 1 -> q type at 1 -> a in p at 1 -> standsHigh(either(p, q))
+proof
+  intro p q a pType qType member
+  have isType := choices_form_a_type_at_level_one pType qType
+  have pair : A :: a in Sigma Tree choice(p, q) at 1 {
+    constructor sigma with c := p
+    { constructor tree }
+    { evaluate }
+  }
+  exact a_member_makes_inhabited_at_level_one isType pair
+qed
+
+theorem either_stands_by_the_second_at_level_one :
+  forall p q b. p type at 1 -> q type at 1 -> b in q at 1 -> standsHigh(either(p, q))
+proof
+  intro p q b pType qType member
+  have isType := choices_form_a_type_at_level_one pType qType
+  have pair : B :: b in Sigma Tree choice(p, q) at 1 {
+    constructor sigma with c := q
+    { constructor tree }
+    { evaluate }
+  }
+  exact a_member_makes_inhabited_at_level_one isType pair
+qed
+
+theorem either_has_one_at_level_one :
+  forall p q w v.
+    w = v in either(p, q) at 1 -> (exists a. a in p at 1) \/ (exists b. b in q at 1)
+proof
+  intro p q w v equal
+  cases what_is_inhabited_has_a_member_at_level_one equal as [pair member]
+  cases members_of_a_sum_at_level_one member as [one first other second family isP isQ heads typed tails]
+  rewrite isP in isQ
+  cases isQ as [sameHead sameTail]
+  rewrite <- sameHead in heads
+  rewrite <- sameTail in tails
+  cases typed as [level run]
+  symex run depth 2
+  { left exists first exact tails }
+  { right exists first exact tails }
+qed
+
+-- Of some tree.
+
+theorem trees_with_a_family_form_a_type_at_level_one :
+  forall f. familyHigh(f) -> Sigma Tree f type at 1
+proof
+  intro f isFamily
+  constructor sigma
+  { constructor tree }
+  { intro x y same
+    have identical := equal_trees_are_identical_at_level_one[x, y] same
+    rewrite identical
+    cases isFamily[y] as [t typed tType]
+    exists t t
+    split
+    { exact typed }
+    { split
+      { exact typed }
+      { exact tType }
+    }
+  }
+qed
+
+theorem some_is_a_type_at_level_one : forall f. familyHigh(f) -> some(f) type at 1
+proof
+  intro f isFamily
+  exact being_inhabited_is_a_type_at_level_one (trees_with_a_family_form_a_type_at_level_one isFamily)
+qed
+
+theorem some_stands_at_level_one :
+  forall f v t w. familyHigh(f) -> applies(f, v, t) -> w in t at 1 -> standsHigh(some(f))
+proof
+  intro f v t w isFamily applying member
+  have isType := trees_with_a_family_form_a_type_at_level_one isFamily
+  have pair : v :: w in Sigma Tree f at 1 {
+    constructor sigma with c := t
+    constructor tree
+  }
+  exact a_member_makes_inhabited_at_level_one isType pair
+qed
+
+theorem some_has_one_at_level_one :
+  forall f p q. p = q in some(f) at 1 -> exists v t w. applies(f, v, t) /\ w in t at 1
+proof
+  intro f p q equal
+  cases what_is_inhabited_has_a_member_at_level_one equal as [pair member]
+  cases members_of_a_sum_at_level_one member as [one first other second family isP isQ heads typed tails]
+  rewrite isP in isQ
+  cases isQ as [sameHead sameTail]
+  rewrite <- sameHead in heads
+  rewrite <- sameTail in tails
+  exists one family first
+  split
+  { exact typed }
+  { exact tails }
+qed
+
+-- What never holds.
+
+theorem nothing_is_in_never_at_level_one : forall p q. not (p = q in never() at 1)
+proof
+  intro p q member
+  cases a_test_with_a_member_at_level_one_passed[A, B, p, q] member as [same isP isQ]
+  contradiction
+qed
+
+theorem never_is_a_proposition_at_level_one : propositionHigh(never())
+proof
+  exact a_test_is_a_proposition_at_level_one[A, B]
+qed
+
+-- That two types of level 0 are equal.
+
+theorem a_type_equation_is_a_type_at_level_one : forall a b. Id (U 0) a b type at 1
+proof
+  intro a b
+  constructor id
+  { constructor universe-0 }
+  { right reflexivity }
+  { right reflexivity }
+qed
+
+theorem a_type_equation_stands_when_the_types_are_equal :
+  forall a b. a = b type at 0 -> standsHigh(Id (U 0) a b)
+proof
+  intro a b same
+  constructor id
+  { exact a_type_equation_is_a_type_at_level_one[a, b] }
+  { constructor universe-0 }
+qed
+
+theorem a_type_equation_with_a_member_has_equal_types :
+  forall a b w u. w = u in Id (U 0) a b at 1 -> w = Refl /\ u = Refl /\ a = b type at 0
+proof
+  intro a b w u member
+  invert member
+  { split
+    { reflexivity }
+    { split
+      { reflexivity }
+      { exact equal_in_the_universe_is_equal_as_types member2 }
+    }
+  }
+  { invert member1
+    invert member3
+  }
+qed
+
+theorem a_type_equation_is_a_proposition_at_level_one : forall a b. propositionHigh(Id (U 0) a b)
+proof
+  intro a b
+  split
+  { exact a_type_equation_is_a_type_at_level_one[a, b] }
+  { intro w u member
+    cases a_type_equation_with_a_member_has_equal_types[a, b, w, u] member as [isW isU same]
+    exact a_type_equation_stands_when_the_types_are_equal same
+  }
+qed
+
+-- That two trees are equal members of a type of level 0.
+
+theorem what_has_members_is_a_type : forall t a b. a = b in t at 0 -> t type at 0
+proof
+  intro t a b member
+  invert member
+  { constructor nat }
+  { constructor nat }
+  { constructor tree }
+  { exact member1 }
+  { exact member1 }
+  { exact member1 }
+  { exact member1 }
+  { exact member1 }
+qed
+
+theorem an_identity_of_members_is_a_type : forall t a b. t type at 0 -> Id t a b type at 0
+proof
+  intro t a b isType
+  constructor id
+  { right reflexivity }
+  { right reflexivity }
+qed
+
+theorem equalLow_returns : forall t a b. returns3(equalLow, t, a, b, holdsLow(always(Id t a b), Nil))
+proof
+  intro t a b
+  evaluate
+qed
+
+theorem a_member_equation_stands_when_the_members_are_equal :
+  forall t a b. a = b in t at 0 -> standsHigh(holdsLow(always(Id t a b), Nil))
+proof
+  intro t a b member
+  have tType := what_has_members_is_a_type member
+  have idType := an_identity_of_members_is_a_type[t, a, b] tType
+  have applying : applies(always(Id t a b), Nil, Id t a b) { evaluate }
+  have refl : Refl in Id t a b at 0 { constructor id }
+  exact what_holds_low_stands_high applying idType refl
+qed
+
+theorem a_member_equation_that_stands_has_equal_members :
+  forall t a b. standsHigh(holdsLow(always(Id t a b), Nil)) -> a = b in t at 0
+proof
+  intro t a b standing
+  cases what_stands_high_holds_low standing as [made w applying madeType member]
+  have computed : applies(always(Id t a b), Nil, Id t a b) { evaluate }
+  have same := a_program_returns_one_value applying computed
+  rewrite same in member
+  cases a_member_of_an_identity_is_refl member as [isW isU equal]
+  exact equal
+qed
+
+-- What is made of each form of formula.
+
+-- The type made of the body of a quantifier at each tree.
+notation underHigh(bs, fs, a) := Clo [bs, fs, a] code[v, bs, fs, a](meaningHigh (v :: bs) fs a)
+
+theorem the_meaning_at_level_one_of_a_universal :
+  forall bs fs a. returns3(meaningHigh, bs, fs, All a, every(underHigh(bs, fs, a)))
+proof
+  intro bs fs a
+  evaluate
+qed
+
+theorem the_meaning_at_level_one_of_an_existential :
+  forall bs fs a. returns3(meaningHigh, bs, fs, Ex a, some(underHigh(bs, fs, a)))
+proof
+  intro bs fs a
+  evaluate
+qed
+
+theorem the_meaning_at_level_one_of_what_is_false :
+  forall bs fs. returns3(meaningHigh, bs, fs, Bot, never())
+proof
+  intro bs fs
+  evaluate
+qed
+
+-- What a predicate is made to say of trees.
+
+theorem an_evaluation_means_a_test_at_level_one :
+  forall vs. exists a b. returns2(atomTypeHigh, Evaluates, vs, Id Tree a b)
+proof
+  intro vs
+  cases a_tree_is_a_pair_or_not[vs] as [k rest1 isVs]
+  { rewrite isVs
+    cases a_tree_is_a_pair_or_not[rest1] as [r rest2 isRest1]
+    { rewrite isRest1
+      cases a_tree_is_a_pair_or_not[rest2] as [c rest3 isRest2]
+      { rewrite isRest2
+        cases a_tree_is_a_pair_or_not[rest3] as [v rest4 isRest3]
+        { rewrite isRest3
+          by_cases rest4 = Nil as isEnd
+          { rewrite isEnd
+            cases evalAt_returns[k, r, c] as [w ran]
+            exists w (Some v)
+            evaluate
+          }
+          { exists A B evaluate_by_cases closed evalAt equalLow }
+        }
+        { exists A B evaluate_by_cases closed evalAt equalLow }
+      }
+      { exists A B evaluate_by_cases closed evalAt equalLow }
+    }
+    { exists A B evaluate_by_cases closed evalAt equalLow }
+  }
+  { exists A B evaluate_by_cases closed evalAt equalLow }
+qed
+
+theorem two_or_never_at_level_one :
+  forall vs. (exists a b. vs = [a, b]) \/ returns2(atomTypeHigh, SameType 0, vs, never())
+proof
+  intro vs
+  cases a_tree_is_a_pair_or_not[vs] as [a rest1 isVs]
+  { rewrite isVs
+    cases a_tree_is_a_pair_or_not[rest1] as [b rest2 isRest1]
+    { rewrite isRest1
+      by_cases rest2 = Nil as isEnd
+      { rewrite isEnd
+        left
+        exists a b
+        reflexivity
+      }
+      { right evaluate_by_cases closed evalAt equalLow }
+    }
+    { right evaluate_by_cases closed evalAt equalLow }
+  }
+  { right evaluate_by_cases closed evalAt equalLow }
+qed
+
+theorem three_or_never_at_level_one :
+  forall vs. (exists t a b. vs = [t, a, b]) \/ returns2(atomTypeHigh, SameMember 0, vs, never())
+proof
+  intro vs
+  cases a_tree_is_a_pair_or_not[vs] as [t rest1 isVs]
+  { rewrite isVs
+    cases a_tree_is_a_pair_or_not[rest1] as [a rest2 isRest1]
+    { rewrite isRest1
+      cases a_tree_is_a_pair_or_not[rest2] as [b rest3 isRest2]
+      { rewrite isRest2
+        by_cases rest3 = Nil as isEnd
+        { rewrite isEnd
+          left
+          exists t a b
+          reflexivity
+        }
+        { right evaluate_by_cases closed evalAt equalLow }
+      }
+      { right evaluate_by_cases closed evalAt equalLow }
+    }
+    { right evaluate_by_cases closed evalAt equalLow }
+  }
+  { right evaluate_by_cases closed evalAt equalLow }
+qed
+
+theorem another_predicate_means_never_at_level_one :
+  forall q vs.
+    not (q = Evaluates) -> not (q = SameType 0) -> not (q = SameMember 0)
+    -> returns2(atomTypeHigh, q, vs, never())
+proof
+  intro q vs notEvaluates notType notMember
+  evaluate_by_cases closed evalAt equalLow
+qed
+
+theorem an_atom_means_a_proposition_at_level_one :
+  forall q vs. exists t. returns2(atomTypeHigh, q, vs, t) /\ propositionHigh(t)
+proof
+  intro q vs
+  by_cases q = Evaluates as isEvaluates
+  { rewrite isEvaluates
+    cases an_evaluation_means_a_test_at_level_one[vs] as [a b made]
+    exists (Id Tree a b)
+    split
+    { exact made }
+    { exact a_test_is_a_proposition_at_level_one[a, b] }
+  }
+  { by_cases q = SameType 0 as isType
+    { rewrite isType
+      cases two_or_never_at_level_one[vs] as [a b isVs]
+      { rewrite isVs
+        exists (Id (U 0) a b)
+        split
+        { evaluate }
+        { exact a_type_equation_is_a_proposition_at_level_one[a, b] }
+      }
+      { exists never()
+        split
+        { evaluate }
+        { exact never_is_a_proposition_at_level_one }
+      }
+    }
+    { by_cases q = SameMember 0 as isMember
+      { rewrite isMember
+        cases three_or_never_at_level_one[vs] as [t a b isVs]
+        { rewrite isVs
+          have made := equalLow_returns[t, a, b]
+          exists holdsLow(always(Id t a b), Nil)
+          split
+          { evaluate }
+          { exact holding_low_is_a_proposition_at_level_one[always(Id t a b), Nil] }
+        }
+        { exists never()
+          split
+          { evaluate }
+          { exact never_is_a_proposition_at_level_one }
+        }
+      }
+      { exists never()
+        split
+        { exact another_predicate_means_never_at_level_one[q, vs] isEvaluates isType isMember }
+        { exact never_is_a_proposition_at_level_one }
+      }
+    }
+  }
+qed
+
+-- What is made of a formula is a proposition of level 1.
+
+define meantHigh(p) :=
+  forall bs fs. shaped(p) -> exists t. returns3(meaningHigh, bs, fs, p, t) /\ propositionHigh(t)
+
+define meantHighWithin(p) :=
+  meantHigh(p)
+  /\ (forall a r. p = a :: r -> meantHigh(a))
+  /\ (forall a b r. p = a :: b :: r -> meantHigh(b))
+
+theorem a_meaning_is_a_proposition_at_level_one_within : forall p. meantHighWithin(p)
+proof
+  intro p
+  induction p as head tail forHead forTail
+  { split
+    { intro bs fs hasShape
+      cases hasShape as [level testing]
+      symex testing depth 12 opaque isShaped closed isPredicate isList
+      exists never()
+      split
+      { evaluate }
+      { exact never_is_a_proposition_at_level_one }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headMeant headFirst headSecond]
+    cases forTail as [tailMeant tailFirst tailSecond]
+    split
+    { intro bs fs hasShape
+      cases hasShape as [level testing]
+      symex testing depth 10 opaque isShaped closed isPredicate isList
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases valueIn_returns[one, bs, fs] as [value1 valued1]
+        cases valueIn_returns[two, bs, fs] as [value2 valued2]
+        exists (Id Tree value1 value2)
+        split
+        { evaluate }
+        { exact a_test_is_a_proposition_at_level_one[value1, value2] }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases valuesIn_returns[two, bs, fs] as [values valued]
+        cases an_atom_means_a_proposition_at_level_one[one, values] as [made ran isProp]
+        exists made
+        split
+        { evaluate }
+        { exact isProp }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[bs, fs] shapedOne as [type1 ran1 isProp1]
+        cases (tailSecond isTail)[bs, fs] shapedTwo as [type2 ran2 isProp2]
+        cases isProp1 as [isType1 canon1]
+        exists givesHigh(type1, type2)
+        split
+        { evaluate }
+        { exact a_high_implication_is_a_proposition isType1 isProp2 }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[bs, fs] shapedOne as [type1 ran1 isProp1]
+        cases (tailSecond isTail)[bs, fs] shapedTwo as [type2 ran2 isProp2]
+        cases isProp1 as [isType1 canon1]
+        cases isProp2 as [isType2 canon2]
+        have pairsType := pairs_form_a_type_at_level_one isType1 isType2
+        exists both(type1, type2)
+        split
+        { evaluate }
+        { split
+          { exact both_is_a_type_at_level_one isType1 isType2 }
+          { intro one1 one2 member exact what_is_inhabited_stands_at_level_one pairsType member }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[bs, fs] shapedOne as [type1 ran1 isProp1]
+        cases (tailSecond isTail)[bs, fs] shapedTwo as [type2 ran2 isProp2]
+        cases isProp1 as [isType1 canon1]
+        cases isProp2 as [isType2 canon2]
+        have choicesType := choices_form_a_type_at_level_one isType1 isType2
+        exists either(type1, type2)
+        split
+        { evaluate }
+        { split
+          { exact either_is_a_type_at_level_one isType1 isType2 }
+          { intro one1 one2 member exact what_is_inhabited_stands_at_level_one choicesType member }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have isFamily : familyHigh(underHigh(bs, fs, one)) {
+          intro any
+          cases (tailFirst isTail)[any :: bs, fs] shapedOne as [type1 ran1 isProp1]
+          cases isProp1 as [isType1 canon1]
+          exists type1
+          split
+          { evaluate }
+          { exact isType1 }
+        }
+        have eachProp :
+          forall any made. applies(underHigh(bs, fs, one), any, made) -> propositionHigh(made) {
+          intro any made applying
+          cases (tailFirst isTail)[any :: bs, fs] shapedOne as [type1 ran1 isProp1]
+          have computed : applies(underHigh(bs, fs, one), any, type1) { evaluate }
+          have same := a_program_returns_one_value applying computed
+          rewrite same
+          exact isProp1
+        }
+        exists every(underHigh(bs, fs, one))
+        split
+        { evaluate }
+        { exact a_universal_is_a_proposition_at_level_one isFamily eachProp }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have isFamily : familyHigh(underHigh(bs, fs, one)) {
+          intro any
+          cases (tailFirst isTail)[any :: bs, fs] shapedOne as [type1 ran1 isProp1]
+          cases isProp1 as [isType1 canon1]
+          exists type1
+          split
+          { evaluate }
+          { exact isType1 }
+        }
+        have sumsType := trees_with_a_family_form_a_type_at_level_one isFamily
+        exists some(underHigh(bs, fs, one))
+        split
+        { evaluate }
+        { split
+          { exact some_is_a_type_at_level_one isFamily }
+          { intro one1 one2 member exact what_is_inhabited_stands_at_level_one sumsType member }
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headMeant
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem a_meaning_is_a_proposition_at_level_one :
+  forall p bs fs.
+    shaped(p) -> exists t. returns3(meaningHigh, bs, fs, p, t) /\ propositionHigh(t)
+proof
+  intro p
+  cases a_meaning_is_a_proposition_at_level_one_within[p] as [whole first second]
+  exact whole
+qed
+
+-- So the body of a quantifier makes a family of level 1.
+theorem a_body_makes_a_family_at_level_one :
+  forall a bs fs. shaped(a) -> familyHigh(underHigh(bs, fs, a))
+proof
+  intro a bs fs hasShape any
+  cases a_meaning_is_a_proposition_at_level_one[a, any :: bs, fs] hasShape as [made ran isProp]
+  cases isProp as [isType canon]
+  exists made
+  split
+  { evaluate }
+  { exact isType }
+qed
