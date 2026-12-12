@@ -9,3 +9,4 @@ import Consistency
 import Examples
 import FirstOrder
 import Plain
+import Tait
