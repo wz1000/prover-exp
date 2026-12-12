@@ -365,6 +365,8 @@ tests =
         [ rests "theories/propositions.px" "an_identity_with_a_member_stands"
         , rests "theories/meaning.px" "a_body_makes_a_family"
         , rests "theories/tarski.px" "what_is_true_of_one_is_a_true_existential"
+        , rests "theories/among.px" "what_is_in_a_union_is_in_one"
+        , rests "theories/environments.px" "binding_keeps_the_value_in"
         ]
     ]
   where
