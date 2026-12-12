@@ -1,0 +1,187 @@
+-- Induction along an order on trees that programs give, for what the
+-- types of level 0 can say.
+--
+-- An order is given by two programs: a test of membership and a
+-- comparison. Induction holds along it when every family of
+-- propositions that holds of a member, if it holds of every lesser one,
+-- holds of every member.
+
+import induction
+
+define progressiveAlong(m, l, f) :=
+  forall a.
+    returns1(m, a, True)
+    -> (forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> holdsAt(f, g))
+    -> holdsAt(f, a)
+
+define inductionAlong(m, l) :=
+  forall f.
+    propositions(f) -> progressiveAlong(m, l, f)
+    -> forall a. returns1(m, a, True) -> holdsAt(f, a)
+
+-- The programs always answer, and the comparison is transitive.
+define anOrder(m, l) :=
+  (forall a. exists w. returns1(m, a, w))
+  /\ (forall a b. exists w. returns2(l, a, b, w))
+  /\ (forall a b c. returns2(l, a, b, True) -> returns2(l, b, c, True) -> returns2(l, a, c, True))
+
+-- Of g: if it is a member below d, the family holds of it.
+def belowIn = fun m l family d g -> implies (Id Tree (both (m g) (l g d)) True) (family g)
+
+-- The family holds of every member below d.
+def allBelowIn = fun m l family d ->
+  Isect Tree
+    (Clo [m, l, family, d]
+      (App (App (App (App (App (Quote belowIn) (Var 1)) (Var 2)) (Var 3)) (Var 4)) (Var 0)))
+
+notation belowFamilyIn(m, l, f, d) := Clo [m, l, f, d] code[g, m, l, f, d](belowIn m l f d g)
+
+notation holdsBelowIn(m, l, f, d) := every(belowFamilyIn(m, l, f, d))
+
+-- What is made of a tree for holding below d: that the family holds of
+-- it, if the test that it is a member below d passes.
+theorem what_holding_below_in_makes :
+  forall m l f d any.
+    anOrder(m, l) -> propositions(f)
+    -> exists answer made.
+         applies(belowFamilyIn(m, l, f, d), any, gives(Id Tree answer True, made))
+         /\ applies(f, any, made)
+         /\ proposition(made)
+         /\ (answer = True -> returns1(m, any, True) /\ returns2(l, any, d, True))
+         /\ (returns1(m, any, True) -> returns2(l, any, d, True) -> answer = True)
+proof
+  intro m l f d any order allProps
+  cases order as [mAnswers lAnswers lTransitive]
+  cases mAnswers[any] as [w1 ran1]
+  cases lAnswers[any, d] as [w2 ran2]
+  cases both_returns[w1, w2] as [w3 ran3]
+  cases allProps[any] as [made ranMade madeProp]
+  exists w3 made
+  split
+  { cases ranMade as [levelF calling]
+    symex calling depth 1
+    cases ran1 as [level1 calling1]
+    symex calling1 depth 1
+    cases ran2 as [level2 calling2]
+    symex calling2 depth 2
+    evaluate
+  }
+  { split
+    { exact ranMade }
+    { split
+      { exact madeProp }
+      { split
+        { intro isTrue
+          rewrite isTrue in ran3
+          cases ran3 as [level3 joining]
+          symex joining depth 6
+          split
+          { exact ran1 }
+          { exact ran2 }
+        }
+        { intro isIn isUnder
+          have is1 := a_program_returns_one_value ran1 isIn
+          have is2 := evaluates_one_value ran2 isUnder
+          rewrite is1 in ran3
+          rewrite is2 in ran3
+          cases ran3 as [level3 joining]
+          symex joining depth 6
+          reflexivity
+        }
+      }
+    }
+  }
+qed
+
+theorem holding_below_in_is_a_family :
+  forall m l f d. anOrder(m, l) -> propositions(f) -> family(belowFamilyIn(m, l, f, d))
+proof
+  intro m l f d order allProps any
+  cases what_holding_below_in_makes[m, l, f, d, any] order allProps
+    as [answer made applying ranMade madeProp whenTrue whenBoth]
+  cases madeProp as [madeType madeCanon]
+  exists gives(Id Tree answer True, made)
+  split
+  { exact applying }
+  { exact gives_is_a_type an_identity_of_trees_is_a_type[answer, True] madeType }
+qed
+
+theorem holding_below_in_is_a_proposition :
+  forall m l f d. anOrder(m, l) -> propositions(f) -> proposition(holdsBelowIn(m, l, f, d))
+proof
+  intro m l f d order allProps
+  have isFamily := holding_below_in_is_a_family[m, l, f, d] order allProps
+  have each :
+    forall any made. applies(belowFamilyIn(m, l, f, d), any, made) -> proposition(made) {
+    intro any made applying
+    cases what_holding_below_in_makes[m, l, f, d, any] order allProps
+      as [answer madeAt computed ranMade madeProp whenTrue whenBoth]
+    have same := a_program_returns_one_value applying computed
+    rewrite same
+    exact an_implication_is_a_proposition an_identity_of_trees_is_a_type[answer, True] madeProp
+  }
+  exact a_universal_is_a_proposition isFamily each
+qed
+
+-- It stands when the family holds of every member below d.
+
+theorem what_holds_below_in_holds_of_each :
+  forall m l f d.
+    anOrder(m, l) -> propositions(f) -> stands(holdsBelowIn(m, l, f, d))
+    -> forall g. returns1(m, g, True) -> returns2(l, g, d, True) -> holdsAt(f, g)
+proof
+  intro m l f d order allProps standing g isIn isUnder
+  cases what_holding_below_in_makes[m, l, f, d, g] order allProps
+    as [answer made applying ranMade madeProp whenTrue whenBoth]
+  have passed := whenBoth isIn isUnder
+  rewrite passed in applying
+  have inImplication := every_holds_of_each standing applying
+  have inMade := gives_passes_on inImplication an_equation_stands[True]
+  exists made
+  split
+  { exact ranMade }
+  { exact inMade }
+qed
+
+theorem what_holds_of_each_holds_below_in :
+  forall m l f d.
+    anOrder(m, l) -> propositions(f)
+    -> (forall g. returns1(m, g, True) -> returns2(l, g, d, True) -> holdsAt(f, g))
+    -> stands(holdsBelowIn(m, l, f, d))
+proof
+  intro m l f d order allProps allHold
+  have isFamily := holding_below_in_is_a_family[m, l, f, d] order allProps
+  have each :
+    forall any made. applies(belowFamilyIn(m, l, f, d), any, made) -> stands(made) {
+    intro any made applying
+    cases what_holding_below_in_makes[m, l, f, d, any] order allProps
+      as [answer madeAt computed ranMade madeProp whenTrue whenBoth]
+    have same := a_program_returns_one_value applying computed
+    rewrite same
+    cases madeProp as [madeType madeCanon]
+    have passing :
+      forall former latter. former = latter in Id Tree answer True at 0 -> stands(madeAt) {
+      intro former latter member
+      have answerStands := an_identity_with_a_member_stands member
+      have isTrue := a_test_that_stands_passed[answer, True] answerStands
+      cases whenTrue isTrue as [isIn isUnder]
+      cases allHold[any] isIn isUnder as [other ranOther otherStands]
+      have sameMade := a_program_returns_one_value ranOther ranMade
+      rewrite sameMade in otherStands
+      exact otherStands
+    }
+    exact gives_stands an_identity_of_trees_is_a_type[answer, True] madeType passing
+  }
+  exact every_stands isFamily each
+qed
+
+-- A progressive family holds of a member when it holds below it, as the
+-- type says.
+theorem progressive_by_types :
+  forall m l f.
+    anOrder(m, l) -> propositions(f) -> progressiveAlong(m, l, f)
+    -> forall a. returns1(m, a, True) -> stands(holdsBelowIn(m, l, f, a)) -> holdsAt(f, a)
+proof
+  intro m l f order allProps isProg a aIn standing
+  exact isProg[a] aIn (what_holds_below_in_holds_of_each[m, l, f, a] order allProps standing)
+qed

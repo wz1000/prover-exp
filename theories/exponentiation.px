@@ -1,0 +1,933 @@
+-- Ordinals below ω to the power of an order: the lists of its members,
+-- none greater than the one before it, compared as words are compared.
+-- A list stands for the sum of ω to the power of each of its members.
+
+import orders
+
+def rec lexBelow = fun l a b ->
+  case b of
+    { y :: ys ->
+        case a of
+          { x :: xs -> if l x y then True else (if x == y then lexBelow l xs ys else False)
+          ; _ -> True
+          }
+    ; _ -> False
+    }
+
+def noGreaterThan = fun l a b -> if a == b then True else l a b
+
+-- Whether the first of the members that follow is no greater than x.
+def boundedBy = fun l x rest -> case rest of { y :: ys -> noGreaterThan l y x ; _ -> True }
+
+def rec isDescending = fun m l a ->
+  case a of
+    { [] -> True
+    ; x :: xs -> both (m x) (both (boundedBy l x xs) (isDescending m l xs))
+    ; _ -> False
+    }
+
+define lexLess(l, a, b) := returns3(lexBelow, l, a, b, True)
+
+define descends(m, l, a) := returns3(isDescending, m, l, a, True)
+
+define atMostBy(l, a, b) := returns3(noGreaterThan, l, a, b, True)
+
+theorem nothing_is_lexically_below_the_empty_list : forall l a. not lexLess(l, a, Nil)
+proof
+  intro l a isBelow
+  cases isBelow as [level comparing]
+  symex comparing depth 6 opaque lexBelow
+qed
+
+-- Of two members, one is no greater than the other when it is the same
+-- or less.
+
+theorem an_answer_other_than_true :
+  forall l a b w. returns2(l, a, b, w) -> not (w = True) -> not returns2(l, a, b, True)
+proof
+  intro l a b w answered isNot claimed
+  have same := evaluates_one_value answered claimed
+  exact isNot same
+qed
+
+theorem what_is_at_most_and_not_the_same_is_less :
+  forall l a b. atMostBy(l, a, b) -> not (a = b) -> returns2(l, a, b, True)
+proof
+  intro l a b noMore differs
+  cases noMore as [level comparing]
+  symex comparing depth 4
+  evaluate
+qed
+
+theorem what_is_less_is_at_most : forall l a b. returns2(l, a, b, True) -> atMostBy(l, a, b)
+proof
+  intro l a b isLess
+  by_cases a = b as same
+  { rewrite same
+    evaluate
+  }
+  { cases isLess as [level comparing]
+    symex comparing depth 2
+    evaluate
+  }
+qed
+
+theorem each_is_at_most_itself : forall l a. atMostBy(l, a, a)
+proof
+  intro l a
+  evaluate
+qed
+
+theorem less_than_what_is_less :
+  forall m l a b c.
+    anOrder(m, l) -> atMostBy(l, a, b) -> returns2(l, b, c, True) -> returns2(l, a, c, True)
+proof
+  intro m l a b c order first second
+  cases order as [mAnswers lAnswers lTransitive]
+  by_cases a = b as same
+  { rewrite same exact second }
+  { exact lTransitive (what_is_at_most_and_not_the_same_is_less first same) second }
+qed
+
+theorem less_than_what_is_no_greater :
+  forall m l a b c.
+    anOrder(m, l) -> returns2(l, a, b, True) -> atMostBy(l, b, c) -> returns2(l, a, c, True)
+proof
+  intro m l a b c order first second
+  cases order as [mAnswers lAnswers lTransitive]
+  by_cases b = c as same
+  { rewrite <- same exact first }
+  { exact lTransitive first (what_is_at_most_and_not_the_same_is_less second same) }
+qed
+
+theorem at_most_is_transitive :
+  forall m l a b c. anOrder(m, l) -> atMostBy(l, a, b) -> atMostBy(l, b, c) -> atMostBy(l, a, c)
+proof
+  intro m l a b c order first second
+  by_cases a = b as same
+  { rewrite same exact second }
+  { have less := what_is_at_most_and_not_the_same_is_less first same
+    exact what_is_less_is_at_most (less_than_what_is_no_greater order less second)
+  }
+qed
+
+-- How lists compare.
+
+theorem only_a_list_has_anything_lexically_below :
+  forall l a b. lexLess(l, a, b) -> exists y ys. b = y :: ys
+proof
+  intro l a b isBelow
+  cases isBelow as [level comparing]
+  symex comparing depth 6 opaque lexBelow
+  have isB : b = b { reflexivity }
+  find (bHead :: bTail) = wholeB as bParts
+  exists bHead bTail
+  reflexivity
+qed
+
+-- Of lists whose first members are not one less than the other, one is
+-- below the other only if those are the same and what follows is below.
+theorem lexically_below_with_the_same_first :
+  forall l x xs y ys.
+    lexLess(l, x :: xs, y :: ys) -> not returns2(l, x, y, True) -> x = y /\ lexLess(l, xs, ys)
+proof
+  intro l x xs y ys isBelow notLess
+  cases isBelow as [level comparing]
+  symex comparing depth 6 opaque lexBelow
+  { have less : returns2(l, x, y, True) { evaluate }
+    cases notLess less
+  }
+  { split
+    { reflexivity }
+    { evaluate }
+  }
+qed
+
+theorem what_is_atomic_is_lexically_below_a_list :
+  forall l a y ys. atomic(a) -> lexLess(l, a, y :: ys)
+proof
+  intro l a y ys isAtom
+  evaluate
+qed
+
+theorem lexically_below_by_the_first :
+  forall l x xs y ys. returns2(l, x, y, True) -> lexLess(l, x :: xs, y :: ys)
+proof
+  intro l x xs y ys isLess
+  cases isLess as [level comparing]
+  symex comparing depth 2
+  evaluate
+qed
+
+theorem lexically_below_by_the_rest :
+  forall m l x xs ys. anOrder(m, l) -> lexLess(l, xs, ys) -> lexLess(l, x :: xs, x :: ys)
+proof
+  intro m l x xs ys order rest
+  cases order as [mAnswers lAnswers lTransitive]
+  cases lAnswers[x, x] as [w compared]
+  by_cases w = True as isTrue
+  { rewrite isTrue in compared
+    exact lexically_below_by_the_first[l, x, xs, x, ys] compared
+  }
+  { cases compared as [level comparing]
+    symex comparing depth 2
+    evaluate
+  }
+qed
+
+theorem lexBelow_returns :
+  forall m l. anOrder(m, l) -> forall b a. exists w. returns3(lexBelow, l, a, b, w)
+proof
+  intro m l order b
+  cases order as [mAnswers lAnswers lTransitive]
+  induction b as head tail forHead forTail
+  { intro a
+    evaluate_by_cases closed lexBelow
+  }
+  { intro a
+    cases a_tree_is_a_pair_or_not[a] as [least rest isA]
+    { rewrite isA
+      cases forTail[rest] as [w2 ran2]
+      cases lAnswers[least, head] as [w1 compared]
+      cases compared as [level comparing]
+      symex comparing depth 2
+      evaluate_by_cases closed lexBelow
+    }
+    { evaluate_by_cases closed lexBelow }
+  }
+qed
+
+theorem lexLess_is_transitive :
+  forall m l.
+    anOrder(m, l) -> forall b a c. lexLess(l, a, b) -> lexLess(l, b, c) -> lexLess(l, a, c)
+proof
+  intro m l order b
+  cases order as [mAnswers lAnswers lTransitive]
+  induction b as head tail forHead forTail
+  { intro a c first second
+    cases only_a_list_has_anything_lexically_below first as [y ys isB]
+    have never := atom[y, ys]
+    contradiction
+  }
+  { intro a c first second
+    cases only_a_list_has_anything_lexically_below second as [top others isC]
+    rewrite isC
+    rewrite isC in second
+    cases a_tree_is_a_pair_or_not[a] as [least rest isA]
+    { rewrite isA
+      rewrite isA in first
+      cases lAnswers[least, head] as [w1 ran1]
+      cases lAnswers[head, top] as [w2 ran2]
+      by_cases w2 = True as headLess
+      { rewrite headLess in ran2
+        by_cases w1 = True as leastLess
+        { rewrite leastLess in ran1
+          exact lexically_below_by_the_first[l, least, rest, top, others] (lTransitive ran1 ran2)
+        }
+        { have notLess := an_answer_other_than_true ran1 leastLess
+          cases lexically_below_with_the_same_first first notLess as [same restBelow]
+          rewrite same
+          exact lexically_below_by_the_first[l, head, rest, top, others] ran2
+        }
+      }
+      { have notLess2 := an_answer_other_than_true ran2 headLess
+        cases lexically_below_with_the_same_first second notLess2 as [same2 tailBelow]
+        by_cases w1 = True as leastLess
+        { rewrite leastLess in ran1
+          rewrite <- same2
+          exact lexically_below_by_the_first[l, least, rest, head, others] ran1
+        }
+        { have notLess := an_answer_other_than_true ran1 leastLess
+          cases lexically_below_with_the_same_first first notLess as [same restBelow]
+          have further := forTail restBelow tailBelow
+          rewrite same
+          rewrite <- same2
+          exact lexically_below_by_the_rest[m, l, head, rest, others] order further
+        }
+      }
+    }
+    { exact what_is_atomic_is_lexically_below_a_list[l, a, top, others] (the (atomic(a))) }
+  }
+qed
+
+-- The parts of a list that descends.
+
+theorem the_parts_of_a_descending_list :
+  forall m l x xs.
+    descends(m, l, x :: xs)
+    -> returns1(m, x, True) /\ descends(m, l, xs) /\ returns3(boundedBy, l, x, xs, True)
+proof
+  intro m l x xs whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque isDescending closed boundedBy
+  split
+  { evaluate }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+theorem the_empty_list_descends : forall m l. descends(m, l, Nil)
+proof
+  intro m l
+  evaluate
+qed
+
+theorem boundedBy_returns :
+  forall m l. anOrder(m, l) -> forall x rest. exists w. returns3(boundedBy, l, x, rest, w)
+proof
+  intro m l order x rest
+  cases order as [mAnswers lAnswers lTransitive]
+  cases a_tree_is_a_pair_or_not[rest] as [next later isRest]
+  { rewrite isRest
+    cases lAnswers[next, x] as [w1 compared]
+    cases compared as [level comparing]
+    symex comparing depth 2
+    evaluate_by_cases
+  }
+  { evaluate_by_cases }
+qed
+
+theorem isDescending_returns :
+  forall m l. anOrder(m, l) -> forall a. exists w. returns3(isDescending, m, l, a, w)
+proof
+  intro m l order a
+  cases order as [mAnswers lAnswers lTransitive]
+  induction a as head tail forHead forTail
+  { evaluate_by_cases closed isDescending }
+  { cases forTail as [w2 ran2]
+    cases (boundedBy_returns[m, l] order)[head, tail] as [w3 ran3]
+    cases mAnswers[head] as [w1 ran1]
+    cases ran1 as [level1 running1]
+    symex running1 depth 1
+    evaluate_by_cases closed isDescending boundedBy
+  }
+qed
+
+theorem appending_to_a_descending_list_returns :
+  forall m l b z. descends(m, l, b) -> exists w. returns2(append, b, z, w)
+proof
+  intro m l b
+  induction b as head tail forHead forTail
+  { intro z isDesc
+    cases isDesc as [level testing]
+    symex testing depth 6 opaque isDescending
+    evaluate
+  }
+  { intro z isDesc
+    cases the_parts_of_a_descending_list isDesc as [headIn tailDesc bounded]
+    cases forTail[z] tailDesc as [w1 ran1]
+    evaluate
+  }
+qed
+
+-- What a descending list continues descends.
+theorem what_a_descending_list_continues_descends :
+  forall m l b z u. descends(m, l, u) -> returns2(append, b, z, u) -> descends(m, l, b)
+proof
+  intro m l b
+  induction b as head tail forHead forTail
+  { intro z u isDesc appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    evaluate
+  }
+  { intro z u isDesc appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have isU : u = u { reflexivity }
+    find (first :: others) = whole as uParts
+    have tailRan : returns2(append, tail, z, others) { evaluate }
+    cases the_parts_of_a_descending_list isDesc as [headIn othersDesc bounded]
+    have tailDesc := forTail[z, others] othersDesc tailRan
+    cases headIn as [levelH runHead]
+    symex runHead depth 1
+    cases a_tree_is_a_pair_or_not[tail] as [next later isTail]
+    { rewrite isTail in tailRan
+      rewrite isTail in tailDesc
+      rewrite isTail
+      cases tailRan as [level2 running2]
+      symex running2 depth 6 opaque append
+      cases bounded as [level3 bounding]
+      symex bounding depth 6 opaque noGreaterThan
+      evaluate
+    }
+    { cases tailDesc as [level2 testing]
+      symex testing depth 6 opaque isDescending
+      evaluate
+    }
+  }
+qed
+
+-- What follows in a descending list descends.
+theorem what_follows_in_a_descending_list_descends :
+  forall m l b z u. descends(m, l, u) -> returns2(append, b, z, u) -> descends(m, l, z)
+proof
+  intro m l b
+  induction b as head tail forHead forTail
+  { intro z u isDesc appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    exact isDesc
+  }
+  { intro z u isDesc appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have isU : u = u { reflexivity }
+    find (first :: others) = whole as uParts
+    have tailRan : returns2(append, tail, z, others) { evaluate }
+    cases the_parts_of_a_descending_list isDesc as [headIn othersDesc bounded]
+    exact forTail[z, others] othersDesc tailRan
+  }
+qed
+
+-- A member of a descending list is in the order, and no greater than
+-- the one before it.
+
+theorem a_member_of_a_descending_list_is_in_the_order :
+  forall m l b c z u. descends(m, l, u) -> returns2(append, b, c :: z, u) -> returns1(m, c, True)
+proof
+  intro m l b c z u isDesc appended
+  have suffix := what_follows_in_a_descending_list_descends[m, l, b, c :: z, u] isDesc appended
+  cases the_parts_of_a_descending_list suffix as [cIn zDesc bounded]
+  exact cIn
+qed
+
+theorem members_of_a_descending_list_do_not_grow :
+  forall m l b c y ys u.
+    descends(m, l, u) -> returns2(append, b, c :: y :: ys, u) -> atMostBy(l, y, c)
+proof
+  intro m l b c y ys u isDesc appended
+  have suffix := what_follows_in_a_descending_list_descends[m, l, b, c :: y :: ys, u] isDesc appended
+  cases the_parts_of_a_descending_list suffix as [cIn rest bounded]
+  cases bounded as [level bounding]
+  symex bounding depth 6 opaque noGreaterThan
+  evaluate
+qed
+
+-- What is below a descending list with one more member, and is neither
+-- the list without it nor below that, goes on from there with a lesser
+-- member.
+theorem what_is_below_one_more_member :
+  forall m l.
+    anOrder(m, l)
+    -> forall b a g w.
+         descends(m, l, g) -> returns2(append, b, [a], w) -> lexLess(l, g, w)
+         -> not (g = b) -> not lexLess(l, g, b)
+         -> exists c rest. returns2(append, b, c :: rest, g) /\ returns2(l, c, a, True)
+proof
+  intro m l order b
+  cases order as [mAnswers lAnswers lTransitive]
+  induction b as head tail forHead forTail
+  { intro a g w isDesc appended isBelow differs notBelow
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    cases a_tree_is_a_pair_or_not[g] as [least others isG]
+    { rewrite isG in isBelow
+      rewrite isG
+      cases lAnswers[least, a] as [w1 ran1]
+      by_cases w1 = True as isLess
+      { rewrite isLess in ran1
+        exists least others
+        split
+        { evaluate }
+        { exact ran1 }
+      }
+      { have notLess := an_answer_other_than_true ran1 isLess
+        cases lexically_below_with_the_same_first isBelow notLess as [same restBelow]
+        have never := nothing_is_lexically_below_the_empty_list[l, others] restBelow
+        contradiction
+      }
+    }
+    { cases isDesc as [level2 testing]
+      symex testing depth 6 opaque isDescending
+    }
+  }
+  { intro a g w isDesc appended isBelow differs notBelow
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have isW : w = w { reflexivity }
+    find (first :: others) = whole as wParts
+    have tailRan : returns2(append, tail, [a], others) { evaluate }
+    cases a_tree_is_a_pair_or_not[g] as [least rest isG]
+    { rewrite isG in isBelow
+      rewrite isG in isDesc
+      rewrite isG in differs
+      rewrite isG in notBelow
+      rewrite isG
+      cases lAnswers[least, head] as [w1 ran1]
+      by_cases w1 = True as isLess
+      { rewrite isLess in ran1
+        have isUnder := lexically_below_by_the_first[l, least, rest, head, tail] ran1
+        have never := notBelow isUnder
+        contradiction
+      }
+      { have notLess := an_answer_other_than_true ran1 isLess
+        cases lexically_below_with_the_same_first isBelow notLess as [same restBelow]
+        cases the_parts_of_a_descending_list isDesc as [leastIn restDesc bounded]
+        have restDiffers : not (rest = tail) {
+          intro eq
+          apply differs
+          rewrite eq
+          rewrite same
+          reflexivity
+        }
+        have restNotBelow : not lexLess(l, rest, tail) {
+          intro tailBelow
+          apply notBelow
+          rewrite same
+          exact lexically_below_by_the_rest[m, l, head, rest, tail] order tailBelow
+        }
+        cases forTail[a, rest, others] restDesc tailRan restBelow restDiffers restNotBelow
+          as [c more ran isUnder]
+        exists c more
+        split
+        { rewrite same
+          evaluate
+        }
+        { exact isUnder }
+      }
+    }
+    { have isUnder := what_is_atomic_is_lexically_below_a_list[l, g, head, tail] (the (atomic(g)))
+      have never := notBelow isUnder
+      contradiction
+    }
+  }
+qed
+-- The lists, as an order.
+
+def listsOfIn = fun m l -> Clo [m, l] (App (App (App (Quote isDescending) (Var 1)) (Var 2)) (Var 0))
+
+def lexOfIn = fun l -> Clo [l] (App (App (Quote lexBelow) (Var 1)) (Var 0))
+
+notation listsOf(m, l) := Clo [m, l] code[a, m, l](isDescending m l a)
+
+notation lexOf(l) := Clo [l] code[a, l](lexBelow l a)
+
+notation listsBelow(m, l, f, d) := holdsBelowIn(listsOf(m, l), lexOf(l), f, d)
+
+theorem lists_of_answer_as_isDescending :
+  forall m l a w. returns3(isDescending, m, l, a, w) -> returns1(listsOf(m, l), a, w)
+proof
+  intro m l a w ran
+  evaluate
+qed
+
+theorem isDescending_answers_as_lists_of :
+  forall m l.
+    anOrder(m, l)
+    -> forall a w. returns1(listsOf(m, l), a, w) -> returns3(isDescending, m, l, a, w)
+proof
+  intro m l order a w ran
+  cases (isDescending_returns[m, l] order)[a] as [v ranV]
+  have other := lists_of_answer_as_isDescending[m, l, a, v] ranV
+  have same := evaluates_one_value ran other
+  rewrite same
+  exact ranV
+qed
+
+theorem lex_of_answers_as_lexBelow :
+  forall l a b w. returns3(lexBelow, l, a, b, w) -> returns2(lexOf(l), a, b, w)
+proof
+  intro l a b w ran
+  evaluate
+qed
+
+theorem lexBelow_answers_as_lex_of :
+  forall m l.
+    anOrder(m, l)
+    -> forall a b w. returns2(lexOf(l), a, b, w) -> returns3(lexBelow, l, a, b, w)
+proof
+  intro m l order a b w ran
+  cases (lexBelow_returns[m, l] order)[b, a] as [v ranV]
+  have other := lex_of_answers_as_lexBelow[l, a, b, v] ranV
+  have same := evaluates_one_value ran other
+  rewrite same
+  exact ranV
+qed
+
+theorem lists_of_an_order_are_an_order :
+  forall m l. anOrder(m, l) -> anOrder(listsOf(m, l), lexOf(l))
+proof
+  intro m l order
+  split
+  { intro a
+    cases (isDescending_returns[m, l] order)[a] as [w ran]
+    exists w
+    exact lists_of_answer_as_isDescending[m, l, a, w] ran
+  }
+  { split
+    { intro a b
+      cases (lexBelow_returns[m, l] order)[b, a] as [w ran]
+      exists w
+      exact lex_of_answers_as_lexBelow[l, a, b, w] ran
+    }
+    { intro a b c first second
+      have one := (lexBelow_answers_as_lex_of[m, l] order)[a, b, True] first
+      have two := (lexBelow_answers_as_lex_of[m, l] order)[b, c, True] second
+      have three := (lexLess_is_transitive[m, l] order)[b, a, c] one two
+      exact lex_of_answers_as_lexBelow[l, a, c, True] three
+    }
+  }
+qed
+
+theorem nothing_is_needed_below_the_empty_list :
+  forall m l f. anOrder(m, l) -> propositions(f) -> stands(listsBelow(m, l, f, Nil))
+proof
+  intro m l f order allProps
+  have listsOrder := lists_of_an_order_are_an_order[m, l] order
+  have each :
+    forall g. returns1(listsOf(m, l), g, True) -> returns2(lexOf(l), g, Nil, True) -> holdsAt(f, g) {
+    intro g gIn isUnder
+    have gBelow := (lexBelow_answers_as_lex_of[m, l] order)[g, Nil, True] isUnder
+    have never := nothing_is_lexically_below_the_empty_list[l, g] gBelow
+    contradiction
+  }
+  exact what_holds_of_each_holds_below_in[listsOf(m, l), lexOf(l), f, Nil] listsOrder allProps each
+qed
+
+-- The jump: what a family holds below a list, with one more member.
+
+-- Of b: if b with a after it descends, and the family holds below b,
+-- then it holds below b with a after it.
+def jumpAtIn = fun m l family a b ->
+  if isDescending m l b
+    then implies (Id Tree (isDescending m l (append b [a])) True)
+           (implies (allBelowIn (listsOfIn m l) (lexOfIn l) family b)
+              (allBelowIn (listsOfIn m l) (lexOfIn l) family (append b [a])))
+    else Id Tree [] []
+
+-- That, of every b.
+def jumpIn = fun m l family a ->
+  Isect Tree
+    (Clo [m, l, family, a]
+      (App (App (App (App (App (Quote jumpAtIn) (Var 1)) (Var 2)) (Var 3)) (Var 4)) (Var 0)))
+
+notation jumpFamilyIn(m, l, f, a) := Clo [m, l, f, a] code[b, m, l, f, a](jumpAtIn m l f a b)
+
+notation jumpedIn(m, l, f) := Clo [m, l, f] code[a, m, l, f](jumpIn m l f a)
+
+theorem the_jump_in_returns :
+  forall m l f a. applies(jumpedIn(m, l, f), a, every(jumpFamilyIn(m, l, f, a)))
+proof
+  intro m l f a
+  evaluate
+qed
+
+theorem what_the_jump_in_makes_of_a_descending_list :
+  forall m l f a b w answer.
+    descends(m, l, b) -> returns2(append, b, [a], w) -> returns3(isDescending, m, l, w, answer)
+    -> applies(
+         jumpFamilyIn(m, l, f, a), b,
+         gives(Id Tree answer True, gives(listsBelow(m, l, f, b), listsBelow(m, l, f, w))))
+proof
+  intro m l f a b w answer isDesc appended tested
+  evaluate
+qed
+
+theorem what_the_jump_in_makes_of_another :
+  forall m l f a b w.
+    returns3(isDescending, m, l, b, w) -> not (w = True)
+    -> applies(jumpFamilyIn(m, l, f, a), b, trivial())
+proof
+  intro m l f a b w tested isNot
+  evaluate
+qed
+
+theorem the_jump_in_is_a_family :
+  forall m l f a. anOrder(m, l) -> propositions(f) -> family(jumpFamilyIn(m, l, f, a))
+proof
+  intro m l f a order allProps any
+  have listsOrder := lists_of_an_order_are_an_order[m, l] order
+  cases (isDescending_returns[m, l] order)[any] as [w1 ran1]
+  by_cases w1 = True as isTrue
+  { rewrite isTrue in ran1
+    cases appending_to_a_descending_list_returns[m, l, any, [a]] ran1 as [longer appended]
+    cases (isDescending_returns[m, l] order)[longer] as [answer tested]
+    cases holding_below_in_is_a_proposition[listsOf(m, l), lexOf(l), f, any] listsOrder allProps
+      as [lowerType lowerCanon]
+    cases holding_below_in_is_a_proposition[listsOf(m, l), lexOf(l), f, longer] listsOrder allProps
+      as [upperType upperCanon]
+    exists gives(Id Tree answer True, gives(listsBelow(m, l, f, any), listsBelow(m, l, f, longer)))
+    split
+    { exact what_the_jump_in_makes_of_a_descending_list[m, l, f, a, any, longer, answer]
+        ran1 appended tested
+    }
+    { exact gives_is_a_type
+        an_identity_of_trees_is_a_type[answer, True]
+        (gives_is_a_type lowerType upperType)
+    }
+  }
+  { exists trivial()
+    split
+    { exact what_the_jump_in_makes_of_another[m, l, f, a, any, w1] ran1 isTrue }
+    { exact the_trivial_is_a_type }
+  }
+qed
+
+theorem the_jump_in_makes_propositions :
+  forall m l f. anOrder(m, l) -> propositions(f) -> propositions(jumpedIn(m, l, f))
+proof
+  intro m l f order allProps a
+  have listsOrder := lists_of_an_order_are_an_order[m, l] order
+  exists every(jumpFamilyIn(m, l, f, a))
+  split
+  { exact the_jump_in_returns[m, l, f, a] }
+  { have isFamily := the_jump_in_is_a_family[m, l, f, a] order allProps
+    have each :
+      forall any made. applies(jumpFamilyIn(m, l, f, a), any, made) -> proposition(made) {
+      intro any made applying
+      cases (isDescending_returns[m, l] order)[any] as [w1 ran1]
+      by_cases w1 = True as isTrue
+      { rewrite isTrue in ran1
+        cases appending_to_a_descending_list_returns[m, l, any, [a]] ran1 as [longer appended]
+        cases (isDescending_returns[m, l] order)[longer] as [answer tested]
+        have computed :=
+          what_the_jump_in_makes_of_a_descending_list[m, l, f, a, any, longer, answer]
+            ran1 appended tested
+        have same := a_program_returns_one_value applying computed
+        rewrite same
+        have lower := holding_below_in_is_a_proposition[listsOf(m, l), lexOf(l), f, any]
+          listsOrder allProps
+        have upper := holding_below_in_is_a_proposition[listsOf(m, l), lexOf(l), f, longer]
+          listsOrder allProps
+        cases lower as [lowerType lowerCanon]
+        have inner := an_implication_is_a_proposition lowerType upper
+        exact an_implication_is_a_proposition an_identity_of_trees_is_a_type[answer, True] inner
+      }
+      { have computed := what_the_jump_in_makes_of_another[m, l, f, a, any, w1] ran1 isTrue
+        have same := a_program_returns_one_value applying computed
+        rewrite same
+        exact a_test_is_a_proposition[Nil, Nil]
+      }
+    }
+    exact a_universal_is_a_proposition isFamily each
+  }
+qed
+
+-- What the jump says of a: of every b, that holding below b passes on
+-- to b with a after it.
+
+theorem the_jump_in_passes_on :
+  forall m l f a.
+    anOrder(m, l) -> propositions(f) -> holdsAt(jumpedIn(m, l, f), a)
+    -> forall b w.
+         descends(m, l, w) -> returns2(append, b, [a], w) -> stands(listsBelow(m, l, f, b))
+         -> stands(listsBelow(m, l, f, w))
+proof
+  intro m l f a order allProps holding b w wDesc appended lower
+  cases holding as [made ranMade standing]
+  have same := a_program_returns_one_value ranMade the_jump_in_returns[m, l, f, a]
+  rewrite same in standing
+  have shorter := what_a_descending_list_continues_descends[m, l, b, [a], w] wDesc appended
+  have applying :=
+    what_the_jump_in_makes_of_a_descending_list[m, l, f, a, b, w, True] shorter appended wDesc
+  have inOuter := every_holds_of_each standing applying
+  have inInner := gives_passes_on inOuter an_equation_stands[True]
+  exact gives_passes_on inInner lower
+qed
+
+theorem what_passes_on_is_the_jump_in :
+  forall m l f a.
+    anOrder(m, l) -> propositions(f)
+    -> (forall b w.
+          descends(m, l, w) -> returns2(append, b, [a], w) -> stands(listsBelow(m, l, f, b))
+          -> stands(listsBelow(m, l, f, w)))
+    -> holdsAt(jumpedIn(m, l, f), a)
+proof
+  intro m l f a order allProps passing
+  have listsOrder := lists_of_an_order_are_an_order[m, l] order
+  have isFamily := the_jump_in_is_a_family[m, l, f, a] order allProps
+  have each : forall any made. applies(jumpFamilyIn(m, l, f, a), any, made) -> stands(made) {
+    intro any made applying
+    cases (isDescending_returns[m, l] order)[any] as [w1 ran1]
+    by_cases w1 = True as isTrue
+    { rewrite isTrue in ran1
+      cases appending_to_a_descending_list_returns[m, l, any, [a]] ran1 as [longer appended]
+      cases (isDescending_returns[m, l] order)[longer] as [answer tested]
+      have computed :=
+        what_the_jump_in_makes_of_a_descending_list[m, l, f, a, any, longer, answer]
+          ran1 appended tested
+      have same := a_program_returns_one_value applying computed
+      rewrite same
+      cases holding_below_in_is_a_proposition[listsOf(m, l), lexOf(l), f, any] listsOrder allProps
+        as [lowerType lowerCanon]
+      cases holding_below_in_is_a_proposition[listsOf(m, l), lexOf(l), f, longer]
+        listsOrder allProps as [upperType upperCanon]
+      have whenTested :
+        forall former latter.
+          former = latter in Id Tree answer True at 0
+          -> stands(gives(listsBelow(m, l, f, any), listsBelow(m, l, f, longer))) {
+        intro former latter member
+        have answerStands := an_identity_with_a_member_stands member
+        have passed := a_test_that_stands_passed[answer, True] answerStands
+        rewrite passed in tested
+        have whenLower :
+          forall first second.
+            first = second in listsBelow(m, l, f, any) at 0
+            -> stands(listsBelow(m, l, f, longer)) {
+          intro first second inLower
+          exact passing[any, longer] tested appended (lowerCanon[first, second] inLower)
+        }
+        exact gives_stands lowerType upperType whenLower
+      }
+      exact gives_stands
+        an_identity_of_trees_is_a_type[answer, True]
+        (gives_is_a_type lowerType upperType)
+        whenTested
+    }
+    { have computed := what_the_jump_in_makes_of_another[m, l, f, a, any, w1] ran1 isTrue
+      have same := a_program_returns_one_value applying computed
+      rewrite same
+      exact the_trivial_stands
+    }
+  }
+  exists every(jumpFamilyIn(m, l, f, a))
+  split
+  { exact the_jump_in_returns[m, l, f, a] }
+  { exact every_stands isFamily each }
+qed
+
+-- From holding below b to holding of b with members after it, if the
+-- jump holds of every member no greater than the first of them.
+theorem holding_goes_on_through_lesser_members :
+  forall m l.
+    anOrder(m, l)
+    -> forall rest f b c g.
+         propositions(f) -> progressiveAlong(listsOf(m, l), lexOf(l), f)
+         -> descends(m, l, g) -> returns2(append, b, c :: rest, g)
+         -> (forall lesser.
+               returns1(m, lesser, True) -> atMostBy(l, lesser, c)
+               -> holdsAt(jumpedIn(m, l, f), lesser))
+         -> stands(listsBelow(m, l, f, b))
+         -> holdsAt(f, g)
+proof
+  intro m l order rest
+  have listsOrder := lists_of_an_order_are_an_order[m, l] order
+  induction rest as head tail forHead forTail
+  { intro f b c g allProps isProg gDesc appended jumps lower
+    have suffixDesc :=
+      what_follows_in_a_descending_list_descends[m, l, b, c :: rest, g] gDesc appended
+    cases the_parts_of_a_descending_list suffixDesc as [cIn restDesc bounded]
+    cases restDesc as [level testing]
+    symex testing depth 6 opaque isDescending
+    have jumpAtC := jumps[c] cIn each_is_at_most_itself[l, c]
+    have upper := (the_jump_in_passes_on[m, l, f, c] order allProps jumpAtC)[b, g]
+      gDesc appended lower
+    have gIn := lists_of_answer_as_isDescending[m, l, g, True] gDesc
+    exact (progressive_by_types[listsOf(m, l), lexOf(l), f] listsOrder allProps isProg)[g]
+      gIn upper
+  }
+  { intro f b c g allProps isProg gDesc appended jumps lower
+    cases appending_one_then_more[b, c, head :: tail, g] appended as [longer first second]
+    have longerDesc :=
+      what_a_descending_list_continues_descends[m, l, longer, head :: tail, g] gDesc second
+    have cIn := a_member_of_a_descending_list_is_in_the_order[m, l, b, c, head :: tail, g]
+      gDesc appended
+    have jumpAtC := jumps[c] cIn each_is_at_most_itself[l, c]
+    have upper := (the_jump_in_passes_on[m, l, f, c] order allProps jumpAtC)[b, longer]
+      longerDesc first lower
+    have noGreater := members_of_a_descending_list_do_not_grow[m, l, b, c, head, tail, g]
+      gDesc appended
+    have lesserJumps :
+      forall lesser.
+        returns1(m, lesser, True) -> atMostBy(l, lesser, head)
+        -> holdsAt(jumpedIn(m, l, f), lesser) {
+      intro lesser lesserIn isAtMost
+      exact jumps[lesser] lesserIn (at_most_is_transitive order isAtMost noGreater)
+    }
+    exact forTail[f, longer, head, g] allProps isProg gDesc second lesserJumps upper
+  }
+qed
+
+-- The jump of a family that is progressive along the lists is
+-- progressive along the order.
+theorem the_jump_in_of_a_progressive_family_is_progressive :
+  forall m l f.
+    anOrder(m, l) -> propositions(f) -> progressiveAlong(listsOf(m, l), lexOf(l), f)
+    -> progressiveAlong(m, l, jumpedIn(m, l, f))
+proof
+  intro m l f order allProps isProg a aIn belowA
+  have listsOrder := lists_of_an_order_are_an_order[m, l] order
+  have passing :
+    forall b w.
+      descends(m, l, w) -> returns2(append, b, [a], w) -> stands(listsBelow(m, l, f, b))
+      -> stands(listsBelow(m, l, f, w)) {
+    intro b w wDesc appended lower
+    have bDesc := what_a_descending_list_continues_descends[m, l, b, [a], w] wDesc appended
+    have bIn := lists_of_answer_as_isDescending[m, l, b, True] bDesc
+    have each :
+      forall g. returns1(listsOf(m, l), g, True) -> returns2(lexOf(l), g, w, True) -> holdsAt(f, g) {
+      intro g gIn isUnder
+      have gDesc := (isDescending_answers_as_lists_of[m, l] order)[g, True] gIn
+      have gBelow := (lexBelow_answers_as_lex_of[m, l] order)[g, w, True] isUnder
+      by_cases g = b as same
+      { rewrite same
+        exact (progressive_by_types[listsOf(m, l), lexOf(l), f] listsOrder allProps isProg)[b]
+          bIn lower
+      }
+      { cases (lexBelow_returns[m, l] order)[b, g] as [answer compared]
+        by_cases answer = True as isBelow
+        { rewrite isBelow in compared
+          have below := lex_of_answers_as_lexBelow[l, g, b, True] compared
+          exact (what_holds_below_in_holds_of_each[listsOf(m, l), lexOf(l), f, b]
+            listsOrder allProps lower)[g] gIn below
+        }
+        { have notBelow : not lexLess(l, g, b) {
+            intro claimed
+            have same2 := evaluates_one_value compared claimed
+            exact isBelow same2
+          }
+          cases (what_is_below_one_more_member[m, l] order)[b, a, g, w]
+            gDesc appended gBelow same notBelow
+            as [c rest goesOn cBelow]
+          have lesserJumps :
+            forall lesser.
+              returns1(m, lesser, True) -> atMostBy(l, lesser, c)
+              -> holdsAt(jumpedIn(m, l, f), lesser) {
+            intro lesser lesserIn isAtMost
+            exact belowA[lesser] lesserIn (less_than_what_is_less order isAtMost cBelow)
+          }
+          exact (holding_goes_on_through_lesser_members[m, l] order)[rest, f, b, c, g]
+            allProps isProg gDesc goesOn lesserJumps lower
+        }
+      }
+    }
+    exact what_holds_of_each_holds_below_in[listsOf(m, l), lexOf(l), f, w] listsOrder allProps each
+  }
+  exact what_passes_on_is_the_jump_in[m, l, f, a] order allProps passing
+qed
+
+-- Induction along an order gives induction along the lists of its
+-- members: if the order stands for an ordinal α, the lists stand for
+-- the ordinals below ω to the power α.
+theorem induction_along_an_order_gives_induction_along_its_lists :
+  forall m l. anOrder(m, l) -> inductionAlong(m, l) -> inductionAlong(listsOf(m, l), lexOf(l))
+proof
+  intro m l order inductive f allProps isProg g gIn
+  have listsOrder := lists_of_an_order_are_an_order[m, l] order
+  have gDesc := (isDescending_answers_as_lists_of[m, l] order)[g, True] gIn
+  have jumpProps := the_jump_in_makes_propositions[m, l, f] order allProps
+  have jumpProg := the_jump_in_of_a_progressive_family_is_progressive[m, l, f] order allProps isProg
+  have jumps := inductive[jumpedIn(m, l, f)] jumpProps jumpProg
+  have none := nothing_is_needed_below_the_empty_list[m, l, f] order allProps
+  cases a_tree_is_a_pair_or_not[g] as [c rest isG]
+  { rewrite isG in gDesc
+    rewrite isG
+    have appended : returns2(append, Nil, c :: rest, c :: rest) { evaluate }
+    have lesserJumps :
+      forall lesser.
+        returns1(m, lesser, True) -> atMostBy(l, lesser, c) -> holdsAt(jumpedIn(m, l, f), lesser) {
+      intro lesser lesserIn isAtMost
+      exact jumps[lesser] lesserIn
+    }
+    exact (holding_goes_on_through_lesser_members[m, l] order)[rest, f, Nil, c, c :: rest]
+      allProps isProg gDesc appended lesserJumps none
+  }
+  { cases gDesc as [level testing]
+    symex testing depth 6 opaque isDescending
+    exact (progressive_by_types[listsOf(m, l), lexOf(l), f] listsOrder allProps isProg)[Nil]
+      gIn none
+  }
+qed
