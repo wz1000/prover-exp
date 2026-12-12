@@ -1,0 +1,621 @@
+-- Sums along ω of the orders that a program makes of the numbers.
+--
+-- A member of the sum is a number n with a member of the n-th order
+-- after it, and the members after a lesser number come first. If the
+-- n-th order stands for α_n, the sum stands for α_0 + α_1 + ..., which
+-- is the least ordinal above all of them when each α_n is an ε-number
+-- above those before it.
+
+import ladder
+
+def rec numberBelow = fun a b ->
+  case b of { S :: k -> (if a == k then True else numberBelow a k) ; _ -> False }
+
+def sumIn = fun orders x ->
+  case x of
+    { n :: t -> (case orders n of { [m, l] -> both (isNumber n) (m t) ; _ -> False })
+    ; _ -> False
+    }
+
+def sumBelow = fun orders x y ->
+  case x of
+    { a :: s ->
+        (case y of
+          { b :: t ->
+              (if numberBelow a b
+                then True
+                else (if a == b then (case orders a of { [m, l] -> l s t ; _ -> False }) else False))
+          ; _ -> False
+          })
+    ; _ -> False
+    }
+
+notation sumMember(o) := Clo [o] code[x, o](sumIn o x)
+
+notation sumOrder(o) := Clo [o] code[x, o](sumBelow o x)
+
+-- Every number is given an order along which induction holds.
+define inductiveOrders(o) := forall n. exists m l. returns1(o, n, [m, l]) /\ inductiveOrder(m, l)
+
+-- The order of the numbers.
+
+theorem numberBelow_returns : forall b a. exists w. returns2(numberBelow, a, b, w)
+proof
+  intro b
+  induction b as head tail forHead forTail
+  { intro a
+    evaluate_by_cases closed numberBelow
+  }
+  { intro a
+    cases forTail[a] as [w ran]
+    evaluate_by_cases closed numberBelow
+  }
+qed
+
+theorem the_number_before_is_below : forall k. returns2(numberBelow, k, S :: k, True)
+proof
+  intro k
+  evaluate
+qed
+
+theorem what_is_below_is_below_the_next :
+  forall a k. returns2(numberBelow, a, k, True) -> returns2(numberBelow, a, S :: k, True)
+proof
+  intro a k isBelow
+  by_cases a = k as same
+  { rewrite same
+    evaluate
+  }
+  { evaluate }
+qed
+
+theorem below_the_next_and_not_the_one_before :
+  forall a k. returns2(numberBelow, a, S :: k, True) -> not (a = k) -> returns2(numberBelow, a, k, True)
+proof
+  intro a k isBelow differs
+  cases isBelow as [level comparing]
+  symex comparing depth 6 opaque numberBelow
+  evaluate
+qed
+
+theorem below_only_what_is_next :
+  forall a b. returns2(numberBelow, a, b, True) -> exists k. b = S :: k
+proof
+  intro a b isBelow
+  cases isBelow as [level comparing]
+  symex comparing depth 6 opaque numberBelow
+  have isB : b = b { reflexivity }
+  find (S :: previous) = wholeB as bParts
+  exists previous
+  reflexivity
+qed
+
+theorem numberBelow_is_transitive :
+  forall c a b.
+    returns2(numberBelow, a, b, True) -> returns2(numberBelow, b, c, True)
+    -> returns2(numberBelow, a, c, True)
+proof
+  intro c
+  induction c as head tail forHead forTail
+  { intro a b first second
+    cases below_only_what_is_next second as [k isC]
+    have never := atom[S, k]
+    contradiction
+  }
+  { intro a b first second
+    cases below_only_what_is_next second as [k isC]
+    rewrite isC
+    rewrite isC in second
+    by_cases b = k as same
+    { rewrite same in first
+      exact what_is_below_is_below_the_next first
+    }
+    { have bBelow := below_the_next_and_not_the_one_before second same
+      cases isC as [isS isTail]
+      rewrite <- isTail in bBelow
+      have further := forTail[a, b] first bBelow
+      rewrite <- isTail
+      exact what_is_below_is_below_the_next further
+    }
+  }
+qed
+
+-- How the sum compares.
+
+theorem below_in_the_sum_by_the_number :
+  forall o a s b t. returns2(numberBelow, a, b, True) -> returns3(sumBelow, o, a :: s, b :: t, True)
+proof
+  intro o a s b t isBelow
+  evaluate
+qed
+
+theorem below_in_the_sum_by_the_order :
+  forall o a s t w m l v.
+    returns2(numberBelow, a, a, w) -> not (w = True) -> returns1(o, a, [m, l])
+    -> returns2(l, s, t, v)
+    -> returns3(sumBelow, o, a :: s, a :: t, v)
+proof
+  intro o a s t w m l v compared isNot made answered
+  cases made as [level1 running1]
+  symex running1 depth 1
+  cases answered as [level2 running2]
+  symex running2 depth 2
+  evaluate
+qed
+
+theorem not_below_in_the_sum :
+  forall o a s b t w.
+    returns2(numberBelow, a, b, w) -> not (w = True) -> not (a = b)
+    -> returns3(sumBelow, o, a :: s, b :: t, False)
+proof
+  intro o a s b t w compared isNot differs
+  evaluate
+qed
+
+theorem nothing_atomic_is_below_in_the_sum :
+  forall o x y. atomic(x) -> returns3(sumBelow, o, x, y, False)
+proof
+  intro o x y isAtom
+  evaluate
+qed
+
+theorem nothing_is_below_what_is_atomic_in_the_sum :
+  forall o a s y. atomic(y) -> returns3(sumBelow, o, a :: s, y, False)
+proof
+  intro o a s y isAtom
+  evaluate
+qed
+
+theorem only_pairs_compare_in_the_sum :
+  forall o x y. returns3(sumBelow, o, x, y, True) -> exists a s b t. x = a :: s /\ y = b :: t
+proof
+  intro o x y isBelow
+  cases a_tree_is_a_pair_or_not[x] as [a s isX]
+  { cases a_tree_is_a_pair_or_not[y] as [b t isY]
+    { exists a s b t
+      split
+      { exact isX }
+      { exact isY }
+    }
+    { rewrite isX in isBelow
+      have other := nothing_is_below_what_is_atomic_in_the_sum[o, a, s, y] (the (atomic(y)))
+      have same := evaluates_one_value isBelow other
+      contradiction
+    }
+  }
+  { have other := nothing_atomic_is_below_in_the_sum[o, x, y] (the (atomic(x)))
+    have same := evaluates_one_value isBelow other
+    contradiction
+  }
+qed
+
+theorem below_in_the_sum_not_by_the_number :
+  forall o a s b t.
+    inductiveOrders(o)
+    -> returns3(sumBelow, o, a :: s, b :: t, True) -> not returns2(numberBelow, a, b, True)
+    -> a = b /\ (forall m l. returns1(o, a, [m, l]) -> returns2(l, s, t, True))
+proof
+  intro o a s b t orders isBelow notByNumber
+  cases numberBelow_returns[b, a] as [w compared]
+  have isNot : not (w = True) {
+    intro isTrue
+    rewrite isTrue in compared
+    exact notByNumber compared
+  }
+  by_cases a = b as same
+  { split
+    { exact same }
+    { intro m l made
+      rewrite <- same in compared
+      rewrite <- same in isBelow
+      cases orders[a] as [m2 l2 made2 inductive2]
+      have sameOrder := a_program_returns_one_value made made2
+      cases sameOrder as [isM isL]
+      rewrite isL
+      cases inductive2 as [order2 along2]
+      cases order2 as [mAnswers lAnswers lTransitive]
+      cases lAnswers[s, t] as [v answered]
+      have other := below_in_the_sum_by_the_order[o, a, s, t, w, m2, l2, v]
+        compared isNot made2 answered
+      have sameV := evaluates_one_value isBelow other
+      rewrite <- sameV in answered
+      exact answered
+    }
+  }
+  { have other := not_below_in_the_sum[o, a, s, b, t, w] compared isNot same
+    have same2 := evaluates_one_value isBelow other
+    contradiction
+  }
+qed
+
+theorem isNumber_returns : forall n. exists w. returns1(isNumber, n, w)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { evaluate_by_cases closed isNumber }
+  { cases forTail as [w ran]
+    evaluate_by_cases closed isNumber
+  }
+qed
+
+-- Who is in the sum.
+
+theorem what_the_sum_says_of_a_number_and_a_member :
+  forall o n t m l w1 w2 w3.
+    returns1(isNumber, n, w1) -> returns1(o, n, [m, l]) -> returns1(m, t, w2)
+    -> returns2(both, w1, w2, w3) -> returns1(sumMember(o), n :: t, w3)
+proof
+  intro o n t m l w1 w2 w3 tested made inOrder joined
+  cases made as [level1 running1]
+  symex running1 depth 1
+  cases inOrder as [level2 running2]
+  symex running2 depth 1
+  evaluate
+qed
+
+theorem sumIn_returns :
+  forall o. inductiveOrders(o) -> forall x. exists w. returns1(sumMember(o), x, w)
+proof
+  intro o orders x
+  cases a_tree_is_a_pair_or_not[x] as [n t isX]
+  { rewrite isX
+    cases isNumber_returns[n] as [w1 tested]
+    cases orders[n] as [m l made inductive]
+    cases inductive as [order along]
+    cases order as [mAnswers lAnswers lTransitive]
+    cases mAnswers[t] as [w2 inOrder]
+    cases both_returns[w1, w2] as [w3 joined]
+    exists w3
+    exact what_the_sum_says_of_a_number_and_a_member tested made inOrder joined
+  }
+  { exists False
+    evaluate
+  }
+qed
+
+theorem what_is_in_the_sum :
+  forall o x.
+    inductiveOrders(o) -> returns1(sumMember(o), x, True)
+    -> exists n t.
+         x = n :: t /\ returns1(isNumber, n, True)
+         /\ (forall m l. returns1(o, n, [m, l]) -> returns1(m, t, True))
+proof
+  intro o x orders isIn
+  cases a_tree_is_a_pair_or_not[x] as [n t isX]
+  { rewrite isX in isIn
+    cases isNumber_returns[n] as [w1 tested]
+    cases orders[n] as [m2 l2 made2 inductive2]
+    cases inductive2 as [order2 along2]
+    cases order2 as [mAnswers lAnswers lTransitive]
+    cases mAnswers[t] as [w2 inOrder]
+    cases both_returns[w1, w2] as [w3 joined]
+    have other := what_the_sum_says_of_a_number_and_a_member tested made2 inOrder joined
+    have same := evaluates_one_value isIn other
+    rewrite <- same in joined
+    cases joined as [level3 joining]
+    symex joining depth 6
+    exists n t
+    split
+    { exact isX }
+    { split
+      { exact tested }
+      { intro m l made
+        have sameOrder := a_program_returns_one_value made made2
+        cases sameOrder as [isM isL]
+        rewrite isM
+        exact inOrder
+      }
+    }
+  }
+  { have other : returns1(sumMember(o), x, False) { evaluate }
+    have same := evaluates_one_value isIn other
+    contradiction
+  }
+qed
+
+theorem in_the_sum :
+  forall o n t m l.
+    returns1(isNumber, n, True) -> returns1(o, n, [m, l]) -> returns1(m, t, True)
+    -> returns1(sumMember(o), n :: t, True)
+proof
+  intro o n t m l tested made inOrder
+  have joined : returns2(both, True, True, True) { evaluate }
+  exact what_the_sum_says_of_a_number_and_a_member tested made inOrder joined
+qed
+
+-- The sum is an order.
+
+theorem sumBelow_returns :
+  forall o. inductiveOrders(o) -> forall x y. exists w. returns3(sumBelow, o, x, y, w)
+proof
+  intro o orders x y
+  cases a_tree_is_a_pair_or_not[x] as [a s isX]
+  { cases a_tree_is_a_pair_or_not[y] as [b t isY]
+    { rewrite isX
+      rewrite isY
+      cases numberBelow_returns[b, a] as [w compared]
+      by_cases w = True as isTrue
+      { rewrite isTrue in compared
+        exists True
+        exact below_in_the_sum_by_the_number[o, a, s, b, t] compared
+      }
+      { by_cases a = b as same
+        { rewrite <- same
+          rewrite <- same in compared
+          cases orders[a] as [m l made inductive]
+          cases inductive as [order along]
+          cases order as [mAnswers lAnswers lTransitive]
+          cases lAnswers[s, t] as [v answered]
+          exists v
+          exact below_in_the_sum_by_the_order[o, a, s, t, w, m, l, v] compared isTrue made answered
+        }
+        { exists False
+          exact not_below_in_the_sum[o, a, s, b, t, w] compared isTrue same
+        }
+      }
+    }
+    { rewrite isX
+      exists False
+      exact nothing_is_below_what_is_atomic_in_the_sum[o, a, s, y] (the (atomic(y)))
+    }
+  }
+  { exists False
+    exact nothing_atomic_is_below_in_the_sum[o, x, y] (the (atomic(x)))
+  }
+qed
+
+theorem the_sum_order_answers_as_sumBelow :
+  forall o x y w. returns3(sumBelow, o, x, y, w) -> returns2(sumOrder(o), x, y, w)
+proof
+  intro o x y w ran
+  evaluate
+qed
+
+theorem sumBelow_answers_as_the_sum_order :
+  forall o.
+    inductiveOrders(o)
+    -> forall x y w. returns2(sumOrder(o), x, y, w) -> returns3(sumBelow, o, x, y, w)
+proof
+  intro o orders x y w ran
+  cases (sumBelow_returns[o] orders)[x, y] as [v ranV]
+  have other := the_sum_order_answers_as_sumBelow[o, x, y, v] ranV
+  have same := evaluates_one_value ran other
+  rewrite same
+  exact ranV
+qed
+
+theorem sumBelow_is_transitive :
+  forall o.
+    inductiveOrders(o)
+    -> forall x y z.
+         returns3(sumBelow, o, x, y, True) -> returns3(sumBelow, o, y, z, True)
+         -> returns3(sumBelow, o, x, z, True)
+proof
+  intro o orders x y z first second
+  cases only_pairs_compare_in_the_sum first as [a s b t isX isY]
+  cases only_pairs_compare_in_the_sum second as [b2 t2 c u isY2 isZ]
+  rewrite isY in isY2
+  cases isY2 as [isB isT]
+  rewrite isX
+  rewrite isZ
+  rewrite isX in first
+  rewrite isY in first
+  rewrite isY in second
+  rewrite isZ in second
+  cases numberBelow_returns[b, a] as [w1 compared1]
+  cases numberBelow_returns[c, b] as [w2 compared2]
+  by_cases w1 = True as byNumber1
+  { rewrite byNumber1 in compared1
+    by_cases w2 = True as byNumber2
+    { rewrite byNumber2 in compared2
+      exact below_in_the_sum_by_the_number[o, a, s, c, u] (numberBelow_is_transitive compared1 compared2)
+    }
+    { have notBy2 := an_answer_other_than_true compared2 byNumber2
+      cases below_in_the_sum_not_by_the_number[o, b, t, c, u] orders second notBy2 as [same2 orders2]
+      rewrite <- same2
+      exact below_in_the_sum_by_the_number[o, a, s, b, u] compared1
+    }
+  }
+  { have notBy1 := an_answer_other_than_true compared1 byNumber1
+    cases below_in_the_sum_not_by_the_number[o, a, s, b, t] orders first notBy1 as [same1 orders1]
+    by_cases w2 = True as byNumber2
+    { rewrite byNumber2 in compared2
+      rewrite same1
+      exact below_in_the_sum_by_the_number[o, b, s, c, u] compared2
+    }
+    { have notBy2 := an_answer_other_than_true compared2 byNumber2
+      cases below_in_the_sum_not_by_the_number[o, b, t, c, u] orders second notBy2 as [same2 orders2]
+      rewrite same1
+      rewrite <- same2
+      cases orders[b] as [m l made inductive]
+      cases inductive as [order along]
+      cases order as [mAnswers lAnswers lTransitive]
+      rewrite same1 in orders1
+      have su := lTransitive (orders1[m, l] made) (orders2[m, l] made)
+      cases numberBelow_returns[b, b] as [w3 compared3]
+      by_cases w3 = True as byNumber3
+      { rewrite byNumber3 in compared3
+        exact below_in_the_sum_by_the_number[o, b, s, b, u] compared3
+      }
+      { exact below_in_the_sum_by_the_order[o, b, s, u, w3, m, l, True] compared3 byNumber3 made su }
+    }
+  }
+qed
+
+theorem the_sum_is_an_order :
+  forall o. inductiveOrders(o) -> anOrder(sumMember(o), sumOrder(o))
+proof
+  intro o orders
+  split
+  { exact sumIn_returns[o] orders }
+  { split
+    { intro x y
+      cases (sumBelow_returns[o] orders)[x, y] as [w ran]
+      exists w
+      exact the_sum_order_answers_as_sumBelow[o, x, y, w] ran
+    }
+    { intro x y z first second
+      have one := (sumBelow_answers_as_the_sum_order[o] orders)[x, y, True] first
+      have two := (sumBelow_answers_as_the_sum_order[o] orders)[y, z, True] second
+      exact the_sum_order_answers_as_sumBelow
+        ((sumBelow_is_transitive[o] orders)[x, y, z] one two)
+    }
+  }
+qed
+
+-- What a family says of the members after a number.
+
+notation section(f, n) := Clo [f, n] code[t, f, n](f (n :: t))
+
+theorem what_a_section_makes :
+  forall f n t v. applies(f, n :: t, v) -> applies(section(f, n), t, v)
+proof
+  intro f n t v ran
+  cases ran as [level running]
+  symex running depth 1
+  evaluate
+qed
+
+theorem a_section_makes_propositions :
+  forall f n. propositions(f) -> propositions(section(f, n))
+proof
+  intro f n allProps t
+  cases allProps[n :: t] as [made ran madeProp]
+  exists made
+  split
+  { exact what_a_section_makes ran }
+  { exact madeProp }
+qed
+
+theorem holding_in_a_section :
+  forall f n t. propositions(f) -> holdsAt(section(f, n), t) -> holdsAt(f, n :: t)
+proof
+  intro f n t allProps holding
+  cases holding as [made ran standing]
+  cases allProps[n :: t] as [other ranOther otherProp]
+  have again := what_a_section_makes ranOther
+  have same := a_program_returns_one_value ran again
+  exists other
+  split
+  { exact ranOther }
+  { rewrite <- same exact standing }
+qed
+
+theorem holding_as_a_section :
+  forall f n t. holdsAt(f, n :: t) -> holdsAt(section(f, n), t)
+proof
+  intro f n t holding
+  cases holding as [made ran standing]
+  exists made
+  split
+  { exact what_a_section_makes ran }
+  { exact standing }
+qed
+
+-- The family holds of every member after a number below n.
+define sectionsHold(o, f, n) :=
+  forall k t.
+    returns2(numberBelow, k, n, True) -> returns1(sumMember(o), k :: t, True) -> holdsAt(f, k :: t)
+
+-- If so, it holds of every member after n, by induction along the n-th
+-- order.
+theorem the_next_section_holds :
+  forall o f n.
+    inductiveOrders(o) -> propositions(f) -> progressiveAlong(sumMember(o), sumOrder(o), f)
+    -> sectionsHold(o, f, n) -> returns1(isNumber, n, True)
+    -> forall t. returns1(sumMember(o), n :: t, True) -> holdsAt(f, n :: t)
+proof
+  intro o f n orders allProps isProg lower nIsNumber
+  cases orders[n] as [m l made inductive]
+  cases inductive as [order along]
+  have sectionProps := a_section_makes_propositions[f, n] allProps
+  have sectionProg : progressiveAlong(m, l, section(f, n)) {
+    intro t tIn belowT
+    have tInSum := in_the_sum[o, n, t, m, l] nIsNumber made tIn
+    have below :
+      forall x. returns1(sumMember(o), x, True) -> returns2(sumOrder(o), x, n :: t, True) -> holdsAt(f, x) {
+      intro x xIn xBelow
+      have xBelowS := (sumBelow_answers_as_the_sum_order[o] orders)[x, n :: t, True] xBelow
+      cases what_is_in_the_sum[o, x] orders xIn as [a s isX aIsNumber sIn]
+      rewrite isX
+      rewrite isX in xBelowS
+      rewrite isX in xIn
+      cases numberBelow_returns[n, a] as [w compared]
+      by_cases w = True as byNumber
+      { rewrite byNumber in compared
+        exact lower[a, s] compared xIn
+      }
+      { have notBy := an_answer_other_than_true compared byNumber
+        cases below_in_the_sum_not_by_the_number[o, a, s, n, t] orders xBelowS notBy as [same orderSaid]
+        rewrite same in sIn
+        rewrite same in orderSaid
+        rewrite same
+        exact holding_in_a_section allProps (belowT[s] (sIn[m, l] made) (orderSaid[m, l] made))
+      }
+    }
+    exact holding_as_a_section (isProg[n :: t] tInSum below)
+  }
+  have all := along[section(f, n)] sectionProps sectionProg
+  intro t tIn
+  cases what_is_in_the_sum[o, n :: t] orders tIn as [n2 t2 isPair n2IsNumber t2In]
+  cases isPair as [isN isT]
+  rewrite <- isN in t2In
+  rewrite <- isT in t2In
+  exact holding_in_a_section allProps (all[t] (t2In[m, l] made))
+qed
+
+theorem every_section_holds :
+  forall o f.
+    inductiveOrders(o) -> propositions(f) -> progressiveAlong(sumMember(o), sumOrder(o), f)
+    -> forall n. sectionsHold(o, f, n)
+proof
+  intro o f orders allProps isProg n
+  induction n as head tail forHead forTail
+  { intro k t isBelow kIn
+    cases below_only_what_is_next isBelow as [previous isN]
+    have never := atom[S, previous]
+    contradiction
+  }
+  { intro k t isBelow kIn
+    cases below_only_what_is_next isBelow as [previous isN]
+    cases isN as [isS isTail]
+    rewrite isS in isBelow
+    by_cases k = tail as same
+    { cases what_is_in_the_sum[o, k :: t] orders kIn as [k2 t2 isPair kIsNumber t2In]
+      cases isPair as [isK isT]
+      rewrite <- isK in kIsNumber
+      rewrite same in kIsNumber
+      rewrite same in kIn
+      rewrite same
+      exact (the_next_section_holds[o, f, tail] orders allProps isProg forTail kIsNumber)[t] kIn
+    }
+    { have kBelow := below_the_next_and_not_the_one_before isBelow same
+      exact forTail[k, t] kBelow kIn
+    }
+  }
+qed
+
+-- Induction along the sum, if it holds along each order summed.
+theorem induction_along_a_sum :
+  forall o. inductiveOrders(o) -> inductionAlong(sumMember(o), sumOrder(o))
+proof
+  intro o orders f allProps isProg x xIn
+  cases what_is_in_the_sum[o, x] orders xIn as [n t isX nIsNumber tIn]
+  rewrite isX
+  rewrite isX in xIn
+  have sections := every_section_holds[o, f] orders allProps isProg
+  exact (the_next_section_holds[o, f, n] orders allProps isProg sections[n] nIsNumber)[t] xIn
+qed
+
+-- Transfinite induction up to ε_ω: the sum of the orders that stand for
+-- ε₀, ε₁, ε₂, ... stands for ε_ω.
+theorem transfinite_induction_up_to_epsilon_omega :
+  inductiveOrder(sumMember(epsilonLadder), sumOrder(epsilonLadder))
+proof
+  have orders : inductiveOrders(epsilonLadder) {
+    exact transfinite_induction_up_to_every_epsilon_with_a_finite_index
+  }
+  split
+  { exact the_sum_is_an_order[epsilonLadder] orders }
+  { exact induction_along_a_sum[epsilonLadder] orders }
+qed
