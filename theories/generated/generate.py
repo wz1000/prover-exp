@@ -25,7 +25,8 @@ below N, and empty there, are written by nothing_below().
 For each N the files liftedN, inductionN, jumpsN, phijumpsN and phiN
 (N spelt out) are written here. phiN ends with induction for the families
 of level 0 along the N-fold tower of the Veblen terms over the notations
-below ε₀, and along the (N+1)-fold tower over the numbers.
+below ε₀, and along the (N+1)-fold tower over the numbers, said also of
+the towers that phiTowerOf (towers.px) makes of a height.
 """
 
 import re
@@ -353,6 +354,7 @@ def towers(k):
                  % (k, rename('induction_at_level_one_along_the_terms_over_numbers', k)),
                  'have order0 := the_terms_are_an_order numbers numbersLinear',
                  'have linear0 := the_terms_are_linearly_ordered numbers numbersLinear']))
+    made = [instance(*eps, k, over_epsilon), instance(*omega, k + 1, over_omega)]
     return (TOWERS + '\n' + notations + '\n\n'
             + '-- Induction for every family of propositions of level 0 along the\n'
             '-- tower of height %d over the notations below ε₀: from induction at\n'
@@ -362,7 +364,29 @@ def towers(k):
             + '\n\n-- The same along the tower of height %d over the numbers: along the\n'
             '-- terms over the numbers induction holds at level %d by induction on the\n'
             '-- numbers alone.\n' % (k + 1, k)
-            + over_omega)
+            + over_omega
+            + '\n\n-- The same of the towers made by phiTowerOf (towers.px): instances of\n'
+            '-- inductiveAlongEveryTower, which no level proves for every height.\n'
+            + '\n\n'.join(made))
+
+
+def instance(stem, base, height, proved):
+    """That the tower of the height made by phiTowerOf is inductive."""
+    m, l = base
+    tm, tl = tower(stem, base, height)
+    name = proved.split()[1]
+    over = 'epsilon_zero' if stem == 'epsilon' else 'omega'
+    made = 'returns2(phiTowerOf, [%s, %s], [%s]' % (m, l, ', '.join(['S'] * height))
+    return theorem(
+        'the_tower_of_height_%s_over_%s_is_inductive' % (WORDS[height], over),
+        'forall m l. %s, [m, l]) -> inductionAlong(m, l)' % made,
+        ['intro m l made',
+         'have computed :\n    %s, [%s, %s]) {\n    evaluate\n  }' % (made, tm, tl),
+         'have same := evaluates_one_value made computed',
+         'cases same as [isM isL]',
+         'rewrite isM',
+         'rewrite isL',
+         'exact %s' % name])
 
 
 def header(k, about):
@@ -393,7 +417,7 @@ def write_level(k):
         + '\nimport jumps%s\n\n' % w + transcribe('phijumpshigh', k, dropped=PHIJUMPS_DROPPED),
         'phi': header(k, 'Induction at level %d along the terms of the Veblen function from induction '
                       'at level %d along the indices.' % (j, k))
-        + '\nimport phijumps%s\n\n' % w + fill('mirror.template', k) + '\n\n' + fill('phi.template', k)
+        + '\nimport phijumps%s\nimport ../towers\n\n' % w + fill('mirror.template', k) + '\n\n' + fill('phi.template', k)
         + '\n\n' + towers(k),
     }
     for stem, text in files.items():

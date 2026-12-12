@@ -5,6 +5,7 @@
 -- theories of level 1, not this file.
 
 import phijumpstwo
+import ../towers
 
 -- What a family of propositions of level 1 is, made a type of level 1:
 -- each says what it says exactly when it has a member, so that a type of
@@ -1061,4 +1062,36 @@ proof
   have along0 := induction_at_level_one_along_the_indices_gives_induction_along_the_terms
     order1 linear1 along1
   exact along0
+qed
+
+-- The same of the towers made by phiTowerOf (towers.px): instances of
+-- inductiveAlongEveryTower, which no level proves for every height.
+theorem the_tower_of_height_two_over_epsilon_zero_is_inductive :
+  forall m l. returns2(phiTowerOf, [isOrdinal, precedes], [S, S], [m, l]) -> inductionAlong(m, l)
+proof
+  intro m l made
+  have computed :
+    returns2(phiTowerOf, [isOrdinal, precedes], [S, S], [epsilonTowerTwo(), epsilonTowerOrderTwo()]) {
+    evaluate
+  }
+  have same := evaluates_one_value made computed
+  cases same as [isM isL]
+  rewrite isM
+  rewrite isL
+  exact transfinite_induction_up_to_the_two_fold_phi_tower_over_epsilon_zero
+qed
+
+theorem the_tower_of_height_three_over_omega_is_inductive :
+  forall m l. returns2(phiTowerOf, [isNumber, numberBelow], [S, S, S], [m, l]) -> inductionAlong(m, l)
+proof
+  intro m l made
+  have computed :
+    returns2(phiTowerOf, [isNumber, numberBelow], [S, S, S], [omegaTowerThree(), omegaTowerOrderThree()]) {
+    evaluate
+  }
+  have same := evaluates_one_value made computed
+  cases same as [isM isL]
+  rewrite isM
+  rewrite isL
+  exact transfinite_induction_up_to_the_three_fold_phi_tower_over_omega
 qed

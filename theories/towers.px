@@ -1,0 +1,148 @@
+-- The towers of the Veblen function over an order, made by a program of
+-- the height.
+--
+-- phiTowerOf [m, l] n is the order [m, l] itself unless n is S :: k, and
+-- for S :: k the terms of the Veblen function (phi.px) over the order it
+-- is for k. Every tower over a linear order is a linear order: one
+-- theorem, by induction on the height.
+--
+-- That induction holds along every tower over the notations below ε₀, for
+-- the families of level 0, is inductiveAlongEveryTower(isOrdinal,
+-- precedes): a formula of level 0, and not proved. Its instances are: the
+-- height 1 here, with level 1; the height N in generated/phiN.px
+-- (the_tower_of_height_N_over_epsilon_zero_is_inductive), with level N.
+-- The proof for height N speaks of propositions of level N, and a level is
+-- a numeral in a predicate, which no formula quantifies over; so there is
+-- a theorem for each height, and none for all. Over the numbers the same,
+-- one height higher: heights 1 and 2 here, with levels 0 and 1, and N + 1
+-- in generated/phiN.px.
+--
+-- Outside the language, as a claim about the intended order types: the
+-- tower of height N over ε₀ stands for γ_N, where γ_0 = ε₀ and γ_(n+1) =
+-- φ(γ_n, 0), and the one over the numbers for δ_N, where δ_0 = ω and
+-- δ_(n+1) = φ(δ_n, 0); both approach Γ₀.
+
+import phijumpshigh
+
+def rec phiTowerOf = fun o n ->
+  case n of
+    { S :: k ->
+        (case phiTowerOf o k of
+          { [m, l] -> [listsOfIn (phiMemberIn m l) (phiOrdIn m l), lexOfIn (phiOrdIn m l)]
+          ; _ -> o
+          })
+    ; _ -> o
+    }
+
+define inductiveAlongEveryTower(m, l) :=
+  forall n m2 l2. returns2(phiTowerOf, [m, l], n, [m2, l2]) -> inductionAlong(m2, l2)
+
+theorem a_tower_one_higher_is_the_terms_over_it :
+  forall o k m l.
+    returns2(phiTowerOf, o, k, [m, l])
+    -> returns2(phiTowerOf, o, S :: k, [phiTerms(m, l), phiTermOrder(m, l)])
+proof
+  intro o k m l made
+  evaluate
+qed
+
+theorem every_tower_over_a_linear_order_is_a_linear_order :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l)
+    -> forall n. exists m2 l2.
+         returns2(phiTowerOf, [m, l], n, [m2, l2]) /\ anOrder(m2, l2) /\ linearOn(m2, l2)
+proof
+  intro m l order linear n
+  induction n as head tail forHead forTail
+  { exists m l
+    split
+    { evaluate }
+    { split
+      { exact order }
+      { exact linear }
+    }
+  }
+  { by_cases head = S as isS
+    { rewrite isS
+      cases forTail as [m3 l3 made order3 linear3]
+      exists phiTerms(m3, l3) phiTermOrder(m3, l3)
+      split
+      { exact a_tower_one_higher_is_the_terms_over_it[[m, l], tail, m3, l3] made }
+      { split
+        { exact the_terms_are_an_order order3 linear3 }
+        { exact the_terms_are_linearly_ordered order3 linear3 }
+      }
+    }
+    { exists m l
+      split
+      { evaluate }
+      { split
+        { exact order }
+        { exact linear }
+      }
+    }
+  }
+qed
+
+theorem every_tower_over_the_notations_below_epsilon_zero_is_a_linear_order :
+  forall n. exists m l.
+    returns2(phiTowerOf, [isOrdinal, precedes], n, [m, l]) /\ anOrder(m, l) /\ linearOn(m, l)
+proof
+  exact every_tower_over_a_linear_order_is_a_linear_order[isOrdinal, precedes]
+    the_notations_below_epsilon_zero_are_an_order
+    the_notations_below_epsilon_zero_are_linearly_ordered
+qed
+
+-- The tower of height 1 over the notations below ε₀ is inductive with
+-- level 1 (phihigh.px).
+theorem the_tower_of_height_one_over_epsilon_zero_is_inductive :
+  forall m l. returns2(phiTowerOf, [isOrdinal, precedes], [S], [m, l]) -> inductionAlong(m, l)
+proof
+  intro m l made
+  have computed :
+    returns2(phiTowerOf, [isOrdinal, precedes], [S],
+      [phiTerms(isOrdinal, precedes), phiTermOrder(isOrdinal, precedes)]) {
+    evaluate
+  }
+  have same := evaluates_one_value made computed
+  cases same as [isM isL]
+  rewrite isM
+  rewrite isL
+  exact transfinite_induction_up_to_phi_epsilon_zero_zero
+qed
+
+-- Over the numbers, height 1 at level 0 (phiinduction.px).
+theorem the_tower_of_height_one_over_omega_is_inductive :
+  forall m l. returns2(phiTowerOf, [isNumber, numberBelow], [S], [m, l]) -> inductionAlong(m, l)
+proof
+  intro m l made
+  have computed :
+    returns2(phiTowerOf, [isNumber, numberBelow], [S],
+      [phiTerms(isNumber, numberBelow), phiTermOrder(isNumber, numberBelow)]) {
+    evaluate
+  }
+  have same := evaluates_one_value made computed
+  cases same as [isM isL]
+  rewrite isM
+  rewrite isL
+  exact induction_along_the_terms_over_numbers[isNumber]
+    the_numbers_are_an_order the_numbers_are_linearly_ordered
+qed
+
+-- Height 2 with level 1 (phijumpshigh.px).
+theorem the_tower_of_height_two_over_omega_is_inductive :
+  forall m l. returns2(phiTowerOf, [isNumber, numberBelow], [S, S], [m, l]) -> inductionAlong(m, l)
+proof
+  intro m l made
+  have computed :
+    returns2(phiTowerOf, [isNumber, numberBelow], [S, S],
+      [phiTerms(phiTerms(isNumber, numberBelow), phiTermOrder(isNumber, numberBelow)),
+       phiTermOrder(phiTerms(isNumber, numberBelow), phiTermOrder(isNumber, numberBelow))]) {
+    evaluate
+  }
+  have same := evaluates_one_value made computed
+  cases same as [isM isL]
+  rewrite isM
+  rewrite isL
+  exact transfinite_induction_up_to_phi_of_phi_omega_zero
+qed
