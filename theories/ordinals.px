@@ -403,3 +403,50 @@ proof
     }
   }
 qed
+
+-- What continues a notation is a notation.
+theorem what_continues_an_ordinal_is_an_ordinal :
+  forall b z u. ordinal(u) -> returns2(append, b, z, u) -> ordinal(z)
+proof
+  intro b
+  induction b as head tail forHead forTail
+  { intro z u isOrd appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    exact isOrd
+  }
+  { intro z u isOrd appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have isU : u = u { reflexivity }
+    find (first :: others) = whole as uParts
+    have tailRan : returns2(append, tail, z, others) { evaluate }
+    cases the_parts_of_an_ordinal isOrd as [headOk othersOk bounded]
+    exact forTail[z, others] othersOk tailRan
+  }
+qed
+
+-- Every notation is below a tower: the one over a tower that its first
+-- exponent is below.
+theorem every_ordinal_is_below_a_tower :
+  forall g. ordinal(g) -> exists n t. returns1(tower, n, t) /\ below(g, t)
+proof
+  intro g
+  induction g as head tail forHead forTail
+  { intro isOrd
+    cases isOrd as [level testing]
+    symex testing depth 6 opaque isOrdinal
+    exists (S :: 0) [Nil]
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { intro isOrd
+    cases the_parts_of_an_ordinal isOrd as [headOk tailOk bounded]
+    cases forHead headOk as [height lower ran isUnder]
+    exists (S :: height) [lower]
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
