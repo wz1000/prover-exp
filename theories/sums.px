@@ -619,3 +619,205 @@ proof
   { exact the_sum_is_an_order[epsilonLadder] orders }
   { exact induction_along_a_sum[epsilonLadder] orders }
 qed
+
+-- The numbers are linearly ordered, and so is a sum of linear orders.
+
+theorem numberBelow_is_asymmetric :
+  forall b a. returns2(numberBelow, a, b, True) -> not returns2(numberBelow, b, a, True)
+proof
+  intro b
+  induction b as head tail forHead forTail
+  { intro a isBelow
+    cases below_only_what_is_next isBelow as [k isB]
+    have never := atom[S, k]
+    contradiction
+  }
+  { intro a isBelow above
+    cases below_only_what_is_next isBelow as [k isB]
+    cases isB as [isS isTail]
+    rewrite isS in isBelow
+    rewrite isS in above
+    have tailBelow := the_number_before_is_below[tail]
+    have aboveTail : returns2(numberBelow, S :: tail, tail, True) {
+      by_cases a = tail as same
+      { rewrite same in above
+        exact above
+      }
+      { have aBelow := below_the_next_and_not_the_one_before isBelow same
+        exact numberBelow_is_transitive above aBelow
+      }
+    }
+    exact forTail[S :: tail] aboveTail tailBelow
+  }
+qed
+
+theorem no_number_is_below_itself : forall a. not returns2(numberBelow, a, a, True)
+proof
+  intro a isBelow
+  exact numberBelow_is_asymmetric[a, a] isBelow isBelow
+qed
+
+theorem zero_is_below_every_other_number :
+  forall a. returns1(isNumber, a, True) -> not (a = 0) -> returns2(numberBelow, 0, a, True)
+proof
+  intro a
+  induction a as head tail forHead forTail
+  { intro aIsNumber differs
+    cases aIsNumber as [level testing]
+    symex testing depth 6 opaque isNumber
+  }
+  { intro aIsNumber differs
+    cases aIsNumber as [level testing]
+    symex testing depth 6 opaque isNumber
+    have tailIsNumber : returns1(isNumber, tail, True) { evaluate }
+    by_cases tail = 0 as isZero
+    { rewrite isZero
+      exact the_number_before_is_below[0]
+    }
+    { exact what_is_below_is_below_the_next (forTail tailIsNumber isZero) }
+  }
+qed
+
+theorem the_next_is_below_what_is_above_and_not_next :
+  forall a c.
+    returns2(numberBelow, c, a, True) -> not (a = S :: c) -> returns2(numberBelow, S :: c, a, True)
+proof
+  intro a
+  induction a as head tail forHead forTail
+  { intro c isBelow differs
+    cases below_only_what_is_next isBelow as [k isA]
+    have never := atom[S, k]
+    contradiction
+  }
+  { intro c isBelow differs
+    cases below_only_what_is_next isBelow as [k isA]
+    cases isA as [isS isTail]
+    rewrite isS
+    rewrite isS in isBelow
+    rewrite isS in differs
+    by_cases c = tail as same
+    { rewrite same in differs
+      have itself : S :: tail = S :: tail { reflexivity }
+      contradiction
+    }
+    { have cBelow := below_the_next_and_not_the_one_before isBelow same
+      by_cases tail = S :: c as isNext
+      { rewrite isNext
+        exact the_number_before_is_below[S :: c]
+      }
+      { exact what_is_below_is_below_the_next (forTail[c] cBelow isNext) }
+    }
+  }
+qed
+
+theorem numbers_are_connected :
+  forall b a.
+    returns1(isNumber, a, True) -> returns1(isNumber, b, True) -> not (a = b)
+    -> not returns2(numberBelow, a, b, True) -> returns2(numberBelow, b, a, True)
+proof
+  intro b
+  induction b as head tail forHead forTail
+  { intro a aIsNumber bIsNumber differs notBelow
+    cases bIsNumber as [level testing]
+    symex testing depth 6 opaque isNumber
+    exact zero_is_below_every_other_number[a] aIsNumber differs
+  }
+  { intro a aIsNumber bIsNumber differs notBelow
+    cases bIsNumber as [level testing]
+    symex testing depth 6 opaque isNumber
+    have tailIsNumber : returns1(isNumber, tail, True) { evaluate }
+    have notTail : not (a = tail) {
+      intro same
+      apply notBelow
+      rewrite same
+      exact the_number_before_is_below[tail]
+    }
+    have notBelowTail : not returns2(numberBelow, a, tail, True) {
+      intro aBelow
+      exact notBelow (what_is_below_is_below_the_next aBelow)
+    }
+    have tailBelow := forTail[a] aIsNumber tailIsNumber notTail notBelowTail
+    have notNext : not (a = S :: tail) {
+      intro same
+      exact differs same
+    }
+    exact the_next_is_below_what_is_above_and_not_next tailBelow notNext
+  }
+qed
+
+theorem a_sum_of_linear_orders_is_linear :
+  forall o.
+    inductiveOrders(o) -> (forall n m l. returns1(o, n, [m, l]) -> linearOn(m, l))
+    -> linearOn(sumMember(o), sumOrder(o))
+proof
+  intro o orders linears
+  split
+  { intro x xIn isBelow
+    have xBelow := (sumBelow_answers_as_the_sum_order[o] orders)[x, x, True] isBelow
+    cases what_is_in_the_sum[o, x] orders xIn as [n t isX nIsNumber tIn]
+    rewrite isX in xBelow
+    have notByNumber := no_number_is_below_itself[n]
+    cases below_in_the_sum_not_by_the_number[o, n, t, n, t] orders xBelow notByNumber
+      as [same orderSaid]
+    cases orders[n] as [m l made inductive]
+    cases linears[n, m, l] made as [irreflexive connected]
+    exact irreflexive[t] (tIn[m, l] made) (orderSaid[m, l] made)
+  }
+  { intro x y xIn yIn differs notBelow
+    cases what_is_in_the_sum[o, x] orders xIn as [a s isX aIsNumber sIn]
+    cases what_is_in_the_sum[o, y] orders yIn as [b t isY bIsNumber tIn]
+    rewrite isX
+    rewrite isY
+    rewrite isX in differs
+    rewrite isY in differs
+    rewrite isX in notBelow
+    rewrite isY in notBelow
+    have notBelowS : not returns3(sumBelow, o, a :: s, b :: t, True) {
+      intro below
+      exact notBelow (the_sum_order_answers_as_sumBelow below)
+    }
+    by_cases a = b as same
+    { rewrite same in sIn
+      rewrite same in notBelowS
+      rewrite same in differs
+      rewrite same
+      cases orders[b] as [m l made inductive]
+      cases linears[b, m, l] made as [irreflexive connected]
+      cases numberBelow_returns[b, b] as [w compared]
+      have isNot : not (w = True) {
+        intro isTrue
+        rewrite isTrue in compared
+        exact no_number_is_below_itself[b] compared
+      }
+      have sDiffer : not (s = t) {
+        intro eq
+        apply differs
+        rewrite eq
+        reflexivity
+      }
+      have notLess : not returns2(l, s, t, True) {
+        intro less
+        exact notBelowS (below_in_the_sum_by_the_order[o, b, s, t, w, m, l, True] compared isNot made less)
+      }
+      have tLess := connected[s, t] (sIn[m, l] made) (tIn[m, l] made) sDiffer notLess
+      exact the_sum_order_answers_as_sumBelow
+        (below_in_the_sum_by_the_order[o, b, t, s, w, m, l, True] compared isNot made tLess)
+    }
+    { have notByNumber : not returns2(numberBelow, a, b, True) {
+        intro below
+        exact notBelowS (below_in_the_sum_by_the_number[o, a, s, b, t] below)
+      }
+      have bBelow := numbers_are_connected[b, a] aIsNumber bIsNumber same notByNumber
+      exact the_sum_order_answers_as_sumBelow (below_in_the_sum_by_the_number[o, b, t, a, s] bBelow)
+    }
+  }
+qed
+
+-- The order that stands for ε_ω is linear.
+theorem the_order_up_to_epsilon_omega_is_linear :
+  linearOn(sumMember(epsilonLadder), sumOrder(epsilonLadder))
+proof
+  exact a_sum_of_linear_orders_is_linear[epsilonLadder]
+    transfinite_induction_up_to_every_epsilon_with_a_finite_index
+    every_rung_of_the_ladder_is_linear
+qed
