@@ -51,4 +51,4 @@ the-identity-returns-its-argument = evalRun 5 Nil (CApp identity (CQuote (atom "
 
 -- So in the model it does.
 it-does : Evalᵣ (numeral 1) Nil (CApp identity (CQuote (atom "A"))) (atom "A")
-it-does = sound the-identity-returns-its-argument (λ { (free _) → Nil }) []
+it-does = sound the-identity-returns-its-argument .wherever (λ { (free _) → Nil }) []

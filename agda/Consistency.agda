@@ -19,7 +19,11 @@ import Evaluates
 import Soundness
 import Typing
 
-open Soundness Evalᵣ Typeᴹ Memberᴹ
+private
+  module Sound = Soundness Evalᵣ Typeᴹ Memberᴹ
+
+open Sound
+open Sound public using (Valid; wherever)
 
 -- Each predicate is a fixed point of its clauses.
 unfolds :
@@ -41,7 +45,7 @@ consistent = consistency unfolds (λ budget env code eq → eval-sound budget en
 
 -- Nor is a type the same as one that is formed otherwise, say.
 distinct : ∀ {l} → [] ⊢ EqType l TNat TTree → ⊥
-distinct d with sound d (λ { (free x) → Nil }) []
+distinct d with sound d .wherever (λ { (free x) → Nil }) []
 ... | ()
 
 -- The same of the checker: what a proof it accepts proves holds, and it
