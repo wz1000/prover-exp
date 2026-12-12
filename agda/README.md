@@ -42,16 +42,21 @@ cd agda && agda Everything.agda
 | `Passed`, `Plain` | The rules of the connectives and of equality prove nothing false, with no model: by a truth that is a program. |
 | `FirstOrder` | The rules of the connectives, the quantifiers, equality and induction prove only what is true, with no model of the predicates: by truth as a recursion on the formula. |
 | `Cantor` | The ordinals below ε₀ in Cantor normal form: an order that can be decided and is well-founded, addition, and powers of ω. |
-| `Tait` | Infinitary derivations of closed formulas, with the ω-rule, a bound on the height and one on the rank of the cuts; weakening and inversion. |
+| `Tait` | Infinitary derivations of closed formulas, with the ω-rule, a bound on the height and one on the rank of the cuts, in a theory that decides some atoms; weakening and inversion. |
 | `Closing` | A formula with a tree put for each name, as a closed formula of the calculus; this commutes with substitution. |
 | `Embedding` | Every proof of that fragment is an infinitary derivation, below ω². |
 | `CutElimination` | The cuts of an infinitary derivation can be eliminated, below ε₀. |
 | `UpperBound` | Hence that fragment is consistent with no model, and proves transfinite induction, from hypotheses that hold in a reading of the other atoms, along no order as long as ε₀. |
 | `Truth` | What holds in the reading a model gives is true in it; what is true holds in it, when no implication assumes a quantified formula. |
-| `Substitution`, `Derivations` | Substitutions compose; proofs of that fragment built rule by rule, with what `check` makes of them. |
+| `Substitution`, `Derivations` | Substitutions compose; proofs made with chosen rules, among them the logical ones, built rule by rule, with what `check` makes of them. |
 | `Notations` | The notations below ε₀ as atoms of that fragment, with the equations that define them as the hypothesis. |
 | `Gentzen` | From them, that fragment proves transfinite induction along the notations below each ω_k. |
 | `Exact` | So the ordinal of that fragment is ε₀. |
+| `Decision` | Whether code evaluates to a value at a depth can be decided. |
+| `WithEvaluation` | The fragment with evaluation as well is consistent by cut elimination alone, and proves transfinite induction along no order as long as ε₀. |
+| `Programs`, `Transport` | The order on notations as a program of the kernel; formulas put for the atoms of the order in a first-order proof. |
+| `ProgramOrder`, `ProgramTrue`, `ExactEvaluation` | With the program's order: induction below each ω_k from the equations, the ordinals laid along it, and all of it together. |
+| `Unfolded`, `Applied`, `Folded` | What the evaluation of each form of code comes to, proved in the fragment with evaluation. |
 
 The clauses of the type predicates are not an inductive definition:
 a family of types is asked for at the members of its domain, so
@@ -108,12 +113,15 @@ ordinals below a power of ω stays below it.
 
 The calculus (`Tait`) is classical and one-sided: a sequent is a list of
 closed formulas in negation normal form, read as their disjunction. An
-equation between closed trees is an axiom when it is true; a predicate
-atom is an axiom only together with its negation. A universal formula
-is proved by proving each of its instances, one for every tree. A
-derivation `⊢[ α ∣ ρ ] Γ` has height below α and every cut formula of
-rank below ρ. A classical bound is a bound for the intuitionistic
-fragment too.
+equation between closed trees is an axiom when it is true. A theory of
+atoms `T` says which closed predicate atoms are facts and which are
+fictions, never both; a fact is an axiom, and so is the negation of a
+fiction; any other atom is an axiom only together with its negation. A
+universal formula is proved by proving each of its instances, one for
+every tree. A derivation `T ⊢[ α ∣ ρ ] Γ` has height below α and every
+cut formula of rank below ρ. A classical bound is a bound for the
+intuitionistic fragment too. For this fragment the theory can be any,
+and the results are stated with `none`, which decides nothing.
 
 A proof of the fragment proves a sequent of the logic; with a tree put
 for each name (`Closing`), the formula it proves and the negations of
@@ -133,10 +141,10 @@ tower of ρ ω's on the first height.
 
 ```agda
 embedding          : first-order π ≡ true → check π ≡ just (g ⊦ p)
-                   → Σ[ h ∈ O ] h < ω² × Σ[ ρ ∈ ℕ ] (∀ η → ⊢[ h ∣ ρ ] close η p ∷ negs η g)
-cut-free           : ⊢[ α ∣ ρ ] Γ → ⊢[ tower ρ α ∣ 0 ] Γ
+                   → Σ[ h ∈ O ] h < ω² × Σ[ ρ ∈ ℕ ] (∀ η → T ⊢[ h ∣ ρ ] close η p ∷ negs η g)
+cut-free           : T ⊢[ α ∣ ρ ] Γ → T ⊢[ tower ρ α ∣ 0 ] Γ
 cut-free-embedding : first-order π ≡ true → check π ≡ just (g ⊦ p)
-                   → Σ[ h ∈ O ] h < ω² × Σ[ ρ ∈ ℕ ] (∀ η → ⊢[ tower ρ h ∣ 0 ] close η p ∷ negs η g)
+                   → Σ[ h ∈ O ] h < ω² × Σ[ ρ ∈ ℕ ] (∀ η → T ⊢[ tower ρ h ∣ 0 ] close η p ∷ negs η g)
 ```
 
 Two things follow (`UpperBound`). No rule applies to a false equation
@@ -151,9 +159,9 @@ The second is the boundedness theorem. Let `Prec` be a formula of two
 bound variables and `p₀` a predicate; `TI Prec p₀` says that if `p₀`
 holds of a tree whenever it holds of every tree below it, the nearer
 bound variable of `Prec` being below the other, then it holds of every
-tree. A reading says when an atom counts as false and when its negation
-does; a `Base p₀` is one that never counts an atom both ways and says
-nothing of `p₀`. A closed formula `Holds-in` a reading when its negation
+tree; its atoms of `p₀` have one argument. A reading says when an atom
+counts as false and when its negation does; a `Base p₀` is one that
+never counts an atom both ways and says nothing of `p₀` of one tree. A closed formula `Holds-in` a reading when its negation
 can be refuted in it: equations as they are, atoms as the reading has
 them, the connectives and quantifiers as Tarski said, and an implication
 when what it assumes is refuted or what it concludes holds. The order is
@@ -187,13 +195,14 @@ more; that stays below ω^α.
 
 ### Holding and truth
 
-A model of the predicates, as `Semantics` takes one, with some of the
-predicates decided, gives a reading (`Truth.Model`): an atom of a
-predicate decided is false when it does not hold, its negation when it
-does, and the other atoms are not read. Then what holds is true, and
-what is true holds when it is `ruled`: its atoms are all of predicates
+A model of the predicates, as `Semantics` takes one, with some atoms
+decided, by their predicate and number of arguments, gives a reading
+(`Truth.Model`): an atom decided is false when it does not hold, its
+negation when it does, and the other atoms are not read. Then what holds
+is true, and what is true holds when it is `ruled`: its atoms are all
 decided, and what each implication assumes has no quantifier, so that
-whether it is true can be told.
+whether it is true can be told. A false disjunction of existentials of
+what can be told is refuted (`sought-refuted`).
 
 ```agda
 holds-is-true : ∀ η p → Holds-in model (close η p) → ⟦ p ⟧ (env η)
@@ -201,10 +210,10 @@ true-is-held  : ∀ η p → ruled decided p ≡ true → ⟦ p ⟧ (env η) →
 ```
 
 So the boundedness theorem is about truth, for ruled orders and
-hypotheses: `not-along-ε₀-true` in a model with `p₀` not decided, and,
-with no hypothesis, `not-along-ε₀-true-bare` in the truth of
-`FirstOrder`, where no predicate holds, every predicate but `p₀` being
-decided.
+hypotheses: `not-along-ε₀-true` in a model with `p₀` of one argument
+not decided, and, with no hypothesis, `not-along-ε₀-true-bare` in the
+truth of `FirstOrder`, where no predicate holds, every predicate but
+`p₀` being decided.
 
 ### The lower bound
 
@@ -240,7 +249,11 @@ jump of X holds below ω_k and so at ω_k, and X holds below ω_{k+1}. The
 formulas grow with k: the proof for k is made by recursion on k, with
 the jump of X for X. The proofs are built rule by rule
 (`Derivations`), each rule with what `check` makes of it, so they are
-accepted by the checker as it is.
+accepted by the checker as it is. The proof uses thirteen of the
+sixteen equations (`Used`: not that a notation is Nil or a pair, nor
+that b ∙ a is one when its parts are and a is no greater than the last
+exponent of b, nor that p continues p), and is made from those; from
+all of them it follows.
 
 ```agda
 lower-bound : ∀ k p₀ → Σ[ π ∈ Proof ] first-order π ≡ true × check π ≡ just ([] ⊦ Imp Hyp (TI (Below k) p₀))
@@ -259,13 +272,15 @@ are laid in order along `Below k`, those below ε₀ along the whole order
 exact :
   (∀ k p₀ → Σ[ π ∈ Proof ] first-order π ≡ true × check π ≡ just ([] ⊦ Imp Hyp (TI (Below k) p₀)))
   × (∀ k η {β γ} → β < γ → γ < ω-tower k → ⟦ Below k ⟨ ν β , ν γ ⟩ ⟧ η)
-  × (∀ Prec p₀ → order-atom p₀ ≡ false → ruled order-atom Prec ≡ true
+  × (∀ Prec p₀ → ruled order-atom Prec ≡ true
      → ∀ π → first-order π ≡ true → check π ≡ just ([] ⊦ Imp Hyp (TI Prec p₀))
      → ∀ η (f : O → Tree) → ¬ (∀ {β γ} → β < γ → ⟦ Prec ⟨ f β , f γ ⟩ ⟧ (Std.env η)))
 not-the-whole :
-  ∀ p₀ → order-atom p₀ ≡ false → ∀ π → first-order π ≡ true
-  → ¬ (check π ≡ just ([] ⊦ Imp Hyp (TI Notation-order p₀)))
+  ∀ p₀ π → first-order π ≡ true → ¬ (check π ≡ just ([] ⊦ Imp Hyp (TI Notation-order p₀)))
 ```
+
+The atoms of the order are those of the three predicates with two
+arguments, and `p₀`'s have one, so `p₀` may be any predicate.
 
 The fragment proves, from the equations, induction along orders as long
 as each ω_k, and along none as long as ε₀.
@@ -276,7 +291,8 @@ What this does not say:
   equations and pairing; the predicates are atoms with no meaning but
   what a hypothesis says of them. The orders the kernel's own notations
   use are defined by programs and types, through rules outside the
-  fragment, and nothing here is about them or about the whole logic.
+  fragment; the fragment with evaluation, below, has programs, and
+  nothing here is about types or about the whole logic.
 - The orders are those of the formulation: formulas over the three
   atoms, with the equations as the hypothesis of the implication proved.
   The upper bound with truth is for ruled formulas only, read in the
@@ -284,14 +300,87 @@ What this does not say:
   hypothesis is true; that every model of the equations reads the atoms
   as `Exact` does is not proved. For other formulas it is stated with
   `Holds-in`, which for an implication asks for more than truth.
-- `p₀` must not be one of the three atoms of the order for the upper
-  bound; the lower bound holds for any.
 - There is a proof for each k, not one proof for all k.
 - That nothing longer than ω_k can be laid along `Below k` is not
   proved; it is not needed for the bound to be exact.
 - The bound on the rank is `¬ Out`, a negation: that no tree has a
   descent as long as ω^α. It is not a function from the trees to the
   ordinals.
+
+### With evaluation
+
+The fragment of `theories/firstorder.px` with evaluation has every rule,
+a predicate folded only when it is evaluation (`with-evaluation`, as
+`withEvaluation` in `self/firstorder.px`). Its theory of atoms
+(`WithEvaluation`) decides an atom when it has as many arguments as its
+predicate: one of evaluation by evaluating (`Decision` decides it), one
+of the type predicates as false, these being never true; atoms of other
+numbers of arguments, among them those of `p₀`, are left open, and the
+checker never folds or unfolds such an atom. Each proof is then a
+derivation below ω² in the calculus with that theory: evaluation folded
+or unfolded at closed arguments is either true, and has a derivation of
+the height of its rank, or false, and is left out, or cut against its
+negation, which is true; an atom of a type predicate unfolded is false
+and is left out; running a program gives a fact. Cut elimination and
+the boundedness theorem are those of the fragment, the base being the
+model in which evaluation is the relation it is and nothing else holds.
+
+```agda
+consistent-with-evaluation        : ∀ π → with-evaluation π ≡ true → check π ≡ just ([] ⊦ Bot) → ⊥
+not-along-ε₀-true-with-evaluation :
+  ∀ Prec p₀ → ruled proper Prec ≡ true → ∀ π → with-evaluation π ≡ true → check π ≡ just ([] ⊦ TI Prec p₀)
+  → ∀ η (f : O → Tree) → ¬ (∀ {β γ} → β < γ → ⟦ Prec ⟨ f β , f γ ⟩ ⟧ (env η))
+```
+
+Here the order on notations can be a program (`Programs`): one closure
+checks that a tree is a notation, that one is below another, and that
+one continues another, passed itself with what to check; it returns Nil
+when the check succeeds and is stuck when it fails. Where a relation
+holds in more than one way a hint says which, so that each check makes
+at most one call of unbounded depth. The relations are the formulas
+that, at some depth and with some hint, the program so asked returns
+Nil. Put for the three atoms, they leave Gentzen's proof a first-order
+proof (`Transport`), and so one of the fragment with evaluation
+(`ProgramOrder`). The program checks what `Exact` reads the atoms as,
+so the ordinals below ω_k are laid in order along its order below ω_k,
+and all below ε₀ along the whole of it (`ProgramTrue`). Together
+(`ExactEvaluation`), with `Equations` the thirteen equations Gentzen's
+proof uses, the program's relations in them:
+
+```agda
+exact-with-evaluation :
+  (∀ k p₀ → Σ[ π ∈ Proof ] with-evaluation π ≡ true
+     × check π ≡ just ([] ⊦ Imp Equations (TI (Program-below k) p₀)))
+  × (∀ k η {β γ} → β < γ → γ < ω-tower k → ⟦ Program-below k ⟨ ν β , ν γ ⟩ ⟧ η)
+  × (∀ Prec p₀ → ruled proper Prec ≡ true
+     → ∀ π → with-evaluation π ≡ true → check π ≡ just ([] ⊦ TI Prec p₀)
+     → ∀ η (f : O → Tree) → ¬ (∀ {β γ} → β < γ → ⟦ Prec ⟨ f β , f γ ⟩ ⟧ (Std.env η)))
+not-the-whole-program :
+  ∀ p₀ π → with-evaluation π ≡ true → ¬ (check π ≡ just ([] ⊦ TI (put Notation-order) p₀))
+```
+
+`Unfolded`, `Applied` and `Folded` prove in the fragment, for every
+depth, environment, code and value, how each form of code evaluates:
+by unfolding, a split, a comparison, an application, a pair, a
+quotation or a variable evaluates only in its own ways, and code of no
+form not at all; by folding, it evaluates in each of them.
+
+What this does not say:
+
+- The equations are not proved in the fragment: the lower bound is from
+  them, as a hypothesis. Proving each of them about the program, by the
+  theorems of `Unfolded`, `Applied` and `Folded` along the program's
+  code, is what remains for the bound to be exact for the fragment
+  with evaluation by itself, as it is for the first-order one from its
+  hypothesis.
+- That the equations are true of the program is not proved either:
+  only that the program's relations hold wherever those of `Exact` do,
+  not the converse. So the upper bound is stated for transfinite
+  induction with no hypothesis, and does not cover the lower bound's.
+- The order is checked with a hint, not decided: the relations are
+  that some hint is accepted. Three of the equations are not among
+  those Gentzen's proof uses, and one of them, that b ∙ a is a notation
+  when its parts are, asks for two calls of unbounded depth at once.
 
 ## What it rests on
 
