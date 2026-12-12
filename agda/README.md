@@ -57,6 +57,7 @@ cd agda && agda Everything.agda
 | `Programs`, `Transport` | The order on notations as a program of the kernel; formulas put for the atoms of the order in a first-order proof. |
 | `ProgramOrder`, `ProgramTrue`, `ExactEvaluation` | With the program's order: induction below each ω_k from the equations, the ordinals laid along it, and all of it together. |
 | `Unfolded`, `Applied`, `Folded` | What the evaluation of each form of code comes to, proved in the fragment with evaluation. |
+| `Uniqueness` | Every model of the equations of the order reads it as `Exact` does. |
 
 The clauses of the type predicates are not an inductive definition:
 a family of types is asked for at the members of its domain, so
@@ -297,9 +298,12 @@ What this does not say:
   atoms, with the equations as the hypothesis of the implication proved.
   The upper bound with truth is for ruled formulas only, read in the
   model `Exact` gives, or in any model `Truth.Model` is given where the
-  hypothesis is true; that every model of the equations reads the atoms
-  as `Exact` does is not proved. For other formulas it is stated with
-  `Holds-in`, which for an implication asks for more than truth.
+  hypothesis is true. Every model of the equations reads the three
+  atoms as `Exact` does, by recursion on the last argument, a notation
+  being said of one tree (`Uniqueness`); so the bound holds read in
+  every model of the equations, for formulas over the atoms of the
+  order (`unprovable-in-every-model`). For other formulas it is stated
+  with `Holds-in`, which for an implication asks for more than truth.
 - There is a proof for each k, not one proof for all k.
 - That nothing longer than ω_k can be laid along `Below k` is not
   proved; it is not needed for the bound to be exact.

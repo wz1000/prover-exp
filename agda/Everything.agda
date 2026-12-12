@@ -27,5 +27,6 @@ import Tait
 import Transport
 import Truth
 import Unfolded
+import Uniqueness
 import UpperBound
 import WithEvaluation
