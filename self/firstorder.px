@@ -121,3 +121,80 @@ def rec areAtLevelZero = fun proofs ->
     { (name :: proof) :: rest -> both (atLevelZero proof) (areAtLevelZero rest)
     ; _ -> True
     }
+
+-- The selector: the least level at which truth says what the predicates
+-- that a proof folds from their clauses say, evaluation at level 0 and
+-- equality of types and of members at level n at level n + 1 (S. Artemov,
+-- "Provability of Consistency", arXiv:2611.31591, section 5).
+
+-- Every atom counts as no more than none.
+def rec levelAtMost = fun m k ->
+  case m of
+    { S :: j -> case k of { S :: i -> levelAtMost j i ; _ -> False }
+    ; _ -> True
+    }
+
+def rec largerLevel = fun m n ->
+  case m of
+    { S :: j -> case n of { S :: k -> S :: largerLevel j k ; _ -> m }
+    ; _ -> n
+    }
+
+def higherLevel = fun a b ->
+  case a of
+    { Some m -> case b of { Some n -> Some (largerLevel m n) ; _ -> None }
+    ; _ -> None
+    }
+
+def predicateLevel = fun q ->
+  case q of
+    { Evaluates -> Some 0
+    ; SameType n -> if isNumber n then Some (S :: n) else None
+    ; SameMember n -> if isNumber n then Some (S :: n) else None
+    ; _ -> None
+    }
+
+-- The level of a proof, or None if it is not made of the rules.
+def rec levelOf = fun d ->
+  case d of
+    { Assume p -> Some 0
+    ; ImpI p a -> levelOf a
+    ; ImpE a b -> higherLevel (levelOf a) (levelOf b)
+    ; AndI a b -> higherLevel (levelOf a) (levelOf b)
+    ; AndE1 a -> levelOf a
+    ; AndE2 a -> levelOf a
+    ; OrI1 a q -> levelOf a
+    ; OrI2 p a -> levelOf a
+    ; OrE a b c -> higherLevel (levelOf a) (higherLevel (levelOf b) (levelOf c))
+    ; BotE p a -> levelOf a
+    ; Refl t -> Some 0
+    ; Subst motive a b -> higherLevel (levelOf a) (levelOf b)
+    ; PairInj1 a -> levelOf a
+    ; PairInj2 a -> levelOf a
+    ; Clash a -> levelOf a
+    ; EqDec s t -> Some 0
+    ; AllI x a -> levelOf a
+    ; AllE t a -> levelOf a
+    ; ExI q t a -> levelOf a
+    ; ExE x a b -> higherLevel (levelOf a) (levelOf b)
+    ; Induct motive a b -> higherLevel (levelOf a) (levelOf b)
+    ; Fold q args a -> higherLevel (predicateLevel q) (levelOf a)
+    ; Unfold a -> levelOf a
+    ; EvalRun count env code -> Some 0
+    ; Cite name -> Some 0
+    ; _ -> None
+    }
+
+def rec levelOfAll = fun proofs ->
+  case proofs of
+    { (name :: proof) :: rest -> higherLevel (levelOf proof) (levelOfAll rest)
+    ; _ -> Some 0
+    }
+
+-- The level of a proof and of the proofs it may cite, as the checker is
+-- given them.
+def selectLevel = fun given ->
+  case given of
+    { [proofs, proof] -> higherLevel (levelOfAll proofs) (levelOf proof)
+    ; _ -> None
+    }
