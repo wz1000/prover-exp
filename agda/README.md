@@ -57,6 +57,7 @@ cd agda && agda Everything.agda
 | `Programs`, `Transport` | The order on notations as a program of the kernel; formulas put for the atoms of the order in a first-order proof. |
 | `ProgramOrder`, `ProgramTrue`, `ExactEvaluation` | With the program's order: induction below each ω_k from the equations, the ordinals laid along it, and all of it together. |
 | `Unfolded`, `Applied`, `Folded` | What the evaluation of each form of code comes to, proved in the fragment with evaluation. |
+| `Evaluating`, `ProgramSteps` | The same as rules at any terms; with them, each check of the program unfolded down to the calls it makes, and folded up from them. |
 | `Uniqueness` | Every model of the equations of the order reads it as `Exact` does. |
 | `Veblen`, `VeblenArithmetic` | The ordinals below Γ₀ in Veblen normal form: an order that can be decided, linear and well-founded; sums, ω^ and the binary Veblen function, with their laws. |
 | `VeblenCantor`, `GammaZero`, `VeblenExamples` | The ordinals below ε₀ among them; the ladder γ_n up to Γ₀; comparisons decided by computation. |

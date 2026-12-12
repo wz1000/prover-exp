@@ -42,7 +42,7 @@ private
 
 -- Codes.
 
-private
+module Code where
   v : ℕ → Tree
   v i = CVar (numeral i)
 
@@ -63,6 +63,8 @@ private
   -- The program, at variable i, asked to check tag on payload.
   call : ℕ → Tree → Tree → Tree
   call i tag payload = CApp (v i) (CPair (v i) (CPair (CQuote tag) payload))
+
+open Code
 
 TN TL TA TE : Tree
 TN = atom "N"
@@ -125,15 +127,14 @@ checkA =
 checkE : Tree
 checkE = CSplit (v 1) (CEq (v 1) (v 0) OK (CSplit (v 1) (call 6 TE (CPair (v 2) (v 0))) STUCK)) STUCK
 
+-- By the tag.
+dispatch : Tree
+dispatch = CEq (v 0) (CQuote TN) checkN (CEq (v 0) (CQuote TL) checkL (CEq (v 0) (CQuote TA) checkA checkE))
+
 -- The program: it splits what it is given into itself and the question,
 -- the question into the tag and the payload, and goes by the tag.
 BODY : Tree
-BODY =
-  CSplit (v 0)
-    (CSplit (v 1)
-      (CEq (v 0) (CQuote TN) checkN (CEq (v 0) (CQuote TL) checkL (CEq (v 0) (CQuote TA) checkA checkE)))
-      STUCK)
-    STUCK
+BODY = CSplit (v 0) (CSplit (v 1) dispatch STUCK) STUCK
 
 PROGRAM : Tree
 PROGRAM = Clo Nil BODY

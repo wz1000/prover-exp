@@ -12,6 +12,7 @@ import CutElimination
 import Decision
 import Derivations
 import Embedding
+import Evaluating
 import Exact
 import ExactEvaluation
 import Examples
@@ -22,6 +23,7 @@ import Gentzen
 import Notations
 import Plain
 import ProgramOrder
+import ProgramSteps
 import ProgramTrue
 import Programs
 import Tait
