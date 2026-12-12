@@ -1,0 +1,168 @@
+-- The ε-function iterated along the notations below ε₀, by induction at
+-- level 1.
+--
+-- The order for a notation α is that of the notations up to an
+-- ε-number over the sum of the orders for the notations below α. That
+-- each is an inductive order follows from the orders for the notations
+-- below it being so; that every one is, for every α at once, needs
+-- induction along the notations for what "inductive" says, which is a
+-- proposition of level 1 (orderhigh.px).
+--
+-- What the orders stand for, a claim outside the language: if x_α is
+-- what the order for α stands for, x_α = ε_{Σ_{β<α} x_β}, so x_0 = ε₀,
+-- x_1 = ε_{ε₀}, x_ω = φ(2, 0), x_{ω·(1+γ)} = φ(2, γ), and the sum of all
+-- of them along the notations below ε₀ stands for φ(2, ε₀).
+
+import orderhigh
+import sumsalong
+import fixedpoints
+
+-- Of b: the order for b if b is a notation below a, else the empty one.
+def iteratedFamilyAt = fun iterating a b ->
+  if both (isOrdinal b) (precedes b a) then iterating b else [nothingIn, nothingBelow]
+
+def rec iteratedEpsilon = fun a ->
+  let d = Clo [iteratedEpsilon, a] (App (App (App (Quote iteratedFamilyAt) (Var 1)) (Var 2)) (Var 0)) in
+  nextVeblen
+    [Clo [isOrdinal, d] (App (App (App (Quote sumAlongIn) (Var 1)) (Var 2)) (Var 0)),
+     Clo [isOrdinal, precedes, d] (App (App (App (App (Quote sumAlongBelow) (Var 1)) (Var 2)) (Var 3)) (Var 0))]
+
+notation iteratedFamily(a) := Clo [iteratedEpsilon, a] code[b, i, a](iteratedFamilyAt i a b)
+
+notation iteratedMember(a) := veblenMember(sumAlongMember(isOrdinal, iteratedFamily(a)), sumAlongOrder(isOrdinal, precedes, iteratedFamily(a)))
+
+notation iteratedOrder(a) := veblenOrder(sumAlongOrder(isOrdinal, precedes, iteratedFamily(a)))
+
+theorem what_the_iteration_makes :
+  forall a. returns1(iteratedEpsilon, a, [iteratedMember(a), iteratedOrder(a)])
+proof
+  intro a
+  evaluate
+qed
+
+theorem what_the_family_makes_below :
+  forall a b.
+    ordinal(b) -> below(b, a) -> applies(iteratedFamily(a), b, [iteratedMember(b), iteratedOrder(b)])
+proof
+  intro a b isOrd isBelow
+  evaluate
+qed
+
+theorem what_the_family_makes_elsewhere :
+  forall a b w.
+    ordinal(b) -> returns2(precedes, b, a, w) -> not (w = True)
+    -> applies(iteratedFamily(a), b, [nothingIn, nothingBelow])
+proof
+  intro a b w isOrd compared isNot
+  evaluate
+qed
+
+-- If the orders for the notations below a are inductive, so is the
+-- order for a.
+theorem the_iteration_goes_on :
+  forall a.
+    (forall b. ordinal(b) -> below(b, a) -> inductiveOrder(iteratedMember(b), iteratedOrder(b)))
+    -> inductiveOrder(iteratedMember(a), iteratedOrder(a))
+proof
+  intro a lower
+  have orders : inductiveOrdersAlong(isOrdinal, iteratedFamily(a)) {
+    intro b bOk
+    cases precedes_returns[a, b] as [w compared]
+    by_cases w = True as isBelow
+    { rewrite isBelow in compared
+      exists iteratedMember(b) iteratedOrder(b)
+      split
+      { exact what_the_family_makes_below[a, b] bOk compared }
+      { exact lower[b] bOk compared }
+    }
+    { exists nothingIn nothingBelow
+      split
+      { exact what_the_family_makes_elsewhere[a, b, w] bOk compared isBelow }
+      { exact the_empty_order_is_an_inductive_order }
+    }
+  }
+  have summed := a_sum_along_an_inductive_order_is_inductive[isOrdinal, precedes, iteratedFamily(a)]
+    the_notations_below_epsilon_zero_are_an_inductive_order orders
+  cases summed as [order along]
+  split
+  { exact the_notations_up_to_an_epsilon_are_an_order[
+      sumAlongMember(isOrdinal, iteratedFamily(a)),
+      sumAlongOrder(isOrdinal, precedes, iteratedFamily(a))] order
+  }
+  { exact induction_along_an_order_gives_induction_up_to_epsilon_of_it[
+      sumAlongMember(isOrdinal, iteratedFamily(a)),
+      sumAlongOrder(isOrdinal, precedes, iteratedFamily(a))] order along
+  }
+qed
+
+-- At level 1, of a: the order for a is inductive.
+def iteratedHigh = fun a -> inductiveHigh (iteratedEpsilon a)
+
+theorem what_iteratedHigh_makes :
+  forall a. applies(iteratedHigh, a, inductiveSaidHigh(iteratedMember(a), iteratedOrder(a)))
+proof
+  intro a
+  evaluate
+qed
+
+theorem iteratedHigh_makes_propositions : propositionsHigh(iteratedHigh)
+proof
+  intro a
+  exists inductiveSaidHigh(iteratedMember(a), iteratedOrder(a))
+  split
+  { exact what_iteratedHigh_makes[a] }
+  { exact an_inductive_order_said_at_level_one_is_a_proposition[iteratedMember(a), iteratedOrder(a)] }
+qed
+
+theorem iteratedHigh_is_progressive : progressiveHigh(iteratedHigh)
+proof
+  intro a aOk standing
+  have lower :
+    forall b. ordinal(b) -> below(b, a) -> inductiveOrder(iteratedMember(b), iteratedOrder(b)) {
+    intro b bOk isBelow
+    cases (what_holds_below_holds_of_each_at_level_one[iteratedHigh, a]
+        iteratedHigh_makes_propositions standing)[b] bOk isBelow
+      as [made ran madeStands]
+    have same := a_program_returns_one_value ran what_iteratedHigh_makes[b]
+    rewrite same in madeStands
+    exact what_an_inductive_order_said_at_level_one_says[iteratedMember(b), iteratedOrder(b)]
+      madeStands
+  }
+  exists inductiveSaidHigh(iteratedMember(a), iteratedOrder(a))
+  split
+  { exact what_iteratedHigh_makes[a] }
+  { exact an_inductive_order_stands_at_level_one[iteratedMember(a), iteratedOrder(a)]
+      (the_iteration_goes_on[a] lower)
+  }
+qed
+
+-- For every notation α below ε₀ at once, induction holds along the
+-- order for α: the ε-function iterated α times.
+theorem induction_along_the_epsilon_function_iterated_along_every_notation :
+  forall a. ordinal(a) -> inductiveOrder(iteratedMember(a), iteratedOrder(a))
+proof
+  intro a aOk
+  cases transfinite_induction_up_to_epsilon_zero_at_level_one[iteratedHigh, a]
+      iteratedHigh_makes_propositions iteratedHigh_is_progressive aOk
+    as [made ran madeStands]
+  have same := a_program_returns_one_value ran what_iteratedHigh_makes[a]
+  rewrite same in madeStands
+  exact what_an_inductive_order_said_at_level_one_says[iteratedMember(a), iteratedOrder(a)]
+    madeStands
+qed
+
+-- Transfinite induction up to φ(2, ε₀): along the sum of the orders for
+-- all the notations below ε₀.
+theorem transfinite_induction_up_to_phi_two_of_epsilon_zero :
+  inductiveOrder(sumAlongMember(isOrdinal, iteratedEpsilon), sumAlongOrder(isOrdinal, precedes, iteratedEpsilon))
+proof
+  have orders : inductiveOrdersAlong(isOrdinal, iteratedEpsilon) {
+    intro a aOk
+    exists iteratedMember(a) iteratedOrder(a)
+    split
+    { exact what_the_iteration_makes[a] }
+    { exact induction_along_the_epsilon_function_iterated_along_every_notation[a] aOk }
+  }
+  exact a_sum_along_an_inductive_order_is_inductive[isOrdinal, precedes, iteratedEpsilon]
+    the_notations_below_epsilon_zero_are_an_inductive_order orders
+qed
