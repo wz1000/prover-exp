@@ -1,0 +1,1066 @@
+-- The binary Veblen function over an order of indices.
+--
+-- Over an order of indices, a term is a list of principal terms, none
+-- greater than the one before it, and a principal term a :: x, with a
+-- an index and x a term, stands for φ(a, x); a term stands for the sum
+-- of what its principal terms stand for. Of two principal terms a :: x
+-- and b :: y: if a is below b, the first is below the second when x is
+-- below [b :: y]; if a and b are the same, when x is below y; if b is
+-- below a, when [a :: x] is below y. In a principal term a :: x, x is
+-- no [b :: z] with a below b, as φ(a, φ(b, z)) = φ(b, z) there.
+--
+-- If the indices stand for the ordinals below β, the terms stand for
+-- those below φ(β, 0); over the notations below ε₀, for those below
+-- φ(ε₀, 0). That is a claim outside the language: what is proved is
+-- what the programs do.
+
+import exponentiation
+
+-- Whether p is below q, of principal terms.
+def rec phiBelow = fun m l p q ->
+  case p of
+    { a :: x ->
+        (case q of
+          { b :: y ->
+              (let order = Clo [phiBelow, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0)) in
+               if both (m a) (m b)
+                 then
+                   (if l a b
+                     then lexBelow order x [q]
+                     else
+                       (if a == b
+                         then lexBelow order x y
+                         else (if l b a then lexBelow order [p] y else False)))
+                 else False)
+          ; _ -> False
+          })
+    ; _ -> False
+    }
+
+-- Whether x is not [b :: z] with a below b.
+def unfixed = fun l a x ->
+  case x of
+    { q :: rest ->
+        (case rest of
+          { [] -> (case q of { b :: z -> (if l a b then False else True) ; _ -> True })
+          ; _ -> True
+          })
+    ; _ -> True
+    }
+
+-- Whether p is a principal term.
+def rec phiIn = fun m l p ->
+  case p of
+    { a :: x ->
+        both (m a)
+          (both
+            (isDescending
+              (Clo [phiIn, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0)))
+              (Clo [phiBelow, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0)))
+              x)
+            (unfixed l a x))
+    ; _ -> False
+    }
+
+notation phiOrd(m, l) := Clo [phiBelow, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0))
+
+notation phiMember(m, l) := Clo [phiIn, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0))
+
+notation phiTerms(m, l) := listsOf(phiMember(m, l), phiOrd(m, l))
+
+notation phiTermOrder(m, l) := lexOf(phiOrd(m, l))
+
+define phiLess(m, l, p, q) := returns2(phiOrd(m, l), p, q, True)
+
+-- How principal terms compare.
+
+theorem what_is_atomic_is_below_no_principal :
+  forall m l p q. atomic(p) -> returns2(phiOrd(m, l), p, q, False)
+proof
+  intro m l p q isAtom
+  evaluate
+qed
+
+theorem nothing_is_below_what_is_atomic :
+  forall m l p q. atomic(q) -> returns2(phiOrd(m, l), p, q, False)
+proof
+  intro m l p q isAtom
+  cases a_tree_is_a_pair_or_not[p] as [a x isP]
+  { rewrite isP
+    evaluate
+  }
+  { evaluate }
+qed
+
+theorem phi_below_by_a_lesser_index_answers :
+  forall m l a x b y w.
+    returns1(m, a, True) -> returns1(m, b, True) -> returns2(l, a, b, True)
+    -> returns3(lexBelow, phiOrd(m, l), x, [b :: y], w)
+    -> returns2(phiOrd(m, l), a :: x, b :: y, w)
+proof
+  intro m l a x b y w aIn bIn less lexed
+  cases aIn as [levelA runA]
+  symex runA depth 1
+  cases bIn as [levelB runB]
+  symex runB depth 1
+  cases less as [levelL runL]
+  symex runL depth 2
+  evaluate
+qed
+
+theorem phi_below_by_the_same_index_answers :
+  forall m l a x y v w.
+    returns1(m, a, True) -> returns2(l, a, a, v) -> not (v = True)
+    -> returns3(lexBelow, phiOrd(m, l), x, y, w)
+    -> returns2(phiOrd(m, l), a :: x, a :: y, w)
+proof
+  intro m l a x y v w aIn self isNot lexed
+  cases aIn as [levelA runA]
+  symex runA depth 1
+  cases self as [levelL runL]
+  symex runL depth 2
+  evaluate
+qed
+
+theorem phi_below_by_a_greater_index_answers :
+  forall m l a x b y u w.
+    returns1(m, a, True) -> returns1(m, b, True) -> returns2(l, a, b, u) -> not (u = True)
+    -> not (a = b) -> returns2(l, b, a, True)
+    -> returns3(lexBelow, phiOrd(m, l), [a :: x], y, w)
+    -> returns2(phiOrd(m, l), a :: x, b :: y, w)
+proof
+  intro m l a x b y u w aIn bIn notLess uNot differs greater lexed
+  cases aIn as [levelA runA]
+  symex runA depth 1
+  cases bIn as [levelB runB]
+  symex runB depth 1
+  cases notLess as [levelL runL]
+  symex runL depth 2
+  cases greater as [levelG runG]
+  symex runG depth 2
+  evaluate
+qed
+
+theorem phi_below_with_unordered_indices_answers :
+  forall m l a x b y u v.
+    returns1(m, a, True) -> returns1(m, b, True) -> returns2(l, a, b, u) -> not (u = True)
+    -> not (a = b) -> returns2(l, b, a, v) -> not (v = True)
+    -> returns2(phiOrd(m, l), a :: x, b :: y, False)
+proof
+  intro m l a x b y u v aIn bIn notLess uNot differs other notOther
+  cases aIn as [levelA runA]
+  symex runA depth 1
+  cases bIn as [levelB runB]
+  symex runB depth 1
+  cases notLess as [levelL runL]
+  symex runL depth 2
+  cases other as [levelG runG]
+  symex runG depth 2
+  evaluate
+qed
+
+theorem phi_below_out_of_the_indices_answers :
+  forall m l a x b y u v.
+    returns1(m, a, u) -> returns1(m, b, v) -> not (u = True /\ v = True)
+    -> returns2(phiOrd(m, l), a :: x, b :: y, False)
+proof
+  intro m l a x b y u v aIn bIn notBoth
+  cases aIn as [levelA runA]
+  symex runA depth 1
+  cases bIn as [levelB runB]
+  symex runB depth 1
+  by_cases u = True as uTrue
+  { rewrite uTrue in runA1
+    have vNot : not (v = True) {
+      intro vTrue
+      apply notBoth
+      split
+      { exact uTrue }
+      { exact vTrue }
+    }
+    evaluate
+  }
+  { evaluate }
+qed
+
+define phiAnswers(m, l, p, q) := exists w. returns2(phiOrd(m, l), p, q, w)
+
+define lexAnswers(m, l, x, y) := exists w. returns3(lexBelow, phiOrd(m, l), x, y, w)
+
+theorem lists_of_principal_terms_answer_by_their_first :
+  forall m l r rest y ys.
+    phiAnswers(m, l, r, y) -> lexAnswers(m, l, rest, ys) -> lexAnswers(m, l, r :: rest, y :: ys)
+proof
+  intro m l r rest y ys first others
+  cases first as [w1 ran1]
+  cases others as [w2 ran2]
+  cases ran1 as [level1 comparing]
+  symex comparing depth 2 closed phiBelow
+  evaluate_by_cases closed lexBelow
+qed
+
+theorem a_list_answers_below_one_principal_term :
+  forall m l q x.
+    (forall u v. x = u :: v -> phiAnswers(m, l, u, q)) -> lexAnswers(m, l, x, [q])
+proof
+  intro m l q x firstAnswers
+  cases a_tree_is_a_pair_or_not[x] as [r rest isX]
+  { rewrite isX
+    have nothingAfter : lexAnswers(m, l, rest, Nil) {
+      exists False
+      evaluate
+    }
+    exact lists_of_principal_terms_answer_by_their_first[m, l, r, rest, q, Nil]
+      (firstAnswers[r, rest] isX) nothingAfter
+  }
+  { exists True
+    evaluate
+  }
+qed
+
+theorem phiBelow_returns :
+  forall m l.
+    anOrder(m, l)
+    -> forall q. (forall p. phiAnswers(m, l, p, q)) /\ (forall x. lexAnswers(m, l, x, q))
+proof
+  intro m l order q
+  cases order as [mAnswers lAnswers lTransitive]
+  induction q as head tail forHead forTail
+  { split
+    { intro p
+      exists False
+      exact nothing_is_below_what_is_atomic[m, l, p, q] (the (atomic(q)))
+    }
+    { intro x
+      exists False
+      evaluate_by_cases closed lexBelow
+    }
+  }
+  { cases forHead as [headPhi headLex]
+    cases forTail as [tailPhi tailLex]
+    have lexPart : forall x. lexAnswers(m, l, x, head :: tail) {
+      intro x
+      cases a_tree_is_a_pair_or_not[x] as [r rest isX]
+      { rewrite isX
+        exact lists_of_principal_terms_answer_by_their_first[m, l, r, rest, head, tail]
+          headPhi[r] tailLex[rest]
+      }
+      { exists True
+        evaluate
+      }
+    }
+    have inner :
+      forall p.
+        phiAnswers(m, l, p, head :: tail)
+        /\ (forall u v. p = u :: v -> phiAnswers(m, l, u, head :: tail)) {
+      intro p
+      induction p as pa px forPa forPx
+      { split
+        { exists False
+          exact what_is_atomic_is_below_no_principal[m, l, p, head :: tail] (the (atomic(p)))
+        }
+        { intro u v isP
+          have never := atom isP
+          contradiction
+        }
+      }
+      { cases forPa as [paPhi paFirst]
+        cases forPx as [pxPhi pxFirst]
+        have whole : phiAnswers(m, l, pa :: px, head :: tail) {
+          cases mAnswers[pa] as [wa ranA]
+          cases mAnswers[head] as [wb ranB]
+          by_cases wa = True as aIn
+          { by_cases wb = True as bIn
+            { rewrite aIn in ranA
+              rewrite bIn in ranB
+              cases lAnswers[pa, head] as [wab ranAB]
+              by_cases wab = True as less
+              { rewrite less in ranAB
+                cases a_list_answers_below_one_principal_term[m, l, head :: tail, px] pxFirst
+                  as [w ran]
+                exists w
+                exact phi_below_by_a_lesser_index_answers[m, l, pa, px, head, tail, w]
+                  ranA ranB ranAB ran
+              }
+              { by_cases pa = head as same
+                { rewrite same
+                  rewrite same in ranAB
+                  cases tailLex[px] as [w ran]
+                  exists w
+                  exact phi_below_by_the_same_index_answers[m, l, head, px, tail, wab, w]
+                    ranB ranAB less ran
+                }
+                { cases lAnswers[head, pa] as [wba ranBA]
+                  by_cases wba = True as greater
+                  { rewrite greater in ranBA
+                    cases tailLex[[pa :: px]] as [w ran]
+                    exists w
+                    exact phi_below_by_a_greater_index_answers[m, l, pa, px, head, tail, wab, w]
+                      ranA ranB ranAB less same ranBA ran
+                  }
+                  { exists False
+                    exact phi_below_with_unordered_indices_answers[m, l, pa, px, head, tail, wab, wba]
+                      ranA ranB ranAB less same ranBA greater
+                  }
+                }
+              }
+            }
+            { exists False
+              have notBoth : not (wa = True /\ wb = True) {
+                intro bothIn
+                cases bothIn as [isA isB]
+                exact bIn isB
+              }
+              exact phi_below_out_of_the_indices_answers[m, l, pa, px, head, tail, wa, wb]
+                ranA ranB notBoth
+            }
+          }
+          { exists False
+            have notBoth : not (wa = True /\ wb = True) {
+              intro bothIn
+              cases bothIn as [isA isB]
+              exact aIn isA
+            }
+            exact phi_below_out_of_the_indices_answers[m, l, pa, px, head, tail, wa, wb]
+              ranA ranB notBoth
+          }
+        }
+        split
+        { exact whole }
+        { intro u v isP
+          cases isP as [sameHead sameTail]
+          rewrite <- sameHead
+          exact paPhi
+        }
+      }
+    }
+    split
+    { intro p
+      cases inner[p] as [answers firstAnswers]
+      exact answers
+    }
+    { exact lexPart }
+  }
+qed
+
+-- What is below a principal term is so by one of three ways.
+theorem what_is_below_a_principal_term :
+  forall m l a x b y.
+    anOrder(m, l) -> returns2(phiOrd(m, l), a :: x, b :: y, True)
+    -> returns1(m, a, True) /\ returns1(m, b, True)
+       /\ ((returns2(l, a, b, True) /\ lexLess(phiOrd(m, l), x, [b :: y]))
+           \/ (a = b /\ lexLess(phiOrd(m, l), x, y))
+           \/ (returns2(l, b, a, True) /\ lexLess(phiOrd(m, l), [a :: x], y)))
+proof
+  intro m l a x b y order below
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  have answers := phiBelow_returns[m, l] order
+  cases mAnswers[a] as [wa ranA]
+  cases mAnswers[b] as [wb ranB]
+  by_cases wa = True as aIn
+  { by_cases wb = True as bIn
+    { rewrite aIn in ranA
+      rewrite bIn in ranB
+      split
+      { exact ranA }
+      { split
+        { exact ranB }
+        { cases lAnswers[a, b] as [wab ranAB]
+          by_cases wab = True as less
+          { rewrite less in ranAB
+            cases answers[[b :: y]] as [phiPart lexPart]
+            cases lexPart[x] as [w ran]
+            have computed := phi_below_by_a_lesser_index_answers[m, l, a, x, b, y, w]
+              ranA ranB ranAB ran
+            have same := evaluates_one_value below computed
+            rewrite <- same in ran
+            left
+            split
+            { exact ranAB }
+            { exact ran }
+          }
+          { by_cases a = b as sameIndex
+            { rewrite sameIndex
+              rewrite sameIndex in ranAB
+              rewrite sameIndex in below
+              cases answers[y] as [phiPart lexPart]
+              cases lexPart[x] as [w ran]
+              have computed := phi_below_by_the_same_index_answers[m, l, b, x, y, wab, w]
+                ranB ranAB less ran
+              have same := evaluates_one_value below computed
+              rewrite <- same in ran
+              right
+              left
+              split
+              { reflexivity }
+              { exact ran }
+            }
+            { cases lAnswers[b, a] as [wba ranBA]
+              by_cases wba = True as greater
+              { rewrite greater in ranBA
+                cases answers[y] as [phiPart lexPart]
+                cases lexPart[[a :: x]] as [w ran]
+                have computed := phi_below_by_a_greater_index_answers[m, l, a, x, b, y, wab, w]
+                  ranA ranB ranAB less sameIndex ranBA ran
+                have same := evaluates_one_value below computed
+                rewrite <- same in ran
+                right
+                right
+                split
+                { exact ranBA }
+                { exact ran }
+              }
+              { have computed := phi_below_with_unordered_indices_answers[m, l, a, x, b, y, wab, wba]
+                  ranA ranB ranAB less sameIndex ranBA greater
+                have same := evaluates_one_value below computed
+                contradiction
+              }
+            }
+          }
+        }
+      }
+    }
+    { have notBoth : not (wa = True /\ wb = True) {
+        intro bothIn
+        cases bothIn as [isA isB]
+        exact bIn isB
+      }
+      have computed := phi_below_out_of_the_indices_answers[m, l, a, x, b, y, wa, wb]
+        ranA ranB notBoth
+      have same := evaluates_one_value below computed
+      contradiction
+    }
+  }
+  { have notBoth : not (wa = True /\ wb = True) {
+      intro bothIn
+      cases bothIn as [isA isB]
+      exact aIn isA
+    }
+    have computed := phi_below_out_of_the_indices_answers[m, l, a, x, b, y, wa, wb]
+      ranA ranB notBoth
+    have same := evaluates_one_value below computed
+    contradiction
+  }
+qed
+
+theorem below_by_a_lesser_index :
+  forall m l a x b y.
+    returns1(m, a, True) -> returns1(m, b, True) -> returns2(l, a, b, True)
+    -> lexLess(phiOrd(m, l), x, [b :: y]) -> phiLess(m, l, a :: x, b :: y)
+proof
+  intro m l a x b y aIn bIn less lexed
+  exact phi_below_by_a_lesser_index_answers[m, l, a, x, b, y, True] aIn bIn less lexed
+qed
+
+theorem below_by_the_same_index :
+  forall m l a x y.
+    anOrder(m, l) -> linearOn(m, l) -> returns1(m, a, True)
+    -> lexLess(phiOrd(m, l), x, y) -> phiLess(m, l, a :: x, a :: y)
+proof
+  intro m l a x y order linear aIn lexed
+  cases order as [mAnswers lAnswers lTransitive]
+  cases linear as [irreflexive connected]
+  cases lAnswers[a, a] as [w self]
+  have notTrue : not (w = True) {
+    intro isTrue
+    rewrite isTrue in self
+    exact irreflexive[a] aIn self
+  }
+  exact phi_below_by_the_same_index_answers[m, l, a, x, y, w, True] aIn self notTrue lexed
+qed
+
+theorem below_by_a_greater_index :
+  forall m l a x b y.
+    anOrder(m, l) -> linearOn(m, l) -> returns1(m, a, True) -> returns1(m, b, True)
+    -> returns2(l, b, a, True) -> lexLess(phiOrd(m, l), [a :: x], y) -> phiLess(m, l, a :: x, b :: y)
+proof
+  intro m l a x b y order linear aIn bIn greater lexed
+  cases order as [mAnswers lAnswers lTransitive]
+  cases linear as [irreflexive connected]
+  cases lAnswers[a, b] as [u ranAB]
+  have notTrue : not (u = True) {
+    intro isTrue
+    rewrite isTrue in ranAB
+    exact irreflexive[a] aIn (lTransitive ranAB greater)
+  }
+  have differs : not (a = b) {
+    intro same
+    rewrite same in greater
+    exact irreflexive[b] bIn greater
+  }
+  exact phi_below_by_a_greater_index_answers[m, l, a, x, b, y, u, True]
+    aIn bIn ranAB notTrue differs greater lexed
+qed
+
+theorem the_first_of_a_list_below_one_principal_term :
+  forall m l r rest q.
+    anOrder(m, l) -> lexLess(phiOrd(m, l), r :: rest, [q]) -> phiLess(m, l, r, q)
+proof
+  intro m l r rest q order lexed
+  cases (phiBelow_returns[m, l] order)[q] as [phiPart lexPart]
+  cases phiPart[r] as [w ran]
+  by_cases w = True as isTrue
+  { rewrite isTrue in ran
+    exact ran
+  }
+  { have notLess := an_answer_other_than_true ran isTrue
+    cases lexically_below_with_the_same_first lexed notLess as [same restBelow]
+    have never := nothing_is_lexically_below_the_empty_list[phiOrd(m, l), rest] restBelow
+    contradiction
+  }
+qed
+
+theorem below_one_principal_term_through_another :
+  forall m l x q r.
+    anOrder(m, l) -> lexLess(phiOrd(m, l), x, [q]) -> phiLess(m, l, q, r)
+    -> (forall u v. x = u :: v -> phiLess(m, l, u, q) -> phiLess(m, l, u, r))
+    -> lexLess(phiOrd(m, l), x, [r])
+proof
+  intro m l x q r order lexed qBelow through
+  cases a_tree_is_a_pair_or_not[x] as [u v isX]
+  { rewrite isX in lexed
+    have uBelow := the_first_of_a_list_below_one_principal_term[m, l, u, v, q] order lexed
+    rewrite isX
+    exact lexically_below_by_the_first[phiOrd(m, l), u, v, r, Nil] (through[u, v] isX uBelow)
+  }
+  { exact what_is_atomic_is_lexically_below_a_list[phiOrd(m, l), x, r, Nil] (the (atomic(x))) }
+qed
+
+theorem below_a_list_through_one_principal_term :
+  forall m l x q z.
+    anOrder(m, l) -> lexLess(phiOrd(m, l), x, [q]) -> lexLess(phiOrd(m, l), [q], z)
+    -> (forall u s zs. phiLess(m, l, u, q) -> z = s :: zs -> phiLess(m, l, q, s) -> phiLess(m, l, u, s))
+    -> lexLess(phiOrd(m, l), x, z)
+proof
+  intro m l x q z order lower upper through
+  cases only_a_list_has_anything_lexically_below upper as [s zs isZ]
+  rewrite isZ
+  rewrite isZ in upper
+  cases a_tree_is_a_pair_or_not[x] as [u v isX]
+  { rewrite isX
+    rewrite isX in lower
+    have uBelow := the_first_of_a_list_below_one_principal_term[m, l, u, v, q] order lower
+    cases (phiBelow_returns[m, l] order)[s] as [phiPart lexPart]
+    cases phiPart[q] as [w ran]
+    by_cases w = True as isTrue
+    { rewrite isTrue in ran
+      exact lexically_below_by_the_first[phiOrd(m, l), u, v, s, zs] (through[u, s, zs] uBelow isZ ran)
+    }
+    { have notLess := an_answer_other_than_true ran isTrue
+      cases lexically_below_with_the_same_first upper notLess as [same restBelow]
+      rewrite <- same
+      exact lexically_below_by_the_first[phiOrd(m, l), u, v, q, zs] uBelow
+    }
+  }
+  { exact what_is_atomic_is_lexically_below_a_list[phiOrd(m, l), x, s, zs] (the (atomic(x))) }
+qed
+
+theorem one_principal_term_below_a_list_through_another :
+  forall m l p q z.
+    anOrder(m, l) -> phiLess(m, l, p, q) -> lexLess(phiOrd(m, l), [q], z)
+    -> (forall s zs. z = s :: zs -> phiLess(m, l, q, s) -> phiLess(m, l, p, s))
+    -> lexLess(phiOrd(m, l), [p], z)
+proof
+  intro m l p q z order pBelow upper through
+  cases only_a_list_has_anything_lexically_below upper as [s zs isZ]
+  rewrite isZ
+  rewrite isZ in upper
+  cases (phiBelow_returns[m, l] order)[s] as [phiPart lexPart]
+  cases phiPart[q] as [w ran]
+  by_cases w = True as isTrue
+  { rewrite isTrue in ran
+    exact lexically_below_by_the_first[phiOrd(m, l), p, Nil, s, zs] (through[s, zs] isZ ran)
+  }
+  { have notLess := an_answer_other_than_true ran isTrue
+    cases lexically_below_with_the_same_first upper notLess as [same restBelow]
+    rewrite <- same
+    exact lexically_below_by_the_first[phiOrd(m, l), p, Nil, q, zs] pBelow
+  }
+qed
+
+define phiTransitiveAt(m, l, p, q, r) := phiLess(m, l, p, q) -> phiLess(m, l, q, r) -> phiLess(m, l, p, r)
+
+define lexTransitiveThrough(m, l, y) :=
+  forall x z. lexLess(phiOrd(m, l), x, y) -> lexLess(phiOrd(m, l), y, z) -> lexLess(phiOrd(m, l), x, z)
+
+theorem the_indices_of_principal_terms_below_are_indices :
+  forall m l a x b y.
+    anOrder(m, l) -> phiLess(m, l, a :: x, b :: y) -> returns1(m, a, True) /\ returns1(m, b, True)
+proof
+  intro m l a x b y order below
+  cases what_is_below_a_principal_term[m, l, a, x, b, y] order below as [aIn bIn ways]
+  split
+  { exact aIn }
+  { exact bIn }
+qed
+
+theorem below_with_a_lesser_index :
+  forall m l a x b y.
+    anOrder(m, l) -> phiLess(m, l, a :: x, b :: y) -> returns2(l, a, b, True)
+    -> lexLess(phiOrd(m, l), x, [b :: y])
+proof
+  intro m l a x b y order below less
+  cases the_indices_of_principal_terms_below_are_indices[m, l, a, x, b, y] order below as [aIn bIn]
+  cases (phiBelow_returns[m, l] order)[[b :: y]] as [phiPart lexPart]
+  cases lexPart[x] as [w ran]
+  have computed := phi_below_by_a_lesser_index_answers[m, l, a, x, b, y, w] aIn bIn less ran
+  have same := evaluates_one_value below computed
+  rewrite <- same in ran
+  exact ran
+qed
+
+theorem below_with_the_same_index :
+  forall m l a x y.
+    anOrder(m, l) -> linearOn(m, l) -> phiLess(m, l, a :: x, a :: y) -> lexLess(phiOrd(m, l), x, y)
+proof
+  intro m l a x y order linear below
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  cases linear as [irreflexive connected]
+  cases the_indices_of_principal_terms_below_are_indices[m, l, a, x, a, y] order below as [aIn aIn2]
+  cases lAnswers[a, a] as [v self]
+  have notTrue : not (v = True) {
+    intro isTrue
+    rewrite isTrue in self
+    exact irreflexive[a] aIn self
+  }
+  cases (phiBelow_returns[m, l] order)[y] as [phiPart lexPart]
+  cases lexPart[x] as [w ran]
+  have computed := phi_below_by_the_same_index_answers[m, l, a, x, y, v, w] aIn self notTrue ran
+  have same := evaluates_one_value below computed
+  rewrite <- same in ran
+  exact ran
+qed
+
+theorem below_with_a_greater_index :
+  forall m l a x b y.
+    anOrder(m, l) -> linearOn(m, l) -> phiLess(m, l, a :: x, b :: y) -> returns2(l, b, a, True)
+    -> lexLess(phiOrd(m, l), [a :: x], y)
+proof
+  intro m l a x b y order linear below greater
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  cases linear as [irreflexive connected]
+  cases the_indices_of_principal_terms_below_are_indices[m, l, a, x, b, y] order below as [aIn bIn]
+  cases lAnswers[a, b] as [u ranAB]
+  have notTrue : not (u = True) {
+    intro isTrue
+    rewrite isTrue in ranAB
+    exact irreflexive[a] aIn (lTransitive ranAB greater)
+  }
+  have differs : not (a = b) {
+    intro same
+    rewrite same in greater
+    exact irreflexive[b] bIn greater
+  }
+  cases (phiBelow_returns[m, l] order)[y] as [phiPart lexPart]
+  cases lexPart[[a :: x]] as [w ran]
+  have computed := phi_below_by_a_greater_index_answers[m, l, a, x, b, y, u, w]
+    aIn bIn ranAB notTrue differs greater ran
+  have same := evaluates_one_value below computed
+  rewrite <- same in ran
+  exact ran
+qed
+
+-- Of two indices, one is below the other or they are the same.
+theorem two_indices_compare :
+  forall m l a b.
+    anOrder(m, l) -> linearOn(m, l) -> returns1(m, a, True) -> returns1(m, b, True)
+    -> exists w v. returns2(l, a, b, w) /\ returns2(l, b, a, v) /\ (w = True \/ a = b \/ v = True)
+proof
+  intro m l a b order linear aIn bIn
+  cases order as [mAnswers lAnswers lTransitive]
+  cases linear as [irreflexive connected]
+  cases lAnswers[a, b] as [w ranAB]
+  cases lAnswers[b, a] as [v ranBA]
+  exists w v
+  split
+  { exact ranAB }
+  { split
+    { exact ranBA }
+    { by_cases w = True as less
+      { left
+        exact less
+      }
+      { by_cases a = b as same
+        { right
+          left
+          exact same
+        }
+        { have greater := connected[a, b] aIn bIn same (an_answer_other_than_true ranAB less)
+          right
+          right
+          exact evaluates_one_value ranBA greater
+        }
+      }
+    }
+  }
+qed
+
+-- The order of principal terms is transitive through a :: y where the
+-- order of lists is transitive through y: by induction on the third,
+-- then on the first.
+theorem principal_terms_are_transitive_where_lists_are :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l)
+    -> forall a2 x2.
+         lexTransitiveThrough(m, l, x2) -> forall p r. phiTransitiveAt(m, l, p, a2 :: x2, r)
+proof
+  intro m l order linear a2 x2 lexMid
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  have third :
+    forall r.
+      (forall p. phiTransitiveAt(m, l, p, a2 :: x2, r))
+      /\ (forall u v. r = u :: v -> forall p. phiTransitiveAt(m, l, p, a2 :: x2, u)) {
+    intro r
+    induction r as a3 x3 forA3 forX3
+    { split
+      { intro p lower upper
+        have never := nothing_is_below_what_is_atomic[m, l, a2 :: x2, r] (the (atomic(r)))
+        have same := evaluates_one_value upper never
+        contradiction
+      }
+      { intro u v isR
+        have never := atom isR
+        contradiction
+      }
+    }
+    { cases forA3 as [a3Trans a3First]
+      cases forX3 as [x3Trans x3First]
+      have first :
+        forall p.
+          phiTransitiveAt(m, l, p, a2 :: x2, a3 :: x3)
+          /\ (forall u v. p = u :: v -> phiTransitiveAt(m, l, u, a2 :: x2, a3 :: x3)) {
+        intro p
+        induction p as a1 x1 forA1 forX1
+        { split
+          { intro lower upper
+            have never := what_is_atomic_is_below_no_principal[m, l, p, a2 :: x2] (the (atomic(p)))
+            have same := evaluates_one_value lower never
+            contradiction
+          }
+          { intro u v isP
+            have never := atom isP
+            contradiction
+          }
+        }
+        { cases forA1 as [a1Trans a1First]
+          cases forX1 as [x1Trans x1First]
+          have whole : phiTransitiveAt(m, l, a1 :: x1, a2 :: x2, a3 :: x3) {
+            intro lower upper
+            cases the_indices_of_principal_terms_below_are_indices[m, l, a1, x1, a2, x2] order lower
+              as [a1In a2In]
+            cases the_indices_of_principal_terms_below_are_indices[m, l, a2, x2, a3, x3] order upper
+              as [a2In2 a3In]
+            have firstThrough :
+              forall u v. x1 = u :: v -> phiLess(m, l, u, a2 :: x2) -> phiLess(m, l, u, a3 :: x3) {
+              intro u v isX1 uBelow
+              exact (x1First[u, v] isX1) uBelow upper
+            }
+            have thirdThrough :
+              forall u s zs.
+                phiLess(m, l, u, a2 :: x2) -> x3 = s :: zs -> phiLess(m, l, a2 :: x2, s)
+                -> phiLess(m, l, u, s) {
+              intro u s zs uBelow isX3 sAbove
+              exact (x3First[s, zs] isX3)[u] uBelow sAbove
+            }
+            have pThrough :
+              forall s zs. x3 = s :: zs -> phiLess(m, l, a2 :: x2, s) -> phiLess(m, l, a1 :: x1, s) {
+              intro s zs isX3 sAbove
+              exact thirdThrough[a1 :: x1, s, zs] lower isX3 sAbove
+            }
+            cases two_indices_compare[m, l, a1, a2] order linear a1In a2In
+              as [w12 v12 ran12 ran21 oneWay]
+            cases two_indices_compare[m, l, a2, a3] order linear a2In a3In
+              as [w23 v23 ran23 ran32 otherWay]
+            cases oneWay
+            { rewrite oneWay1 in ran12
+              have lex1 := below_with_a_lesser_index[m, l, a1, x1, a2, x2] order lower ran12
+              have viaQ := below_one_principal_term_through_another[m, l, x1, a2 :: x2, a3 :: x3]
+                order lex1 upper firstThrough
+              cases otherWay
+              { rewrite otherWay1 in ran23
+                exact below_by_a_lesser_index[m, l, a1, x1, a3, x3]
+                  a1In a3In (lTransitive ran12 ran23) viaQ
+              }
+              { rewrite <- otherWay1
+                rewrite <- otherWay1 in viaQ
+                exact below_by_a_lesser_index[m, l, a1, x1, a2, x3] a1In a2In ran12 viaQ
+              }
+              { rewrite otherWay1 in ran32
+                have lex2 := below_with_a_greater_index[m, l, a2, x2, a3, x3] order linear upper ran32
+                cases two_indices_compare[m, l, a1, a3] order linear a1In a3In
+                  as [w13 v13 ran13 ran31 thirdWay]
+                cases thirdWay
+                { rewrite thirdWay1 in ran13
+                  exact below_by_a_lesser_index[m, l, a1, x1, a3, x3] a1In a3In ran13 viaQ
+                }
+                { rewrite thirdWay1
+                  have viaList := below_a_list_through_one_principal_term[m, l, x1, a2 :: x2, x3]
+                    order lex1 lex2 thirdThrough
+                  exact below_by_the_same_index[m, l, a3, x1, x3] order linear a3In viaList
+                }
+                { rewrite thirdWay1 in ran31
+                  have viaP := one_principal_term_below_a_list_through_another[m, l, a1 :: x1,
+                    a2 :: x2, x3] order lower lex2 pThrough
+                  exact below_by_a_greater_index[m, l, a1, x1, a3, x3]
+                    order linear a1In a3In ran31 viaP
+                }
+              }
+            }
+            { rewrite oneWay1
+              rewrite oneWay1 in lower
+              rewrite oneWay1 in pThrough
+              have lex1 := below_with_the_same_index[m, l, a2, x1, x2] order linear lower
+              cases otherWay
+              { rewrite otherWay1 in ran23
+                have lex2 := below_with_a_lesser_index[m, l, a2, x2, a3, x3] order upper ran23
+                exact below_by_a_lesser_index[m, l, a2, x1, a3, x3] a2In a3In ran23 (lexMid lex1 lex2)
+              }
+              { rewrite <- otherWay1
+                rewrite <- otherWay1 in upper
+                have lex2 := below_with_the_same_index[m, l, a2, x2, x3] order linear upper
+                exact below_by_the_same_index[m, l, a2, x1, x3] order linear a2In (lexMid lex1 lex2)
+              }
+              { rewrite otherWay1 in ran32
+                have lex2 := below_with_a_greater_index[m, l, a2, x2, a3, x3] order linear upper ran32
+                have viaP := one_principal_term_below_a_list_through_another[m, l, a2 :: x1,
+                  a2 :: x2, x3] order lower lex2 pThrough
+                exact below_by_a_greater_index[m, l, a2, x1, a3, x3] order linear a2In a3In ran32 viaP
+              }
+            }
+            { rewrite oneWay1 in ran21
+              have lex1 := below_with_a_greater_index[m, l, a1, x1, a2, x2] order linear lower ran21
+              cases otherWay
+              { rewrite otherWay1 in ran23
+                have lex2 := below_with_a_lesser_index[m, l, a2, x2, a3, x3] order upper ran23
+                exact the_first_of_a_list_below_one_principal_term[m, l, a1 :: x1, Nil, a3 :: x3]
+                  order (lexMid lex1 lex2)
+              }
+              { rewrite <- otherWay1
+                rewrite <- otherWay1 in upper
+                have lex2 := below_with_the_same_index[m, l, a2, x2, x3] order linear upper
+                exact below_by_a_greater_index[m, l, a1, x1, a2, x3]
+                  order linear a1In a2In ran21 (lexMid lex1 lex2)
+              }
+              { rewrite otherWay1 in ran32
+                have lex2 := below_with_a_greater_index[m, l, a2, x2, a3, x3] order linear upper ran32
+                have viaP := one_principal_term_below_a_list_through_another[m, l, a1 :: x1,
+                  a2 :: x2, x3] order lower lex2 pThrough
+                exact below_by_a_greater_index[m, l, a1, x1, a3, x3]
+                  order linear a1In a3In (lTransitive ran32 ran21) viaP
+              }
+            }
+          }
+          split
+          { exact whole }
+          { intro u v isP
+            cases isP as [sameHead sameTail]
+            rewrite <- sameHead
+            exact a1Trans
+          }
+        }
+      }
+      split
+      { intro p
+        cases first[p] as [all firsts]
+        exact all
+      }
+      { intro u v isR
+        cases isR as [sameHead sameTail]
+        rewrite <- sameHead
+        exact a3Trans
+      }
+    }
+  }
+  intro p r
+  cases third[r] as [all firsts]
+  exact all[p]
+qed
+
+theorem lists_are_transitive_through_their_first :
+  forall m l head tail.
+    anOrder(m, l) -> (forall p r. phiTransitiveAt(m, l, p, head, r)) -> lexTransitiveThrough(m, l, tail)
+    -> lexTransitiveThrough(m, l, head :: tail)
+proof
+  intro m l head tail order headTrans tailTrans a c first second
+  cases only_a_list_has_anything_lexically_below second as [top others isC]
+  rewrite isC
+  rewrite isC in second
+  cases a_tree_is_a_pair_or_not[a] as [least rest isA]
+  { rewrite isA
+    rewrite isA in first
+    cases (phiBelow_returns[m, l] order)[head] as [phiPart1 lexPart1]
+    cases phiPart1[least] as [w1 ran1]
+    cases (phiBelow_returns[m, l] order)[top] as [phiPart2 lexPart2]
+    cases phiPart2[head] as [w2 ran2]
+    by_cases w2 = True as headLess
+    { rewrite headLess in ran2
+      by_cases w1 = True as leastLess
+      { rewrite leastLess in ran1
+        exact lexically_below_by_the_first[phiOrd(m, l), least, rest, top, others]
+          (headTrans[least, top] ran1 ran2)
+      }
+      { have notLess := an_answer_other_than_true ran1 leastLess
+        cases lexically_below_with_the_same_first first notLess as [same restBelow]
+        rewrite same
+        exact lexically_below_by_the_first[phiOrd(m, l), head, rest, top, others] ran2
+      }
+    }
+    { have notLess2 := an_answer_other_than_true ran2 headLess
+      cases lexically_below_with_the_same_first second notLess2 as [same2 tailBelow]
+      by_cases w1 = True as leastLess
+      { rewrite leastLess in ran1
+        rewrite <- same2
+        exact lexically_below_by_the_first[phiOrd(m, l), least, rest, head, others] ran1
+      }
+      { have notLess := an_answer_other_than_true ran1 leastLess
+        cases lexically_below_with_the_same_first first notLess as [same restBelow]
+        have further := tailTrans restBelow tailBelow
+        cases phiPart1[head] as [w3 ran3]
+        have answers : exists w. returns2(phiOrd(m, l), head, head, w) {
+          exists w3
+          exact ran3
+        }
+        rewrite same
+        rewrite <- same2
+        exact lexically_below_by_the_rest_where_it_answers answers further
+      }
+    }
+  }
+  { exact what_is_atomic_is_lexically_below_a_list[phiOrd(m, l), a, top, others] (the (atomic(a))) }
+qed
+
+theorem principal_terms_and_lists_are_transitive :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l)
+    -> forall q. (forall p r. phiTransitiveAt(m, l, p, q, r)) /\ lexTransitiveThrough(m, l, q)
+proof
+  intro m l order linear q
+  induction q as head tail forHead forTail
+  { split
+    { intro p r lower upper
+      have never := nothing_is_below_what_is_atomic[m, l, p, q] (the (atomic(q)))
+      have same := evaluates_one_value lower never
+      contradiction
+    }
+    { intro x z lower upper
+      have never := nothing_is_lexically_below_the_empty_list[phiOrd(m, l), x]
+      cases lower as [level comparing]
+      symex comparing depth 6 opaque lexBelow
+    }
+  }
+  { cases forHead as [headTrans headLex]
+    cases forTail as [tailTrans tailLex]
+    split
+    { exact (principal_terms_are_transitive_where_lists_are[m, l] order linear)[head, tail] tailLex }
+    { exact lists_are_transitive_through_their_first[m, l, head, tail] order headTrans tailLex }
+  }
+qed
+
+theorem phiBelow_is_transitive :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l)
+    -> forall p q r. phiLess(m, l, p, q) -> phiLess(m, l, q, r) -> phiLess(m, l, p, r)
+proof
+  intro m l order linear p q r lower upper
+  cases (principal_terms_and_lists_are_transitive[m, l] order linear)[q] as [phiPart lexPart]
+  exact phiPart[p, r] lower upper
+qed
+
+theorem unfixed_returns :
+  forall m l. anOrder(m, l) -> forall a x. exists w. returns3(unfixed, l, a, x, w)
+proof
+  intro m l order a x
+  cases order as [mAnswers lAnswers lTransitive]
+  cases a_tree_is_a_pair_or_not[x] as [q rest isX]
+  { rewrite isX
+    cases a_tree_is_a_pair_or_not[q] as [b z isQ]
+    { rewrite isQ
+      cases lAnswers[a, b] as [w ran]
+      cases ran as [level running]
+      symex running depth 2
+      evaluate_by_cases
+    }
+    { evaluate_by_cases }
+  }
+  { evaluate_by_cases }
+qed
+
+theorem phiIn_returns :
+  forall m l.
+    anOrder(m, l)
+    -> forall p.
+         (exists w. returns1(phiMember(m, l), p, w))
+         /\ (exists w. returns3(isDescending, phiMember(m, l), phiOrd(m, l), p, w))
+proof
+  intro m l order p
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  induction p as head tail forHead forTail
+  { split
+    { exists False
+      evaluate
+    }
+    { evaluate_by_cases closed isDescending }
+  }
+  { cases forHead as [headIn headDesc]
+    cases forTail as [tailIn tailDesc]
+    cases tailDesc as [w2 ran2]
+    split
+    { cases mAnswers[head] as [w1 ran1]
+      cases ran1 as [level1 running1]
+      symex running1 depth 1
+      cases (unfixed_returns[m, l] order)[head, tail] as [w3 ran3]
+      evaluate_by_cases closed isDescending unfixed
+    }
+    { cases headIn as [w1 ran1]
+      have bounded : exists w. returns3(boundedBy, phiOrd(m, l), head, tail, w) {
+        cases a_tree_is_a_pair_or_not[tail] as [next later isTail]
+        { rewrite isTail
+          cases (phiBelow_returns[m, l] order)[head] as [phiPart lexPart]
+          cases phiPart[next] as [w4 ran4]
+          cases ran4 as [level4 running4]
+          symex running4 depth 2 closed phiBelow
+          evaluate_by_cases closed phiBelow
+        }
+        { evaluate_by_cases }
+      }
+      cases bounded as [w3 ran3]
+      cases ran1 as [level1 running1]
+      symex running1 depth 2 closed phiIn
+      evaluate_by_cases closed isDescending boundedBy phiIn
+    }
+  }
+qed
+
+-- The principal terms are an order, and so are the terms.
+theorem the_principal_terms_are_an_order :
+  forall m l. anOrder(m, l) -> linearOn(m, l) -> anOrder(phiMember(m, l), phiOrd(m, l))
+proof
+  intro m l order linear
+  split
+  { intro p
+    cases (phiIn_returns[m, l] order)[p] as [inPart descPart]
+    exact inPart
+  }
+  { split
+    { intro p q
+      cases (phiBelow_returns[m, l] order)[q] as [phiPart lexPart]
+      exact phiPart[p]
+    }
+    { intro p q r lower upper
+      exact (phiBelow_is_transitive[m, l] order linear)[p, q, r] lower upper
+    }
+  }
+qed
+
+theorem the_terms_are_an_order :
+  forall m l. anOrder(m, l) -> linearOn(m, l) -> anOrder(phiTerms(m, l), phiTermOrder(m, l))
+proof
+  intro m l order linear
+  exact lists_of_an_order_are_an_order[phiMember(m, l), phiOrd(m, l)]
+    (the_principal_terms_are_an_order[m, l] order linear)
+qed
