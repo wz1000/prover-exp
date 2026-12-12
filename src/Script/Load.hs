@@ -3,13 +3,14 @@
 module Script.Load
   ( Loaded (..)
   , load
+  , loadMore
   , loadSource
   ) where
 
 import Control.Monad (foldM)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.Except (ExceptT, except, runExceptT, throwE)
-import Control.Monad.Trans.State.Strict (StateT, evalStateT, get, modify)
+import Control.Monad.Trans.State.Strict (StateT, evalStateT, get, modify, runStateT)
 import Data.Bifunctor (first)
 import Data.Functor.Identity (runIdentity)
 import Data.Map.Strict (Map)
@@ -40,8 +41,25 @@ type Loading m = ExceptT Text (StateT (Map FilePath Loaded) m)
 
 -- | Check a file, and the files it imports, each once. The first argument
 -- gives the text of a file; a definition may use the given step budget.
-load :: forall m. Monad m => (FilePath -> m (Maybe Text)) -> Int -> FilePath -> m (Either Text Loaded)
-load textOf budget = \path -> evalStateT (runExceptT (file [] (normalise path))) mempty
+load :: Monad m => (FilePath -> m (Maybe Text)) -> Int -> FilePath -> m (Either Text Loaded)
+load textOf budget path = evalStateT (runExceptT (checking textOf budget (normalise path))) mempty
+
+-- | Check a file as 'load' does, but for the files already checked, given
+-- by path; return those and the files checked now.
+loadMore
+  :: Monad m
+  => (FilePath -> m (Maybe Text))
+  -> Int
+  -> Map FilePath Loaded
+  -> FilePath
+  -> m (Either Text (Map FilePath Loaded))
+loadMore textOf budget checked path = do
+  (outcome, after) <- runStateT (runExceptT (checking textOf budget (normalise path))) checked
+  pure (after <$ outcome)
+
+-- | Check a file, and the files it imports, unless checked already.
+checking :: forall m. Monad m => (FilePath -> m (Maybe Text)) -> Int -> FilePath -> Loading m Loaded
+checking textOf budget = file []
   where
     file :: [FilePath] -> FilePath -> Loading m Loaded
     file importers path
