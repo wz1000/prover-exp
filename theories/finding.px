@@ -1,0 +1,293 @@
+-- What the search finds is made of the atoms it is given: it looks only
+-- at the trees made of them.
+
+import atoms
+import search
+
+-- Every tree on the list is made of the atoms of u.
+define allMadeOf(u, ts) := forall item. oneOf(item, ts) -> returns2(madeOf, u, item, True)
+
+theorem what_is_joined_is_made_of_what_its_parts_are :
+  forall xs ys zs u.
+    returns2(joined, xs, ys, zs) -> allMadeOf(u, xs) -> allMadeOf(u, ys) -> allMadeOf(u, zs)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro ys zs u joining firstMade secondMade
+    cases joining as [level running]
+    symex running depth 6 opaque joined
+    exact secondMade
+  }
+  { intro ys zs u joining firstMade secondMade
+    cases joining as [level running]
+    symex running depth 6 opaque joined
+    have isZs : zs = zs { reflexivity }
+    find (first :: others) = whole as parts
+    have tailJoined : returns2(joined, tail, ys, others) { evaluate }
+    have tailMade : allMadeOf(u, tail) {
+      intro item inTail
+      exact firstMade[item] (what_is_among_the_rest_is_among[item, head, tail] inTail)
+    }
+    have othersMade := forTail tailJoined tailMade secondMade
+    intro item isIn
+    cases isIn as [level2 looking]
+    symex looking depth 6 opaque member
+    { exact firstMade[head] (the_first_is_among[head, tail]) }
+    { have inOthers : oneOf(item, others) { evaluate }
+      exact othersMade[item] inOthers
+    }
+  }
+qed
+
+theorem pairs_with_one_are_made_of_the_atoms :
+  forall ys first1 ps u.
+    returns2(pairsWith, first1, ys, ps) -> returns2(madeOf, u, first1, True) -> allMadeOf(u, ys)
+    -> allMadeOf(u, ps)
+proof
+  intro ys
+  induction ys as head tail forHead forTail
+  { intro first1 ps u pairing xMade ysMade
+    cases pairing as [level running]
+    symex running depth 6 opaque pairsWith
+    intro pairItem isIn
+    cases isIn as [level2 looking]
+    symex looking depth 6 opaque member
+  }
+  { intro first1 ps u pairing xMade ysMade
+    cases pairing as [level running]
+    symex running depth 6 opaque pairsWith
+    have isPs : ps = ps { reflexivity }
+    find (first :: others) = whole as parts
+    have tailPaired : returns2(pairsWith, first1, tail, others) { evaluate }
+    have tailMade : allMadeOf(u, tail) {
+      intro elem inTail
+      exact ysMade[elem] (what_is_among_the_rest_is_among[elem, head, tail] inTail)
+    }
+    have othersMade := forTail tailPaired xMade tailMade
+    have headMade := ysMade[head] (the_first_is_among[head, tail])
+    intro pairItem isIn
+    cases isIn as [level2 looking]
+    symex looking depth 6 opaque member
+    { evaluate }
+    { have inOthers : oneOf(pairItem, others) { evaluate }
+      exact othersMade[pairItem] inOthers
+    }
+  }
+qed
+
+theorem pairs_of_them_are_made_of_the_atoms :
+  forall xs ys ps u.
+    returns2(pairsOf, xs, ys, ps) -> allMadeOf(u, xs) -> allMadeOf(u, ys) -> allMadeOf(u, ps)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro ys ps u pairing xsMade ysMade
+    cases pairing as [level running]
+    symex running depth 6 opaque pairsOf
+    intro pairItem isIn
+    cases isIn as [level2 looking]
+    symex looking depth 6 opaque member
+  }
+  { intro ys ps u pairing xsMade ysMade
+    cases pairsWith_returns[ys, head] as [withHead pairingHead]
+    cases pairsOf_returns[tail, ys] as [rest pairingRest]
+    cases joined_returns[withHead, rest] as [whole joining]
+    have computed := pairsOf_a_pair pairingHead pairingRest joining
+    have same := evaluates_one_value pairing computed
+    rewrite same
+    have headMade := xsMade[head] (the_first_is_among[head, tail])
+    have tailMade : allMadeOf(u, tail) {
+      intro item inTail
+      exact xsMade[item] (what_is_among_the_rest_is_among[item, head, tail] inTail)
+    }
+    have withHeadMade := pairs_with_one_are_made_of_the_atoms pairingHead headMade ysMade
+    have restMade := forTail pairingRest tailMade ysMade
+    exact what_is_joined_is_made_of_what_its_parts_are joining withHeadMade restMade
+  }
+qed
+
+theorem what_grows_is_made_of_the_atoms :
+  forall ts us u. returns1(grow, ts, us) -> allMadeOf(u, ts) -> allMadeOf(u, us)
+proof
+  intro ts us u growing tsMade
+  cases pairsOf_returns[ts, ts] as [ps pairing]
+  cases joined_returns[ts, ps] as [whole joining]
+  have computed := grow_joins pairing joining
+  have same := evaluates_one_value growing computed
+  rewrite same
+  have psMade := pairs_of_them_are_made_of_the_atoms pairing tsMade tsMade
+  exact what_is_joined_is_made_of_what_its_parts_are joining tsMade psMade
+qed
+
+theorem what_firstAnswer_finds_is_on_the_list :
+  forall ts test found.
+    returns2(firstAnswer, test, ts, Some found) -> exists t b. found = t :: b /\ oneOf(t, ts)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro test found finding
+    cases finding as [level running]
+    symex running depth 6 opaque firstAnswer
+  }
+  { intro test found finding
+    cases finding as [level running]
+    symex running depth 6 opaque firstAnswer
+    { have isFound : found = found { reflexivity }
+      find (one :: answer1) = whole as parts
+      exists one answer1
+      split
+      { reflexivity }
+      { evaluate }
+    }
+    { have tailFinding : returns2(firstAnswer, test, tail, Some found) { evaluate }
+      cases forTail[test, found] tailFinding as [one answer1 isFound inTail]
+      exists one answer1
+      split
+      { exact isFound }
+      { exact what_is_among_the_rest_is_among[one, head, tail] inTail }
+    }
+    { have tailFinding : returns2(firstAnswer, test, tail, Some found) { evaluate }
+      cases forTail[test, found] tailFinding as [one answer1 isFound inTail]
+      exists one answer1
+      split
+      { exact isFound }
+      { exact what_is_among_the_rest_is_among[one, head, tail] inTail }
+    }
+    { have tailFinding : returns2(firstAnswer, test, tail, Some found) { evaluate }
+      cases forTail[test, found] tailFinding as [one answer1 isFound inTail]
+      exists one answer1
+      split
+      { exact isFound }
+      { exact what_is_among_the_rest_is_among[one, head, tail] inTail }
+    }
+    { have tailFinding : returns2(firstAnswer, test, tail, Some found) { evaluate }
+      cases forTail[test, found] tailFinding as [one answer1 isFound inTail]
+      exists one answer1
+      split
+      { exact isFound }
+      { exact what_is_among_the_rest_is_among[one, head, tail] inTail }
+    }
+  }
+qed
+
+define seekStays(k) :=
+  forall test ts found u.
+    Eval k Nil (App (App (Quote seek) (Quote test)) (Quote ts)) found
+    -> allMadeOf(u, ts)
+    -> exists t b. found = t :: b /\ returns2(madeOf, u, t, True)
+
+theorem what_seek_finds_is_made_of_the_atoms : forall k. seekStays(k)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro test ts found u run tsMade
+    symex run depth 2
+  }
+  { intro test ts found u run tsMade
+    symex run depth 8 opaque firstAnswer grow seek
+    { have finding : returns2(firstAnswer, test, ts, Some found) { evaluate }
+      cases what_firstAnswer_finds_is_on_the_list[ts, test, found] finding
+        as [one answer1 isFound isIn]
+      exists one answer1
+      split
+      { exact isFound }
+      { exact tsMade[one] isIn }
+    }
+    { find Eval levelG [ts] bodyG grown1 as growRun
+      have growing : returns1(grow, ts, grown1) { evaluate }
+      have grownMade := what_grows_is_made_of_the_atoms growing tsMade
+      have inner : Eval tail Nil (App (App (Quote seek) (Quote test)) (Quote grown1)) found {
+        evaluate
+      }
+      exact forTail[test, grown1, found, u] inner grownMade
+    }
+    { find Eval levelG [ts] bodyG grown1 as growRun
+      have growing : returns1(grow, ts, grown1) { evaluate }
+      have grownMade := what_grows_is_made_of_the_atoms growing tsMade
+      have inner : Eval tail Nil (App (App (Quote seek) (Quote test)) (Quote grown1)) found {
+        evaluate
+      }
+      exact forTail[test, grown1, found, u] inner grownMade
+    }
+    { find Eval levelG [ts] bodyG grown1 as growRun
+      have growing : returns1(grow, ts, grown1) { evaluate }
+      have grownMade := what_grows_is_made_of_the_atoms growing tsMade
+      have inner : Eval tail Nil (App (App (Quote seek) (Quote test)) (Quote grown1)) found {
+        evaluate
+      }
+      exact forTail[test, grown1, found, u] inner grownMade
+    }
+    { find Eval levelG [ts] bodyG grown1 as growRun
+      have growing : returns1(grow, ts, grown1) { evaluate }
+      have grownMade := what_grows_is_made_of_the_atoms growing tsMade
+      have inner : Eval tail Nil (App (App (Quote seek) (Quote test)) (Quote grown1)) found {
+        evaluate
+      }
+      exact forTail[test, grown1, found, u] inner grownMade
+    }
+  }
+qed
+
+theorem the_atoms_of_a_part_are_made_of_the_atoms_of_the_whole :
+  forall v u atoms.
+    (forall item. returns2(occurs, item, v, True) -> returns2(occurs, item, u, True))
+    -> returns1(atomsOf, v, atoms) -> allMadeOf(u, atoms)
+proof
+  intro v
+  induction v as head tail forHead forTail
+  { intro u atoms enough listing
+    cases listing as [level running]
+    symex running depth 4 opaque atomsOf
+    have itself : returns2(occurs, v, v, True) { evaluate }
+    have there := enough[v] itself
+    intro item isIn
+    cases isIn as [level2 looking]
+    symex looking depth 12
+    evaluate
+  }
+  { intro u atoms enough listing
+    cases atomsOf_returns[head] as [first ofHead]
+    cases atomsOf_returns[tail] as [second ofTail]
+    cases joined_returns[first, second] as [whole joining]
+    have computed := atomsOf_a_pair ofHead ofTail joining
+    have same := evaluates_one_value listing computed
+    rewrite same
+    have headEnough :
+      forall item. returns2(occurs, item, head, True) -> returns2(occurs, item, u, True) {
+      intro item inHead
+      exact enough[item] (what_occurs_in_the_first_occurs_in_the_pair[item, head, tail] inHead)
+    }
+    have tailEnough :
+      forall item. returns2(occurs, item, tail, True) -> returns2(occurs, item, u, True) {
+      intro item inTail
+      exact enough[item] (what_occurs_in_the_second_occurs_in_the_pair[item, head, tail] inTail)
+    }
+    have headMade := forHead[u, first] headEnough ofHead
+    have tailMade := forTail[u, second] tailEnough ofTail
+    exact what_is_joined_is_made_of_what_its_parts_are joining headMade tailMade
+  }
+qed
+
+-- So what the search finds is made of the atoms it is given.
+theorem what_the_search_finds_is_made_of_the_atoms :
+  forall test u t b. returns2(search, test, u, t :: b) -> returns2(madeOf, u, t, True)
+proof
+  intro test u t b searching
+  cases searching as [level running]
+  symex running depth 4 closed seek atomsOf
+  find Eval levelA [u, selfA] bodyA atoms1 as listRun
+  have listing : returns1(atomsOf, u, atoms1) { evaluate }
+  find Eval levelS [atoms1, test, seek] bodyS (t :: b) as seekRun
+  have seeking : returns2(seek, test, atoms1, t :: b) { evaluate }
+  cases seeking as [seekDepth seekAt]
+  have enough : forall item. returns2(occurs, item, u, True) -> returns2(occurs, item, u, True) {
+    intro item occurring
+    exact occurring
+  }
+  have atomsMade := the_atoms_of_a_part_are_made_of_the_atoms_of_the_whole[u, u, atoms1] enough listing
+  cases what_seek_finds_is_made_of_the_atoms[seekDepth, test, atoms1, t :: b, u] seekAt atomsMade
+    as [one answer1 isFound made]
+  cases isFound as [isOne isAnswer]
+  rewrite isOne
+  exact made
+qed
