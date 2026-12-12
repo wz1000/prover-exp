@@ -14,7 +14,8 @@ module Truth where
 
 open import Data.Bool using (Bool; true; false; _∧_; not)
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Fin using (zero; suc)
+open import Data.Fin using (Fin; zero; suc)
+open import Data.Fin.Patterns using (0F; 1F)
 open import Data.Integer using (ℤ)
 open import Data.List using (List; []; _∷_; map; length)
 open import Data.List.Membership.Propositional using (_∈_)
@@ -303,6 +304,59 @@ module Model
     ... | dp , dq with decide-plain p dp η
     ...   | yes a = or-both (true-holds p (plain-ruled p dp) e a) (false-refuted q dq e λ b → n λ _ → b)
     ...   | no na = ⊥-elim (n λ a → ⊥-elim (na a))
+
+  -- Formulas whose truth can be told and which are refuted when false:
+  -- plain ones, what says of a variable that it is no pair, and
+  -- conjunctions of these; and existentials and disjunctions of those.
+
+  data Told {n : ℕ} : Fm n → Set where
+    plain′ : ∀ {p} → plain decided p ≡ true → Told p
+    no-pair :
+      ∀ (i : Fin n) → Told (All (All (Imp (Equal (var (bound (suc (suc i)))) (var (bound 1F) ∙ var (bound 0F))) Bot)))
+    and′ : ∀ {p q} → Told p → Told q → Told (And p q)
+
+  data Sought {n : ℕ} : Fm n → Set where
+    told : ∀ {p} → Told p → Sought p
+    ex : ∀ {p} → Sought p → Sought (Ex p)
+    or′ : ∀ {p q} → Sought p → Sought q → Sought (Or p q)
+
+  private
+    told-decide : ∀ {p : Fm n} → Told p → ∀ η → Dec (⟦ p ⟧ η)
+    told-decide (plain′ {p} d) η = decide-plain p d η
+    told-decide (no-pair i) η with η (bound i)
+    ... | atom _ = yes λ x y ()
+    ... | l ∙ r = no λ f → f l r refl
+    told-decide (and′ t u) η with told-decide t η | told-decide u η
+    ... | yes a | yes b = yes (a , b)
+    ... | no na | _ = no λ (a , _) → na a
+    ... | _ | no nb = no λ (_ , b) → nb b
+
+    told-refuted : ∀ {p : Fm n} → Told p → ∀ {η} {κ : Val n 0} → κ ≈ η → ¬ ⟦ p ⟧ η → Refutes model (form κ p)
+    told-refuted (plain′ {p} d) e n = false-refuted p d e n
+    told-refuted {n} (no-pair i) {η} {κ} e n′ = by-shape (η (bound i)) refl
+      where
+        Q : Fm (suc (suc n))
+        Q = Imp (Equal (var (bound (suc (suc i)))) (var (bound 1F) ∙ var (bound 0F))) Bot
+
+        absurd : ∀ {s} {x y : Tree} → atom s ≡ x ∙ y → ⊥
+        absurd ()
+
+        by-shape : ∀ u → η (bound i) ≡ u → Refutes model (form κ (All (All Q)))
+        by-shape (atom s) at = ⊥-elim (n′ λ x y eq → absurd (trans (sym at) eq))
+        by-shape (l ∙ r) at =
+          all-at l (subst (Refutes model) (sym (instance′ κ (All Q) l))
+            (all-at r (subst (Refutes model) (sym (instance′ (λ v → sub (l ▸) (↑ κ v)) Q r))
+              (false-refuted Q refl (under-agrees (under-agrees e l) r) λ f → f at))))
+    told-refuted (and′ {p} t u) {η} e n with told-decide t η
+    ... | yes a = andʳ (told-refuted u e λ b → n (a , b))
+    ... | no na = andˡ (told-refuted t e na)
+
+  sought-refuted : ∀ {p : Fm n} → Sought p → ∀ {η} {κ : Val n 0} → κ ≈ η → ¬ ⟦ p ⟧ η → Refutes model (form κ p)
+  sought-refuted (told t) e n = told-refuted t e n
+  sought-refuted (ex {q} s) {κ = κ} e n =
+    ex-every λ u → subst (Refutes model) (sym (instance′ κ q u)) (sought-refuted s (under-agrees e u) λ h → n (u , h))
+  sought-refuted (or′ s s′) e n =
+    or-both (sought-refuted s e λ a → n (inj₁ a)) (sought-refuted s′ e λ b → n (inj₂ b))
 
   -- With trees for the names.
 
