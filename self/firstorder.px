@@ -185,9 +185,13 @@ def rec levelOf = fun d ->
     ; _ -> None
     }
 
+-- The level of the proofs to cite. One without a level is no proof the
+-- checker accepts, nor is one that cites it: it is passed over.
 def rec levelOfAll = fun proofs ->
   case proofs of
-    { (name :: proof) :: rest -> higherLevel (levelOf proof) (levelOfAll rest)
+    { (name :: proof) :: rest ->
+        let level = levelOf proof in
+        if level == None then levelOfAll rest else higherLevel level (levelOfAll rest)
     ; _ -> Some 0
     }
 

@@ -1,13 +1,16 @@
 -- The selector (S. Artemov, "Provability of Consistency",
 -- arXiv:2611.31591, section 5): for a proof and the proofs it may cite,
 -- the least level at which truth says what the predicates they fold from
--- their clauses say. The level bounds the rules they use: at level 0 they
--- are those of the logic of trees with evaluation, and at level 1 those
--- of the language at level 0.
+-- their clauses say. It selects a level for every proof the checker
+-- accepts. The level bounds the rules they use: at level 0 they are those
+-- of the logic of trees with evaluation, and at level 1 those of the
+-- language at level 0.
 
+import ../self/check
 import ../self/firstorder
 import bounded
 import determinism
+import termination
 
 define levelWithin(m, k) := returns2(levelAtMost, m, k, True)
 
@@ -76,6 +79,114 @@ proof
   { split
     { reflexivity }
     { evaluate }
+  }
+qed
+
+theorem a_larger_level_is_found : forall m n. exists w. returns2(largerLevel, m, n, w)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro n
+    exists n
+    evaluate_by_cases closed largerLevel
+  }
+  { intro n
+    by_cases head = S as isS
+    { rewrite isS
+      cases a_tree_is_a_pair_or_not[n] as [nHead nTail isN]
+      { rewrite isN
+        by_cases nHead = S as isNS
+        { rewrite isNS
+          cases forTail[nTail] as [w larger]
+          exists (S :: w)
+          evaluate
+        }
+        { exists (S :: tail)
+          evaluate_by_cases closed largerLevel
+        }
+      }
+      { exists (S :: tail)
+        evaluate_by_cases closed largerLevel
+      }
+    }
+    { exists n
+      evaluate_by_cases closed largerLevel
+    }
+  }
+qed
+
+-- What the selector finds for any tree: a level, or None.
+
+define levelOrNone(w) := (exists m. w = Some m) \/ w = None
+
+theorem a_higher_level_is_found :
+  forall a b.
+    levelOrNone(a) -> levelOrNone(b) -> exists w. returns2(higherLevel, a, b, w) /\ levelOrNone(w)
+proof
+  intro a b forA forB
+  cases forA as [x isA]
+  { rewrite isA
+    cases forB as [y isB]
+    { rewrite isB
+      cases a_larger_level_is_found[x, y] as [z larger]
+      exists (Some z)
+      split
+      { evaluate }
+      { left exists z reflexivity }
+    }
+    { find b = None as noneB
+      rewrite noneB
+      exists None
+      split
+      { evaluate }
+      { right reflexivity }
+    }
+  }
+  { find a = None as noneA
+    rewrite noneA
+    exists None
+    split
+    { evaluate }
+    { right reflexivity }
+  }
+qed
+
+theorem a_predicate_level_is_found :
+  forall q. exists w. returns1(predicateLevel, q, w) /\ levelOrNone(w)
+proof
+  intro q
+  cases a_tree_is_a_pair_or_not[q] as [head tail isQ]
+  { cases a_tree_is_a_pair_or_not[tail] as [first rest isTail]
+    { cases isNumber_always_returns[first] as [w1 level1 calling1]
+      symex calling1 depth 6 closed isNumber
+      rewrite isQ rewrite isTail
+      evaluate_by_cases closed isNumber
+    }
+    { rewrite isQ evaluate_by_cases closed isNumber }
+  }
+  { evaluate_by_cases closed isNumber }
+qed
+
+theorem a_predicate_has_a_level :
+  forall q. returns1(isPredicate, q, True) -> exists x. returns1(predicateLevel, q, Some x)
+proof
+  intro q accepted
+  cases accepted as [level testing]
+  symex testing depth 6 opaque isNumber
+  { exists 0
+    evaluate
+  }
+  { have isQ : q = q { reflexivity }
+    find (SameType number1) = wholeQ as qParts
+    have isNum : returns1(isNumber, number1, True) { evaluate }
+    exists (S :: number1)
+    evaluate
+  }
+  { have isQ : q = q { reflexivity }
+    find (SameMember number1) = wholeQ as qParts
+    have isNum : returns1(isNumber, number1, True) { evaluate }
+    exists (S :: number1)
+    evaluate
   }
 qed
 
@@ -616,65 +727,842 @@ proof
   exact whole
 qed
 
-theorem the_level_selected_bounds_the_rules_of_the_proofs_cited :
-  forall proofs m.
-    returns1(levelOfAll, proofs, Some m)
-    -> (levelWithin(m, 0) -> returns1(areWithEvaluation, proofs, True))
-       /\ (levelWithin(m, 1) -> returns1(areAtLevelZero, proofs, True))
+-- The selector returns for every tree, a proof or not: a level, or None.
+
+define returnsLevel(t) := exists w. returns1(levelOf, t, w) /\ levelOrNone(w)
+
+define returnsLevelWithin(t) :=
+  returnsLevel(t)
+  /\ (forall a r. t = a :: r -> returnsLevel(a))
+  /\ (forall a b r. t = a :: b :: r -> returnsLevel(b))
+  /\ (forall a b c r. t = a :: b :: c :: r -> returnsLevel(c))
+
+theorem the_selector_returns_within : forall t. returnsLevelWithin(t)
 proof
-  intro proofs
-  induction proofs as head tail forHead forTail
-  { intro m selecting
-    split
-    { intro within evaluate_by_cases closed withEvaluation }
-    { intro within evaluate_by_cases closed atLevelZero }
-  }
-  { intro m selecting
-    cases a_tree_is_a_pair_or_not[head] as [name entry isHead]
-    { rewrite isHead in selecting
-      rewrite isHead
-      cases selecting as [level testing]
-      symex testing depth 10 opaque levelOfAll levelOf higherLevel
-      find Eval levelA [entry, selfA] bodyA resultA as runA
-      find Eval levelB [tail, selfB] bodyB resultB as runB
-      have levelledA : returns1(levelOf, entry, resultA) { evaluate }
-      have levelledB : returns1(levelOfAll, tail, resultB) { evaluate }
-      have higher : returns2(higherLevel, resultA, resultB, Some m) { evaluate }
-      cases a_higher_level_is_of_two_levels higher as [valueA valueB isA isB larger]
-      rewrite isA in levelledA
-      rewrite isB in levelledB
-      cases the_level_selected_bounds_the_rules levelledA as [toZeroA toOneA]
-      cases forTail[valueB] levelledB as [toZeroB toOneB]
-      split
-      { intro within
-        cases a_larger_level_is_within_only_when_both_are larger within as [withinA withinB]
-        have okA := toZeroA withinA
-        have okB := toZeroB withinB
-        evaluate
-      }
-      { intro within
-        cases a_larger_level_is_within_only_when_both_are larger within as [withinA withinB]
-        have okA := toOneA withinA
-        have okB := toOneB withinB
-        evaluate
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { evaluate_by_cases closed levelOf higherLevel predicateLevel }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { split
+        { intro a b r same have never := atom same contradiction }
+        { intro a b c r same have never := atom same contradiction }
       }
     }
+  }
+  { cases forHead as [headReturns headFirst headSecond headThird]
+    cases forTail as [tailReturns tailFirst tailSecond tailThird]
+    split
+    { cases a_tree_is_a_pair_or_not[tail] as [one rest isTail]
+      { cases (tailFirst isTail) as [value1 found1 post1]
+        cases a_predicate_level_is_found[one] as [valueP foundP postP]
+        cases a_tree_is_a_pair_or_not[rest] as [two more isRest]
+        { have isBoth : tail = one :: two :: more {
+            rewrite isTail rewrite isRest reflexivity
+          }
+          cases (tailSecond isBoth) as [value2 found2 post2]
+          cases a_higher_level_is_found post1 post2 as [value12 found12 post12]
+          cases a_tree_is_a_pair_or_not[more] as [three others isMore]
+          { have isAll : tail = one :: two :: three :: others {
+              rewrite isBoth rewrite isMore reflexivity
+            }
+            cases (tailThird isAll) as [value3 found3 post3]
+            cases a_higher_level_is_found post2 post3 as [value23 found23 post23]
+            cases a_higher_level_is_found post1 post23 as [value123 found123 post123]
+            cases a_higher_level_is_found postP post3 as [valueP3 foundP3 postP3]
+            rewrite isAll
+            evaluate_by_cases closed levelOf higherLevel predicateLevel
+          }
+          { rewrite isBoth evaluate_by_cases closed levelOf higherLevel predicateLevel }
+        }
+        { rewrite isTail evaluate_by_cases closed levelOf higherLevel predicateLevel }
+      }
+      { evaluate_by_cases closed levelOf higherLevel predicateLevel }
+    }
     { split
-      { intro within evaluate_by_cases closed withEvaluation areWithEvaluation }
-      { intro within evaluate_by_cases closed atLevelZero areAtLevelZero }
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headReturns
+      }
+      { split
+        { intro a b r same
+          cases same as [sameHead sameTail]
+          exact tailFirst sameTail
+        }
+        { intro a b c r same
+          cases same as [sameHead sameTail]
+          exact tailSecond sameTail
+        }
+      }
     }
   }
 qed
 
-theorem the_level_selected_bounds_the_rules_of_a_proof_and_those_it_cites :
-  forall proofs d m.
-    returns1(selectLevel, [proofs, d], Some m)
-    -> (levelWithin(m, 0)
-        -> returns1(areWithEvaluation, proofs, True) /\ returns1(withEvaluation, d, True))
-       /\ (levelWithin(m, 1)
-           -> returns1(areAtLevelZero, proofs, True) /\ returns1(atLevelZero, d, True))
+theorem the_selector_returns : forall t. exists w. returns1(levelOf, t, w) /\ levelOrNone(w)
 proof
-  intro proofs d m selecting
+  intro t
+  cases the_selector_returns_within[t] as [whole first second third]
+  exact whole
+qed
+
+-- A proof the checker accepts is made of the rules, and has a level:
+-- for each rule, if the proofs of its premises have one.
+
+define levelled(d) :=
+  forall table known g p.
+    returns3(checkGiven, table, known, d, Proved g p) -> exists m. returns1(levelOf, d, Some m)
+
+define levelledParts(t) :=
+  (forall a r. t = a :: r -> levelled(a))
+  /\ (forall a b r. t = a :: b :: r -> levelled(b))
+  /\ (forall a b c r. t = a :: b :: c :: r -> levelled(c))
+
+
+theorem a_checked_assumption_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(Assume :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven member isFormula
+  have isTail : tail = tail { reflexivity }
+  find (one :: others) = whole as parts
+  exists 0
+  evaluate
+qed
+
+theorem a_checked_discharge_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(ImpI :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven isFormula remove
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: others) = whole as parts
+  find Eval levelA [two, checkGiven, table, one :: known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, one :: known, two, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailSecond isTail) ranA as [valueA levelledA]
+  exists valueA
+  evaluate
+qed
+
+theorem a_checked_detachment_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(ImpE :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven union
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: others) = whole as parts
+  find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, one, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailFirst isTail) ranA as [valueA levelledA]
+  find Eval levelB [two, checkGiven, table, known] bodyB (Proved hypsB conclB)
+    as runB
+  have ranB :
+    returns3(checkGiven, table, known, two, Proved hypsB conclB) {
+    evaluate
+  }
+  cases (tailSecond isTail) ranB as [valueB levelledB]
+  cases a_larger_level_is_found[valueA, valueB] as [found larger]
+  exists found
+  evaluate
+qed
+
+theorem a_checked_conjunction_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(AndI :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven union
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: others) = whole as parts
+  find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, one, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailFirst isTail) ranA as [valueA levelledA]
+  find Eval levelB [two, checkGiven, table, known] bodyB (Proved hypsB conclB)
+    as runB
+  have ranB :
+    returns3(checkGiven, table, known, two, Proved hypsB conclB) {
+    evaluate
+  }
+  cases (tailSecond isTail) ranB as [valueB levelledB]
+  cases a_larger_level_is_found[valueA, valueB] as [found larger]
+  exists found
+  evaluate
+qed
+
+theorem a_checked_first_conjunct_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(AndE1 :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven
+  have isTail : tail = tail { reflexivity }
+  find (one :: others) = whole as parts
+  find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, one, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailFirst isTail) ranA as [valueA levelledA]
+  exists valueA
+  evaluate
+qed
+
+theorem a_checked_second_conjunct_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(AndE2 :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven
+  have isTail : tail = tail { reflexivity }
+  find (one :: others) = whole as parts
+  find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, one, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailFirst isTail) ranA as [valueA levelledA]
+  exists valueA
+  evaluate
+qed
+
+theorem a_checked_first_disjunct_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(OrI1 :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven isFormula
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: others) = whole as parts
+  find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, one, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailFirst isTail) ranA as [valueA levelledA]
+  exists valueA
+  evaluate
+qed
+
+theorem a_checked_second_disjunct_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(OrI2 :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven isFormula
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: others) = whole as parts
+  find Eval levelA [two, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, two, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailSecond isTail) ranA as [valueA levelledA]
+  exists valueA
+  evaluate
+qed
+
+theorem a_checked_case_split_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(OrE :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven union remove
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: three :: others) = whole as parts
+  find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA (Or former latter))
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, one, Proved hypsA (Or former latter)) {
+    evaluate
+  }
+  cases (tailFirst isTail) ranA as [valueA levelledA]
+  find Eval levelB [two, checkGiven, table, former :: known] bodyB (Proved hypsB conclB)
+    as runB
+  have ranB :
+    returns3(checkGiven, table, former :: known, two, Proved hypsB conclB) {
+    evaluate
+  }
+  cases (tailSecond isTail) ranB as [valueB levelledB]
+  find Eval levelC [three, checkGiven, table, latter :: known] bodyC (Proved hypsC conclC)
+    as runC
+  have ranC :
+    returns3(checkGiven, table, latter :: known, three, Proved hypsC conclC) {
+    evaluate
+  }
+  cases (tailThird isTail) ranC as [valueC levelledC]
+  cases a_larger_level_is_found[valueB, valueC] as [foundBC largerBC]
+  cases a_larger_level_is_found[valueA, foundBC] as [found larger]
+  exists found
+  evaluate
+qed
+
+theorem a_checked_refutation_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(BotE :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven isFormula
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: others) = whole as parts
+  find Eval levelA [two, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, two, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailSecond isTail) ranA as [valueA levelledA]
+  exists valueA
+  evaluate
+qed
+
+theorem a_checked_generalisation_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(AllI :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven all avoids abstract isAtom
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: others) = whole as parts
+  find Eval levelA [two, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, two, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailSecond isTail) ranA as [valueA levelledA]
+  exists valueA
+  evaluate
+qed
+
+theorem a_checked_instantiation_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(AllE :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven isTerm instantiate
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: others) = whole as parts
+  find Eval levelA [two, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, two, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailSecond isTail) ranA as [valueA levelledA]
+  exists valueA
+  evaluate
+qed
+
+theorem a_checked_witnessing_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(ExI :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven isFormula isTerm instantiate
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: three :: others) = whole as parts
+  find Eval levelA [three, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, three, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailThird isTail) ranA as [valueA levelledA]
+  exists valueA
+  evaluate
+qed
+
+theorem a_checked_use_of_a_witness_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(ExE :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven instantiate remove avoids all union isAtom
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: three :: others) = whole as parts
+  find Eval levelA [two, checkGiven, table, known] bodyA (Proved hypsA (Ex body))
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, two, Proved hypsA (Ex body)) {
+    evaluate
+  }
+  cases (tailSecond isTail) ranA as [valueA levelledA]
+  find Eval levelB [three, checkGiven, table, opened :: known] bodyB (Proved hypsB conclB)
+    as runB
+  have ranB :
+    returns3(checkGiven, table, opened :: known, three, Proved hypsB conclB) {
+    evaluate
+  }
+  cases (tailThird isTail) ranB as [valueB levelledB]
+  cases a_larger_level_is_found[valueA, valueB] as [found larger]
+  exists found
+  evaluate
+qed
+
+theorem a_checked_reflexivity_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(Refl :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven isTerm
+  have isTail : tail = tail { reflexivity }
+  find (one :: others) = whole as parts
+  exists 0
+  evaluate
+qed
+
+theorem a_checked_substitution_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(Subst :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven union isFormula instantiate
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: three :: others) = whole as parts
+  find Eval levelA [two, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, two, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailSecond isTail) ranA as [valueA levelledA]
+  find Eval levelB [three, checkGiven, table, known] bodyB (Proved hypsB conclB)
+    as runB
+  have ranB :
+    returns3(checkGiven, table, known, three, Proved hypsB conclB) {
+    evaluate
+  }
+  cases (tailThird isTail) ranB as [valueB levelledB]
+  cases a_larger_level_is_found[valueA, valueB] as [found larger]
+  exists found
+  evaluate
+qed
+
+theorem a_checked_first_halving_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(PairInj1 :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven apart
+  have isTail : tail = tail { reflexivity }
+  find (one :: others) = whole as parts
+  find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, one, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailFirst isTail) ranA as [valueA levelledA]
+  exists valueA
+  evaluate
+qed
+
+theorem a_checked_second_halving_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(PairInj2 :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven apart
+  have isTail : tail = tail { reflexivity }
+  find (one :: others) = whole as parts
+  find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, one, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailFirst isTail) ranA as [valueA levelledA]
+  exists valueA
+  evaluate
+qed
+
+theorem a_checked_clash_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(Clash :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven clash
+  have isTail : tail = tail { reflexivity }
+  find (one :: others) = whole as parts
+  find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, one, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailFirst isTail) ranA as [valueA levelledA]
+  exists valueA
+  evaluate
+qed
+
+theorem a_checked_decision_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(EqDec :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven isTerm
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: others) = whole as parts
+  exists 0
+  evaluate
+qed
+
+theorem a_checked_induction_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(Induct :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven isFormula instantiate union
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: three :: others) = whole as parts
+  find Eval levelA [two, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, two, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailSecond isTail) ranA as [valueA levelledA]
+  find Eval levelB [three, checkGiven, table, known] bodyB (Proved hypsB conclB)
+    as runB
+  have ranB :
+    returns3(checkGiven, table, known, three, Proved hypsB conclB) {
+    evaluate
+  }
+  cases (tailThird isTail) ranB as [valueB levelledB]
+  cases a_larger_level_is_found[valueA, valueB] as [found larger]
+  exists found
+  evaluate
+qed
+
+theorem a_checked_fold_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(Fold :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven isPredicate areTerms length arity unfold
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: three :: others) = whole as parts
+  find Eval levelA [three, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, three, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailThird isTail) ranA as [valueA levelledA]
+  have isPred : returns1(isPredicate, one, True) { evaluate }
+  cases a_predicate_has_a_level isPred as [valueP levelledP]
+  cases a_larger_level_is_found[valueP, valueA] as [found larger]
+  exists found
+  evaluate
+qed
+
+theorem a_checked_unfolding_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(Unfold :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven length arity unfold
+  have isTail : tail = tail { reflexivity }
+  find (one :: others) = whole as parts
+  find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA conclA)
+    as runA
+  have ranA :
+    returns3(checkGiven, table, known, one, Proved hypsA conclA) {
+    evaluate
+  }
+  cases (tailFirst isTail) ranA as [valueA levelledA]
+  exists valueA
+  evaluate
+qed
+
+theorem a_checked_run_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(EvalRun :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven closed run
+  have isTail : tail = tail { reflexivity }
+  find (one :: two :: three :: others) = whole as parts
+  exists 0
+  evaluate
+qed
+
+theorem a_checked_citation_has_a_level :
+  forall tail. levelledParts(tail) -> levelled(Cite :: tail)
+proof
+  intro tail tailParts table known g p checking
+  cases tailParts as [tailFirst tailSecond tailThird]
+  cases checking as [level running]
+  symex running depth 40 opaque checkGiven pairedWith
+  have isTail : tail = tail { reflexivity }
+  find (one :: others) = whole as parts
+  exists 0
+  evaluate
+qed
+
+define levelledWithin(t) := levelled(t) /\ levelledParts(t)
+
+theorem a_checked_proof_has_a_level_within : forall t. levelledWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro table known g p
+      have refused : returns3(checkGiven, table, known, t, Refused Proof) { evaluate }
+      intro checking
+      cases checking as [level1 run1]
+      cases refused as [level2 run2]
+      have never := evaluation_has_one_value run1 run2
+      contradiction
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { split
+        { intro a b r same have never := atom same contradiction }
+        { intro a b c r same have never := atom same contradiction }
+      }
+    }
+  }
+  { cases forHead as [headLevelled headParts]
+    cases forTail as [tailLevelled tailParts]
+    split
+    { by_cases head = Assume as isAssume
+      { rewrite isAssume exact a_checked_assumption_has_a_level[tail] tailParts }
+    { by_cases head = ImpI as isImpI
+      { rewrite isImpI exact a_checked_discharge_has_a_level[tail] tailParts }
+    { by_cases head = ImpE as isImpE
+      { rewrite isImpE exact a_checked_detachment_has_a_level[tail] tailParts }
+    { by_cases head = AndI as isAndI
+      { rewrite isAndI exact a_checked_conjunction_has_a_level[tail] tailParts }
+    { by_cases head = AndE1 as isAndE1
+      { rewrite isAndE1 exact a_checked_first_conjunct_has_a_level[tail] tailParts }
+    { by_cases head = AndE2 as isAndE2
+      { rewrite isAndE2 exact a_checked_second_conjunct_has_a_level[tail] tailParts }
+    { by_cases head = OrI1 as isOrI1
+      { rewrite isOrI1 exact a_checked_first_disjunct_has_a_level[tail] tailParts }
+    { by_cases head = OrI2 as isOrI2
+      { rewrite isOrI2 exact a_checked_second_disjunct_has_a_level[tail] tailParts }
+    { by_cases head = OrE as isOrE
+      { rewrite isOrE exact a_checked_case_split_has_a_level[tail] tailParts }
+    { by_cases head = BotE as isBotE
+      { rewrite isBotE exact a_checked_refutation_has_a_level[tail] tailParts }
+    { by_cases head = AllI as isAllI
+      { rewrite isAllI exact a_checked_generalisation_has_a_level[tail] tailParts }
+    { by_cases head = AllE as isAllE
+      { rewrite isAllE exact a_checked_instantiation_has_a_level[tail] tailParts }
+    { by_cases head = ExI as isExI
+      { rewrite isExI exact a_checked_witnessing_has_a_level[tail] tailParts }
+    { by_cases head = ExE as isExE
+      { rewrite isExE exact a_checked_use_of_a_witness_has_a_level[tail] tailParts }
+    { by_cases head = Refl as isRefl
+      { rewrite isRefl exact a_checked_reflexivity_has_a_level[tail] tailParts }
+    { by_cases head = Subst as isSubst
+      { rewrite isSubst exact a_checked_substitution_has_a_level[tail] tailParts }
+    { by_cases head = PairInj1 as isPairInj1
+      { rewrite isPairInj1 exact a_checked_first_halving_has_a_level[tail] tailParts }
+    { by_cases head = PairInj2 as isPairInj2
+      { rewrite isPairInj2 exact a_checked_second_halving_has_a_level[tail] tailParts }
+    { by_cases head = Clash as isClash
+      { rewrite isClash exact a_checked_clash_has_a_level[tail] tailParts }
+    { by_cases head = EqDec as isEqDec
+      { rewrite isEqDec exact a_checked_decision_has_a_level[tail] tailParts }
+    { by_cases head = Induct as isInduct
+      { rewrite isInduct exact a_checked_induction_has_a_level[tail] tailParts }
+    { by_cases head = Fold as isFold
+      { rewrite isFold exact a_checked_fold_has_a_level[tail] tailParts }
+    { by_cases head = Unfold as isUnfold
+      { rewrite isUnfold exact a_checked_unfolding_has_a_level[tail] tailParts }
+    { by_cases head = EvalRun as isEvalRun
+      { rewrite isEvalRun exact a_checked_run_has_a_level[tail] tailParts }
+    { by_cases head = Cite as isCite
+      { rewrite isCite exact a_checked_citation_has_a_level[tail] tailParts }
+    { intro table known g p
+      have refused : returns3(checkGiven, table, known, head :: tail, Refused Proof) {
+        evaluate
+      }
+      intro checking
+      cases checking as [level1 run1]
+      cases refused as [level2 run2]
+      have never := evaluation_has_one_value run1 run2
+      contradiction
+    }}}}}}}}}}}}}}}}}}}}}}}}}}
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headLevelled
+      }
+      { cases tailParts as [tailFirst tailSecond tailThird]
+        split
+        { intro a b r same
+          cases same as [sameHead sameTail]
+          exact tailFirst sameTail
+        }
+        { intro a b c r same
+          cases same as [sameHead sameTail]
+          exact tailSecond sameTail
+        }
+      }
+    }
+  }
+qed
+
+theorem a_checked_proof_has_a_level :
+  forall d table known g p.
+    returns3(checkGiven, table, known, d, Proved g p) -> exists m. returns1(levelOf, d, Some m)
+proof
+  intro d
+  cases a_checked_proof_has_a_level_within[d] as [whole first second third]
+  intro table known g p checking
+  exact whole checking
+qed
+
+-- The proofs to cite have a level, those without one passed over.
+theorem the_proofs_to_cite_have_a_level :
+  forall proofs. exists m. returns1(levelOfAll, proofs, Some m)
+proof
+  intro proofs
+  induction proofs as head tail forHead forTail
+  { exists 0
+    evaluate_by_cases closed levelOfAll
+  }
+  { cases forTail as [n tailLevelled]
+    cases a_tree_is_a_pair_or_not[head] as [name entry isHead]
+    { rewrite isHead
+      cases the_selector_returns[entry] as [w found post]
+      cases post as [x isW]
+      { rewrite isW in found
+        cases a_larger_level_is_found[x, n] as [z larger]
+        exists z
+        evaluate
+      }
+      { find w = None as isNone
+        rewrite isNone in found
+        exists n
+        evaluate
+      }
+    }
+    { exists 0
+      evaluate_by_cases closed levelOfAll
+    }
+  }
+qed
+
+-- The level of the proofs to cite bounds what follows the first, and the
+-- first if the checker accepts it.
+theorem the_level_of_the_proofs_cited_bounds_each_one_checked :
+  forall name entry rest m k.
+    returns1(levelOfAll, (name :: entry) :: rest, Some m) -> levelWithin(m, k)
+    -> (exists n. returns1(levelOfAll, rest, Some n) /\ levelWithin(n, k))
+       /\ (forall table known g p.
+             returns3(checkGiven, table, known, entry, Proved g p)
+             -> exists x. returns1(levelOf, entry, Some x) /\ levelWithin(x, k))
+proof
+  intro name entry rest m k
+  cases the_proofs_to_cite_have_a_level[rest] as [n restLevelled]
+  cases the_selector_returns[entry] as [w found post]
+  cases post as [x isW]
+  { rewrite isW in found
+    cases a_larger_level_is_found[x, n] as [z larger]
+    have computed : returns1(levelOfAll, (name :: entry) :: rest, Some z) { evaluate }
+    intro selecting within
+    cases selecting as [level1 run1]
+    cases computed as [level2 run2]
+    have same := evaluation_has_one_value run1 run2
+    cases same as [isM spare]
+    rewrite <- isM in larger
+    cases a_larger_level_is_within_only_when_both_are larger within as [withinX withinN]
+    split
+    { exists n
+      split
+      { exact restLevelled }
+      { exact withinN }
+    }
+    { intro table known g p checking
+      exists x
+      split
+      { exact found }
+      { exact withinX }
+    }
+  }
+  { find w = None as isNone
+    rewrite isNone in found
+    have computed : returns1(levelOfAll, (name :: entry) :: rest, Some n) { evaluate }
+    intro selecting within
+    cases selecting as [level1 run1]
+    cases computed as [level2 run2]
+    have same := evaluation_has_one_value run1 run2
+    cases same as [isM spare]
+    rewrite <- isM in restLevelled
+    split
+    { exists m
+      split
+      { exact restLevelled }
+      { exact within }
+    }
+    { intro table known g p checking
+      cases a_checked_proof_has_a_level checking as [y levelled]
+      cases found as [level3 run3]
+      cases levelled as [level4 run4]
+      have never := evaluation_has_one_value run3 run4
+      contradiction
+    }
+  }
+qed
+
+-- The level selected bounds those of the proof and of the proofs it may
+-- cite.
+theorem the_level_selected_is_of_the_proof_and_those_it_cites :
+  forall proofs d m k.
+    returns1(selectLevel, [proofs, d], Some m) -> levelWithin(m, k)
+    -> (exists a. returns1(levelOfAll, proofs, Some a) /\ levelWithin(a, k))
+       /\ (exists b. returns1(levelOf, d, Some b) /\ levelWithin(b, k))
+proof
+  intro proofs d m k selecting within
   cases selecting as [level testing]
   symex testing depth 6 opaque levelOfAll levelOf higherLevel
   find Eval levelA [proofs, selfA] bodyA resultA as runA
@@ -685,19 +1573,33 @@ proof
   cases a_higher_level_is_of_two_levels higher as [valueA valueB isA isB larger]
   rewrite isA in levelledA
   rewrite isB in levelledB
-  cases the_level_selected_bounds_the_rules_of_the_proofs_cited levelledA as [toZeroA toOneA]
-  cases the_level_selected_bounds_the_rules levelledB as [toZeroB toOneB]
+  cases a_larger_level_is_within_only_when_both_are larger within as [withinA withinB]
   split
-  { intro within
-    cases a_larger_level_is_within_only_when_both_are larger within as [withinA withinB]
+  { exists valueA
     split
-    { exact toZeroA withinA }
-    { exact toZeroB withinB }
+    { exact levelledA }
+    { exact withinA }
   }
-  { intro within
-    cases a_larger_level_is_within_only_when_both_are larger within as [withinA withinB]
+  { exists valueB
     split
-    { exact toOneA withinA }
-    { exact toOneB withinB }
+    { exact levelledB }
+    { exact withinB }
   }
+qed
+
+-- The selector selects a level for every proof the checker accepts.
+theorem a_level_is_selected_for_every_proof_the_checker_accepts :
+  forall proofs d g p.
+    returns1(check, [proofs, d], Proved g p) -> exists m. returns1(selectLevel, [proofs, d], Some m)
+proof
+  intro proofs d g p proving
+  cases proving as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [d, checkGiven, table, Nil] bodyA (Proved g p) as lastRun
+  have ran : returns3(checkGiven, table, Nil, d, Proved g p) { evaluate }
+  cases a_checked_proof_has_a_level ran as [proofLevel levelled]
+  cases the_proofs_to_cite_have_a_level[proofs] as [citedLevel citedLevelled]
+  cases a_larger_level_is_found[citedLevel, proofLevel] as [m larger]
+  exists m
+  evaluate
 qed
