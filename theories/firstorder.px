@@ -1,8 +1,9 @@
 -- The logic of trees is sound, by the checker's own account of it.
 --
 -- A proof that uses only the rules of the connectives, the quantifiers
--- and equality, and induction, proves what is true: under every
--- assignment to its free variables, if its hypotheses are. True is said
+-- and equality, and induction, and cites only such proofs, proves what
+-- is true: under every assignment to its free variables, if its
+-- hypotheses are. True is said
 -- of a formula with the types, which these proofs do not speak of; so
 -- the language proves here, of a part of itself that it can say all of,
 -- that it proves nothing false (S. Artemov, "Provability of
@@ -12,10 +13,15 @@ import ../self/check
 import ../self/firstorder
 import sequents
 
+-- What the proofs cited by name were found to prove is sound.
+define tableSound(table) :=
+  forall name g p. returns2(pairedWith, name, table, Some (Proved g p)) -> sound(g, p)
+
 define sounds(d) :=
   returns1(firstOrder, d, True)
   -> forall table known g p.
-       returns3(checkGiven, table, known, d, Proved g p) -> allGood(known) -> sound(g, p)
+       returns3(checkGiven, table, known, d, Proved g p)
+       -> tableSound(table) -> allGood(known) -> sound(g, p)
 
 -- The proofs of a rule's premises are among the first three of what
 -- follows its name.
@@ -30,7 +36,7 @@ proof
   intro t
   induction t as head tail forHead forTail
   { split
-    { intro isFirstOrder table known g p checking knownGood
+    { intro isFirstOrder table known g p checking tableGood knownGood
       cases isFirstOrder as [level testing]
       symex testing depth 40 opaque firstOrder
     }
@@ -45,7 +51,7 @@ proof
   { cases forHead as [headSounds headFirst headSecond headThird]
     cases forTail as [tailSounds tailFirst tailSecond tailThird]
     split
-    { intro isFirstOrder table known g p checking knownGood
+    { intro isFirstOrder table known g p checking tableGood knownGood
       cases isFirstOrder as [level testing]
       symex testing depth 40 opaque firstOrder
       { have isTail : tail = tail { reflexivity }
@@ -73,7 +79,7 @@ proof
         have accepted : returns2(isFormula, 0, one, True) { evaluate }
         have oneGood := a_formula_is_good accepted
         have moreGood := one_more_good oneGood knownGood
-        have premiseSound := (tailSecond isTail) premiseOk premiseRan moreGood
+        have premiseSound := (tailSecond isTail) premiseOk premiseRan tableGood moreGood
         exact discharging_is_sound oneGood premiseSound removed
       }
       { have isTail : tail = tail { reflexivity }
@@ -93,8 +99,8 @@ proof
           evaluate
         }
         have joined : returns2(union, hypsA, hypsB, g) { evaluate }
-        have major := (tailFirst isTail) firstOk firstRan knownGood
-        have minor := (tailSecond isTail) secondOk secondRan knownGood
+        have major := (tailFirst isTail) firstOk firstRan tableGood knownGood
+        have minor := (tailSecond isTail) secondOk secondRan tableGood knownGood
         exact detaching_is_sound major minor joined
       }
       { have isTail : tail = tail { reflexivity }
@@ -114,8 +120,8 @@ proof
           evaluate
         }
         have joined : returns2(union, hypsA, hypsB, g) { evaluate }
-        have first := (tailFirst isTail) firstOk firstRan knownGood
-        have second := (tailSecond isTail) secondOk secondRan knownGood
+        have first := (tailFirst isTail) firstOk firstRan tableGood knownGood
+        have second := (tailSecond isTail) secondOk secondRan tableGood knownGood
         exact joining_is_sound first second joined
       }
       { have isTail : tail = tail { reflexivity }
@@ -128,7 +134,7 @@ proof
         have premiseRan : returns3(checkGiven, table, known, one, Proved g (And p other)) {
           evaluate
         }
-        have premiseSound := (tailFirst isTail) premiseOk premiseRan knownGood
+        have premiseSound := (tailFirst isTail) premiseOk premiseRan tableGood knownGood
         exact taking_the_first_is_sound premiseSound
       }
       { have isTail : tail = tail { reflexivity }
@@ -141,7 +147,7 @@ proof
         have premiseRan : returns3(checkGiven, table, known, one, Proved g (And other p)) {
           evaluate
         }
-        have premiseSound := (tailFirst isTail) premiseOk premiseRan knownGood
+        have premiseSound := (tailFirst isTail) premiseOk premiseRan tableGood knownGood
         exact taking_the_second_is_sound premiseSound
       }
       { have isTail : tail = tail { reflexivity }
@@ -154,7 +160,7 @@ proof
         have premiseRan : returns3(checkGiven, table, known, one, Proved g former) {
           evaluate
         }
-        have premiseSound := (tailFirst isTail) premiseOk premiseRan knownGood
+        have premiseSound := (tailFirst isTail) premiseOk premiseRan tableGood knownGood
         have accepted : returns2(isFormula, 0, two, True) { evaluate }
         exact weakening_to_the_first_is_sound premiseSound (a_formula_is_good accepted)
       }
@@ -168,7 +174,7 @@ proof
         have premiseRan : returns3(checkGiven, table, known, two, Proved g latter) {
           evaluate
         }
-        have premiseSound := (tailSecond isTail) premiseOk premiseRan knownGood
+        have premiseSound := (tailSecond isTail) premiseOk premiseRan tableGood knownGood
         have accepted : returns2(isFormula, 0, one, True) { evaluate }
         exact weakening_to_the_second_is_sound premiseSound (a_formula_is_good accepted)
       }
@@ -201,13 +207,13 @@ proof
         have removedC : returns2(remove, latter, hypsC, restC) { evaluate }
         have joinedInner : returns2(union, restB, restC, joinedBC) { evaluate }
         have joinedOuter : returns2(union, hypsA, joinedBC, g) { evaluate }
-        have major := (tailFirst isTail) firstOk ranA knownGood
+        have major := (tailFirst isTail) firstOk ranA tableGood knownGood
         cases major as [wholeGood hypsGood wholeFollows]
         cases the_parts_of_a_good_disjunction wholeGood as [formerGood latterGood]
         have knownB := one_more_good formerGood knownGood
         have knownC := one_more_good latterGood knownGood
-        have second := (tailSecond isTail) secondOk ranB knownB
-        have third := (tailThird isTail) thirdOk ranC knownC
+        have second := (tailSecond isTail) secondOk ranB tableGood knownB
+        have third := (tailThird isTail) thirdOk ranC tableGood knownC
         exact taking_cases_is_sound major second third removedB removedC joinedInner joinedOuter
       }
       { have isTail : tail = tail { reflexivity }
@@ -217,7 +223,7 @@ proof
         symex running depth 40 opaque checkGiven isFormula
         find Eval levelA [two, checkGiven, table, known] bodyA (Proved g Bot) as premiseRun
         have premiseRan : returns3(checkGiven, table, known, two, Proved g Bot) { evaluate }
-        have premiseSound := (tailSecond isTail) premiseOk premiseRan knownGood
+        have premiseSound := (tailSecond isTail) premiseOk premiseRan tableGood knownGood
         have accepted : returns2(isFormula, 0, one, True) { evaluate }
         exact anything_from_what_is_false_is_sound premiseSound (a_formula_is_good accepted)
       }
@@ -245,8 +251,8 @@ proof
           evaluate
         }
         have joined : returns2(union, hypsA, hypsB, g) { evaluate }
-        have major := (tailSecond isTail) secondOk firstRan knownGood
-        have minor := (tailThird isTail) thirdOk secondRan knownGood
+        have major := (tailSecond isTail) secondOk firstRan tableGood knownGood
+        have minor := (tailThird isTail) thirdOk secondRan tableGood knownGood
         have tested : returns2(isFormula, 1, one, True) { evaluate }
         have filledBefore : returns2(instantiate, lhs, one, before) { evaluate }
         have filledAfter : returns2(instantiate, rhs, one, p) { evaluate }
@@ -262,7 +268,7 @@ proof
         have premiseRan : returns3(checkGiven, table, known, one, Proved g equation) {
           evaluate
         }
-        have premiseSound := (tailFirst isTail) premiseOk premiseRan knownGood
+        have premiseSound := (tailFirst isTail) premiseOk premiseRan tableGood knownGood
         find Eval levelB envB bodyB (Some (p :: second)) as partingRun
         have parted : returns1(apart, equation, Some (p :: second)) { evaluate }
         exact the_first_halves_are_equal_soundly premiseSound parted
@@ -277,7 +283,7 @@ proof
         have premiseRan : returns3(checkGiven, table, known, one, Proved g equation) {
           evaluate
         }
-        have premiseSound := (tailFirst isTail) premiseOk premiseRan knownGood
+        have premiseSound := (tailFirst isTail) premiseOk premiseRan tableGood knownGood
         find Eval levelB envB bodyB (Some (first :: p)) as partingRun
         have parted : returns1(apart, equation, Some (first :: p)) { evaluate }
         exact the_second_halves_are_equal_soundly premiseSound parted
@@ -292,7 +298,7 @@ proof
         have premiseRan : returns3(checkGiven, table, known, one, Proved g (Equal lhs rhs)) {
           evaluate
         }
-        have premiseSound := (tailFirst isTail) premiseOk premiseRan knownGood
+        have premiseSound := (tailFirst isTail) premiseOk premiseRan tableGood knownGood
         have clashed : returns2(clash, lhs, rhs, True) { evaluate }
         exact a_clash_is_sound premiseSound clashed
       }
@@ -311,7 +317,7 @@ proof
         symex running depth 40 opaque checkGiven all avoids abstract
         find Eval levelA [two, checkGiven, table, known] bodyA (Proved g before) as premiseRun
         have premiseRan : returns3(checkGiven, table, known, two, Proved g before) { evaluate }
-        have premiseSound := (tailSecond isTail) premiseOk premiseRan knownGood
+        have premiseSound := (tailSecond isTail) premiseOk premiseRan tableGood knownGood
         have isP : p = p { reflexivity }
         find (All made) = conclusion as pParts
         have abstracted : returns2(abstract, one, before, made) { evaluate }
@@ -331,7 +337,7 @@ proof
         have premiseRan : returns3(checkGiven, table, known, two, Proved g (All body)) {
           evaluate
         }
-        have premiseSound := (tailSecond isTail) premiseOk premiseRan knownGood
+        have premiseSound := (tailSecond isTail) premiseOk premiseRan tableGood knownGood
         have isATerm : returns2(isTerm, 0, one, True) { evaluate }
         have instantiated : returns2(instantiate, one, body, p) { evaluate }
         exact instantiating_is_sound premiseSound isATerm instantiated
@@ -346,7 +352,7 @@ proof
         have premiseRan : returns3(checkGiven, table, known, three, Proved g before) {
           evaluate
         }
-        have premiseSound := (tailThird isTail) premiseOk premiseRan knownGood
+        have premiseSound := (tailThird isTail) premiseOk premiseRan tableGood knownGood
         have accepted : returns2(isFormula, 1, one, True) { evaluate }
         have isATerm : returns2(isTerm, 0, two, True) { evaluate }
         have instantiated : returns2(instantiate, two, one, before) { evaluate }
@@ -378,7 +384,7 @@ proof
           evaluate
         }
         have noneHas := all_avoid_what_the_test_passes tested
-        have major := (tailSecond isTail) firstOk firstRan knownGood
+        have major := (tailSecond isTail) firstOk firstRan tableGood knownGood
         cases major as [wholeGood hypsGood wholeFollows]
         cases wholeGood as [wholeShaped wholeScoped]
         have bodyShaped := the_body_of_an_existential_is_shaped wholeShaped
@@ -387,7 +393,7 @@ proof
         have openedGood :=
           an_instance_of_a_scoped_body_is_good variableClosed bodyShaped bodyScoped instantiated
         have moreGood := one_more_good openedGood knownGood
-        have minor := (tailThird isTail) secondOk secondRan moreGood
+        have minor := (tailThird isTail) secondOk secondRan tableGood moreGood
         exact using_a_witness_is_sound
           major minor instantiated removed bodyAvoids conclusionAvoids noneHas joined
       }
@@ -416,9 +422,16 @@ proof
         have second : returns2(instantiate, Bound 0, one, m0) { evaluate }
         have third : returns2(instantiate, Pair (Bound 1) (Bound 0), one, m10) { evaluate }
         have joined : returns2(union, hypsA, hypsB, g) { evaluate }
-        have forAtoms := (tailSecond isTail) firstOk firstRan knownGood
-        have forPairs := (tailThird isTail) secondOk secondRan knownGood
+        have forAtoms := (tailSecond isTail) firstOk firstRan tableGood knownGood
+        have forPairs := (tailThird isTail) secondOk secondRan tableGood knownGood
         exact induction_is_sound accepted first second third forAtoms forPairs joined
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases checking as [level2 running]
+        symex running depth 30 opaque checkGiven pairedWith
+        have found : returns2(pairedWith, one, table, Some (Proved g p)) { evaluate }
+        exact tableGood[one, g, p] found
       }
     }
     { split
@@ -445,29 +458,94 @@ qed
 theorem first_order_proofs_are_sound :
   forall d table known g p.
     returns1(firstOrder, d, True) -> returns3(checkGiven, table, known, d, Proved g p)
-    -> allGood(known)
+    -> tableSound(table) -> allGood(known)
     -> sound(g, p)
 proof
   intro d
   cases first_order_proofs_are_sound_within[d] as [whole first second third]
-  intro table known g p isFirstOrder checking knownGood
-  exact whole isFirstOrder checking knownGood
+  intro table known g p isFirstOrder checking tableGood knownGood
+  exact whole isFirstOrder checking tableGood knownGood
 qed
 
--- So of the checker as it is called, with whatever proofs to cite, which
--- such a proof does not: what it proves from no hypotheses is true,
--- whatever its free variables are given.
+-- The proofs to cite are checked in turn, each free to cite those before
+-- it; what they are found to prove is sound, if they are such proofs.
+
+theorem nothing_cited_is_sound : tableSound(Nil)
+proof
+  intro name g p found
+  cases found as [level looking]
+  symex looking depth 6 opaque pairedWith
+qed
+
+theorem the_table_of_first_order_proofs_is_sound :
+  forall proofs cited table.
+    returns1(areFirstOrder, proofs, True) -> tableSound(cited)
+    -> returns2(checkAll, cited, proofs, table)
+    -> tableSound(table)
+proof
+  intro proofs
+  induction proofs as head tail forHead forTail
+  { intro cited table allOk citedGood built
+    cases built as [level running]
+    symex running depth 8 opaque checkAll
+    exact citedGood
+  }
+  { intro cited table allOk citedGood built
+    cases a_tree_is_a_pair_or_not[head] as [name entry isHead]
+    { rewrite isHead in allOk
+      rewrite isHead in built
+      cases allOk as [level testing]
+      symex testing depth 10 opaque areFirstOrder closed firstOrder
+      have entryOk : returns1(firstOrder, entry, True) { evaluate }
+      have restOk : returns1(areFirstOrder, tail, True) { evaluate }
+      cases built as [level2 running]
+      symex running depth 10 opaque checkAll closed checkGiven
+      find Eval levelA [entry, checkGiven, cited, Nil] bodyA result as entryRun
+      have entryRan : returns3(checkGiven, cited, Nil, entry, result) { evaluate }
+      have restBuilt : returns2(checkAll, (name :: result) :: cited, tail, table) { evaluate }
+      have extended : tableSound((name :: result) :: cited) {
+        intro key hyps conclusion found
+        by_cases name = key as same
+        { rewrite <- same in found
+          cases found as [level3 looking]
+          symex looking depth 8 opaque pairedWith
+          exact first_order_proofs_are_sound entryOk entryRan citedGood none_are_good
+        }
+        { cases found as [level3 looking]
+          symex looking depth 8 opaque pairedWith
+          have inCited : returns2(pairedWith, key, cited, Some (Proved hyps conclusion)) {
+            evaluate
+          }
+          exact citedGood[key, hyps, conclusion] inCited
+        }
+      }
+      exact forTail[(name :: result) :: cited, table] restOk extended restBuilt
+    }
+    { cases built as [level running]
+      symex running depth 8 opaque checkAll
+      exact citedGood
+    }
+  }
+qed
+
+-- So of the checker as it is called: what a proof of the logic of trees
+-- proves from no hypotheses is true, whatever its free variables are
+-- given, if the proofs it may cite are of that logic too.
 theorem what_the_logic_of_trees_proves_is_true :
   forall proofs d p fs.
-    returns1(firstOrder, d, True) -> returns1(check, [proofs, d], Proved Nil p)
+    returns1(areFirstOrder, proofs, True) -> returns1(firstOrder, d, True)
+    -> returns1(check, [proofs, d], Proved Nil p)
     -> trueIn(Nil, fs, p)
 proof
-  intro proofs d p fs isFirstOrder proving
+  intro proofs d p fs allOk isFirstOrder proving
   cases proving as [level running]
   symex running depth 12 opaque checkGiven checkAll
   find Eval levelA [d, checkGiven, table, Nil] bodyA (Proved Nil p) as lastRun
   have ran : returns3(checkGiven, table, Nil, d, Proved Nil p) { evaluate }
-  cases first_order_proofs_are_sound isFirstOrder ran none_are_good as [pGood noneGood pFollows]
+  have built : returns2(checkAll, Nil, proofs, table) { evaluate }
+  have tableGood := the_table_of_first_order_proofs_is_sound allOk nothing_cited_is_sound built
+  cases first_order_proofs_are_sound isFirstOrder ran tableGood none_are_good
+    as [pGood noneGood pFollows]
   have noneTrue : allTrue(fs, Nil) {
     intro one isIn
     have never := nothing_is_among_none[one] isIn
@@ -479,9 +557,11 @@ qed
 -- And what is false is not true.
 theorem the_logic_of_trees_is_consistent :
   forall proofs d.
-    returns1(firstOrder, d, True) -> not returns1(check, [proofs, d], Proved Nil Bot)
+    returns1(areFirstOrder, proofs, True) -> returns1(firstOrder, d, True)
+    -> not returns1(check, [proofs, d], Proved Nil Bot)
 proof
-  intro proofs d isFirstOrder proving
-  have botTrue := what_the_logic_of_trees_proves_is_true[proofs, d, Bot, Nil] isFirstOrder proving
+  intro proofs d allOk isFirstOrder proving
+  have botTrue :=
+    what_the_logic_of_trees_proves_is_true[proofs, d, Bot, Nil] allOk isFirstOrder proving
   exact what_is_false_is_not_true[Nil, Nil] botTrue
 qed

@@ -347,13 +347,13 @@ tests =
                     Map.lookup name loaded.context.globals
             check <- global "check"
             firstOrder <- global "firstOrder"
+            areFirstOrder <- global "areFirstOrder"
+            let refuted = returns check (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
             fmap (.concl) (lookup "the_logic_of_trees_is_consistent" loaded.proved)
               @?= Just
                 ( All "proofs" . All "d" $
-                    returns firstOrder (bound IZ) "True"
-                      `Imp` ( returns check (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
-                                `Imp` Bot
-                            )
+                    returns areFirstOrder (bound I1) "True"
+                      `Imp` (returns firstOrder (bound IZ) "True" `Imp` (refuted `Imp` Bot))
                 )
         ]
     , testGroup

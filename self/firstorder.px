@@ -3,8 +3,8 @@
 import formula
 
 -- Whether a proof uses only the rules of the connectives, the
--- quantifiers and equality, and induction: none of a predicate or of
--- running a program, and no proof cited by name.
+-- quantifiers and equality, and induction, and proofs cited by name:
+-- none of a predicate or of running a program.
 def rec firstOrder = fun d ->
   case d of
     { Assume p -> True
@@ -28,5 +28,13 @@ def rec firstOrder = fun d ->
     ; ExI q t a -> firstOrder a
     ; ExE x a b -> both (firstOrder a) (firstOrder b)
     ; Induct motive a b -> both (firstOrder a) (firstOrder b)
+    ; Cite name -> True
     ; _ -> False
+    }
+
+-- Whether the proofs to cite are such, each under its name.
+def rec areFirstOrder = fun proofs ->
+  case proofs of
+    { (name :: proof) :: rest -> both (firstOrder proof) (areFirstOrder rest)
+    ; _ -> True
     }
