@@ -15,6 +15,7 @@ import Embedding
 import Exact
 import Examples
 import FirstOrder
+import Folded
 import Gentzen
 import Notations
 import Plain
