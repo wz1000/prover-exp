@@ -11,6 +11,13 @@
 -- So the implications of level 1 here take their premise through a type
 -- that is never of level 0 (guarded below), and no step ever goes from a
 -- member at level 1 down to one at level 0.
+--
+-- Imported at a level n, all of it is said of level n and the level
+-- below it. What a proof here needs of level 0 it takes by its statement
+-- (the(...)), so that at level n it is what this theory proves at level
+-- n - 1, as the theory stands on itself one level down (liftedzero.px).
+
+level 1 above liftedzero
 
 import propositions
 import determinism
@@ -27,12 +34,85 @@ define familyHigh(f) := forall v. exists t. applies(f, v, t) /\ t type at 1
 
 define holdsAtHigh(f, v) := exists t. applies(f, v, t) /\ standsHigh(t)
 
+-- The universes from level 1 up are no types at level 1, and the guards
+-- made on them no types either: as at level 0, and one level down.
+
+theorem no_universe_from_level_one_up_is_a_type_at_level_one : forall x. not (U (S :: x) type at 1)
+proof
+  intro x isType
+  invert isType
+  exact the(forall x. not (U x type at 0))[S :: x] isType1
+qed
+
+theorem no_universe_from_level_one_up_has_members_at_level_one :
+  forall x a b. not (a = b in U (S :: x) at 1)
+proof
+  intro x a b member
+  invert member
+  exact the(forall x a b. not (a = b in U x at 0))[S :: x, a, b] member1
+qed
+
+theorem no_identity_in_a_universe_from_level_one_up_is_a_type_at_level_one :
+  forall x a b. not (Id (U (S :: x)) a b type at 1)
+proof
+  intro x a b isType
+  invert isType
+  { exact no_universe_from_level_one_up_is_a_type_at_level_one[x] isType1 }
+  { exact the(forall x a b. not (Id (U x) a b type at 0))[S :: x, a, b] isType1 }
+qed
+
+theorem no_identity_in_a_universe_from_level_one_up_has_members_at_level_one :
+  forall x a b w u. not (w = u in Id (U (S :: x)) a b at 1)
+proof
+  intro x a b w u member
+  invert member
+  { exact no_identity_in_a_universe_from_level_one_up_is_a_type_at_level_one[x, a, b] member1 }
+  { exact the(forall x a b w u. not (w = u in Id (U x) a b at 0))[S :: x, a, b, w, u] member1 }
+qed
+
+theorem no_guard_from_level_one_up_is_a_type_at_level_one :
+  forall x a b f. not (Sigma (Id (U (S :: x)) a b) f type at 1)
+proof
+  intro x a b f isType
+  invert isType
+  { exact no_identity_in_a_universe_from_level_one_up_is_a_type_at_level_one[x, a, b] isType1 }
+  { exact the(forall x a b f. not (Sigma (Id (U x) a b) f type at 0))[S :: x, a, b, f] isType1 }
+qed
+
+theorem no_guard_from_level_one_up_has_members_at_level_one :
+  forall x a b f w u. not (w = u in Sigma (Id (U (S :: x)) a b) f at 1)
+proof
+  intro x a b f w u member
+  invert member
+  { exact no_guard_from_level_one_up_is_a_type_at_level_one[x, a, b, f] member1 }
+  { exact the(forall x a b f w u. not (w = u in Sigma (Id (U x) a b) f at 0))[S :: x, a, b, f, w, u] member1 }
+qed
+
+theorem no_guarded_intersection_from_level_one_up_is_a_type_at_level_one :
+  forall x a b f g. not (Isect (Sigma (Id (U (S :: x)) a b) f) g type at 1)
+proof
+  intro x a b f g isType
+  invert isType
+  { exact no_guard_from_level_one_up_is_a_type_at_level_one[x, a, b, f] isType1 }
+  { exact the(forall x a b f g. not (Isect (Sigma (Id (U x) a b) f) g type at 0))[S :: x, a, b, f, g] isType1 }
+qed
+
+theorem no_guarded_intersection_from_level_one_up_has_members_at_level_one :
+  forall x a b f g w u. not (w = u in Isect (Sigma (Id (U (S :: x)) a b) f) g at 1)
+proof
+  intro x a b f g w u member
+  invert member
+  { exact no_guarded_intersection_from_level_one_up_is_a_type_at_level_one[x, a, b, f, g] member1 }
+  { exact the(forall x a b f g w u. not (w = u in Isect (Sigma (Id (U x) a b) f) g at 0))[S :: x, a, b, f, g, w, u]
+      member1
+  }
+qed
+
 -- The universe is not of level 0.
 
 theorem the_universe_is_not_a_type_at_level_zero : not (U 0 type at 0)
 proof
-  intro isType
-  invert isType
+  exact the(forall x. not (U x type at 0))[0]
 qed
 
 theorem equal_in_the_universe_is_equal_as_types :
@@ -41,7 +121,9 @@ proof
   intro a b same
   invert same
   { assumption }
-  { invert same1 }
+  { exfalso
+    exact the(forall x a b. not (a = b in U x at 0))[0, a, b] same1
+  }
 qed
 
 -- A proposition of level 1 that stands, and is not of level 0.
@@ -61,15 +143,13 @@ proof
   constructor id
   { exact the_high_truth_is_a_type }
   { constructor universe-0
-    exact the_trivial_is_a_type
+    exact the(forall a b. Id Tree a b type at 0)[Nil, Nil]
   }
 qed
 
 theorem the_high_truth_is_not_of_level_zero : not (highTrue() type at 0)
 proof
-  intro isType
-  invert isType
-  invert isType1
+  exact the(forall x a b. not (Id (U x) a b type at 0))[0, trivial(), trivial()]
 qed
 
 -- The members of p, each after Refl of the high truth: a type with the
@@ -78,10 +158,8 @@ notation guarded(p) := Sigma highTrue() always(p)
 
 theorem a_guarded_type_is_not_of_level_zero : forall p. not (guarded(p) type at 0)
 proof
-  intro p isType
-  invert isType
-  have no := the_high_truth_is_not_of_level_zero
-  contradiction
+  intro p
+  exact the(forall x a b f. not (Sigma (Id (U x) a b) f type at 0))[0, trivial(), trivial(), always(p)]
 qed
 
 theorem a_guarded_type_is_a_type : forall p. p type at 1 -> guarded(p) type at 1
@@ -117,13 +195,12 @@ proof
         { exact same4 }
       }
     }
-    { invert head1
-      invert head3
+    { exfalso
+      exact the(forall x a b w u. not (w = u in Id (U x) a b at 0)) head1
     }
   }
-  { invert same1
-    have no := a_guarded_type_is_not_of_level_zero[p]
-    contradiction
+  { exfalso
+    exact the(forall x a b f w u. not (w = u in Sigma (Id (U x) a b) f at 0)) same1
   }
 qed
 
@@ -157,6 +234,29 @@ proof
   }
 qed
 
+theorem a_high_implication_that_is_a_type_has_a_premise_that_is_a_type :
+  forall p q. givesHigh(p, q) type at 1 -> p type at 1
+proof
+  intro p q isType
+  invert isType
+  { have guardedType := isType1
+    invert guardedType
+    { cases guardedType2[Refl, Refl] the_high_truth_stands as [c c2 ran ran2 same]
+      have isSame := a_program_returns_one_value ran ran2
+      rewrite <- isSame in same
+      cases ran as [k run]
+      symex run depth 1
+      exact same
+    }
+    { exfalso
+      exact the(forall x a b f. not (Sigma (Id (U x) a b) f type at 0)) guardedType1
+    }
+  }
+  { exfalso
+    exact the(forall x a b f g. not (Isect (Sigma (Id (U x) a b) f) g type at 0)) isType1
+  }
+qed
+
 theorem a_high_implication_stands :
   forall p q.
     p type at 1 -> q type at 1 -> (forall x y. x = y in p at 1 -> standsHigh(q))
@@ -185,10 +285,8 @@ proof
     symex run depth 2
     exact inC
   }
-  { invert equal1
-    invert equal2
-    have no := a_guarded_type_is_not_of_level_zero[p]
-    contradiction
+  { exfalso
+    exact the(forall x a b f g w u. not (w = u in Isect (Sigma (Id (U x) a b) f) g at 0)) equal1
   }
 qed
 
@@ -199,7 +297,7 @@ proof
   intro a b equal
   invert equal
   { reflexivity }
-  { exact equal_trees_are_identical[a, b] equal1 }
+  { exact the(forall a b. a = b in Tree at 0 -> a = b)[a, b] equal1 }
 qed
 
 theorem every_is_a_type_at_level_one : forall f. familyHigh(f) -> every(f) type at 1
@@ -249,7 +347,33 @@ proof
     exact inC
   }
   { constructor lower
-    exact every_holds_of_each equal1 applying
+    exact the(forall f w u. w = u in every(f) at 0 -> forall v t. applies(f, v, t) -> w = u in t at 0)
+      equal1 applying
+  }
+qed
+
+theorem a_type_that_is_every_has_types_at_level_one :
+  forall fam v. every(fam) type at 1 -> exists t. applies(fam, v, t) /\ t type at 1
+proof
+  intro fam v isType
+  invert isType
+  { have itself : v in Tree at 1 { constructor tree }
+    cases isType2[v, v] itself as [c c2 ran ran2 same]
+    have isSame := a_program_returns_one_value ran ran2
+    rewrite <- isSame in same
+    exists c
+    split
+    { exact ran }
+    { exact same }
+  }
+  { cases the(forall fam v. every(fam) type at 0 -> exists t. applies(fam, v, t) /\ t type at 0)[fam, v]
+      isType1
+      as [made ran madeType]
+    exists made
+    split
+    { exact ran }
+    { constructor lower
+    }
   }
 qed
 
@@ -259,14 +383,14 @@ theorem an_identity_of_trees_is_a_type_at_level_one : forall a b. Id Tree a b ty
 proof
   intro a b
   constructor lower
-  exact an_identity_of_trees_is_a_type[a, b]
+  exact the(forall a b. Id Tree a b type at 0)[a, b]
 qed
 
 theorem an_equation_stands_at_level_one : forall a. standsHigh(Id Tree a a)
 proof
   intro a
   constructor lower
-  exact an_equation_stands[a]
+  exact the(forall a. Refl in Id Tree a a at 0)[a]
 qed
 
 theorem a_test_with_a_member_at_level_one_passed :
@@ -278,11 +402,7 @@ proof
     { exact equal_trees_are_identical_at_level_one[a, b] member2 }
     { split { reflexivity } { reflexivity } }
   }
-  { cases a_member_of_an_identity_is_refl member1 as [isW isU same]
-    split
-    { exact equal_trees_are_identical[a, b] same }
-    { split { exact isW } { exact isU } }
-  }
+  { exact the(forall a b w u. w = u in Id Tree a b at 0 -> a = b /\ w = Refl /\ u = Refl)[a, b, w, u] member1 }
 qed
 
 theorem a_test_is_a_proposition_at_level_one : forall a b. propositionHigh(Id Tree a b)
@@ -302,6 +422,17 @@ proof
   intro a b standing
   cases a_test_with_a_member_at_level_one_passed[a, b, Refl, Refl] standing as [same isW isU]
   exact same
+qed
+
+theorem the_ends_of_an_identity_with_a_member_are_equal_at_level_one :
+  forall ty x y w u. w = u in Id ty x y at 1 -> x = y in ty at 1
+proof
+  intro ty x y w u member
+  invert member
+  { exact member2 }
+  { constructor lower
+    exact the(forall ty x y w u. w = u in Id ty x y at 0 -> x = y in ty at 0)[ty, x, y, w, u] member1
+  }
 qed
 
 -- Propositions made from propositions.
@@ -340,38 +471,132 @@ proof
   }
 qed
 
--- What a type of level 0 says, said at level 1.
+-- Every tree, all of them equal, at level 1, and what lies low there
+-- (liftedzero.px).
 
--- Every tree, all of them equal: the intersection over an empty type.
-notation everything() := Isect never() always(Tree)
-
-theorem everything_is_a_type : everything() type at 0
+theorem everything_is_a_type_at_level_one : everything() type at 1
 proof
-  constructor isect
-  { exact an_identity_of_trees_is_a_type[A, B] }
-  { intro x y same
-    have no := the_identity_of_two_atoms_is_empty[x, y]
-    contradiction
-  }
+  constructor lower
+  exact the(everything() type at 0)
 qed
 
-theorem any_two_trees_are_equal_in_everything : forall a b. a = b in everything() at 0
+theorem any_two_trees_are_equal_in_everything_at_level_one : forall a b. a = b in everything() at 1
 proof
   intro a b
-  constructor isect
-  { exact everything_is_a_type }
+  constructor lower
+  exact the(forall a b. a = b in everything() at 0)[a, b]
+qed
+
+theorem lying_low_is_a_type_at_level_one :
+  forall f a t. applies(f, a, t) -> t type at 1 -> lowLying(f, a) type at 1
+proof
+  intro f a t ran isType
+  constructor set
+  { exact everything_is_a_type_at_level_one }
   { intro x y same
-    have no := the_identity_of_two_atoms_is_empty[x, y]
-    contradiction
+    exists t t
+    cases ran as [k run]
+    symex run depth 1
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { exact isType }
+    }
   }
 qed
 
--- What f makes of a, whatever the family is given.
-notation lazily(f, a) := Clo [f, a] code[x, f, a](f a)
+theorem the_family_of_a_low_lying_type_at_level_one :
+  forall fam arg. lowLying(fam, arg) type at 1 -> exists t. applies(fam, arg, t) /\ t type at 1
+proof
+  intro fam arg isType
+  invert isType
+  { have both := any_two_trees_are_equal_in_everything_at_level_one[A, A]
+    cases isType2[A, A] both as [c c2 ran ran2 same]
+    have isSame := a_program_returns_one_value ran ran2
+    rewrite <- isSame in same
+    cases ran as [k run]
+    symex run depth 2
+    exists c
+    split
+    { evaluate }
+    { exact same }
+  }
+  { cases the(forall fam arg. lowLying(fam, arg) type at 0 -> exists t. applies(fam, arg, t) /\ t type at 0)[
+        fam, arg] isType1
+      as [made ran madeType]
+    exists made
+    split
+    { exact ran }
+    { constructor lower
+    }
+  }
+qed
 
--- A and B are equal in it exactly when f makes of a a type of level 0
--- with a member.
-notation lowLying(f, a) := Set everything() lazily(f, a)
+theorem what_is_in_a_low_lying_type_at_level_one :
+  forall fam arg x y.
+    x = y in lowLying(fam, arg) at 1
+    -> exists t w. applies(fam, arg, t) /\ t type at 1 /\ w in t at 1
+proof
+  intro fam arg x y member
+  invert member
+  { cases the_family_of_a_low_lying_type_at_level_one[fam, arg] member1 as [t ran tType]
+    cases member3 as [k run]
+    symex run depth 2
+    have ranC : applies(fam, arg, c) { evaluate }
+    have same := a_program_returns_one_value ran ranC
+    rewrite <- same in member4
+    exists t w
+    split
+    { exact ran }
+    { split
+      { exact tType }
+      { exact member4 }
+    }
+  }
+  { cases the(forall fam arg x y.
+          x = y in lowLying(fam, arg) at 0
+          -> exists t w. applies(fam, arg, t) /\ t type at 0 /\ w in t at 0)[fam, arg, x, y] member1
+      as [made held ran madeType inMade]
+    exists made held
+    split
+    { exact ran }
+    { split
+      { constructor lower
+      }
+      { constructor lower
+      }
+    }
+  }
+qed
+
+theorem what_an_identity_of_low_lying_types_says_at_level_one :
+  forall fam arg.
+    Id lowLying(fam, arg) A A = Id lowLying(fam, arg) B A type at 1
+    -> exists t w. applies(fam, arg, t) /\ t type at 1 /\ w in t at 1
+proof
+  intro fam arg sameTypes
+  invert sameTypes
+  { have way := sameTypes2
+    cases way
+    { exact what_is_in_a_low_lying_type_at_level_one[fam, arg, A, B] way1 }
+    { contradiction }
+  }
+  { cases the(forall fam arg.
+          Id lowLying(fam, arg) A A = Id lowLying(fam, arg) B A type at 0
+          -> exists t w. applies(fam, arg, t) /\ t type at 0 /\ w in t at 0)[fam, arg] sameTypes1
+      as [made held ran madeType inMade]
+    exists made held
+    split
+    { exact ran }
+    { split
+      { constructor lower
+      }
+      { constructor lower
+      }
+    }
+  }
+qed
 
 -- That f makes of a a type of level 0 with a member. It is a type of
 -- level 1 whatever f and a are, since an identity of types of level 0
@@ -387,33 +612,15 @@ proof
   { right reflexivity }
 qed
 
-theorem lying_low_is_a_type :
-  forall f a t. applies(f, a, t) -> t type at 0 -> lowLying(f, a) type at 0
-proof
-  intro f a t ran isType
-  constructor set
-  { exact everything_is_a_type }
-  { intro x y same
-    exists t t
-    cases ran as [k run]
-    symex run depth 1
-    split
-    { evaluate }
-    { split
-      { evaluate }
-      { exact isType }
-    }
-  }
-qed
-
 theorem what_holds_low_stands_high :
   forall f a t w. applies(f, a, t) -> t type at 0 -> w in t at 0 -> standsHigh(holdsLow(f, a))
 proof
   intro f a t w ran isType member
-  have lowType := lying_low_is_a_type[f, a, t] ran isType
+  have lowType := the(forall f a t. applies(f, a, t) -> t type at 0 -> lowLying(f, a) type at 0)[f, a, t]
+    ran isType
   have apart : A = B in lowLying(f, a) at 0 {
     constructor set with c := t, w := w
-    { exact any_two_trees_are_equal_in_everything[A, B] }
+    { exact the(forall a b. a = b in everything() at 0)[A, B] }
     { cases ran as [k run]
       symex run depth 1
       evaluate
@@ -436,35 +643,12 @@ proof
   intro f a standing
   invert standing
   { have sameTypes := equal_in_the_universe_is_equal_as_types standing2
-    invert sameTypes
-    have way := sameTypes2
-    cases way
-    { invert way1
-      have isType : c type at 0 {
-        invert sameTypes1
-        have both := any_two_trees_are_equal_in_everything[A, A]
-        cases sameTypes5[A, A] both as [c1 c2 ran1 ran2 same]
-        have is1 := a_program_returns_one_value ran1 way4
-        have is2 := a_program_returns_one_value ran2 way4
-        rewrite is1 in same
-        rewrite is2 in same
-        exact same
-      }
-      exists c w
-      split
-      { cases way4 as [k run]
-        symex run depth 2
-        evaluate
-      }
-      { split
-        { exact isType }
-        { exact way5 }
-      }
-    }
-    { contradiction }
+    exact the(forall fam arg.
+        Id lowLying(fam, arg) A A = Id lowLying(fam, arg) B A type at 0
+        -> exists t w. applies(fam, arg, t) /\ t type at 0 /\ w in t at 0)[f, a] sameTypes
   }
-  { invert standing1
-    invert standing3
+  { exfalso
+    exact the(forall x a b w u. not (w = u in Id (U x) a b at 0)) standing1
   }
 qed
 
@@ -476,8 +660,8 @@ proof
   { intro w u member
     invert member
     { exact member }
-    { invert member1
-      invert member3
+    { exfalso
+      exact the(forall x a b w u. not (w = u in Id (U x) a b at 0)) member1
     }
   }
 qed
