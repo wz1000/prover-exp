@@ -2,6 +2,7 @@ module Main (main) where
 
 import Test.Tasty (defaultMain, testGroup)
 
+import AgdaSpec qualified
 import EvalSpec qualified
 import KernelSpec qualified
 import ScriptSpec qualified
@@ -22,4 +23,5 @@ main =
       , ScriptSpec.tests
       , TheorySpec.tests
       , SelfSpec.tests
+      , AgdaSpec.tests
       ]

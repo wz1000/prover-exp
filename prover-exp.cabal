@@ -70,6 +70,7 @@ test-suite spec
   hs-source-dirs: test
   main-is:        Main.hs
   other-modules:
+    AgdaSpec
     EvalSpec
     KernelSpec
     ScriptSpec
