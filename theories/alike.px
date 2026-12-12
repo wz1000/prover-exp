@@ -1,0 +1,190 @@
+-- Formulas that are true together, each with its own trees for the
+-- variables: built alike from parts that are, they are.
+
+import tarski
+import environments
+
+define trueAlike(bs, fs, p, cs, gs, q) :=
+  (trueIn(bs, fs, p) -> trueIn(cs, gs, q)) /\ (trueIn(cs, gs, q) -> trueIn(bs, fs, p))
+
+theorem what_is_false_is_true_alike : forall bs fs cs gs. trueAlike(bs, fs, Bot, cs, gs, Bot)
+proof
+  intro bs fs cs gs
+  split
+  { intro isTrue
+    have never := what_is_false_is_not_true[bs, fs] isTrue
+    contradiction
+  }
+  { intro isTrue
+    have never := what_is_false_is_not_true[cs, gs] isTrue
+    contradiction
+  }
+qed
+
+theorem predicates_are_true_alike :
+  forall bs fs q ts cs gs q2 ts2. trueAlike(bs, fs, Atomic q ts, cs, gs, Atomic q2 ts2)
+proof
+  intro bs fs q ts cs gs q2 ts2
+  split
+  { intro isTrue
+    have never := a_predicate_is_not_true[bs, fs, q, ts] isTrue
+    contradiction
+  }
+  { intro isTrue
+    have never := a_predicate_is_not_true[cs, gs, q2, ts2] isTrue
+    contradiction
+  }
+qed
+
+theorem equations_are_true_alike :
+  forall bs fs s t cs gs s2 t2.
+    valuedAlike(bs, fs, s, cs, gs, s2) -> valuedAlike(bs, fs, t, cs, gs, t2)
+    -> trueAlike(bs, fs, Equal s t, cs, gs, Equal s2 t2)
+proof
+  intro bs fs s t cs gs s2 t2 sAlike tAlike
+  cases sAlike as [value1 sValued s2Valued]
+  cases tAlike as [value2 tValued t2Valued]
+  split
+  { intro isTrue
+    cases a_true_equation_has_equal_sides isTrue as [value0 sAgain tAgain]
+    have is1 := a_term_stands_for_one_tree sAgain sValued
+    have is2 := a_term_stands_for_one_tree tAgain tValued
+    rewrite is1 in is2
+    rewrite <- is2 in t2Valued
+    exact an_equation_with_equal_sides_is_true s2Valued t2Valued
+  }
+  { intro isTrue
+    cases a_true_equation_has_equal_sides isTrue as [value0 sAgain tAgain]
+    have is1 := a_term_stands_for_one_tree sAgain s2Valued
+    have is2 := a_term_stands_for_one_tree tAgain t2Valued
+    rewrite is1 in is2
+    rewrite <- is2 in tValued
+    exact an_equation_with_equal_sides_is_true sValued tValued
+  }
+qed
+
+theorem conjunctions_are_true_alike :
+  forall bs fs a b cs gs a2 b2.
+    shaped(a) -> shaped(b) -> shaped(a2) -> shaped(b2)
+    -> trueAlike(bs, fs, a, cs, gs, a2) -> trueAlike(bs, fs, b, cs, gs, b2)
+    -> trueAlike(bs, fs, And a b, cs, gs, And a2 b2)
+proof
+  intro bs fs a b cs gs a2 b2 shapedA shapedB shapedA2 shapedB2 aAlike bAlike
+  cases aAlike as [aTo aFrom]
+  cases bAlike as [bTo bFrom]
+  split
+  { intro isTrue
+    cases a_true_conjunction_has_both shapedA shapedB isTrue as [first second]
+    exact both_true_make_a_true_conjunction shapedA2 shapedB2 (aTo first) (bTo second)
+  }
+  { intro isTrue
+    cases a_true_conjunction_has_both shapedA2 shapedB2 isTrue as [first second]
+    exact both_true_make_a_true_conjunction shapedA shapedB (aFrom first) (bFrom second)
+  }
+qed
+
+theorem disjunctions_are_true_alike :
+  forall bs fs a b cs gs a2 b2.
+    shaped(a) -> shaped(b) -> shaped(a2) -> shaped(b2)
+    -> trueAlike(bs, fs, a, cs, gs, a2) -> trueAlike(bs, fs, b, cs, gs, b2)
+    -> trueAlike(bs, fs, Or a b, cs, gs, Or a2 b2)
+proof
+  intro bs fs a b cs gs a2 b2 shapedA shapedB shapedA2 shapedB2 aAlike bAlike
+  cases aAlike as [aTo aFrom]
+  cases bAlike as [bTo bFrom]
+  split
+  { intro isTrue
+    cases a_true_disjunction_has_one shapedA shapedB isTrue
+    { find Refl in made at 0 as standing
+      have first : trueIn(bs, fs, a) { exists made split { evaluate } { exact standing } }
+      exact the_first_true_makes_a_true_disjunction shapedA2 shapedB2 (aTo first)
+    }
+    { find Refl in made at 0 as standing
+      have second : trueIn(bs, fs, b) { exists made split { evaluate } { exact standing } }
+      exact the_second_true_makes_a_true_disjunction shapedA2 shapedB2 (bTo second)
+    }
+  }
+  { intro isTrue
+    cases a_true_disjunction_has_one shapedA2 shapedB2 isTrue
+    { find Refl in made at 0 as standing
+      have first : trueIn(cs, gs, a2) { exists made split { evaluate } { exact standing } }
+      exact the_first_true_makes_a_true_disjunction shapedA shapedB (aFrom first)
+    }
+    { find Refl in made at 0 as standing
+      have second : trueIn(cs, gs, b2) { exists made split { evaluate } { exact standing } }
+      exact the_second_true_makes_a_true_disjunction shapedA shapedB (bFrom second)
+    }
+  }
+qed
+
+theorem implications_are_true_alike :
+  forall bs fs a b cs gs a2 b2.
+    shaped(a) -> shaped(b) -> shaped(a2) -> shaped(b2)
+    -> trueAlike(bs, fs, a, cs, gs, a2) -> trueAlike(bs, fs, b, cs, gs, b2)
+    -> trueAlike(bs, fs, Imp a b, cs, gs, Imp a2 b2)
+proof
+  intro bs fs a b cs gs a2 b2 shapedA shapedB shapedA2 shapedB2 aAlike bAlike
+  cases aAlike as [aTo aFrom]
+  cases bAlike as [bTo bFrom]
+  split
+  { intro isTrue
+    have passing : trueIn(cs, gs, a2) -> trueIn(cs, gs, b2) {
+      intro first
+      exact bTo (a_true_implication_passes_on shapedA shapedB isTrue (aFrom first))
+    }
+    exact what_passes_on_is_a_true_implication shapedA2 shapedB2 passing
+  }
+  { intro isTrue
+    have passing : trueIn(bs, fs, a) -> trueIn(bs, fs, b) {
+      intro first
+      exact bFrom (a_true_implication_passes_on shapedA2 shapedB2 isTrue (aTo first))
+    }
+    exact what_passes_on_is_a_true_implication shapedA shapedB passing
+  }
+qed
+
+theorem universals_are_true_alike :
+  forall bs fs a cs gs a2.
+    shaped(a) -> shaped(a2)
+    -> (forall any. trueAlike(any :: bs, fs, a, any :: cs, gs, a2))
+    -> trueAlike(bs, fs, All a, cs, gs, All a2)
+proof
+  intro bs fs a cs gs a2 shapedA shapedA2 bodies
+  split
+  { intro isTrue
+    have each : forall any. trueIn(any :: cs, gs, a2) {
+      intro any
+      cases bodies[any] as [bodyTo bodyFrom]
+      exact bodyTo (a_true_universal_is_true_of_each shapedA isTrue)[any]
+    }
+    exact what_is_true_of_each_is_a_true_universal shapedA2 each
+  }
+  { intro isTrue
+    have each : forall any. trueIn(any :: bs, fs, a) {
+      intro any
+      cases bodies[any] as [bodyTo bodyFrom]
+      exact bodyFrom (a_true_universal_is_true_of_each shapedA2 isTrue)[any]
+    }
+    exact what_is_true_of_each_is_a_true_universal shapedA each
+  }
+qed
+
+theorem existentials_are_true_alike :
+  forall bs fs a cs gs a2.
+    shaped(a) -> shaped(a2)
+    -> (forall any. trueAlike(any :: bs, fs, a, any :: cs, gs, a2))
+    -> trueAlike(bs, fs, Ex a, cs, gs, Ex a2)
+proof
+  intro bs fs a cs gs a2 shapedA shapedA2 bodies
+  split
+  { intro isTrue
+    cases a_true_existential_is_true_of_one shapedA isTrue as [any one]
+    cases bodies[any] as [bodyTo bodyFrom]
+    exact what_is_true_of_one_is_a_true_existential shapedA2 (bodyTo one)
+  }
+  { intro isTrue
+    cases a_true_existential_is_true_of_one shapedA2 isTrue as [any one]
+    cases bodies[any] as [bodyTo bodyFrom]
+    exact what_is_true_of_one_is_a_true_existential shapedA (bodyFrom one)
+  }
+qed
