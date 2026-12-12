@@ -3,22 +3,27 @@
 -- The transcriptions, held to the programs they transcribe.
 --
 -- The trees precedesCode, isOrdinalCode, isNumberCode, numberBelowCode,
--- epsilonTower₁, omegaTower₁ and epsilonTower₂ are what the kernel
--- computes for
+-- epsilonTower₁, omegaTower₁, epsilonTower₂, epsilonLadder₁, sumInCode
+-- and sumBelowCode are what the kernel computes for
 --
 --   [ precedes, isOrdinal, isNumber, numberBelow
 --   , phiTowerOf [isOrdinal, precedes] [S]
 --   , phiTowerOf [isNumber, numberBelow] [S]
---   , phiTowerOf [isOrdinal, precedes] [S, S] ]
+--   , phiTowerOf [isOrdinal, precedes] [S, S]
+--   , epsilonLadder [S], sumIn epsilonLadder, sumBelow epsilonLadder ]
 --
--- in a file that imports theories/towers.px: prover-exp prints it when a
--- file defines it as main. The last three are the orders of
--- transfinite_induction_up_to_phi_epsilon_zero_zero (phihigh.px),
--- transfinite_induction_up_to_phi_omega_zero (phiinduction.px) and
--- the_tower_of_height_two_over_epsilon_zero_is_inductive (generated/
--- phitwo.px). Subtrees that occur more than once are written once, as
--- sharedN. On the trees tried here, the evaluator (Evaluator) run on each
--- of these values gives the answer of its transcription.
+-- in a file that imports theories/towers.px and theories/sums.px:
+-- prover-exp prints it when a file defines it as main. Among them are the
+-- orders of transfinite_induction_up_to_phi_epsilon_zero_zero
+-- (phihigh.px), transfinite_induction_up_to_phi_omega_zero
+-- (phiinduction.px), the_tower_of_height_two_over_epsilon_zero_is_inductive
+-- (generated/phitwo.px), the first rung of
+-- transfinite_induction_up_to_every_epsilon_with_a_finite_index
+-- (ladder.px) and the programs of the order of
+-- transfinite_induction_up_to_epsilon_omega (sums.px). Subtrees that occur
+-- more than once are written once, as sharedN. On the trees tried here,
+-- the evaluator (Evaluator) run on each of these values gives the answer
+-- of its transcription.
 module DenoteAgreement where
 
 open import Data.Bool using (Bool; true; false)
@@ -28,6 +33,8 @@ open import Data.Product using (_,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import DenoteCantor using (precedes; isOrdinal)
+open import DenoteEpsilon using (epsilonLadder)
+open import DenoteSums using (sumIn; sumBelow; epsilonLadderOf)
 open import DenoteTowers using (isNumber; numberBelow; phiTowerOf)
 open import Evaluator using (eval)
 open import Syntax
@@ -851,6 +858,378 @@ shared258 = Clo (shared203 ∙ epsilonTower₁) shared247
 epsilonTower₂ : Tree
 epsilonTower₂ = (Clo ((Clo (shared246 ∙ epsilonTower₁) shared247) ∙ shared258 ∙ Nil) shared252) ∙ (Clo (shared258 ∙ Nil) shared255) ∙ Nil
 
+shared259 : Tree
+shared259 = CEq (CVar Zero) (CQuote (atom "Base")) (CLet (CVar (numeral 1)) (CQuote (atom "True"))) (CApp (CVar (numeral 2)) (CQuote Nil))
+
+shared260 : Tree
+shared260 = CSplit (CVar (numeral 1)) shared259 (CApp (CVar Zero) (CQuote Nil))
+
+shared261 : Tree
+shared261 = CLet (CLam (CQuote Nil) (CQuote (atom "False"))) shared260
+
+shared262 : Tree
+shared262 = CLet (CVar Zero) shared261
+
+shared263 : Tree
+shared263 = Clo Nil shared262
+
+shared264 : Tree
+shared264 = CQuote shared263
+
+shared265 : Tree
+shared265 = CApp shared264 (CVar Zero)
+
+shared266 : Tree
+shared266 = CSplit (CVar (numeral 1)) (CLet (CVar Zero) (CLet (CVar (numeral 2)) (CVar Zero))) (CApp (CVar Zero) (CQuote Nil))
+
+shared267 : Tree
+shared267 = CLet (CLam (CPair (CVar (numeral 1)) (CQuote Nil)) (CVar (numeral 1))) shared266
+
+shared268 : Tree
+shared268 = CLet (CVar Zero) shared267
+
+shared269 : Tree
+shared269 = Clo Nil shared268
+
+shared270 : Tree
+shared270 = CQuote shared269
+
+shared271 : Tree
+shared271 = CApp shared270 (CVar Zero)
+
+shared272 : Tree
+shared272 = CApp (CVar (numeral 1)) shared271
+
+shared273 : Tree
+shared273 = CPair (CVar (numeral 2)) (CPair (CVar (numeral 1)) (CPair (CVar (numeral 3)) (CQuote Nil)))
+
+shared274 : Tree
+shared274 = CPair shared273 shared131
+
+shared275 : Tree
+shared275 = CPair (CQuote (atom "Clo")) shared274
+
+shared276 : Tree
+shared276 = CApp shared121 shared275
+
+shared277 : Tree
+shared277 = CApp shared264 (CVar (numeral 1))
+
+shared278 : Tree
+shared278 = CApp shared270 (CVar (numeral 1))
+
+shared279 : Tree
+shared279 = CApp (CVar (numeral 2)) shared278
+
+shared280 : Tree
+shared280 = CApp shared279 shared271
+
+shared281 : Tree
+shared281 = CEq shared265 (CQuote (atom "True")) shared280 (CQuote (atom "True"))
+
+shared282 : Tree
+shared282 = CPair shared125 (CPair (CPair (CQuote (atom "Var")) (CPair (CQuote Zero) (CQuote Nil))) (CQuote Nil))
+
+shared283 : Tree
+shared283 = CPair (CQuote (atom "App")) shared282
+
+shared284 : Tree
+shared284 = CPair shared283 (CQuote Nil)
+
+shared285 : Tree
+shared285 = CPair (CPair (CVar (numeral 3)) (CPair (CVar (numeral 2)) (CQuote Nil))) shared284
+
+shared286 : Tree
+shared286 = CPair (CQuote (atom "Clo")) shared285
+
+shared287 : Tree
+shared287 = CApp shared170 shared286
+
+shared288 : Tree
+shared288 = CApp shared287 (CVar (numeral 1))
+
+shared289 : Tree
+shared289 = CApp shared288 (CVar Zero)
+
+shared290 : Tree
+shared290 = CEq shared265 (CQuote (atom "True")) (CQuote (atom "False")) shared289
+
+shared291 : Tree
+shared291 = CEq shared277 (CQuote (atom "True")) shared281 shared290
+
+shared292 : Tree
+shared292 = CLam shared148 shared291
+
+shared293 : Tree
+shared293 = CLam (CPair (CVar (numeral 1)) (CPair (CVar Zero) (CQuote Nil))) shared292
+
+shared294 : Tree
+shared294 = CLet (CApp (CVar (numeral 1)) (CVar (numeral 1))) shared293
+
+shared295 : Tree
+shared295 = CLam (CPair (CVar Zero) (CQuote Nil)) shared294
+
+shared296 : Tree
+shared296 = Clo Nil shared295
+
+shared297 : Tree
+shared297 = Clo (shared296 ∙ Nil) shared294
+
+shared298 : Tree
+shared298 = CQuote shared297
+
+shared299 : Tree
+shared299 = CPair shared298 (CPair (CVar (numeral 3)) (CQuote Nil))
+
+shared300 : Tree
+shared300 = CPair shared299 shared284
+
+shared301 : Tree
+shared301 = CPair (CQuote (atom "Clo")) shared300
+
+shared302 : Tree
+shared302 = CApp shared276 shared301
+
+shared303 : Tree
+shared303 = CApp shared302 (CVar Zero)
+
+shared304 : Tree
+shared304 = CEq shared265 (CQuote (atom "True")) shared272 shared303
+
+shared305 : Tree
+shared305 = CLam shared78 shared304
+
+shared306 : Tree
+shared306 = CLam (CPair (CVar (numeral 1)) (CPair (CVar Zero) (CQuote Nil))) shared305
+
+shared307 : Tree
+shared307 = CLet (CApp (CVar (numeral 1)) (CVar (numeral 1))) shared306
+
+shared308 : Tree
+shared308 = CLam (CPair (CVar Zero) (CQuote Nil)) shared307
+
+shared309 : Tree
+shared309 = Clo Nil shared308
+
+shared310 : Tree
+shared310 = Clo (shared309 ∙ Nil) shared307
+
+shared311 : Tree
+shared311 = Clo (shared297 ∙ precedesCode ∙ Nil) (CApp (CApp (CVar (numeral 1)) (CVar (numeral 2))) (CVar Zero))
+
+epsilonLadder₁ : Tree
+epsilonLadder₁ = (Clo ((Clo (shared310 ∙ isOrdinalCode ∙ precedesCode ∙ Nil) shared247) ∙ shared311 ∙ Nil) shared252) ∙ (Clo (shared311 ∙ Nil) shared255) ∙ Nil
+
+shared312 : Tree
+shared312 = CQuote isOrdinalCode
+
+shared313 : Tree
+shared313 = CPair shared25 (CQuote Nil)
+
+shared314 : Tree
+shared314 = CPair shared312 shared313
+
+shared315 : Tree
+shared315 = CLam (CQuote Nil) shared314
+
+shared316 : Tree
+shared316 = CPair shared121 (CQuote Nil)
+
+shared317 : Tree
+shared317 = CPair (CQuote (atom "Quote")) shared316
+
+shared318 : Tree
+shared318 = CPair shared317 (CPair (CPair (CQuote (atom "Var")) (CPair (CQuote (numeral 1)) (CQuote Nil))) (CQuote Nil))
+
+shared319 : Tree
+shared319 = CPair (CQuote (atom "App")) shared318
+
+shared320 : Tree
+shared320 = CPair shared319 (CPair (CPair (CQuote (atom "Var")) (CPair (CQuote (numeral 2)) (CQuote Nil))) (CQuote Nil))
+
+shared321 : Tree
+shared321 = CPair (CQuote (atom "App")) shared320
+
+shared322 : Tree
+shared322 = CPair shared321 (CPair (CPair (CQuote (atom "Var")) (CPair (CQuote Zero) (CQuote Nil))) (CQuote Nil))
+
+shared323 : Tree
+shared323 = CPair (CQuote (atom "App")) shared322
+
+shared324 : Tree
+shared324 = CPair shared323 (CQuote Nil)
+
+shared325 : Tree
+shared325 = CPair (CPair (CVar (numeral 1)) (CPair (CVar Zero) (CQuote Nil))) shared324
+
+shared326 : Tree
+shared326 = CPair (CQuote (atom "Clo")) shared325
+
+shared327 : Tree
+shared327 = CLam (CPair (CVar Zero) (CQuote Nil)) shared326
+
+shared328 : Tree
+shared328 = Clo Nil shared327
+
+shared329 : Tree
+shared329 = CQuote shared328
+
+shared330 : Tree
+shared330 = CQuote shared310
+
+shared331 : Tree
+shared331 = CPair shared330 (CPair (CVar (numeral 1)) (CPair (CVar Zero) (CQuote Nil)))
+
+shared332 : Tree
+shared332 = CPair shared331 shared131
+
+shared333 : Tree
+shared333 = CPair (CQuote (atom "Clo")) shared332
+
+shared334 : Tree
+shared334 = CLam (CPair (CVar Zero) (CQuote Nil)) shared333
+
+shared335 : Tree
+shared335 = Clo Nil shared334
+
+shared336 : Tree
+shared336 = CQuote shared335
+
+shared337 : Tree
+shared337 = CApp shared336 (CVar (numeral 3))
+
+shared338 : Tree
+shared338 = CApp shared337 (CVar Zero)
+
+shared339 : Tree
+shared339 = CApp shared329 shared338
+
+shared340 : Tree
+shared340 = CPair shared298 (CPair (CVar Zero) (CQuote Nil))
+
+shared341 : Tree
+shared341 = CPair shared340 shared284
+
+shared342 : Tree
+shared342 = CPair (CQuote (atom "Clo")) shared341
+
+shared343 : Tree
+shared343 = Clo Nil shared342
+
+shared344 : Tree
+shared344 = CQuote shared343
+
+shared345 : Tree
+shared345 = CApp shared344 (CVar Zero)
+
+shared346 : Tree
+shared346 = CApp shared339 shared345
+
+shared347 : Tree
+shared347 = CPair shared170 (CQuote Nil)
+
+shared348 : Tree
+shared348 = CPair (CQuote (atom "Quote")) shared347
+
+shared349 : Tree
+shared349 = CPair shared348 (CPair (CPair (CQuote (atom "Var")) (CPair (CQuote (numeral 1)) (CQuote Nil))) (CQuote Nil))
+
+shared350 : Tree
+shared350 = CPair (CQuote (atom "App")) shared349
+
+shared351 : Tree
+shared351 = CPair shared350 (CPair (CPair (CQuote (atom "Var")) (CPair (CQuote Zero) (CQuote Nil))) (CQuote Nil))
+
+shared352 : Tree
+shared352 = CPair (CQuote (atom "App")) shared351
+
+shared353 : Tree
+shared353 = CPair shared352 (CQuote Nil)
+
+shared354 : Tree
+shared354 = CPair (CPair (CVar Zero) (CQuote Nil)) shared353
+
+shared355 : Tree
+shared355 = CPair (CQuote (atom "Clo")) shared354
+
+shared356 : Tree
+shared356 = Clo Nil shared355
+
+shared357 : Tree
+shared357 = CQuote shared356
+
+shared358 : Tree
+shared358 = CApp shared357 shared345
+
+shared359 : Tree
+shared359 = CPair shared358 (CQuote Nil)
+
+shared360 : Tree
+shared360 = CPair shared346 shared359
+
+shared361 : Tree
+shared361 = CEq (CVar (numeral 2)) (CQuote Nil) shared360 (CApp (CVar (numeral 6)) (CQuote Nil))
+
+shared362 : Tree
+shared362 = CLet (CVar Zero) shared361
+
+shared363 : Tree
+shared363 = CSplit (CVar (numeral 2)) shared362 (CApp (CVar (numeral 3)) (CQuote Nil))
+
+shared364 : Tree
+shared364 = CLet (CVar Zero) shared363
+
+shared365 : Tree
+shared365 = CSplit (CVar (numeral 1)) shared364 (CApp (CVar Zero) (CQuote Nil))
+
+shared366 : Tree
+shared366 = CLet (CLam (CPair (CVar (numeral 1)) (CQuote Nil)) (CVar (numeral 1))) shared365
+
+shared367 : Tree
+shared367 = CLet (CVar Zero) shared366
+
+shared368 : Tree
+shared368 = Clo Nil shared367
+
+shared369 : Tree
+shared369 = CQuote shared368
+
+shared370 : Tree
+shared370 = CApp shared369 (CApp (CVar (numeral 5)) (CVar Zero))
+
+shared371 : Tree
+shared371 = CLet (CVar (numeral 1)) shared370
+
+shared372 : Tree
+shared372 = CEq (CVar Zero) (CQuote (atom "S")) shared371 (CApp (CVar (numeral 2)) (CQuote Nil))
+
+shared373 : Tree
+shared373 = CSplit (CVar (numeral 1)) shared372 (CApp (CVar Zero) (CQuote Nil))
+
+shared374 : Tree
+shared374 = CLet shared315 shared373
+
+shared375 : Tree
+shared375 = CLet (CVar (numeral 1)) shared374
+
+shared376 : Tree
+shared376 = CLet (CApp (CVar (numeral 1)) (CVar (numeral 1))) shared375
+
+shared377 : Tree
+shared377 = CLam (CPair (CVar Zero) (CQuote Nil)) shared376
+
+shared378 : Tree
+shared378 = Clo Nil shared377
+
+shared379 : Tree
+shared379 = Clo (shared378 ∙ Nil) shared376
+
+sumInCode : Tree
+sumInCode = Clo (shared379 ∙ Nil) (CLet (CVar Zero) (CLet (CLam (CQuote Nil) (CQuote (atom "False"))) (CSplit (CVar (numeral 1)) (CLet (CVar Zero) (CLet (CVar (numeral 2)) (CLet (CApp (CVar (numeral 7)) (CVar (numeral 1))) (CLet (CLam (CQuote Nil) (CQuote (atom "False"))) (CSplit (CVar (numeral 1)) (CLet (CVar Zero) (CSplit (CVar (numeral 2)) (CLet (CVar Zero) (CEq (CVar (numeral 2)) (CQuote Nil) (CApp (CApp shared23 (CApp (CQuote isNumberCode) (CVar (numeral 9)))) (CApp (CVar (numeral 3)) (CVar (numeral 8)))) (CApp (CVar (numeral 6)) (CQuote Nil)))) (CApp (CVar (numeral 3)) (CQuote Nil)))) (CApp (CVar Zero) (CQuote Nil))))))) (CApp (CVar Zero) (CQuote Nil)))))
+
+sumBelowCode : Tree
+sumBelowCode = Clo (shared379 ∙ Nil) (CLam (CPair (CVar Zero) (CPair (CVar (numeral 1)) (CQuote Nil))) (CLet (CVar (numeral 1)) (CLet (CLam (CQuote Nil) (CQuote (atom "False"))) (CSplit (CVar (numeral 1)) (CLet (CVar Zero) (CLet (CVar (numeral 2)) (CLet (CVar (numeral 6)) (CLet (CLam (CQuote Nil) (CQuote (atom "False"))) (CSplit (CVar (numeral 1)) (CLet (CVar Zero) (CLet (CVar (numeral 2)) (CEq (CApp (CApp (CQuote numberBelowCode) (CVar (numeral 7))) (CVar (numeral 1))) (CQuote (atom "True")) (CQuote (atom "True")) (CEq (CEq (CVar (numeral 7)) (CVar (numeral 1)) (CQuote (atom "True")) (CQuote (atom "False"))) (CQuote (atom "True")) (CLet (CApp (CVar (numeral 14)) (CVar (numeral 7))) (CLet (CLam (CQuote Nil) (CQuote (atom "False"))) (CSplit (CVar (numeral 1)) (CLet (CVar Zero) (CSplit (CVar (numeral 2)) (CLet (CVar Zero) (CEq (CVar (numeral 2)) (CQuote Nil) (CApp (CApp (CVar Zero) (CVar (numeral 14))) (CVar (numeral 8))) (CApp (CVar (numeral 6)) (CQuote Nil)))) (CApp (CVar (numeral 3)) (CQuote Nil)))) (CApp (CVar Zero) (CQuote Nil))))) (CQuote (atom "False")))))) (CApp (CVar Zero) (CQuote Nil))))))) (CApp (CVar Zero) (CQuote Nil))))))
+
 
 -- The trees tried.
 
@@ -1020,4 +1399,62 @@ _ : l₁ tε+ε tε₁ ∷ l₁ tε₁ tφω ∷ l₁ tφω tε+1 ∷ [] ≡ tru
 _ = refl
 
 _ : m₂ vφε ∷ l₂ v1 vε ∷ l₂ vε v1 ∷ [] ≡ true ∷ true ∷ false ∷ []
+_ = refl
+
+-- epsilon.px: the first rung of the ladder.
+
+private
+  mε₁ : Tree → Bool
+  mε₁ = proj₁ (epsilonLadder 1)
+
+  lε₁ : Tree → Tree → Bool
+  lε₁ = proj₂ (epsilonLadder 1)
+
+  -- ω, ε₀ and ε₀ + 1 over the notations below ε₀; 1 + ε₀, not
+  -- descending.
+  eω eε eε+1 eup : Tree
+  eω = (atom "Base" ∙ n1) ∙ Nil
+  eε = Nil ∙ Nil
+  eε+1 = Nil ∙ (atom "Base" ∙ Nil) ∙ Nil
+  eup = (atom "Base" ∙ Nil) ∙ Nil ∙ Nil
+
+_ : run₁ (membership epsilonLadder₁) eε+1 ≡ just (truth (mε₁ eε+1))
+_ = refl
+
+_ : run₁ (membership epsilonLadder₁) eup ≡ just (truth (mε₁ eup))
+_ = refl
+
+_ : run₂ (comparison epsilonLadder₁) eω eε ≡ just (truth (lε₁ eω eε))
+_ = refl
+
+_ : run₂ (comparison epsilonLadder₁) eε+1 eω ≡ just (truth (lε₁ eε+1 eω))
+_ = refl
+
+_ : mε₁ eω ∷ mε₁ eε ∷ mε₁ eε+1 ∷ mε₁ eup ∷ [] ≡ true ∷ true ∷ true ∷ false ∷ []
+_ = refl
+
+_ : lε₁ eω eε ∷ lε₁ eε eε+1 ∷ lε₁ eε+1 eω ∷ [] ≡ true ∷ true ∷ false ∷ []
+_ = refl
+
+-- sums.px: the sum of the ladder.
+
+_ : run₁ sumInCode (Zero ∙ nω) ≡ just (truth (sumIn epsilonLadderOf (Zero ∙ nω)))
+_ = refl
+
+_ : run₁ sumInCode (numeral 1 ∙ eε+1) ≡ just (truth (sumIn epsilonLadderOf (numeral 1 ∙ eε+1)))
+_ = refl
+
+_ : run₁ sumInCode (numeral 1 ∙ eup) ≡ just (truth (sumIn epsilonLadderOf (numeral 1 ∙ eup)))
+_ = refl
+
+_ : run₂ sumBelowCode (Zero ∙ nω) (numeral 1 ∙ Nil) ≡
+    just (truth (sumBelow epsilonLadderOf (Zero ∙ nω) (numeral 1 ∙ Nil)))
+_ = refl
+
+_ : run₂ sumBelowCode (numeral 1 ∙ eε) (numeral 1 ∙ eω) ≡
+    just (truth (sumBelow epsilonLadderOf (numeral 1 ∙ eε) (numeral 1 ∙ eω)))
+_ = refl
+
+_ : run₂ sumBelowCode (numeral 1 ∙ eω) (numeral 1 ∙ eε) ≡
+    just (truth (sumBelow epsilonLadderOf (numeral 1 ∙ eω) (numeral 1 ∙ eε)))
 _ = refl
