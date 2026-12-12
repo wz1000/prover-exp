@@ -664,3 +664,398 @@ proof
   have allHold := what_the_everywhere_type_says[m, f] isFamilyF (everyCanon[w, w] inT)
   exact holding_as_inhabited_is_holding[f, a] allProps (allHold[a] aIn)
 qed
+
+def orderAt = fun m l p ->
+  case p of
+    { a :: q ->
+        (case q of
+          { b :: c ->
+              (let x = m a in
+               let y = l a b in
+               let z = l b c in
+               let u = l a c in
+               implies (Id Tree y True) (implies (Id Tree z True) (Id Tree u True)))
+          ; _ -> Id Tree [] []
+          })
+    ; _ -> Id Tree [] []
+    }
+
+def orderType = fun o ->
+  case o of
+    { [m, l] -> Isect Tree (Clo [m, l] (App (App (App (Quote orderAt) (Var 1)) (Var 2)) (Var 0)))
+    ; _ -> Id Tree [] []
+    }
+
+notation orderFamily(m, l) := Clo [m, l] code[p, m, l](orderAt m l p)
+
+theorem what_the_order_type_is : forall m l. applies(orderType, [m, l], every(orderFamily(m, l)))
+proof
+  intro m l
+  evaluate
+qed
+
+theorem what_the_order_type_makes_of_three :
+  forall m l a b c x y z u.
+    returns1(m, a, x) -> returns2(l, a, b, y) -> returns2(l, b, c, z) -> returns2(l, a, c, u)
+    -> applies(
+         orderFamily(m, l), a :: (b :: c),
+         gives(Id Tree y True, gives(Id Tree z True, Id Tree u True)))
+proof
+  intro m l a b c x y z u ranM ranAB ranBC ranAC
+  cases ranM as [levelM runM]
+  symex runM depth 1
+  cases ranAB as [levelAB runAB]
+  symex runAB depth 2
+  cases ranBC as [levelBC runBC]
+  symex runBC depth 2
+  cases ranAC as [levelAC runAC]
+  symex runAC depth 2
+  have sameClo := evaluation_has_one_value runAB1 runAC1
+  cases sameClo as [isS isB]
+  rewrite <- isS in runAC2
+  rewrite <- isB in runAC2
+  rewrite <- isS in runAC1
+  rewrite <- isB in runAC1
+  evaluate
+qed
+
+theorem what_the_order_type_says_of_three :
+  forall m l a b c t.
+    applies(orderFamily(m, l), a :: (b :: c), t)
+    -> exists x y z u.
+         returns1(m, a, x) /\ returns2(l, a, b, y) /\ returns2(l, b, c, z) /\ returns2(l, a, c, u)
+         /\ t = gives(Id Tree y True, gives(Id Tree z True, Id Tree u True))
+proof
+  intro m l a b c t ran
+  cases ran as [k run]
+  symex run depth 12
+  have sameClo := evaluation_has_one_value run1 run5
+  cases sameClo as [isS isB]
+  rewrite <- isS in run6
+  rewrite <- isB in run6
+  rewrite <- isS in run5
+  rewrite <- isB in run5
+  exists u12 x7 x12 x17
+  split
+  { evaluate }
+  { split
+    { evaluate }
+    { split
+      { evaluate }
+      { split
+        { evaluate }
+        { reflexivity }
+      }
+    }
+  }
+qed
+
+theorem what_the_order_type_makes_of_an_atom :
+  forall m l p. atomic(p) -> applies(orderFamily(m, l), p, trivial())
+proof
+  intro m l p isAtom
+  evaluate
+qed
+
+theorem what_the_order_type_makes_of_a_short_pair :
+  forall m l a q. atomic(q) -> applies(orderFamily(m, l), a :: q, trivial())
+proof
+  intro m l a q isAtom
+  evaluate
+qed
+
+theorem an_order_is_said_by_its_type :
+  forall m l. anOrder(m, l) -> every(orderFamily(m, l)) type at 0 /\ stands(every(orderFamily(m, l)))
+proof
+  intro m l order
+  cases order as [mAnswers lAnswers lTransitive]
+  have each :
+    forall p. exists made. applies(orderFamily(m, l), p, made) /\ made type at 0 /\ stands(made) {
+    intro p
+    cases a_tree_is_a_pair_or_not[p] as [a q isP]
+    { rewrite isP
+      cases a_tree_is_a_pair_or_not[q] as [b c isQ]
+      { rewrite isQ
+        cases mAnswers[a] as [x ranM]
+        cases lAnswers[a, b] as [y ranAB]
+        cases lAnswers[b, c] as [z ranBC]
+        cases lAnswers[a, c] as [u ranAC]
+        exists gives(Id Tree y True, gives(Id Tree z True, Id Tree u True))
+        have innerType := gives_is_a_type
+          an_identity_of_trees_is_a_type[z, True] an_identity_of_trees_is_a_type[u, True]
+        split
+        { exact what_the_order_type_makes_of_three[m, l, a, b, c, x, y, z, u]
+            ranM ranAB ranBC ranAC
+        }
+        { split
+          { exact gives_is_a_type an_identity_of_trees_is_a_type[y, True] innerType }
+          { have whenAB :
+              forall p1 q1. p1 = q1 in Id Tree y True at 0
+                -> stands(gives(Id Tree z True, Id Tree u True)) {
+              intro p1 q1 member1
+              have isY := a_test_that_stands_passed[y, True]
+                (an_identity_with_a_member_stands member1)
+              rewrite isY in ranAB
+              have whenBC : forall p2 q2. p2 = q2 in Id Tree z True at 0 -> stands(Id Tree u True) {
+                intro p2 q2 member2
+                have isZ := a_test_that_stands_passed[z, True]
+                  (an_identity_with_a_member_stands member2)
+                rewrite isZ in ranBC
+                have ranAC2 := lTransitive ranAB ranBC
+                have isU := evaluates_one_value ranAC ranAC2
+                rewrite isU
+                exact an_equation_stands[True]
+              }
+              exact gives_stands an_identity_of_trees_is_a_type[z, True]
+                an_identity_of_trees_is_a_type[u, True] whenBC
+            }
+            exact gives_stands an_identity_of_trees_is_a_type[y, True] innerType whenAB
+          }
+        }
+      }
+      { exists trivial()
+        split
+        { exact what_the_order_type_makes_of_a_short_pair[m, l, a, q] (the (atomic(q))) }
+        { split
+          { exact the_trivial_is_a_type }
+          { exact the_trivial_stands }
+        }
+      }
+    }
+    { exists trivial()
+      split
+      { exact what_the_order_type_makes_of_an_atom[m, l, p] (the (atomic(p))) }
+      { split
+        { exact the_trivial_is_a_type }
+        { exact the_trivial_stands }
+      }
+    }
+  }
+  have isFamily : family(orderFamily(m, l)) {
+    intro p
+    cases each[p] as [made ran madeType madeStands]
+    exists made
+    split
+    { exact ran }
+    { exact madeType }
+  }
+  have standing : forall p made. applies(orderFamily(m, l), p, made) -> stands(made) {
+    intro p made applying
+    cases each[p] as [other ran otherType otherStands]
+    have same := a_program_returns_one_value applying ran
+    rewrite same
+    exact otherStands
+  }
+  split
+  { exact every_is_a_type isFamily }
+  { exact every_stands isFamily standing }
+qed
+
+theorem what_the_order_type_says :
+  forall m l w. every(orderFamily(m, l)) type at 0 -> w in every(orderFamily(m, l)) at 0 -> anOrder(m, l)
+proof
+  intro m l w isType member
+  have isType2 := isType
+  invert isType2
+  have answers :
+    forall a b c. exists x y z u.
+      returns1(m, a, x) /\ returns2(l, a, b, y) /\ returns2(l, b, c, z) /\ returns2(l, a, c, u)
+      /\ applies(
+           orderFamily(m, l), a :: (b :: c),
+           gives(Id Tree y True, gives(Id Tree z True, Id Tree u True))) {
+    intro a b c
+    have itself : a :: (b :: c) in Tree at 0 { constructor tree }
+    cases isType3[a :: (b :: c), a :: (b :: c)] itself as [made other ran ranOther sameType]
+    cases what_the_order_type_says_of_three[m, l, a, b, c, made] ran as [x y z u ranM ranAB ranBC ranAC isMade]
+    rewrite isMade in ran
+    exists x y z u
+    split
+    { exact ranM }
+    { split
+      { exact ranAB }
+      { split
+        { exact ranBC }
+        { split
+          { exact ranAC }
+          { exact ran }
+        }
+      }
+    }
+  }
+  split
+  { intro a
+    cases answers[a, a, a] as [x y z u ranM ranAB ranBC ranAC ran]
+    exists x
+    exact ranM
+  }
+  { split
+    { intro a b
+      cases answers[a, b, b] as [x y z u ranM ranAB ranBC ranAC ran]
+      exists y
+      exact ranAB
+    }
+    { intro a b c first second
+      cases answers[a, b, c] as [x y z u ranM ranAB ranBC ranAC ran]
+      have isY := evaluates_one_value ranAB first
+      have isZ := evaluates_one_value ranBC second
+      rewrite isY in ran
+      rewrite isZ in ran
+      have outer := every_holds_of_each member ran
+      have inner := gives_passes_on outer an_equation_stands[True]
+      have last := gives_passes_on inner an_equation_stands[True]
+      have isU := an_identity_of_trees_has_a_member_only_if_they_are_identical[u, True, w, w] last
+      rewrite isU in ranAC
+      exact ranAC
+    }
+  }
+qed
+
+notation orderSaidHigh(m, l) := holdsLow(orderType, [m, l])
+
+theorem an_order_stands_at_level_one : forall m l. anOrder(m, l) -> standsHigh(orderSaidHigh(m, l))
+proof
+  intro m l order
+  cases an_order_is_said_by_its_type[m, l] order as [isType standing]
+  exact what_holds_low_stands_high what_the_order_type_is[m, l] isType standing
+qed
+
+theorem what_an_order_said_at_level_one_says :
+  forall m l. standsHigh(orderSaidHigh(m, l)) -> anOrder(m, l)
+proof
+  intro m l standing
+  cases what_stands_high_holds_low[orderType, [m, l]] standing as [t w ran tType member]
+  have same := a_program_returns_one_value ran what_the_order_type_is[m, l]
+  rewrite same in tType
+  rewrite same in member
+  exact what_the_order_type_says[m, l, w] tType member
+qed
+
+notation inductiveSaidHigh(m, l) := every(choice(orderSaidHigh(m, l), inductionSaidHigh(m, l)))
+
+theorem what_the_choice_makes_of_A : forall p q. applies(choice(p, q), A, p)
+proof
+  intro p q
+  evaluate
+qed
+
+theorem what_the_choice_makes_of_another : forall p q v. not (v = A) -> applies(choice(p, q), v, q)
+proof
+  intro p q v isNot
+  evaluate
+qed
+
+theorem an_inductive_order_said_at_level_one_is_a_proposition :
+  forall m l. propositionHigh(inductiveSaidHigh(m, l))
+proof
+  intro m l
+  have each :
+    forall v. exists made.
+      applies(choice(orderSaidHigh(m, l), inductionSaidHigh(m, l)), v, made) /\ propositionHigh(made) {
+    intro v
+    by_cases v = A as isA
+    { rewrite isA
+      exists orderSaidHigh(m, l)
+      split
+      { exact what_the_choice_makes_of_A[orderSaidHigh(m, l), inductionSaidHigh(m, l)] }
+      { exact holding_low_is_a_proposition_at_level_one[orderType, [m, l]] }
+    }
+    { exists inductionSaidHigh(m, l)
+      split
+      { exact what_the_choice_makes_of_another[orderSaidHigh(m, l), inductionSaidHigh(m, l), v] isA }
+      { exact induction_said_at_level_one_is_a_proposition[m, l] }
+    }
+  }
+  have isFamily : familyHigh(choice(orderSaidHigh(m, l), inductionSaidHigh(m, l))) {
+    intro v
+    cases each[v] as [made ran madeProp]
+    cases madeProp as [madeType madeCanon]
+    exists made
+    split
+    { exact ran }
+    { exact madeType }
+  }
+  have eachProp :
+    forall v made.
+      applies(choice(orderSaidHigh(m, l), inductionSaidHigh(m, l)), v, made) -> propositionHigh(made) {
+    intro v made applying
+    cases each[v] as [other ran otherProp]
+    have same := a_program_returns_one_value applying ran
+    rewrite same
+    exact otherProp
+  }
+  exact a_universal_is_a_proposition_at_level_one isFamily eachProp
+qed
+
+theorem an_inductive_order_stands_at_level_one :
+  forall m l. inductiveOrder(m, l) -> standsHigh(inductiveSaidHigh(m, l))
+proof
+  intro m l inductive
+  cases inductive as [order along]
+  cases an_inductive_order_said_at_level_one_is_a_proposition[m, l] as [isType canon]
+  have isFamily : familyHigh(choice(orderSaidHigh(m, l), inductionSaidHigh(m, l))) {
+    intro v
+    by_cases v = A as isA
+    { rewrite isA
+      exists orderSaidHigh(m, l)
+      split
+      { exact what_the_choice_makes_of_A[orderSaidHigh(m, l), inductionSaidHigh(m, l)] }
+      { exact holding_low_is_a_type_at_level_one[orderType, [m, l]] }
+    }
+    { exists inductionSaidHigh(m, l)
+      cases induction_said_at_level_one_is_a_proposition[m, l] as [indType indCanon]
+      split
+      { exact what_the_choice_makes_of_another[orderSaidHigh(m, l), inductionSaidHigh(m, l), v] isA }
+      { exact indType }
+    }
+  }
+  have each :
+    forall v made.
+      applies(choice(orderSaidHigh(m, l), inductionSaidHigh(m, l)), v, made) -> standsHigh(made) {
+    intro v made applying
+    by_cases v = A as isA
+    { rewrite isA in applying
+      have same := a_program_returns_one_value applying
+        what_the_choice_makes_of_A[orderSaidHigh(m, l), inductionSaidHigh(m, l)]
+      rewrite same
+      exact an_order_stands_at_level_one[m, l] order
+    }
+    { have same := a_program_returns_one_value applying
+        (what_the_choice_makes_of_another[orderSaidHigh(m, l), inductionSaidHigh(m, l), v] isA)
+      rewrite same
+      exact induction_along_an_order_stands_at_level_one[m, l] order along
+    }
+  }
+  exact every_stands_at_level_one isFamily each
+qed
+
+theorem what_an_inductive_order_said_at_level_one_says :
+  forall m l. standsHigh(inductiveSaidHigh(m, l)) -> inductiveOrder(m, l)
+proof
+  intro m l standing
+  have atA := (every_holds_of_each_at_level_one standing)[A, orderSaidHigh(m, l)]
+    what_the_choice_makes_of_A[orderSaidHigh(m, l), inductionSaidHigh(m, l)]
+  have notA : not (B = A) {
+    intro same
+    contradiction
+  }
+  have atB := (every_holds_of_each_at_level_one standing)[B, inductionSaidHigh(m, l)]
+    (what_the_choice_makes_of_another[orderSaidHigh(m, l), inductionSaidHigh(m, l), B] notA)
+  have order := what_an_order_said_at_level_one_says[m, l] atA
+  split
+  { exact order }
+  { exact what_induction_said_at_level_one_says[m, l] order atB }
+qed
+
+-- The program that makes it of an order given as a list of its programs.
+def inductiveHigh = fun o ->
+  case o of
+    { [m, l] ->
+        Isect Tree (Clo [holdsLowAt orderType o, inductionHigh m l] (Eq (Var 0) (Quote A) (Var 1) (Var 2)))
+    ; _ -> Id Tree [] []
+    }
+
+theorem what_inductiveHigh_makes : forall m l. applies(inductiveHigh, [m, l], inductiveSaidHigh(m, l))
+proof
+  intro m l
+  evaluate
+qed
