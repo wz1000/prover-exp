@@ -1,0 +1,668 @@
+-- Sums along an order of the orders that a program makes of its members.
+--
+-- A member of the sum is a member i of the order along which the sum is
+-- taken, with a member of the i-th order after it; the members after a
+-- lesser i come first. If the order summed along stands for γ and the
+-- i-th order for α_i, the sum stands for the sum of the α_i along γ.
+-- Induction along the sum holds if it holds along the order summed
+-- along and along each order summed.
+
+import sums
+
+def sumAlongIn = fun mi orders x ->
+  case x of
+    { i :: t -> (if mi i then (case orders i of { [m, l] -> m t ; _ -> False }) else False)
+    ; _ -> False
+    }
+
+def sumAlongBelow = fun mi li orders x y ->
+  case x of
+    { i :: s ->
+        (case y of
+          { j :: t ->
+              (if li i j
+                then True
+                else
+                  (if i == j
+                    then (if mi i then (case orders i of { [m, l] -> l s t ; _ -> False }) else False)
+                    else False))
+          ; _ -> False
+          })
+    ; _ -> False
+    }
+
+notation sumAlongMember(mi, o) := Clo [mi, o] code[x, mi, o](sumAlongIn mi o x)
+
+notation sumAlongOrder(mi, li, o) := Clo [mi, li, o] code[x, mi, li, o](sumAlongBelow mi li o x)
+
+-- Every member of the order summed along is given an order along which
+-- induction holds.
+define inductiveOrdersAlong(mi, o) :=
+  forall i. returns1(mi, i, True) -> exists m l. returns1(o, i, [m, l]) /\ inductiveOrder(m, l)
+
+-- Who is in the sum.
+
+theorem in_the_sum_along :
+  forall mi o i t m l v.
+    returns1(mi, i, True) -> returns1(o, i, [m, l]) -> returns1(m, t, v)
+    -> returns1(sumAlongMember(mi, o), i :: t, v)
+proof
+  intro mi o i t m l v tested made inOrder
+  cases tested as [levelI runI]
+  symex runI depth 1
+  cases made as [levelO runO]
+  symex runO depth 1
+  cases inOrder as [levelM runM]
+  symex runM depth 1
+  evaluate
+qed
+
+theorem not_in_the_sum_along :
+  forall mi o i t w. returns1(mi, i, w) -> not (w = True) -> returns1(sumAlongMember(mi, o), i :: t, False)
+proof
+  intro mi o i t w tested isNot
+  cases tested as [levelI runI]
+  symex runI depth 1
+  evaluate
+qed
+
+theorem nothing_atomic_is_in_the_sum_along :
+  forall mi o x. atomic(x) -> returns1(sumAlongMember(mi, o), x, False)
+proof
+  intro mi o x isAtom
+  evaluate
+qed
+
+theorem sumAlongIn_returns :
+  forall mi o.
+    (forall i. exists w. returns1(mi, i, w)) -> inductiveOrdersAlong(mi, o)
+    -> forall x. exists w. returns1(sumAlongMember(mi, o), x, w)
+proof
+  intro mi o miAnswers orders x
+  cases a_tree_is_a_pair_or_not[x] as [i t isX]
+  { rewrite isX
+    cases miAnswers[i] as [w tested]
+    by_cases w = True as isTrue
+    { rewrite isTrue in tested
+      cases orders[i] tested as [m l made inductive]
+      cases inductive as [order along]
+      cases order as [mAnswers lAnswers lTransitive]
+      cases mAnswers[t] as [v inOrder]
+      exists v
+      exact in_the_sum_along tested made inOrder
+    }
+    { exists False
+      exact not_in_the_sum_along[mi, o, i, t, w] tested isTrue
+    }
+  }
+  { exists False
+    exact nothing_atomic_is_in_the_sum_along[mi, o, x] (the (atomic(x)))
+  }
+qed
+
+theorem what_is_in_the_sum_along :
+  forall mi o x.
+    (forall i. exists w. returns1(mi, i, w)) -> inductiveOrdersAlong(mi, o)
+    -> returns1(sumAlongMember(mi, o), x, True)
+    -> exists i t.
+         x = i :: t /\ returns1(mi, i, True)
+         /\ (forall m l. returns1(o, i, [m, l]) -> returns1(m, t, True))
+proof
+  intro mi o x miAnswers orders isIn
+  cases a_tree_is_a_pair_or_not[x] as [i t isX]
+  { rewrite isX in isIn
+    cases miAnswers[i] as [w tested]
+    by_cases w = True as isTrue
+    { rewrite isTrue in tested
+      cases orders[i] tested as [m2 l2 made2 inductive2]
+      cases inductive2 as [order2 along2]
+      cases order2 as [mAnswers lAnswers lTransitive]
+      cases mAnswers[t] as [v inOrder]
+      have other := in_the_sum_along tested made2 inOrder
+      have same := evaluates_one_value isIn other
+      rewrite <- same in inOrder
+      exists i t
+      split
+      { exact isX }
+      { split
+        { exact tested }
+        { intro m l made
+          have sameOrder := a_program_returns_one_value made made2
+          cases sameOrder as [isM isL]
+          rewrite isM
+          exact inOrder
+        }
+      }
+    }
+    { have other := not_in_the_sum_along[mi, o, i, t, w] tested isTrue
+      have same := evaluates_one_value isIn other
+      contradiction
+    }
+  }
+  { have other := nothing_atomic_is_in_the_sum_along[mi, o, x] (the (atomic(x)))
+    have same := evaluates_one_value isIn other
+    contradiction
+  }
+qed
+
+-- How the sum compares.
+
+theorem below_in_the_sum_along_by_the_index :
+  forall mi li o i s j t.
+    returns2(li, i, j, True) -> returns2(sumAlongOrder(mi, li, o), i :: s, j :: t, True)
+proof
+  intro mi li o i s j t isBelow
+  cases isBelow as [levelL runL]
+  symex runL depth 2
+  evaluate
+qed
+
+theorem below_in_the_sum_along_by_the_order :
+  forall mi li o i s t w m l v.
+    returns2(li, i, i, w) -> not (w = True) -> returns1(mi, i, True) -> returns1(o, i, [m, l])
+    -> returns2(l, s, t, v)
+    -> returns2(sumAlongOrder(mi, li, o), i :: s, i :: t, v)
+proof
+  intro mi li o i s t w m l v compared isNot tested made answered
+  cases compared as [levelL runL]
+  symex runL depth 2
+  cases tested as [levelI runI]
+  symex runI depth 1
+  cases made as [levelO runO]
+  symex runO depth 1
+  cases answered as [levelA runA]
+  symex runA depth 2
+  evaluate
+qed
+
+theorem below_in_the_sum_along_outside_the_index :
+  forall mi li o i s t w u.
+    returns2(li, i, i, w) -> not (w = True) -> returns1(mi, i, u) -> not (u = True)
+    -> returns2(sumAlongOrder(mi, li, o), i :: s, i :: t, False)
+proof
+  intro mi li o i s t w u compared isNot tested isNotIn
+  cases compared as [levelL runL]
+  symex runL depth 2
+  cases tested as [levelI runI]
+  symex runI depth 1
+  evaluate
+qed
+
+theorem not_below_in_the_sum_along :
+  forall mi li o i s j t w.
+    returns2(li, i, j, w) -> not (w = True) -> not (i = j)
+    -> returns2(sumAlongOrder(mi, li, o), i :: s, j :: t, False)
+proof
+  intro mi li o i s j t w compared isNot differs
+  cases compared as [levelL runL]
+  symex runL depth 2
+  evaluate
+qed
+
+theorem nothing_atomic_is_below_in_the_sum_along :
+  forall mi li o x y. atomic(x) -> returns2(sumAlongOrder(mi, li, o), x, y, False)
+proof
+  intro mi li o x y isAtom
+  evaluate
+qed
+
+theorem nothing_is_below_what_is_atomic_in_the_sum_along :
+  forall mi li o i s y. atomic(y) -> returns2(sumAlongOrder(mi, li, o), i :: s, y, False)
+proof
+  intro mi li o i s y isAtom
+  evaluate
+qed
+
+theorem only_pairs_compare_in_the_sum_along :
+  forall mi li o x y.
+    returns2(sumAlongOrder(mi, li, o), x, y, True) -> exists i s j t. x = i :: s /\ y = j :: t
+proof
+  intro mi li o x y isBelow
+  cases a_tree_is_a_pair_or_not[x] as [i s isX]
+  { cases a_tree_is_a_pair_or_not[y] as [j t isY]
+    { exists i s j t
+      split
+      { exact isX }
+      { exact isY }
+    }
+    { rewrite isX in isBelow
+      have other := nothing_is_below_what_is_atomic_in_the_sum_along[mi, li, o, i, s, y]
+        (the (atomic(y)))
+      have same := evaluates_one_value isBelow other
+      contradiction
+    }
+  }
+  { have other := nothing_atomic_is_below_in_the_sum_along[mi, li, o, x, y] (the (atomic(x)))
+    have same := evaluates_one_value isBelow other
+    contradiction
+  }
+qed
+
+-- What is below in the sum and not by the index is so by the order after
+-- the same member of the index.
+theorem below_in_the_sum_along_not_by_the_index :
+  forall mi li o i s j t.
+    anOrder(mi, li) -> inductiveOrdersAlong(mi, o)
+    -> returns2(sumAlongOrder(mi, li, o), i :: s, j :: t, True) -> not returns2(li, i, j, True)
+    -> i = j /\ returns1(mi, i, True) /\ (forall m l. returns1(o, i, [m, l]) -> returns2(l, s, t, True))
+proof
+  intro mi li o i s j t index orders isBelow notByIndex
+  have index2 := index
+  cases index2 as [miAnswers liAnswers liTransitive]
+  cases liAnswers[i, j] as [w compared]
+  have isNot : not (w = True) {
+    intro isTrue
+    rewrite isTrue in compared
+    exact notByIndex compared
+  }
+  by_cases i = j as same
+  { rewrite <- same in compared
+    rewrite <- same in isBelow
+    cases miAnswers[i] as [u tested]
+    by_cases u = True as isIn
+    { rewrite isIn in tested
+      split
+      { exact same }
+      { split
+        { exact tested }
+        { intro m l made
+          cases orders[i] tested as [m2 l2 made2 inductive2]
+          have sameOrder := a_program_returns_one_value made made2
+          cases sameOrder as [isM isL]
+          rewrite isL
+          cases inductive2 as [order2 along2]
+          cases order2 as [mAnswers lAnswers lTransitive]
+          cases lAnswers[s, t] as [v answered]
+          have other := below_in_the_sum_along_by_the_order[mi, li, o, i, s, t, w, m2, l2, v]
+            compared isNot tested made2 answered
+          have sameV := evaluates_one_value isBelow other
+          rewrite <- sameV in answered
+          exact answered
+        }
+      }
+    }
+    { have other := below_in_the_sum_along_outside_the_index[mi, li, o, i, s, t, w, u]
+        compared isNot tested isIn
+      have sameV := evaluates_one_value isBelow other
+      contradiction
+    }
+  }
+  { have other := not_below_in_the_sum_along[mi, li, o, i, s, j, t, w] compared isNot same
+    have sameV := evaluates_one_value isBelow other
+    contradiction
+  }
+qed
+
+-- The sum is an order.
+
+theorem sumAlongBelow_returns :
+  forall mi li o.
+    anOrder(mi, li) -> inductiveOrdersAlong(mi, o)
+    -> forall x y. exists w. returns2(sumAlongOrder(mi, li, o), x, y, w)
+proof
+  intro mi li o index orders x y
+  have index2 := index
+  cases index2 as [miAnswers liAnswers liTransitive]
+  cases a_tree_is_a_pair_or_not[x] as [i s isX]
+  { cases a_tree_is_a_pair_or_not[y] as [j t isY]
+    { rewrite isX
+      rewrite isY
+      cases liAnswers[i, j] as [w compared]
+      by_cases w = True as isTrue
+      { rewrite isTrue in compared
+        exists True
+        exact below_in_the_sum_along_by_the_index[mi, li, o, i, s, j, t] compared
+      }
+      { by_cases i = j as same
+        { rewrite <- same
+          rewrite <- same in compared
+          cases miAnswers[i] as [u tested]
+          by_cases u = True as isIn
+          { rewrite isIn in tested
+            cases orders[i] tested as [m l made inductive]
+            cases inductive as [order along]
+            cases order as [mAnswers lAnswers lTransitive]
+            cases lAnswers[s, t] as [v answered]
+            exists v
+            exact below_in_the_sum_along_by_the_order[mi, li, o, i, s, t, w, m, l, v]
+              compared isTrue tested made answered
+          }
+          { exists False
+            exact below_in_the_sum_along_outside_the_index[mi, li, o, i, s, t, w, u]
+              compared isTrue tested isIn
+          }
+        }
+        { exists False
+          exact not_below_in_the_sum_along[mi, li, o, i, s, j, t, w] compared isTrue same
+        }
+      }
+    }
+    { rewrite isX
+      exists False
+      exact nothing_is_below_what_is_atomic_in_the_sum_along[mi, li, o, i, s, y] (the (atomic(y)))
+    }
+  }
+  { exists False
+    exact nothing_atomic_is_below_in_the_sum_along[mi, li, o, x, y] (the (atomic(x)))
+  }
+qed
+
+theorem below_in_the_sum_along_is_transitive :
+  forall mi li o.
+    anOrder(mi, li) -> inductiveOrdersAlong(mi, o)
+    -> forall x y z.
+         returns2(sumAlongOrder(mi, li, o), x, y, True) -> returns2(sumAlongOrder(mi, li, o), y, z, True)
+         -> returns2(sumAlongOrder(mi, li, o), x, z, True)
+proof
+  intro mi li o index orders x y z first second
+  have index2 := index
+  cases index2 as [miAnswers liAnswers liTransitive]
+  cases only_pairs_compare_in_the_sum_along first as [i s j t isX isY]
+  cases only_pairs_compare_in_the_sum_along second as [j2 t2 k u isY2 isZ]
+  rewrite isY in isY2
+  cases isY2 as [isJ isT]
+  rewrite isX
+  rewrite isZ
+  rewrite isX in first
+  rewrite isY in first
+  rewrite isY in second
+  rewrite isZ in second
+  rewrite <- isJ in second
+  rewrite <- isT in second
+  cases liAnswers[i, j] as [w1 compared1]
+  cases liAnswers[j, k] as [w2 compared2]
+  by_cases w1 = True as byIndex1
+  { rewrite byIndex1 in compared1
+    by_cases w2 = True as byIndex2
+    { rewrite byIndex2 in compared2
+      exact below_in_the_sum_along_by_the_index[mi, li, o, i, s, k, u]
+        (liTransitive compared1 compared2)
+    }
+    { have notBy2 : not returns2(li, j, k, True) {
+        intro claimed
+        have same := evaluates_one_value compared2 claimed
+        exact byIndex2 same
+      }
+      cases below_in_the_sum_along_not_by_the_index[mi, li, o, j, t, k, u] index orders second notBy2
+        as [same2 jIn orders2]
+      rewrite <- same2
+      exact below_in_the_sum_along_by_the_index[mi, li, o, i, s, j, u] compared1
+    }
+  }
+  { have notBy1 : not returns2(li, i, j, True) {
+      intro claimed
+      have same := evaluates_one_value compared1 claimed
+      exact byIndex1 same
+    }
+    cases below_in_the_sum_along_not_by_the_index[mi, li, o, i, s, j, t] index orders first notBy1
+      as [same1 iIn orders1]
+    by_cases w2 = True as byIndex2
+    { rewrite byIndex2 in compared2
+      rewrite same1
+      exact below_in_the_sum_along_by_the_index[mi, li, o, j, s, k, u] compared2
+    }
+    { have notBy2 : not returns2(li, j, k, True) {
+        intro claimed
+        have same := evaluates_one_value compared2 claimed
+        exact byIndex2 same
+      }
+      cases below_in_the_sum_along_not_by_the_index[mi, li, o, j, t, k, u] index orders second notBy2
+        as [same2 jIn orders2]
+      rewrite same1
+      rewrite <- same2
+      rewrite same1 in orders1
+      cases orders[j] jIn as [m l made inductive]
+      cases inductive as [order along]
+      cases order as [mAnswers lAnswers lTransitive]
+      have su := lTransitive (orders1[m, l] made) (orders2[m, l] made)
+      cases liAnswers[j, j] as [w3 compared3]
+      by_cases w3 = True as byIndex3
+      { rewrite byIndex3 in compared3
+        exact below_in_the_sum_along_by_the_index[mi, li, o, j, s, j, u] compared3
+      }
+      { exact below_in_the_sum_along_by_the_order[mi, li, o, j, s, u, w3, m, l, True]
+          compared3 byIndex3 jIn made su
+      }
+    }
+  }
+qed
+
+theorem the_sum_along_an_order_is_an_order :
+  forall mi li o.
+    anOrder(mi, li) -> inductiveOrdersAlong(mi, o)
+    -> anOrder(sumAlongMember(mi, o), sumAlongOrder(mi, li, o))
+proof
+  intro mi li o index orders
+  have index2 := index
+  cases index2 as [miAnswers liAnswers liTransitive]
+  split
+  { exact sumAlongIn_returns[mi, o] miAnswers orders }
+  { split
+    { exact sumAlongBelow_returns[mi, li, o] index orders }
+    { exact below_in_the_sum_along_is_transitive[mi, li, o] index orders }
+  }
+qed
+
+-- What a family says of every member after i, for a test ms of
+-- membership of pairs.
+
+def sectionAt = fun ms f i t -> implies (Id Tree (ms (i :: t)) True) (f (i :: t))
+
+def allOfSection = fun ms f i ->
+  Isect Tree (Clo [ms, f, i] (App (App (App (App (Quote sectionAt) (Var 1)) (Var 2)) (Var 3)) (Var 0)))
+
+notation sectionFamily(ms, f, i) := Clo [ms, f, i] code[t, ms, f, i](sectionAt ms f i t)
+
+notation sectionsOf(ms, f) := Clo [ms, f] code[i, ms, f](allOfSection ms f i)
+
+theorem what_the_sections_are :
+  forall ms f i. applies(sectionsOf(ms, f), i, every(sectionFamily(ms, f, i)))
+proof
+  intro ms f i
+  evaluate
+qed
+
+theorem what_a_section_family_makes :
+  forall ms f i t w made.
+    returns1(ms, i :: t, w) -> applies(f, i :: t, made)
+    -> applies(sectionFamily(ms, f, i), t, gives(Id Tree w True, made))
+proof
+  intro ms f i t w made tested ran
+  cases tested as [levelS runS]
+  symex runS depth 1
+  cases ran as [levelF runF]
+  symex runF depth 1
+  evaluate
+qed
+
+theorem the_sections_make_propositions :
+  forall ms f.
+    (forall x. exists w. returns1(ms, x, w)) -> propositions(f) -> propositions(sectionsOf(ms, f))
+proof
+  intro ms f msAnswers allProps i
+  have each :
+    forall t made. applies(sectionFamily(ms, f, i), t, made) -> proposition(made) {
+    intro t made applying
+    cases msAnswers[i :: t] as [w tested]
+    cases allProps[i :: t] as [other ran otherProp]
+    have same := a_program_returns_one_value applying (what_a_section_family_makes tested ran)
+    rewrite same
+    exact an_implication_is_a_proposition an_identity_of_trees_is_a_type[w, True] otherProp
+  }
+  have isFamily : family(sectionFamily(ms, f, i)) {
+    intro t
+    cases msAnswers[i :: t] as [w tested]
+    cases allProps[i :: t] as [other ran otherProp]
+    have applying := what_a_section_family_makes tested ran
+    cases each[t, gives(Id Tree w True, other)] applying as [madeType madeCanon]
+    exists gives(Id Tree w True, other)
+    split
+    { exact applying }
+    { exact madeType }
+  }
+  exists every(sectionFamily(ms, f, i))
+  split
+  { exact what_the_sections_are[ms, f, i] }
+  { exact a_universal_is_a_proposition isFamily each }
+qed
+
+theorem what_holds_of_a_section_holds_of_each :
+  forall ms f i.
+    (forall x. exists w. returns1(ms, x, w)) -> propositions(f) -> holdsAt(sectionsOf(ms, f), i)
+    -> forall t. returns1(ms, i :: t, True) -> holdsAt(f, i :: t)
+proof
+  intro ms f i msAnswers allProps holding t isIn
+  cases holding as [made ranMade standing]
+  have same := a_program_returns_one_value ranMade what_the_sections_are[ms, f, i]
+  rewrite same in standing
+  cases allProps[i :: t] as [other ran otherProp]
+  have applying := what_a_section_family_makes isIn ran
+  have inImplication := every_holds_of_each standing applying
+  exists other
+  split
+  { exact ran }
+  { exact gives_passes_on inImplication an_equation_stands[True] }
+qed
+
+theorem what_holds_of_each_holds_of_a_section :
+  forall ms f i.
+    (forall x. exists w. returns1(ms, x, w)) -> propositions(f)
+    -> (forall t. returns1(ms, i :: t, True) -> holdsAt(f, i :: t))
+    -> holdsAt(sectionsOf(ms, f), i)
+proof
+  intro ms f i msAnswers allProps allHold
+  have isFamily : family(sectionFamily(ms, f, i)) {
+    intro t
+    cases msAnswers[i :: t] as [w tested]
+    cases allProps[i :: t] as [other ran otherProp]
+    cases otherProp as [otherType otherCanon]
+    exists gives(Id Tree w True, other)
+    split
+    { exact what_a_section_family_makes tested ran }
+    { exact gives_is_a_type an_identity_of_trees_is_a_type[w, True] otherType }
+  }
+  have each : forall t made. applies(sectionFamily(ms, f, i), t, made) -> stands(made) {
+    intro t made applying
+    cases msAnswers[i :: t] as [w tested]
+    cases allProps[i :: t] as [other ran otherProp]
+    have same := a_program_returns_one_value applying (what_a_section_family_makes tested ran)
+    rewrite same
+    cases otherProp as [otherType otherCanon]
+    have passing : forall p q. p = q in Id Tree w True at 0 -> stands(other) {
+      intro p q member
+      have isTrue := a_test_that_stands_passed[w, True] (an_identity_with_a_member_stands member)
+      rewrite isTrue in tested
+      cases allHold[t] tested as [other2 ran2 standing2]
+      have same2 := a_program_returns_one_value ran2 ran
+      rewrite same2 in standing2
+      exact standing2
+    }
+    exact gives_stands an_identity_of_trees_is_a_type[w, True] otherType passing
+  }
+  exists every(sectionFamily(ms, f, i))
+  split
+  { exact what_the_sections_are[ms, f, i] }
+  { exact every_stands isFamily each }
+qed
+
+-- If the family holds after every lesser member of the index, it holds
+-- after i, by induction along the i-th order.
+theorem the_next_section_along_holds :
+  forall mi li o f i.
+    anOrder(mi, li) -> inductiveOrdersAlong(mi, o) -> propositions(f)
+    -> progressiveAlong(sumAlongMember(mi, o), sumAlongOrder(mi, li, o), f)
+    -> returns1(mi, i, True)
+    -> (forall j. returns1(mi, j, True) -> returns2(li, j, i, True)
+          -> holdsAt(sectionsOf(sumAlongMember(mi, o), f), j))
+    -> holdsAt(sectionsOf(sumAlongMember(mi, o), f), i)
+proof
+  intro mi li o f i index orders allProps isProg iIn lower
+  have index2 := index
+  cases index2 as [miAnswers liAnswers liTransitive]
+  have msAnswers := sumAlongIn_returns[mi, o] miAnswers orders
+  cases orders[i] iIn as [m l made inductive]
+  cases inductive as [order along]
+  have sectionProps := a_section_makes_propositions[f, i] allProps
+  have sectionProg : progressiveAlong(m, l, section(f, i)) {
+    intro t tIn belowT
+    have tInSum := in_the_sum_along iIn made tIn
+    have below :
+      forall x.
+        returns1(sumAlongMember(mi, o), x, True)
+        -> returns2(sumAlongOrder(mi, li, o), x, i :: t, True) -> holdsAt(f, x) {
+      intro x xIn xBelow
+      cases what_is_in_the_sum_along[mi, o, x] miAnswers orders xIn as [j s isX jIn sIn]
+      rewrite isX
+      rewrite isX in xBelow
+      rewrite isX in xIn
+      cases liAnswers[j, i] as [w compared]
+      by_cases w = True as byIndex
+      { rewrite byIndex in compared
+        exact (what_holds_of_a_section_holds_of_each[sumAlongMember(mi, o), f, j]
+          msAnswers allProps (lower[j] jIn compared))[s] xIn
+      }
+      { have notBy : not returns2(li, j, i, True) {
+          intro claimed
+          have same := evaluates_one_value compared claimed
+          exact byIndex same
+        }
+        cases below_in_the_sum_along_not_by_the_index[mi, li, o, j, s, i, t]
+          index orders xBelow notBy as [same jIn2 orderSaid]
+        rewrite same in sIn
+        rewrite same in orderSaid
+        rewrite same
+        exact holding_in_a_section allProps (belowT[s] (sIn[m, l] made) (orderSaid[m, l] made))
+      }
+    }
+    exact holding_as_a_section (isProg[i :: t] tInSum below)
+  }
+  have all := along[section(f, i)] sectionProps sectionProg
+  have each : forall t. returns1(sumAlongMember(mi, o), i :: t, True) -> holdsAt(f, i :: t) {
+    intro t tIn
+    cases what_is_in_the_sum_along[mi, o, i :: t] miAnswers orders tIn
+      as [i2 t2 isPair i2In t2In]
+    cases isPair as [isI isT]
+    rewrite <- isI in t2In
+    rewrite <- isT in t2In
+    exact holding_in_a_section allProps (all[t] (t2In[m, l] made))
+  }
+  exact what_holds_of_each_holds_of_a_section[sumAlongMember(mi, o), f, i] msAnswers allProps each
+qed
+
+-- Induction along the sum, if it holds along the order summed along and
+-- along each order summed.
+theorem induction_along_a_sum_along_an_order :
+  forall mi li o.
+    inductiveOrder(mi, li) -> inductiveOrdersAlong(mi, o)
+    -> inductionAlong(sumAlongMember(mi, o), sumAlongOrder(mi, li, o))
+proof
+  intro mi li o inductiveIndex orders f allProps isProg x xIn
+  cases inductiveIndex as [index alongIndex]
+  have index2 := index
+  cases index2 as [miAnswers liAnswers liTransitive]
+  have msAnswers := sumAlongIn_returns[mi, o] miAnswers orders
+  have sectionsProps := the_sections_make_propositions[sumAlongMember(mi, o), f] msAnswers allProps
+  have sectionsProg : progressiveAlong(mi, li, sectionsOf(sumAlongMember(mi, o), f)) {
+    intro i iIn lower
+    exact the_next_section_along_holds[mi, li, o, f, i] index orders allProps isProg iIn lower
+  }
+  have all := alongIndex[sectionsOf(sumAlongMember(mi, o), f)] sectionsProps sectionsProg
+  cases what_is_in_the_sum_along[mi, o, x] miAnswers orders xIn as [i t isX iIn tIn]
+  rewrite isX
+  rewrite isX in xIn
+  exact (what_holds_of_a_section_holds_of_each[sumAlongMember(mi, o), f, i]
+    msAnswers allProps (all[i] iIn))[t] xIn
+qed
+
+theorem a_sum_along_an_inductive_order_is_inductive :
+  forall mi li o.
+    inductiveOrder(mi, li) -> inductiveOrdersAlong(mi, o)
+    -> inductiveOrder(sumAlongMember(mi, o), sumAlongOrder(mi, li, o))
+proof
+  intro mi li o inductiveIndex orders
+  have inductiveIndex2 := inductiveIndex
+  cases inductiveIndex2 as [index alongIndex]
+  split
+  { exact the_sum_along_an_order_is_an_order[mi, li, o] index orders }
+  { exact induction_along_a_sum_along_an_order[mi, li, o] inductiveIndex orders }
+qed
