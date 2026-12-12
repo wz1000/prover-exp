@@ -24,7 +24,7 @@ open import Data.Bool.ListAction using (any)
 open import Data.Empty using (⊥-elim)
 open import Data.List using (List; []; _∷_; _++_)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁻)
+open import Data.List.Membership.Propositional.Properties using (∈-++⁻; ∈-++⁺ˡ; ∈-++⁺ʳ)
 open import Data.List.Relation.Binary.Subset.Propositional using (_⊆_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just)
@@ -320,6 +320,30 @@ clash (proved π g f a w) differ = proved (proof (Clash π)) g (rule (Clash tt) 
   where
     acc : check (proof (Clash π)) ≡ just (g ⊦ Bot)
     acc rewrite a | differ = refl
+
+-- Generalising, and eliminating an existential, with a name given: one
+-- that the hypotheses do not mention.
+
+allI-at : ∀ x → Γ ⊩ p → (∀ {h} → h ∈ Γ → mentions x h ≡ false) → Γ ⊩ All (abstract′ x p)
+allI-at {p = p} x (proved π g f a w) fresh =
+  proved (proof (AllI x π)) g (rule (AllI x tt) refl f) acc w
+  where
+    acc : check (proof (AllI x π)) ≡ just (g ⊦ All (abstract′ x p))
+    acc rewrite a | none-of x g (λ m → fresh (w m)) = refl
+
+exE-at :
+  ∀ x {S} → Γ ⊩ Ex S → instantiate (var (free x)) S ∷ Δ ⊩ r
+  → mentions x S ≡ false → mentions x r ≡ false → (∀ {h} → h ∈ Δ → mentions x h ≡ false) → Γ ++ Δ ⊩ r
+exE-at {Γ = Γ} {r = r} x {S} (proved π g f a w) (proved π′ d f′ a′ w′) unbound not-concluded fresh =
+  proved (proof (ExE x π π′)) (g ++ delete inst d) (rule (ExE x tt tt) refl (both f f′)) acc
+    (++⊆ (λ m → ∈-++⁺ˡ (w m)) (λ m → ∈-++⁺ʳ Γ (delete-⊆ inst d w′ m)))
+  where
+    inst : Fm 0
+    inst = instantiate (var (free x)) S
+
+    acc : check (proof (ExE x π π′)) ≡ just (g ++ delete inst d ⊦ r)
+    acc rewrite a | a′ | unbound | not-concluded | none-of x (delete inst d) (λ m → fresh (delete-⊆ inst d w′ m))
+      = refl
 
 -- Induction, the instances asked for as they are.
 by-induction : ∀ M → Γ ⊩ All (Imp notPair M) → Γ ⊩ forPairs M → Γ ⊩ All M

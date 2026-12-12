@@ -18,6 +18,7 @@ import Gentzen
 import Notations
 import Plain
 import Tait
+import Transport
 import Truth
 import UpperBound
 import WithEvaluation
