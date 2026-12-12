@@ -1,0 +1,482 @@
+-- Propositions at level 1, and what they can say of level 0.
+--
+-- The types of level 0 are the members of U 0, a type of level 1, equal
+-- there when they are equal types; and two types of identities are equal
+-- types only when their ends are equal members. So a type of level 1 can
+-- say that a program makes a type of level 0 with a member, and it says
+-- it at level 1 exactly when it is so at level 0 (holdsLow below).
+--
+-- A member at level 1 of a type of level 0 need not be one at level 0,
+-- as far as the clauses tell: they can be unfolded but not inducted on.
+-- So the implications of level 1 here take their premise through a type
+-- that is never of level 0 (guarded below), and no step ever goes from a
+-- member at level 1 down to one at level 0.
+
+import propositions
+import determinism
+
+define standsHigh(t) := Refl in t at 1
+
+-- A type of level 1 with Refl for a member if it has a member at all.
+define propositionHigh(t) := t type at 1 /\ (forall w u. w = u in t at 1 -> standsHigh(t))
+
+define propositionsHigh(f) := forall v. exists t. applies(f, v, t) /\ propositionHigh(t)
+
+define familyHigh(f) := forall v. exists t. applies(f, v, t) /\ t type at 1
+
+define holdsAtHigh(f, v) := exists t. applies(f, v, t) /\ standsHigh(t)
+
+-- The universe is not of level 0.
+
+theorem the_universe_is_not_a_type_at_level_zero : not (U 0 type at 0)
+proof
+  intro isType
+  invert isType
+qed
+
+theorem equal_in_the_universe_is_equal_as_types :
+  forall a b. a = b in U 0 at 1 -> a = b type at 0
+proof
+  intro a b same
+  invert same
+  { assumption }
+  { invert same1 }
+qed
+
+-- A proposition of level 1 that stands, and is not of level 0.
+
+notation highTrue() := Id (U 0) trivial() trivial()
+
+theorem the_high_truth_is_a_type : highTrue() type at 1
+proof
+  constructor id
+  { constructor universe-0 }
+  { right reflexivity }
+  { right reflexivity }
+qed
+
+theorem the_high_truth_stands : standsHigh(highTrue())
+proof
+  constructor id
+  { exact the_high_truth_is_a_type }
+  { constructor universe-0
+    exact the_trivial_is_a_type
+  }
+qed
+
+theorem the_high_truth_is_not_of_level_zero : not (highTrue() type at 0)
+proof
+  intro isType
+  invert isType
+  invert isType1
+qed
+
+-- The members of p, each after Refl of the high truth: a type with the
+-- members of p, but never one of level 0.
+notation guarded(p) := Sigma highTrue() always(p)
+
+theorem a_guarded_type_is_not_of_level_zero : forall p. not (guarded(p) type at 0)
+proof
+  intro p isType
+  invert isType
+  have no := the_high_truth_is_not_of_level_zero
+  contradiction
+qed
+
+theorem a_guarded_type_is_a_type : forall p. p type at 1 -> guarded(p) type at 1
+proof
+  intro p pType
+  constructor sigma
+  { exact the_high_truth_is_a_type }
+  { intro x y same
+    exists p p
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { exact pType }
+    }
+  }
+qed
+
+theorem what_is_guarded_was_there :
+  forall p a b. a = b in guarded(p) at 1 -> exists x y. a = Refl :: x /\ b = Refl :: y /\ x = y in p at 1
+proof
+  intro p a b same
+  invert same
+  { have head := same2
+    invert head
+    { cases same3 as [k run]
+      symex run depth 1
+      exists a' b'
+      split
+      { reflexivity }
+      { split
+        { reflexivity }
+        { exact same4 }
+      }
+    }
+    { invert head1
+      invert head3
+    }
+  }
+  { invert same1
+    have no := a_guarded_type_is_not_of_level_zero[p]
+    contradiction
+  }
+qed
+
+theorem what_is_there_is_guarded :
+  forall p x y. p type at 1 -> x = y in p at 1 -> Refl :: x = Refl :: y in guarded(p) at 1
+proof
+  intro p x y pType same
+  have isType := a_guarded_type_is_a_type[p] pType
+  constructor sigma with c := p
+  { exact the_high_truth_stands }
+  { evaluate }
+qed
+
+-- The second if the first, at level 1.
+notation givesHigh(p, q) := Isect guarded(p) always(q)
+
+theorem a_high_implication_is_a_type :
+  forall p q. p type at 1 -> q type at 1 -> givesHigh(p, q) type at 1
+proof
+  intro p q pType qType
+  constructor isect
+  { exact a_guarded_type_is_a_type[p] pType }
+  { intro x y same
+    exists q q
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { exact qType }
+    }
+  }
+qed
+
+theorem a_high_implication_stands :
+  forall p q.
+    p type at 1 -> q type at 1 -> (forall x y. x = y in p at 1 -> standsHigh(q))
+    -> standsHigh(givesHigh(p, q))
+proof
+  intro p q pType qType passing
+  have isType := a_high_implication_is_a_type pType qType
+  constructor isect
+  intro a b same
+  cases what_is_guarded_was_there[p, a, b] same as [x y isA isB inP]
+  exists q
+  split
+  { evaluate }
+  { exact passing[x, y] inP }
+qed
+
+theorem a_high_implication_passes_on :
+  forall p q w v.
+    w = v in givesHigh(p, q) at 1 -> forall x y. p type at 1 -> x = y in p at 1 -> w = v in q at 1
+proof
+  intro p q w v equal x y pType same
+  invert equal
+  { have guardedSame := what_is_there_is_guarded[p, x, y] pType same
+    cases equal2[Refl :: x, Refl :: y] guardedSame as [c typed inC]
+    cases typed as [level run]
+    symex run depth 2
+    exact inC
+  }
+  { invert equal1
+    invert equal2
+    have no := a_guarded_type_is_not_of_level_zero[p]
+    contradiction
+  }
+qed
+
+-- Of every tree, at level 1.
+
+theorem equal_trees_are_identical_at_level_one : forall a b. a = b in Tree at 1 -> a = b
+proof
+  intro a b equal
+  invert equal
+  { reflexivity }
+  { exact equal_trees_are_identical[a, b] equal1 }
+qed
+
+theorem every_is_a_type_at_level_one : forall f. familyHigh(f) -> every(f) type at 1
+proof
+  intro f isFamily
+  constructor isect
+  { constructor tree }
+  { intro x y same
+    have identical := equal_trees_are_identical_at_level_one[x, y] same
+    rewrite identical
+    cases isFamily[y] as [made typed madeType]
+    exists made made
+    split
+    { exact typed }
+    { split
+      { exact typed }
+      { exact madeType }
+    }
+  }
+qed
+
+theorem every_stands_at_level_one :
+  forall f. familyHigh(f) -> (forall v t. applies(f, v, t) -> standsHigh(t)) -> standsHigh(every(f))
+proof
+  intro f isFamily each
+  have isType := every_is_a_type_at_level_one isFamily
+  constructor isect
+  intro x y same
+  have identical := equal_trees_are_identical_at_level_one[x, y] same
+  rewrite identical
+  cases isFamily[y] as [made typed madeType]
+  exists made
+  split
+  { exact typed }
+  { exact each[y, made] typed }
+qed
+
+theorem every_holds_of_each_at_level_one :
+  forall f w u. w = u in every(f) at 1 -> forall v t. applies(f, v, t) -> w = u in t at 1
+proof
+  intro f w u equal v t applying
+  invert equal
+  { have itself : v in Tree at 1 { constructor tree }
+    cases equal2[v, v] itself as [c typed inC]
+    have same := a_program_returns_one_value typed applying
+    rewrite same in inC
+    exact inC
+  }
+  { constructor lower
+    exact every_holds_of_each equal1 applying
+  }
+qed
+
+-- Tests.
+
+theorem an_identity_of_trees_is_a_type_at_level_one : forall a b. Id Tree a b type at 1
+proof
+  intro a b
+  constructor lower
+  exact an_identity_of_trees_is_a_type[a, b]
+qed
+
+theorem an_equation_stands_at_level_one : forall a. standsHigh(Id Tree a a)
+proof
+  intro a
+  constructor lower
+  exact an_equation_stands[a]
+qed
+
+theorem a_test_with_a_member_at_level_one_passed :
+  forall a b w u. w = u in Id Tree a b at 1 -> a = b /\ w = Refl /\ u = Refl
+proof
+  intro a b w u member
+  invert member
+  { split
+    { exact equal_trees_are_identical_at_level_one[a, b] member2 }
+    { split { reflexivity } { reflexivity } }
+  }
+  { cases a_member_of_an_identity_is_refl member1 as [isW isU same]
+    split
+    { exact equal_trees_are_identical[a, b] same }
+    { split { exact isW } { exact isU } }
+  }
+qed
+
+theorem a_test_is_a_proposition_at_level_one : forall a b. propositionHigh(Id Tree a b)
+proof
+  intro a b
+  split
+  { exact an_identity_of_trees_is_a_type_at_level_one[a, b] }
+  { intro w u member
+    cases a_test_with_a_member_at_level_one_passed[a, b, w, u] member as [same isW isU]
+    rewrite same
+    exact an_equation_stands_at_level_one[b]
+  }
+qed
+
+theorem a_test_that_stands_high_passed : forall a b. standsHigh(Id Tree a b) -> a = b
+proof
+  intro a b standing
+  cases a_test_with_a_member_at_level_one_passed[a, b, Refl, Refl] standing as [same isW isU]
+  exact same
+qed
+
+-- Propositions made from propositions.
+
+theorem a_high_implication_is_a_proposition :
+  forall p q. p type at 1 -> propositionHigh(q) -> propositionHigh(givesHigh(p, q))
+proof
+  intro p q pType qProp
+  cases qProp as [qType qCanon]
+  split
+  { exact a_high_implication_is_a_type pType qType }
+  { intro w u member
+    have passing : forall former latter. former = latter in p at 1 -> standsHigh(q) {
+      intro former latter same
+      exact qCanon[w, u] ((a_high_implication_passes_on member)[former, latter] pType same)
+    }
+    exact a_high_implication_stands pType qType passing
+  }
+qed
+
+theorem a_universal_is_a_proposition_at_level_one :
+  forall f.
+    familyHigh(f) -> (forall v t. applies(f, v, t) -> propositionHigh(t))
+    -> propositionHigh(every(f))
+proof
+  intro f isFamily eachProp
+  split
+  { exact every_is_a_type_at_level_one isFamily }
+  { intro w u member
+    have each : forall any made. applies(f, any, made) -> standsHigh(made) {
+      intro any made applying
+      cases eachProp[any, made] applying as [madeType madeCanon]
+      exact madeCanon[w, u] ((every_holds_of_each_at_level_one member)[any, made] applying)
+    }
+    exact every_stands_at_level_one isFamily each
+  }
+qed
+
+-- What a type of level 0 says, said at level 1.
+
+-- Every tree, all of them equal: the intersection over an empty type.
+notation everything() := Isect never() always(Tree)
+
+theorem everything_is_a_type : everything() type at 0
+proof
+  constructor isect
+  { exact an_identity_of_trees_is_a_type[A, B] }
+  { intro x y same
+    have no := the_identity_of_two_atoms_is_empty[x, y]
+    contradiction
+  }
+qed
+
+theorem any_two_trees_are_equal_in_everything : forall a b. a = b in everything() at 0
+proof
+  intro a b
+  constructor isect
+  { exact everything_is_a_type }
+  { intro x y same
+    have no := the_identity_of_two_atoms_is_empty[x, y]
+    contradiction
+  }
+qed
+
+-- What f makes of a, whatever the family is given.
+notation lazily(f, a) := Clo [f, a] code[x, f, a](f a)
+
+-- A and B are equal in it exactly when f makes of a a type of level 0
+-- with a member.
+notation lowLying(f, a) := Set everything() lazily(f, a)
+
+-- That f makes of a a type of level 0 with a member. It is a type of
+-- level 1 whatever f and a are, since an identity of types of level 0
+-- is a type with ends that are the same tree.
+notation holdsLow(f, a) := Id (U 0) (Id lowLying(f, a) A A) (Id lowLying(f, a) B A)
+
+theorem holding_low_is_a_type_at_level_one : forall f a. holdsLow(f, a) type at 1
+proof
+  intro f a
+  constructor id
+  { constructor universe-0 }
+  { right reflexivity }
+  { right reflexivity }
+qed
+
+theorem lying_low_is_a_type :
+  forall f a t. applies(f, a, t) -> t type at 0 -> lowLying(f, a) type at 0
+proof
+  intro f a t ran isType
+  constructor set
+  { exact everything_is_a_type }
+  { intro x y same
+    exists t t
+    cases ran as [k run]
+    symex run depth 1
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { exact isType }
+    }
+  }
+qed
+
+theorem what_holds_low_stands_high :
+  forall f a t w. applies(f, a, t) -> t type at 0 -> w in t at 0 -> standsHigh(holdsLow(f, a))
+proof
+  intro f a t w ran isType member
+  have lowType := lying_low_is_a_type[f, a, t] ran isType
+  have apart : A = B in lowLying(f, a) at 0 {
+    constructor set with c := t, w := w
+    { exact any_two_trees_are_equal_in_everything[A, B] }
+    { cases ran as [k run]
+      symex run depth 1
+      evaluate
+    }
+  }
+  constructor id
+  { exact holding_low_is_a_type_at_level_one[f, a] }
+  { constructor universe-0
+    constructor id
+    { left exact apart }
+    { right reflexivity }
+  }
+qed
+
+theorem what_stands_high_holds_low :
+  forall f a.
+    standsHigh(holdsLow(f, a))
+    -> exists t w. applies(f, a, t) /\ t type at 0 /\ w in t at 0
+proof
+  intro f a standing
+  invert standing
+  { have sameTypes := equal_in_the_universe_is_equal_as_types standing2
+    invert sameTypes
+    have way := sameTypes2
+    cases way
+    { invert way1
+      have isType : c type at 0 {
+        invert sameTypes1
+        have both := any_two_trees_are_equal_in_everything[A, A]
+        cases sameTypes5[A, A] both as [c1 c2 ran1 ran2 same]
+        have is1 := a_program_returns_one_value ran1 way4
+        have is2 := a_program_returns_one_value ran2 way4
+        rewrite is1 in same
+        rewrite is2 in same
+        exact same
+      }
+      exists c w
+      split
+      { cases way4 as [k run]
+        symex run depth 2
+        evaluate
+      }
+      { split
+        { exact isType }
+        { exact way5 }
+      }
+    }
+    { contradiction }
+  }
+  { invert standing1
+    invert standing3
+  }
+qed
+
+theorem holding_low_is_a_proposition_at_level_one : forall f a. propositionHigh(holdsLow(f, a))
+proof
+  intro f a
+  split
+  { exact holding_low_is_a_type_at_level_one[f, a] }
+  { intro w u member
+    invert member
+    { exact member }
+    { invert member1
+      invert member3
+    }
+  }
+qed
