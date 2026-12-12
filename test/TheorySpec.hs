@@ -376,7 +376,11 @@ tests =
     , testGroup "groups" [rests "theories/groups.px" "cayley"]
     , testGroup "sets" [rests "theories/cantor.px" "cantor"]
     , testGroup "numbers" [rests "theories/arithmetic.px" "addition_associates"]
-    , testGroup "ordinals" [rests "theories/ordinals.px" "a_tower_is_an_ordinal"]
+    , testGroup
+        "ordinals"
+        [ rests "theories/ordinals.px" "every_ordinal_is_below_a_tower"
+        , rests "theories/induction.px" "transfinite_induction_up_to_epsilon_zero"
+        ]
     , testGroup
         "truth"
         [ rests "theories/propositions.px" "an_identity_with_a_member_stands"
