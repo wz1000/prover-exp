@@ -357,6 +357,7 @@ tests =
                       `Imp` (Ex "i" . Ex "j") (Imp (Equal (bound I1) (bound IZ)) Bot `And` together)
                   )
         ]
+    , testGroup "groups" [rests "theories/groups.px" "cayley"]
     ]
   where
     computability = "theories/computability.px"
