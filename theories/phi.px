@@ -1064,3 +1064,185 @@ proof
   exact lists_of_an_order_are_an_order[phiMember(m, l), phiOrd(m, l)]
     (the_principal_terms_are_an_order[m, l] order linear)
 qed
+
+-- φ(a, x) as a principal term: what x is when it is [b :: z] with a
+-- below b, a fixed point of φ(a, ·); else a :: x.
+def phiOf = fun l a x ->
+  case x of
+    { q :: rest ->
+        (case rest of
+          { [] -> (case q of { b :: z -> (if l a b then q else a :: x) ; _ -> a :: x })
+          ; _ -> a :: x
+          })
+    ; _ -> a :: x
+    }
+
+theorem what_is_not_unfixed :
+  forall l a x w.
+    returns3(unfixed, l, a, x, w) -> not (w = True)
+    -> exists b z. x = [b :: z] /\ returns2(l, a, b, True)
+proof
+  intro l a x w ran isNot
+  cases ran as [level running]
+  symex running depth 6 opaque unfixed
+  { have isX : x = x { reflexivity }
+    find ((bHere :: zHere) :: restHere) = whole as xParts
+    exists bHere zHere
+    split
+    { reflexivity }
+    { evaluate }
+  }
+qed
+
+theorem phi_of_a_fixed_point :
+  forall l a b z. returns2(l, a, b, True) -> returns3(phiOf, l, a, [b :: z], b :: z)
+proof
+  intro l a b z less
+  cases less as [level running]
+  symex running depth 2
+  evaluate
+qed
+
+theorem phi_of_what_is_unfixed :
+  forall l a x. returns3(unfixed, l, a, x, True) -> returns3(phiOf, l, a, x, a :: x)
+proof
+  intro l a x ran
+  cases ran as [level running]
+  symex running depth 6 opaque unfixed
+  { evaluate }
+  { evaluate }
+  { evaluate }
+  { evaluate }
+qed
+
+theorem the_parts_of_a_principal_term :
+  forall m l a x.
+    returns1(phiMember(m, l), a :: x, True)
+    -> returns1(m, a, True) /\ descends(phiMember(m, l), phiOrd(m, l), x)
+       /\ returns3(unfixed, l, a, x, True)
+proof
+  intro m l a x isIn
+  cases isIn as [level testing]
+  symex testing depth 8 closed isDescending unfixed
+  split
+  { evaluate }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+theorem a_principal_term_of_its_parts :
+  forall m l a x.
+    returns1(m, a, True) -> descends(phiMember(m, l), phiOrd(m, l), x)
+    -> returns3(unfixed, l, a, x, True) -> returns1(phiMember(m, l), a :: x, True)
+proof
+  intro m l a x aIn xDesc isUnfixed
+  cases aIn as [level running]
+  symex running depth 1
+  evaluate
+qed
+
+-- φ(a, x) of an index and a term is a principal term.
+theorem phi_of_a_term_is_a_principal_term :
+  forall m l a x.
+    anOrder(m, l) -> returns1(m, a, True) -> descends(phiMember(m, l), phiOrd(m, l), x)
+    -> exists v. returns3(phiOf, l, a, x, v) /\ returns1(phiMember(m, l), v, True)
+proof
+  intro m l a x order aIn xDesc
+  cases (unfixed_returns[m, l] order)[a, x] as [w ran]
+  by_cases w = True as isTrue
+  { rewrite isTrue in ran
+    exists (a :: x)
+    split
+    { exact phi_of_what_is_unfixed ran }
+    { exact a_principal_term_of_its_parts[m, l, a, x] aIn xDesc ran }
+  }
+  { cases what_is_not_unfixed ran isTrue as [b z isX less]
+    rewrite isX in xDesc
+    rewrite isX
+    cases the_parts_of_a_descending_list xDesc as [qIn restDesc bounded]
+    exists (b :: z)
+    split
+    { exact phi_of_a_fixed_point[l, a, b, z] less }
+    { exact qIn }
+  }
+qed
+
+-- A principal term is φ of its parts.
+theorem a_principal_term_is_phi_of_its_parts :
+  forall m l a x. returns1(phiMember(m, l), a :: x, True) -> returns3(phiOf, l, a, x, a :: x)
+proof
+  intro m l a x isIn
+  cases the_parts_of_a_principal_term[m, l, a, x] isIn as [aIn xDesc isUnfixed]
+  exact phi_of_what_is_unfixed isUnfixed
+qed
+
+theorem below_phi_with_a_lesser_index :
+  forall m l a x v g z.
+    anOrder(m, l) -> returns3(phiOf, l, a, x, v) -> returns2(l, g, a, True)
+    -> phiLess(m, l, g :: z, v) -> lexLess(phiOrd(m, l), z, [v])
+proof
+  intro m l a x v g z order made less below
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  cases (unfixed_returns[m, l] order)[a, x] as [w ran]
+  by_cases w = True as isTrue
+  { rewrite isTrue in ran
+    have same := evaluates_one_value made (phi_of_what_is_unfixed ran)
+    rewrite same
+    rewrite same in below
+    exact below_with_a_lesser_index[m, l, g, z, a, x] order below less
+  }
+  { cases what_is_not_unfixed ran isTrue as [b y isX aLess]
+    rewrite isX in made
+    have same := evaluates_one_value made (phi_of_a_fixed_point[l, a, b, y] aLess)
+    rewrite same
+    rewrite same in below
+    exact below_with_a_lesser_index[m, l, g, z, b, y] order below (lTransitive less aLess)
+  }
+qed
+
+theorem below_phi_with_the_same_index :
+  forall m l a x v z.
+    anOrder(m, l) -> linearOn(m, l) -> returns3(phiOf, l, a, x, v)
+    -> phiLess(m, l, a :: z, v) -> lexLess(phiOrd(m, l), z, x)
+proof
+  intro m l a x v z order linear made below
+  cases (unfixed_returns[m, l] order)[a, x] as [w ran]
+  by_cases w = True as isTrue
+  { rewrite isTrue in ran
+    have same := evaluates_one_value made (phi_of_what_is_unfixed ran)
+    rewrite same in below
+    exact below_with_the_same_index[m, l, a, z, x] order linear below
+  }
+  { cases what_is_not_unfixed ran isTrue as [b y isX aLess]
+    rewrite isX in made
+    rewrite isX
+    have same := evaluates_one_value made (phi_of_a_fixed_point[l, a, b, y] aLess)
+    rewrite same in below
+    exact below_with_a_lesser_index[m, l, a, z, b, y] order below aLess
+  }
+qed
+
+theorem below_phi_with_a_greater_index :
+  forall m l a x v g z.
+    anOrder(m, l) -> linearOn(m, l) -> returns3(phiOf, l, a, x, v) -> returns2(l, a, g, True)
+    -> phiLess(m, l, g :: z, v) -> lexLess(phiOrd(m, l), [g :: z], x)
+proof
+  intro m l a x v g z order linear made greater below
+  cases (unfixed_returns[m, l] order)[a, x] as [w ran]
+  by_cases w = True as isTrue
+  { rewrite isTrue in ran
+    have same := evaluates_one_value made (phi_of_what_is_unfixed ran)
+    rewrite same in below
+    exact below_with_a_greater_index[m, l, g, z, a, x] order linear below greater
+  }
+  { cases what_is_not_unfixed ran isTrue as [b y isX aLess]
+    rewrite isX in made
+    rewrite isX
+    have same := evaluates_one_value made (phi_of_a_fixed_point[l, a, b, y] aLess)
+    rewrite same in below
+    exact lexically_below_by_the_first[phiOrd(m, l), g :: z, Nil, b :: y, Nil] below
+  }
+qed

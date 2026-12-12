@@ -1,0 +1,778 @@
+-- The jumps of the Veblen hierarchy, for the terms of phi.px.
+--
+-- Of a family f and a principal term p, the jump of f at p is that f
+-- holds below b with p after it when it holds below b (exponentiation.px).
+-- J_a f holds of x when the jump of every J_s f is there at φ(a, x),
+-- for s a list of indices below a and J_s f the jumps J_g along s one
+-- after another; so J_a is made of the J_g with g below a. If f is a
+-- progressive family and so are the J_g of every such family for g
+-- below a, J_a f is progressive. Induction along the indices then gives
+-- every J_a, and with it induction along the terms.
+
+import phi
+import orderhigh
+
+define returnsFour(f, a, b, c, d, w) :=
+  evaluates(Nil, App (App (App (App (Quote f) (Quote a)) (Quote b)) (Quote c)) (Quote d), w)
+
+define returnsFive(f, a, b, c, d, e, w) :=
+  evaluates(Nil, App (App (App (App (App (Quote f) (Quote a)) (Quote b)) (Quote c)) (Quote d)) (Quote e), w)
+
+def phiMemberIn = fun m l -> Clo [phiIn, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0))
+
+def phiOrdIn = fun m l -> Clo [phiBelow, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0))
+
+-- Whether every index of s is below a.
+def rec indicesBelow = fun m l s a ->
+  case s of
+    { g :: rest -> both (m g) (both (l g a) (indicesBelow m l rest a)) ; [] -> True ; _ -> False }
+
+-- The family that vj makes of g and f.
+def jumpWith = fun vj m l g f ->
+  Clo [vj, m, l, g, f] (App (App (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 4)) (Var 5)) (Var 0))
+
+-- The families vj makes along s, one after another.
+def rec jumpsAlong = fun vj m l s f ->
+  case s of { g :: rest -> jumpsAlong vj m l rest (jumpWith vj m l g f) ; _ -> f }
+
+-- Of s: if its indices are below a, the jump of J_s f at φ(a, x).
+def veblenJumpAt = fun vj m l a f x s ->
+  if indicesBelow m l s a
+    then
+      jumpIn (phiMemberIn m l) (phiOrdIn m l)
+        (Clo [jumpsAlong vj m l s f] (App (App (Quote inhabitedAt) (Var 1)) (Var 0)))
+        (phiOf l a x)
+    else Id Tree [] []
+
+-- J_a f, at x.
+def rec veblenJump = fun m l a f x ->
+  Isect Tree
+    (Clo [veblenJump, m, l, a, f, x]
+      (App (App (App (App (App (App (App (Quote veblenJumpAt) (Var 1)) (Var 2)) (Var 3)) (Var 4)) (Var 5)) (Var 6)) (Var 0)))
+
+notation veblenJumped(m, l, a, f) :=
+  Clo [veblenJump, m, l, a, f] (App (App (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 4)) (Var 5)) (Var 0))
+
+notation veblenSeqs(m, l, a, f, x) :=
+  Clo [veblenJump, m, l, a, f, x]
+    (App (App (App (App (App (App (App (Quote veblenJumpAt) (Var 1)) (Var 2)) (Var 3)) (Var 4)) (Var 5)) (Var 6)) (Var 0))
+
+define jumpsTo(m, l, s, f, h) := returnsFive(jumpsAlong, veblenJump, m, l, s, f, h)
+
+define seqBelow(m, l, s, a) := returnsFour(indicesBelow, m, l, s, a, True)
+
+theorem what_the_jump_makes :
+  forall m l a f x. applies(veblenJumped(m, l, a, f), x, every(veblenSeqs(m, l, a, f, x)))
+proof
+  intro m l a f x
+  evaluate
+qed
+
+theorem what_the_jump_makes_of_a_sequence_below :
+  forall m l a f x s h v.
+    seqBelow(m, l, s, a) -> jumpsTo(m, l, s, f, h) -> returns3(phiOf, l, a, x, v)
+    -> applies(veblenSeqs(m, l, a, f, x), s,
+         every(jumpFamilyIn(phiMember(m, l), phiOrd(m, l), inhabitedOf(h), v)))
+proof
+  intro m l a f x s h v below along made
+  evaluate
+qed
+
+theorem what_the_jump_makes_of_another_sequence :
+  forall m l a f x s w.
+    returnsFour(indicesBelow, m, l, s, a, w) -> not (w = True)
+    -> applies(veblenSeqs(m, l, a, f, x), s, trivial())
+proof
+  intro m l a f x s w below isNot
+  evaluate
+qed
+
+theorem nothing_is_a_sequence_below : forall m l a. seqBelow(m, l, Nil, a)
+proof
+  intro m l a
+  evaluate
+qed
+
+theorem the_first_of_a_sequence_below :
+  forall m l g rest a.
+    seqBelow(m, l, g :: rest, a)
+    -> returns1(m, g, True) /\ returns2(l, g, a, True) /\ seqBelow(m, l, rest, a)
+proof
+  intro m l g rest a below
+  cases below as [level running]
+  symex running depth 8 opaque indicesBelow
+  split
+  { evaluate }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+theorem one_more_below :
+  forall m l g rest a.
+    returns1(m, g, True) -> returns2(l, g, a, True) -> seqBelow(m, l, rest, a)
+    -> seqBelow(m, l, g :: rest, a)
+proof
+  intro m l g rest a gIn gBelow restBelow
+  cases gIn as [level1 running1]
+  symex running1 depth 1
+  cases gBelow as [level2 running2]
+  symex running2 depth 2
+  evaluate
+qed
+
+theorem a_sequence_below_goes_on :
+  forall m l s g a w.
+    seqBelow(m, l, s, a) -> returns1(m, g, True) -> returns2(l, g, a, True)
+    -> returns2(append, s, [g], w) -> seqBelow(m, l, w, a)
+proof
+  intro m l s
+  induction s as head tail forHead forTail
+  { intro g a w below gIn gBelow appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    exact one_more_below[m, l, g, Nil, a] gIn gBelow (nothing_is_a_sequence_below[m, l, a])
+  }
+  { intro g a w below gIn gBelow appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have isW : w = w { reflexivity }
+    find (first :: others) = whole as wParts
+    have tailRan : returns2(append, tail, [g], others) { evaluate }
+    cases the_first_of_a_sequence_below[m, l, head, tail, a] below as [headIn headBelow tailBelow]
+    exact one_more_below[m, l, head, others, a] headIn headBelow
+      (forTail[g, a, others] tailBelow gIn gBelow tailRan)
+  }
+qed
+
+theorem jumps_along_nothing : forall m l f. jumpsTo(m, l, Nil, f, f)
+proof
+  intro m l f
+  evaluate
+qed
+
+theorem jumps_along_the_first :
+  forall m l g rest f h.
+    jumpsTo(m, l, rest, veblenJumped(m, l, g, f), h) -> jumpsTo(m, l, g :: rest, f, h)
+proof
+  intro m l g rest f h along
+  evaluate
+qed
+
+theorem jumps_along_return :
+  forall m l s f. exists h. jumpsTo(m, l, s, f, h)
+proof
+  intro m l s
+  induction s as head tail forHead forTail
+  { intro f
+    exists f
+    evaluate
+  }
+  { intro f
+    cases forTail[veblenJumped(m, l, head, f)] as [h along]
+    exists h
+    exact jumps_along_the_first[m, l, head, tail, f, h] along
+  }
+qed
+
+theorem what_the_jumps_along_the_first_are :
+  forall m l g rest f h.
+    jumpsTo(m, l, g :: rest, f, h) -> jumpsTo(m, l, rest, veblenJumped(m, l, g, f), h)
+proof
+  intro m l g rest f h along
+  cases jumps_along_return[m, l, rest, veblenJumped(m, l, g, f)] as [h2 along2]
+  have other := jumps_along_the_first[m, l, g, rest, f, h2] along2
+  have same := evaluates_one_value along other
+  rewrite same
+  exact along2
+qed
+
+theorem jumps_along_one_more :
+  forall m l s g f h w.
+    jumpsTo(m, l, s, f, h) -> returns2(append, s, [g], w)
+    -> jumpsTo(m, l, w, f, veblenJumped(m, l, g, h))
+proof
+  intro m l s
+  induction s as head tail forHead forTail
+  { intro g f h w along appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have same := evaluates_one_value along jumps_along_nothing[m, l, f]
+    rewrite same
+    exact jumps_along_the_first[m, l, g, Nil, f, veblenJumped(m, l, g, f)]
+      jumps_along_nothing[m, l, veblenJumped(m, l, g, f)]
+  }
+  { intro g f h w along appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have isW : w = w { reflexivity }
+    find (first :: others) = whole as wParts
+    have tailRan : returns2(append, tail, [g], others) { evaluate }
+    have tailAlong := what_the_jumps_along_the_first_are[m, l, head, tail, f, h] along
+    have further := forTail[g, veblenJumped(m, l, head, f), h, others] tailAlong tailRan
+    exact jumps_along_the_first[m, l, head, others, f, veblenJumped(m, l, g, h)] further
+  }
+qed
+
+theorem indicesBelow_returns :
+  forall m l. anOrder(m, l) -> forall s a. exists w. returnsFour(indicesBelow, m, l, s, a, w)
+proof
+  intro m l order s
+  cases order as [mAnswers lAnswers lTransitive]
+  induction s as head tail forHead forTail
+  { intro a
+    evaluate_by_cases closed indicesBelow
+  }
+  { intro a
+    cases forTail[a] as [w3 ran3]
+    cases mAnswers[head] as [w1 ran1]
+    cases ran1 as [level1 running1]
+    symex running1 depth 1
+    cases lAnswers[head, a] as [w2 ran2]
+    cases ran2 as [level2 running2]
+    symex running2 depth 2
+    evaluate_by_cases closed indicesBelow
+  }
+qed
+
+theorem phiOf_returns :
+  forall m l. anOrder(m, l) -> forall a x. exists v. returns3(phiOf, l, a, x, v)
+proof
+  intro m l order a x
+  cases (unfixed_returns[m, l] order)[a, x] as [w ran]
+  by_cases w = True as isTrue
+  { rewrite isTrue in ran
+    exists (a :: x)
+    exact phi_of_what_is_unfixed ran
+  }
+  { cases what_is_not_unfixed ran isTrue as [b z isX less]
+    rewrite isX
+    exists (b :: z)
+    exact phi_of_a_fixed_point[l, a, b, z] less
+  }
+qed
+
+theorem jumps_along_an_atom : forall m l s f. atomic(s) -> jumpsTo(m, l, s, f, f)
+proof
+  intro m l s f isAtom
+  evaluate
+qed
+
+define keepsFamilies(m, l, a) := forall f. family(f) -> family(veblenJumped(m, l, a, f))
+
+define jumpsAreFamilies(m, l, a) :=
+  forall s f h. seqBelow(m, l, s, a) -> family(f) -> jumpsTo(m, l, s, f, h) -> family(h)
+
+theorem the_jumps_along_keep_families :
+  forall m l a.
+    (forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> keepsFamilies(m, l, g))
+    -> jumpsAreFamilies(m, l, a)
+proof
+  intro m l a lower s
+  induction s as head tail forHead forTail
+  { intro f h below isFamily along
+    have same := evaluates_one_value along (jumps_along_an_atom[m, l, s, f] (the (atomic(s))))
+    rewrite same
+    exact isFamily
+  }
+  { intro f h below isFamily along
+    cases the_first_of_a_sequence_below[m, l, head, tail, a] below as [headIn headBelow tailBelow]
+    have next := (lower[head] headIn headBelow)[f] isFamily
+    exact forTail[veblenJumped(m, l, head, f), h] tailBelow next
+      (what_the_jumps_along_the_first_are[m, l, head, tail, f, h] along)
+  }
+qed
+
+theorem what_the_jump_makes_of_each_sequence_is_a_proposition :
+  forall m l a f x s.
+    anOrder(m, l) -> linearOn(m, l) -> jumpsAreFamilies(m, l, a) -> family(f)
+    -> exists t. applies(veblenSeqs(m, l, a, f, x), s, t) /\ proposition(t)
+proof
+  intro m l a f x s order linear families isFamily
+  have principals := the_principal_terms_are_an_order[m, l] order linear
+  cases (indicesBelow_returns[m, l] order)[s, a] as [w below]
+  by_cases w = True as isTrue
+  { rewrite isTrue in below
+    cases jumps_along_return[m, l, s, f] as [h along]
+    cases (phiOf_returns[m, l] order)[a, x] as [v made]
+    have hFamily := families[s, f, h] below isFamily along
+    have props := the_jump_in_makes_propositions[phiMember(m, l), phiOrd(m, l), inhabitedOf(h)]
+      principals (a_family_made_propositions[h] hFamily)
+    cases props[v] as [t ran tProp]
+    have same := a_program_returns_one_value ran
+      the_jump_in_returns[phiMember(m, l), phiOrd(m, l), inhabitedOf(h), v]
+    rewrite same in tProp
+    exists every(jumpFamilyIn(phiMember(m, l), phiOrd(m, l), inhabitedOf(h), v))
+    split
+    { exact what_the_jump_makes_of_a_sequence_below[m, l, a, f, x, s, h, v] below along made }
+    { exact tProp }
+  }
+  { exists trivial()
+    split
+    { exact what_the_jump_makes_of_another_sequence[m, l, a, f, x, s, w] below isTrue }
+    { exact a_test_is_a_proposition[Nil, Nil] }
+  }
+qed
+
+theorem the_jump_makes_propositions_of_families :
+  forall m l a f.
+    anOrder(m, l) -> linearOn(m, l) -> jumpsAreFamilies(m, l, a) -> family(f)
+    -> propositions(veblenJumped(m, l, a, f))
+proof
+  intro m l a f order linear families isFamily x
+  have each := what_the_jump_makes_of_each_sequence_is_a_proposition[m, l, a, f, x]
+  have seqFamily : family(veblenSeqs(m, l, a, f, x)) {
+    intro s
+    cases each[s] order linear families isFamily as [t ran tProp]
+    cases tProp as [tType tCanon]
+    exists t
+    split
+    { exact ran }
+    { exact tType }
+  }
+  have eachProp : forall s t. applies(veblenSeqs(m, l, a, f, x), s, t) -> proposition(t) {
+    intro s t ran
+    cases each[s] order linear families isFamily as [t2 ran2 t2Prop]
+    have same := a_program_returns_one_value ran ran2
+    rewrite same
+    exact t2Prop
+  }
+  exists every(veblenSeqs(m, l, a, f, x))
+  split
+  { exact what_the_jump_makes[m, l, a, f, x] }
+  { exact a_universal_is_a_proposition seqFamily eachProp }
+qed
+
+-- J_a keeps families if every J_g with g below a does.
+theorem the_jump_keeps_families :
+  forall m l a.
+    anOrder(m, l) -> linearOn(m, l)
+    -> (forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> keepsFamilies(m, l, g))
+    -> keepsFamilies(m, l, a)
+proof
+  intro m l a order linear lower f isFamily
+  have families := the_jumps_along_keep_families[m, l, a] lower
+  exact propositions_make_a_family[veblenJumped(m, l, a, f)]
+    (the_jump_makes_propositions_of_families[m, l, a, f] order linear families isFamily)
+qed
+
+theorem what_the_jump_says :
+  forall m l a f x s h v.
+    anOrder(m, l) -> linearOn(m, l) -> jumpsAreFamilies(m, l, a) -> family(f)
+    -> holdsAt(inhabitedOf(veblenJumped(m, l, a, f)), x)
+    -> seqBelow(m, l, s, a) -> jumpsTo(m, l, s, f, h) -> returns3(phiOf, l, a, x, v)
+    -> holdsAt(jumpedIn(phiMember(m, l), phiOrd(m, l), inhabitedOf(h)), v)
+proof
+  intro m l a f x s h v order linear families isFamily holding below along made
+  have props := the_jump_makes_propositions_of_families[m, l, a, f] order linear families isFamily
+  cases holding_as_inhabited_is_holding[veblenJumped(m, l, a, f), x] props holding
+    as [t ran standing]
+  have same := a_program_returns_one_value ran what_the_jump_makes[m, l, a, f, x]
+  rewrite same in standing
+  have inSeq := every_holds_of_each standing
+    (what_the_jump_makes_of_a_sequence_below[m, l, a, f, x, s, h, v] below along made)
+  exists every(jumpFamilyIn(phiMember(m, l), phiOrd(m, l), inhabitedOf(h), v))
+  split
+  { exact the_jump_in_returns[phiMember(m, l), phiOrd(m, l), inhabitedOf(h), v] }
+  { exact inSeq }
+qed
+
+theorem what_says_the_jump :
+  forall m l a f x.
+    anOrder(m, l) -> linearOn(m, l) -> jumpsAreFamilies(m, l, a) -> family(f)
+    -> (forall s h v.
+          seqBelow(m, l, s, a) -> jumpsTo(m, l, s, f, h) -> returns3(phiOf, l, a, x, v)
+          -> holdsAt(jumpedIn(phiMember(m, l), phiOrd(m, l), inhabitedOf(h)), v))
+    -> holdsAt(inhabitedOf(veblenJumped(m, l, a, f)), x)
+proof
+  intro m l a f x order linear families isFamily saying
+  have props := the_jump_makes_propositions_of_families[m, l, a, f] order linear families isFamily
+  have each := what_the_jump_makes_of_each_sequence_is_a_proposition[m, l, a, f, x]
+  have seqFamily : family(veblenSeqs(m, l, a, f, x)) {
+    intro s
+    cases each[s] order linear families isFamily as [t ran tProp]
+    cases tProp as [tType tCanon]
+    exists t
+    split
+    { exact ran }
+    { exact tType }
+  }
+  have eachStands : forall s t. applies(veblenSeqs(m, l, a, f, x), s, t) -> stands(t) {
+    intro s t ran
+    cases (indicesBelow_returns[m, l] order)[s, a] as [w below]
+    by_cases w = True as isTrue
+    { rewrite isTrue in below
+      cases jumps_along_return[m, l, s, f] as [h along]
+      cases (phiOf_returns[m, l] order)[a, x] as [v made]
+      have same := a_program_returns_one_value ran
+        (what_the_jump_makes_of_a_sequence_below[m, l, a, f, x, s, h, v] below along made)
+      rewrite same
+      cases saying[s, h, v] below along made as [t2 ran2 standing2]
+      have same2 := a_program_returns_one_value ran2
+        the_jump_in_returns[phiMember(m, l), phiOrd(m, l), inhabitedOf(h), v]
+      rewrite same2 in standing2
+      exact standing2
+    }
+    { have same := a_program_returns_one_value ran
+        (what_the_jump_makes_of_another_sequence[m, l, a, f, x, s, w] below isTrue)
+      rewrite same
+      exact the_trivial_stands
+    }
+  }
+  have holding : holdsAt(veblenJumped(m, l, a, f), x) {
+    exists every(veblenSeqs(m, l, a, f, x))
+    split
+    { exact what_the_jump_makes[m, l, a, f, x] }
+    { exact every_stands seqFamily eachStands }
+  }
+  exact holding_is_holding_as_inhabited[veblenJumped(m, l, a, f), x] props holding
+qed
+
+theorem appending_to_a_sequence_below_returns :
+  forall m l s a z. seqBelow(m, l, s, a) -> exists w. returns2(append, s, z, w)
+proof
+  intro m l s
+  induction s as head tail forHead forTail
+  { intro a z below
+    cases below as [level running]
+    symex running depth 6 opaque indicesBelow
+    exists z
+    evaluate
+  }
+  { intro a z below
+    cases the_first_of_a_sequence_below[m, l, head, tail, a] below as [headIn headBelow tailBelow]
+    cases forTail[a, z] tailBelow as [w ran]
+    exists (head :: w)
+    evaluate
+  }
+qed
+
+theorem members_are_at_most_the_first :
+  forall m l.
+    anOrder(m, l)
+    -> forall b c more r rest.
+         descends(m, l, c :: more) -> returns2(append, b, r :: rest, c :: more) -> atMostBy(l, r, c)
+proof
+  intro m l order b
+  induction b as head tail forHead forTail
+  { intro c more r rest isDesc appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    exact each_is_at_most_itself[l, c]
+  }
+  { intro c more r rest isDesc appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have tailRan : returns2(append, tail, r :: rest, more) { evaluate }
+    cases the_parts_of_a_descending_list isDesc as [cIn moreDesc bounded]
+    cases a_tree_is_a_pair_or_not[more] as [next later isMore]
+    { rewrite isMore in tailRan
+      rewrite isMore in moreDesc
+      rewrite isMore in bounded
+      have toNext := forTail[next, later, r, rest] moreDesc tailRan
+      have nextAtMost : atMostBy(l, next, c) {
+        cases bounded as [level2 bounding]
+        symex bounding depth 6 opaque noGreaterThan
+        evaluate
+      }
+      exact at_most_is_transitive order toNext nextAtMost
+    }
+    { cases tailRan as [level3 running3]
+      symex running3 depth 6 opaque append
+    }
+  }
+qed
+
+theorem the_members_of_a_list_below_one_member_are_below_it :
+  forall m l b r rest g v.
+    anOrder(m, l) -> descends(m, l, g) -> lexLess(l, g, [v]) -> returns2(append, b, r :: rest, g)
+    -> returns2(l, r, v, True)
+proof
+  intro m l b r rest g v order isDesc lexed appended
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  cases a_tree_is_a_pair_or_not[g] as [c more isG]
+  { rewrite isG in isDesc
+    rewrite isG in lexed
+    rewrite isG in appended
+    have atMost := (members_are_at_most_the_first[m, l] order)[b, c, more, r, rest] isDesc appended
+    cases lAnswers[c, v] as [w ran]
+    by_cases w = True as isTrue
+    { rewrite isTrue in ran
+      exact less_than_what_is_less order atMost ran
+    }
+    { have notLess := an_answer_other_than_true ran isTrue
+      cases lexically_below_with_the_same_first lexed notLess as [same restBelow]
+      have never := nothing_is_lexically_below_the_empty_list[l, more] restBelow
+      contradiction
+    }
+  }
+  { cases appended as [level running]
+    symex running depth 6 opaque append
+  }
+qed
+
+-- From holding below b to holding below b with the members of a list
+-- after it, if the jump holds of each of them.
+theorem holding_below_goes_on_through_its_members :
+  forall m l.
+    anOrder(m, l)
+    -> forall rest f b c g.
+         propositions(f) -> descends(m, l, g) -> returns2(append, b, c :: rest, g)
+         -> (forall b2 r rest2.
+               returns2(append, b2, r :: rest2, c :: rest) -> holdsAt(jumpedIn(m, l, f), r))
+         -> stands(listsBelow(m, l, f, b))
+         -> stands(listsBelow(m, l, f, g))
+proof
+  intro m l order rest
+  induction rest as head tail forHead forTail
+  { intro f b c g allProps gDesc appended members lower
+    have suffixDesc :=
+      what_follows_in_a_descending_list_descends[m, l, b, c :: rest, g] gDesc appended
+    cases the_parts_of_a_descending_list suffixDesc as [cIn restDesc bounded]
+    cases restDesc as [level testing]
+    symex testing depth 6 opaque isDescending
+    have first : returns2(append, Nil, c :: rest, c :: rest) { evaluate }
+    have jumpAtC := members[Nil, c, rest] first
+    exact (the_jump_in_passes_on[m, l, f, c] order allProps jumpAtC)[b, g] gDesc appended lower
+  }
+  { intro f b c g allProps gDesc appended members lower
+    cases appending_one_then_more[b, c, head :: tail, g] appended as [longer first second]
+    have longerDesc :=
+      what_a_descending_list_continues_descends[m, l, longer, head :: tail, g] gDesc second
+    have atFirst : returns2(append, Nil, c :: head :: tail, c :: head :: tail) { evaluate }
+    have jumpAtC := members[Nil, c, head :: tail] atFirst
+    have upper := (the_jump_in_passes_on[m, l, f, c] order allProps jumpAtC)[b, longer]
+      longerDesc first lower
+    have laterMembers :
+      forall b2 r rest2.
+        returns2(append, b2, r :: rest2, head :: tail) -> holdsAt(jumpedIn(m, l, f), r) {
+      intro b2 r rest2 later
+      have shifted : returns2(append, c :: b2, r :: rest2, c :: head :: tail) {
+        cases later as [level3 running3]
+        evaluate
+      }
+      exact members[c :: b2, r, rest2] shifted
+    }
+    exact forTail[f, longer, head, g] allProps gDesc second laterMembers upper
+  }
+qed
+
+-- A family of types progressive along the terms, as it has members.
+define phiProgressive(m, l, f) := progressiveAlong(phiTerms(m, l), phiTermOrder(m, l), inhabitedOf(f))
+
+define keepsProgress(m, l, a) :=
+  forall f. family(f) -> phiProgressive(m, l, f) -> phiProgressive(m, l, veblenJumped(m, l, a, f))
+
+theorem the_jumps_along_keep_progress :
+  forall m l a.
+    (forall g.
+       returns1(m, g, True) -> returns2(l, g, a, True) -> keepsFamilies(m, l, g) /\ keepsProgress(m, l, g))
+    -> forall s f h.
+         seqBelow(m, l, s, a) -> family(f) -> phiProgressive(m, l, f) -> jumpsTo(m, l, s, f, h)
+         -> family(h) /\ phiProgressive(m, l, h)
+proof
+  intro m l a lower s
+  induction s as head tail forHead forTail
+  { intro f h below isFamily isProg along
+    have same := evaluates_one_value along (jumps_along_an_atom[m, l, s, f] (the (atomic(s))))
+    rewrite same
+    split
+    { exact isFamily }
+    { exact isProg }
+  }
+  { intro f h below isFamily isProg along
+    cases the_first_of_a_sequence_below[m, l, head, tail, a] below as [headIn headBelow tailBelow]
+    cases lower[head] headIn headBelow as [keepsFam keepsProg]
+    exact forTail[veblenJumped(m, l, head, f), h] tailBelow (keepsFam[f] isFamily)
+      (keepsProg[f] isFamily isProg) (what_the_jumps_along_the_first_are[m, l, head, tail, f, h] along)
+  }
+qed
+
+theorem a_principal_term_alone_is_a_term :
+  forall m l p. returns1(phiMember(m, l), p, True) -> descends(phiMember(m, l), phiOrd(m, l), [p])
+proof
+  intro m l p pIn
+  cases a_tree_is_a_pair_or_not[p] as [a x isP]
+  { rewrite isP
+    rewrite isP in pIn
+    cases the_parts_of_a_principal_term[m, l, a, x] pIn as [aIn xDesc isUnfixed]
+    cases aIn as [levelA runA]
+    symex runA depth 1
+    evaluate
+  }
+  { have never : returns1(phiMember(m, l), p, False) { evaluate }
+    have same := evaluates_one_value pIn never
+    contradiction
+  }
+qed
+
+-- Of p below v: the jump of every J_s f holds at p.
+define jumpsHoldAt(m, l, a, f, v, p) :=
+  forall s h.
+    seqBelow(m, l, s, a) -> jumpsTo(m, l, s, f, h) -> returns1(phiMember(m, l), p, True)
+    -> phiLess(m, l, p, v)
+    -> holdsAt(jumpedIn(phiMember(m, l), phiOrd(m, l), inhabitedOf(h)), p)
+
+-- J_a keeps families progressive if every J_g with g below a does. Of
+-- x: the jumps hold at the principal terms below φ(a, x), by induction
+-- on them; with a lesser index g by J_g, at the terms below them by
+-- the induction; with a as index by what J_a f holds below x; with a
+-- greater one by what J_a f holds below x as well, as they are φ(a, ·)
+-- of themselves.
+theorem the_jump_keeps_progress :
+  forall m l a.
+    anOrder(m, l) -> linearOn(m, l) -> returns1(m, a, True)
+    -> (forall g.
+          returns1(m, g, True) -> returns2(l, g, a, True)
+          -> keepsFamilies(m, l, g) /\ keepsProgress(m, l, g))
+    -> keepsProgress(m, l, a)
+proof
+  intro m l a order linear aIn lower f isFamily isProg
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  have principals := the_principal_terms_are_an_order[m, l] order linear
+  have terms := the_terms_are_an_order[m, l] order linear
+  have famLower : forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> keepsFamilies(m, l, g) {
+    intro g gIn gBelow
+    cases lower[g] gIn gBelow as [keepsFam keepsProg]
+    exact keepsFam
+  }
+  have families := the_jumps_along_keep_families[m, l, a] famLower
+  have jumpsOk := the_jumps_along_keep_progress[m, l, a] lower
+  intro x xIn belowX
+  have xDesc := (isDescending_answers_as_lists_of[phiMember(m, l), phiOrd(m, l)] principals)[x, True]
+    xIn
+  cases phi_of_a_term_is_a_principal_term[m, l, a, x] order aIn xDesc as [v made vIn]
+  have claim : forall t. jumpsHoldAt(m, l, a, f, v, t)
+      /\ (forall b r rest. returns2(append, b, r :: rest, t) -> jumpsHoldAt(m, l, a, f, v, r)) {
+    intro t
+    induction t as head tail forHead forTail
+    { split
+      { intro s2 h2 below2 along2 tIn tBelow
+        have never : returns1(phiMember(m, l), t, False) { evaluate }
+        have same := evaluates_one_value tIn never
+        contradiction
+      }
+      { intro b r rest appended
+        cases appended as [level running]
+        symex running depth 6 opaque append
+      }
+    }
+    { cases forHead as [headAt headMembers]
+      cases forTail as [tailAt tailMembers]
+      split
+      { intro s2 h2 below2 along2 tIn tBelow
+        cases the_parts_of_a_principal_term[m, l, head, tail] tIn as [gIn tailDesc isUnfixed]
+        have tailIn := lists_of_answer_as_isDescending[phiMember(m, l), phiOrd(m, l), tail, True]
+          tailDesc
+        have atSelf := a_principal_term_is_phi_of_its_parts[m, l, head, tail] tIn
+        cases jumpsOk[s2, f, h2] below2 isFamily isProg along2 as [h2Family h2Prog]
+        cases two_indices_compare[m, l, head, a] order linear gIn aIn as [w1 w2 ran1 ran2 ways]
+        cases ways
+        { rewrite ways1 in ran1
+          have lexed := below_phi_with_a_lesser_index[m, l, a, x, v, head, tail] order made ran1 tBelow
+          cases lower[head] gIn ran1 as [gFam gProg]
+          have jFamily := gFam[h2] h2Family
+          have jProg := gProg[h2] h2Family h2Prog
+          have jProps := a_family_made_propositions[veblenJumped(m, l, head, h2)] jFamily
+          cases appending_to_a_sequence_below_returns[m, l, s2, a, [head]] below2 as [s3 appendedS]
+          have s3Below := a_sequence_below_goes_on[m, l, s2, head, a, s3] below2 gIn ran1 appendedS
+          have s3Along := jumps_along_one_more[m, l, s2, head, f, h2, s3] along2 appendedS
+          have members :
+            forall b r rest.
+              returns2(append, b, r :: rest, tail)
+              -> holdsAt(jumpedIn(phiMember(m, l), phiOrd(m, l),
+                   inhabitedOf(veblenJumped(m, l, head, h2))), r) {
+            intro b r rest appended
+            have rIn := a_member_of_a_descending_list_is_in_the_order[phiMember(m, l), phiOrd(m, l),
+              b, r, rest, tail] tailDesc appended
+            have rBelow := the_members_of_a_list_below_one_member_are_below_it[phiMember(m, l),
+              phiOrd(m, l), b, r, rest, tail, v] principals tailDesc lexed appended
+            exact (tailMembers[b, r, rest] appended)[s3, veblenJumped(m, l, head, h2)]
+              s3Below s3Along rIn rBelow
+          }
+          have none := nothing_is_needed_below_the_empty_list[phiMember(m, l), phiOrd(m, l),
+            inhabitedOf(veblenJumped(m, l, head, h2))] principals jProps
+          have belowTail :
+            stands(listsBelow(phiMember(m, l), phiOrd(m, l),
+              inhabitedOf(veblenJumped(m, l, head, h2)), tail)) {
+            cases a_tree_is_a_pair_or_not[tail] as [c more isTail]
+            { rewrite isTail in members
+              rewrite isTail in tailDesc
+              rewrite isTail
+              have fromNothing : returns2(append, Nil, c :: more, c :: more) { evaluate }
+              exact (holding_below_goes_on_through_its_members[phiMember(m, l), phiOrd(m, l)]
+                  principals)[more, inhabitedOf(veblenJumped(m, l, head, h2)), Nil, c, c :: more]
+                jProps tailDesc fromNothing members none
+            }
+            { cases tailDesc as [levelT testingT]
+              symex testingT depth 6 opaque isDescending
+              exact none
+            }
+          }
+          have atTail := (progressive_by_types[phiTerms(m, l), phiTermOrder(m, l),
+            inhabitedOf(veblenJumped(m, l, head, h2))] terms jProps jProg)[tail] tailIn belowTail
+          have famsG : forall g. returns1(m, g, True) -> returns2(l, g, head, True) -> keepsFamilies(m, l, g) {
+            intro g g2In g2Below
+            exact famLower[g] g2In (lTransitive g2Below ran1)
+          }
+          exact what_the_jump_says[m, l, head, h2, tail, Nil, h2, head :: tail] order linear
+            (the_jumps_along_keep_families[m, l, head] famsG) h2Family atTail
+            (nothing_is_a_sequence_below[m, l, head]) (jumps_along_nothing[m, l, h2]) atSelf
+        }
+        { rewrite ways1 in tBelow
+          rewrite ways1 in atSelf
+          rewrite ways1
+          have lexed := below_phi_with_the_same_index[m, l, a, x, v, tail] order linear made tBelow
+          have atTail := belowX[tail] tailIn (lex_of_answers_as_lexBelow[phiOrd(m, l), tail, x, True] lexed)
+          exact what_the_jump_says[m, l, a, f, tail, s2, h2, a :: tail] order linear families isFamily
+            atTail below2 along2 atSelf
+        }
+        { rewrite ways1 in ran2
+          have lexed := below_phi_with_a_greater_index[m, l, a, x, v, head, tail]
+            order linear made ran2 tBelow
+          have singleDesc := a_principal_term_alone_is_a_term[m, l, head :: tail] tIn
+          have singleIn := lists_of_answer_as_isDescending[phiMember(m, l), phiOrd(m, l),
+            [head :: tail], True] singleDesc
+          have atSingle := belowX[[head :: tail]] singleIn
+            (lex_of_answers_as_lexBelow[phiOrd(m, l), [head :: tail], x, True] lexed)
+          exact what_the_jump_says[m, l, a, f, [head :: tail], s2, h2, head :: tail]
+            order linear families isFamily atSingle below2 along2 (phi_of_a_fixed_point[l, a, head, tail] ran2)
+        }
+      }
+      { intro b r rest appended
+        cases appended as [level running]
+        symex running depth 6 opaque append
+        { exact headAt }
+        { have isB : b = b { reflexivity }
+          find (bFirst :: bRest) = whole as bParts
+          have tailRan : returns2(append, bRest, r :: rest, tail) { evaluate }
+          exact tailMembers[bRest, r, rest] tailRan
+        }
+      }
+    }
+  }
+  have saying :
+    forall s h v2.
+      seqBelow(m, l, s, a) -> jumpsTo(m, l, s, f, h) -> returns3(phiOf, l, a, x, v2)
+      -> holdsAt(jumpedIn(phiMember(m, l), phiOrd(m, l), inhabitedOf(h)), v2) {
+    intro s h v2 below along made2
+    have sameV := evaluates_one_value made2 made
+    rewrite sameV
+    cases jumpsOk[s, f, h] below isFamily isProg along as [hFamily hProg]
+    have hProps := a_family_made_propositions[h] hFamily
+    have lowerJumps :
+      forall p.
+        returns1(phiMember(m, l), p, True) -> returns2(phiOrd(m, l), p, v, True)
+        -> holdsAt(jumpedIn(phiMember(m, l), phiOrd(m, l), inhabitedOf(h)), p) {
+      intro p pIn pBelow
+      cases claim[p] as [atP atMembers]
+      exact atP[s, h] below along pIn pBelow
+    }
+    exact (the_jump_in_of_a_progressive_family_is_progressive[phiMember(m, l), phiOrd(m, l),
+      inhabitedOf(h)] principals hProps hProg)[v] vIn lowerJumps
+  }
+  exact what_says_the_jump[m, l, a, f, x] order linear families isFamily saying
+qed
