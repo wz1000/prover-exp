@@ -390,6 +390,13 @@ tests =
             "theories/fixedpoints.px"
             "transfinite_induction_up_to_the_first_fixed_point_of_epsilon"
         , rests "theories/wellordering.px" "transfinite_induction_for_a_formula"
+        , rests "theories/lifted.px" "holdsLowAt_returns"
+        , rests
+            "theories/inductionhigh.px"
+            "transfinite_induction_up_to_epsilon_zero_at_level_one"
+        , rests "theories/orderhigh.px" "induction_at_level_one_gives_induction_at_level_zero"
+        , rests "theories/sumsalong.px" "a_sum_along_an_inductive_order_is_inductive"
+        , rests "theories/iterated.px" "transfinite_induction_up_to_phi_two_of_epsilon_zero"
         ]
     , testGroup
         "truth"
@@ -404,6 +411,25 @@ tests =
         , rests "theories/independence.px" "a_formula_without_a_variable_is_unmoved"
         , rests "theories/good.px" "clashing_terms_are_not_equal_in"
         , rests "theories/sequents.px" "induction_is_sound"
+        , rests "theories/deciding.px" "what_the_evaluator_finds_is_an_evaluation"
+        , rests "theories/clauses.px" "unfold_returns_scoped"
+        , rests "theories/folding.px" "running_is_sound"
+        , testCase "accepts no proof of what is false by the logic of trees with evaluation" $ do
+            loaded <- checked "theories/firstorder.px"
+            mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
+            let global name =
+                  maybe (assertFailure "a function is missing") pure $
+                    Map.lookup name loaded.context.globals
+            check <- global "check"
+            withEvaluation <- global "withEvaluation"
+            areWithEvaluation <- global "areWithEvaluation"
+            let refuted = returns check (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
+            fmap (.concl) (lookup "the_logic_of_trees_with_evaluation_is_consistent" loaded.proved)
+              @?= Just
+                ( All "proofs" . All "d" $
+                    returns areWithEvaluation (bound I1) "True"
+                      `Imp` (returns withEvaluation (bound IZ) "True" `Imp` (refuted `Imp` Bot))
+                )
         ]
     ]
   where
