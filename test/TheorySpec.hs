@@ -323,6 +323,22 @@ tests =
                 ( All "given" . Ex "w" $
                     returns check (bound I1) (bound IZ) `And` (proved `Or` refused)
                 )
+        , testCase "accepts no proof of what is false by the rules of the connectives and of equality" $ do
+            loaded <- checked "theories/consistency.px"
+            mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
+            let global name =
+                  maybe (assertFailure "a function is missing") pure $
+                    Map.lookup name loaded.context.globals
+            check <- global "check"
+            plain <- global "plain"
+            fmap (.concl) (lookup "the_plain_rules_are_consistent" loaded.proved)
+              @?= Just
+                ( All "proofs" . All "d" $
+                    returns plain (bound IZ) "True"
+                      `Imp` ( returns check (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
+                                `Imp` Bot
+                            )
+                )
         ]
     , testGroup
         "pigeonhole"

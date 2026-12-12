@@ -1,0 +1,356 @@
+-- The rules of the connectives and of equality prove nothing false, as
+-- the checker written in the language applies them.
+--
+-- A formula built from equations by the connectives holds or not, and
+-- a program tells which. What such a proof proves holds if its
+-- hypotheses do: by induction on the proof, each rule keeping it so.
+-- What is false does not hold, so no such proof proves it outright.
+
+import ../self/check
+import ../self/truth
+import determinism
+import equations
+import held
+
+-- What the proof proves holds, if its hypotheses do.
+define sounds(d) :=
+  returns1(plain, d, True)
+  -> forall table known g p.
+       returns3(checkGiven, table, known, d, Proved g p) -> allHeld(g) -> held(p)
+
+-- The proofs of a rule's premises are among the first three of what
+-- follows its name.
+define soundsWithin(t) :=
+  sounds(t)
+  /\ (forall a r. t = a :: r -> sounds(a))
+  /\ (forall a b r. t = a :: b :: r -> sounds(b))
+  /\ (forall a b c r. t = a :: b :: c :: r -> sounds(c))
+
+theorem plain_proofs_are_sound_within : forall t. soundsWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro isPlain table known g p checking gHeld
+      cases isPlain as [level testing]
+      symex testing depth 40 opaque plain
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { split
+        { intro a b r same have never := atom same contradiction }
+        { intro a b c r same have never := atom same contradiction }
+      }
+    }
+  }
+  { cases forHead as [headSounds headFirst headSecond headThird]
+    cases forTail as [tailSounds tailFirst tailSecond tailThird]
+    split
+    { intro isPlain table known g p checking gHeld
+      cases isPlain as [level testing]
+      symex testing depth 40 opaque plain
+      { cases checking as [level2 running]
+        symex running depth 30 opaque checkGiven member isFormula
+        cases gHeld as [level3 holding]
+        symex holding depth 8 opaque all truth
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premisePlain : returns1(plain, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula remove
+        find Eval levelA [two, checkGiven, table, one :: known] bodyA (Proved hyps after)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, one :: known, two, Proved hyps after) {
+          evaluate
+        }
+        have removed : returns2(remove, one, hyps, g) { evaluate }
+        cases truth_always_returns[one] as [w1 ran1 either1]
+        cases either1
+        { find w1 = True as yes1
+          rewrite yes1 in ran1
+          have hypsHeld := held_without_one_are_held removed ran1 gHeld
+          have afterHeld := (tailSecond isTail) premisePlain premiseRan hypsHeld
+          evaluate
+        }
+        { find w1 = False as no1
+          rewrite no1 in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have firstPlain : returns1(plain, one, True) { evaluate }
+        have secondPlain : returns1(plain, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven union
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA (Imp before p))
+          as firstRun
+        find Eval levelB [two, checkGiven, table, known] bodyB (Proved hypsB before)
+          as secondRun
+        have firstRan : returns3(checkGiven, table, known, one, Proved hypsA (Imp before p)) {
+          evaluate
+        }
+        have secondRan : returns3(checkGiven, table, known, two, Proved hypsB before) {
+          evaluate
+        }
+        have joined : returns2(union, hypsA, hypsB, g) { evaluate }
+        cases held_in_a_union_are_held joined gHeld as [heldA heldB]
+        have impHeld := (tailFirst isTail) firstPlain firstRan heldA
+        have beforeHeld := (tailSecond isTail) secondPlain secondRan heldB
+        exact a_held_implication_passes_on impHeld beforeHeld
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have firstPlain : returns1(plain, one, True) { evaluate }
+        have secondPlain : returns1(plain, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven union
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA former)
+          as firstRun
+        find Eval levelB [two, checkGiven, table, known] bodyB (Proved hypsB latter)
+          as secondRun
+        have firstRan : returns3(checkGiven, table, known, one, Proved hypsA former) {
+          evaluate
+        }
+        have secondRan : returns3(checkGiven, table, known, two, Proved hypsB latter) {
+          evaluate
+        }
+        have joined : returns2(union, hypsA, hypsB, g) { evaluate }
+        cases held_in_a_union_are_held joined gHeld as [heldA heldB]
+        have formerHeld := (tailFirst isTail) firstPlain firstRan heldA
+        have latterHeld := (tailSecond isTail) secondPlain secondRan heldB
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premisePlain : returns1(plain, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g (And p other))
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g (And p other)) {
+          evaluate
+        }
+        have bothHeld := (tailFirst isTail) premisePlain premiseRan gHeld
+        cases bothHeld as [level3 holding]
+        symex holding depth 8 opaque truth
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premisePlain : returns1(plain, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g (And other p))
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g (And other p)) {
+          evaluate
+        }
+        have bothHeld := (tailFirst isTail) premisePlain premiseRan gHeld
+        cases bothHeld as [level3 holding]
+        symex holding depth 8 opaque truth
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premisePlain : returns1(plain, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g former)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g former) {
+          evaluate
+        }
+        have formerHeld := (tailFirst isTail) premisePlain premiseRan gHeld
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premisePlain : returns1(plain, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved g latter)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, two, Proved g latter) {
+          evaluate
+        }
+        have latterHeld := (tailSecond isTail) premisePlain premiseRan gHeld
+        cases truth_always_returns[one] as [w1 ran1 either1]
+        cases either1
+        { find w1 = True as yes1
+          rewrite yes1 in ran1
+          evaluate
+        }
+        { find w1 = False as no1
+          rewrite no1 in ran1
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        have firstPlain : returns1(plain, one, True) { evaluate }
+        have secondPlain : returns1(plain, two, True) { evaluate }
+        have thirdPlain : returns1(plain, three, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven union remove
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA (Or former latter))
+          as firstRun
+        find Eval levelB [two, checkGiven, table, former :: known] bodyB (Proved hypsB p)
+          as secondRun
+        find Eval levelC [three, checkGiven, table, latter :: known] bodyC (Proved hypsC p)
+          as thirdRun
+        find Eval levelD [hypsB, former, remove] bodyD restB as removingB
+        find Eval levelE [hypsC, latter, remove] bodyE restC as removingC
+        find Eval levelF [restC, restB, union] bodyF joinedBC as joiningBC
+        have ranA : returns3(checkGiven, table, known, one, Proved hypsA (Or former latter)) {
+          evaluate
+        }
+        have ranB : returns3(checkGiven, table, former :: known, two, Proved hypsB p) {
+          evaluate
+        }
+        have ranC : returns3(checkGiven, table, latter :: known, three, Proved hypsC p) {
+          evaluate
+        }
+        have removedB : returns2(remove, former, hypsB, restB) { evaluate }
+        have removedC : returns2(remove, latter, hypsC, restC) { evaluate }
+        have joinedInner : returns2(union, restB, restC, joinedBC) { evaluate }
+        have joinedOuter : returns2(union, hypsA, joinedBC, g) { evaluate }
+        cases held_in_a_union_are_held joinedOuter gHeld as [heldA heldBC]
+        cases held_in_a_union_are_held joinedInner heldBC as [heldRestB heldRestC]
+        have orHeld := (tailFirst isTail) firstPlain ranA heldA
+        cases one_part_of_a_held_disjunction_is_held orHeld
+        { have formerHeld : held(former) { evaluate }
+          have heldB := held_without_one_are_held removedB formerHeld heldRestB
+          exact (tailSecond isTail) secondPlain ranB heldB
+        }
+        { have latterHeld : held(latter) { evaluate }
+          have heldC := held_without_one_are_held removedC latterHeld heldRestC
+          exact (tailThird isTail) thirdPlain ranC heldC
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premisePlain : returns1(plain, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved g Bot) as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, two, Proved g Bot) { evaluate }
+        have botHeld := (tailSecond isTail) premisePlain premiseRan gHeld
+        exfalso
+        exact what_is_false_is_not_held botHeld
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isTerm
+        cases value_always_returns[one] as [value1 valued1]
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premisePlain : returns1(plain, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven apart
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g equation)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g equation) {
+          evaluate
+        }
+        have equationHeld := (tailFirst isTail) premisePlain premiseRan gHeld
+        find Eval levelB envB bodyB (Some (p :: second)) as partingRun
+        have parted : returns1(apart, equation, Some (p :: second)) { evaluate }
+        cases the_halves_of_a_held_equation_are_held parted equationHeld
+          as [firstHeld secondHeld]
+        exact firstHeld
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premisePlain : returns1(plain, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven apart
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g equation)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g equation) {
+          evaluate
+        }
+        have equationHeld := (tailFirst isTail) premisePlain premiseRan gHeld
+        find Eval levelB envB bodyB (Some (first :: p)) as partingRun
+        have parted : returns1(apart, equation, Some (first :: p)) { evaluate }
+        cases the_halves_of_a_held_equation_are_held parted equationHeld
+          as [firstHeld secondHeld]
+        exact secondHeld
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premisePlain : returns1(plain, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven clash
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g (Equal lhs rhs))
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g (Equal lhs rhs)) {
+          evaluate
+        }
+        have equationHeld := (tailFirst isTail) premisePlain premiseRan gHeld
+        have clashed : returns2(clash, lhs, rhs, True) { evaluate }
+        exfalso
+        exact clashing_terms_are_not_equal clashed equationHeld
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isTerm
+        cases value_always_returns[one] as [value1 valued1]
+        cases value_always_returns[two] as [value2 valued2]
+        by_cases value1 = value2 as same
+        { rewrite same in valued1
+          evaluate
+        }
+        { evaluate }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headSounds
+      }
+      { split
+        { intro a b r same
+          cases same as [sameHead sameTail]
+          exact tailFirst sameTail
+        }
+        { intro a b c r same
+          cases same as [sameHead sameTail]
+          exact tailSecond sameTail
+        }
+      }
+    }
+  }
+qed
+
+-- What is false does not hold, and nothing is assumed.
+theorem no_plain_proof_proves_what_is_false :
+  forall d table known.
+    returns1(plain, d, True) -> not returns3(checkGiven, table, known, d, Proved Nil Bot)
+proof
+  intro d table known isPlain proving
+  cases plain_proofs_are_sound_within[d] as [whole first second third]
+  have none : allHeld(Nil) { evaluate }
+  have botHeld := whole isPlain proving none
+  exact what_is_false_is_not_held botHeld
+qed
+
+-- So of the checker as it is called: with whatever proofs to cite, which
+-- a plain proof does not.
+theorem the_plain_rules_are_consistent :
+  forall proofs d. returns1(plain, d, True) -> not returns1(check, [proofs, d], Proved Nil Bot)
+proof
+  intro proofs d isPlain proving
+  cases proving as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [d, checkGiven, table, Nil] bodyA (Proved Nil Bot) as lastRun
+  have ran : returns3(checkGiven, table, Nil, d, Proved Nil Bot) { evaluate }
+  exact no_plain_proof_proves_what_is_false isPlain ran
+qed
