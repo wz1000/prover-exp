@@ -909,3 +909,766 @@ proof
   }
   { exact what_is_atomic_is_unEps[x] (the (atomic(x))) }
 qed
+
+-- The jumps of a family, one after another.
+
+define returns4(f, a, b, c, d, w) :=
+  evaluates(Nil, App (App (App (App (Quote f) (Quote a)) (Quote b)) (Quote c)) (Quote d), w)
+
+def jumpedInData = fun m l f ->
+  Clo [m, l, f] (App (App (App (App (Quote jumpIn) (Var 1)) (Var 2)) (Var 3)) (Var 0))
+
+-- The n-th jump of f.
+def rec jumpsOf = fun m l n f -> case n of { S :: k -> jumpedInData m l (jumpsOf m l k f) ; _ -> f }
+
+theorem no_jump : forall m l f. returns4(jumpsOf, m, l, 0, f, f)
+proof
+  intro m l f
+  evaluate
+qed
+
+theorem one_jump_more :
+  forall m l k f g. returns4(jumpsOf, m, l, k, f, g) -> returns4(jumpsOf, m, l, S :: k, f, jumpedIn(m, l, g))
+proof
+  intro m l k f g ran
+  evaluate
+qed
+
+theorem jumpsOf_returns : forall m l n f. exists g. returns4(jumpsOf, m, l, n, f, g)
+proof
+  intro m l n f
+  induction n as head tail forHead forTail
+  { exists f
+    evaluate
+  }
+  { by_cases head = S as isS
+    { cases forTail as [g ran]
+      rewrite isS
+      exists jumpedIn(m, l, g)
+      exact one_jump_more ran
+    }
+    { exists f
+      evaluate
+    }
+  }
+qed
+
+-- If the family is progressive along the notations, so are its jumps,
+-- and along the exponents as well.
+
+define progressiveTwice(m, l, g) :=
+  propositions(g)
+  /\ progressiveAlong(epsMember(m, l), epsOrder(l), g)
+  /\ progressiveAlong(veblenMember(m, l), veblenOrder(l), g)
+
+-- Of c: if Eps c is below t, the family holds of it.
+def epsBoundedAt = fun l g t c -> implies (Id Tree (epsBelow l (Eps :: c) t) True) (g (Eps :: c))
+
+notation epsBounded(l, g, t) := Clo [l, g, t] code[c, l, g, t](epsBoundedAt l g t c)
+
+theorem what_the_bounded_family_makes :
+  forall m l g t c.
+    anOrder(m, l) -> propositions(g)
+    -> exists answer made.
+         applies(epsBounded(l, g, t), c, gives(Id Tree answer True, made))
+         /\ applies(g, Eps :: c, made)
+         /\ proposition(made)
+         /\ (answer = True -> epsLess(l, Eps :: c, t))
+         /\ (epsLess(l, Eps :: c, t) -> answer = True)
+proof
+  intro m l g t c order gProps
+  cases (epsBelow_returns[m, l] order)[t, Eps :: c] as [answers lexAnswers]
+  cases answers as [w ran]
+  cases gProps[Eps :: c] as [made ranMade madeProp]
+  exists w made
+  split
+  { cases ranMade as [levelG calling]
+    symex calling depth 1
+    evaluate
+  }
+  { split
+    { exact ranMade }
+    { split
+      { exact madeProp }
+      { split
+        { intro isTrue
+          rewrite isTrue in ran
+          exact ran
+        }
+        { intro isBelow
+          exact evaluates_one_value ran isBelow
+        }
+      }
+    }
+  }
+qed
+
+theorem the_bounded_family_makes_propositions :
+  forall m l g t. anOrder(m, l) -> propositions(g) -> propositions(epsBounded(l, g, t))
+proof
+  intro m l g t order gProps c
+  cases what_the_bounded_family_makes[m, l, g, t, c] order gProps
+    as [answer made applying ranMade madeProp whenTrue whenBelow]
+  exists gives(Id Tree answer True, made)
+  split
+  { exact applying }
+  { exact an_implication_is_a_proposition an_identity_of_trees_is_a_type[answer, True] madeProp }
+qed
+
+theorem what_the_bounded_family_says :
+  forall m l g t c.
+    anOrder(m, l) -> propositions(g) -> holdsAt(epsBounded(l, g, t), c)
+    -> epsLess(l, Eps :: c, t) -> holdsAt(g, Eps :: c)
+proof
+  intro m l g t c order gProps holding isBelow
+  cases what_the_bounded_family_makes[m, l, g, t, c] order gProps
+    as [answer made applying ranMade madeProp whenTrue whenBelow]
+  cases holding as [other ranOther standing]
+  have same := a_program_returns_one_value ranOther applying
+  rewrite same in standing
+  have passed := whenBelow isBelow
+  rewrite passed in standing
+  exists made
+  split
+  { exact ranMade }
+  { exact gives_passes_on standing an_equation_stands[True] }
+qed
+
+theorem what_says_so_is_the_bounded_family :
+  forall m l g t c.
+    anOrder(m, l) -> propositions(g)
+    -> (epsLess(l, Eps :: c, t) -> holdsAt(g, Eps :: c))
+    -> holdsAt(epsBounded(l, g, t), c)
+proof
+  intro m l g t c order gProps saying
+  cases what_the_bounded_family_makes[m, l, g, t, c] order gProps
+    as [answer made applying ranMade madeProp whenTrue whenBelow]
+  cases madeProp as [madeType madeCanon]
+  have passing :
+    forall former latter. former = latter in Id Tree answer True at 0 -> stands(made) {
+    intro former latter member
+    have answerStands := an_identity_with_a_member_stands member
+    have isTrue := a_test_that_stands_passed[answer, True] answerStands
+    cases saying (whenTrue isTrue) as [other ranOther otherStands]
+    have sameMade := a_program_returns_one_value ranOther ranMade
+    rewrite sameMade in otherStands
+    exact otherStands
+  }
+  exists gives(Id Tree answer True, made)
+  split
+  { exact applying }
+  { exact gives_stands an_identity_of_trees_is_a_type[answer, True] madeType passing }
+qed
+
+-- A family progressive along the exponents is progressive along the
+-- notations: of the ε-numbers below a notation it holds by induction
+-- along the order underneath.
+theorem progressive_along_exponents_is_progressive_along_notations :
+  forall m l g.
+    anOrder(m, l) -> inductionAlong(m, l) -> propositions(g)
+    -> progressiveAlong(epsMember(m, l), epsOrder(l), g)
+    -> progressiveAlong(veblenMember(m, l), veblenOrder(l), g)
+proof
+  intro m l g order inductive gProps gProg t tIn belowT
+  have exponents := the_eps_exponents_are_an_order[m, l] order
+  have tDesc := (isDescending_answers_as_lists_of[epsMember(m, l), epsOrder(l)] exponents)[t, True]
+    tIn
+  have tUn := a_notation_is_unEps[m, l, t] tDesc
+  have tExp := eps_exponents_answer_as_epsIn (a_notation_is_an_eps_exponent[m, l, t, True] tUn tDesc)
+  have fromNotations :
+    forall x.
+      returns1(epsMember(m, l), x, True) -> unEps(x) -> epsLess(l, x, t) -> holdsAt(g, x) {
+    intro x xIn xUn xBelow
+    have xIsIn := (epsIn_answers_as_eps_exponents[m, l] order)[x, True] xIn
+    have xDesc := (an_eps_exponent_that_is_unEps_is_a_notation[m, l] order)[x] xUn xIsIn
+    have xLex := (epsBelow_answers_as_lists[m, l] order)[x, t, True] xUn tUn xBelow
+    exact belowT[x]
+      (lists_of_answer_as_isDescending[epsMember(m, l), epsOrder(l), x, True] xDesc)
+      (lex_of_answers_as_lexBelow[epsOrder(l), x, t, True] xLex)
+  }
+  have boundedProps := the_bounded_family_makes_propositions[m, l, g, t] order gProps
+  have boundedProg : progressiveAlong(m, l, epsBounded(l, g, t)) {
+    intro c cIn belowC
+    have saying : epsLess(l, Eps :: c, t) -> holdsAt(g, Eps :: c) {
+      intro cBelowT
+      have cExp := eps_exponents_answer_as_epsIn (a_member_answers_as_an_eps_exponent[m, l, c, True] cIn)
+      have lower :
+        forall x.
+          returns1(epsMember(m, l), x, True) -> returns2(epsOrder(l), x, Eps :: c, True)
+          -> holdsAt(g, x) {
+        intro x xIn xBelow
+        have xBelowE := (epsBelow_answers_as_the_order_of_exponents[m, l] order)[x, Eps :: c, True]
+          xBelow
+        have xBelowT := (epsBelow_is_transitive[m, l] order)[x, Eps :: c, t] xBelowE cBelowT
+        cases isEps_returns[x] as [wx testedX]
+        by_cases wx = True as xTag
+        { rewrite xTag in testedX
+          cases what_is_eps_is_tagged testedX as [d isX]
+          rewrite isX
+          rewrite isX in xIn
+          rewrite isX in xBelowE
+          rewrite isX in xBelowT
+          have dIn := (an_eps_exponent_is_a_member[m, l] order)[d]
+            ((epsIn_answers_as_eps_exponents[m, l] order)[Eps :: d, True] xIn)
+          have dc := (eps_answer_as_members_compare[m, l] order)[d, c, True] xBelowE
+          exact what_the_bounded_family_says[m, l, g, t, d] order gProps (belowC[d] dIn dc) xBelowT
+        }
+        { have xUn := what_is_not_eps_is_unEps testedX xTag
+          exact fromNotations[x] xIn xUn xBelowT
+        }
+      }
+      exact gProg[Eps :: c] cExp lower
+    }
+    exact what_says_so_is_the_bounded_family[m, l, g, t, c] order gProps saying
+  }
+  have allBounded := inductive[epsBounded(l, g, t)] boundedProps boundedProg
+  have lower :
+    forall x. returns1(epsMember(m, l), x, True) -> returns2(epsOrder(l), x, t, True) -> holdsAt(g, x) {
+    intro x xIn xBelow
+    have xBelowE := (epsBelow_answers_as_the_order_of_exponents[m, l] order)[x, t, True] xBelow
+    cases isEps_returns[x] as [wx testedX]
+    by_cases wx = True as xTag
+    { rewrite xTag in testedX
+      cases what_is_eps_is_tagged testedX as [d isX]
+      rewrite isX
+      rewrite isX in xIn
+      rewrite isX in xBelowE
+      have dIn := (an_eps_exponent_is_a_member[m, l] order)[d]
+        ((epsIn_answers_as_eps_exponents[m, l] order)[Eps :: d, True] xIn)
+      exact what_the_bounded_family_says[m, l, g, t, d] order gProps (allBounded[d] dIn) xBelowE
+    }
+    { have xUn := what_is_not_eps_is_unEps testedX xTag
+      exact fromNotations[x] xIn xUn xBelowE
+    }
+  }
+  exact gProg[t] tExp lower
+qed
+
+-- So every jump of a family progressive along the notations is
+-- progressive along both.
+theorem the_jumps_are_progressive :
+  forall m l f.
+    anOrder(m, l) -> inductionAlong(m, l) -> propositions(f)
+    -> progressiveAlong(veblenMember(m, l), veblenOrder(l), f)
+    -> forall n g.
+         returns4(jumpsOf, epsMember(m, l), epsOrder(l), n, jumpedIn(epsMember(m, l), epsOrder(l), f), g)
+         -> progressiveTwice(m, l, g)
+proof
+  intro m l f order inductive allProps isProg n
+  have exponents := the_eps_exponents_are_an_order[m, l] order
+  have jumpOnce :
+    forall h.
+      propositions(h) -> progressiveAlong(veblenMember(m, l), veblenOrder(l), h)
+      -> progressiveTwice(m, l, jumpedIn(epsMember(m, l), epsOrder(l), h)) {
+    intro h hProps hProg
+    have jumpProps := the_jump_in_makes_propositions[epsMember(m, l), epsOrder(l), h] exponents hProps
+    have jumpProg :=
+      the_jump_in_of_a_progressive_family_is_progressive[epsMember(m, l), epsOrder(l), h]
+        exponents hProps hProg
+    split
+    { exact jumpProps }
+    { split
+      { exact jumpProg }
+      { exact progressive_along_exponents_is_progressive_along_notations[m, l,
+          jumpedIn(epsMember(m, l), epsOrder(l), h)] order inductive jumpProps jumpProg
+      }
+    }
+  }
+  induction n as head tail forHead forTail
+  { have direct :
+      returns4(jumpsOf, epsMember(m, l), epsOrder(l), n, jumpedIn(epsMember(m, l), epsOrder(l), f),
+        jumpedIn(epsMember(m, l), epsOrder(l), f)) {
+      evaluate
+    }
+    intro g ran
+    have same := evaluates_one_value ran direct
+    rewrite same
+    exact jumpOnce[f] allProps isProg
+  }
+  { by_cases head = S as isS
+    { intro g ran
+      rewrite isS in ran
+      cases jumpsOf_returns[epsMember(m, l), epsOrder(l), tail,
+        jumpedIn(epsMember(m, l), epsOrder(l), f)] as [lower ranLower]
+      have direct := one_jump_more ranLower
+      have same := evaluates_one_value ran direct
+      rewrite same
+      cases forTail[lower] ranLower as [lowerProps lowerExp lowerNot]
+      exact jumpOnce[lower] lowerProps lowerNot
+    }
+    { have direct :
+        returns4(jumpsOf, epsMember(m, l), epsOrder(l), head :: tail,
+          jumpedIn(epsMember(m, l), epsOrder(l), f), jumpedIn(epsMember(m, l), epsOrder(l), f)) {
+        evaluate
+      }
+      intro g ran
+      have same := evaluates_one_value ran direct
+      rewrite same
+      exact jumpOnce[f] allProps isProg
+    }
+  }
+qed
+
+-- Of a member b of the order: every jump holds below Eps b. A family
+-- of propositions, along which the induction underneath is used.
+
+def epsMemberIn = fun m l -> Clo [epsIn, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0))
+
+def epsOrderIn = fun l -> Clo [epsBelow, l] (App (App (Var 1) (Var 2)) (Var 0))
+
+-- Of n: the n-th jump holds below Eps b.
+def jumpsBelowAt = fun m l jf b n ->
+  allBelowIn (epsMemberIn m l) (epsOrderIn l) (jumpsOf (epsMemberIn m l) (epsOrderIn l) n jf) (Eps :: b)
+
+-- That, of every n.
+def jumpsBelow = fun m l jf b ->
+  Isect Tree
+    (Clo [m, l, jf, b]
+      (App (App (App (App (App (Quote jumpsBelowAt) (Var 1)) (Var 2)) (Var 3)) (Var 4)) (Var 0)))
+
+notation jumpsBelowEach(m, l, jf, b) := Clo [m, l, jf, b] code[n, m, l, jf, b](jumpsBelowAt m l jf b n)
+
+notation jumpsBelowFamily(m, l, jf) := Clo [m, l, jf] code[b, m, l, jf](jumpsBelow m l jf b)
+
+define jumpsArePropositions(m, l, jf) :=
+  forall n g. returns4(jumpsOf, epsMember(m, l), epsOrder(l), n, jf, g) -> propositions(g)
+
+theorem what_jumpsBelowEach_makes :
+  forall m l jf b n g.
+    returns4(jumpsOf, epsMember(m, l), epsOrder(l), n, jf, g)
+    -> applies(jumpsBelowEach(m, l, jf, b), n, holdsBelowIn(epsMember(m, l), epsOrder(l), g, Eps :: b))
+proof
+  intro m l jf b n g ran
+  evaluate
+qed
+
+theorem what_jumpsBelowFamily_makes :
+  forall m l jf b. applies(jumpsBelowFamily(m, l, jf), b, every(jumpsBelowEach(m, l, jf, b)))
+proof
+  intro m l jf b
+  evaluate
+qed
+
+theorem jumpsBelowEach_is_a_family :
+  forall m l jf b.
+    anOrder(m, l) -> jumpsArePropositions(m, l, jf) -> family(jumpsBelowEach(m, l, jf, b))
+proof
+  intro m l jf b order jumpsProps n
+  have exponents := the_eps_exponents_are_an_order[m, l] order
+  cases jumpsOf_returns[epsMember(m, l), epsOrder(l), n, jf] as [g ran]
+  cases holding_below_in_is_a_proposition[epsMember(m, l), epsOrder(l), g, Eps :: b]
+    exponents (jumpsProps[n, g] ran) as [bType bCanon]
+  exists holdsBelowIn(epsMember(m, l), epsOrder(l), g, Eps :: b)
+  split
+  { exact what_jumpsBelowEach_makes[m, l, jf, b, n, g] ran }
+  { exact bType }
+qed
+
+theorem jumpsBelowFamily_makes_propositions :
+  forall m l jf.
+    anOrder(m, l) -> jumpsArePropositions(m, l, jf) -> propositions(jumpsBelowFamily(m, l, jf))
+proof
+  intro m l jf order jumpsProps b
+  have exponents := the_eps_exponents_are_an_order[m, l] order
+  exists every(jumpsBelowEach(m, l, jf, b))
+  split
+  { exact what_jumpsBelowFamily_makes[m, l, jf, b] }
+  { have isFamily := jumpsBelowEach_is_a_family[m, l, jf, b] order jumpsProps
+    have each :
+      forall n made. applies(jumpsBelowEach(m, l, jf, b), n, made) -> proposition(made) {
+      intro n made applying
+      cases jumpsOf_returns[epsMember(m, l), epsOrder(l), n, jf] as [g ran]
+      have computed := what_jumpsBelowEach_makes[m, l, jf, b, n, g] ran
+      have same := a_program_returns_one_value applying computed
+      rewrite same
+      exact holding_below_in_is_a_proposition[epsMember(m, l), epsOrder(l), g, Eps :: b]
+        exponents (jumpsProps[n, g] ran)
+    }
+    exact a_universal_is_a_proposition isFamily each
+  }
+qed
+
+theorem what_jumpsBelowFamily_says :
+  forall m l jf b.
+    holdsAt(jumpsBelowFamily(m, l, jf), b)
+    -> forall n g.
+         returns4(jumpsOf, epsMember(m, l), epsOrder(l), n, jf, g)
+         -> stands(holdsBelowIn(epsMember(m, l), epsOrder(l), g, Eps :: b))
+proof
+  intro m l jf b holding n g ran
+  cases holding as [made ranMade standing]
+  have same := a_program_returns_one_value ranMade what_jumpsBelowFamily_makes[m, l, jf, b]
+  rewrite same in standing
+  exact every_holds_of_each standing (what_jumpsBelowEach_makes[m, l, jf, b, n, g] ran)
+qed
+
+theorem what_says_so_is_jumpsBelowFamily :
+  forall m l jf b.
+    anOrder(m, l) -> jumpsArePropositions(m, l, jf)
+    -> (forall n g.
+          returns4(jumpsOf, epsMember(m, l), epsOrder(l), n, jf, g)
+          -> stands(holdsBelowIn(epsMember(m, l), epsOrder(l), g, Eps :: b)))
+    -> holdsAt(jumpsBelowFamily(m, l, jf), b)
+proof
+  intro m l jf b order jumpsProps saying
+  have isFamily := jumpsBelowEach_is_a_family[m, l, jf, b] order jumpsProps
+  have each : forall n made. applies(jumpsBelowEach(m, l, jf, b), n, made) -> stands(made) {
+    intro n made applying
+    cases jumpsOf_returns[epsMember(m, l), epsOrder(l), n, jf] as [g ran]
+    have computed := what_jumpsBelowEach_makes[m, l, jf, b, n, g] ran
+    have same := a_program_returns_one_value applying computed
+    rewrite same
+    exact saying[n, g] ran
+  }
+  exists every(jumpsBelowEach(m, l, jf, b))
+  split
+  { exact what_jumpsBelowFamily_makes[m, l, jf, b] }
+  { exact every_stands isFamily each }
+qed
+
+-- Every jump holds of every exponent no greater than e.
+define jumpsHoldUpTo(m, l, f, e) :=
+  forall n g.
+    returns4(jumpsOf, epsMember(m, l), epsOrder(l), n, jumpedIn(epsMember(m, l), epsOrder(l), f), g)
+    -> forall y. returns1(epsMember(m, l), y, True) -> atMostBy(epsOrder(l), y, e) -> holdsAt(g, y)
+
+theorem the_jumps_are_propositions :
+  forall m l f.
+    anOrder(m, l) -> inductionAlong(m, l) -> propositions(f)
+    -> progressiveAlong(veblenMember(m, l), veblenOrder(l), f)
+    -> jumpsArePropositions(m, l, jumpedIn(epsMember(m, l), epsOrder(l), f))
+proof
+  intro m l f order inductive allProps isProg n g ran
+  cases (the_jumps_are_progressive[m, l, f] order inductive allProps isProg)[n, g] ran
+    as [gProps gExp gNot]
+  exact gProps
+qed
+
+-- If every jump holds up to the first exponent of a notation, every
+-- jump holds up to the notation.
+theorem the_jumps_hold_up_to_a_notation_if_up_to_its_first :
+  forall m l f.
+    anOrder(m, l) -> inductionAlong(m, l) -> propositions(f)
+    -> progressiveAlong(veblenMember(m, l), veblenOrder(l), f)
+    -> forall e rest.
+         descends(epsMember(m, l), epsOrder(l), e :: rest)
+         -> jumpsHoldUpTo(m, l, f, e) -> jumpsHoldUpTo(m, l, f, e :: rest)
+proof
+  intro m l f order inductive allProps isProg e rest sDesc upToFirst n g ran y yIn yAtMost
+  have exponents := the_eps_exponents_are_an_order[m, l] order
+  have notations := the_notations_up_to_an_epsilon_are_an_order[m, l] order
+  cases (the_jumps_are_progressive[m, l, f] order inductive allProps isProg)[n, g] ran
+    as [gProps gExp gNot]
+  have next := one_jump_more ran
+  have jumps :
+    forall lesser.
+      returns1(epsMember(m, l), lesser, True) -> atMostBy(epsOrder(l), lesser, e)
+      -> holdsAt(jumpedIn(epsMember(m, l), epsOrder(l), g), lesser) {
+    intro lesser lesserIn isAtMost
+    exact (upToFirst[S :: n, jumpedIn(epsMember(m, l), epsOrder(l), g)] next)[lesser]
+      lesserIn isAtMost
+  }
+  have appended : returns2(append, Nil, e :: rest, e :: rest) { evaluate }
+  have none := nothing_is_needed_below_the_empty_list[epsMember(m, l), epsOrder(l), g]
+    exponents gProps
+  have below :=
+    (holding_below_goes_on_through_lesser_members[epsMember(m, l), epsOrder(l)] exponents)
+      [rest, g, Nil, e, e :: rest] gProps sDesc appended jumps none
+  have sIn := lists_of_answer_as_isDescending[epsMember(m, l), epsOrder(l), e :: rest, True] sDesc
+  have atS := (progressive_by_types[veblenMember(m, l), veblenOrder(l), g] notations gProps gNot)
+    [e :: rest] sIn below
+  by_cases y = e :: rest as isS
+  { rewrite isS
+    exact atS
+  }
+  { have yBelow := what_is_at_most_and_not_the_same_is_less yAtMost isS
+    have yBelowE := (epsBelow_answers_as_the_order_of_exponents[m, l] order)[y, e :: rest, True]
+      yBelow
+    have sUn := a_notation_is_unEps[m, l, e :: rest] sDesc
+    cases isEps_returns[y] as [wy testedY]
+    by_cases wy = True as yTag
+    { rewrite yTag in testedY
+      cases what_is_eps_is_tagged testedY as [c isY]
+      rewrite isY
+      rewrite isY in yIn
+      rewrite isY in yBelowE
+      cases (epsBelow_returns[m, l] order)[e, Eps :: c] as [answers lexAnswers]
+      cases answers as [wc ranC]
+      have cAtMost : atMostBy(epsOrder(l), Eps :: c, e) {
+        by_cases wc = True as cLess
+        { rewrite cLess in ranC
+          exact what_is_less_is_at_most (the_order_of_exponents_answers_as_epsBelow ranC)
+        }
+        { have notLess := a_third_answer_other_than_true ranC cLess
+          cases an_eps_below_a_notation_not_by_the_first[l, c, e, rest] sUn notLess yBelowE
+            as [same restPair]
+          rewrite same
+          exact each_is_at_most_itself[epsOrder(l), e]
+        }
+      }
+      exact (upToFirst[n, g] ran)[Eps :: c] yIn cAtMost
+    }
+    { have yUn := what_is_not_eps_is_unEps testedY yTag
+      have yIsIn := (epsIn_answers_as_eps_exponents[m, l] order)[y, True] yIn
+      have yDesc := (an_eps_exponent_that_is_unEps_is_a_notation[m, l] order)[y] yUn yIsIn
+      have yLex := (epsBelow_answers_as_lists[m, l] order)[y, e :: rest, True] yUn sUn yBelowE
+      exact (what_holds_below_in_holds_of_each[veblenMember(m, l), veblenOrder(l), g, e :: rest]
+        notations gProps below)[y]
+        (lists_of_answer_as_isDescending[epsMember(m, l), epsOrder(l), y, True] yDesc)
+        (lex_of_answers_as_lexBelow[epsOrder(l), y, e :: rest, True] yLex)
+    }
+  }
+qed
+
+-- Every jump holds up to Eps c if every jump holds below it.
+theorem the_jumps_hold_up_to_an_eps :
+  forall m l f c.
+    anOrder(m, l) -> inductionAlong(m, l) -> propositions(f)
+    -> progressiveAlong(veblenMember(m, l), veblenOrder(l), f)
+    -> holdsAt(jumpsBelowFamily(m, l, jumpedIn(epsMember(m, l), epsOrder(l), f)), c)
+    -> returns1(m, c, True)
+    -> jumpsHoldUpTo(m, l, f, Eps :: c)
+proof
+  intro m l f c order inductive allProps isProg holding cIn n g ran y yIn yAtMost
+  have exponents := the_eps_exponents_are_an_order[m, l] order
+  cases (the_jumps_are_progressive[m, l, f] order inductive allProps isProg)[n, g] ran
+    as [gProps gExp gNot]
+  have below := (what_jumpsBelowFamily_says[m, l, jumpedIn(epsMember(m, l), epsOrder(l), f), c]
+    holding)[n, g] ran
+  have cExp := eps_exponents_answer_as_epsIn (a_member_answers_as_an_eps_exponent[m, l, c, True] cIn)
+  by_cases y = Eps :: c as isC
+  { rewrite isC
+    exact (progressive_by_types[epsMember(m, l), epsOrder(l), g] exponents gProps gExp)[Eps :: c]
+      cExp below
+  }
+  { have yBelow := what_is_at_most_and_not_the_same_is_less yAtMost isC
+    exact (what_holds_below_in_holds_of_each[epsMember(m, l), epsOrder(l), g, Eps :: c]
+      exponents gProps below)[y] yIn yBelow
+  }
+qed
+
+-- Every jump holds up to the empty notation.
+theorem the_jumps_hold_up_to_nothing :
+  forall m l f.
+    anOrder(m, l) -> inductionAlong(m, l) -> propositions(f)
+    -> progressiveAlong(veblenMember(m, l), veblenOrder(l), f)
+    -> jumpsHoldUpTo(m, l, f, Nil)
+proof
+  intro m l f order inductive allProps isProg n g ran y yIn yAtMost
+  have exponents := the_eps_exponents_are_an_order[m, l] order
+  have notations := the_notations_up_to_an_epsilon_are_an_order[m, l] order
+  cases (the_jumps_are_progressive[m, l, f] order inductive allProps isProg)[n, g] ran
+    as [gProps gExp gNot]
+  by_cases y = Nil as isNil
+  { rewrite isNil
+    have nilIn := lists_of_answer_as_isDescending[epsMember(m, l), epsOrder(l), Nil, True]
+      the_empty_list_descends[epsMember(m, l), epsOrder(l)]
+    exact (progressive_by_types[veblenMember(m, l), veblenOrder(l), g] notations gProps gNot)[Nil]
+      nilIn (nothing_is_needed_below_the_empty_list[epsMember(m, l), epsOrder(l), g] exponents gProps)
+  }
+  { have yBelow := what_is_at_most_and_not_the_same_is_less yAtMost isNil
+    have yBelowE := (epsBelow_answers_as_the_order_of_exponents[m, l] order)[y, Nil, True] yBelow
+    have nilAtom : atomic(Nil) { intro p q isPair contradiction }
+    cases isEps_returns[y] as [wy testedY]
+    by_cases wy = True as yTag
+    { rewrite yTag in testedY
+      cases what_is_eps_is_tagged testedY as [c isY]
+      rewrite isY in yBelowE
+      have never := nothing_is_below_an_atom_but_as_a_list[l, c, Nil] nilAtom yBelowE
+      contradiction
+    }
+    { have yUn := what_is_not_eps_is_unEps testedY yTag
+      have nilUn := what_is_atomic_is_unEps[Nil] nilAtom
+      have yLex := (epsBelow_answers_as_lists[m, l] order)[y, Nil, True] yUn nilUn yBelowE
+      have never := nothing_is_lexically_below_the_empty_list[epsOrder(l), y] yLex
+      contradiction
+    }
+  }
+qed
+
+-- Every jump holds up to every notation below Eps b, if every jump
+-- holds below Eps c for every c below b.
+theorem the_jumps_hold_up_to_every_notation_below_an_eps :
+  forall m l f b.
+    anOrder(m, l) -> inductionAlong(m, l) -> propositions(f)
+    -> progressiveAlong(veblenMember(m, l), veblenOrder(l), f)
+    -> (forall c.
+          returns1(m, c, True) -> returns2(l, c, b, True)
+          -> holdsAt(jumpsBelowFamily(m, l, jumpedIn(epsMember(m, l), epsOrder(l), f)), c))
+    -> forall s.
+         descends(epsMember(m, l), epsOrder(l), s) -> epsLess(l, s, Eps :: b)
+         -> jumpsHoldUpTo(m, l, f, s)
+proof
+  intro m l f b order inductive allProps isProg atoms s
+  induction s as head tail forHead forTail
+  { intro sDesc sBelow
+    cases sDesc as [level testing]
+    symex testing depth 6 opaque isDescending
+    exact the_jumps_hold_up_to_nothing[m, l, f] order inductive allProps isProg
+  }
+  { intro sDesc sBelow
+    cases the_parts_of_a_descending_list sDesc as [headIn tailDesc bounded]
+    have headIsIn := (epsIn_answers_as_eps_exponents[m, l] order)[head, True] headIn
+    have sUn := a_notation_is_unEps[m, l, head :: tail] sDesc
+    have headBelow := (a_notation_below_an_eps_has_its_first_below[m, l] order)[head, tail, b]
+      sUn sBelow
+    have upToHead : jumpsHoldUpTo(m, l, f, head) {
+      cases isEps_returns[head] as [wh testedH]
+      by_cases wh = True as hTag
+      { rewrite hTag in testedH
+        cases what_is_eps_is_tagged testedH as [c isH]
+        rewrite isH
+        rewrite isH in headIsIn
+        rewrite isH in headBelow
+        have cIn := (an_eps_exponent_is_a_member[m, l] order)[c] headIsIn
+        have cb := (eps_answer_as_members_compare[m, l] order)[c, b, True] headBelow
+        exact the_jumps_hold_up_to_an_eps[m, l, f, c] order inductive allProps isProg
+          (atoms[c] cIn cb) cIn
+      }
+      { have hUn := what_is_not_eps_is_unEps testedH hTag
+        have headDesc := (an_eps_exponent_that_is_unEps_is_a_notation[m, l] order)[head]
+          hUn headIsIn
+        exact forHead headDesc headBelow
+      }
+    }
+    exact (the_jumps_hold_up_to_a_notation_if_up_to_its_first[m, l, f]
+      order inductive allProps isProg)[head, tail] sDesc upToHead
+  }
+qed
+
+-- Every jump holds up to every notation, if every jump holds below Eps
+-- c for every member c.
+theorem the_jumps_hold_up_to_every_notation :
+  forall m l f.
+    anOrder(m, l) -> inductionAlong(m, l) -> propositions(f)
+    -> progressiveAlong(veblenMember(m, l), veblenOrder(l), f)
+    -> (forall c.
+          returns1(m, c, True)
+          -> holdsAt(jumpsBelowFamily(m, l, jumpedIn(epsMember(m, l), epsOrder(l), f)), c))
+    -> forall s. descends(epsMember(m, l), epsOrder(l), s) -> jumpsHoldUpTo(m, l, f, s)
+proof
+  intro m l f order inductive allProps isProg atoms s
+  induction s as head tail forHead forTail
+  { intro sDesc
+    cases sDesc as [level testing]
+    symex testing depth 6 opaque isDescending
+    exact the_jumps_hold_up_to_nothing[m, l, f] order inductive allProps isProg
+  }
+  { intro sDesc
+    cases the_parts_of_a_descending_list sDesc as [headIn tailDesc bounded]
+    have headIsIn := (epsIn_answers_as_eps_exponents[m, l] order)[head, True] headIn
+    have upToHead : jumpsHoldUpTo(m, l, f, head) {
+      cases isEps_returns[head] as [wh testedH]
+      by_cases wh = True as hTag
+      { rewrite hTag in testedH
+        cases what_is_eps_is_tagged testedH as [c isH]
+        rewrite isH
+        rewrite isH in headIsIn
+        have cIn := (an_eps_exponent_is_a_member[m, l] order)[c] headIsIn
+        exact the_jumps_hold_up_to_an_eps[m, l, f, c] order inductive allProps isProg
+          (atoms[c] cIn) cIn
+      }
+      { have hUn := what_is_not_eps_is_unEps testedH hTag
+        have headDesc := (an_eps_exponent_that_is_unEps_is_a_notation[m, l] order)[head]
+          hUn headIsIn
+        exact forHead headDesc
+      }
+    }
+    exact (the_jumps_hold_up_to_a_notation_if_up_to_its_first[m, l, f]
+      order inductive allProps isProg)[head, tail] sDesc upToHead
+  }
+qed
+
+-- Induction along an order gives induction along the notations over it
+-- for the ε-numbers: if the order stands for β, up to ε_β.
+theorem induction_along_an_order_gives_induction_up_to_epsilon_of_it :
+  forall m l.
+    anOrder(m, l) -> inductionAlong(m, l) -> inductionAlong(veblenMember(m, l), veblenOrder(l))
+proof
+  intro m l order inductive f allProps isProg
+  have exponents := the_eps_exponents_are_an_order[m, l] order
+  have jumpsProps := the_jumps_are_propositions[m, l, f] order inductive allProps isProg
+  have familyProps :=
+    jumpsBelowFamily_makes_propositions[m, l, jumpedIn(epsMember(m, l), epsOrder(l), f)]
+      order jumpsProps
+  have familyProg :
+    progressiveAlong(m, l, jumpsBelowFamily(m, l, jumpedIn(epsMember(m, l), epsOrder(l), f))) {
+    intro b bIn belowB
+    have saying :
+      forall n g.
+        returns4(jumpsOf, epsMember(m, l), epsOrder(l), n,
+          jumpedIn(epsMember(m, l), epsOrder(l), f), g)
+        -> stands(holdsBelowIn(epsMember(m, l), epsOrder(l), g, Eps :: b)) {
+      intro n g ran
+      cases (the_jumps_are_progressive[m, l, f] order inductive allProps isProg)[n, g] ran
+        as [gProps gExp gNot]
+      have each :
+        forall y.
+          returns1(epsMember(m, l), y, True) -> returns2(epsOrder(l), y, Eps :: b, True)
+          -> holdsAt(g, y) {
+        intro y yIn yBelow
+        have yBelowE := (epsBelow_answers_as_the_order_of_exponents[m, l] order)[y, Eps :: b, True]
+          yBelow
+        have itself := each_is_at_most_itself[epsOrder(l), y]
+        cases isEps_returns[y] as [wy testedY]
+        by_cases wy = True as yTag
+        { rewrite yTag in testedY
+          cases what_is_eps_is_tagged testedY as [c isY]
+          rewrite isY
+          rewrite isY in yIn
+          rewrite isY in yBelowE
+          rewrite isY in itself
+          have cIn := (an_eps_exponent_is_a_member[m, l] order)[c]
+            ((epsIn_answers_as_eps_exponents[m, l] order)[Eps :: c, True] yIn)
+          have cb := (eps_answer_as_members_compare[m, l] order)[c, b, True] yBelowE
+          have upTo := the_jumps_hold_up_to_an_eps[m, l, f, c] order inductive allProps isProg
+            (belowB[c] cIn cb) cIn
+          exact (upTo[n, g] ran)[Eps :: c] yIn itself
+        }
+        { have yUn := what_is_not_eps_is_unEps testedY yTag
+          have yDesc := (an_eps_exponent_that_is_unEps_is_a_notation[m, l] order)[y] yUn
+            ((epsIn_answers_as_eps_exponents[m, l] order)[y, True] yIn)
+          have upTo :=
+            (the_jumps_hold_up_to_every_notation_below_an_eps[m, l, f, b]
+              order inductive allProps isProg belowB)[y] yDesc yBelowE
+          exact (upTo[n, g] ran)[y] yIn itself
+        }
+      }
+      exact what_holds_of_each_holds_below_in[epsMember(m, l), epsOrder(l), g, Eps :: b]
+        exponents gProps each
+    }
+    exact what_says_so_is_jumpsBelowFamily[m, l, jumpedIn(epsMember(m, l), epsOrder(l), f), b]
+      order jumpsProps saying
+  }
+  have atoms :=
+    inductive[jumpsBelowFamily(m, l, jumpedIn(epsMember(m, l), epsOrder(l), f))]
+      familyProps familyProg
+  have upToAll := the_jumps_hold_up_to_every_notation[m, l, f] order inductive allProps isProg atoms
+  have zero := no_jump[epsMember(m, l), epsOrder(l), jumpedIn(epsMember(m, l), epsOrder(l), f)]
+  have jumpsAll :
+    forall a.
+      returns1(epsMember(m, l), a, True) -> holdsAt(jumpedIn(epsMember(m, l), epsOrder(l), f), a) {
+    intro a aIn
+    have itself := each_is_at_most_itself[epsOrder(l), a]
+    cases isEps_returns[a] as [wa testedA]
+    by_cases wa = True as aTag
+    { rewrite aTag in testedA
+      cases what_is_eps_is_tagged testedA as [c isA]
+      rewrite isA
+      rewrite isA in aIn
+      rewrite isA in itself
+      have cIn := (an_eps_exponent_is_a_member[m, l] order)[c]
+        ((epsIn_answers_as_eps_exponents[m, l] order)[Eps :: c, True] aIn)
+      have upTo := the_jumps_hold_up_to_an_eps[m, l, f, c] order inductive allProps isProg
+        (atoms[c] cIn) cIn
+      exact (upTo[0, jumpedIn(epsMember(m, l), epsOrder(l), f)] zero)[Eps :: c] aIn itself
+    }
+    { have aUn := what_is_not_eps_is_unEps testedA aTag
+      have aDesc := (an_eps_exponent_that_is_unEps_is_a_notation[m, l] order)[a] aUn
+        ((epsIn_answers_as_eps_exponents[m, l] order)[a, True] aIn)
+      exact ((upToAll[a] aDesc)[0, jumpedIn(epsMember(m, l), epsOrder(l), f)] zero)[a] aIn itself
+    }
+  }
+  exact a_family_holds_of_every_list_if_its_jump_holds_of_every_member[epsMember(m, l),
+    epsOrder(l), f] exponents allProps isProg jumpsAll
+qed

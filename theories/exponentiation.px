@@ -907,18 +907,16 @@ proof
   exact what_passes_on_is_the_jump_in[m, l, f, a] order allProps passing
 qed
 
--- Induction along an order gives induction along the lists of its
--- members: if the order stands for an ordinal α, the lists stand for
--- the ordinals below ω to the power α.
-theorem induction_along_an_order_gives_induction_along_its_lists :
-  forall m l. anOrder(m, l) -> inductionAlong(m, l) -> inductionAlong(listsOf(m, l), lexOf(l))
+-- A family holds of every list if its jump holds of every member.
+theorem a_family_holds_of_every_list_if_its_jump_holds_of_every_member :
+  forall m l f.
+    anOrder(m, l) -> propositions(f) -> progressiveAlong(listsOf(m, l), lexOf(l), f)
+    -> (forall a. returns1(m, a, True) -> holdsAt(jumpedIn(m, l, f), a))
+    -> forall g. returns1(listsOf(m, l), g, True) -> holdsAt(f, g)
 proof
-  intro m l order inductive f allProps isProg g gIn
+  intro m l f order allProps isProg jumps g gIn
   have listsOrder := lists_of_an_order_are_an_order[m, l] order
   have gDesc := (isDescending_answers_as_lists_of[m, l] order)[g, True] gIn
-  have jumpProps := the_jump_in_makes_propositions[m, l, f] order allProps
-  have jumpProg := the_jump_in_of_a_progressive_family_is_progressive[m, l, f] order allProps isProg
-  have jumps := inductive[jumpedIn(m, l, f)] jumpProps jumpProg
   have none := nothing_is_needed_below_the_empty_list[m, l, f] order allProps
   cases a_tree_is_a_pair_or_not[g] as [c rest isG]
   { rewrite isG in gDesc
@@ -937,5 +935,65 @@ proof
     symex testing depth 6 opaque isDescending
     exact (progressive_by_types[listsOf(m, l), lexOf(l), f] listsOrder allProps isProg)[Nil]
       gIn none
+  }
+qed
+
+-- Induction along an order gives induction along the lists of its
+-- members: if the order stands for an ordinal α, the lists stand for
+-- the ordinals below ω to the power α.
+theorem induction_along_an_order_gives_induction_along_its_lists :
+  forall m l. anOrder(m, l) -> inductionAlong(m, l) -> inductionAlong(listsOf(m, l), lexOf(l))
+proof
+  intro m l order inductive f allProps isProg
+  have jumpProps := the_jump_in_makes_propositions[m, l, f] order allProps
+  have jumpProg := the_jump_in_of_a_progressive_family_is_progressive[m, l, f] order allProps isProg
+  have jumps := inductive[jumpedIn(m, l, f)] jumpProps jumpProg
+  exact a_family_holds_of_every_list_if_its_jump_holds_of_every_member[m, l, f]
+    order allProps isProg jumps
+qed
+
+-- From holding below b to holding below b with members after it, if the
+-- jump holds of every member no greater than the first of them.
+theorem holding_below_goes_on_through_lesser_members :
+  forall m l.
+    anOrder(m, l)
+    -> forall rest f b c g.
+         propositions(f) -> descends(m, l, g) -> returns2(append, b, c :: rest, g)
+         -> (forall lesser.
+               returns1(m, lesser, True) -> atMostBy(l, lesser, c)
+               -> holdsAt(jumpedIn(m, l, f), lesser))
+         -> stands(listsBelow(m, l, f, b))
+         -> stands(listsBelow(m, l, f, g))
+proof
+  intro m l order rest
+  induction rest as head tail forHead forTail
+  { intro f b c g allProps gDesc appended jumps lower
+    have suffixDesc :=
+      what_follows_in_a_descending_list_descends[m, l, b, c :: rest, g] gDesc appended
+    cases the_parts_of_a_descending_list suffixDesc as [cIn restDesc bounded]
+    cases restDesc as [level testing]
+    symex testing depth 6 opaque isDescending
+    have jumpAtC := jumps[c] cIn each_is_at_most_itself[l, c]
+    exact (the_jump_in_passes_on[m, l, f, c] order allProps jumpAtC)[b, g] gDesc appended lower
+  }
+  { intro f b c g allProps gDesc appended jumps lower
+    cases appending_one_then_more[b, c, head :: tail, g] appended as [longer first second]
+    have longerDesc :=
+      what_a_descending_list_continues_descends[m, l, longer, head :: tail, g] gDesc second
+    have cIn := a_member_of_a_descending_list_is_in_the_order[m, l, b, c, head :: tail, g]
+      gDesc appended
+    have jumpAtC := jumps[c] cIn each_is_at_most_itself[l, c]
+    have upper := (the_jump_in_passes_on[m, l, f, c] order allProps jumpAtC)[b, longer]
+      longerDesc first lower
+    have noGreater := members_of_a_descending_list_do_not_grow[m, l, b, c, head, tail, g]
+      gDesc appended
+    have lesserJumps :
+      forall lesser.
+        returns1(m, lesser, True) -> atMostBy(l, lesser, head)
+        -> holdsAt(jumpedIn(m, l, f), lesser) {
+      intro lesser lesserIn isAtMost
+      exact jumps[lesser] lesserIn (at_most_is_transitive order isAtMost noGreater)
+    }
+    exact forTail[f, longer, head, g] allProps gDesc second lesserJumps upper
   }
 qed
