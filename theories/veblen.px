@@ -1,0 +1,911 @@
+-- Induction up to ε_β, for an order that stands for β.
+--
+-- Over an order, notations are the lists of exponents, none greater
+-- than the one before it, and an exponent is a member b of the order,
+-- tagged Eps, which stands for ε_b, or again a notation. A notation
+-- stands for the sum of ω to the power of each of its exponents, so the
+-- notations stand for the ordinals below ε_β. An exponent Eps b is
+-- below a notation when the first exponent of the notation is above
+-- it, or is it and more follow; a notation is below Eps b when its
+-- first exponent is.
+--
+-- A notation may be written in more than one way: the exponent ε_b as
+-- Eps b or as the notation [Eps b]. Of two notations in normal form,
+-- with no exponent written the second way, the order is that of the
+-- ordinals they stand for.
+
+import ladder
+
+def isEps = fun x -> case x of { Eps :: u -> True ; _ -> False }
+
+def isAPair = fun x -> case x of { a :: b -> True ; _ -> False }
+
+-- Whether x is below y, as exponents.
+def rec epsBelow = fun l x y ->
+  if isEps x
+    then
+      (if isEps y
+        then l (memberOf x) (memberOf y)
+        else
+          (case y of
+            { e :: rest -> (if epsBelow l x e then True else (if x == e then isAPair rest else False))
+            ; _ -> False
+            }))
+    else
+      (if isEps y
+        then (case x of { e :: rest -> epsBelow l e y ; _ -> True })
+        else lexBelow (Clo [epsBelow, l] (App (App (Var 1) (Var 2)) (Var 0))) x y)
+
+-- Whether x is an exponent.
+def rec epsIn = fun m l x ->
+  if isEps x
+    then m (memberOf x)
+    else
+      isDescending
+        (Clo [epsIn, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0)))
+        (Clo [epsBelow, l] (App (App (Var 1) (Var 2)) (Var 0)))
+        x
+
+notation epsOrder(l) := Clo [epsBelow, l] (App (App (Var 1) (Var 2)) (Var 0))
+
+notation epsMember(m, l) := Clo [epsIn, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0))
+
+-- The notations, and their order.
+
+notation veblenMember(m, l) := listsOf(epsMember(m, l), epsOrder(l))
+
+notation veblenOrder(l) := lexOf(epsOrder(l))
+
+-- Not an ε-number of the order underneath.
+define unEps(x) := returns1(isEps, x, False)
+
+define epsLess(l, x, y) := returns3(epsBelow, l, x, y, True)
+
+-- Tagged or not.
+
+theorem isEps_returns : forall x. exists w. returns1(isEps, x, w)
+proof
+  intro x
+  evaluate_by_cases
+qed
+
+theorem what_is_eps_is_tagged : forall x. returns1(isEps, x, True) -> exists u. x = Eps :: u
+proof
+  intro x tagged
+  cases tagged as [level testing]
+  symex testing depth 4
+  have isX : x = x { reflexivity }
+  find (tag :: rest) = whole as xParts
+  exists rest
+  reflexivity
+qed
+
+theorem what_is_not_eps_is_unEps :
+  forall x w. returns1(isEps, x, w) -> not (w = True) -> unEps(x)
+proof
+  intro x w tested isNot
+  cases tested as [level testing]
+  symex testing depth 4
+  evaluate
+qed
+
+theorem a_list_after_a_list_is_unEps : forall h t u. unEps((h :: t) :: u)
+proof
+  intro h t u
+  evaluate
+qed
+
+theorem what_is_atomic_is_unEps : forall x. atomic(x) -> unEps(x)
+proof
+  intro x isAtom
+  evaluate
+qed
+
+-- How exponents compare.
+
+theorem eps_compare_as_members :
+  forall l u v w. returns2(l, u, v, w) -> returns3(epsBelow, l, Eps :: u, Eps :: v, w)
+proof
+  intro l u v w compared
+  cases compared as [level comparing]
+  symex comparing depth 2
+  evaluate
+qed
+
+theorem notations_compare_as_lists_of_exponents :
+  forall l x y w.
+    unEps(x) -> unEps(y) -> returns3(lexBelow, epsOrder(l), x, y, w)
+    -> returns3(epsBelow, l, x, y, w)
+proof
+  intro l x y w xUn yUn ran
+  evaluate
+qed
+
+theorem the_order_of_exponents_answers_as_epsBelow :
+  forall l x y w. returns3(epsBelow, l, x, y, w) -> returns2(epsOrder(l), x, y, w)
+proof
+  intro l x y w ran
+  evaluate
+qed
+
+theorem an_eps_is_below_a_notation_by_the_first :
+  forall l u e rest.
+    unEps(e :: rest) -> returns3(epsBelow, l, Eps :: u, e, True)
+    -> returns3(epsBelow, l, Eps :: u, e :: rest, True)
+proof
+  intro l u e rest yUn first
+  evaluate
+qed
+
+theorem an_eps_is_below_what_goes_on_from_it :
+  forall l u r rs w.
+    returns3(epsBelow, l, Eps :: u, Eps :: u, w)
+    -> returns3(epsBelow, l, Eps :: u, (Eps :: u) :: r :: rs, True)
+proof
+  intro l u r rs w self
+  evaluate_by_cases closed epsBelow
+qed
+
+theorem an_eps_is_below_no_atom :
+  forall l u y. atomic(y) -> returns3(epsBelow, l, Eps :: u, y, False)
+proof
+  intro l u y isAtom
+  evaluate
+qed
+
+theorem an_atom_is_below_every_eps :
+  forall l x v. atomic(x) -> returns3(epsBelow, l, x, Eps :: v, True)
+proof
+  intro l x v isAtom
+  evaluate
+qed
+
+theorem a_notation_is_below_an_eps_as_its_first :
+  forall l e rest v w.
+    unEps(e :: rest) -> returns3(epsBelow, l, e, Eps :: v, w)
+    -> returns3(epsBelow, l, e :: rest, Eps :: v, w)
+proof
+  intro l e rest v w xUn first
+  evaluate
+qed
+
+-- The comparison always answers.
+
+theorem epsBelow_an_eps_returns :
+  forall m l. anOrder(m, l) -> forall v x. exists w. returns3(epsBelow, l, x, Eps :: v, w)
+proof
+  intro m l order v x
+  cases order as [mAnswers lAnswers lTransitive]
+  induction x as head tail forHead forTail
+  { exists True
+    exact an_atom_is_below_every_eps[l, x, v] (the (atomic(x)))
+  }
+  { by_cases head = Eps as isTag
+    { rewrite isTag
+      cases lAnswers[tail, v] as [w compared]
+      exists w
+      exact eps_compare_as_members compared
+    }
+    { cases forHead as [w ran]
+      have xUn : unEps(head :: tail) { evaluate }
+      exists w
+      exact a_notation_is_below_an_eps_as_its_first[l, head, tail, v, w] xUn ran
+    }
+  }
+qed
+
+theorem epsBelow_returns :
+  forall m l.
+    anOrder(m, l)
+    -> forall y x.
+         (exists w. returns3(epsBelow, l, x, y, w))
+         /\ (exists w. returns3(lexBelow, epsOrder(l), x, y, w))
+proof
+  intro m l order y
+  have toEps := epsBelow_an_eps_returns[m, l] order
+  cases order as [mAnswers lAnswers lTransitive]
+  induction y as head tail forHead forTail
+  { intro x
+    have yUn := what_is_atomic_is_unEps[y] (the (atomic(y)))
+    have lexAnswers : exists w. returns3(lexBelow, epsOrder(l), x, y, w) { evaluate_by_cases }
+    split
+    { cases isEps_returns[x] as [w1 tested]
+      by_cases w1 = True as isTag
+      { rewrite isTag in tested
+        cases what_is_eps_is_tagged tested as [u isX]
+        rewrite isX
+        exists False
+        exact an_eps_is_below_no_atom[l, u, y] (the (atomic(y)))
+      }
+      { have xUn := what_is_not_eps_is_unEps tested isTag
+        cases lexAnswers as [w2 ran2]
+        exists w2
+        exact notations_compare_as_lists_of_exponents xUn yUn ran2
+      }
+    }
+    { exact lexAnswers }
+  }
+  { intro x
+    have lexAnswers : exists w. returns3(lexBelow, epsOrder(l), x, head :: tail, w) {
+      cases a_tree_is_a_pair_or_not[x] as [least rest isX]
+      { rewrite isX
+        cases forHead[least] as [headAnswers headLex]
+        cases headAnswers as [w1 ran1]
+        cases forTail[rest] as [tailAnswers tailLex]
+        cases tailLex as [w2 ran2]
+        evaluate_by_cases closed lexBelow epsBelow
+      }
+      { evaluate_by_cases closed lexBelow }
+    }
+    split
+    { by_cases head = Eps as yTag
+      { rewrite yTag
+        exact toEps[tail, x]
+      }
+      { have yUn : unEps(head :: tail) { evaluate }
+        cases isEps_returns[x] as [w1 tested]
+        by_cases w1 = True as isTag
+        { rewrite isTag in tested
+          cases what_is_eps_is_tagged tested as [u isX]
+          rewrite isX
+          cases forHead[Eps :: u] as [headAnswers headLex]
+          cases headAnswers as [w3 ran3]
+          evaluate_by_cases closed epsBelow
+        }
+        { have xUn := what_is_not_eps_is_unEps tested isTag
+          cases lexAnswers as [w2 ran2]
+          exists w2
+          exact notations_compare_as_lists_of_exponents xUn yUn ran2
+        }
+      }
+    }
+    { exact lexAnswers }
+  }
+qed
+
+theorem an_eps_is_tagged : forall u. returns1(isEps, Eps :: u, True)
+proof
+  intro u
+  evaluate
+qed
+
+-- An ε-number below a notation, and not below its first exponent, is
+-- that exponent, and more follow.
+theorem an_eps_below_a_notation_not_by_the_first :
+  forall l u e rest.
+    unEps(e :: rest) -> not epsLess(l, Eps :: u, e) -> epsLess(l, Eps :: u, e :: rest)
+    -> Eps :: u = e /\ (exists r rs. rest = r :: rs)
+proof
+  intro l u e rest yUn notFirst isBelow
+  cases isBelow as [level comparing]
+  symex comparing depth 8 opaque epsBelow
+  { have tagged := an_eps_is_tagged[rest]
+    have same := evaluates_one_value yUn tagged
+    contradiction
+  }
+  { have again : epsLess(l, Eps :: u, e) { evaluate }
+    cases notFirst again
+  }
+  { split
+    { reflexivity }
+    { have isRest : rest = rest { reflexivity }
+      find (restHead :: restTail) = wholeRest as restParts
+      exists restHead restTail
+      reflexivity
+    }
+  }
+qed
+
+theorem a_third_answer_other_than_true :
+  forall f a b c w. returns3(f, a, b, c, w) -> not (w = True) -> not returns3(f, a, b, c, True)
+proof
+  intro f a b c w answered isNot claimed
+  have same := evaluates_one_value answered claimed
+  exact isNot same
+qed
+
+theorem epsBelow_answers_as_the_order_of_exponents :
+  forall m l.
+    anOrder(m, l) -> forall x y w. returns2(epsOrder(l), x, y, w) -> returns3(epsBelow, l, x, y, w)
+proof
+  intro m l order x y w ran
+  cases (epsBelow_returns[m, l] order)[y, x] as [answers lexAnswers]
+  cases answers as [v ranV]
+  have other := the_order_of_exponents_answers_as_epsBelow[l, x, y, v] ranV
+  have same := evaluates_one_value ran other
+  rewrite same
+  exact ranV
+qed
+
+theorem epsBelow_answers_as_lists :
+  forall m l.
+    anOrder(m, l)
+    -> forall x y w.
+         unEps(x) -> unEps(y) -> returns3(epsBelow, l, x, y, w)
+         -> returns3(lexBelow, epsOrder(l), x, y, w)
+proof
+  intro m l order x y w xUn yUn ran
+  cases (epsBelow_returns[m, l] order)[y, x] as [answers lexAnswers]
+  cases lexAnswers as [v ranV]
+  have other := notations_compare_as_lists_of_exponents xUn yUn ranV
+  have same := evaluates_one_value ran other
+  rewrite same
+  exact ranV
+qed
+
+theorem eps_answer_as_members_compare :
+  forall m l.
+    anOrder(m, l)
+    -> forall u v w. returns3(epsBelow, l, Eps :: u, Eps :: v, w) -> returns2(l, u, v, w)
+proof
+  intro m l order u v w ran
+  cases order as [mAnswers lAnswers lTransitive]
+  cases lAnswers[u, v] as [w2 compared]
+  have other := eps_compare_as_members compared
+  have same := evaluates_one_value ran other
+  rewrite same
+  exact compared
+qed
+
+theorem a_notation_below_an_eps_has_its_first_below :
+  forall m l.
+    anOrder(m, l)
+    -> forall e rest v.
+         unEps(e :: rest) -> epsLess(l, e :: rest, Eps :: v) -> epsLess(l, e, Eps :: v)
+proof
+  intro m l order e rest v xUn isBelow
+  cases (epsBelow_an_eps_returns[m, l] order)[v, e] as [w ran]
+  have other := a_notation_is_below_an_eps_as_its_first[l, e, rest, v, w] xUn ran
+  have same := evaluates_one_value isBelow other
+  rewrite <- same in ran
+  exact ran
+qed
+
+theorem nothing_is_below_an_atom_but_as_a_list :
+  forall l u y. atomic(y) -> not epsLess(l, Eps :: u, y)
+proof
+  intro l u y isAtom isBelow
+  have other := an_eps_is_below_no_atom[l, u, y] isAtom
+  have same := evaluates_one_value isBelow other
+  contradiction
+qed
+
+-- Below an ε-number below another, as exponents.
+theorem below_an_eps_below_another :
+  forall m l.
+    anOrder(m, l)
+    -> forall c d. returns2(l, c, d, True) -> forall x. epsLess(l, x, Eps :: c) -> epsLess(l, x, Eps :: d)
+proof
+  intro m l order c d cd x
+  have orderAgain := order
+  cases orderAgain as [mAnswers lAnswers lTransitive]
+  induction x as head tail forHead forTail
+  { intro isBelow
+    exact an_atom_is_below_every_eps[l, x, d] (the (atomic(x)))
+  }
+  { intro isBelow
+    by_cases head = Eps as isTag
+    { rewrite isTag
+      rewrite isTag in isBelow
+      have bc := (eps_answer_as_members_compare[m, l] order)[tail, c, True] isBelow
+      exact eps_compare_as_members (lTransitive bc cd)
+    }
+    { have xUn : unEps(head :: tail) { evaluate }
+      have first := (a_notation_below_an_eps_has_its_first_below[m, l] order)[head, tail, c]
+        xUn isBelow
+      exact a_notation_is_below_an_eps_as_its_first[l, head, tail, d, True] xUn (forHead first)
+    }
+  }
+qed
+
+-- The order of exponents is transitive through an ε-number.
+theorem exponents_are_transitive_through_an_eps :
+  forall m l.
+    anOrder(m, l)
+    -> forall c z x. epsLess(l, x, Eps :: c) -> epsLess(l, Eps :: c, z) -> epsLess(l, x, z)
+proof
+  intro m l order c z
+  induction z as head tail forHead forTail
+  { intro x first second
+    have never := nothing_is_below_an_atom_but_as_a_list[l, c, z] (the (atomic(z))) second
+    contradiction
+  }
+  { intro x first second
+    by_cases head = Eps as zTag
+    { rewrite zTag
+      rewrite zTag in second
+      have cd := (eps_answer_as_members_compare[m, l] order)[c, tail, True] second
+      exact ((below_an_eps_below_another[m, l] order)[c, tail] cd)[x] first
+    }
+    { have zUn : unEps(head :: tail) { evaluate }
+      cases (epsBelow_returns[m, l] order)[head, Eps :: c] as [answers lexAnswers]
+      cases answers as [w ran]
+      have viaHead :
+        forall y. epsLess(l, y, Eps :: c) -> epsLess(l, y, head) {
+        intro y yBelow
+        by_cases w = True as isLess
+        { rewrite isLess in ran
+          exact forHead[y] yBelow ran
+        }
+        { have notLess := a_third_answer_other_than_true ran isLess
+          cases an_eps_below_a_notation_not_by_the_first[l, c, head, tail] zUn notLess second
+            as [same restPair]
+          rewrite <- same
+          exact yBelow
+        }
+      }
+      cases isEps_returns[x] as [wx testedX]
+      by_cases wx = True as xTag
+      { rewrite xTag in testedX
+        cases what_is_eps_is_tagged testedX as [b isX]
+        rewrite isX
+        rewrite isX in first
+        exact an_eps_is_below_a_notation_by_the_first[l, b, head, tail] zUn (viaHead[Eps :: b] first)
+      }
+      { have xUn := what_is_not_eps_is_unEps testedX xTag
+        have listed : lexLess(epsOrder(l), x, head :: tail) {
+          cases a_tree_is_a_pair_or_not[x] as [xHead xTail isX]
+          { rewrite isX
+            rewrite isX in xUn
+            rewrite isX in first
+            have xFirst := (a_notation_below_an_eps_has_its_first_below[m, l] order)[xHead, xTail, c]
+              xUn first
+            exact lexically_below_by_the_first[epsOrder(l), xHead, xTail, head, tail]
+              (the_order_of_exponents_answers_as_epsBelow (viaHead[xHead] xFirst))
+          }
+          { exact what_is_atomic_is_lexically_below_a_list[epsOrder(l), x, head, tail]
+              (the (atomic(x)))
+          }
+        }
+        exact notations_compare_as_lists_of_exponents xUn zUn listed
+      }
+    }
+  }
+qed
+
+-- The order of notations is transitive through a notation whose first
+-- exponent the order of exponents is transitive through.
+theorem lists_of_exponents_are_transitive_through :
+  forall m l.
+    anOrder(m, l)
+    -> forall head tail.
+         (forall x z. epsLess(l, x, head) -> epsLess(l, head, z) -> epsLess(l, x, z))
+         -> (forall x z.
+               lexLess(epsOrder(l), x, tail) -> lexLess(epsOrder(l), tail, z)
+               -> lexLess(epsOrder(l), x, z))
+         -> forall a c.
+              lexLess(epsOrder(l), a, head :: tail) -> lexLess(epsOrder(l), head :: tail, c)
+              -> lexLess(epsOrder(l), a, c)
+proof
+  intro m l order head tail headTransitive forTail a c first second
+  cases only_a_list_has_anything_lexically_below second as [top others isC]
+  rewrite isC
+  rewrite isC in second
+  cases a_tree_is_a_pair_or_not[a] as [least rest isA]
+  { rewrite isA
+    rewrite isA in first
+    cases (epsBelow_returns[m, l] order)[head, least] as [answers1 lexAnswers1]
+    cases answers1 as [w1 ran1]
+    cases (epsBelow_returns[m, l] order)[top, head] as [answers2 lexAnswers2]
+    cases answers2 as [w2 ran2]
+    by_cases w2 = True as headLess
+    { rewrite headLess in ran2
+      by_cases w1 = True as leastLess
+      { rewrite leastLess in ran1
+        have leastTop := headTransitive[least, top] ran1 ran2
+        exact lexically_below_by_the_first[epsOrder(l), least, rest, top, others]
+          (the_order_of_exponents_answers_as_epsBelow leastTop)
+      }
+      { have notLess :=
+          an_answer_other_than_true (the_order_of_exponents_answers_as_epsBelow ran1) leastLess
+        cases lexically_below_with_the_same_first first notLess as [same restBelow]
+        rewrite same
+        exact lexically_below_by_the_first[epsOrder(l), head, rest, top, others]
+          (the_order_of_exponents_answers_as_epsBelow ran2)
+      }
+    }
+    { have notLess2 :=
+        an_answer_other_than_true (the_order_of_exponents_answers_as_epsBelow ran2) headLess
+      cases lexically_below_with_the_same_first second notLess2 as [same2 tailBelow]
+      by_cases w1 = True as leastLess
+      { rewrite leastLess in ran1
+        rewrite <- same2
+        exact lexically_below_by_the_first[epsOrder(l), least, rest, head, others]
+          (the_order_of_exponents_answers_as_epsBelow ran1)
+      }
+      { have notLess :=
+          an_answer_other_than_true (the_order_of_exponents_answers_as_epsBelow ran1) leastLess
+        cases lexically_below_with_the_same_first first notLess as [same restBelow]
+        have further := forTail[rest, others] restBelow tailBelow
+        cases (epsBelow_returns[m, l] order)[head, head] as [answers3 lexAnswers3]
+        cases answers3 as [w3 ran3]
+        have answers : exists w. returns2(epsOrder(l), head, head, w) {
+          exists w3
+          exact the_order_of_exponents_answers_as_epsBelow ran3
+        }
+        rewrite same
+        rewrite <- same2
+        exact lexically_below_by_the_rest_where_it_answers answers further
+      }
+    }
+  }
+  { exact what_is_atomic_is_lexically_below_a_list[epsOrder(l), a, top, others] (the (atomic(a))) }
+qed
+
+-- The order of exponents is transitive through a notation, if it is
+-- through its first exponent and the order of notations is through it.
+theorem exponents_are_transitive_through_a_notation :
+  forall m l.
+    anOrder(m, l)
+    -> forall head tail.
+         unEps(head :: tail)
+         -> (forall x z. epsLess(l, x, head) -> epsLess(l, head, z) -> epsLess(l, x, z))
+         -> (forall x z.
+               lexLess(epsOrder(l), x, head :: tail) -> lexLess(epsOrder(l), head :: tail, z)
+               -> lexLess(epsOrder(l), x, z))
+         -> forall x z.
+              epsLess(l, x, head :: tail) -> epsLess(l, head :: tail, z) -> epsLess(l, x, z)
+proof
+  intro m l order head tail yUn headTrans lexPart x z first second
+  cases isEps_returns[z] as [wz testedZ]
+  cases isEps_returns[x] as [wx testedX]
+  by_cases wx = True as xTag
+  { rewrite xTag in testedX
+    cases what_is_eps_is_tagged testedX as [b isX]
+    rewrite isX
+    rewrite isX in first
+    cases (epsBelow_returns[m, l] order)[head, Eps :: b] as [answersB lexAnswersB]
+    cases answersB as [wb ranB]
+    have atHead : forall q. epsLess(l, head, q) -> epsLess(l, Eps :: b, q) {
+      intro q headBelow
+      by_cases wb = True as bLess
+      { rewrite bLess in ranB
+        exact headTrans[Eps :: b, q] ranB headBelow
+      }
+      { have notLess := a_third_answer_other_than_true ranB bLess
+        cases an_eps_below_a_notation_not_by_the_first[l, b, head, tail] yUn notLess first
+          as [same restPair]
+        rewrite same
+        exact headBelow
+      }
+    }
+    by_cases wz = True as zTag
+    { rewrite zTag in testedZ
+      cases what_is_eps_is_tagged testedZ as [d isZ]
+      rewrite isZ
+      rewrite isZ in second
+      exact atHead[Eps :: d]
+        ((a_notation_below_an_eps_has_its_first_below[m, l] order)[head, tail, d] yUn second)
+    }
+    { have zUn := what_is_not_eps_is_unEps testedZ zTag
+      have listed := (epsBelow_answers_as_lists[m, l] order)[head :: tail, z, True] yUn zUn second
+      cases only_a_list_has_anything_lexically_below listed as [zh zt isZ]
+      rewrite isZ
+      rewrite isZ in listed
+      rewrite isZ in zUn
+      cases (epsBelow_returns[m, l] order)[zh, head] as [answersC lexAnswersC]
+      cases answersC as [wc ranC]
+      by_cases wc = True as headLess
+      { rewrite headLess in ranC
+        exact an_eps_is_below_a_notation_by_the_first[l, b, zh, zt] zUn (atHead[zh] ranC)
+      }
+      { have notLess :=
+          an_answer_other_than_true (the_order_of_exponents_answers_as_epsBelow ranC) headLess
+        cases lexically_below_with_the_same_first listed notLess as [same tailBelow]
+        by_cases wb = True as bLess
+        { rewrite bLess in ranB
+          rewrite <- same
+          rewrite <- same in zUn
+          exact an_eps_is_below_a_notation_by_the_first[l, b, head, zt] zUn ranB
+        }
+        { have notLessB := a_third_answer_other_than_true ranB bLess
+          cases an_eps_below_a_notation_not_by_the_first[l, b, head, tail] yUn notLessB first
+            as [sameB restPair]
+          cases only_a_list_has_anything_lexically_below tailBelow as [r rs isZt]
+          rewrite <- same
+          rewrite <- sameB
+          rewrite isZt
+          cases (epsBelow_returns[m, l] order)[Eps :: b, Eps :: b] as [answersD lexAnswersD]
+          cases answersD as [wd ranD]
+          exact an_eps_is_below_what_goes_on_from_it[l, b, r, rs, wd] ranD
+        }
+      }
+    }
+  }
+  { have xUn := what_is_not_eps_is_unEps testedX xTag
+    by_cases wz = True as zTag
+    { rewrite zTag in testedZ
+      cases what_is_eps_is_tagged testedZ as [d isZ]
+      rewrite isZ
+      rewrite isZ in second
+      have headBelow :=
+        (a_notation_below_an_eps_has_its_first_below[m, l] order)[head, tail, d] yUn second
+      cases a_tree_is_a_pair_or_not[x] as [xh xt isX]
+      { rewrite isX
+        rewrite isX in first
+        rewrite isX in xUn
+        have listed := (epsBelow_answers_as_lists[m, l] order)[xh :: xt, head :: tail, True]
+          xUn yUn first
+        cases (epsBelow_returns[m, l] order)[head, xh] as [answersA lexAnswersA]
+        cases answersA as [wa ranA]
+        by_cases wa = True as xLess
+        { rewrite xLess in ranA
+          exact a_notation_is_below_an_eps_as_its_first[l, xh, xt, d, True] xUn
+            (headTrans[xh, Eps :: d] ranA headBelow)
+        }
+        { have notLess :=
+            an_answer_other_than_true (the_order_of_exponents_answers_as_epsBelow ranA) xLess
+          cases lexically_below_with_the_same_first listed notLess as [same restBelow]
+          rewrite same
+          rewrite same in xUn
+          exact a_notation_is_below_an_eps_as_its_first[l, head, xt, d, True] xUn headBelow
+        }
+      }
+      { exact an_atom_is_below_every_eps[l, x, d] (the (atomic(x))) }
+    }
+    { have zUn := what_is_not_eps_is_unEps testedZ zTag
+      have one := (epsBelow_answers_as_lists[m, l] order)[x, head :: tail, True] xUn yUn first
+      have two := (epsBelow_answers_as_lists[m, l] order)[head :: tail, z, True] yUn zUn second
+      exact notations_compare_as_lists_of_exponents xUn zUn (lexPart[x, z] one two)
+    }
+  }
+qed
+
+theorem exponents_and_notations_are_transitive :
+  forall m l.
+    anOrder(m, l)
+    -> forall y x z.
+         (epsLess(l, x, y) -> epsLess(l, y, z) -> epsLess(l, x, z))
+         /\ (lexLess(epsOrder(l), x, y) -> lexLess(epsOrder(l), y, z)
+             -> lexLess(epsOrder(l), x, z))
+proof
+  intro m l order y
+  induction y as head tail forHead forTail
+  { intro x z
+    split
+    { intro first second
+      cases isEps_returns[x] as [wx testedX]
+      by_cases wx = True as xTag
+      { rewrite xTag in testedX
+        cases what_is_eps_is_tagged testedX as [b isX]
+        rewrite isX in first
+        have never := nothing_is_below_an_atom_but_as_a_list[l, b, y] (the (atomic(y))) first
+        contradiction
+      }
+      { have xUn := what_is_not_eps_is_unEps testedX xTag
+        have yUn := what_is_atomic_is_unEps[y] (the (atomic(y)))
+        have listed := (epsBelow_answers_as_lists[m, l] order)[x, y, True] xUn yUn first
+        cases only_a_list_has_anything_lexically_below listed as [p ps isY]
+        have never := atom[p, ps]
+        contradiction
+      }
+    }
+    { intro first second
+      cases only_a_list_has_anything_lexically_below first as [p ps isY]
+      have never := atom[p, ps]
+      contradiction
+    }
+  }
+  { intro x z
+    have headTrans :
+      forall a c. epsLess(l, a, head) -> epsLess(l, head, c) -> epsLess(l, a, c) {
+      intro a c one two
+      cases forHead[a, c] as [epsPart lexPart]
+      exact epsPart one two
+    }
+    have tailTrans :
+      forall a c.
+        lexLess(epsOrder(l), a, tail) -> lexLess(epsOrder(l), tail, c)
+        -> lexLess(epsOrder(l), a, c) {
+      intro a c one two
+      cases forTail[a, c] as [epsPart lexPart]
+      exact lexPart one two
+    }
+    have lexHere :=
+      (lists_of_exponents_are_transitive_through[m, l] order)[head, tail] headTrans tailTrans
+    split
+    { by_cases head = Eps as yTag
+      { rewrite yTag
+        intro first second
+        exact (exponents_are_transitive_through_an_eps[m, l] order)[tail, z, x] first second
+      }
+      { have yUn : unEps(head :: tail) { evaluate }
+        have epsHere :=
+          (exponents_are_transitive_through_a_notation[m, l] order)[head, tail] yUn headTrans lexHere
+        exact epsHere[x, z]
+      }
+    }
+    { exact lexHere[x, z] }
+  }
+qed
+
+theorem epsBelow_is_transitive :
+  forall m l.
+    anOrder(m, l) -> forall x y z. epsLess(l, x, y) -> epsLess(l, y, z) -> epsLess(l, x, z)
+proof
+  intro m l order x y z first second
+  cases (exponents_and_notations_are_transitive[m, l] order)[y, x, z] as [epsPart lexPart]
+  exact epsPart first second
+qed
+
+-- The exponents are an order.
+
+theorem epsIn_returns :
+  forall m l.
+    anOrder(m, l)
+    -> forall x.
+         (exists w. returns3(epsIn, m, l, x, w))
+         /\ (exists w. returns3(isDescending, epsMember(m, l), epsOrder(l), x, w))
+proof
+  intro m l order x
+  have orderAgain := order
+  cases orderAgain as [mAnswers lAnswers lTransitive]
+  induction x as head tail forHead forTail
+  { have xUn := what_is_atomic_is_unEps[x] (the (atomic(x)))
+    have descAnswers : exists w. returns3(isDescending, epsMember(m, l), epsOrder(l), x, w) {
+      evaluate_by_cases
+    }
+    split
+    { cases descAnswers as [w ran]
+      exists w
+      evaluate
+    }
+    { exact descAnswers }
+  }
+  { have descAnswers :
+      exists w. returns3(isDescending, epsMember(m, l), epsOrder(l), head :: tail, w) {
+      cases forHead as [headIn headDesc]
+      cases headIn as [w1 ran1]
+      cases forTail as [tailIn tailDesc]
+      cases tailDesc as [w2 ran2]
+      cases a_tree_is_a_pair_or_not[tail] as [next later isTail]
+      { rewrite isTail
+        rewrite isTail in ran2
+        cases (epsBelow_returns[m, l] order)[head, next] as [answers3 lexAnswers3]
+        cases answers3 as [w3 ran3]
+        evaluate_by_cases closed isDescending epsBelow epsIn
+      }
+      { evaluate_by_cases closed isDescending epsIn }
+    }
+    split
+    { cases isEps_returns[head :: tail] as [w4 tested]
+      by_cases w4 = True as isTag
+      { rewrite isTag in tested
+        cases what_is_eps_is_tagged tested as [u isX]
+        rewrite isX
+        cases mAnswers[u] as [w5 ran5]
+        cases ran5 as [level5 running5]
+        symex running5 depth 1
+        exists w5
+        evaluate
+      }
+      { have xUn := what_is_not_eps_is_unEps tested isTag
+        cases descAnswers as [w ran]
+        exists w
+        evaluate
+      }
+    }
+    { exact descAnswers }
+  }
+qed
+
+theorem eps_exponents_answer_as_epsIn :
+  forall m l x w. returns3(epsIn, m, l, x, w) -> returns1(epsMember(m, l), x, w)
+proof
+  intro m l x w ran
+  evaluate
+qed
+
+theorem epsIn_answers_as_eps_exponents :
+  forall m l.
+    anOrder(m, l) -> forall x w. returns1(epsMember(m, l), x, w) -> returns3(epsIn, m, l, x, w)
+proof
+  intro m l order x w ran
+  cases (epsIn_returns[m, l] order)[x] as [answers descAnswers]
+  cases answers as [v ranV]
+  have other := eps_exponents_answer_as_epsIn[m, l, x, v] ranV
+  have same := evaluates_one_value ran other
+  rewrite same
+  exact ranV
+qed
+
+theorem the_eps_exponents_are_an_order :
+  forall m l. anOrder(m, l) -> anOrder(epsMember(m, l), epsOrder(l))
+proof
+  intro m l order
+  split
+  { intro a
+    cases (epsIn_returns[m, l] order)[a] as [answers descAnswers]
+    cases answers as [w ran]
+    exists w
+    exact eps_exponents_answer_as_epsIn[m, l, a, w] ran
+  }
+  { split
+    { intro a b
+      cases (epsBelow_returns[m, l] order)[b, a] as [answers lexAnswers]
+      cases answers as [w ran]
+      exists w
+      exact the_order_of_exponents_answers_as_epsBelow[l, a, b, w] ran
+    }
+    { intro a b c first second
+      have one := (epsBelow_answers_as_the_order_of_exponents[m, l] order)[a, b, True] first
+      have two := (epsBelow_answers_as_the_order_of_exponents[m, l] order)[b, c, True] second
+      exact the_order_of_exponents_answers_as_epsBelow
+        ((epsBelow_is_transitive[m, l] order)[a, b, c] one two)
+    }
+  }
+qed
+
+theorem the_notations_up_to_an_epsilon_are_an_order :
+  forall m l. anOrder(m, l) -> anOrder(veblenMember(m, l), veblenOrder(l))
+proof
+  intro m l order
+  exact lists_of_an_order_are_an_order[epsMember(m, l), epsOrder(l)]
+    (the_eps_exponents_are_an_order[m, l] order)
+qed
+
+-- Members and notations as exponents.
+
+theorem a_notation_is_an_eps_exponent :
+  forall m l x w.
+    unEps(x) -> returns3(isDescending, epsMember(m, l), epsOrder(l), x, w)
+    -> returns3(epsIn, m, l, x, w)
+proof
+  intro m l x w xUn isDesc
+  evaluate
+qed
+
+theorem an_eps_exponent_that_is_unEps_is_a_notation :
+  forall m l.
+    anOrder(m, l)
+    -> forall x. unEps(x) -> returns3(epsIn, m, l, x, True) -> descends(epsMember(m, l), epsOrder(l), x)
+proof
+  intro m l order x xUn isIn
+  cases (epsIn_returns[m, l] order)[x] as [answers descAnswers]
+  cases descAnswers as [w ran]
+  have other := a_notation_is_an_eps_exponent[m, l, x, w] xUn ran
+  have same := evaluates_one_value isIn other
+  rewrite <- same in ran
+  exact ran
+qed
+
+theorem a_member_answers_as_an_eps_exponent :
+  forall m l u w. returns1(m, u, w) -> returns3(epsIn, m, l, Eps :: u, w)
+proof
+  intro m l u w ran
+  cases ran as [level running]
+  symex running depth 1
+  evaluate
+qed
+
+theorem an_eps_exponent_is_a_member :
+  forall m l.
+    anOrder(m, l) -> forall u. returns3(epsIn, m, l, Eps :: u, True) -> returns1(m, u, True)
+proof
+  intro m l order u isIn
+  cases order as [mAnswers lAnswers lTransitive]
+  cases mAnswers[u] as [w ran]
+  have other := a_member_answers_as_an_eps_exponent[m, l, u, w] ran
+  have same := evaluates_one_value isIn other
+  rewrite <- same in ran
+  exact ran
+qed
+
+theorem a_notation_is_unEps :
+  forall m l x. descends(epsMember(m, l), epsOrder(l), x) -> unEps(x)
+proof
+  intro m l x isDesc
+  cases a_tree_is_a_pair_or_not[x] as [e rest isX]
+  { rewrite isX
+    rewrite isX in isDesc
+    cases the_parts_of_a_descending_list isDesc as [eIn restDesc bounded]
+    by_cases e = Eps as isTag
+    { rewrite isTag in eIn
+      have other : returns1(epsMember(m, l), Eps, False) { evaluate }
+      have same := evaluates_one_value eIn other
+      contradiction
+    }
+    { evaluate }
+  }
+  { exact what_is_atomic_is_unEps[x] (the (atomic(x))) }
+qed
