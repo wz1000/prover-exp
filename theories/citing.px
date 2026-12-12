@@ -1,0 +1,489 @@
+-- A proof of the logic of trees with evaluation proves the same under
+-- every table of what cited proofs prove that agrees with the one it was
+-- checked under on what that one gives; so a proof that cites nothing
+-- proves the same whatever is cited.
+
+import proving
+
+-- What the first table pairs a name with, as proved, the second does.
+define tableExtends(table, table2) :=
+  forall name g p.
+    returns2(pairedWith, name, table, Some (Proved g p))
+    -> returns2(pairedWith, name, table2, Some (Proved g p))
+
+define keptWith(d) :=
+  returns1(withEvaluation, d, True)
+  -> forall table table2 known g p.
+       returns3(checkGiven, table, known, d, Proved g p) -> tableExtends(table, table2)
+       -> returns3(checkGiven, table2, known, d, Proved g p)
+
+define keptWithin(t) :=
+  keptWith(t)
+  /\ (forall a r. t = a :: r -> keptWith(a))
+  /\ (forall a b r. t = a :: b :: r -> keptWith(b))
+  /\ (forall a b c r. t = a :: b :: c :: r -> keptWith(c))
+
+notation applyingToAll(f, xs) := App (App (Quote all) f) (Quote xs)
+
+notation notAPairAtZero() := All (All (Imp (Equal (Bound 2) (Pair (Bound 1) (Bound 0))) Bot))
+
+theorem proofs_are_kept_within : forall t. keptWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro isWithEvaluation table table2 known g p checking extends
+      cases isWithEvaluation as [level testing]
+      symex testing depth 40 opaque withEvaluation
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { split
+        { intro a b r same have never := atom same contradiction }
+        { intro a b c r same have never := atom same contradiction }
+      }
+    }
+  }
+  { cases forHead as [headKept headFirst headSecond headThird]
+    cases forTail as [tailKept tailFirst tailSecond tailThird]
+    split
+    { intro isWithEvaluation table table2 known g p checking extends
+      cases isWithEvaluation as [level testing]
+      symex testing depth 40 opaque withEvaluation
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases checking as [level2 running]
+        symex running depth 30 opaque checkGiven member isFormula
+        { evaluate }
+        { evaluate }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premiseOk : returns1(withEvaluation, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula remove
+        find Eval levelA [two, checkGiven, table, one :: known] bodyA (Proved hyps after)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, one :: known, two, Proved hyps after) {
+          evaluate
+        }
+        have removed : returns2(remove, one, hyps, g) { evaluate }
+        have accepted : returns2(isFormula, 0, one, True) { evaluate }
+        have premiseKept := (tailSecond isTail) premiseOk premiseRan extends
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have firstOk : returns1(withEvaluation, one, True) { evaluate }
+        have secondOk : returns1(withEvaluation, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven union
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA (Imp before p))
+          as firstRun
+        find Eval levelB [two, checkGiven, table, known] bodyB (Proved hypsB before)
+          as secondRun
+        have firstRan : returns3(checkGiven, table, known, one, Proved hypsA (Imp before p)) {
+          evaluate
+        }
+        have secondRan : returns3(checkGiven, table, known, two, Proved hypsB before) {
+          evaluate
+        }
+        have joined : returns2(union, hypsA, hypsB, g) { evaluate }
+        have firstKept := (tailFirst isTail) firstOk firstRan extends
+        have secondKept := (tailSecond isTail) secondOk secondRan extends
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have firstOk : returns1(withEvaluation, one, True) { evaluate }
+        have secondOk : returns1(withEvaluation, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven union
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA former)
+          as firstRun
+        find Eval levelB [two, checkGiven, table, known] bodyB (Proved hypsB latter)
+          as secondRun
+        have firstRan : returns3(checkGiven, table, known, one, Proved hypsA former) {
+          evaluate
+        }
+        have secondRan : returns3(checkGiven, table, known, two, Proved hypsB latter) {
+          evaluate
+        }
+        have joined : returns2(union, hypsA, hypsB, g) { evaluate }
+        have firstKept := (tailFirst isTail) firstOk firstRan extends
+        have secondKept := (tailSecond isTail) secondOk secondRan extends
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premiseOk : returns1(withEvaluation, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g (And p other))
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g (And p other)) {
+          evaluate
+        }
+        have premiseKept := (tailFirst isTail) premiseOk premiseRan extends
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premiseOk : returns1(withEvaluation, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g (And other p))
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g (And other p)) {
+          evaluate
+        }
+        have premiseKept := (tailFirst isTail) premiseOk premiseRan extends
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premiseOk : returns1(withEvaluation, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g former)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g former) {
+          evaluate
+        }
+        have premiseKept := (tailFirst isTail) premiseOk premiseRan extends
+        have accepted : returns2(isFormula, 0, two, True) { evaluate }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premiseOk : returns1(withEvaluation, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved g latter)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, two, Proved g latter) {
+          evaluate
+        }
+        have premiseKept := (tailSecond isTail) premiseOk premiseRan extends
+        have accepted : returns2(isFormula, 0, one, True) { evaluate }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        have firstOk : returns1(withEvaluation, one, True) { evaluate }
+        have secondOk : returns1(withEvaluation, two, True) { evaluate }
+        have thirdOk : returns1(withEvaluation, three, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven union remove
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA (Or former latter))
+          as firstRun
+        find Eval levelB [two, checkGiven, table, former :: known] bodyB (Proved hypsB p)
+          as secondRun
+        find Eval levelC [three, checkGiven, table, latter :: known] bodyC (Proved hypsC p)
+          as thirdRun
+        find Eval levelD [hypsB, former, remove] bodyD restB as removingB
+        find Eval levelE [hypsC, latter, remove] bodyE restC as removingC
+        find Eval levelF [restC, restB, union] bodyF joinedBC as joiningBC
+        have ranA : returns3(checkGiven, table, known, one, Proved hypsA (Or former latter)) {
+          evaluate
+        }
+        have ranB : returns3(checkGiven, table, former :: known, two, Proved hypsB p) {
+          evaluate
+        }
+        have ranC : returns3(checkGiven, table, latter :: known, three, Proved hypsC p) {
+          evaluate
+        }
+        have removedB : returns2(remove, former, hypsB, restB) { evaluate }
+        have removedC : returns2(remove, latter, hypsC, restC) { evaluate }
+        have joinedInner : returns2(union, restB, restC, joinedBC) { evaluate }
+        have joinedOuter : returns2(union, hypsA, joinedBC, g) { evaluate }
+        have keptA := (tailFirst isTail) firstOk ranA extends
+        have keptB := (tailSecond isTail) secondOk ranB extends
+        have keptC := (tailThird isTail) thirdOk ranC extends
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premiseOk : returns1(withEvaluation, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved g Bot) as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, two, Proved g Bot) { evaluate }
+        have premiseKept := (tailSecond isTail) premiseOk premiseRan extends
+        have accepted : returns2(isFormula, 0, one, True) { evaluate }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isTerm
+        have isATerm : returns2(isTerm, 0, one, True) { evaluate }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        have secondOk : returns1(withEvaluation, two, True) { evaluate }
+        have thirdOk : returns1(withEvaluation, three, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven union isFormula instantiate
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved hypsA (Equal lhs rhs))
+          as firstRun
+        find Eval levelB [three, checkGiven, table, known] bodyB (Proved hypsB before)
+          as secondRun
+        have firstRan : returns3(checkGiven, table, known, two, Proved hypsA (Equal lhs rhs)) {
+          evaluate
+        }
+        have secondRan : returns3(checkGiven, table, known, three, Proved hypsB before) {
+          evaluate
+        }
+        have joined : returns2(union, hypsA, hypsB, g) { evaluate }
+        have firstKept := (tailSecond isTail) secondOk firstRan extends
+        have secondKept := (tailThird isTail) thirdOk secondRan extends
+        have tested : returns2(isFormula, 1, one, True) { evaluate }
+        have filledBefore : returns2(instantiate, lhs, one, before) { evaluate }
+        have filledAfter : returns2(instantiate, rhs, one, p) { evaluate }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premiseOk : returns1(withEvaluation, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven apart
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g equation)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g equation) {
+          evaluate
+        }
+        have premiseKept := (tailFirst isTail) premiseOk premiseRan extends
+        find Eval levelB envB bodyB (Some (p :: second)) as partingRun
+        have parted : returns1(apart, equation, Some (p :: second)) { evaluate }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premiseOk : returns1(withEvaluation, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven apart
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g equation)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g equation) {
+          evaluate
+        }
+        have premiseKept := (tailFirst isTail) premiseOk premiseRan extends
+        find Eval levelB envB bodyB (Some (first :: p)) as partingRun
+        have parted : returns1(apart, equation, Some (first :: p)) { evaluate }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premiseOk : returns1(withEvaluation, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven clash
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g (Equal lhs rhs))
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g (Equal lhs rhs)) {
+          evaluate
+        }
+        have premiseKept := (tailFirst isTail) premiseOk premiseRan extends
+        have clashed : returns2(clash, lhs, rhs, True) { evaluate }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isTerm
+        have firstTerm : returns2(isTerm, 0, one, True) { evaluate }
+        have secondTerm : returns2(isTerm, 0, two, True) { evaluate }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premiseOk : returns1(withEvaluation, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven all avoids abstract
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved g before) as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, two, Proved g before) { evaluate }
+        have premiseKept := (tailSecond isTail) premiseOk premiseRan extends
+        have isP : p = p { reflexivity }
+        find (All made) = conclusion as pParts
+        have abstracted : returns2(abstract, one, before, made) { evaluate }
+        have tested : evaluates(Nil, applyingToAll(App (Quote avoids) (Quote one), g), True) {
+          evaluate
+        }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premiseOk : returns1(withEvaluation, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isTerm instantiate
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved g (All body))
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, two, Proved g (All body)) {
+          evaluate
+        }
+        have premiseKept := (tailSecond isTail) premiseOk premiseRan extends
+        have isATerm : returns2(isTerm, 0, one, True) { evaluate }
+        have instantiated : returns2(instantiate, one, body, p) { evaluate }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        have premiseOk : returns1(withEvaluation, three, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula isTerm instantiate
+        find Eval levelA [three, checkGiven, table, known] bodyA (Proved g before)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, three, Proved g before) {
+          evaluate
+        }
+        have premiseKept := (tailThird isTail) premiseOk premiseRan extends
+        have accepted : returns2(isFormula, 1, one, True) { evaluate }
+        have isATerm : returns2(isTerm, 0, two, True) { evaluate }
+        have instantiated : returns2(instantiate, two, one, before) { evaluate }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        have firstOk : returns1(withEvaluation, two, True) { evaluate }
+        have secondOk : returns1(withEvaluation, three, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven instantiate remove avoids all union
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved hypsA (Ex body))
+          as firstRun
+        find Eval levelB [three, checkGiven, table, opened :: known] bodyB (Proved hypsB p)
+          as secondRun
+        find Eval levelC [hypsB, opened, remove] bodyC rest as removing
+        have firstRan : returns3(checkGiven, table, known, two, Proved hypsA (Ex body)) {
+          evaluate
+        }
+        have secondRan : returns3(checkGiven, table, opened :: known, three, Proved hypsB p) {
+          evaluate
+        }
+        have instantiated : returns2(instantiate, Free one, body, opened) { evaluate }
+        have removed : returns2(remove, opened, hypsB, rest) { evaluate }
+        have joined : returns2(union, hypsA, rest, g) { evaluate }
+        have bodyAvoids : returns2(avoids, one, body, True) { evaluate }
+        have conclusionAvoids : returns2(avoids, one, p, True) { evaluate }
+        have tested : evaluates(Nil, applyingToAll(App (Quote avoids) (Quote one), rest), True) {
+          evaluate
+        }
+        have firstKept := (tailSecond isTail) firstOk firstRan extends
+        have secondKept := (tailThird isTail) secondOk secondRan extends
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        have firstOk : returns1(withEvaluation, two, True) { evaluate }
+        have secondOk : returns1(withEvaluation, three, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula instantiate union
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved hypsA atomCase)
+          as firstRun
+        find Eval levelB [three, checkGiven, table, known] bodyB
+            (Proved hypsB (All (All (Imp m1 (Imp m0 m10)))))
+          as secondRun
+        have firstRan :
+          returns3(checkGiven, table, known, two, Proved hypsA (All (Imp notAPairAtZero() one))) {
+          evaluate
+        }
+        have secondRan :
+          returns3(checkGiven, table, known, three,
+            Proved hypsB (All (All (Imp m1 (Imp m0 m10))))) {
+          evaluate
+        }
+        have accepted : returns2(isFormula, 1, one, True) { evaluate }
+        have first : returns2(instantiate, Bound 1, one, m1) { evaluate }
+        have second : returns2(instantiate, Bound 0, one, m0) { evaluate }
+        have third : returns2(instantiate, Pair (Bound 1) (Bound 0), one, m10) { evaluate }
+        have joined : returns2(union, hypsA, hypsB, g) { evaluate }
+        have firstKept := (tailSecond isTail) firstOk firstRan extends
+        have secondKept := (tailThird isTail) secondOk secondRan extends
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        have premiseOk : returns1(withEvaluation, three, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven areTerms length unfold
+        find Eval levelA [three, checkGiven, table, known] bodyA (Proved g before) as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, three, Proved g before) { evaluate }
+        have premiseKept := (tailThird isTail) premiseOk premiseRan extends
+        have areArgs : returns2(areTerms, 0, two, True) { evaluate }
+        have counted : returns1(length, two, 4) { evaluate }
+        have unfolded : returns2(unfold, Evaluates, two, before) { evaluate }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premiseOk : returns1(withEvaluation, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven length arity unfold
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g (Atomic predicate args))
+          as premiseRun
+        have premiseRan :
+          returns3(checkGiven, table, known, one, Proved g (Atomic predicate args)) {
+          evaluate
+        }
+        have premiseKept := (tailFirst isTail) premiseOk premiseRan extends
+        find Eval levelB [predicate] bodyB places as arityRun
+        have counted : returns1(length, args, places) { evaluate }
+        have takes : returns1(arity, predicate, places) { evaluate }
+        have unfolded : returns2(unfold, predicate, args, p) { evaluate }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven closed run
+        find Eval levelA envA bodyA (Done value1 depth1 rest1) as runRun
+        have ran : returns3(run, one, two, three, Done value1 depth1 rest1) { evaluate }
+        evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases checking as [level2 running]
+        symex running depth 30 opaque checkGiven pairedWith
+        have found : returns2(pairedWith, one, table, Some (Proved g p)) { evaluate }
+        have foundToo := extends[one, g, p] found
+        evaluate
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headKept
+      }
+      { split
+        { intro a b r same
+          cases same as [sameHead sameTail]
+          exact tailFirst sameTail
+        }
+        { intro a b c r same
+          cases same as [sameHead sameTail]
+          exact tailSecond sameTail
+        }
+      }
+    }
+  }
+qed
+
+theorem a_proof_is_checked_alike_under_a_larger_table :
+  forall d table table2 known g p.
+    returns1(withEvaluation, d, True) -> returns3(checkGiven, table, known, d, Proved g p)
+    -> tableExtends(table, table2)
+    -> returns3(checkGiven, table2, known, d, Proved g p)
+proof
+  intro d
+  cases proofs_are_kept_within[d] as [whole first second third]
+  intro table table2 known g p isWithEvaluation checking extends
+  exact whole isWithEvaluation checking extends
+qed
+
+theorem every_table_extends_the_empty_one : forall table. tableExtends(Nil, table)
+proof
+  intro table name g p found
+  cases found as [level looking]
+  symex looking depth 6 opaque pairedWith
+qed

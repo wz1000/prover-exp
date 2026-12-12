@@ -1,7 +1,7 @@
 -- What the logic of trees with evaluation proves of its own proofs.
 
 import atoms
-import proving
+import citing
 
 -- The term for the code that applies the function to the value of a
 -- term with a variable; and to a tree and then to that value.
@@ -65,6 +65,23 @@ proof
   { split
     { exact isWith }
     { evaluate }
+  }
+qed
+
+-- And a proof that cites nothing proves the same whatever is cited.
+theorem what_is_proved_citing_nothing_is_proved_whatever_is_cited :
+  forall d p. proves(Nil, d, p) -> provesWhateverIsCited(d, p)
+proof
+  intro d p proving
+  cases proving as [allOk isWith checking]
+  cases checking as [level running]
+  symex running depth 12 opaque checkGiven
+  find Eval levelA [d, checkGiven, Nil, Nil] bodyA (Proved Nil p) as lastRun
+  have ran : returns3(checkGiven, Nil, Nil, d, Proved Nil p) { evaluate }
+  split
+  { exact isWith }
+  { intro table
+    exact a_proof_is_checked_alike_under_a_larger_table isWith ran (every_table_extends_the_empty_one[table])
   }
 qed
 
