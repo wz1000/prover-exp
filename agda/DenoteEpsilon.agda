@@ -482,61 +482,60 @@ epsilonLadder (suc k) = nextEpsilon (epsilonLadder k)
 ε-term (suc zero) = refl
 ε-term (suc (suc n)) = refl
 
-private
-  one-normal : Normal φ⟨ 𝟎 , 𝟎 ⟩
-  one-normal = φ⟨ V.𝟎 , V.𝟎 ⟩+ V.𝟎 [ V.zero , 𝟎≤ ]
+one-normal : Normal φ⟨ 𝟎 , 𝟎 ⟩
+one-normal = φ⟨ V.𝟎 , V.𝟎 ⟩+ V.𝟎 [ V.zero , 𝟎≤ ]
 
-  ωᵛ-normal : Normal ωᵛ
-  ωᵛ-normal = φ⟨ V.𝟎 , one-normal ⟩+ V.𝟎 [ low (inj₂ refl) , 𝟎≤ ]
+ωᵛ-normal : Normal ωᵛ
+ωᵛ-normal = φ⟨ V.𝟎 , one-normal ⟩+ V.𝟎 [ low (inj₂ refl) , 𝟎≤ ]
 
-  εᵛ-normal : ∀ n → Normal (εᵛ n)
-  εᵛ-normal n = φ⟨ one-normal , finᵛ-normal n ⟩+ V.𝟎 [ unfixed-fin n , 𝟎≤ ]
-    where
-      unfixed-fin : ∀ n → Unfixed φ⟨ 𝟎 , 𝟎 ⟩ (finᵛ n)
-      unfixed-fin zero = V.zero
-      unfixed-fin (suc zero) = low (inj₁ zero<)
-      unfixed-fin (suc (suc n)) = sum
+εᵛ-normal : ∀ n → Normal (εᵛ n)
+εᵛ-normal n = φ⟨ one-normal , finᵛ-normal n ⟩+ V.𝟎 [ unfixed-fin n , 𝟎≤ ]
+  where
+    unfixed-fin : ∀ n → Unfixed φ⟨ 𝟎 , 𝟎 ⟩ (finᵛ n)
+    unfixed-fin zero = V.zero
+    unfixed-fin (suc zero) = low (inj₁ zero<)
+    unfixed-fin (suc (suc n)) = sum
 
-  fin-below-φ : ∀ k {a b} → 𝟎 <ᵛ a → finᵛ k <ᵛ φ⟨ a , b ⟩
-  fin-below-φ zero _ = zero<
-  fin-below-φ (suc k) p = head< (fst< p zero<)
+fin-below-φ : ∀ k {a b} → 𝟎 <ᵛ a → finᵛ k <ᵛ φ⟨ a , b ⟩
+fin-below-φ zero _ = zero<
+fin-below-φ (suc k) p = head< (fst< p zero<)
 
-  no-between : ∀ {n k} → n <ⁿ k → k <ⁿ suc n → ⊥
-  no-between {zero} {suc k} _ (s≤s ())
-  no-between {suc n} {suc k} (s≤s p) (s≤s q) = no-between p q
+no-between : ∀ {n k} → n <ⁿ k → k <ⁿ suc n → ⊥
+no-between {zero} {suc k} _ (s≤s ())
+no-between {suc n} {suc k} (s≤s p) (s≤s q) = no-between p q
 
-  next-fin : ∀ n {b} → Normal b → finᵛ n <ᵛ b → finᵛ (suc n) ≤ᵛ b
-  next-fin n {b} nb p with b <ᵛ? ωᵛ
-  ... | no q = inj₁ (<ᵛ-≤ᵛ (finᵛ<ω (suc n)) (V.not< nb ωᵛ-normal q))
-  ... | yes q with fin-onto nb q
-  ...   | k , refl with <-cmp (suc n) k
-  ...     | tri< r _ _ = inj₁ (finᵛ-mono r)
-  ...     | tri≈ _ refl _ = inj₂ refl
-  ...     | tri> _ _ r = ⊥-elim (no-between (finᵛ-reflect p) r)
+next-fin : ∀ n {b} → Normal b → finᵛ n <ᵛ b → finᵛ (suc n) ≤ᵛ b
+next-fin n {b} nb p with b <ᵛ? ωᵛ
+... | no q = inj₁ (<ᵛ-≤ᵛ (finᵛ<ω (suc n)) (V.not< nb ωᵛ-normal q))
+... | yes q with fin-onto nb q
+...   | k , refl with <-cmp (suc n) k
+...     | tri< r _ _ = inj₁ (finᵛ-mono r)
+...     | tri≈ _ refl _ = inj₂ refl
+...     | tri> _ _ r = ⊥-elim (no-between (finᵛ-reflect p) r)
 
-  snd-below : ∀ {a b b′} → ⟨ a , b ⟩≺⟨ a , b′ ⟩ → b <ᵛ b′
-  snd-below {b = b} (arg< p) = <ᵛ-trans (<φ-snd b) p
-  snd-below {b = b} V.arg≡ = <φ-snd b
-  snd-below {a = a} (fst< p _) = ⊥-elim (<ᵛ-irrefl a p)
-  snd-below (snd< p) = p
+snd-below : ∀ {a b b′} → ⟨ a , b ⟩≺⟨ a , b′ ⟩ → b <ᵛ b′
+snd-below {b = b} (arg< p) = <ᵛ-trans (<φ-snd b) p
+snd-below {b = b} V.arg≡ = <φ-snd b
+snd-below {a = a} (fst< p _) = ⊥-elim (<ᵛ-irrefl a p)
+snd-below (snd< p) = p
 
-  -- ε_(n+1) is the least ε-number above ε_n.
-  least-above : ∀ n → LeastAbove (εᵛ n) φ⟨ 𝟎 , 𝟎 ⟩ (finᵛ (suc n))
-  least-above n = record
-    { normal = εᵛ-normal (suc n)
-    ; positive = zero<
-    ; above = head< (snd< (finᵛ-mono (n<1+n n)))
-    ; least = least
-    }
-    where
-      least : ∀ {a′ b′} → Normal φ⟨ a′ , b′ ⟩ → 𝟎 <ᵛ a′ → εᵛ n <ᵛ φ⟨ a′ , b′ ⟩ →
-              εᵛ (suc n) ≤ᵛ φ⟨ a′ , b′ ⟩
-      least (φ⟨ na′ , nb′ ⟩+ _ [ _ , _ ]) pos p with V.compare na′ one-normal
-      ... | V.less q = ⊥-elim (<ᵛ-irrefl 𝟎 (subst (𝟎 <ᵛ_) (below-one q) pos))
-      ... | V.more q = inj₁ (head< (fst< q (fin-below-φ (suc n) pos)))
-      ... | V.same refl with next-fin n nb′ (snd-below (heads p))
-      ...   | inj₁ r = inj₁ (head< (snd< r))
-      ...   | inj₂ e = inj₂ (cong (λ z → φ⟨ φ⟨ 𝟎 , 𝟎 ⟩ , z ⟩) e)
+-- ε_(n+1) is the least ε-number above ε_n.
+least-above : ∀ n → LeastAbove (εᵛ n) φ⟨ 𝟎 , 𝟎 ⟩ (finᵛ (suc n))
+least-above n = record
+  { normal = εᵛ-normal (suc n)
+  ; positive = zero<
+  ; above = head< (snd< (finᵛ-mono (n<1+n n)))
+  ; least = least
+  }
+  where
+    least : ∀ {a′ b′} → Normal φ⟨ a′ , b′ ⟩ → 𝟎 <ᵛ a′ → εᵛ n <ᵛ φ⟨ a′ , b′ ⟩ →
+            εᵛ (suc n) ≤ᵛ φ⟨ a′ , b′ ⟩
+    least (φ⟨ na′ , nb′ ⟩+ _ [ _ , _ ]) pos p with V.compare na′ one-normal
+    ... | V.less q = ⊥-elim (<ᵛ-irrefl 𝟎 (subst (𝟎 <ᵛ_) (below-one q) pos))
+    ... | V.more q = inj₁ (head< (fst< q (fin-below-φ (suc n) pos)))
+    ... | V.same refl with next-fin n nb′ (snd-below (heads p))
+    ...   | inj₁ r = inj₁ (head< (snd< r))
+    ...   | inj₂ e = inj₂ (cong (λ z → φ⟨ φ⟨ 𝟎 , 𝟎 ⟩ , z ⟩) e)
 
 ladder-reading : ∀ n → Σ (Reading (proj₁ (epsilonLadder n)) (proj₂ (epsilonLadder n))) λ r → Exactly r (εᵛ n)
 ladder-reading zero = epsilon , epsilon-exactly
