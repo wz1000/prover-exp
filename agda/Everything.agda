@@ -7,6 +7,7 @@ import Agreement
 import Cantor
 import Closing
 import Consistency
+import CutElimination
 import Embedding
 import Examples
 import FirstOrder
