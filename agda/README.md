@@ -515,9 +515,12 @@ at one stage and its negative ones at another (`staged`). In the
 calculus of `LevelStages` an atom that is not decided (a complex one)
 has no axiom: at the stage γ it is folded from what its clause says
 read twice below γ, once with what is assumed at no stage and what is
-concluded at δ₁, and once with what is assumed at δ₁ and what is
-concluded at δ₂, for some δ₁ ≤ δ₂ < γ; its negation is unfolded from
-the negation of that, for every such pair. A cut on a complex atom is
+concluded at δ₁, and once with what is assumed at δ₁ + g and what is
+concluded at δ₂, for some δ₁ + g ≤ δ₂ < γ; its negation is unfolded
+from the negation of that, for every such pair. The gap g is 1 for an
+atom of `SameType` and 0 for one of `SameMember`: the members of a
+domain found to be a type at δ₁ are asked for at δ₁ + 1, and a member
+is asked to be of a type found at a stage below its own. A cut on a complex atom is
 replaced by one on what it unfolds to, which is of lower rank, so
 `VeblenPredicative` eliminates the cuts; with none, falsity has no
 derivation, and the boundedness theorem holds with φ for ω^:

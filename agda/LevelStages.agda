@@ -15,12 +15,14 @@ open T using (Term)
 -- the complex ones (given here as `Complex`). Such an atom at the stage
 -- γ is folded from what its clauses (`clause`) say, read twice below γ:
 -- once with what is assumed at no stage and what is concluded at δ₁, and
--- once with what is assumed at δ₁ and what is concluded at δ₂, for some
--- δ₁ ≤ δ₂ < γ; its negation is unfolded from the negation of that, for
--- every such δ₁ and δ₂. Reading a clause twice is what lets a family of
--- types be asked for at the members of its domain read at the stage at
--- which the domain was found to be a type. Those two rules are the only
--- ones for complex atoms: there is no axiom for them.
+-- once with what is assumed at δ₁ + g and what is concluded at δ₂, for
+-- some δ₁ + g ≤ δ₂ < γ, the gap g being 1 for types and 0 for members;
+-- its negation is unfolded from the negation of that, for every such δ₁
+-- and δ₂. Reading a clause twice is what lets a family of types be asked
+-- for at the members of its domain read at the stage after the one at
+-- which the domain was found to be a type; members are asked for at the
+-- stage of their type, which is then strictly below theirs. Those two
+-- rules are the only ones for complex atoms: there is no axiom for them.
 --
 -- A cut on a complex atom is then replaced by one on what it unfolds to,
 -- which is of lower rank: the side that folds the atom is followed up to
@@ -56,19 +58,25 @@ open import VeblenArithmetic using (𝟘; 𝟙; _⊕_; ω^⟨_⟩; ⊕-monoʳ; �
 Seq : Set
 Seq = List (SForm 0)
 
--- Two stages below γ, the first no greater than the second.
-record Pair (γ : O) : Set where
+-- How far above the stage at which a type is found its members are
+-- asked for.
+gap : Kind → O
+gap type = 𝟙
+gap member = 𝟘
+
+-- Two stages below γ, the second at least the gap above the first.
+record Pair (k : Kind) (γ : O) : Set where
   constructor pair
   field
     lower upper : O
-    ordered : lower ≤ upper
+    ordered : lower ⊕ gap k ≤ upper
     under : upper < γ
 
 open Pair public
 
 -- What a complex atom unfolds to, read below a stage.
 unfolds-to : Kind → List (Term 0) → O → O → SForm 0
-unfolds-to k ts δ₁ δ₂ = and (staged 𝟘 δ₁ (clause k ts)) (staged δ₁ δ₂ (clause k ts))
+unfolds-to k ts δ₁ δ₂ = and (staged 𝟘 δ₁ (clause k ts)) (staged (δ₁ ⊕ gap k) δ₂ (clause k ts))
 
 data Inference : Set where
   same : Term 0 → Inference
@@ -79,7 +87,7 @@ data Inference : Set where
   both left right : SForm 0 → SForm 0 → Inference
   every : SForm 1 → Inference
   some : SForm 1 → Tree → Inference
-  fold : (k : Kind) (γ : O) (ts : List (Term 0)) → Complex k ts → Pair γ → Inference
+  fold : (k : Kind) (γ : O) (ts : List (Term 0)) → Complex k ts → Pair k γ → Inference
   unfold : (k : Kind) (γ : O) (ts : List (Term 0)) → Complex k ts → Inference
 
 -- The formula an inference is applied to, and the other one an axiom
@@ -112,7 +120,7 @@ Premises (right _ _) = ⊤
 Premises (every _) = Tree
 Premises (some _ _) = ⊤
 Premises (fold _ _ _ _ _) = ⊤
-Premises (unfold _ γ _ _) = Pair γ
+Premises (unfold k γ _ _) = Pair k γ
 Premises _ = ⊥
 
 added : ∀ i → Premises i → SForm 0
@@ -305,7 +313,7 @@ at-ex (unfold _ _ _ _) ()
 data AtPos : Atom → List (Term 0) → Inference → Set where
   by-fact : ∀ {x ts} (f : Fact x ts) → AtPos x ts (fact x ts f)
   by-clash : ∀ {p ts} → AtPos (base p) ts (clash p ts)
-  by-fold : ∀ {k γ ts} (c : Complex k ts) (P : Pair γ) → AtPos (stage k γ) ts (fold k γ ts c P)
+  by-fold : ∀ {k γ ts} (c : Complex k ts) (P : Pair k γ) → AtPos (stage k γ) ts (fold k γ ts c P)
 
 at-pos : ∀ i {x ts} → principal i ≡ pos x ts → AtPos x ts i
 at-pos (fact _ _ f) refl = by-fact f
@@ -421,7 +429,7 @@ all-inv s (cut (cutting C o) q a₀ a₁ d₀ d₁) u =
   cut (cutting C o) q a₀ a₁ (wk swap (all-inv (shift s) d₀ u)) (wk swap (all-inv (shift s) d₁ u))
 
 unfold-inv :
-  ∀ {k γ ts} → Complex k ts → (P : Pair γ) → Γ ⊆ neg (stage k γ) ts ∷ Δ → ⊢[ α , ρ ] Γ
+  ∀ {k γ ts} → Complex k ts → (P : Pair k γ) → Γ ⊆ neg (stage k γ) ts ∷ Δ → ⊢[ α , ρ ] Γ
   → ⊢[ α , ρ ] ~ unfolds-to k ts (lower P) (upper P) ∷ Δ
 unfold-inv c P s (rule (by i m a) h hs ds) with s m
 ... | there n =
@@ -565,15 +573,17 @@ private
       (atom-reduce nc d (into g) (shift s) e₀) (atom-reduce nc d (into g) (shift s) e₁)
 
   -- What a complex atom unfolds to is of lower rank.
-  unfolds-to-below : ∀ k ts {γ} (P : Pair γ) → srank (unfolds-to k ts (lower P) (upper P)) < ω^⟨ γ ⟩
+  unfolds-to-below : ∀ k ts {γ} (P : Pair k γ) → srank (unfolds-to k ts (lower P) (upper P)) < ω^⟨ γ ⟩
   unfolds-to-below k ts {γ} (pair δ₁ δ₂ o u) =
-    ω^-closed {γ = γ} (⊔-below (staged-below (clause k ts) 𝟘<γ δ₁<γ) (staged-below (clause k ts) δ₁<γ u))
+    ω^-closed {γ = γ} (⊔-below (staged-below (clause k ts) 𝟘<γ δ₁<γ) (staged-below (clause k ts) above<γ u))
       (ω^-mono 𝟘<γ)
     where
       𝟘<γ : 𝟘 < γ
       𝟘<γ = ≤-< 𝟘≤ u
+      above<γ : δ₁ ⊕ gap k < γ
+      above<γ = ≤-< o u
       δ₁<γ : δ₁ < γ
-      δ₁<γ = ≤-< o u
+      δ₁<γ = ≤-< (≤⊕ δ₁ (gap k)) above<γ
 
   -- The cut formula the negation of a complex atom: the atom followed up
   -- to where it was folded, and its negation unfolded there.
