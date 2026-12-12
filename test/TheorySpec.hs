@@ -367,6 +367,8 @@ tests =
         , rests "theories/tarski.px" "what_is_true_of_one_is_a_true_existential"
         , rests "theories/among.px" "what_is_in_a_union_is_in_one"
         , rests "theories/environments.px" "binding_keeps_the_value_in"
+        , rests "theories/alike.px" "existentials_are_true_alike"
+        , rests "theories/filling.px" "an_abstraction_is_true_alike"
         ]
     ]
   where
