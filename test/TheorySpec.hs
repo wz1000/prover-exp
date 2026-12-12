@@ -143,19 +143,37 @@ omega = CApp (CLam (CQuote Nil) applySelf) (CLam (CQuote Nil) applySelf)
 heaviest :: TestTree
 heaviest =
   testGroup
-    "the step inside the logic"
-    [ rests
-        checked
-        "theories/stepinside.px"
-        "the_step_is_proved_by_a_proof_made_of_the_atoms_of_the_stock"
-    , rests
-        checked
-        "theories/accepted.px"
-        "the_consistency_sentence_is_true_and_not_proved_if_a_proof_of_the_step_theorem_is_made_of_the_stock"
-    , rests
-        checked
-        "theories/stockedproof.px"
-        "the_step_is_proved_of_the_stock_if_the_checker_accepts_the_proof"
+    "the heaviest theories"
+    [ testGroup
+        "the step inside the logic"
+        [ rests
+            checked
+            "theories/stepinside.px"
+            "the_step_is_proved_by_a_proof_made_of_the_atoms_of_the_stock"
+        , rests
+            checked
+            "theories/accepted.px"
+            "the_consistency_sentence_is_true_and_not_proved_if_a_proof_of_the_step_theorem_is_made_of_the_stock"
+        , rests
+            checked
+            "theories/stockedproof.px"
+            "the_step_is_proved_of_the_stock_if_the_checker_accepts_the_proof"
+        ]
+    , sharing "truth at level two" $ \theories ->
+        [ rests
+            theories
+            "theories/selectortwo.px"
+            "no_proof_checked_at_a_level_selected_up_to_two_proves_what_is_false"
+        , rests
+            theories
+            "theories/selectedbelow.px"
+            "a_proof_selected_at_a_level_is_of_the_language_below_the_next"
+        , rests
+            theories
+            "theories/typingtwo.px"
+            "what_a_predicate_unfolds_to_is_true_at_level_two_exactly_when_it_is"
+        , rests theories "theories/firstordertwo.px" "the_language_at_level_one_is_consistent"
+        ]
     ]
 
 tests :: TestTree
@@ -567,21 +585,6 @@ tests =
                     returns areAtLevelZero (bound I1) "True"
                       `Imp` (returns atLevelZero (bound IZ) "True" `Imp` (refuted `Imp` Bot))
                 )
-        ]
-    , sharing "truth at level two" $ \theories ->
-        [ rests
-            theories
-            "theories/selectortwo.px"
-            "no_proof_checked_at_a_level_selected_up_to_two_proves_what_is_false"
-        , rests
-            theories
-            "theories/selectedbelow.px"
-            "a_proof_selected_at_a_level_is_of_the_language_below_the_next"
-        , rests
-            theories
-            "theories/typingtwo.px"
-            "what_a_predicate_unfolds_to_is_true_at_level_two_exactly_when_it_is"
-        , rests theories "theories/firstordertwo.px" "the_language_at_level_one_is_consistent"
         ]
     , sharing "incompleteness" $ \theories ->
         [ rests theories "theories/search.px" "the_search_finds_a_tree_made_of_the_atoms"
