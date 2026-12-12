@@ -1,0 +1,48 @@
+-- What a formula says, as far as a program can tell.
+--
+-- Whether two trees are equal can be computed, and so whether a formula
+-- built from equations by the connectives holds. A free variable is read
+-- as the empty list. A formula with a quantifier or a predicate counts
+-- as one that does not hold.
+
+import formula
+
+-- The tree a term stands for.
+def rec value = fun t ->
+  case t of
+    { Const v -> v
+    ; Pair l r -> value l :: value r
+    ; _ -> []
+    }
+
+def rec truth = fun p ->
+  case p of
+    { Equal s t -> value s == value t
+    ; And a b -> both (truth a) (truth b)
+    ; Or a b -> if truth a then True else truth b
+    ; Imp a b -> if truth a then truth b else True
+    ; _ -> False
+    }
+
+-- Whether a proof uses only the rules of the connectives and of equality:
+-- none of a quantifier, of induction, of a predicate or of running a
+-- program, and no proof cited by name.
+def rec plain = fun d ->
+  case d of
+    { Assume p -> True
+    ; ImpI p a -> plain a
+    ; ImpE a b -> both (plain a) (plain b)
+    ; AndI a b -> both (plain a) (plain b)
+    ; AndE1 a -> plain a
+    ; AndE2 a -> plain a
+    ; OrI1 a q -> plain a
+    ; OrI2 p a -> plain a
+    ; OrE a b c -> both (plain a) (both (plain b) (plain c))
+    ; BotE p a -> plain a
+    ; Refl t -> True
+    ; PairInj1 a -> plain a
+    ; PairInj2 a -> plain a
+    ; Clash a -> plain a
+    ; EqDec s t -> True
+    ; _ -> False
+    }

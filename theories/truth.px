@@ -1,0 +1,146 @@
+-- The program that tells whether a formula truth returns for every tree,
+-- with a yes or a no.
+
+import ../self/truth
+import evaluation
+import bounded
+
+define valued(t) := exists v. returns1(value, t, v)
+
+define valuedWithin(t) :=
+  valued(t)
+  /\ (forall a rest. t = a :: rest -> valued(a))
+  /\ (forall a b more. t = a :: b :: more -> valued(b))
+
+theorem value_returns_within : forall t. valuedWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { evaluate_by_cases closed value }
+    { split
+      { intro a rest same have never := atom same contradiction }
+      { intro a b more same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headValued headFirst headSecond]
+    cases forTail as [tailValued tailFirst tailSecond]
+    split
+    { cases a_tree_is_a_pair_or_not[tail] as [first rest isTail]
+      { cases tailFirst isTail as [v1 ran1]
+        cases a_tree_is_a_pair_or_not[rest] as [second more isRest]
+        { have isBoth : tail = first :: second :: more {
+            rewrite isTail rewrite isRest reflexivity
+          }
+          cases tailSecond isBoth as [v2 ran2]
+          rewrite isBoth
+          evaluate_by_cases closed value
+        }
+        { rewrite isTail evaluate_by_cases closed value }
+      }
+      { evaluate_by_cases closed value }
+    }
+    { split
+      { intro a rest same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headValued
+      }
+      { intro a b more same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem value_always_returns : forall t. exists v. returns1(value, t, v)
+proof
+  intro t
+  cases value_returns_within[t] as [whole first second]
+  exact whole
+qed
+
+-- A formula's parts are the first and second of what follows its head.
+define judged(p) := exists w. returns1(truth, p, w) /\ (w = True \/ w = False)
+
+define judgedWithin(p) :=
+  judged(p)
+  /\ (forall a rest. p = a :: rest -> judged(a))
+  /\ (forall a b more. p = a :: b :: more -> judged(b))
+
+theorem truth_returns_within : forall p. judgedWithin(p)
+proof
+  intro p
+  induction p as head tail forHead forTail
+  { split
+    { evaluate_by_cases closed truth value }
+    { split
+      { intro a rest same have never := atom same contradiction }
+      { intro a b more same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headJudged headFirst headSecond]
+    cases forTail as [tailJudged tailFirst tailSecond]
+    split
+    { cases a_tree_is_a_pair_or_not[tail] as [first rest isTail]
+      { cases tailFirst isTail as [w1 ran1 either1]
+        cases value_always_returns[first] as [v1 valued1]
+        cases a_tree_is_a_pair_or_not[rest] as [second more isRest]
+        { have isBoth : tail = first :: second :: more {
+            rewrite isTail rewrite isRest reflexivity
+          }
+          cases tailSecond isBoth as [w2 ran2 either2]
+          cases value_always_returns[second] as [v2 valued2]
+          rewrite isBoth
+          cases either1
+          { find w1 = True as yes1
+            rewrite yes1 in ran1
+            cases either2
+            { find w2 = True as yes2
+              rewrite yes2 in ran2
+              evaluate_by_cases closed truth value
+            }
+            { find w2 = False as no2
+              rewrite no2 in ran2
+              evaluate_by_cases closed truth value
+            }
+          }
+          { find w1 = False as no1
+            rewrite no1 in ran1
+            cases either2
+            { find w2 = True as yes2
+              rewrite yes2 in ran2
+              evaluate_by_cases closed truth value
+            }
+            { find w2 = False as no2
+              rewrite no2 in ran2
+              evaluate_by_cases closed truth value
+            }
+          }
+        }
+        { rewrite isTail evaluate_by_cases closed truth value }
+      }
+      { evaluate_by_cases closed truth value }
+    }
+    { split
+      { intro a rest same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headJudged
+      }
+      { intro a b more same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem truth_always_returns :
+  forall p. exists w. returns1(truth, p, w) /\ (w = True \/ w = False)
+proof
+  intro p
+  cases truth_returns_within[p] as [whole first second]
+  exact whole
+qed
