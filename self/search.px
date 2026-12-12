@@ -1,0 +1,40 @@
+-- Searching the trees made of some atoms for one a test answers on.
+--
+-- A program meets only the atoms it is given or has in its code, so it
+-- can list the trees made of the atoms of a given tree, and not all
+-- trees: those of each height, one height after another.
+
+def rec joined = fun xs ys -> case xs of { x :: rest -> x :: joined rest ys ; _ -> ys }
+
+def rec pairsWith = fun x ys ->
+  case ys of { y :: rest -> (x :: y) :: pairsWith x rest ; _ -> [] }
+
+def rec pairsOf = fun xs ys ->
+  case xs of { x :: rest -> joined (pairsWith x ys) (pairsOf rest ys) ; _ -> [] }
+
+-- The trees so far, and every pair of them.
+def grow = fun ts -> joined ts (pairsOf ts ts)
+
+def rec atomsOf = fun t -> case t of { l :: r -> joined (atomsOf l) (atomsOf r) ; _ -> [t] }
+
+-- The first of the trees the test answers on, with its answer.
+def rec firstAnswer = fun test ts ->
+  case ts of
+    { t :: rest -> case test t of { Some a -> Some (t :: a) ; _ -> firstAnswer test rest }
+    ; _ -> None
+    }
+
+-- Taller and taller trees, until the test answers on one. If it never
+-- does, this never returns.
+def rec seek = fun test ts ->
+  case firstAnswer test ts of { Some found -> found ; _ -> seek test (grow ts) }
+
+def search = fun test u -> seek test (atomsOf u)
+
+-- Whether an atom occurs in a tree.
+def rec occurs = fun x u ->
+  case u of { l :: r -> if occurs x l then True else occurs x r ; _ -> x == u }
+
+-- Whether every atom of t occurs in u.
+def rec madeOf = fun u t ->
+  case t of { l :: r -> if madeOf u l then madeOf u r else False ; _ -> occurs t u }
