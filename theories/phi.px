@@ -1246,3 +1246,370 @@ proof
     exact lexically_below_by_the_first[phiOrd(m, l), g :: z, Nil, b :: y, Nil] below
   }
 qed
+
+-- No term is below itself, written in normal form or not.
+theorem nothing_is_below_itself_as_a_principal_term_or_a_list :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l)
+    -> forall t. not phiLess(m, l, t, t) /\ not lexLess(phiOrd(m, l), t, t)
+proof
+  intro m l order linear t
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  have linear2 := linear
+  cases linear2 as [irreflexive connected]
+  induction t as head tail forHead forTail
+  { split
+    { intro isBelow
+      have never := nothing_is_below_what_is_atomic[m, l, t, t] (the (atomic(t)))
+      have same := evaluates_one_value isBelow never
+      contradiction
+    }
+    { intro isBelow
+      cases only_a_list_has_anything_lexically_below isBelow as [y ys isT]
+      have never := atom isT
+      contradiction
+    }
+  }
+  { cases forHead as [headNot headLexNot]
+    cases forTail as [tailNot tailLexNot]
+    split
+    { intro isBelow
+      cases the_indices_of_principal_terms_below_are_indices[m, l, head, tail, head, tail] order isBelow
+        as [headIn headIn2]
+      exact tailLexNot (below_with_the_same_index[m, l, head, tail, tail] order linear isBelow)
+    }
+    { intro isBelow
+      cases lexically_below_with_the_same_first isBelow headNot as [same restBelow]
+      exact tailLexNot restBelow
+    }
+  }
+qed
+
+-- Of two lists of principal terms, one is below the other if their
+-- members are so.
+define phiConnected(m, l, p, q) :=
+  returns1(phiMember(m, l), p, True) -> returns1(phiMember(m, l), q, True) -> not (p = q)
+  -> not phiLess(m, l, p, q) -> phiLess(m, l, q, p)
+
+theorem lists_are_connected_where_their_members_are :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l)
+    -> forall x y.
+         descends(phiMember(m, l), phiOrd(m, l), x) -> descends(phiMember(m, l), phiOrd(m, l), y)
+         -> (forall b r rest b2 s rest2.
+               returns2(append, b, r :: rest, x) -> returns2(append, b2, s :: rest2, y)
+               -> phiConnected(m, l, r, s))
+         -> not (x = y) -> not lexLess(phiOrd(m, l), x, y) -> lexLess(phiOrd(m, l), y, x)
+proof
+  intro m l order linear x
+  induction x as head tail forHead forTail
+  { intro y xDesc yDesc members differs notBelow
+    cases xDesc as [level testing]
+    symex testing depth 6 opaque isDescending
+    have nilAtom : atomic(Nil) { intro p q isPair contradiction }
+    cases a_tree_is_a_pair_or_not[y] as [yHead yTail isY]
+    { rewrite isY in notBelow
+      cases notBelow (what_is_atomic_is_lexically_below_a_list[phiOrd(m, l), Nil, yHead, yTail] nilAtom)
+    }
+    { cases yDesc as [level2 testing2]
+      symex testing2 depth 6 opaque isDescending
+    }
+  }
+  { intro y xDesc yDesc members differs notBelow
+    cases the_parts_of_a_descending_list xDesc as [headIn tailDesc bounded]
+    cases a_tree_is_a_pair_or_not[y] as [top others isY]
+    { rewrite isY
+      rewrite isY in yDesc
+      rewrite isY in differs
+      rewrite isY in notBelow
+      rewrite isY in members
+      cases the_parts_of_a_descending_list yDesc as [topIn othersDesc bounded2]
+      have atFirst : returns2(append, Nil, head :: tail, head :: tail) { evaluate }
+      have atFirst2 : returns2(append, Nil, top :: others, top :: others) { evaluate }
+      have firsts := members[Nil, head, tail, Nil, top, others] atFirst atFirst2
+      by_cases head = top as same
+      { have tailsDiffer : not (tail = others) {
+          intro eq
+          apply differs
+          rewrite eq
+          rewrite same
+          reflexivity
+        }
+        have tailsNotBelow : not lexLess(phiOrd(m, l), tail, others) {
+          intro tailBelow
+          apply notBelow
+          rewrite same
+          exact lexically_below_by_the_rest[phiMember(m, l), phiOrd(m, l), top, tail, others]
+            (the_principal_terms_are_an_order[m, l] order linear) tailBelow
+        }
+        have laterMembers :
+          forall b r rest b2 s rest2.
+            returns2(append, b, r :: rest, tail) -> returns2(append, b2, s :: rest2, others)
+            -> phiConnected(m, l, r, s) {
+          intro b r rest b2 s rest2 inTail inOthers
+          have shifted : returns2(append, head :: b, r :: rest, head :: tail) {
+            cases inTail as [level3 running3]
+            evaluate
+          }
+          have shifted2 : returns2(append, top :: b2, s :: rest2, top :: others) {
+            cases inOthers as [level4 running4]
+            evaluate
+          }
+          exact members[head :: b, r, rest, top :: b2, s, rest2] shifted shifted2
+        }
+        have further := forTail[others] tailDesc othersDesc laterMembers tailsDiffer tailsNotBelow
+        rewrite same
+        exact lexically_below_by_the_rest[phiMember(m, l), phiOrd(m, l), top, others, tail]
+          (the_principal_terms_are_an_order[m, l] order linear) further
+      }
+      { have headNotLess : not phiLess(m, l, head, top) {
+          intro headLess
+          apply notBelow
+          exact lexically_below_by_the_first[phiOrd(m, l), head, tail, top, others] headLess
+        }
+        have topLess := firsts headIn topIn same headNotLess
+        exact lexically_below_by_the_first[phiOrd(m, l), top, others, head, tail] topLess
+      }
+    }
+    { exact what_is_atomic_is_lexically_below_a_list[phiOrd(m, l), y, head, tail] (the (atomic(y))) }
+  }
+qed
+
+theorem a_fixed_point_is_not_unfixed :
+  forall l a b z. returns2(l, a, b, True) -> returns3(unfixed, l, a, [b :: z], False)
+proof
+  intro l a b z less
+  cases less as [level running]
+  symex running depth 2
+  evaluate
+qed
+
+theorem one_principal_term_is_a_term :
+  forall m l p. returns1(phiMember(m, l), p, True) -> descends(phiMember(m, l), phiOrd(m, l), [p])
+proof
+  intro m l p pIn
+  cases a_tree_is_a_pair_or_not[p] as [a x isP]
+  { rewrite isP
+    rewrite isP in pIn
+    cases the_parts_of_a_principal_term[m, l, a, x] pIn as [aIn xDesc isUnfixed]
+    cases aIn as [levelA runA]
+    symex runA depth 1
+    evaluate
+  }
+  { have never : returns1(phiMember(m, l), p, False) { evaluate }
+    have same := evaluates_one_value pIn never
+    contradiction
+  }
+qed
+
+theorem appending_to_a_list_makes_a_list :
+  forall d s rest w. returns2(append, d, s :: rest, w) -> exists u v. w = u :: v
+proof
+  intro d
+  induction d as head tail forHead forTail
+  { intro s rest w appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    exists s rest
+    reflexivity
+  }
+  { intro s rest w appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have isW : w = w { reflexivity }
+    find (first :: others) = whole as wParts
+    exists first others
+    reflexivity
+  }
+qed
+
+-- Of two different principal terms, one is below the other: by
+-- induction on the second, then on the first, as the indices compare.
+-- A principal term a :: x is never a :: [b :: z] with a below b, so x is
+-- not [b :: z] when a is below b.
+theorem principal_terms_are_connected :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l)
+    -> forall q.
+         (forall p. phiConnected(m, l, p, q))
+         /\ (forall b s rest. returns2(append, b, s :: rest, q) -> forall p. phiConnected(m, l, p, s))
+proof
+  intro m l order linear q
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  induction q as b0 y forB0 forY
+  { split
+    { intro p pIn qIn differs notBelow
+      have never : returns1(phiMember(m, l), q, False) { evaluate }
+      have same := evaluates_one_value qIn never
+      contradiction
+    }
+    { intro b s rest appended
+      cases appended as [level running]
+      symex running depth 6 opaque append
+    }
+  }
+  { cases forB0 as [b0Conn b0Members]
+    cases forY as [yConn yMembers]
+    have inner :
+      forall t.
+        phiConnected(m, l, t, b0 :: y)
+        /\ (forall b r rest. returns2(append, b, r :: rest, t) -> phiConnected(m, l, r, b0 :: y)) {
+      intro t
+      induction t as a x forA forX
+      { split
+        { intro pIn qIn differs notBelow
+          have never : returns1(phiMember(m, l), t, False) { evaluate }
+          have same := evaluates_one_value pIn never
+          contradiction
+        }
+        { intro b r rest appended
+          cases appended as [level running]
+          symex running depth 6 opaque append
+        }
+      }
+      { cases forA as [aConn aMembers]
+        cases forX as [xConn xMembers]
+        split
+        { intro pIn qIn differs notBelow
+          cases the_parts_of_a_principal_term[m, l, a, x] pIn as [aIn xDesc xUnfixed]
+          cases the_parts_of_a_principal_term[m, l, b0, y] qIn as [b0In yDesc yUnfixed]
+          cases two_indices_compare[m, l, a, b0] order linear aIn b0In as [w1 w2 ran1 ran2 ways]
+          cases ways
+          { rewrite ways1 in ran1
+            have notLex : not lexLess(phiOrd(m, l), x, [b0 :: y]) {
+              intro lexed
+              exact notBelow (below_by_a_lesser_index[m, l, a, x, b0, y] aIn b0In ran1 lexed)
+            }
+            have notSingle : not (x = [b0 :: y]) {
+              intro isX
+              rewrite isX in xUnfixed
+              have never := a_fixed_point_is_not_unfixed[l, a, b0, y] ran1
+              have same := evaluates_one_value xUnfixed never
+              contradiction
+            }
+            have members :
+              forall b r rest b2 s rest2.
+                returns2(append, b, r :: rest, x) -> returns2(append, b2, s :: rest2, [b0 :: y])
+                -> phiConnected(m, l, r, s) {
+              intro b r rest b2 s rest2 inX inQ
+              cases a_tree_is_a_pair_or_not[b2] as [c d isB2]
+              { rewrite isB2 in inQ
+                cases inQ as [levelQ runningQ]
+                symex runningQ depth 6 opaque append
+                have tailRan : returns2(append, d, s :: rest2, Nil) { evaluate }
+                cases appending_to_a_list_makes_a_list tailRan as [uHere vHere isNil]
+                contradiction
+              }
+              { cases inQ as [levelQ runningQ]
+                symex runningQ depth 6 opaque append
+                exact xMembers[b, r, rest] inX
+              }
+            }
+            have lexed := (lists_are_connected_where_their_members_are[m, l] order linear)[x, [b0 :: y]]
+              xDesc (one_principal_term_is_a_term[m, l, b0 :: y] qIn) members notSingle notLex
+            exact below_by_a_greater_index[m, l, b0, y, a, x] order linear b0In aIn ran1 lexed
+          }
+          { rewrite ways1
+            rewrite ways1 in notBelow
+            rewrite ways1 in differs
+            have notLex : not lexLess(phiOrd(m, l), x, y) {
+              intro lexed
+              exact notBelow (below_by_the_same_index[m, l, b0, x, y] order linear b0In lexed)
+            }
+            have xyDiffer : not (x = y) {
+              intro isX
+              apply differs
+              rewrite isX
+              reflexivity
+            }
+            have members :
+              forall b r rest b2 s rest2.
+                returns2(append, b, r :: rest, x) -> returns2(append, b2, s :: rest2, y)
+                -> phiConnected(m, l, r, s) {
+              intro b r rest b2 s rest2 inX inY
+              exact (yMembers[b2, s, rest2] inY)[r]
+            }
+            have lexed := (lists_are_connected_where_their_members_are[m, l] order linear)[x, y]
+              xDesc yDesc members xyDiffer notLex
+            exact below_by_the_same_index[m, l, b0, y, x] order linear b0In lexed
+          }
+          { rewrite ways1 in ran2
+            have notLex : not lexLess(phiOrd(m, l), [a :: x], y) {
+              intro lexed
+              exact notBelow (below_by_a_greater_index[m, l, a, x, b0, y] order linear aIn b0In ran2 lexed)
+            }
+            have notSingle : not ([a :: x] = y) {
+              intro isY
+              rewrite <- isY in yUnfixed
+              have never := a_fixed_point_is_not_unfixed[l, b0, a, x] ran2
+              have same := evaluates_one_value yUnfixed never
+              contradiction
+            }
+            have members :
+              forall b r rest b2 s rest2.
+                returns2(append, b, r :: rest, [a :: x]) -> returns2(append, b2, s :: rest2, y)
+                -> phiConnected(m, l, r, s) {
+              intro b r rest b2 s rest2 inP inY
+              exact (yMembers[b2, s, rest2] inY)[r]
+            }
+            have lexed := (lists_are_connected_where_their_members_are[m, l] order linear)[[a :: x], y]
+              (one_principal_term_is_a_term[m, l, a :: x] pIn) yDesc members notSingle notLex
+            exact below_by_a_lesser_index[m, l, b0, y, a, x] b0In aIn ran2 lexed
+          }
+        }
+        { intro b r rest appended
+          cases appended as [level running]
+          symex running depth 6 opaque append
+          { exact aConn }
+          { have isB : b = b { reflexivity }
+            find (bFirst :: bRest) = whole as bParts
+            have tailRan : returns2(append, bRest, r :: rest, x) { evaluate }
+            exact xMembers[bRest, r, rest] tailRan
+          }
+        }
+      }
+    }
+    split
+    { intro p
+      cases inner[p] as [conn members]
+      exact conn
+    }
+    { intro b s rest appended
+      cases appended as [level running]
+      symex running depth 6 opaque append
+      { exact b0Conn }
+      { have isB : b = b { reflexivity }
+        find (bFirst :: bRest) = whole as bParts
+        have tailRan : returns2(append, bRest, s :: rest, y) { evaluate }
+        exact yMembers[bRest, s, rest] tailRan
+      }
+    }
+  }
+qed
+
+theorem the_principal_terms_are_linearly_ordered :
+  forall m l. anOrder(m, l) -> linearOn(m, l) -> linearOn(phiMember(m, l), phiOrd(m, l))
+proof
+  intro m l order linear
+  split
+  { intro p pIn isBelow
+    cases (nothing_is_below_itself_as_a_principal_term_or_a_list[m, l] order linear)[p]
+      as [notPhi notLex]
+    exact notPhi isBelow
+  }
+  { intro p q pIn qIn differs notBelow
+    cases (principal_terms_are_connected[m, l] order linear)[q] as [conn members]
+    exact conn[p] pIn qIn differs notBelow
+  }
+qed
+
+theorem the_terms_are_linearly_ordered :
+  forall m l. anOrder(m, l) -> linearOn(m, l) -> linearOn(phiTerms(m, l), phiTermOrder(m, l))
+proof
+  intro m l order linear
+  exact lists_over_a_linear_order_are_linear[phiMember(m, l), phiOrd(m, l)]
+    (the_principal_terms_are_an_order[m, l] order linear)
+    (the_principal_terms_are_linearly_ordered[m, l] order linear)
+qed
