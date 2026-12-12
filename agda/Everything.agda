@@ -16,4 +16,5 @@ import Gentzen
 import Notations
 import Plain
 import Tait
+import Truth
 import UpperBound

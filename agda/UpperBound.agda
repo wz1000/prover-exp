@@ -123,23 +123,47 @@ refutes-more f g (ex-every r) = ex-every λ t → refutes-more f g (r t)
 nothing : Reading
 nothing = record { pos-false = λ _ _ → ⊥ ; neg-false = λ _ _ → ⊥ }
 
--- A closed formula holds outright when its negation is refuted with no
--- atom false: equations as they are, atoms never, and the rest as Tarski
--- said, an implication holding when what it assumes is refuted or what
--- it concludes holds.
+-- A closed formula holds in a reading when its negation is refuted in
+-- it: equations as they are, atoms as the reading has them, and the rest
+-- as Tarski said, an implication holding when what it assumes is refuted
+-- or what it concludes holds.
+Holds-in : Reading → Form 0 → Set
+Holds-in ι A = Refutes ι (~ A)
+
+-- It holds outright when it holds with no atom false.
 Holds : Form 0 → Set
-Holds A = Refutes nothing (~ A)
+Holds = Holds-in nothing
+
+-- A reading of the atoms other than p₀: none both false and true, and
+-- nothing said of p₀.
+record Base (p₀ : Pred) : Set₁ where
+  field
+    base : Reading
+    exclusive : ∀ {p ts} → pos-false base p ts → neg-false base p ts → ⊥
+    silent⁺ : ∀ {ts} → pos-false base p₀ ts → ⊥
+    silent⁻ : ∀ {ts} → neg-false base p₀ ts → ⊥
+
+open Base public
+
+-- The reading with no atom false.
+blank : ∀ {p₀} → Base p₀
+blank = record { base = nothing ; exclusive = λ () ; silent⁺ = λ () ; silent⁻ = λ () }
 
 -- Boundedness.
+
+-- Every formula of a sequent refuted.
+Refuted : Reading → Seq → Set
+Refuted ι Δ = ∀ {A} → A ∈ Δ → Refutes ι A
 
 nobody : Tree → Set
 nobody _ = ⊥
 
-module Bounded (p₀ : Pred) (P : Form 2) where
+module Bounded (p₀ : Pred) (ι₀ : Base p₀) (P : Form 2) where
 
-  -- The order P is, the nearer variable below the other.
+  -- The order P is in the base reading, the nearer variable below the
+  -- other.
   _≺_ : Tree → Tree → Set
-  u ≺ t = Holds (substᶠ (u ▸) (substᶠ (⇑ (t ▸)) P))
+  u ≺ t = Holds-in (base ι₀) (substᶠ (u ▸) (substᶠ (⇑ (t ▸)) P))
 
   -- Some tree not in p₀, with every tree below it in p₀: the negation of
   -- the order's being progressive for p₀.
@@ -181,19 +205,19 @@ module Bounded (p₀ : Pred) (P : Form 2) where
     compose-down away (down y b o) = down y b (compose away o)
 
   -- An atom p₀ u false when u is out of reach from J in β, and its
-  -- negation false when u is in J.
+  -- negation false when u is in J; the other atoms as the base has them.
   reading : (Tree → Set) → O → Reading
   reading J β = record
-    { pos-false = λ p ts → Σ[ u ∈ Tree ] p ≡ p₀ × ts ≡ lift u ∷ [] × Out J β u
-    ; neg-false = λ p ts → Σ[ u ∈ Tree ] p ≡ p₀ × ts ≡ lift u ∷ [] × J u
+    { pos-false = λ p ts → (Σ[ u ∈ Tree ] p ≡ p₀ × ts ≡ lift u ∷ [] × Out J β u) ⊎ pos-false (base ι₀) p ts
+    ; neg-false = λ p ts → (Σ[ u ∈ Tree ] p ≡ p₀ × ts ≡ lift u ∷ [] × J u) ⊎ neg-false (base ι₀) p ts
     }
-
-  Refuted : Reading → Seq → Set
-  Refuted ι Δ = ∀ {A} → A ∈ Δ → Refutes ι A
 
   private
     lower : ∀ {J α β A} → β < α → Refutes (reading J (ω^⟨ α ⟩)) A → Refutes (reading J (ω^⟨ β ⟩)) A
-    lower p = refutes-more (λ { (u , e , e′ , o) → u , e , e′ , out-anti o (<⇒≤ (ω^-mono p)) }) (λ x → x)
+    lower p =
+      refutes-more
+        (λ { (inj₁ (u , e , e′ , o)) → inj₁ (u , e , e′ , out-anti o (<⇒≤ (ω^-mono p))) ; (inj₂ x) → inj₂ x })
+        (λ x → x)
 
     lowered :
       ∀ {J α β A Δ} → β < α → Refutes (reading J (ω^⟨ α ⟩)) A → Refuted (reading J (ω^⟨ α ⟩)) Δ
@@ -203,17 +227,23 @@ module Bounded (p₀ : Pred) (P : Form 2) where
 
     apart-reading :
       ∀ {J β p ts} → pos-false (reading J β) p ts → neg-false (reading J β) p ts → ⊥
-    apart-reading {J} (u , _ , e , out n _) (v , _ , e′ , j) =
+    apart-reading {J} (inj₁ (u , _ , e , out n _)) (inj₁ (v , _ , e′ , j)) =
       n (subst J (lift-injective (cong head (trans (sym e′) e))) j)
       where
         head : List (Term 0) → Term 0
         head (x ∷ _) = x
         head [] = atom "Nil"
+    apart-reading (inj₁ (_ , refl , _)) (inj₂ y) = silent⁻ ι₀ y
+    apart-reading (inj₂ x) (inj₁ (_ , refl , _)) = silent⁺ ι₀ x
+    apart-reading (inj₂ x) (inj₂ y) = exclusive ι₀ x y
 
-    from-holds : ∀ {ι u t} → u ≺ t → Refutes ι (substᶠ (u ▸) (substᶠ (⇑ (t ▸)) (~ P)))
+    from-base : ∀ {J β A} → Refutes (base ι₀) A → Refutes (reading J β) A
+    from-base = refutes-more inj₂ inj₂
+
+    from-holds : ∀ {J β u t} → u ≺ t → Refutes (reading J β) (substᶠ (u ▸) (substᶠ (⇑ (t ▸)) (~ P)))
     from-holds {u = u} {t} h =
-      refutes-more ⊥-elim ⊥-elim
-        (subst (Refutes nothing)
+      from-base
+        (subst (Refutes (base ι₀))
           (sym (trans (cong (substᶠ (u ▸)) (~-sub (⇑ (t ▸)) P)) (~-sub (u ▸) _))) h)
 
   -- Where p₀ fails to be progressive, the step down: refuting the
@@ -228,7 +258,8 @@ module Bounded (p₀ : Pred) (P : Form 2) where
       not-body a = ih J λ { (here refl) → a ; (there m) → lower p (r m) }
 
       no-step : Down J (ω^⟨ β ⟩) t → ⊥
-      no-step (down u b o) = not-body (andˡ (all-at u (or-both (from-holds b) (atom⁺ (u , refl , refl , o)))))
+      no-step (down u b o) =
+        not-body (andˡ (all-at u (or-both (from-holds b) (atom⁺ (inj₁ (u , refl , refl , o))))))
 
       reached : ¬ Out J (ω^⟨ β ⟩ ⊕ 𝟙) t
       reached (out _ f) = no-step (f (<⊕𝟙 (ω^⟨ β ⟩)))
@@ -237,11 +268,12 @@ module Bounded (p₀ : Pred) (P : Form 2) where
       fits = <⇒≤ (ω^-sum (ω^-sum (ω^-mono p) (ω^-mono (≤-< 𝟘≤ p))) (ω^-mono p))
 
       refuted : Refuted (reading (J ∪ t) (ω^⟨ β ⟩)) (body [ t ] ∷ Δ)
-      refuted (here refl) = andʳ (atom⁻ (t , refl , refl , inj₂ refl))
+      refuted (here refl) = andʳ (atom⁻ (inj₁ (t , refl , refl , inj₂ refl)))
       refuted (there m) =
         refutes-more
-          (λ { (u , e , e′ , o) → u , e , e′ , compose reached (out-anti o fits) })
-          (λ { (u , e , e′ , j) → u , e , e′ , inj₁ j })
+          (λ { (inj₁ (u , e , e′ , o)) → inj₁ (u , e , e′ , compose reached (out-anti o fits))
+             ; (inj₂ x) → inj₂ x })
+          (λ { (inj₁ (u , e , e′ , j)) → inj₁ (u , e , e′ , inj₁ j) ; (inj₂ x) → inj₂ x })
           (r m)
 
   -- A derivation with no cut of a sequent with NP: the rest is not
@@ -269,13 +301,16 @@ module Bounded (p₀ : Pred) (P : Form 2) where
   ...   | ex-every f = bounded d (shift s) J (lowered p (f t) r)
   bounded (cut _ () _ _ _ _) s J r
 
-  -- Induction along the order for p₀, at a tree, with no cut: the tree
-  -- has rank below ω^α.
-  rank-below : ∀ {α s} → ⊢[ α ∣ 0 ] pos p₀ (lift s ∷ []) ∷ NP ∷ [] → ¬ Out nobody (ω^⟨ α ⟩) s
-  rank-below {s = s} d o = bounded d swap nobody refuted
+  -- Induction along the order for p₀, at a tree, with no cut, beside
+  -- formulas refuted in the base: the tree has rank below ω^α.
+  rank-below :
+    ∀ {α s Λ} → ⊢[ α ∣ 0 ] pos p₀ (lift s ∷ []) ∷ NP ∷ Λ → Refuted (base ι₀) Λ
+    → ¬ Out nobody (ω^⟨ α ⟩) s
+  rank-below {s = s} {Λ} d rΛ o = bounded d swap nobody refuted
     where
-      refuted : Refuted (reading nobody _) (pos p₀ (lift s ∷ []) ∷ [])
-      refuted (here refl) = atom⁺ (s , refl , refl , o)
+      refuted : Refuted (reading nobody _) (pos p₀ (lift s ∷ []) ∷ Λ)
+      refuted (here refl) = atom⁺ (inj₁ (s , refl , refl , o))
+      refuted (there m) = from-base (rΛ m)
 
   -- The ordinals laid in order climb to every rank.
   climb : (f : O → Tree) → (∀ {β γ} → β < γ → f β ≺ f γ) → ∀ β → Out nobody β (f β)
@@ -325,34 +360,86 @@ order-reads η Prec u t =
 -- of every tree.
 ti-reads :
   ∀ η Prec p₀
-  → close η (TI Prec p₀) ≡ or (Bounded.NP p₀ (form (↑ (↑ ⟪ η ⟫)) Prec)) (all (pos p₀ (var 0F ∷ [])))
+  → close η (TI Prec p₀) ≡ or (Bounded.NP p₀ blank (form (↑ (↑ ⟪ η ⟫)) Prec)) (all (pos p₀ (var 0F ∷ [])))
 ti-reads η Prec p₀ =
   cong (λ Z → or (ex (and (all (or Z (pos p₀ (var 0F ∷ [])))) (neg p₀ (var 0F ∷ [])))) (all (pos p₀ (var 0F ∷ []))))
     (~~ (~ form (↑ (↑ ⟪ η ⟫)) Prec))
 
--- If the fragment proves transfinite induction along the order a
--- formula defines, then, for an ordinal α below ε₀ that the proof
--- gives, no tree has rank ω^α or more in that order.
+private
+  -- With no cut, transfinite induction along a formula, beside formulas
+  -- refuted in the base reading.
+  along-bounded :
+    ∀ {α Λ} η Prec p₀ (ι₀ : Base p₀) → ⊢[ α ∣ 0 ] close η (TI Prec p₀) ∷ Λ → Refuted (base ι₀) Λ
+    → ∀ s → ¬ Bounded.Out p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s
+  along-bounded {α} {Λ} η Prec p₀ ι₀ d held s =
+    Bounded.rank-below p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec)
+      (all-inv swap (or-inv (λ m → m) (subst (λ C → ⊢[ α ∣ 0 ] C ∷ Λ) (ti-reads η Prec p₀) d)) s) held
+
+  negs-refuted :
+    ∀ {ι} η (g : List (Fm 0)) → (∀ {h} → h ∈ g → Holds-in ι (close η h)) → Refuted ι (Embedding.negs η g)
+  negs-refuted η (h ∷ g) held (here refl) = held (here refl)
+  negs-refuted η (h ∷ g) held (there m) = negs-refuted η g (λ m′ → held (there m′)) m
+
+  -- Laid in order along it, the ordinals below ε₀ would climb past the
+  -- bound.
+  no-climb :
+    ∀ η Prec p₀ (ι₀ : Base p₀) α → (∀ s → ¬ Bounded.Out p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s)
+    → (f : O → Tree) → ¬ (∀ {β γ} → β < γ → Holds-in (base ι₀) (close η (Prec ⟨ f β , f γ ⟩)))
+  no-climb η Prec p₀ ι₀ α limit f up =
+    limit (f (ω^⟨ α ⟩)) (Bounded.climb p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) f laid (ω^⟨ α ⟩))
+    where
+      laid : ∀ {β γ} → β < γ → Bounded._≺_ p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) (f β) (f γ)
+      laid {β} {γ} p = subst (Holds-in (base ι₀)) (sym (order-reads η Prec (f β) (f γ))) (up p)
+
+-- If the fragment proves, from hypotheses, transfinite induction along
+-- the order a formula defines, then, for an ordinal α below ε₀ that the
+-- proof gives: with trees for the names that make the hypotheses hold
+-- in a base reading of the other atoms, no tree has rank ω^α or more in
+-- that order, read in the base.
+ti-bounded-from :
+  ∀ Prec p₀ (ι₀ : Base p₀) π {g} → first-order π ≡ true → check π ≡ just (g ⊦ TI Prec p₀)
+  → Σ[ α ∈ O ] ∀ η → (∀ {h} → h ∈ g → Holds-in (base ι₀) (close η h))
+    → ∀ s → ¬ Bounded.Out p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s
+ti-bounded-from Prec p₀ ι₀ π {g} used accepted with cut-free-embedding π used accepted
+... | h , _ , ρ , d = tower ρ h , λ η held → along-bounded η Prec p₀ ι₀ (d η) (negs-refuted η g held)
+
+-- The same, the hypotheses assumed by an implication.
+ti-bounded-under :
+  ∀ Hyp Prec p₀ (ι₀ : Base p₀) π → first-order π ≡ true → check π ≡ just ([] ⊦ Imp Hyp (TI Prec p₀))
+  → Σ[ α ∈ O ] ∀ η → Holds-in (base ι₀) (close η Hyp)
+    → ∀ s → ¬ Bounded.Out p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s
+ti-bounded-under Hyp Prec p₀ ι₀ π used accepted with cut-free-embedding π used accepted
+... | h , _ , ρ , d =
+  tower ρ h , λ η held → along-bounded η Prec p₀ ι₀ (weaken swap (or-inv (λ m → m) (d η))) λ { (here refl) → held }
+
+-- With no hypotheses, and no atom false.
 ti-bounded :
   ∀ Prec p₀ π → first-order π ≡ true → check π ≡ just ([] ⊦ TI Prec p₀)
-  → Σ[ α ∈ O ] ∀ η s → ¬ Bounded.Out p₀ (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s
-ti-bounded Prec p₀ π used accepted with cut-free-embedding π used accepted
-... | h , _ , ρ , d = tower ρ h , λ η s → Bounded.rank-below p₀ (form (↑ (↑ ⟪ η ⟫)) Prec) (at-tree η s)
-  where
-    α = tower ρ h
+  → Σ[ α ∈ O ] ∀ η s → ¬ Bounded.Out p₀ blank (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s
+ti-bounded Prec p₀ π used accepted with ti-bounded-from Prec p₀ blank π used accepted
+... | α , limit = α , λ η → limit η λ ()
 
-    at-tree : ∀ η s → ⊢[ α ∣ 0 ] pos p₀ (lift s ∷ []) ∷ Bounded.NP p₀ (form (↑ (↑ ⟪ η ⟫)) Prec) ∷ []
-    at-tree η s =
-      all-inv swap (or-inv (λ m → m) (subst (λ C → ⊢[ α ∣ 0 ] C ∷ []) (ti-reads η Prec p₀) (d η))) s
+-- So the fragment proves transfinite induction, from hypotheses that
+-- hold in a reading of the other atoms, along no order into which the
+-- ordinals below ε₀ can be laid in order in that reading.
+not-along-ε₀-from :
+  ∀ Prec p₀ (ι₀ : Base p₀) π {g} → first-order π ≡ true → check π ≡ just (g ⊦ TI Prec p₀)
+  → ∀ η → (∀ {h} → h ∈ g → Holds-in (base ι₀) (close η h))
+  → (f : O → Tree) → ¬ (∀ {β γ} → β < γ → Holds-in (base ι₀) (close η (Prec ⟨ f β , f γ ⟩)))
+not-along-ε₀-from Prec p₀ ι₀ π used accepted η held
+  with ti-bounded-from Prec p₀ ι₀ π used accepted
+... | α , limit = no-climb η Prec p₀ ι₀ α (limit η held)
 
--- So the fragment proves transfinite induction along no order into
--- which the ordinals below ε₀ can be laid in order.
+not-along-ε₀-under :
+  ∀ Hyp Prec p₀ (ι₀ : Base p₀) π → first-order π ≡ true → check π ≡ just ([] ⊦ Imp Hyp (TI Prec p₀))
+  → ∀ η → Holds-in (base ι₀) (close η Hyp)
+  → (f : O → Tree) → ¬ (∀ {β γ} → β < γ → Holds-in (base ι₀) (close η (Prec ⟨ f β , f γ ⟩)))
+not-along-ε₀-under Hyp Prec p₀ ι₀ π used accepted η held
+  with ti-bounded-under Hyp Prec p₀ ι₀ π used accepted
+... | α , limit = no-climb η Prec p₀ ι₀ α (limit η held)
+
 not-along-ε₀ :
   ∀ Prec p₀ π → first-order π ≡ true → check π ≡ just ([] ⊦ TI Prec p₀)
   → ∀ η (f : O → Tree) → ¬ (∀ {β γ} → β < γ → Holds (close η (Prec ⟨ f β , f γ ⟩)))
-not-along-ε₀ Prec p₀ π used accepted η f up with ti-bounded Prec p₀ π used accepted
-... | α , limit =
-  limit η (f (ω^⟨ α ⟩)) (Bounded.climb p₀ (form (↑ (↑ ⟪ η ⟫)) Prec) f laid (ω^⟨ α ⟩))
-  where
-    laid : ∀ {β γ} → β < γ → Bounded._≺_ p₀ (form (↑ (↑ ⟪ η ⟫)) Prec) (f β) (f γ)
-    laid {β} {γ} p = subst Holds (sym (order-reads η Prec (f β) (f γ))) (up p)
+not-along-ε₀ Prec p₀ π used accepted η with ti-bounded Prec p₀ π used accepted
+... | α , limit = no-climb η Prec p₀ blank α (limit η)
