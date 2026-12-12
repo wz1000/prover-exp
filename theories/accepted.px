@@ -1,0 +1,41 @@
+-- Goedel's second incompleteness theorem for the logic of trees with
+-- evaluation, for the sentence that the search for a proof of what is
+-- false among the trees made of the atoms of u does not halt, given only
+-- a proof, citing nothing and made of the atoms of the stock, of what
+-- the step theorem of steps.px says: the sentence is true at level 0, and
+-- no proof made of the atoms of u proves it. The proof steps.px has of
+-- that theorem, made to cite nothing, is such a proof for the stock of
+-- stockedproof.px, if the checker of the language accepts it. The
+-- theorem is about this one sentence, not about the consistency the
+-- language proves of the logic as a scheme, level by level (S. Artemov,
+-- "Provability of Consistency", arXiv:2611.31591).
+
+import stepinside
+import unprovedconsistency
+
+theorem the_consistency_sentence_is_true_and_not_proved_if_a_proof_of_the_step_theorem_is_made_of_the_stock :
+  forall a w g u fs.
+    proves(Nil, a, theStep())
+    -> g = goedel(w) -> u = w :: g -> stocked(w)
+    -> returns2(madeOf, w, moreTags(), True) -> returns2(madeOf, w, a, True)
+    -> trueIn(Nil, fs, itLoops(contradictionSearch(u)))
+       /\ (forall proofs d.
+             returns2(madeOf, u, [proofs, d], True)
+             -> not proves(proofs, d, itLoops(contradictionSearch(u))))
+proof
+  intro a w g u fs proving isG isU isStocked moreW aW
+  have stepProved := what_is_proved_citing_nothing_is_proved_whatever_is_cited proving
+  cases the_step_is_proved_by_a_proof_made_of_the_atoms_of_the_stock stepProved isStocked moreW aW
+    as [h hMade hProves]
+  have hProved := what_is_proved_whatever_is_cited_is_proved hProves
+  rewrite <- isG in hMade
+  rewrite <- isU in hMade
+  rewrite <- isG in hProved
+  rewrite <- isU in hProved
+  have step : provedCitingNothingFrom(u, h, Imp itHalts(g) itHalts(contradictionSearch(u))) {
+    split
+    { exact hMade }
+    { exact hProved }
+  }
+  exact the_consistency_sentence_is_true_and_not_proved_if_the_step_is[w, g, u, h, fs] isG isU isStocked step
+qed

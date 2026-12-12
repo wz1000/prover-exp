@@ -569,6 +569,22 @@ tests =
             "theories/unprovedconsistency.px"
             "the_consistency_sentence_is_true_and_not_proved_if_the_steps_are"
         ]
+    , -- Each checked alone: together they do not fit in memory.
+      testGroup
+        "the step inside the logic"
+        [ rests
+            checked
+            "theories/stepinside.px"
+            "the_step_is_proved_by_a_proof_made_of_the_atoms_of_the_stock"
+        , rests
+            checked
+            "theories/accepted.px"
+            "the_consistency_sentence_is_true_and_not_proved_if_a_proof_of_the_step_theorem_is_made_of_the_stock"
+        , rests
+            checked
+            "theories/stockedproof.px"
+            "the_step_is_proved_of_the_stock_if_the_checker_accepts_the_proof"
+        ]
     ]
   where
     computability = "theories/computability.px"

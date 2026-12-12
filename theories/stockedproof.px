@@ -1,0 +1,81 @@
+-- A stock for the proof that steps.px has of its step theorem: the atoms
+-- of the rules and formulas, of the functions they run, and that proof
+-- itself, made to cite nothing. It has what accepted.px asks of a stock
+-- and of a proof made of its atoms; so if the checker of the language
+-- accepts that proof, the step is proved, inside the logic, by a proof
+-- made of the atoms of the stock and of its Goedel program, and with
+-- accepted.px the consistency sentence for them is true at level 0 and
+-- not proved by any proof made of those atoms. The two are not put
+-- together in one file: with the proof as a tree, the theories they rest
+-- on do not fit in 16 GB. That the checker accepts the proof is a closed
+-- evaluation, not made here: the tree has about 12 million rules, the
+-- checker takes thousands of steps of evaluation for each, and the
+-- evaluator keeps memory for every step. All at level 0, about this one
+-- consistency sentence.
+
+import stepinside
+
+theorem what_is_made_of_a_stock_is_made_of_it_after_more :
+  forall w l t. returns2(madeOf, w, t, True) -> returns2(madeOf, l :: w, t, True)
+proof
+  intro w l t made
+  have widen : forall x. returns2(occurs, x, w, True) -> returns2(occurs, x, l :: w, True) {
+    intro x occurring
+    exact what_occurs_in_the_second_occurs_in_the_pair[x, l, w] occurring
+  }
+  exact what_is_made_of_some_atoms_is_made_of_more made widen
+qed
+
+-- The proof of the step theorem, made to cite nothing.
+notation theProof() := proofOf goedel_halting_makes_the_search_for_a_contradiction_halt
+
+notation theStock() := [theTags(), haltsIfContradicted :: formulaClosures(), moreTags(), theProof()]
+
+theorem the_stock_is_stocked :
+  stocked(theStock())
+  /\ returns2(madeOf, theStock(), moreTags(), True)
+  /\ returns2(madeOf, theStock(), theProof(), True)
+proof
+  cases
+    a_pair_is_made_of_the_atoms_of_its_parts[
+      theTags(), [haltsIfContradicted :: formulaClosures(), moreTags(), theProof()]]
+    as [tagsMade rest1]
+  cases
+    a_pair_is_made_of_the_atoms_of_its_parts[
+      haltsIfContradicted :: formulaClosures(), [moreTags(), theProof()]]
+    as [closuresMade rest2]
+  cases a_pair_is_made_of_the_atoms_of_its_parts[moreTags(), [theProof()]] as [moreMade rest3]
+  cases a_pair_is_made_of_the_atoms_of_its_parts[theProof(), Nil] as [proofMade rest4]
+  have closuresIn := (what_is_made_of_a_stock_is_made_of_it_after_more closuresMade)[theTags()]
+  have moreIn1 :=
+    (what_is_made_of_a_stock_is_made_of_it_after_more moreMade)[haltsIfContradicted :: formulaClosures()]
+  have moreIn := (what_is_made_of_a_stock_is_made_of_it_after_more moreIn1)[theTags()]
+  have proofIn1 := (what_is_made_of_a_stock_is_made_of_it_after_more proofMade)[moreTags()]
+  have proofIn2 :=
+    (what_is_made_of_a_stock_is_made_of_it_after_more proofIn1)[haltsIfContradicted :: formulaClosures()]
+  have proofIn := (what_is_made_of_a_stock_is_made_of_it_after_more proofIn2)[theTags()]
+  split
+  { split
+    { exact tagsMade }
+    { exact closuresIn }
+  }
+  { split
+    { exact moreIn }
+    { exact proofIn }
+  }
+qed
+
+-- If the checker accepts the proof, citing nothing, the step is proved
+-- by a proof made of the atoms of the stock and of its Goedel program.
+theorem the_step_is_proved_of_the_stock_if_the_checker_accepts_the_proof :
+  proves(Nil, theProof(), theStep())
+  -> exists h.
+       provedOfStock(
+         theStock() :: goedel(theStock()), h,
+         Imp itHalts(goedel(theStock())) itHalts(contradictionSought(theStock() :: goedel(theStock()))))
+proof
+  intro proving
+  cases the_stock_is_stocked as [isStocked moreW aW]
+  have stepProved := what_is_proved_citing_nothing_is_proved_whatever_is_cited proving
+  exact the_step_is_proved_by_a_proof_made_of_the_atoms_of_the_stock stepProved isStocked moreW aW
+qed
