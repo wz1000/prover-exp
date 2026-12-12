@@ -6,7 +6,13 @@ import Data.Text qualified as Text
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (Assertion, assertFailure, testCase, (@?=))
 
+import Encode qualified
+import Kernel.Tree (embed)
+import Script.Elaborate (Scope (..))
+import Script.Elaborate qualified as Elaborate
 import Script.Load
+import Script.Run (Context (..))
+import Surface.Syntax (Term (..))
 
 check :: [Text] -> Either Text Loaded
 check = loadSource 100000 "test" . Text.unlines
@@ -21,6 +27,13 @@ checkFiles files = case files of
 
 lemma :: [Text]
 lemma = ["theorem swap : forall x y. x = y -> y = x proof intro x y h symmetry exact h qed"]
+
+-- | A theorem that cites the lemma twice.
+twice :: [Text]
+twice =
+  [ "theorem twice : forall a b. a = b -> b = a /\\ b = a"
+  , "proof intro a b h split { exact swap h } { exact swap h } qed"
+  ]
 
 -- | A function that counts down, and the start of a proof that what it
 -- returns for a successor it returns for the number before.
@@ -223,6 +236,23 @@ tests =
     , testCase "a name is declared once" $
         refused "t is already declared" $
           ["theorem t : A = A proof reflexivity qed", "theorem t : B = B proof reflexivity qed"]
+    , testGroup
+        "the proof and the statement of a theorem, as trees"
+        [ testCase "are what encoding them gives" $ do
+            loaded <- either (assertFailure . Text.unpack) pure (check (lemma <> twice))
+            let context = loaded.context
+                scope = Scope context.globals context.notations context.abbreviations context.encoded mempty mempty
+            thm <- maybe (assertFailure "not proved") pure (lookup "twice" loaded.proved)
+            proof <- either (assertFailure . show) pure (Encode.standalone thm.proof)
+            Elaborate.term scope (TProofOf "twice") @?= Right (embed proof)
+            Elaborate.term scope (TStatementOf "twice") @?= Right (embed (Encode.formula thm.concl))
+        , testCase "can be stated about" $
+            accepted (lemma <> twice <> ["theorem t : proofOf twice = proofOf twice proof reflexivity qed"])
+        , testCase "only of a theorem proved before" $
+            refused "no theorem nothing" ["theorem t : statementOf nothing = A proof reflexivity qed"]
+        , testCase "and are shown by a mark" $
+            refused "⊢ …" (lemma <> ["theorem t : proofOf swap = A proof reflexivity qed"])
+        ]
     , testGroup
         "imports"
         [ testCase "an imported theorem can be used" $

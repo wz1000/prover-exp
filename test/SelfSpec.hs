@@ -67,6 +67,45 @@ theory self file = testCase file $ do
     )
     (reverse theorems)
 
+-- | Made to cite nothing, a proof proves for the checker, given no proofs
+-- to cite, what it proves for the kernel.
+alone :: IO Globals -> String -> Proof -> TestTree
+alone self name p = testCase name $ do
+  checker <- function self "check"
+  tree <- either (assertFailure . show) pure (Encode.standalone p)
+  answer budget checker (list [Nil, tree]) @?= Right (Encode.verdict (check p))
+
+-- | The same of each theorem of a file.
+theoryAlone :: IO Globals -> FilePath -> TestTree
+theoryAlone self file = testCase file $ do
+  checker <- function self "check"
+  theorems <- (.proved) <$> loaded file
+  mapM_
+    ( \(name, thm) -> do
+        tree <- either (assertFailure . show) pure (Encode.standalone thm.proof)
+        assertEqual
+          (Text.unpack name)
+          (Right (Encode.verdict (Right (Sequent thm.hyps thm.concl))))
+          (answer budget checker (list [Nil, tree]))
+    )
+    (reverse theorems)
+
+-- | A file beside the checker that proves, by running it, that it accepts
+-- the proof of a theorem of the file, made to cite nothing, as a proof of
+-- what the theorem says.
+accepting :: Text
+accepting =
+  Text.unlines
+    [ "import check"
+    , "theorem swap : forall x y. x = y -> y = x proof intro x y h symmetry exact h qed"
+    , "theorem twice : forall a b. a = b -> b = a /\\ b = a"
+    , "proof intro a b h split { exact swap h } { exact swap h } qed"
+    , "theorem accepted :"
+    , "  exists k. Eval k Nil (App (Quote check) (Quote [Nil, proofOf twice]))"
+    , "    (Proved Nil (statementOf twice))"
+    , "proof evaluate qed"
+    ]
+
 infixl 1 |>
 
 (|>) :: Proof -> (Proof -> Rule Proof) -> Proof
@@ -121,6 +160,12 @@ roundTrip predicate args = assume holds |> Unfold |> Fold predicate args |> ImpI
   where
     holds = Atomic predicate args
 
+citedTwice, citingAnother :: Proof
+citedTwice = Proof (AndI lemma lemma)
+  where
+    lemma = Proof (Cited "lemma" (assume aIsB |> ImpI aIsB))
+citingAnother = Proof (Cited "twice" citedTwice) |> AndE1
+
 identity, selfApply :: Tree
 identity = CLam (CQuote Nil) (CVar Zero)
 selfApply = CLam (CQuote Nil) (CApp (CVar Zero) (CVar Zero))
@@ -167,12 +212,25 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
         , accepted self "Unfold, Fold, at trees" $
             roundTrip Evaluates [numeral 1, Nil, CApp (embed identity) (CQuote "A"), "A"]
         , accepted self "EvalRun" (Proof (EvalRun 100 Nil (CApp identity (CQuote "A"))))
-        , accepted self "a proof cited twice" $
-            let lemma = Proof (Cited "lemma" (assume aIsB |> ImpI aIsB))
-             in Proof (AndI lemma lemma)
-        , accepted self "a cited proof that cites another" $
-            let lemma = Proof (Cited "lemma" (assume aIsB |> ImpI aIsB))
-             in Proof (Cited "twice" (Proof (AndI lemma lemma))) |> AndE1
+        , accepted self "a proof cited twice" citedTwice
+        , accepted self "a cited proof that cites another" citingAnother
+        ]
+    , testGroup
+        "proves the same of a proof made to cite nothing"
+        [ alone self "a proof cited twice" citedTwice
+        , alone self "a cited proof that cites another" citingAnother
+        , alone self "a proof that has a name" (Proof (Cited "named" citedTwice))
+        , testCase "but none that cites one with a hypothesis" $
+            assertBool "made to cite nothing" . isLeft . Encode.standalone $
+              Proof (AndI (Proof (Cited "lemma" (assume xIsA))) (assume yIsB)) |> ImpI xIsA
+        , theoryAlone self "theories/computability.px"
+        , testCase "and proves by running it that it accepts the proof of a theorem" $ do
+            let file = "self/accepting.px"
+                textOf path
+                  | path == file = pure (Just accepting)
+                  | otherwise = Just <$> Text.readFile path
+            proved <- (.proved) <$> (load textOf 10000000 file >>= either (assertFailure . Text.unpack) pure)
+            map fst proved @?= ["accepted", "twice", "swap"]
         ]
     , testGroup
         "refuses what the kernel refuses, by the same rule"

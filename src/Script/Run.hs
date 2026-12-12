@@ -2,6 +2,7 @@
 module Script.Run
   ( Context (..)
   , prove
+  , displayFormula
   ) where
 
 import Control.Applicative ((<|>))
@@ -18,8 +19,9 @@ import Data.Text qualified as Text
 import Data.Void (absurd)
 import DeBruijn (absurdIdx)
 import Numeric (showHex)
-import Prettyprinter (indent, pretty, vsep, (<+>))
+import Prettyprinter (Doc, indent, pretty, vsep, (<+>))
 
+import Encode qualified
 import Kernel.Code
 import Kernel.Definition (Clause (..), clauses)
 import Kernel.Formula
@@ -42,6 +44,8 @@ data Context = Context
   , notations :: Map Name Notation
   , abbreviations :: Map Name Abbreviation
   , theorems :: Map Name Thm
+  , encoded :: Map Name Encode.Theorem
+  -- ^ The same, as trees.
   }
 
 data Goal = Goal
@@ -95,11 +99,8 @@ display context goal =
       <> [pretty name <+> ":" <+> shown thm.concl | (name, thm) <- reverse goal.facts]
       <> ["⊢" <+> shown goal.target]
   where
-    functions = [(name, embed value) | (name, value@(Clo _ _)) <- Map.toList context.globals]
-    named = sortOn (negate . size . snd) ([entry | entry@(_, _ :. _) <- goal.terms] <> functions)
-    shown p =
-      Pretty.formula . abbreviated $
-        foldl (\q (name, t) -> maybe q (instantiate (free name)) (occurrences t q)) p named
+    named = largestFirst ([entry | entry@(_, _ :. _) <- goal.terms] <> functions context)
+    shown = showing named
     inside name = \case
       l :. r -> byName others l :. byName others r
       t -> t
@@ -109,31 +110,67 @@ display context goal =
       (Just (name, _), _) -> free name
       (Nothing, l :. r) -> byName names l :. byName names r
       _ -> t
-    size :: T v -> Int
-    size = \case
-      l :. r -> 1 + size l + size r
-      _ -> 1
+
+-- | A formula shown as a goal is, with defined functions by their names.
+displayFormula :: Context -> Fm0 -> Doc ann
+displayFormula context = showing (largestFirst (functions context))
+
+functions :: Context -> [(Name, Tm0)]
+functions context = [(name, embed value) | (name, value@(Clo _ _)) <- Map.toList context.globals]
+
+-- | Trees that contain others before them. Past a million nodes they
+-- are not told apart.
+largestFirst :: [(Name, Tm0)] -> [(Name, Tm0)]
+largestFirst = sortOn (negate . sizeUpTo 1000000 . snd)
+
+-- | A formula with the named trees in it shown by their names, the first
+-- first, and other large trees without variables by a mark that is the
+-- same for the same tree.
+showing :: [(Name, Tm0)] -> Fm0 -> Doc ann
+showing named p =
+  Pretty.formula . abbreviated $
+    foldl (\q (name, t) -> maybe q (instantiate (free name)) (occurrences t q)) p named
+  where
     abbreviated :: Fm ctx -> Fm ctx
     abbreviated = \case
       Equal a b -> Equal (short a) (short b)
-      Atomic p ts -> Atomic p (map short ts)
+      Atomic predicate ts -> Atomic predicate (map short ts)
       Bot -> Bot
-      And p q -> And (abbreviated p) (abbreviated q)
-      Or p q -> Or (abbreviated p) (abbreviated q)
-      Imp p q -> Imp (abbreviated p) (abbreviated q)
-      All h p -> All h (abbreviated p)
-      Ex h p -> Ex h (abbreviated p)
-    short :: Tm ctx -> Tm ctx
-    short t = case (traverse (const Nothing) t, t) of
-      (Just tree, _) | size tree > 60 -> Atom ("…" <> mark tree)
-      (_, l :. r) -> short l :. short r
-      _ -> t
-    mark :: Tree -> Text
-    mark tree = Text.pack (showHex (digest tree `mod` 65536) "")
-    digest :: Tree -> Int
-    digest = \case
-      Atom a -> Text.foldl' (\h c -> (h * 33 + fromEnum c) `mod` 1000003) 5381 a
-      l :. r -> (digest l * 31 + digest r * 17 + 7) `mod` 1000003
+      And l r -> And (abbreviated l) (abbreviated r)
+      Or l r -> Or (abbreviated l) (abbreviated r)
+      Imp l r -> Imp (abbreviated l) (abbreviated r)
+      All h body -> All h (abbreviated body)
+      Ex h body -> Ex h (abbreviated body)
+
+short :: Tm ctx -> Tm ctx
+short t = case (traverse (const Nothing) t, t) of
+  (Just tree, _) | sizeUpTo 60 tree > 60 -> Atom ("…" <> mark tree)
+  (_, l :. r) -> short l :. short r
+  _ -> t
+
+-- | The number of nodes of a tree, or one more than the bound if it has
+-- more. However the tree shares its parts, they are counted apart.
+sizeUpTo :: Int -> T v -> Int
+sizeUpTo limit = go 0
+  where
+    go n t
+      | n > limit = n
+      | l :. r <- t = go (go (n + 1) l) r
+      | otherwise = n + 1
+
+-- | A mark for a tree, from as many of its first nodes as are needed to
+-- tell most trees apart.
+mark :: Tree -> Text
+mark tree = Text.pack (showHex (fst (digest 4096 tree) `mod` 65536) "")
+  where
+    digest :: Int -> Tree -> (Int, Int)
+    digest budget = \case
+      _ | budget <= 0 -> (0, 0)
+      Atom a -> (Text.foldl' (\h c -> (h * 33 + fromEnum c) `mod` 1000003) 5381 a, budget - 1)
+      l :. r ->
+        let (x, left) = digest (budget - 1) l
+            (y, rest) = digest left r
+         in ((x * 31 + y * 17 + 7) `mod` 1000003, rest)
       Var v -> absurd v
 
 assumed :: Name -> Thm -> Goal -> Goal
@@ -153,7 +190,7 @@ elaborate :: (Scope -> a -> Either Text b) -> Context -> Goal -> a -> Tactic b
 elaborate how context goal written = do
   variables <- namesInUse
   let named = Map.fromList goal.terms
-      scope = Scope context.globals context.notations context.abbreviations named variables
+      scope = Scope context.globals context.notations context.abbreviations context.encoded named variables
   either failWith pure (how scope written)
 
 term :: Context -> Goal -> Term -> Tactic Tm0

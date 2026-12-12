@@ -57,6 +57,11 @@ data Term
     TCode [Name] Exp
   | -- | A notation at arguments.
     TCall Name [Term]
+  | -- | The proof of a theorem, made to cite nothing, as a tree for the
+    -- checker of the language.
+    TProofOf Name
+  | -- | What a theorem says, as a tree.
+    TStatementOf Name
   | -- | In a pattern: any tree.
     TWild
   deriving stock (Eq, Show)

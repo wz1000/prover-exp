@@ -18,7 +18,7 @@ import Kernel.Tree
 import Pretty qualified
 import Recheck (recheck)
 import Script.Load (Loaded (..), loadAt)
-import Script.Run (Context (..))
+import Script.Run (Context (..), displayFormula)
 
 -- | Steps allowed to each definition.
 budget :: Int
@@ -50,12 +50,14 @@ checked :: Maybe Int -> FilePath -> IO Loaded
 checked level file =
   loadAt textOf budget level file >>= either (\e -> Text.hPutStrLn stderr e >> die "failed") pure
 
--- | The number of theorems stated.
+-- | The number of theorems stated. A statement shows the functions the
+-- file defines by their names, and other large trees by marks.
 run :: (Text -> Thm -> IO ()) -> Maybe Int -> FilePath -> IO Int
 run also level file = do
   loaded <- checked level file
+  let shown = displayFormula loaded.context
   forM_ (reverse loaded.proved) $ \(name, thm) -> do
-    put (vsep [pretty name, indent 2 (Pretty.formula thm.concl)])
+    put (vsep [pretty name, indent 2 (shown thm.concl)])
     also name thm
   mapM_ (put . Pretty.tree) (Map.lookup "main" loaded.context.globals)
   pure (length loaded.proved)

@@ -14,11 +14,18 @@ module Encode
   , formula
   , proof
   , bundle
+  , standalone
+  , Theorem (..)
+  , theorem
   , verdict
   ) where
 
+import Control.Monad (foldM)
+import Data.Bifunctor (first)
 import Data.List (sort)
+import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
+import Data.Text (Text)
 import Data.Text qualified as Text
 import DeBruijn (idxToInt)
 
@@ -30,18 +37,14 @@ node :: Tree -> [Tree] -> Tree
 node name args = list (name : args)
 
 term :: Tm ctx -> Tree
-term = either constant id . go
-  where
-    -- A tree, if the term has no variables.
-    go :: Tm ctx -> Either Tree Tree
-    go = \case
-      Atom a -> Left (Atom a)
-      Var (Bound i) -> Right (node "Bound" [numeral (idxToInt i)])
-      Var (Free x) -> Right (node "Free" [Atom x])
-      l :. r -> case (go l, go r) of
-        (Left a, Left b) -> Left (a :. b)
-        (a, b) -> Right (node "Pair" [either constant id a, either constant id b])
-    constant v = node "Const" [v]
+term t = case traverse (const Nothing) t of
+  -- Kept as it is, so that a large tree stays shared.
+  Just v -> node "Const" [v]
+  Nothing -> case t of
+    Var (Bound i) -> node "Bound" [numeral (idxToInt i)]
+    Var (Free x) -> node "Free" [Atom x]
+    l :. r -> node "Pair" [term l, term r]
+    Atom a -> node "Const" [Atom a]
 
 predicate :: Pred -> Tree
 predicate = \case
@@ -61,7 +64,11 @@ formula = \case
   Ex _ p -> node "Ex" [formula p]
 
 proof :: Proof -> Tree
-proof (Proof rule) = case fmap proof rule of
+proof = citing (\name -> node "Cite" [Atom name])
+
+-- | A proof, with a proof that has a name given as the function says.
+citing :: (Name -> Tree) -> Proof -> Tree
+citing cite (Proof rule) = case fmap (citing cite) rule of
   Assume p -> node "Assume" [formula p]
   ImpI p d -> node "ImpI" [formula p, d]
   ImpE d e -> node "ImpE" [d, e]
@@ -86,20 +93,64 @@ proof (Proof rule) = case fmap proof rule of
   Fold p args d -> node "Fold" [predicate p, list (map term args), d]
   Unfold d -> node "Unfold" [d]
   EvalRun budget env code -> node "EvalRun" [count budget, env, code]
-  Cited name _ -> node "Cite" [Atom name]
+  Cited name _ -> cite name
 
--- | A proof as a checker takes it: the proofs it cites, each once under
--- its name and before anything that cites it, and then the proof.
-bundle :: Proof -> Tree
-bundle p = list [list (reverse (snd (visit (mempty, []) p))), proof p]
+-- | The proofs a proof cites, directly or not, each once under its name
+-- and before anything that cites it.
+citations :: Proof -> [(Name, Proof)]
+citations = reverse . snd . visit (mempty, [])
   where
     visit acc@(seen, _) (Proof rule) = case rule of
       Cited name sub
         | name `Set.member` seen -> acc
         | otherwise ->
             let (seen', done) = visit acc sub
-             in (Set.insert name seen', (Atom name :. proof sub) : done)
+             in (Set.insert name seen', (name, sub) : done)
       _ -> foldl' visit acc rule
+
+-- | A proof as a checker takes it: the proofs it cites, each once under
+-- its name and before anything that cites it, and then the proof.
+bundle :: Proof -> Tree
+bundle p = list [list [Atom name :. proof sub | (name, sub) <- citations p], proof p]
+
+-- | A proof that cites nothing, for a checker given no proofs to cite.
+-- Each proof it cites comes once, as in 'bundle', as the proof of a
+-- hypothesis that is discharged around all that comes after it, and is
+-- assumed where it was cited. What each proves is found by checking it
+-- again, once, and it must rest on no hypotheses; a proof that is itself
+-- named is taken as its proof.
+--
+-- > ImpE (ImpI p1 (ImpE (ImpI p2 (.. d ..)) d2)) d1
+standalone :: Proof -> Either Error Tree
+standalone whole = do
+  proved <- foldM (\done (name, sub) -> (\s -> Map.insert name s done) <$> found done sub) mempty cited
+  let statements = Map.map (formula . (.concl)) proved
+      assumed = Map.map (\p -> node "Assume" [p]) statements
+      encoded = citing (assumed Map.!)
+      around (name, sub) rest = node "ImpE" [node "ImpI" [statements Map.! name, rest], encoded sub]
+  pure (foldr around (encoded inner) cited)
+  where
+    inner = case whole of
+      Proof (Cited _ sub) -> sub
+      _ -> whole
+    cited = citations inner
+    found done sub =
+      replay done sub >>= \s ->
+        if null s.hyps then Right s else Left (Error "Cite: a cited proof rests on hypotheses" (Set.toList s.hyps))
+    replay done (Proof rule) = case rule of
+      Cited name _ -> Right (done Map.! name)
+      _ -> traverse (replay done) rule >>= step
+
+-- | A theorem as trees: its proof, citing nothing, or what kept it from
+-- being made one, and its statement.
+data Theorem = Theorem
+  { proof :: Either Text Tree
+  , statement :: Tree
+  }
+
+-- | The trees are made when they are first asked for.
+theorem :: Thm -> Theorem
+theorem thm = Theorem (first (\(Error rule _) -> rule) (standalone thm.proof)) (formula thm.concl)
 
 -- | What checking a proof came to: @Proved hyps concl@ with the
 -- hypotheses sorted as trees, or @Refused rule@.

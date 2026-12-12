@@ -24,6 +24,7 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import DeBruijn (EmptyCtx, absurdIdx)
 
+import Encode qualified
 import Kernel.Formula
 import Kernel.Tree
 import Surface.Compile (Globals, compileIn)
@@ -33,6 +34,8 @@ data Scope = Scope
   { globals :: Globals
   , notations :: Map Name Notation
   , abbreviations :: Map Name Abbreviation
+  , encoded :: Map Name Encode.Theorem
+  -- ^ The theorems proved, as trees.
   , terms :: Map Name Tm0
   -- ^ Names given to trees.
   , variables :: Set Name
@@ -119,12 +122,17 @@ termIn shaping scope = go
           | arity == length args -> (\given -> body >>= arguments given) <$> traverse go args
           | otherwise -> refuse (name <> " takes " <> Text.pack (show arity) <> " arguments")
         Nothing -> refuse ("no notation " <> name)
+      TProofOf name -> do
+        theorem <- proved name
+        either (\rule -> refuse ("the proof of " <> name <> " is refused at " <> rule)) (pure . embed) theorem.proof
+      TStatementOf name -> embed . (.statement) <$> proved name
       TWild
         | shaping -> do
             u <- get
             put (Unknowns (u.wildcards + 1) u.named)
             pure (free (Text.pack ("?_" <> show u.wildcards)))
         | otherwise -> refuse "a wildcard can only stand in the shape of a hypothesis"
+    proved name = maybe (refuse ("no theorem " <> name)) pure (Map.lookup name scope.encoded)
 
 formulaIn :: Bool -> Scope -> Formula -> Elaborate Fm0
 formulaIn shaping = go

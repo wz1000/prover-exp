@@ -29,6 +29,7 @@ import Data.Text qualified as Text
 import Data.Text.Read qualified as Text
 import System.FilePath (normalise, takeDirectory, (<.>), (</>))
 
+import Encode qualified
 import Kernel.Thm (Rule (Cited), Thm, by)
 import Script.Elaborate (Scope (..))
 import Script.Elaborate qualified as Elaborate
@@ -127,7 +128,7 @@ checking textOf budget at path = case at of
               lift (modify (\s -> s{checked = Map.insert key loaded s.checked}))
               pure loaded
 
-    nothing = Loaded (Context mempty mempty mempty mempty) mempty []
+    nothing = Loaded (Context mempty mempty mempty mempty mempty) mempty []
 
     -- What a file raised by some levels sees: everything named as if
     -- lowered by as many, so that its names as written mean what the
@@ -159,22 +160,23 @@ checking textOf budget at path = case at of
         | otherwise -> complain ("has nothing below level " <> Text.pack (show level))
       Def recursive name body -> do
         defined <- about name (define budget globals recursive name body)
-        declared "def" name (Context defined notations abbreviations theorems)
+        declared "def" name (Context defined notations abbreviations theorems encoded)
       Notation name params body -> do
         notation <- about name (Elaborate.notation closed params body)
-        declared "notation" name (Context globals (Map.insert name notation notations) abbreviations theorems)
+        declared "notation" name (Context globals (Map.insert name notation notations) abbreviations theorems encoded)
       Define name params body -> do
         abbreviation <- about name (Elaborate.abbreviation closed params body)
-        declared "define" name (Context globals notations (Map.insert name abbreviation abbreviations) theorems)
+        declared "define" name (Context globals notations (Map.insert name abbreviation abbreviations) theorems encoded)
       Theorem name written' script -> do
         statement <- about name (Elaborate.formula closed written')
         unnamed <- about name (prove loaded.context statement script)
         thm <- about name (first (const "cannot be named") (by (Cited (atLevel name (level + raised) level) unnamed)))
-        added <- declared "theorem" name (Context globals notations abbreviations (Map.insert name thm theorems))
+        let withIt = Context globals notations abbreviations (Map.insert name thm theorems)
+        added <- declared "theorem" name (withIt (Map.insert name (Encode.theorem thm) encoded))
         pure (Loaded added.context added.origins ((name, thm) : loaded.proved))
       where
-        Context globals notations abbreviations theorems = loaded.context
-        closed = Scope globals notations abbreviations mempty mempty
+        Context globals notations abbreviations theorems encoded = loaded.context
+        closed = Scope globals notations abbreviations encoded mempty mempty
         from = imported importers raised loaded
         complain :: Text -> Loading m a
         complain message = throwE (Text.pack path' <> ": " <> message)
@@ -198,7 +200,7 @@ checking textOf budget at path = case at of
               _ -> name
           keys :: Text -> Map Name a -> Map Name a
           keys kind = Map.mapKeys (rename kind)
-          Context globals notations abbreviations theorems = loaded.context
+          Context globals notations abbreviations theorems encoded = loaded.context
       pure
         Loaded
           { context =
@@ -207,11 +209,12 @@ checking textOf budget at path = case at of
                 (keys "notation" notations)
                 (keys "define" abbreviations)
                 (keys "theorem" theorems)
+                (keys "theorem" encoded)
           , origins = Map.mapKeys (\(kind, name) -> (kind, rename kind name)) loaded.origins
           , proved = [(rename "theorem" name, thm) | (name, thm) <- loaded.proved]
           }
 
-    both (Context g n a t) (Context g' n' a' t') = Context (g <> g') (n <> n') (a <> a') (t <> t')
+    both (Context g n a t e) (Context g' n' a' t' e') = Context (g <> g') (n <> n') (a <> a') (t <> t') (e <> e')
 
 -- | What a file written for level @w@ declares as @name@, at level @k@.
 atLevel :: Name -> Int -> Int -> Name
