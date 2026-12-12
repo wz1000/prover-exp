@@ -381,6 +381,36 @@ and-inv₂ s (rule (by i m a) h hs ds) with s m
 and-inv₂ s (cut (cutting C o) q a₀ a₁ d₀ d₁) =
   cut (cutting C o) q a₀ a₁ (wk swap (and-inv₂ (shift s) d₀)) (wk swap (and-inv₂ (shift s) d₁))
 
+private
+  under₂ : A ∷ B ∷ C ∷ Δ ⊆ C ∷ A ∷ B ∷ Δ
+  under₂ (here e) = there (here e)
+  under₂ (there (here e)) = there (there (here e))
+  under₂ (there (there (here e))) = here e
+  under₂ (there (there (there m))) = there (there (there m))
+
+  dropˡ : A ∷ B ∷ A ∷ Δ ⊆ A ∷ B ∷ Δ
+  dropˡ (here e) = here e
+  dropˡ (there (here e)) = there (here e)
+  dropˡ (there (there (here e))) = here e
+  dropˡ (there (there (there m))) = there (there m)
+
+  dropʳ : A ∷ B ∷ B ∷ Δ ⊆ A ∷ B ∷ Δ
+  dropʳ (here e) = here e
+  dropʳ (there (here e)) = there (here e)
+  dropʳ (there (there (here e))) = there (here e)
+  dropʳ (there (there (there m))) = there (there m)
+
+or-inv : Γ ⊆ or A B ∷ Δ → ⊢[ α , ρ ] Γ → ⊢[ α , ρ ] A ∷ B ∷ Δ
+or-inv s (rule (by i m a) h hs ds) with s m
+... | there n =
+  rule (by i (there (there n)) (λ x → there (there (sideways i (λ ()) a s x)))) h hs λ j →
+    wk under₂ (or-inv (shift s) (ds j))
+... | here e with at-or i e
+...   | by-left = raise (<⇒≤ (hs tt)) (wk dropˡ (or-inv (shift s) (ds tt)))
+...   | by-right = raise (<⇒≤ (hs tt)) (wk dropʳ (or-inv (shift s) (ds tt)))
+or-inv s (cut (cutting C o) q a₀ a₁ d₀ d₁) =
+  cut (cutting C o) q a₀ a₁ (wk under₂ (or-inv (shift s) d₀)) (wk under₂ (or-inv (shift s) d₁))
+
 all-inv : ∀ {A} → Γ ⊆ all A ∷ Δ → ⊢[ α , ρ ] Γ → ∀ u → ⊢[ α , ρ ] A [ u ]ˢ ∷ Δ
 all-inv s (rule (by i m a) h hs ds) u with s m
 ... | there n =
