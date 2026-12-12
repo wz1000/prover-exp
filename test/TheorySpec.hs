@@ -360,6 +360,12 @@ tests =
     , testGroup "groups" [rests "theories/groups.px" "cayley"]
     , testGroup "sets" [rests "theories/cantor.px" "cantor"]
     , testGroup "numbers" [rests "theories/arithmetic.px" "addition_associates"]
+    , testGroup
+        "truth"
+        [ rests "theories/propositions.px" "an_identity_with_a_member_stands"
+        , rests "theories/meaning.px" "a_body_makes_a_family"
+        , rests "theories/tarski.px" "what_is_true_of_one_is_a_true_existential"
+        ]
     ]
   where
     computability = "theories/computability.px"
