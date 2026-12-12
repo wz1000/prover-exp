@@ -1,0 +1,703 @@
+-- The selector (S. Artemov, "Provability of Consistency",
+-- arXiv:2611.31591, section 5): for a proof and the proofs it may cite,
+-- the least level at which truth says what the predicates they fold from
+-- their clauses say. The level bounds the rules they use: at level 0 they
+-- are those of the logic of trees with evaluation, and at level 1 those
+-- of the language at level 0.
+
+import ../self/firstorder
+import bounded
+import determinism
+
+define levelWithin(m, k) := returns2(levelAtMost, m, k, True)
+
+-- Levels, and the larger of two.
+theorem a_larger_level_is_within_only_when_both_are :
+  forall m n w k.
+    returns2(largerLevel, m, n, w) -> levelWithin(w, k) -> levelWithin(m, k) /\ levelWithin(n, k)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro n w k larger within
+    cases larger as [level running]
+    symex running depth 4 opaque largerLevel
+    split
+    { evaluate_by_cases closed levelAtMost }
+    { exact within }
+  }
+  { intro n w k larger within
+    by_cases head = S as isS
+    { rewrite isS in larger
+      rewrite isS
+      cases larger as [level running]
+      symex running depth 4 opaque largerLevel
+      { find Eval levelA [rest2, rest1, largerLevel] bodyA rest3 as tailRun
+        have smaller : returns2(largerLevel, rest1, rest2, rest3) { evaluate }
+        cases within as [level2 testing]
+        symex testing depth 4 opaque levelAtMost
+        have isK : k = k { reflexivity }
+        find (S :: below) = wholeK as kParts
+        have tailWithin : levelWithin(rest3, below) { evaluate }
+        cases forTail[rest2, rest3, below] smaller tailWithin as [firstWithin secondWithin]
+        split
+        { evaluate }
+        { evaluate }
+      }
+      { split
+        { exact within }
+        { evaluate_by_cases closed levelAtMost }
+      }
+      { split
+        { exact within }
+        { evaluate_by_cases closed levelAtMost }
+      }
+    }
+    { cases larger as [level running]
+      symex running depth 4 opaque largerLevel
+      split
+      { evaluate_by_cases closed levelAtMost }
+      { exact within }
+    }
+  }
+qed
+
+theorem a_higher_level_is_of_two_levels :
+  forall a b m.
+    returns2(higherLevel, a, b, Some m)
+    -> exists x y. a = Some x /\ b = Some y /\ returns2(largerLevel, x, y, m)
+proof
+  intro a b m higher
+  cases higher as [level running]
+  symex running depth 6 opaque largerLevel
+  find Eval levelA [second1, first1, largerLevel] bodyA m as largerRun
+  exists first1 second1
+  split
+  { reflexivity }
+  { split
+    { reflexivity }
+    { evaluate }
+  }
+qed
+
+-- A predicate of level 0 is evaluation; one of level 1 at most is
+-- evaluation, or equality of types or of members at level 0.
+
+theorem a_fold_within_level_zero_is_one_with_evaluation :
+  forall q x args a.
+    returns1(predicateLevel, q, Some x) -> levelWithin(x, 0) -> returns1(withEvaluation, a, True)
+    -> returns1(withEvaluation, Fold q args a, True)
+proof
+  intro q x args a levelled within ok
+  cases levelled as [level running]
+  symex running depth 6 opaque isNumber
+  { evaluate }
+  { cases within as [level2 testing]
+    symex testing depth 4
+  }
+  { cases within as [level2 testing]
+    symex testing depth 4
+  }
+qed
+
+theorem a_fold_within_level_one_is_one_at_level_zero :
+  forall q x args a.
+    returns1(predicateLevel, q, Some x) -> levelWithin(x, 1) -> returns1(atLevelZero, a, True)
+    -> returns1(atLevelZero, Fold q args a, True)
+proof
+  intro q x args a levelled within ok
+  cases levelled as [level running]
+  symex running depth 6 opaque isNumber
+  { evaluate }
+  { have isQ : q = q { reflexivity }
+    find (SameType number1) = wholeQ as qParts
+    have isNum : returns1(isNumber, number1, True) { evaluate }
+    cases within as [level2 testing]
+    symex testing depth 6 opaque levelAtMost
+    have below : levelWithin(number1, 0) { evaluate }
+    cases isNum as [level3 numbering]
+    symex numbering depth 4 opaque isNumber
+    { evaluate }
+    { cases below as [level4 bounding]
+      symex bounding depth 4
+    }
+  }
+  { have isQ : q = q { reflexivity }
+    find (SameMember number1) = wholeQ as qParts
+    have isNum : returns1(isNumber, number1, True) { evaluate }
+    cases within as [level2 testing]
+    symex testing depth 6 opaque levelAtMost
+    have below : levelWithin(number1, 0) { evaluate }
+    cases isNum as [level3 numbering]
+    symex numbering depth 4 opaque isNumber
+    { evaluate }
+    { cases below as [level4 bounding]
+      symex bounding depth 4
+    }
+  }
+qed
+
+-- The rules a proof uses, as far as the level selected for it says.
+
+define selects(d) :=
+  forall m.
+    returns1(levelOf, d, Some m)
+    -> (levelWithin(m, 0) -> returns1(withEvaluation, d, True))
+       /\ (levelWithin(m, 1) -> returns1(atLevelZero, d, True))
+
+define selectsWithin(t) :=
+  selects(t)
+  /\ (forall a r. t = a :: r -> selects(a))
+  /\ (forall a b r. t = a :: b :: r -> selects(b))
+  /\ (forall a b c r. t = a :: b :: c :: r -> selects(c))
+
+theorem the_level_selected_bounds_the_rules_within : forall t. selectsWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro m selecting
+      cases selecting as [level testing]
+      symex testing depth 40 opaque levelOf higherLevel predicateLevel
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { split
+        { intro a b r same have never := atom same contradiction }
+        { intro a b c r same have never := atom same contradiction }
+      }
+    }
+  }
+  { cases forHead as [headSelects headFirst headSecond headThird]
+    cases forTail as [tailSelects tailFirst tailSecond tailThird]
+    split
+    { intro m selecting
+      cases selecting as [level testing]
+      symex testing depth 40 opaque levelOf higherLevel predicateLevel
+
+      { split
+        { intro within evaluate }
+        { intro within evaluate }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have levelled : returns1(levelOf, two, Some m) { evaluate }
+        cases (tailSecond isTail)[m] levelled as [toZero toOne]
+        split
+        { intro within
+          have ok := toZero within
+          evaluate
+        }
+        { intro within
+          have ok := toOne within
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        find Eval levelA [one, selfA] bodyA resultA as runA
+        find Eval levelB [two, selfB] bodyB resultB as runB
+        have levelledA : returns1(levelOf, one, resultA) { evaluate }
+        have levelledB : returns1(levelOf, two, resultB) { evaluate }
+        have higher : returns2(higherLevel, resultA, resultB, Some m) { evaluate }
+        cases a_higher_level_is_of_two_levels higher as [valueA valueB isA isB larger]
+        rewrite isA in levelledA
+        rewrite isB in levelledB
+        cases (tailFirst isTail)[valueA] levelledA as [toZeroA toOneA]
+        cases (tailSecond isTail)[valueB] levelledB as [toZeroB toOneB]
+        split
+        { intro within
+          cases a_larger_level_is_within_only_when_both_are larger within
+            as [withinA withinB]
+          have okA := toZeroA withinA
+          have okB := toZeroB withinB
+          evaluate
+        }
+        { intro within
+          cases a_larger_level_is_within_only_when_both_are larger within
+            as [withinA withinB]
+          have okA := toOneA withinA
+          have okB := toOneB withinB
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        find Eval levelA [one, selfA] bodyA resultA as runA
+        find Eval levelB [two, selfB] bodyB resultB as runB
+        have levelledA : returns1(levelOf, one, resultA) { evaluate }
+        have levelledB : returns1(levelOf, two, resultB) { evaluate }
+        have higher : returns2(higherLevel, resultA, resultB, Some m) { evaluate }
+        cases a_higher_level_is_of_two_levels higher as [valueA valueB isA isB larger]
+        rewrite isA in levelledA
+        rewrite isB in levelledB
+        cases (tailFirst isTail)[valueA] levelledA as [toZeroA toOneA]
+        cases (tailSecond isTail)[valueB] levelledB as [toZeroB toOneB]
+        split
+        { intro within
+          cases a_larger_level_is_within_only_when_both_are larger within
+            as [withinA withinB]
+          have okA := toZeroA withinA
+          have okB := toZeroB withinB
+          evaluate
+        }
+        { intro within
+          cases a_larger_level_is_within_only_when_both_are larger within
+            as [withinA withinB]
+          have okA := toOneA withinA
+          have okB := toOneB withinB
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have levelled : returns1(levelOf, one, Some m) { evaluate }
+        cases (tailFirst isTail)[m] levelled as [toZero toOne]
+        split
+        { intro within
+          have ok := toZero within
+          evaluate
+        }
+        { intro within
+          have ok := toOne within
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have levelled : returns1(levelOf, one, Some m) { evaluate }
+        cases (tailFirst isTail)[m] levelled as [toZero toOne]
+        split
+        { intro within
+          have ok := toZero within
+          evaluate
+        }
+        { intro within
+          have ok := toOne within
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have levelled : returns1(levelOf, one, Some m) { evaluate }
+        cases (tailFirst isTail)[m] levelled as [toZero toOne]
+        split
+        { intro within
+          have ok := toZero within
+          evaluate
+        }
+        { intro within
+          have ok := toOne within
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have levelled : returns1(levelOf, two, Some m) { evaluate }
+        cases (tailSecond isTail)[m] levelled as [toZero toOne]
+        split
+        { intro within
+          have ok := toZero within
+          evaluate
+        }
+        { intro within
+          have ok := toOne within
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        find Eval levelA [one, selfA] bodyA resultA as runA
+        find Eval levelB [two, selfB] bodyB resultB as runB
+        find Eval levelC [three, selfC] bodyC resultC as runC
+        have levelledA : returns1(levelOf, one, resultA) { evaluate }
+        have levelledB : returns1(levelOf, two, resultB) { evaluate }
+        have levelledC : returns1(levelOf, three, resultC) { evaluate }
+        find Eval levelD [resultC, resultB] bodyD resultBC as runBC
+        have higherBC : returns2(higherLevel, resultB, resultC, resultBC) { evaluate }
+        have higher : returns2(higherLevel, resultA, resultBC, Some m) { evaluate }
+        cases a_higher_level_is_of_two_levels higher as [valueA valueBC isA isBC larger]
+        rewrite isBC in higherBC
+        cases a_higher_level_is_of_two_levels higherBC
+          as [valueB valueC isB isC largerBC]
+        rewrite isA in levelledA
+        rewrite isB in levelledB
+        rewrite isC in levelledC
+        cases (tailFirst isTail)[valueA] levelledA as [toZeroA toOneA]
+        cases (tailSecond isTail)[valueB] levelledB as [toZeroB toOneB]
+        cases (tailThird isTail)[valueC] levelledC as [toZeroC toOneC]
+        split
+        { intro within
+          cases a_larger_level_is_within_only_when_both_are larger within
+            as [withinA withinBC]
+          cases a_larger_level_is_within_only_when_both_are largerBC withinBC
+            as [withinB withinC]
+          have okA := toZeroA withinA
+          have okB := toZeroB withinB
+          have okC := toZeroC withinC
+          evaluate
+        }
+        { intro within
+          cases a_larger_level_is_within_only_when_both_are larger within
+            as [withinA withinBC]
+          cases a_larger_level_is_within_only_when_both_are largerBC withinBC
+            as [withinB withinC]
+          have okA := toOneA withinA
+          have okB := toOneB withinB
+          have okC := toOneC withinC
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have levelled : returns1(levelOf, two, Some m) { evaluate }
+        cases (tailSecond isTail)[m] levelled as [toZero toOne]
+        split
+        { intro within
+          have ok := toZero within
+          evaluate
+        }
+        { intro within
+          have ok := toOne within
+          evaluate
+        }
+      }
+      { split
+        { intro within evaluate }
+        { intro within evaluate }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        find Eval levelA [two, selfA] bodyA resultA as runA
+        find Eval levelB [three, selfB] bodyB resultB as runB
+        have levelledA : returns1(levelOf, two, resultA) { evaluate }
+        have levelledB : returns1(levelOf, three, resultB) { evaluate }
+        have higher : returns2(higherLevel, resultA, resultB, Some m) { evaluate }
+        cases a_higher_level_is_of_two_levels higher as [valueA valueB isA isB larger]
+        rewrite isA in levelledA
+        rewrite isB in levelledB
+        cases (tailSecond isTail)[valueA] levelledA as [toZeroA toOneA]
+        cases (tailThird isTail)[valueB] levelledB as [toZeroB toOneB]
+        split
+        { intro within
+          cases a_larger_level_is_within_only_when_both_are larger within
+            as [withinA withinB]
+          have okA := toZeroA withinA
+          have okB := toZeroB withinB
+          evaluate
+        }
+        { intro within
+          cases a_larger_level_is_within_only_when_both_are larger within
+            as [withinA withinB]
+          have okA := toOneA withinA
+          have okB := toOneB withinB
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have levelled : returns1(levelOf, one, Some m) { evaluate }
+        cases (tailFirst isTail)[m] levelled as [toZero toOne]
+        split
+        { intro within
+          have ok := toZero within
+          evaluate
+        }
+        { intro within
+          have ok := toOne within
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have levelled : returns1(levelOf, one, Some m) { evaluate }
+        cases (tailFirst isTail)[m] levelled as [toZero toOne]
+        split
+        { intro within
+          have ok := toZero within
+          evaluate
+        }
+        { intro within
+          have ok := toOne within
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have levelled : returns1(levelOf, one, Some m) { evaluate }
+        cases (tailFirst isTail)[m] levelled as [toZero toOne]
+        split
+        { intro within
+          have ok := toZero within
+          evaluate
+        }
+        { intro within
+          have ok := toOne within
+          evaluate
+        }
+      }
+      { split
+        { intro within evaluate }
+        { intro within evaluate }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have levelled : returns1(levelOf, two, Some m) { evaluate }
+        cases (tailSecond isTail)[m] levelled as [toZero toOne]
+        split
+        { intro within
+          have ok := toZero within
+          evaluate
+        }
+        { intro within
+          have ok := toOne within
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have levelled : returns1(levelOf, two, Some m) { evaluate }
+        cases (tailSecond isTail)[m] levelled as [toZero toOne]
+        split
+        { intro within
+          have ok := toZero within
+          evaluate
+        }
+        { intro within
+          have ok := toOne within
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        have levelled : returns1(levelOf, three, Some m) { evaluate }
+        cases (tailThird isTail)[m] levelled as [toZero toOne]
+        split
+        { intro within
+          have ok := toZero within
+          evaluate
+        }
+        { intro within
+          have ok := toOne within
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        find Eval levelA [two, selfA] bodyA resultA as runA
+        find Eval levelB [three, selfB] bodyB resultB as runB
+        have levelledA : returns1(levelOf, two, resultA) { evaluate }
+        have levelledB : returns1(levelOf, three, resultB) { evaluate }
+        have higher : returns2(higherLevel, resultA, resultB, Some m) { evaluate }
+        cases a_higher_level_is_of_two_levels higher as [valueA valueB isA isB larger]
+        rewrite isA in levelledA
+        rewrite isB in levelledB
+        cases (tailSecond isTail)[valueA] levelledA as [toZeroA toOneA]
+        cases (tailThird isTail)[valueB] levelledB as [toZeroB toOneB]
+        split
+        { intro within
+          cases a_larger_level_is_within_only_when_both_are larger within
+            as [withinA withinB]
+          have okA := toZeroA withinA
+          have okB := toZeroB withinB
+          evaluate
+        }
+        { intro within
+          cases a_larger_level_is_within_only_when_both_are larger within
+            as [withinA withinB]
+          have okA := toOneA withinA
+          have okB := toOneB withinB
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        find Eval levelA [two, selfA] bodyA resultA as runA
+        find Eval levelB [three, selfB] bodyB resultB as runB
+        have levelledA : returns1(levelOf, two, resultA) { evaluate }
+        have levelledB : returns1(levelOf, three, resultB) { evaluate }
+        have higher : returns2(higherLevel, resultA, resultB, Some m) { evaluate }
+        cases a_higher_level_is_of_two_levels higher as [valueA valueB isA isB larger]
+        rewrite isA in levelledA
+        rewrite isB in levelledB
+        cases (tailSecond isTail)[valueA] levelledA as [toZeroA toOneA]
+        cases (tailThird isTail)[valueB] levelledB as [toZeroB toOneB]
+        split
+        { intro within
+          cases a_larger_level_is_within_only_when_both_are larger within
+            as [withinA withinB]
+          have okA := toZeroA withinA
+          have okB := toZeroB withinB
+          evaluate
+        }
+        { intro within
+          cases a_larger_level_is_within_only_when_both_are larger within
+            as [withinA withinB]
+          have okA := toOneA withinA
+          have okB := toOneB withinB
+          evaluate
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        find Eval levelA [one] bodyA resultA as runA
+        find Eval levelB [three, selfB] bodyB resultB as runB
+        have levelledA : returns1(predicateLevel, one, resultA) { evaluate }
+        have levelledB : returns1(levelOf, three, resultB) { evaluate }
+        have higher : returns2(higherLevel, resultA, resultB, Some m) { evaluate }
+        cases a_higher_level_is_of_two_levels higher as [valueA valueB isA isB larger]
+        rewrite isA in levelledA
+        rewrite isB in levelledB
+        cases (tailThird isTail)[valueB] levelledB as [toZeroB toOneB]
+        split
+        { intro within
+          cases a_larger_level_is_within_only_when_both_are larger within
+            as [withinA withinB]
+          exact a_fold_within_level_zero_is_one_with_evaluation[one, valueA, two, three]
+            levelledA withinA (toZeroB withinB)
+        }
+        { intro within
+          cases a_larger_level_is_within_only_when_both_are larger within
+            as [withinA withinB]
+          exact a_fold_within_level_one_is_one_at_level_zero[one, valueA, two, three]
+            levelledA withinA (toOneB withinB)
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have levelled : returns1(levelOf, one, Some m) { evaluate }
+        cases (tailFirst isTail)[m] levelled as [toZero toOne]
+        split
+        { intro within
+          have ok := toZero within
+          evaluate
+        }
+        { intro within
+          have ok := toOne within
+          evaluate
+        }
+      }
+      { split
+        { intro within evaluate }
+        { intro within evaluate }
+      }
+      { split
+        { intro within evaluate }
+        { intro within evaluate }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headSelects
+      }
+      { split
+        { intro a b r same
+          cases same as [sameHead sameTail]
+          exact tailFirst sameTail
+        }
+        { intro a b c r same
+          cases same as [sameHead sameTail]
+          exact tailSecond sameTail
+        }
+      }
+    }
+  }
+qed
+
+theorem the_level_selected_bounds_the_rules :
+  forall d m.
+    returns1(levelOf, d, Some m)
+    -> (levelWithin(m, 0) -> returns1(withEvaluation, d, True))
+       /\ (levelWithin(m, 1) -> returns1(atLevelZero, d, True))
+proof
+  intro d
+  cases the_level_selected_bounds_the_rules_within[d] as [whole first second third]
+  exact whole
+qed
+
+theorem the_level_selected_bounds_the_rules_of_the_proofs_cited :
+  forall proofs m.
+    returns1(levelOfAll, proofs, Some m)
+    -> (levelWithin(m, 0) -> returns1(areWithEvaluation, proofs, True))
+       /\ (levelWithin(m, 1) -> returns1(areAtLevelZero, proofs, True))
+proof
+  intro proofs
+  induction proofs as head tail forHead forTail
+  { intro m selecting
+    split
+    { intro within evaluate_by_cases closed withEvaluation }
+    { intro within evaluate_by_cases closed atLevelZero }
+  }
+  { intro m selecting
+    cases a_tree_is_a_pair_or_not[head] as [name entry isHead]
+    { rewrite isHead in selecting
+      rewrite isHead
+      cases selecting as [level testing]
+      symex testing depth 10 opaque levelOfAll levelOf higherLevel
+      find Eval levelA [entry, selfA] bodyA resultA as runA
+      find Eval levelB [tail, selfB] bodyB resultB as runB
+      have levelledA : returns1(levelOf, entry, resultA) { evaluate }
+      have levelledB : returns1(levelOfAll, tail, resultB) { evaluate }
+      have higher : returns2(higherLevel, resultA, resultB, Some m) { evaluate }
+      cases a_higher_level_is_of_two_levels higher as [valueA valueB isA isB larger]
+      rewrite isA in levelledA
+      rewrite isB in levelledB
+      cases the_level_selected_bounds_the_rules levelledA as [toZeroA toOneA]
+      cases forTail[valueB] levelledB as [toZeroB toOneB]
+      split
+      { intro within
+        cases a_larger_level_is_within_only_when_both_are larger within as [withinA withinB]
+        have okA := toZeroA withinA
+        have okB := toZeroB withinB
+        evaluate
+      }
+      { intro within
+        cases a_larger_level_is_within_only_when_both_are larger within as [withinA withinB]
+        have okA := toOneA withinA
+        have okB := toOneB withinB
+        evaluate
+      }
+    }
+    { split
+      { intro within evaluate_by_cases closed withEvaluation areWithEvaluation }
+      { intro within evaluate_by_cases closed atLevelZero areAtLevelZero }
+    }
+  }
+qed
+
+theorem the_level_selected_bounds_the_rules_of_a_proof_and_those_it_cites :
+  forall proofs d m.
+    returns1(selectLevel, [proofs, d], Some m)
+    -> (levelWithin(m, 0)
+        -> returns1(areWithEvaluation, proofs, True) /\ returns1(withEvaluation, d, True))
+       /\ (levelWithin(m, 1)
+           -> returns1(areAtLevelZero, proofs, True) /\ returns1(atLevelZero, d, True))
+proof
+  intro proofs d m selecting
+  cases selecting as [level testing]
+  symex testing depth 6 opaque levelOfAll levelOf higherLevel
+  find Eval levelA [proofs, selfA] bodyA resultA as runA
+  find Eval levelB [d, selfB] bodyB resultB as runB
+  have levelledA : returns1(levelOfAll, proofs, resultA) { evaluate }
+  have levelledB : returns1(levelOf, d, resultB) { evaluate }
+  have higher : returns2(higherLevel, resultA, resultB, Some m) { evaluate }
+  cases a_higher_level_is_of_two_levels higher as [valueA valueB isA isB larger]
+  rewrite isA in levelledA
+  rewrite isB in levelledB
+  cases the_level_selected_bounds_the_rules_of_the_proofs_cited levelledA as [toZeroA toOneA]
+  cases the_level_selected_bounds_the_rules levelledB as [toZeroB toOneB]
+  split
+  { intro within
+    cases a_larger_level_is_within_only_when_both_are larger within as [withinA withinB]
+    split
+    { exact toZeroA withinA }
+    { exact toZeroB withinB }
+  }
+  { intro within
+    cases a_larger_level_is_within_only_when_both_are larger within as [withinA withinB]
+    split
+    { exact toOneA withinA }
+    { exact toOneB withinB }
+  }
+qed

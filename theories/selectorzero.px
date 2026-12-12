@@ -1,0 +1,19 @@
+-- What a proof the checker accepts proves is true at level 0, if the
+-- selector finds it and the proofs it may cite at level 0.
+
+import levels
+import firstorder
+
+theorem a_proof_selected_at_level_zero_proves_what_is_true_at_level_zero :
+  forall proofs d p fs m.
+    returns1(check, [proofs, d], Proved Nil p) -> returns1(selectLevel, [proofs, d], Some m)
+    -> levelWithin(m, 0) -> trueIn(Nil, fs, p)
+proof
+  intro proofs d p fs m proving selecting within
+  cases the_level_selected_bounds_the_rules_of_a_proof_and_those_it_cites selecting
+    as [atZero atOne]
+  cases atZero within as [proofsOk dOk]
+  exact
+    what_the_logic_of_trees_with_evaluation_proves_is_true[proofs, d, p, fs]
+      proofsOk dOk proving
+qed
