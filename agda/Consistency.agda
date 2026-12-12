@@ -6,12 +6,14 @@ module Consistency where
 open import Data.Empty using (⊥)
 open import Data.List using ([]; length)
 open import Data.List.Relation.Unary.All using ([])
+open import Data.Maybe using (just)
 open import Relation.Binary.PropositionalEquality using (_≡_)
 
 open import Definition
 open import Evaluation using (Evalᵣ; eval-sound)
 open import Model
 open import Rules
+open import Step
 open import Syntax
 import Evaluates
 import Soundness
@@ -41,3 +43,12 @@ consistent = consistency unfolds (λ budget env code eq → eval-sound budget en
 distinct : ∀ {l} → [] ⊢ EqType l TNat TTree → ⊥
 distinct d with sound d (λ { (free x) → Nil }) []
 ... | ()
+
+-- The same of the checker: what a proof it accepts proves holds, and it
+-- accepts no proof of what is false.
+
+checked : ∀ π {g p} → check π ≡ just (g ⊦ p) → Valid g p
+checked π accepted = sound (check-derives π accepted)
+
+never-false : ∀ π → check π ≡ just ([] ⊦ Bot) → ⊥
+never-false π accepted = consistent (check-derives π accepted)
