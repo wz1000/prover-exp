@@ -1,0 +1,143 @@
+-- What it is for a formula to hold, connective by connective, and for
+-- hypotheses to, through what the checker does with its lists.
+
+import ../self/check
+import determinism
+import truth
+
+define held(p) := returns1(truth, p, True)
+
+define allHeld(g) := returns2(all, truth, g, True)
+
+theorem what_is_false_is_not_held : not held(Bot)
+proof
+  intro botHeld
+  cases botHeld as [level holding]
+  symex holding depth 12 opaque truth
+qed
+
+theorem a_held_implication_passes_on : forall a b. held(Imp a b) -> held(a) -> held(b)
+proof
+  intro a b impHeld
+  cases impHeld as [level holding]
+  symex holding depth 8 opaque truth
+  { intro aHeld evaluate }
+  { find not (answer = True) as differs
+    have other : returns1(truth, a, answer) { evaluate }
+    intro aHeld
+    have same := a_program_returns_one_value other aHeld
+    exfalso
+    exact differs same
+  }
+qed
+
+theorem both_parts_of_a_held_conjunction_are_held :
+  forall a b. held(And a b) -> held(a) /\ held(b)
+proof
+  intro a b andHeld
+  cases andHeld as [level holding]
+  symex holding depth 8 opaque truth
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem one_part_of_a_held_disjunction_is_held :
+  forall a b. held(Or a b) -> held(a) \/ held(b)
+proof
+  intro a b orHeld
+  cases orHeld as [level holding]
+  symex holding depth 8 opaque truth
+  { left evaluate }
+  { right evaluate }
+qed
+
+theorem a_member_of_held_ones_is_held :
+  forall ys x. returns2(member, x, ys, True) -> allHeld(ys) -> held(x)
+proof
+  intro ys
+  induction ys as head tail forHead forTail
+  { intro x isIn allTrue
+    cases isIn as [level looking]
+    symex looking depth 6 opaque member
+  }
+  { intro x isIn allTrue
+    cases allTrue as [level1 testing]
+    symex testing depth 8 opaque all truth
+    cases isIn as [level2 looking]
+    symex looking depth 6 opaque member
+    { evaluate }
+    { have inTail : returns2(member, x, tail, True) { evaluate }
+      have restHeld : allHeld(tail) { evaluate }
+      exact forTail inTail restHeld
+    }
+  }
+qed
+
+-- With one of them left out, if that one holds too.
+theorem held_without_one_are_held :
+  forall g p rest. returns2(remove, p, g, rest) -> held(p) -> allHeld(rest) -> allHeld(g)
+proof
+  intro g
+  induction g as head tail forHead forTail
+  { intro p rest removing pHeld restHeld
+    cases removing as [level running]
+    symex running depth 6 opaque remove
+    evaluate
+  }
+  { intro p rest removing pHeld restHeld
+    cases removing as [level running]
+    symex running depth 6 opaque remove
+    { have tailRemoved : returns2(remove, p, tail, rest) { evaluate }
+      have tailHeld := forTail tailRemoved pHeld restHeld
+      evaluate
+    }
+    { have isRest : rest = rest { reflexivity }
+      find (first :: others) = whole as parts
+      cases restHeld as [level2 testing]
+      symex testing depth 8 opaque all truth
+      have tailRemoved : returns2(remove, p, tail, others) { evaluate }
+      have othersHeld : allHeld(others) { evaluate }
+      have tailHeld := forTail tailRemoved pHeld othersHeld
+      evaluate
+    }
+  }
+qed
+
+-- Both of two lists, if what is in either does.
+theorem held_in_a_union_are_held :
+  forall g h u. returns2(union, g, h, u) -> allHeld(u) -> allHeld(g) /\ allHeld(h)
+proof
+  intro g
+  induction g as head tail forHead forTail
+  { intro h u joining uHeld
+    cases joining as [level running]
+    symex running depth 6 opaque union member
+    split
+    { evaluate }
+    { exact uHeld }
+  }
+  { intro h u joining uHeld
+    cases joining as [level running]
+    symex running depth 8 opaque union member
+    { have isIn : returns2(member, head, h, True) { evaluate }
+      have tailJoined : returns2(union, tail, h, u) { evaluate }
+      cases forTail tailJoined uHeld as [tailHeld hHeld]
+      have headHeld := a_member_of_held_ones_is_held isIn hHeld
+      split
+      { evaluate }
+      { exact hHeld }
+    }
+    { have isU : u = u { reflexivity }
+      find (first :: others) = whole as parts
+      cases uHeld as [level2 testing]
+      symex testing depth 8 opaque all truth
+      have tailJoined : returns2(union, tail, h, others) { evaluate }
+      have othersHeld : allHeld(others) { evaluate }
+      cases forTail tailJoined othersHeld as [tailHeld hHeld]
+      split
+      { evaluate }
+      { exact hHeld }
+    }
+  }
+qed
