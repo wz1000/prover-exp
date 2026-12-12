@@ -384,7 +384,7 @@ tests =
         , rests "theories/exponentiation.px" "lists_over_a_linear_order_are_linear"
         , rests "theories/epsilon.px" "the_notations_over_a_linear_order_are_linear"
         , rests "theories/ladder.px" "every_rung_of_the_ladder_is_linear"
-        , rests "theories/veblen.px" "no_notation_up_to_an_epsilon_is_below_itself"
+        , rests "theories/veblen.px" "notations_in_normal_form_are_connected"
         , rests "theories/sums.px" "the_order_up_to_epsilon_omega_is_linear"
         , rests
             "theories/fixedpoints.px"
@@ -395,7 +395,16 @@ tests =
             "theories/inductionhigh.px"
             "transfinite_induction_up_to_epsilon_zero_at_level_one"
         , rests "theories/orderhigh.px" "induction_at_level_one_gives_induction_at_level_zero"
-        , rests "theories/sumsalong.px" "a_sum_along_an_inductive_order_is_inductive"
+        , rests
+            "theories/sumsalong.px"
+            "a_sum_along_a_linear_order_of_linear_orders_is_linear"
+        , rests "theories/towers.px" "the_tower_of_height_two_over_omega_is_inductive"
+        , rests
+            "theories/generated/phitwo.px"
+            "the_tower_of_height_three_over_omega_is_inductive"
+        , rests
+            "theories/generated/phithree.px"
+            "the_tower_of_height_four_over_omega_is_inductive"
         , rests "theories/iterated.px" "transfinite_induction_up_to_phi_two_of_epsilon_zero"
         , rests "theories/phi.px" "the_terms_are_linearly_ordered"
         , rests
@@ -427,6 +436,28 @@ tests =
         , rests "theories/deciding.px" "what_the_evaluator_finds_is_an_evaluation"
         , rests "theories/clauses.px" "unfold_returns_scoped"
         , rests "theories/folding.px" "running_is_sound"
+        , rests
+            "theories/levels.px"
+            "the_level_selected_bounds_the_rules_of_a_proof_and_those_it_cites"
+        , rests
+            "theories/selectorzero.px"
+            "a_proof_selected_at_level_zero_proves_what_is_true_at_level_zero"
+        , testCase "accepts no proof of what is false by the language at level 0" $ do
+            loaded <- checked "theories/firstorderhigh.px"
+            mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
+            let global name =
+                  maybe (assertFailure "a function is missing") pure $
+                    Map.lookup name loaded.context.globals
+            check <- global "check"
+            atLevelZero <- global "atLevelZero"
+            areAtLevelZero <- global "areAtLevelZero"
+            let refuted = returns check (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
+            fmap (.concl) (lookup "the_language_at_level_zero_is_consistent" loaded.proved)
+              @?= Just
+                ( All "proofs" . All "d" $
+                    returns areAtLevelZero (bound I1) "True"
+                      `Imp` (returns atLevelZero (bound IZ) "True" `Imp` (refuted `Imp` Bot))
+                )
         , testCase "accepts no proof of what is false by the logic of trees with evaluation" $ do
             loaded <- checked "theories/firstorder.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
