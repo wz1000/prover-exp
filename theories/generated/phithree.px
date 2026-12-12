@@ -1,0 +1,1060 @@
+-- Induction at level 2 along the terms of the Veblen function from
+-- induction at level 3 along the indices.
+--
+-- Written by generate.py at level 3; edit the templates or the
+-- theories of level 1, not this file.
+
+import phijumpsthree
+
+-- What a family of propositions of level 2 is, made a type of level 2:
+-- each says what it says exactly when it has a member, so that a type of
+-- level 3 (holdsLowThree) can say it of every tree.
+
+-- That f makes of v a proposition of level 2: a type each member of
+-- which gives Refl for a member.
+def propositionAtTwo = fun f v -> let t = f v in impliesTwo t (Id t Refl Refl)
+
+def propositionsTypeTwo = fun f -> Isect Tree (Clo [f] (App (App (Quote propositionAtTwo) (Var 1)) (Var 0)))
+
+notation propositionFamilyTwo(f) := Clo [f] code[v, f](propositionAtTwo f v)
+
+theorem what_the_propositions_type_is_at_level_two :
+  forall f. applies(propositionsTypeTwo, f, every(propositionFamilyTwo(f)))
+proof
+  intro f
+  evaluate
+qed
+
+theorem what_the_propositions_type_makes_at_level_two :
+  forall f v t. applies(f, v, t) -> applies(propositionFamilyTwo(f), v, givesTwo(t, Id t Refl Refl))
+proof
+  intro f v t ran
+  cases ran as [k run]
+  symex run depth 1
+  evaluate
+qed
+
+theorem what_the_propositions_type_makes_is_at_level_two :
+  forall f v c.
+    applies(propositionFamilyTwo(f), v, c) -> exists t. applies(f, v, t) /\ c = givesTwo(t, Id t Refl Refl)
+proof
+  intro f v c ran
+  cases ran as [k run]
+  symex run depth 5
+  exists x27
+  split
+  { evaluate }
+  { reflexivity }
+qed
+
+theorem an_identity_of_a_type_is_a_type_at_level_two :
+  forall t a b. t type at 2 -> Id t a b type at 2
+proof
+  intro t a b tType
+  constructor id
+  { right reflexivity }
+  { right reflexivity }
+qed
+
+theorem the_propositions_type_is_a_type_at_level_two :
+  forall f. propositionsTwo(f) -> every(propositionFamilyTwo(f)) type at 2
+proof
+  intro f props
+  have isFamily : familyTwo(propositionFamilyTwo(f)) {
+    intro v
+    cases props[v] as [t ran tProp]
+    cases tProp as [tType tCanon]
+    exists givesTwo(t, Id t Refl Refl)
+    split
+    { exact what_the_propositions_type_makes_at_level_two ran }
+    { exact a_high_implication_is_a_type_at_level_two tType
+        (an_identity_of_a_type_is_a_type_at_level_two[t, Refl, Refl] tType)
+    }
+  }
+  exact every_is_a_type_at_level_two isFamily
+qed
+
+theorem the_propositions_type_stands_at_level_two :
+  forall f. propositionsTwo(f) -> standsTwo(every(propositionFamilyTwo(f)))
+proof
+  intro f props
+  have isFamily : familyTwo(propositionFamilyTwo(f)) {
+    intro v
+    cases props[v] as [t ran tProp]
+    cases tProp as [tType tCanon]
+    exists givesTwo(t, Id t Refl Refl)
+    split
+    { exact what_the_propositions_type_makes_at_level_two ran }
+    { exact a_high_implication_is_a_type_at_level_two tType
+        (an_identity_of_a_type_is_a_type_at_level_two[t, Refl, Refl] tType)
+    }
+  }
+  have each : forall v made. applies(propositionFamilyTwo(f), v, made) -> standsTwo(made) {
+    intro v made applying
+    cases props[v] as [t ran tProp]
+    cases tProp as [tType tCanon]
+    have same := a_program_returns_one_value applying (what_the_propositions_type_makes_at_level_two ran)
+    rewrite same
+    have idType := an_identity_of_a_type_is_a_type_at_level_two[t, Refl, Refl] tType
+    have passing : forall x y. x = y in t at 2 -> standsTwo(Id t Refl Refl) {
+      intro x y inT
+      have reflIn := tCanon[x, y] inT
+      constructor id
+    }
+    exact a_high_implication_stands_at_level_two tType idType passing
+  }
+  exact every_stands_at_level_two isFamily each
+qed
+
+theorem what_the_propositions_type_says_at_level_two :
+  forall f w.
+    every(propositionFamilyTwo(f)) type at 2 -> w in every(propositionFamilyTwo(f)) at 2
+    -> propositionsTwo(f)
+proof
+  intro f w isType member v
+  cases a_type_that_is_every_has_types_at_level_two[propositionFamilyTwo(f), v] isType as [c ran cType]
+  cases what_the_propositions_type_makes_is_at_level_two[f, v, c] ran as [t ranT isC]
+  rewrite isC in cType
+  rewrite isC in ran
+  have tType := a_high_implication_that_is_a_type_has_a_premise_that_is_a_type_at_level_two cType
+  have inC := (every_holds_of_each_at_level_two member)[v, givesTwo(t, Id t Refl Refl)] ran
+  exists t
+  split
+  { exact ranT }
+  { split
+    { exact tType }
+    { intro x y inT
+      have inId := (a_high_implication_passes_on_at_level_two inC)[x, y] tType inT
+      exact the_ends_of_an_identity_with_a_member_are_equal_at_level_two[t, Refl, Refl, w, w] inId
+    }
+  }
+qed
+
+-- That f is progressive along the order of m and l, at level 2.
+def progressiveAtTwo = fun m l f a ->
+  impliesTwo (Id Tree (m a) True) (impliesTwo (allBelowInTwo m l f a) (f a))
+
+def progressiveTypeTwo = fun m l f ->
+  Isect Tree
+    (Clo [m, l, f] (App (App (App (App (Quote progressiveAtTwo) (Var 1)) (Var 2)) (Var 3)) (Var 0)))
+
+notation progressiveFamilyTwo(m, l, f) := Clo [m, l, f] code[a, m, l, f](progressiveAtTwo m l f a)
+
+notation progressiveTypeOfTwo(m, l) := Clo [m, l] code[f, m, l](progressiveTypeTwo m l f)
+
+theorem what_the_progressive_type_of_makes_at_level_two :
+  forall m l f. applies(progressiveTypeOfTwo(m, l), f, every(progressiveFamilyTwo(m, l, f)))
+proof
+  intro m l f
+  evaluate
+qed
+
+theorem what_the_progressive_type_makes_at_level_two :
+  forall m l f a w t.
+    returns1(m, a, w) -> applies(f, a, t)
+    -> applies(progressiveFamilyTwo(m, l, f), a,
+         givesTwo(Id Tree w True, givesTwo(holdsBelowInTwo(m, l, f, a), t)))
+proof
+  intro m l f a w t tested ran
+  cases tested as [levelM runM]
+  symex runM depth 1
+  cases ran as [levelF runF]
+  symex runF depth 1
+  evaluate
+qed
+
+theorem the_progressive_type_is_a_proposition_at_level_two :
+  forall m l f.
+    anOrder(m, l) -> propositionsTwo(f) -> propositionTwo(every(progressiveFamilyTwo(m, l, f)))
+proof
+  intro m l f order props
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  have each :
+    forall a. exists made. applies(progressiveFamilyTwo(m, l, f), a, made) /\ propositionTwo(made) {
+    intro a
+    cases mAnswers[a] as [w tested]
+    cases props[a] as [t ran tProp]
+    exists givesTwo(Id Tree w True, givesTwo(holdsBelowInTwo(m, l, f, a), t))
+    split
+    { exact what_the_progressive_type_makes_at_level_two[m, l, f, a, w, t] tested ran }
+    { cases holding_below_in_is_a_proposition_at_level_two[m, l, f, a] order props
+        as [lowerType lowerCanon]
+      exact a_high_implication_is_a_proposition_at_level_two
+        an_identity_of_trees_is_a_type_at_level_two[w, True]
+        (a_high_implication_is_a_proposition_at_level_two lowerType tProp)
+    }
+  }
+  have isFamily : familyTwo(progressiveFamilyTwo(m, l, f)) {
+    intro a
+    cases each[a] as [made ran madeProp]
+    cases madeProp as [madeType madeCanon]
+    exists made
+    split
+    { exact ran }
+    { exact madeType }
+  }
+  have eachProp :
+    forall a made. applies(progressiveFamilyTwo(m, l, f), a, made) -> propositionTwo(made) {
+    intro a made applying
+    cases each[a] as [other ran otherProp]
+    have same := a_program_returns_one_value applying ran
+    rewrite same
+    exact otherProp
+  }
+  exact a_universal_is_a_proposition_at_level_two isFamily eachProp
+qed
+
+theorem what_the_progressive_type_says_at_level_two :
+  forall m l f.
+    anOrder(m, l) -> propositionsTwo(f) -> standsTwo(every(progressiveFamilyTwo(m, l, f)))
+    -> progressiveAlongTwo(m, l, f)
+proof
+  intro m l f order props standing a aIn below
+  cases props[a] as [t ran tProp]
+  cases tProp as [tType tCanon]
+  have applying := what_the_progressive_type_makes_at_level_two[m, l, f, a, True, t] aIn ran
+  have outer := (every_holds_of_each_at_level_two standing)[a,
+    givesTwo(Id Tree True True, givesTwo(holdsBelowInTwo(m, l, f, a), t))] applying
+  have inner := (a_high_implication_passes_on_at_level_two outer)[Refl, Refl]
+    an_identity_of_trees_is_a_type_at_level_two[True, True] an_equation_stands_at_level_two[True]
+  have lowerStands := what_holds_of_each_holds_below_in_at_level_two[m, l, f, a] order props below
+  cases holding_below_in_is_a_proposition_at_level_two[m, l, f, a] order props as [lowerType lowerCanon]
+  have inT := (a_high_implication_passes_on_at_level_two inner)[Refl, Refl] lowerType lowerStands
+  exists t
+  split
+  { exact ran }
+  { exact inT }
+qed
+
+theorem what_says_the_progressive_type_at_level_two :
+  forall m l f.
+    anOrder(m, l) -> propositionsTwo(f) -> progressiveAlongTwo(m, l, f)
+    -> standsTwo(every(progressiveFamilyTwo(m, l, f)))
+proof
+  intro m l f order props isProg
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  have isFamily : familyTwo(progressiveFamilyTwo(m, l, f)) {
+    intro a
+    cases mAnswers[a] as [w tested]
+    cases props[a] as [t ran tProp]
+    cases tProp as [tType tCanon]
+    cases holding_below_in_is_a_proposition_at_level_two[m, l, f, a] order props
+      as [lowerType lowerCanon]
+    exists givesTwo(Id Tree w True, givesTwo(holdsBelowInTwo(m, l, f, a), t))
+    split
+    { exact what_the_progressive_type_makes_at_level_two[m, l, f, a, w, t] tested ran }
+    { exact a_high_implication_is_a_type_at_level_two an_identity_of_trees_is_a_type_at_level_two[w, True]
+        (a_high_implication_is_a_type_at_level_two lowerType tType)
+    }
+  }
+  have each : forall a made. applies(progressiveFamilyTwo(m, l, f), a, made) -> standsTwo(made) {
+    intro a made applying
+    cases mAnswers[a] as [w tested]
+    cases props[a] as [t ran tProp]
+    cases tProp as [tType tCanon]
+    have same := a_program_returns_one_value applying
+      (what_the_progressive_type_makes_at_level_two[m, l, f, a, w, t] tested ran)
+    rewrite same
+    cases holding_below_in_is_a_proposition_at_level_two[m, l, f, a] order props
+      as [lowerType lowerCanon]
+    have whenTested :
+      forall x y. x = y in Id Tree w True at 2
+        -> standsTwo(givesTwo(holdsBelowInTwo(m, l, f, a), t)) {
+      intro x y member
+      cases a_test_with_a_member_at_level_two_passed[w, True, x, y] member as [passed isX isY]
+      rewrite passed in tested
+      have whenBelow :
+        forall p q. p = q in holdsBelowInTwo(m, l, f, a) at 2 -> standsTwo(t) {
+        intro p q inLower
+        have allBelow := what_holds_below_in_holds_of_each_at_level_two[m, l, f, a] order props
+          (lowerCanon[p, q] inLower)
+        cases isProg[a] tested allBelow as [made2 ran2 standing2]
+        have same2 := a_program_returns_one_value ran2 ran
+        rewrite same2 in standing2
+        exact standing2
+      }
+      exact a_high_implication_stands_at_level_two lowerType tType whenBelow
+    }
+    exact a_high_implication_stands_at_level_two an_identity_of_trees_is_a_type_at_level_two[w, True]
+      (a_high_implication_is_a_type_at_level_two lowerType tType) whenTested
+  }
+  exact every_stands_at_level_two isFamily each
+qed
+
+-- That f holds of every member of m, at level 2.
+def everywhereAtTwo = fun m f a -> impliesTwo (Id Tree (m a) True) (f a)
+
+def everywhereTypeTwo = fun m f ->
+  Isect Tree (Clo [m, f] (App (App (App (Quote everywhereAtTwo) (Var 1)) (Var 2)) (Var 0)))
+
+notation everywhereFamilyTwo(m, f) := Clo [m, f] code[a, m, f](everywhereAtTwo m f a)
+
+notation everywhereTypeOfTwo(m) := Clo [m] code[f, m](everywhereTypeTwo m f)
+
+theorem what_the_everywhere_type_of_makes_at_level_two :
+  forall m f. applies(everywhereTypeOfTwo(m), f, every(everywhereFamilyTwo(m, f)))
+proof
+  intro m f
+  evaluate
+qed
+
+theorem what_the_everywhere_type_makes_at_level_two :
+  forall m f a w t.
+    returns1(m, a, w) -> applies(f, a, t)
+    -> applies(everywhereFamilyTwo(m, f), a, givesTwo(Id Tree w True, t))
+proof
+  intro m f a w t tested ran
+  cases tested as [levelM runM]
+  symex runM depth 1
+  cases ran as [levelF runF]
+  symex runF depth 1
+  evaluate
+qed
+
+theorem the_everywhere_type_is_a_proposition_at_level_two :
+  forall m f.
+    (forall a. exists w. returns1(m, a, w)) -> propositionsTwo(f)
+    -> propositionTwo(every(everywhereFamilyTwo(m, f)))
+proof
+  intro m f mAnswers props
+  have each :
+    forall a. exists made. applies(everywhereFamilyTwo(m, f), a, made) /\ propositionTwo(made) {
+    intro a
+    cases mAnswers[a] as [w tested]
+    cases props[a] as [t ran tProp]
+    exists givesTwo(Id Tree w True, t)
+    split
+    { exact what_the_everywhere_type_makes_at_level_two[m, f, a, w, t] tested ran }
+    { exact a_high_implication_is_a_proposition_at_level_two an_identity_of_trees_is_a_type_at_level_two[w, True] tProp }
+  }
+  have isFamily : familyTwo(everywhereFamilyTwo(m, f)) {
+    intro a
+    cases each[a] as [made ran madeProp]
+    cases madeProp as [madeType madeCanon]
+    exists made
+    split
+    { exact ran }
+    { exact madeType }
+  }
+  have eachProp : forall a made. applies(everywhereFamilyTwo(m, f), a, made) -> propositionTwo(made) {
+    intro a made applying
+    cases each[a] as [other ran otherProp]
+    have same := a_program_returns_one_value applying ran
+    rewrite same
+    exact otherProp
+  }
+  exact a_universal_is_a_proposition_at_level_two isFamily eachProp
+qed
+
+theorem what_the_everywhere_type_says_at_level_two :
+  forall m f.
+    propositionsTwo(f) -> standsTwo(every(everywhereFamilyTwo(m, f)))
+    -> forall a. returns1(m, a, True) -> holdsAtTwo(f, a)
+proof
+  intro m f props standing a aIn
+  cases props[a] as [t ran tProp]
+  have applying := what_the_everywhere_type_makes_at_level_two[m, f, a, True, t] aIn ran
+  have outer := (every_holds_of_each_at_level_two standing)[a, givesTwo(Id Tree True True, t)] applying
+  have inT := (a_high_implication_passes_on_at_level_two outer)[Refl, Refl]
+    an_identity_of_trees_is_a_type_at_level_two[True, True] an_equation_stands_at_level_two[True]
+  exists t
+  split
+  { exact ran }
+  { exact inT }
+qed
+
+theorem what_says_the_everywhere_type_at_level_two :
+  forall m f.
+    (forall a. exists w. returns1(m, a, w)) -> propositionsTwo(f)
+    -> (forall a. returns1(m, a, True) -> holdsAtTwo(f, a))
+    -> standsTwo(every(everywhereFamilyTwo(m, f)))
+proof
+  intro m f mAnswers props allHold
+  have isFamily : familyTwo(everywhereFamilyTwo(m, f)) {
+    intro a
+    cases mAnswers[a] as [w tested]
+    cases props[a] as [t ran tProp]
+    cases tProp as [tType tCanon]
+    exists givesTwo(Id Tree w True, t)
+    split
+    { exact what_the_everywhere_type_makes_at_level_two[m, f, a, w, t] tested ran }
+    { exact a_high_implication_is_a_type_at_level_two an_identity_of_trees_is_a_type_at_level_two[w, True] tType }
+  }
+  have each : forall a made. applies(everywhereFamilyTwo(m, f), a, made) -> standsTwo(made) {
+    intro a made applying
+    cases mAnswers[a] as [w tested]
+    cases props[a] as [t ran tProp]
+    cases tProp as [tType tCanon]
+    have same := a_program_returns_one_value applying
+      (what_the_everywhere_type_makes_at_level_two[m, f, a, w, t] tested ran)
+    rewrite same
+    have whenTested : forall x y. x = y in Id Tree w True at 2 -> standsTwo(t) {
+      intro x y member
+      cases a_test_with_a_member_at_level_two_passed[w, True, x, y] member as [passed isX isY]
+      rewrite passed in tested
+      cases allHold[a] tested as [made2 ran2 standing2]
+      have same2 := a_program_returns_one_value ran2 ran
+      rewrite same2 in standing2
+      exact standing2
+    }
+    exact a_high_implication_stands_at_level_two an_identity_of_trees_is_a_type_at_level_two[w, True] tType whenTested
+  }
+  exact every_stands_at_level_two isFamily each
+qed
+
+-- Of f, at level 3: if f makes propositions of level 2 and p makes of f
+-- a type of level 2 with a member, then q makes of f one.
+def impliedAtThree = fun p q f ->
+  impliesThree (holdsLowAtThree propositionsTypeTwo f) (impliesThree (holdsLowAtThree p f) (holdsLowAtThree q f))
+
+-- That, of every f.
+def impliedOfThree = fun p q ->
+  Isect Tree (Clo [p, q] (App (App (App (Quote impliedAtThree) (Var 1)) (Var 2)) (Var 0)))
+
+notation impliedFamilyThree(p, q) := Clo [p, q] code[f, p, q](impliedAtThree p q f)
+
+notation impliedThree(p, q) := every(impliedFamilyThree(p, q))
+
+-- p makes of f a type of level 2 with a member.
+define lowHoldsThree(p, f) := exists t w. applies(p, f, t) /\ t type at 2 /\ w in t at 2
+
+theorem what_impliedOf_makes_at_level_three : forall p q. returns2(impliedOfThree, p, q, impliedThree(p, q))
+proof
+  intro p q
+  evaluate
+qed
+
+theorem what_impliedFamily_makes_at_level_three :
+  forall p q f.
+    applies(impliedFamilyThree(p, q), f,
+      givesThree(holdsLowThree(propositionsTypeTwo, f), givesThree(holdsLowThree(p, f), holdsLowThree(q, f))))
+proof
+  intro p q f
+  evaluate
+qed
+
+theorem an_implication_said_at_level_three_is_a_proposition :
+  forall p q. propositionThree(impliedThree(p, q))
+proof
+  intro p q
+  have each : forall f made. applies(impliedFamilyThree(p, q), f, made) -> propositionThree(made) {
+    intro f made applying
+    have same := a_program_returns_one_value applying what_impliedFamily_makes_at_level_three[p, q, f]
+    rewrite same
+    have inner := a_high_implication_is_a_proposition_at_level_three
+      holding_low_is_a_type_at_level_three[p, f]
+      holding_low_is_a_proposition_at_level_three[q, f]
+    exact a_high_implication_is_a_proposition_at_level_three
+      holding_low_is_a_type_at_level_three[propositionsTypeTwo, f] inner
+  }
+  have isFamily : familyThree(impliedFamilyThree(p, q)) {
+    intro f
+    exists givesThree(holdsLowThree(propositionsTypeTwo, f), givesThree(holdsLowThree(p, f), holdsLowThree(q, f)))
+    split
+    { exact what_impliedFamily_makes_at_level_three[p, q, f] }
+    { exact a_high_implication_is_a_type_at_level_three
+        holding_low_is_a_type_at_level_three[propositionsTypeTwo, f]
+        (a_high_implication_is_a_type_at_level_three
+          holding_low_is_a_type_at_level_three[p, f]
+          holding_low_is_a_type_at_level_three[q, f])
+    }
+  }
+  exact a_universal_is_a_proposition_at_level_three isFamily each
+qed
+
+theorem what_an_implication_said_at_level_three_says :
+  forall p q.
+    standsThree(impliedThree(p, q))
+    -> forall f. propositionsTwo(f) -> lowHoldsThree(p, f) -> lowHoldsThree(q, f)
+proof
+  intro p q standing f props pHolds
+  have atF := (every_holds_of_each_at_level_three standing)[f,
+    givesThree(holdsLowThree(propositionsTypeTwo, f), givesThree(holdsLowThree(p, f), holdsLowThree(q, f)))]
+    what_impliedFamily_makes_at_level_three[p, q, f]
+  have propsStands := what_holds_low_stands_high_at_level_three what_the_propositions_type_is_at_level_two[f]
+    (the_propositions_type_is_a_type_at_level_two[f] props)
+    (the_propositions_type_stands_at_level_two[f] props)
+  have afterProps := (a_high_implication_passes_on_at_level_three atF)[Refl, Refl]
+    holding_low_is_a_type_at_level_three[propositionsTypeTwo, f] propsStands
+  cases pHolds as [t w ran tType member]
+  have pStands := what_holds_low_stands_high_at_level_three[p, f, t, w] ran tType member
+  have qStands := (a_high_implication_passes_on_at_level_three afterProps)[Refl, Refl]
+    holding_low_is_a_type_at_level_three[p, f] pStands
+  exact what_stands_high_holds_low_at_level_three[q, f] qStands
+qed
+
+theorem an_implication_stands_at_level_three :
+  forall p q.
+    (forall f. propositionsTwo(f) -> lowHoldsThree(p, f) -> lowHoldsThree(q, f))
+    -> standsThree(impliedThree(p, q))
+proof
+  intro p q implying
+  have isFamily : familyThree(impliedFamilyThree(p, q)) {
+    intro f
+    exists givesThree(holdsLowThree(propositionsTypeTwo, f), givesThree(holdsLowThree(p, f), holdsLowThree(q, f)))
+    split
+    { exact what_impliedFamily_makes_at_level_three[p, q, f] }
+    { exact a_high_implication_is_a_type_at_level_three
+        holding_low_is_a_type_at_level_three[propositionsTypeTwo, f]
+        (a_high_implication_is_a_type_at_level_three
+          holding_low_is_a_type_at_level_three[p, f]
+          holding_low_is_a_type_at_level_three[q, f])
+    }
+  }
+  have each : forall f made. applies(impliedFamilyThree(p, q), f, made) -> standsThree(made) {
+    intro f made applying
+    have same := a_program_returns_one_value applying what_impliedFamily_makes_at_level_three[p, q, f]
+    rewrite same
+    have whenProps :
+      forall x y. x = y in holdsLowThree(propositionsTypeTwo, f) at 3
+        -> standsThree(givesThree(holdsLowThree(p, f), holdsLowThree(q, f))) {
+      intro x y member
+      cases holding_low_is_a_proposition_at_level_three[propositionsTypeTwo, f] as [propsType propsCanon]
+      cases what_stands_high_holds_low_at_level_three[propositionsTypeTwo, f] (propsCanon[x, y] member)
+        as [t w ranT tType inT]
+      have sameT := a_program_returns_one_value ranT what_the_propositions_type_is_at_level_two[f]
+      rewrite sameT in tType
+      rewrite sameT in inT
+      have props := what_the_propositions_type_says_at_level_two[f, w] tType inT
+      have whenP :
+        forall x2 y2. x2 = y2 in holdsLowThree(p, f) at 3 -> standsThree(holdsLowThree(q, f)) {
+        intro x2 y2 member2
+        cases holding_low_is_a_proposition_at_level_three[p, f] as [pType pCanon]
+        have pHolds := what_stands_high_holds_low_at_level_three[p, f] (pCanon[x2, y2] member2)
+        cases implying[f] props pHolds as [t2 w2 ran2 t2Type inT2]
+        exact what_holds_low_stands_high_at_level_three[q, f, t2, w2] ran2 t2Type inT2
+      }
+      exact a_high_implication_stands_at_level_three
+        holding_low_is_a_type_at_level_three[p, f]
+        holding_low_is_a_type_at_level_three[q, f]
+        whenP
+    }
+    exact a_high_implication_stands_at_level_three
+      holding_low_is_a_type_at_level_three[propositionsTypeTwo, f]
+      (a_high_implication_is_a_type_at_level_three
+        holding_low_is_a_type_at_level_three[p, f]
+        holding_low_is_a_type_at_level_three[q, f])
+      whenProps
+  }
+  exact every_stands_at_level_three isFamily each
+qed
+
+-- That J_a keeps families of propositions of level 2, said at level 3.
+
+notation keepsPropositionsLowThree(m, l, a) :=
+  Clo [m, l, a]
+    (App (Quote propositionsTypeTwo)
+      (App (App (App (App (App (Quote jumpWith) (Quote veblenJumpTwo)) (Var 1)) (Var 2)) (Var 3)) (Var 0)))
+
+def keepsPropositionsAtThree = fun m l a ->
+  impliedOfThree (Clo [Id Tree [] []] (Var 1))
+    (Clo [m, l, a]
+      (App (Quote propositionsTypeTwo)
+        (App (App (App (App (App (Quote jumpWith) (Quote veblenJumpTwo)) (Var 1)) (Var 2)) (Var 3)) (Var 0))))
+
+notation keepsPropositionsFamilyThree(m, l) := Clo [m, l] code[a, m, l](keepsPropositionsAtThree m l a)
+
+theorem what_is_trivially_held_at_level_three : forall f. lowHoldsThree(trivially(), f)
+proof
+  intro f
+  exists trivial() Refl
+  split
+  { evaluate }
+  { split
+    { exact an_identity_of_trees_is_a_type_at_level_two[Nil, Nil] }
+    { exact an_equation_stands_at_level_two[Nil] }
+  }
+qed
+
+theorem what_keepsPropositionsLow_makes_at_level_three :
+  forall m l a f.
+    applies(keepsPropositionsLowThree(m, l, a), f,
+      every(propositionFamilyTwo(veblenJumpedTwo(m, l, a, f))))
+proof
+  intro m l a f
+  evaluate
+qed
+
+theorem what_keepsPropositionsFamily_makes_at_level_three :
+  forall m l a.
+    applies(keepsPropositionsFamilyThree(m, l), a,
+      impliedThree(trivially(), keepsPropositionsLowThree(m, l, a)))
+proof
+  intro m l a
+  evaluate
+qed
+
+theorem what_keeping_propositions_said_at_level_three_says :
+  forall m l a.
+    standsThree(impliedThree(trivially(), keepsPropositionsLowThree(m, l, a)))
+    -> keepsPropositionsAtLevelTwo(m, l, a)
+proof
+  intro m l a standing f props
+  cases (what_an_implication_said_at_level_three_says[trivially(), keepsPropositionsLowThree(m, l, a)]
+      standing)[f] props what_is_trivially_held_at_level_three[f]
+    as [t w ran tType member]
+  have same := a_program_returns_one_value ran what_keepsPropositionsLow_makes_at_level_three[m, l, a, f]
+  rewrite same in tType
+  rewrite same in member
+  exact what_the_propositions_type_says_at_level_two[veblenJumpedTwo(m, l, a, f), w] tType member
+qed
+
+theorem keeping_propositions_stands_at_level_three :
+  forall m l a.
+    keepsPropositionsAtLevelTwo(m, l, a)
+    -> standsThree(impliedThree(trivially(), keepsPropositionsLowThree(m, l, a)))
+proof
+  intro m l a keeps
+  have implying :
+    forall f.
+      propositionsTwo(f) -> lowHoldsThree(trivially(), f)
+      -> lowHoldsThree(keepsPropositionsLowThree(m, l, a), f) {
+    intro f props trivialHolds
+    have jProps := keeps[f] props
+    exists every(propositionFamilyTwo(veblenJumpedTwo(m, l, a, f))) Refl
+    split
+    { exact what_keepsPropositionsLow_makes_at_level_three[m, l, a, f] }
+    { split
+      { exact the_propositions_type_is_a_type_at_level_two[veblenJumpedTwo(m, l, a, f)] jProps }
+      { exact the_propositions_type_stands_at_level_two[veblenJumpedTwo(m, l, a, f)] jProps }
+    }
+  }
+  exact an_implication_stands_at_level_three[trivially(), keepsPropositionsLowThree(m, l, a)] implying
+qed
+
+-- By induction at level 3 along the indices, every J_a keeps families of
+-- propositions of level 2.
+theorem every_jump_keeps_propositions_at_level_three :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l) -> inductionAlongThree(m, l)
+    -> forall a. returns1(m, a, True) -> keepsPropositionsAtLevelTwo(m, l, a)
+proof
+  intro m l order linear inductive
+  have props : propositionsThree(keepsPropositionsFamilyThree(m, l)) {
+    intro a
+    exists impliedThree(trivially(), keepsPropositionsLowThree(m, l, a))
+    split
+    { exact what_keepsPropositionsFamily_makes_at_level_three[m, l, a] }
+    { exact an_implication_said_at_level_three_is_a_proposition[
+        trivially(), keepsPropositionsLowThree(m, l, a)]
+    }
+  }
+  have decoded :
+    forall a. holdsAtThree(keepsPropositionsFamilyThree(m, l), a) -> keepsPropositionsAtLevelTwo(m, l, a) {
+    intro a holding
+    cases holding as [t ran standing]
+    have same := a_program_returns_one_value ran what_keepsPropositionsFamily_makes_at_level_three[m, l, a]
+    rewrite same in standing
+    exact what_keeping_propositions_said_at_level_three_says[m, l, a] standing
+  }
+  have prog : progressiveAlongThree(m, l, keepsPropositionsFamilyThree(m, l)) {
+    intro a aIn lower
+    have lowerKeeps :
+      forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> keepsPropositionsAtLevelTwo(m, l, g) {
+      intro g gIn gBelow
+      exact decoded[g] (lower[g] gIn gBelow)
+    }
+    have keeps := the_jump_keeps_propositions_at_level_two[m, l, a] order linear lowerKeeps
+    exists impliedThree(trivially(), keepsPropositionsLowThree(m, l, a))
+    split
+    { exact what_keepsPropositionsFamily_makes_at_level_three[m, l, a] }
+    { exact keeping_propositions_stands_at_level_three[m, l, a] keeps }
+  }
+  intro a aIn
+  exact decoded[a] ((inductive[keepsPropositionsFamilyThree(m, l)] props prog)[a] aIn)
+qed
+
+-- That J_a keeps progressive families progressive, said at level 3.
+
+notation keepsProgressLowThree(m, l, a) :=
+  Clo [phiTerms(m, l), phiTermOrder(m, l), m, l, a]
+    (App (App (App (Quote progressiveTypeTwo) (Var 1)) (Var 2))
+      (App (App (App (App (App (Quote jumpWith) (Quote veblenJumpTwo)) (Var 3)) (Var 4)) (Var 5)) (Var 0)))
+
+def keepsProgressAtThree = fun m l a ->
+  let terms = listsOfIn (phiMemberIn m l) (phiOrdIn m l) in
+  let order = lexOfIn (phiOrdIn m l) in
+  impliedOfThree
+    (Clo [terms, order] (App (App (App (Quote progressiveTypeTwo) (Var 1)) (Var 2)) (Var 0)))
+    (Clo [terms, order, m, l, a]
+      (App (App (App (Quote progressiveTypeTwo) (Var 1)) (Var 2))
+        (App (App (App (App (App (Quote jumpWith) (Quote veblenJumpTwo)) (Var 3)) (Var 4)) (Var 5)) (Var 0))))
+
+notation keepsProgressFamilyThree(m, l) := Clo [m, l] code[a, m, l](keepsProgressAtThree m l a)
+
+notation keepsProgressSaidThree(m, l, a) :=
+  impliedThree(progressiveTypeOfTwo(phiTerms(m, l), phiTermOrder(m, l)), keepsProgressLowThree(m, l, a))
+
+theorem what_keepsProgressLow_makes_at_level_three :
+  forall m l a f.
+    applies(keepsProgressLowThree(m, l, a), f,
+      every(progressiveFamilyTwo(phiTerms(m, l), phiTermOrder(m, l), veblenJumpedTwo(m, l, a, f))))
+proof
+  intro m l a f
+  evaluate
+qed
+
+theorem what_keepsProgressFamily_makes_at_level_three :
+  forall m l a. applies(keepsProgressFamilyThree(m, l), a, keepsProgressSaidThree(m, l, a))
+proof
+  intro m l a
+  evaluate
+qed
+
+theorem progressive_along_the_terms_holds_low_at_level_three :
+  forall m l f.
+    anOrder(m, l) -> linearOn(m, l) -> propositionsTwo(f) -> phiProgressiveAtLevelTwo(m, l, f)
+    -> lowHoldsThree(progressiveTypeOfTwo(phiTerms(m, l), phiTermOrder(m, l)), f)
+proof
+  intro m l f order linear props isProg
+  have terms := the_terms_are_an_order[m, l] order linear
+  cases the_progressive_type_is_a_proposition_at_level_two[phiTerms(m, l), phiTermOrder(m, l), f] terms props
+    as [progType progCanon]
+  exists every(progressiveFamilyTwo(phiTerms(m, l), phiTermOrder(m, l), f)) Refl
+  split
+  { exact what_the_progressive_type_of_makes_at_level_two[phiTerms(m, l), phiTermOrder(m, l), f] }
+  { split
+    { exact progType }
+    { exact what_says_the_progressive_type_at_level_two[phiTerms(m, l), phiTermOrder(m, l), f]
+        terms props isProg
+    }
+  }
+qed
+
+theorem what_holds_low_is_progressive_along_the_terms_at_level_three :
+  forall m l f t w.
+    anOrder(m, l) -> linearOn(m, l) -> propositionsTwo(f)
+    -> applies(progressiveTypeOfTwo(phiTerms(m, l), phiTermOrder(m, l)), f, t) -> w in t at 2
+    -> phiProgressiveAtLevelTwo(m, l, f)
+proof
+  intro m l f t w order linear props ran member
+  have terms := the_terms_are_an_order[m, l] order linear
+  have same := a_program_returns_one_value ran
+    what_the_progressive_type_of_makes_at_level_two[phiTerms(m, l), phiTermOrder(m, l), f]
+  rewrite same in member
+  cases the_progressive_type_is_a_proposition_at_level_two[phiTerms(m, l), phiTermOrder(m, l), f] terms props
+    as [progType progCanon]
+  exact what_the_progressive_type_says_at_level_two[phiTerms(m, l), phiTermOrder(m, l), f] terms props
+    (progCanon[w, w] member)
+qed
+
+theorem what_keeping_progress_said_at_level_three_says :
+  forall m l a.
+    anOrder(m, l) -> linearOn(m, l) -> keepsPropositionsAtLevelTwo(m, l, a)
+    -> standsThree(keepsProgressSaidThree(m, l, a)) -> keepsProgressAtLevelTwo(m, l, a)
+proof
+  intro m l a order linear keepsProps standing f props isProg
+  have pHolds := progressive_along_the_terms_holds_low_at_level_three[m, l, f] order linear props isProg
+  cases (what_an_implication_said_at_level_three_says[progressiveTypeOfTwo(phiTerms(m, l),
+      phiTermOrder(m, l)), keepsProgressLowThree(m, l, a)] standing)[f] props pHolds
+    as [t w ran tType member]
+  have same := a_program_returns_one_value ran what_keepsProgressLow_makes_at_level_three[m, l, a, f]
+  rewrite same in member
+  exact what_holds_low_is_progressive_along_the_terms_at_level_three[m, l, veblenJumpedTwo(m, l, a, f),
+      every(progressiveFamilyTwo(phiTerms(m, l), phiTermOrder(m, l), veblenJumpedTwo(m, l, a, f))), w]
+    order linear (keepsProps[f] props)
+    what_the_progressive_type_of_makes_at_level_two[phiTerms(m, l), phiTermOrder(m, l),
+      veblenJumpedTwo(m, l, a, f)]
+    member
+qed
+
+theorem keeping_progress_stands_at_level_three :
+  forall m l a.
+    anOrder(m, l) -> linearOn(m, l) -> keepsPropositionsAtLevelTwo(m, l, a)
+    -> keepsProgressAtLevelTwo(m, l, a) -> standsThree(keepsProgressSaidThree(m, l, a))
+proof
+  intro m l a order linear keepsProps keepsProg
+  have implying :
+    forall f.
+      propositionsTwo(f) -> lowHoldsThree(progressiveTypeOfTwo(phiTerms(m, l), phiTermOrder(m, l)), f)
+      -> lowHoldsThree(keepsProgressLowThree(m, l, a), f) {
+    intro f props pHolds
+    cases pHolds as [t w ran tType member]
+    have isProg := what_holds_low_is_progressive_along_the_terms_at_level_three[m, l, f, t, w]
+      order linear props ran member
+    have jProg := keepsProg[f] props isProg
+    cases progressive_along_the_terms_holds_low_at_level_three[m, l, veblenJumpedTwo(m, l, a, f)]
+        order linear (keepsProps[f] props) jProg
+      as [t2 w2 ran2 t2Type inT2]
+    have same := a_program_returns_one_value ran2
+      what_the_progressive_type_of_makes_at_level_two[phiTerms(m, l), phiTermOrder(m, l),
+        veblenJumpedTwo(m, l, a, f)]
+    rewrite same in t2Type
+    rewrite same in inT2
+    exists every(progressiveFamilyTwo(phiTerms(m, l), phiTermOrder(m, l), veblenJumpedTwo(m, l, a, f))) w2
+    split
+    { exact what_keepsProgressLow_makes_at_level_three[m, l, a, f] }
+    { split
+      { exact t2Type }
+      { exact inT2 }
+    }
+  }
+  exact an_implication_stands_at_level_three[progressiveTypeOfTwo(phiTerms(m, l), phiTermOrder(m, l)),
+    keepsProgressLowThree(m, l, a)] implying
+qed
+
+-- By induction at level 3 along the indices, every J_a keeps progressive
+-- families of level 2 progressive.
+theorem every_jump_keeps_progress_at_level_three :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l) -> inductionAlongThree(m, l)
+    -> forall a. returns1(m, a, True) -> keepsProgressAtLevelTwo(m, l, a)
+proof
+  intro m l order linear inductive
+  have propositions := every_jump_keeps_propositions_at_level_three[m, l] order linear inductive
+  have props : propositionsThree(keepsProgressFamilyThree(m, l)) {
+    intro a
+    exists keepsProgressSaidThree(m, l, a)
+    split
+    { exact what_keepsProgressFamily_makes_at_level_three[m, l, a] }
+    { exact an_implication_said_at_level_three_is_a_proposition[
+        progressiveTypeOfTwo(phiTerms(m, l), phiTermOrder(m, l)), keepsProgressLowThree(m, l, a)]
+    }
+  }
+  have decoded :
+    forall a.
+      returns1(m, a, True) -> holdsAtThree(keepsProgressFamilyThree(m, l), a)
+      -> keepsProgressAtLevelTwo(m, l, a) {
+    intro a aIn holding
+    cases holding as [t ran standing]
+    have same := a_program_returns_one_value ran what_keepsProgressFamily_makes_at_level_three[m, l, a]
+    rewrite same in standing
+    exact what_keeping_progress_said_at_level_three_says[m, l, a] order linear (propositions[a] aIn) standing
+  }
+  have prog : progressiveAlongThree(m, l, keepsProgressFamilyThree(m, l)) {
+    intro a aIn lower
+    have lowerKeeps :
+      forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> keepsAllAtLevelTwo(m, l, g) {
+      intro g gIn gBelow
+      split
+      { exact propositions[g] gIn }
+      { exact decoded[g] gIn (lower[g] gIn gBelow) }
+    }
+    have keeps := the_jump_keeps_progress_at_level_two[m, l, a] order linear aIn lowerKeeps
+    exists keepsProgressSaidThree(m, l, a)
+    split
+    { exact what_keepsProgressFamily_makes_at_level_three[m, l, a] }
+    { exact keeping_progress_stands_at_level_three[m, l, a] order linear (propositions[a] aIn) keeps }
+  }
+  intro a aIn
+  exact decoded[a] aIn ((inductive[keepsProgressFamilyThree(m, l)] props prog)[a] aIn)
+qed
+
+-- Induction at level 3 along the indices gives induction at level 2
+-- along the terms over them.
+theorem induction_at_level_three_along_the_indices_gives_induction_at_level_two_along_the_terms :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l) -> inductionAlongThree(m, l)
+    -> inductionAlongTwo(phiTerms(m, l), phiTermOrder(m, l))
+proof
+  intro m l order linear inductive
+  have every : forall b. returns1(m, b, True) -> keepsAllAtLevelTwo(m, l, b) {
+    intro b bIn
+    split
+    { exact (every_jump_keeps_propositions_at_level_three[m, l] order linear inductive)[b] bIn }
+    { exact (every_jump_keeps_progress_at_level_three[m, l] order linear inductive)[b] bIn }
+  }
+  exact induction_at_level_two_along_the_terms_if_every_jump_keeps_progress[m, l] order linear every
+qed
+
+-- That induction holds along an order at level 2, said by a proposition
+-- of level 3: of every f, if f makes propositions of level 2 and is
+-- progressive, it holds of every member.
+notation inductionSaidThree(m, l) := impliedThree(progressiveTypeOfTwo(m, l), everywhereTypeOfTwo(m))
+
+theorem induction_along_an_order_stands_at_level_three :
+  forall m l. anOrder(m, l) -> inductionAlongTwo(m, l) -> standsThree(inductionSaidThree(m, l))
+proof
+  intro m l order inductive
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  have implying :
+    forall f.
+      propositionsTwo(f) -> lowHoldsThree(progressiveTypeOfTwo(m, l), f)
+      -> lowHoldsThree(everywhereTypeOfTwo(m), f) {
+    intro f props pHolds
+    cases pHolds as [t w ran tType member]
+    have same := a_program_returns_one_value ran what_the_progressive_type_of_makes_at_level_two[m, l, f]
+    rewrite same in member
+    cases the_progressive_type_is_a_proposition_at_level_two[m, l, f] order props as [progType progCanon]
+    have isProg := what_the_progressive_type_says_at_level_two[m, l, f] order props (progCanon[w, w] member)
+    have allHold := inductive[f] props isProg
+    cases the_everywhere_type_is_a_proposition_at_level_two[m, f] mAnswers props as [everyType everyCanon]
+    exists every(everywhereFamilyTwo(m, f)) Refl
+    split
+    { exact what_the_everywhere_type_of_makes_at_level_two[m, f] }
+    { split
+      { exact everyType }
+      { exact what_says_the_everywhere_type_at_level_two[m, f] mAnswers props allHold }
+    }
+  }
+  exact an_implication_stands_at_level_three[progressiveTypeOfTwo(m, l), everywhereTypeOfTwo(m)]
+    implying
+qed
+
+theorem what_induction_said_at_level_three_says :
+  forall m l. anOrder(m, l) -> standsThree(inductionSaidThree(m, l)) -> inductionAlongTwo(m, l)
+proof
+  intro m l order standing f props isProg a aIn
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  have pHolds : lowHoldsThree(progressiveTypeOfTwo(m, l), f) {
+    cases the_progressive_type_is_a_proposition_at_level_two[m, l, f] order props as [progType progCanon]
+    exists every(progressiveFamilyTwo(m, l, f)) Refl
+    split
+    { exact what_the_progressive_type_of_makes_at_level_two[m, l, f] }
+    { split
+      { exact progType }
+      { exact what_says_the_progressive_type_at_level_two[m, l, f] order props isProg }
+    }
+  }
+  cases (what_an_implication_said_at_level_three_says[progressiveTypeOfTwo(m, l),
+      everywhereTypeOfTwo(m)] standing)[f] props pHolds
+    as [t w ran tType member]
+  have same := a_program_returns_one_value ran what_the_everywhere_type_of_makes_at_level_two[m, f]
+  rewrite same in member
+  cases the_everywhere_type_is_a_proposition_at_level_two[m, f] mAnswers props as [everyType everyCanon]
+  exact (what_the_everywhere_type_says_at_level_two[m, f] props (everyCanon[w, w] member))[a] aIn
+qed
+
+-- What a family of level 2 says, said at level 3.
+notation saidLowThree(f) := Clo [f] code[v, f](holdsLowAtThree f v)
+
+theorem what_saidLow_makes_at_level_three : forall f v. applies(saidLowThree(f), v, holdsLowThree(f, v))
+proof
+  intro f v
+  evaluate
+qed
+
+theorem what_a_family_says_at_level_three_it_says_at_level_two :
+  forall f v. propositionsTwo(f) -> holdsAtThree(saidLowThree(f), v) -> holdsAtTwo(f, v)
+proof
+  intro f v props holding
+  cases holding as [made ran standing]
+  have same := a_program_returns_one_value ran what_saidLow_makes_at_level_three[f, v]
+  rewrite same in standing
+  cases what_stands_high_holds_low_at_level_three[f, v] standing as [t w ranT tType inT]
+  cases props[v] as [t2 ranT2 tProp]
+  have sameT := a_program_returns_one_value ranT ranT2
+  rewrite <- sameT in tProp
+  cases tProp as [tType2 tCanon]
+  exists t
+  split
+  { exact ranT }
+  { exact tCanon[w, w] inT }
+qed
+
+theorem what_a_family_says_at_level_two_it_says_at_level_three :
+  forall f v. propositionsTwo(f) -> holdsAtTwo(f, v) -> holdsAtThree(saidLowThree(f), v)
+proof
+  intro f v props holding
+  cases holding as [t ranT standing]
+  cases props[v] as [t2 ranT2 tProp]
+  have sameT := a_program_returns_one_value ranT ranT2
+  rewrite <- sameT in tProp
+  cases tProp as [tType tCanon]
+  exists holdsLowThree(f, v)
+  split
+  { exact what_saidLow_makes_at_level_three[f, v] }
+  { exact what_holds_low_stands_high_at_level_three ranT tType standing }
+qed
+
+-- Induction at level 3 gives induction at level 2.
+theorem induction_at_level_three_gives_induction_at_level_two :
+  forall m l. inductionAlongThree(m, l) -> inductionAlongTwo(m, l)
+proof
+  intro m l inductive f props isProg a aIn
+  have saidProps : propositionsThree(saidLowThree(f)) {
+    intro v
+    exists holdsLowThree(f, v)
+    split
+    { exact what_saidLow_makes_at_level_three[f, v] }
+    { exact holding_low_is_a_proposition_at_level_three[f, v] }
+  }
+  have saidProg : progressiveAlongThree(m, l, saidLowThree(f)) {
+    intro b bIn below
+    have belowLow : forall g. returns1(m, g, True) -> returns2(l, g, b, True) -> holdsAtTwo(f, g) {
+      intro g gIn gBelow
+      exact what_a_family_says_at_level_three_it_says_at_level_two[f, g] props (below[g] gIn gBelow)
+    }
+    exact what_a_family_says_at_level_two_it_says_at_level_three[f, b] props (isProg[b] bIn belowLow)
+  }
+  exact what_a_family_says_at_level_three_it_says_at_level_two[f, a] props
+    ((inductive[saidLowThree(f)] saidProps saidProg)[a] aIn)
+qed
+
+-- The towers: epsilonTowerN() tests for the terms of the Veblen function
+-- taken N times over the notations below ε₀ (phiTerms, phi.px), and
+-- epsilonTowerOrderN() compares them; omegaTowerN() and omegaTowerOrderN()
+-- the same over the numbers. Outside the language, as a claim about the
+-- intended order types only: the terms over an order of type α stand for
+-- the ordinals below φ(α, 0), so epsilonTowerN() is of type γ_N, where
+-- γ_0 = ε₀ and γ_(n+1) = φ(γ_n, 0), and omegaTowerN() of type δ_N, where
+-- δ_0 = ω and δ_(n+1) = φ(δ_n, 0); γ_N < δ_(N+1), and both approach Γ₀,
+-- their supremum.
+--
+-- Each file phiN proves the two theorems below for its own N. That
+-- induction for the families of level 0 holds along every tower is a
+-- formula of level 0 (the height a tree, the tower made by a program),
+-- but these proofs give no proof of it: the one for height N speaks of
+-- propositions of level N, and a level is a numeral in a predicate, which
+-- no formula can quantify over. So there is a theorem for each level, and
+-- none for all.
+
+notation epsilonTowerThree() := phiTerms(epsilonTowerTwo(), epsilonTowerOrderTwo())
+
+notation epsilonTowerOrderThree() := phiTermOrder(epsilonTowerTwo(), epsilonTowerOrderTwo())
+
+notation omegaTowerFour() := phiTerms(omegaTowerThree(), omegaTowerOrderThree())
+
+notation omegaTowerOrderFour() := phiTermOrder(omegaTowerThree(), omegaTowerOrderThree())
+
+-- Induction for every family of propositions of level 0 along the
+-- tower of height 3 over the notations below ε₀: from induction at
+-- level 3 up to ε₀, each level down through the Veblen function once
+-- more.
+theorem transfinite_induction_up_to_the_three_fold_phi_tower_over_epsilon_zero :
+  inductionAlong(epsilonTowerThree(), epsilonTowerOrderThree())
+proof
+  have order0 := the_notations_below_epsilon_zero_are_an_order
+  have linear0 := the_notations_below_epsilon_zero_are_linearly_ordered
+  have along3 := induction_along_the_notations_below_epsilon_zero_at_level_three
+  have along2 := induction_at_level_three_along_the_indices_gives_induction_at_level_two_along_the_terms
+    order0 linear0 along3
+  have order1 := the_terms_are_an_order order0 linear0
+  have linear1 := the_terms_are_linearly_ordered order0 linear0
+  have along1 := induction_at_level_two_along_the_indices_gives_induction_at_level_one_along_the_terms
+    order1 linear1 along2
+  have order2 := the_terms_are_an_order order1 linear1
+  have linear2 := the_terms_are_linearly_ordered order1 linear1
+  have along0 := induction_at_level_one_along_the_indices_gives_induction_along_the_terms
+    order2 linear2 along1
+  exact along0
+qed
+
+-- The same along the tower of height 4 over the numbers: along the
+-- terms over the numbers induction holds at level 3 by induction on the
+-- numbers alone.
+theorem transfinite_induction_up_to_the_four_fold_phi_tower_over_omega :
+  inductionAlong(omegaTowerFour(), omegaTowerOrderFour())
+proof
+  have numbers := the_numbers_are_an_order
+  have numbersLinear := the_numbers_are_linearly_ordered
+  have along3 := induction_at_level_three_along_the_terms_over_numbers[isNumber]
+    numbers numbersLinear
+  have order0 := the_terms_are_an_order numbers numbersLinear
+  have linear0 := the_terms_are_linearly_ordered numbers numbersLinear
+  have along2 := induction_at_level_three_along_the_indices_gives_induction_at_level_two_along_the_terms
+    order0 linear0 along3
+  have order1 := the_terms_are_an_order order0 linear0
+  have linear1 := the_terms_are_linearly_ordered order0 linear0
+  have along1 := induction_at_level_two_along_the_indices_gives_induction_at_level_one_along_the_terms
+    order1 linear1 along2
+  have order2 := the_terms_are_an_order order1 linear1
+  have linear2 := the_terms_are_linearly_ordered order1 linear1
+  have along0 := induction_at_level_one_along_the_indices_gives_induction_along_the_terms
+    order2 linear2 along1
+  exact along0
+qed

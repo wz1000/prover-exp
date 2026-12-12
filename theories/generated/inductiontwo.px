@@ -1,0 +1,509 @@
+-- Transfinite induction up to ε₀ for the families of level 2
+-- (inductionhigh.px).
+--
+-- Written by generate.py at level 2; edit the templates or the
+-- theories of level 1, not this file.
+
+import liftedtwo
+
+def impliesTwo = fun p q ->
+  Isect (Sigma (Id (U 1) (Id Tree [] []) (Id Tree [] [])) (regardless p)) (regardless q)
+
+def belowAtTwo = fun family d g ->
+  impliesTwo (Id Tree (both (isOrdinal g) (precedes g d)) True) (family g)
+
+def allBelowTwo = fun family d ->
+  Isect Tree (Clo [family, d] (App (App (App (Quote belowAtTwo) (Var 1)) (Var 2)) (Var 0)))
+
+notation belowFamilyTwo(f, d) := Clo [f, d] code[g, f, d](belowAtTwo f d g)
+
+notation holdsBelowTwo(f, d) := every(belowFamilyTwo(f, d))
+
+theorem allBelowTwo_returns : forall f d. returns2(allBelowTwo, f, d, holdsBelowTwo(f, d))
+proof
+  intro f d
+  evaluate
+qed
+
+theorem what_holding_below_makes_at_level_two :
+  forall f d any.
+    propositionsTwo(f)
+    -> exists answer made.
+         applies(belowFamilyTwo(f, d), any, givesTwo(Id Tree answer True, made))
+         /\ applies(f, any, made)
+         /\ propositionTwo(made)
+         /\ (answer = True -> ordinal(any) /\ below(any, d))
+         /\ (ordinal(any) -> below(any, d) -> answer = True)
+proof
+  intro f d any allProps
+  cases isOrdinal_returns[any] as [w1 ran1]
+  cases precedes_returns[d, any] as [w2 ran2]
+  cases both_returns[w1, w2] as [w3 ran3]
+  cases allProps[any] as [made ranMade madeProp]
+  exists w3 made
+  split
+  { cases ranMade as [levelF calling]
+    symex calling depth 1
+    evaluate
+  }
+  { split
+    { exact ranMade }
+    { split
+      { exact madeProp }
+      { split
+        { intro isTrue
+          rewrite isTrue in ran3
+          cases ran3 as [level3 joining]
+          symex joining depth 6
+          split
+          { exact ran1 }
+          { exact ran2 }
+        }
+        { intro isOrd isUnder
+          have is1 := a_program_returns_one_value ran1 isOrd
+          cases ran2 as [level2 run2]
+          cases isUnder as [level4 run4]
+          have is2 := evaluation_has_one_value run2 run4
+          rewrite is1 in ran3
+          rewrite is2 in ran3
+          cases ran3 as [level3 joining]
+          symex joining depth 6
+          reflexivity
+        }
+      }
+    }
+  }
+qed
+
+theorem holding_below_is_a_family_at_level_two :
+  forall f d. propositionsTwo(f) -> familyTwo(belowFamilyTwo(f, d))
+proof
+  intro f d allProps any
+  cases what_holding_below_makes_at_level_two[f, d, any] allProps
+    as [answer made applying ranMade madeProp whenTrue whenBoth]
+  cases madeProp as [madeType madeCanon]
+  exists givesTwo(Id Tree answer True, made)
+  split
+  { exact applying }
+  { exact a_high_implication_is_a_type_at_level_two
+      an_identity_of_trees_is_a_type_at_level_two[answer, True] madeType
+  }
+qed
+
+theorem holding_below_is_a_proposition_at_level_two :
+  forall f d. propositionsTwo(f) -> propositionTwo(holdsBelowTwo(f, d))
+proof
+  intro f d allProps
+  have isFamily := holding_below_is_a_family_at_level_two[f, d] allProps
+  have each :
+    forall any made. applies(belowFamilyTwo(f, d), any, made) -> propositionTwo(made) {
+    intro any made applying
+    cases what_holding_below_makes_at_level_two[f, d, any] allProps
+      as [answer madeAt computed ranMade madeProp whenTrue whenBoth]
+    have same := a_program_returns_one_value applying computed
+    rewrite same
+    exact a_high_implication_is_a_proposition_at_level_two
+      an_identity_of_trees_is_a_type_at_level_two[answer, True] madeProp
+  }
+  exact a_universal_is_a_proposition_at_level_two isFamily each
+qed
+
+theorem what_holds_below_holds_of_each_at_level_two :
+  forall f d.
+    propositionsTwo(f) -> standsTwo(holdsBelowTwo(f, d))
+    -> forall g. ordinal(g) -> below(g, d) -> holdsAtTwo(f, g)
+proof
+  intro f d allProps standing g isOrd isUnder
+  cases what_holding_below_makes_at_level_two[f, d, g] allProps
+    as [answer made applying ranMade madeProp whenTrue whenBoth]
+  have passed := whenBoth isOrd isUnder
+  rewrite passed in applying
+  have inImplication := (every_holds_of_each_at_level_two standing)[g, givesTwo(Id Tree True True, made)] applying
+  have inMade := (a_high_implication_passes_on_at_level_two inImplication)[Refl, Refl]
+    an_identity_of_trees_is_a_type_at_level_two[True, True] an_equation_stands_at_level_two[True]
+  exists made
+  split
+  { exact ranMade }
+  { exact inMade }
+qed
+
+theorem what_holds_of_each_holds_below_at_level_two :
+  forall f d.
+    propositionsTwo(f) -> (forall g. ordinal(g) -> below(g, d) -> holdsAtTwo(f, g))
+    -> standsTwo(holdsBelowTwo(f, d))
+proof
+  intro f d allProps allHold
+  have isFamily := holding_below_is_a_family_at_level_two[f, d] allProps
+  have each : forall any made. applies(belowFamilyTwo(f, d), any, made) -> standsTwo(made) {
+    intro any made applying
+    cases what_holding_below_makes_at_level_two[f, d, any] allProps
+      as [answer madeAt computed ranMade madeProp whenTrue whenBoth]
+    have same := a_program_returns_one_value applying computed
+    rewrite same
+    cases madeProp as [madeType madeCanon]
+    have passing :
+      forall former latter. former = latter in Id Tree answer True at 2 -> standsTwo(madeAt) {
+      intro former latter member
+      cases a_test_with_a_member_at_level_two_passed[answer, True, former, latter] member
+        as [isTrue isFormer isLatter]
+      cases whenTrue isTrue as [isOrd isUnder]
+      cases allHold[any] isOrd isUnder as [other ranOther otherStands]
+      have sameMade := a_program_returns_one_value ranOther ranMade
+      rewrite sameMade in otherStands
+      exact otherStands
+    }
+    exact a_high_implication_stands_at_level_two
+      an_identity_of_trees_is_a_type_at_level_two[answer, True] madeType passing
+  }
+  exact every_stands_at_level_two isFamily each
+qed
+
+def jumpAtTwo = fun family a b ->
+  if isOrdinal b
+    then impliesTwo (Id Tree (isOrdinal (append b [a])) True)
+           (impliesTwo (allBelowTwo family b) (allBelowTwo family (append b [a])))
+    else Id Tree [] []
+
+def jumpTwo = fun family a ->
+  Isect Tree (Clo [family, a] (App (App (App (Quote jumpAtTwo) (Var 1)) (Var 2)) (Var 0)))
+
+notation jumpFamilyTwo(f, a) := Clo [f, a] code[b, f, a](jumpAtTwo f a b)
+
+notation jumpedTwo(f) := Clo [f] code[a, f](jumpTwo f a)
+
+theorem the_jump_returns_at_level_two :
+  forall f a. applies(jumpedTwo(f), a, every(jumpFamilyTwo(f, a)))
+proof
+  intro f a
+  evaluate
+qed
+
+theorem what_the_jump_makes_of_an_ordinal_at_level_two :
+  forall f a b w answer.
+    ordinal(b) -> returns2(append, b, [a], w) -> returns1(isOrdinal, w, answer)
+    -> applies(
+         jumpFamilyTwo(f, a), b,
+         givesTwo(Id Tree answer True, givesTwo(holdsBelowTwo(f, b), holdsBelowTwo(f, w))))
+proof
+  intro f a b w answer isOrd appended tested
+  evaluate
+qed
+
+theorem what_the_jump_makes_of_another_at_level_two :
+  forall f a b w.
+    returns1(isOrdinal, b, w) -> not (w = True) -> applies(jumpFamilyTwo(f, a), b, trivial())
+proof
+  intro f a b w tested isNot
+  evaluate
+qed
+
+theorem the_jump_is_a_family_at_level_two :
+  forall f a. propositionsTwo(f) -> familyTwo(jumpFamilyTwo(f, a))
+proof
+  intro f a allProps any
+  cases isOrdinal_returns[any] as [w1 ran1]
+  by_cases w1 = True as isTrue
+  { rewrite isTrue in ran1
+    cases appending_to_an_ordinal_returns[any, [a]] ran1 as [longer appended]
+    cases isOrdinal_returns[longer] as [answer tested]
+    cases holding_below_is_a_proposition_at_level_two[f, any] allProps as [lowerType lowerCanon]
+    cases holding_below_is_a_proposition_at_level_two[f, longer] allProps as [upperType upperCanon]
+    exists givesTwo(Id Tree answer True, givesTwo(holdsBelowTwo(f, any), holdsBelowTwo(f, longer)))
+    split
+    { exact what_the_jump_makes_of_an_ordinal_at_level_two[f, a, any, longer, answer]
+        ran1 appended tested
+    }
+    { exact a_high_implication_is_a_type_at_level_two
+        an_identity_of_trees_is_a_type_at_level_two[answer, True]
+        (a_high_implication_is_a_type_at_level_two lowerType upperType)
+    }
+  }
+  { exists trivial()
+    split
+    { exact what_the_jump_makes_of_another_at_level_two[f, a, any, w1] ran1 isTrue }
+    { exact an_identity_of_trees_is_a_type_at_level_two[Nil, Nil] }
+  }
+qed
+
+theorem the_jump_makes_propositions_at_level_two :
+  forall f. propositionsTwo(f) -> propositionsTwo(jumpedTwo(f))
+proof
+  intro f allProps a
+  exists every(jumpFamilyTwo(f, a))
+  split
+  { exact the_jump_returns_at_level_two[f, a] }
+  { have isFamily := the_jump_is_a_family_at_level_two[f, a] allProps
+    have each : forall any made. applies(jumpFamilyTwo(f, a), any, made) -> propositionTwo(made) {
+      intro any made applying
+      cases isOrdinal_returns[any] as [w1 ran1]
+      by_cases w1 = True as isTrue
+      { rewrite isTrue in ran1
+        cases appending_to_an_ordinal_returns[any, [a]] ran1 as [longer appended]
+        cases isOrdinal_returns[longer] as [answer tested]
+        have computed :=
+          what_the_jump_makes_of_an_ordinal_at_level_two[f, a, any, longer, answer]
+            ran1 appended tested
+        have same := a_program_returns_one_value applying computed
+        rewrite same
+        have lower := holding_below_is_a_proposition_at_level_two[f, any] allProps
+        have upper := holding_below_is_a_proposition_at_level_two[f, longer] allProps
+        cases lower as [lowerType lowerCanon]
+        have inner := a_high_implication_is_a_proposition_at_level_two lowerType upper
+        exact a_high_implication_is_a_proposition_at_level_two
+          an_identity_of_trees_is_a_type_at_level_two[answer, True] inner
+      }
+      { have computed := what_the_jump_makes_of_another_at_level_two[f, a, any, w1] ran1 isTrue
+        have same := a_program_returns_one_value applying computed
+        rewrite same
+        exact a_test_is_a_proposition_at_level_two[Nil, Nil]
+      }
+    }
+    exact a_universal_is_a_proposition_at_level_two isFamily each
+  }
+qed
+
+theorem the_jump_passes_on_at_level_two :
+  forall f a.
+    propositionsTwo(f) -> holdsAtTwo(jumpedTwo(f), a)
+    -> forall b w.
+         ordinal(w) -> returns2(append, b, [a], w) -> standsTwo(holdsBelowTwo(f, b))
+         -> standsTwo(holdsBelowTwo(f, w))
+proof
+  intro f a allProps holding b w isOrd appended lower
+  cases holding as [made ranMade standing]
+  have same := a_program_returns_one_value ranMade the_jump_returns_at_level_two[f, a]
+  rewrite same in standing
+  have shorter := what_an_ordinal_continues_is_an_ordinal[b, [a], w] isOrd appended
+  have applying :=
+    what_the_jump_makes_of_an_ordinal_at_level_two[f, a, b, w, True] shorter appended isOrd
+  have inOuter := (every_holds_of_each_at_level_two standing)[b,
+    givesTwo(Id Tree True True, givesTwo(holdsBelowTwo(f, b), holdsBelowTwo(f, w)))] applying
+  have inInner := (a_high_implication_passes_on_at_level_two inOuter)[Refl, Refl]
+    an_identity_of_trees_is_a_type_at_level_two[True, True] an_equation_stands_at_level_two[True]
+  cases holding_below_is_a_proposition_at_level_two[f, b] allProps as [lowerType lowerCanon]
+  exact (a_high_implication_passes_on_at_level_two inInner)[Refl, Refl] lowerType lower
+qed
+
+theorem what_passes_on_is_the_jump_at_level_two :
+  forall f a.
+    propositionsTwo(f)
+    -> (forall b w.
+          ordinal(w) -> returns2(append, b, [a], w) -> standsTwo(holdsBelowTwo(f, b))
+          -> standsTwo(holdsBelowTwo(f, w)))
+    -> holdsAtTwo(jumpedTwo(f), a)
+proof
+  intro f a allProps passing
+  have isFamily := the_jump_is_a_family_at_level_two[f, a] allProps
+  have each : forall any made. applies(jumpFamilyTwo(f, a), any, made) -> standsTwo(made) {
+    intro any made applying
+    cases isOrdinal_returns[any] as [w1 ran1]
+    by_cases w1 = True as isTrue
+    { rewrite isTrue in ran1
+      cases appending_to_an_ordinal_returns[any, [a]] ran1 as [longer appended]
+      cases isOrdinal_returns[longer] as [answer tested]
+      have computed :=
+        what_the_jump_makes_of_an_ordinal_at_level_two[f, a, any, longer, answer]
+          ran1 appended tested
+      have same := a_program_returns_one_value applying computed
+      rewrite same
+      cases holding_below_is_a_proposition_at_level_two[f, any] allProps as [lowerType lowerCanon]
+      cases holding_below_is_a_proposition_at_level_two[f, longer] allProps
+        as [upperType upperCanon]
+      have whenTested :
+        forall former latter.
+          former = latter in Id Tree answer True at 2
+          -> standsTwo(givesTwo(holdsBelowTwo(f, any), holdsBelowTwo(f, longer))) {
+        intro former latter member
+        cases a_test_with_a_member_at_level_two_passed[answer, True, former, latter] member
+          as [passed isFormer isLatter]
+        rewrite passed in tested
+        have whenLower :
+          forall first second.
+            first = second in holdsBelowTwo(f, any) at 2 -> standsTwo(holdsBelowTwo(f, longer)) {
+          intro first second inLower
+          exact passing[any, longer] tested appended (lowerCanon[first, second] inLower)
+        }
+        exact a_high_implication_stands_at_level_two lowerType upperType whenLower
+      }
+      exact a_high_implication_stands_at_level_two
+        an_identity_of_trees_is_a_type_at_level_two[answer, True]
+        (a_high_implication_is_a_type_at_level_two lowerType upperType)
+        whenTested
+    }
+    { have computed := what_the_jump_makes_of_another_at_level_two[f, a, any, w1] ran1 isTrue
+      have same := a_program_returns_one_value applying computed
+      rewrite same
+      exact an_equation_stands_at_level_two[Nil]
+    }
+  }
+  exists every(jumpFamilyTwo(f, a))
+  split
+  { exact the_jump_returns_at_level_two[f, a] }
+  { exact every_stands_at_level_two isFamily each }
+qed
+
+define progressiveTwo(f) :=
+  forall a. ordinal(a) -> standsTwo(holdsBelowTwo(f, a)) -> holdsAtTwo(f, a)
+
+theorem holding_goes_on_through_lesser_exponents_at_level_two :
+  forall rest f b c g.
+    propositionsTwo(f) -> progressiveTwo(f)
+    -> ordinal(g) -> returns2(append, b, c :: rest, g)
+    -> (forall lesser. ordinal(lesser) -> notAbove(lesser, c) -> holdsAtTwo(jumpedTwo(f), lesser))
+    -> standsTwo(holdsBelowTwo(f, b))
+    -> holdsAtTwo(f, g)
+proof
+  intro rest
+  induction rest as head tail forHead forTail
+  { intro f b c g allProps isProg isOrd appended jumps lower
+    have suffixOk := what_continues_an_ordinal_is_an_ordinal[b, c :: rest, g] isOrd appended
+    cases the_parts_of_an_ordinal suffixOk as [cOk restOk bounded]
+    cases restOk as [level testing]
+    symex testing depth 6 opaque isOrdinal
+    have same : returns2(atMost, c, c, True) { evaluate }
+    have jumpAtC := jumps[c] cOk same
+    have upper := (the_jump_passes_on_at_level_two[f, c] allProps jumpAtC)[b, g] isOrd appended lower
+    exact isProg[g] isOrd upper
+  }
+  { intro f b c g allProps isProg isOrd appended jumps lower
+    cases appending_one_then_more[b, c, head :: tail, g] appended as [longer first second]
+    have longerOk :=
+      what_an_ordinal_continues_is_an_ordinal[longer, head :: tail, g] isOrd second
+    have cOk := an_exponent_is_an_ordinal[b, c, head :: tail, g] isOrd appended
+    have same : returns2(atMost, c, c, True) { evaluate }
+    have jumpAtC := jumps[c] cOk same
+    have upper :=
+      (the_jump_passes_on_at_level_two[f, c] allProps jumpAtC)[b, longer] longerOk first lower
+    have noGreater := exponents_do_not_grow[b, c, head, tail, g] isOrd appended
+    have lesserJumps :
+      forall lesser.
+        ordinal(lesser) -> notAbove(lesser, head) -> holdsAtTwo(jumpedTwo(f), lesser) {
+      intro lesser lesserOk isNotAbove
+      exact jumps[lesser] lesserOk (not_above_is_transitive isNotAbove noGreater)
+    }
+    exact forTail[f, longer, head, g] allProps isProg isOrd second lesserJumps upper
+  }
+qed
+
+theorem the_jump_of_a_progressive_family_is_progressive_at_level_two :
+  forall f. propositionsTwo(f) -> progressiveTwo(f) -> progressiveTwo(jumpedTwo(f))
+proof
+  intro f allProps isProg a aOk belowA
+  have jumpProps := the_jump_makes_propositions_at_level_two[f] allProps
+  have passing :
+    forall b w.
+      ordinal(w) -> returns2(append, b, [a], w) -> standsTwo(holdsBelowTwo(f, b))
+      -> standsTwo(holdsBelowTwo(f, w)) {
+    intro b w wOk appended lower
+    have bOk := what_an_ordinal_continues_is_an_ordinal[b, [a], w] wOk appended
+    have each : forall g. ordinal(g) -> below(g, w) -> holdsAtTwo(f, g) {
+      intro g gOk isUnder
+      by_cases g = b as same
+      { rewrite same
+        exact isProg[b] bOk lower
+      }
+      { cases precedes_returns[b, g] as [answer compared]
+        by_cases answer = True as isBelow
+        { rewrite isBelow in compared
+          exact (what_holds_below_holds_of_each_at_level_two[f, b] allProps lower)[g] gOk compared
+        }
+        { have notBelow : not below(g, b) {
+            intro claimed
+            cases compared as [level1 run1]
+            cases claimed as [level2 run2]
+            have isIt := evaluation_has_one_value run1 run2
+            exact isBelow isIt
+          }
+          cases what_is_below_one_more_exponent[b, a, g, w] gOk appended isUnder same notBelow
+            as [c rest goesOn cBelow]
+          have lesserJumps :
+            forall lesser.
+              ordinal(lesser) -> notAbove(lesser, c) -> holdsAtTwo(jumpedTwo(f), lesser) {
+            intro lesser lesserOk isNotAbove
+            have lesserBelow := below_what_is_not_above isNotAbove cBelow
+            exact (what_holds_below_holds_of_each_at_level_two[jumpedTwo(f), a] jumpProps belowA)[
+              lesser] lesserOk lesserBelow
+          }
+          exact holding_goes_on_through_lesser_exponents_at_level_two[rest, f, b, c, g]
+            allProps isProg gOk goesOn lesserJumps lower
+        }
+      }
+    }
+    exact what_holds_of_each_holds_below_at_level_two[f, w] allProps each
+  }
+  exact what_passes_on_is_the_jump_at_level_two[f, a] allProps passing
+qed
+
+define climbsTwo(n) :=
+  forall f.
+    propositionsTwo(f) -> progressiveTwo(f)
+    -> forall t. returns1(tower, n, t) -> standsTwo(holdsBelowTwo(f, t))
+
+theorem nothing_is_needed_below_zero_at_level_two :
+  forall f. propositionsTwo(f) -> standsTwo(holdsBelowTwo(f, Nil))
+proof
+  intro f allProps
+  have each : forall g. ordinal(g) -> below(g, Nil) -> holdsAtTwo(f, g) {
+    intro g gOk isUnder
+    have never := nothing_is_below_zero[g] isUnder
+    contradiction
+  }
+  exact what_holds_of_each_holds_below_at_level_two[f, Nil] allProps each
+qed
+
+theorem induction_reaches_every_tower_at_level_two : forall n. climbsTwo(n)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro f allProps isProg
+    have computed : returns1(tower, n, Nil) { evaluate }
+    intro t ran
+    have same := a_program_returns_one_value ran computed
+    rewrite same
+    exact nothing_is_needed_below_zero_at_level_two[f] allProps
+  }
+  { intro f allProps isProg
+    by_cases head = S as isS
+    { cases a_tower_is_an_ordinal[tail] as [lower ranLower lowerOk]
+      have computed : returns1(tower, head :: tail, [lower]) { rewrite isS evaluate }
+      intro t ran
+      have same := a_program_returns_one_value ran computed
+      rewrite same
+      have jumpProps := the_jump_makes_propositions_at_level_two[f] allProps
+      have jumpProg := the_jump_of_a_progressive_family_is_progressive_at_level_two[f] allProps isProg
+      have belowLower := (forTail[jumpedTwo(f)] jumpProps jumpProg)[lower] ranLower
+      have atLower := jumpProg[lower] lowerOk belowLower
+      have oneOk : ordinal([lower]) { evaluate }
+      have appended : returns2(append, Nil, [lower], [lower]) { evaluate }
+      have none := nothing_is_needed_below_zero_at_level_two[f] allProps
+      exact (the_jump_passes_on_at_level_two[f, lower] allProps atLower)[Nil, [lower]]
+        oneOk appended none
+    }
+    { have computed : returns1(tower, head :: tail, Nil) { evaluate }
+      intro t ran
+      have same := a_program_returns_one_value ran computed
+      rewrite same
+      exact nothing_is_needed_below_zero_at_level_two[f] allProps
+    }
+  }
+qed
+
+theorem transfinite_induction_below_every_tower_at_level_two :
+  forall f n t g.
+    propositionsTwo(f) -> progressiveTwo(f) -> returns1(tower, n, t) -> ordinal(g) -> below(g, t)
+    -> holdsAtTwo(f, g)
+proof
+  intro f n t g allProps isProg ran gOk isUnder
+  have reached := induction_reaches_every_tower_at_level_two[n]
+  have standing := (reached[f] allProps isProg)[t] ran
+  exact (what_holds_below_holds_of_each_at_level_two[f, t] allProps standing)[g] gOk isUnder
+qed
+
+theorem transfinite_induction_up_to_epsilon_zero_at_level_two :
+  forall f g. propositionsTwo(f) -> progressiveTwo(f) -> ordinal(g) -> holdsAtTwo(f, g)
+proof
+  intro f g allProps isProg gOk
+  cases every_ordinal_is_below_a_tower[g] gOk as [height bound ran isUnder]
+  exact transfinite_induction_below_every_tower_at_level_two[f, height, bound, g]
+    allProps isProg ran gOk isUnder
+qed

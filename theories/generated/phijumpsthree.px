@@ -1,0 +1,664 @@
+-- The jumps of the Veblen hierarchy at level 3 (phijumpshigh.px).
+--
+-- Written by generate.py at level 3; edit the templates or the
+-- theories of level 1, not this file.
+
+import jumpsthree
+
+def veblenJumpAtThree = fun vj m l a f x s ->
+  if indicesBelow m l s a
+    then jumpInThree (phiMemberIn m l) (phiOrdIn m l) (jumpsAlong vj m l s f) (phiOf l a x)
+    else Id Tree [] []
+
+def rec veblenJumpThree = fun m l a f x ->
+  Isect Tree
+    (Clo [veblenJumpThree, m, l, a, f, x]
+      (App
+        (App (App (App (App (App (App (Quote veblenJumpAtThree) (Var 1)) (Var 2)) (Var 3)) (Var 4)) (Var 5)) (Var 6))
+        (Var 0)))
+
+notation veblenJumpedThree(m, l, a, f) :=
+  Clo [veblenJumpThree, m, l, a, f]
+    (App (App (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 4)) (Var 5)) (Var 0))
+
+notation veblenSeqsThree(m, l, a, f, x) :=
+  Clo [veblenJumpThree, m, l, a, f, x]
+    (App
+      (App (App (App (App (App (App (Quote veblenJumpAtThree) (Var 1)) (Var 2)) (Var 3)) (Var 4)) (Var 5)) (Var 6))
+      (Var 0))
+
+define jumpsToThree(m, l, s, f, h) := returnsFive(jumpsAlong, veblenJumpThree, m, l, s, f, h)
+
+theorem what_the_jump_makes_at_level_three :
+  forall m l a f x. applies(veblenJumpedThree(m, l, a, f), x, every(veblenSeqsThree(m, l, a, f, x)))
+proof
+  intro m l a f x
+  evaluate
+qed
+
+theorem what_the_jump_makes_of_a_sequence_below_at_level_three :
+  forall m l a f x s h v.
+    seqBelow(m, l, s, a) -> jumpsToThree(m, l, s, f, h) -> returns3(phiOf, l, a, x, v)
+    -> applies(veblenSeqsThree(m, l, a, f, x), s, every(jumpFamilyInThree(phiMember(m, l), phiOrd(m, l), h, v)))
+proof
+  intro m l a f x s h v below along made
+  evaluate
+qed
+
+theorem what_the_jump_makes_of_another_sequence_at_level_three :
+  forall m l a f x s w.
+    returnsFour(indicesBelow, m, l, s, a, w) -> not (w = True)
+    -> applies(veblenSeqsThree(m, l, a, f, x), s, trivial())
+proof
+  intro m l a f x s w below isNot
+  evaluate
+qed
+
+theorem jumps_along_nothing_at_level_three : forall m l f. jumpsToThree(m, l, Nil, f, f)
+proof
+  intro m l f
+  evaluate
+qed
+
+theorem jumps_along_an_atom_at_level_three : forall m l s f. atomic(s) -> jumpsToThree(m, l, s, f, f)
+proof
+  intro m l s f isAtom
+  evaluate
+qed
+
+theorem jumps_along_the_first_at_level_three :
+  forall m l g rest f h.
+    jumpsToThree(m, l, rest, veblenJumpedThree(m, l, g, f), h) -> jumpsToThree(m, l, g :: rest, f, h)
+proof
+  intro m l g rest f h along
+  evaluate
+qed
+
+theorem jumps_along_return_at_level_three :
+  forall m l s f. exists h. jumpsToThree(m, l, s, f, h)
+proof
+  intro m l s
+  induction s as head tail forHead forTail
+  { intro f
+    exists f
+    evaluate
+  }
+  { intro f
+    cases forTail[veblenJumpedThree(m, l, head, f)] as [h along]
+    exists h
+    exact jumps_along_the_first_at_level_three[m, l, head, tail, f, h] along
+  }
+qed
+
+theorem what_the_jumps_along_the_first_are_at_level_three :
+  forall m l g rest f h.
+    jumpsToThree(m, l, g :: rest, f, h) -> jumpsToThree(m, l, rest, veblenJumpedThree(m, l, g, f), h)
+proof
+  intro m l g rest f h along
+  cases jumps_along_return_at_level_three[m, l, rest, veblenJumpedThree(m, l, g, f)] as [h2 along2]
+  have other := jumps_along_the_first_at_level_three[m, l, g, rest, f, h2] along2
+  have same := evaluates_one_value along other
+  rewrite same
+  exact along2
+qed
+
+theorem jumps_along_one_more_at_level_three :
+  forall m l s g f h w.
+    jumpsToThree(m, l, s, f, h) -> returns2(append, s, [g], w)
+    -> jumpsToThree(m, l, w, f, veblenJumpedThree(m, l, g, h))
+proof
+  intro m l s
+  induction s as head tail forHead forTail
+  { intro g f h w along appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have same := evaluates_one_value along jumps_along_nothing_at_level_three[m, l, f]
+    rewrite same
+    exact jumps_along_the_first_at_level_three[m, l, g, Nil, f, veblenJumpedThree(m, l, g, f)]
+      jumps_along_nothing_at_level_three[m, l, veblenJumpedThree(m, l, g, f)]
+  }
+  { intro g f h w along appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have isW : w = w { reflexivity }
+    find (first :: others) = whole as wParts
+    have tailRan : returns2(append, tail, [g], others) { evaluate }
+    have tailAlong := what_the_jumps_along_the_first_are_at_level_three[m, l, head, tail, f, h] along
+    have further := forTail[g, veblenJumpedThree(m, l, head, f), h, others] tailAlong tailRan
+    exact jumps_along_the_first_at_level_three[m, l, head, others, f, veblenJumpedThree(m, l, g, h)] further
+  }
+qed
+
+define keepsPropositionsAtLevelThree(m, l, a) :=
+  forall f. propositionsThree(f) -> propositionsThree(veblenJumpedThree(m, l, a, f))
+
+define jumpsArePropositionsAtLevelThree(m, l, a) :=
+  forall s f h. seqBelow(m, l, s, a) -> propositionsThree(f) -> jumpsToThree(m, l, s, f, h) -> propositionsThree(h)
+
+theorem the_jumps_along_keep_propositions_at_level_three :
+  forall m l a.
+    (forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> keepsPropositionsAtLevelThree(m, l, g))
+    -> jumpsArePropositionsAtLevelThree(m, l, a)
+proof
+  intro m l a lower s
+  induction s as head tail forHead forTail
+  { intro f h below props along
+    have same := evaluates_one_value along (jumps_along_an_atom_at_level_three[m, l, s, f] (the (atomic(s))))
+    rewrite same
+    exact props
+  }
+  { intro f h below props along
+    cases the_first_of_a_sequence_below[m, l, head, tail, a] below as [headIn headBelow tailBelow]
+    have next := (lower[head] headIn headBelow)[f] props
+    exact forTail[veblenJumpedThree(m, l, head, f), h] tailBelow next
+      (what_the_jumps_along_the_first_are_at_level_three[m, l, head, tail, f, h] along)
+  }
+qed
+
+theorem what_the_jump_makes_of_each_sequence_is_a_proposition_at_level_three :
+  forall m l a f x s.
+    anOrder(m, l) -> linearOn(m, l) -> jumpsArePropositionsAtLevelThree(m, l, a) -> propositionsThree(f)
+    -> exists t. applies(veblenSeqsThree(m, l, a, f, x), s, t) /\ propositionThree(t)
+proof
+  intro m l a f x s order linear jumpProps props
+  have principals := the_principal_terms_are_an_order[m, l] order linear
+  cases (indicesBelow_returns[m, l] order)[s, a] as [w below]
+  by_cases w = True as isTrue
+  { rewrite isTrue in below
+    cases jumps_along_return_at_level_three[m, l, s, f] as [h along]
+    cases (phiOf_returns[m, l] order)[a, x] as [v made]
+    have hProps := jumpProps[s, f, h] below props along
+    have jProps := the_jump_in_makes_propositions_at_level_three[phiMember(m, l), phiOrd(m, l), h]
+      principals hProps
+    cases jProps[v] as [t ran tProp]
+    have same := a_program_returns_one_value ran
+      the_jump_in_returns_at_level_three[phiMember(m, l), phiOrd(m, l), h, v]
+    rewrite same in tProp
+    exists every(jumpFamilyInThree(phiMember(m, l), phiOrd(m, l), h, v))
+    split
+    { exact what_the_jump_makes_of_a_sequence_below_at_level_three[m, l, a, f, x, s, h, v] below along made }
+    { exact tProp }
+  }
+  { exists trivial()
+    split
+    { exact what_the_jump_makes_of_another_sequence_at_level_three[m, l, a, f, x, s, w] below isTrue }
+    { exact a_test_is_a_proposition_at_level_three[Nil, Nil] }
+  }
+qed
+
+theorem the_jump_keeps_propositions_where_the_jumps_along_do_at_level_three :
+  forall m l a.
+    anOrder(m, l) -> linearOn(m, l) -> jumpsArePropositionsAtLevelThree(m, l, a)
+    -> keepsPropositionsAtLevelThree(m, l, a)
+proof
+  intro m l a order linear jumpProps f props x
+  have each := what_the_jump_makes_of_each_sequence_is_a_proposition_at_level_three[m, l, a, f, x]
+  have seqFamily : familyThree(veblenSeqsThree(m, l, a, f, x)) {
+    intro s
+    cases each[s] order linear jumpProps props as [t ran tProp]
+    cases tProp as [tType tCanon]
+    exists t
+    split
+    { exact ran }
+    { exact tType }
+  }
+  have eachProp : forall s t. applies(veblenSeqsThree(m, l, a, f, x), s, t) -> propositionThree(t) {
+    intro s t ran
+    cases each[s] order linear jumpProps props as [t2 ran2 t2Prop]
+    have same := a_program_returns_one_value ran ran2
+    rewrite same
+    exact t2Prop
+  }
+  exists every(veblenSeqsThree(m, l, a, f, x))
+  split
+  { exact what_the_jump_makes_at_level_three[m, l, a, f, x] }
+  { exact a_universal_is_a_proposition_at_level_three seqFamily eachProp }
+qed
+
+theorem the_jump_keeps_propositions_at_level_three :
+  forall m l a.
+    anOrder(m, l) -> linearOn(m, l)
+    -> (forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> keepsPropositionsAtLevelThree(m, l, g))
+    -> keepsPropositionsAtLevelThree(m, l, a)
+proof
+  intro m l a order linear lower
+  exact the_jump_keeps_propositions_where_the_jumps_along_do_at_level_three[m, l, a] order linear
+    (the_jumps_along_keep_propositions_at_level_three[m, l, a] lower)
+qed
+
+theorem what_the_jump_says_at_level_three :
+  forall m l a f x s h v.
+    anOrder(m, l) -> linearOn(m, l) -> jumpsArePropositionsAtLevelThree(m, l, a) -> propositionsThree(f)
+    -> holdsAtThree(veblenJumpedThree(m, l, a, f), x)
+    -> seqBelow(m, l, s, a) -> jumpsToThree(m, l, s, f, h) -> returns3(phiOf, l, a, x, v)
+    -> holdsAtThree(jumpedInThree(phiMember(m, l), phiOrd(m, l), h), v)
+proof
+  intro m l a f x s h v order linear jumpProps props holding below along made
+  cases holding as [t ran standing]
+  have same := a_program_returns_one_value ran what_the_jump_makes_at_level_three[m, l, a, f, x]
+  rewrite same in standing
+  have inSeq := (every_holds_of_each_at_level_three standing)[s,
+    every(jumpFamilyInThree(phiMember(m, l), phiOrd(m, l), h, v))]
+    (what_the_jump_makes_of_a_sequence_below_at_level_three[m, l, a, f, x, s, h, v] below along made)
+  exists every(jumpFamilyInThree(phiMember(m, l), phiOrd(m, l), h, v))
+  split
+  { exact the_jump_in_returns_at_level_three[phiMember(m, l), phiOrd(m, l), h, v] }
+  { exact inSeq }
+qed
+
+theorem what_says_the_jump_at_level_three :
+  forall m l a f x.
+    anOrder(m, l) -> linearOn(m, l) -> jumpsArePropositionsAtLevelThree(m, l, a) -> propositionsThree(f)
+    -> (forall s h v.
+          seqBelow(m, l, s, a) -> jumpsToThree(m, l, s, f, h) -> returns3(phiOf, l, a, x, v)
+          -> holdsAtThree(jumpedInThree(phiMember(m, l), phiOrd(m, l), h), v))
+    -> holdsAtThree(veblenJumpedThree(m, l, a, f), x)
+proof
+  intro m l a f x order linear jumpProps props saying
+  have each := what_the_jump_makes_of_each_sequence_is_a_proposition_at_level_three[m, l, a, f, x]
+  have seqFamily : familyThree(veblenSeqsThree(m, l, a, f, x)) {
+    intro s
+    cases each[s] order linear jumpProps props as [t ran tProp]
+    cases tProp as [tType tCanon]
+    exists t
+    split
+    { exact ran }
+    { exact tType }
+  }
+  have eachStands : forall s t. applies(veblenSeqsThree(m, l, a, f, x), s, t) -> standsThree(t) {
+    intro s t ran
+    cases (indicesBelow_returns[m, l] order)[s, a] as [w below]
+    by_cases w = True as isTrue
+    { rewrite isTrue in below
+      cases jumps_along_return_at_level_three[m, l, s, f] as [h along]
+      cases (phiOf_returns[m, l] order)[a, x] as [v made]
+      have same := a_program_returns_one_value ran
+        (what_the_jump_makes_of_a_sequence_below_at_level_three[m, l, a, f, x, s, h, v] below along made)
+      rewrite same
+      cases saying[s, h, v] below along made as [t2 ran2 standing2]
+      have same2 := a_program_returns_one_value ran2
+        the_jump_in_returns_at_level_three[phiMember(m, l), phiOrd(m, l), h, v]
+      rewrite same2 in standing2
+      exact standing2
+    }
+    { have same := a_program_returns_one_value ran
+        (what_the_jump_makes_of_another_sequence_at_level_three[m, l, a, f, x, s, w] below isTrue)
+      rewrite same
+      exact an_equation_stands_at_level_three[Nil]
+    }
+  }
+  exists every(veblenSeqsThree(m, l, a, f, x))
+  split
+  { exact what_the_jump_makes_at_level_three[m, l, a, f, x] }
+  { exact every_stands_at_level_three seqFamily eachStands }
+qed
+
+define phiProgressiveAtLevelThree(m, l, f) := progressiveAlongThree(phiTerms(m, l), phiTermOrder(m, l), f)
+
+define keepsProgressAtLevelThree(m, l, a) :=
+  forall f.
+    propositionsThree(f) -> phiProgressiveAtLevelThree(m, l, f)
+    -> phiProgressiveAtLevelThree(m, l, veblenJumpedThree(m, l, a, f))
+
+define keepsAllAtLevelThree(m, l, a) := keepsPropositionsAtLevelThree(m, l, a) /\ keepsProgressAtLevelThree(m, l, a)
+
+theorem the_jumps_along_keep_progress_at_level_three :
+  forall m l a.
+    (forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> keepsAllAtLevelThree(m, l, g))
+    -> forall s f h.
+         seqBelow(m, l, s, a) -> propositionsThree(f) -> phiProgressiveAtLevelThree(m, l, f)
+         -> jumpsToThree(m, l, s, f, h)
+         -> propositionsThree(h) /\ phiProgressiveAtLevelThree(m, l, h)
+proof
+  intro m l a lower s
+  induction s as head tail forHead forTail
+  { intro f h below props isProg along
+    have same := evaluates_one_value along (jumps_along_an_atom_at_level_three[m, l, s, f] (the (atomic(s))))
+    rewrite same
+    split
+    { exact props }
+    { exact isProg }
+  }
+  { intro f h below props isProg along
+    cases the_first_of_a_sequence_below[m, l, head, tail, a] below as [headIn headBelow tailBelow]
+    cases lower[head] headIn headBelow as [keepsProps keepsProg]
+    exact forTail[veblenJumpedThree(m, l, head, f), h] tailBelow (keepsProps[f] props)
+      (keepsProg[f] props isProg)
+      (what_the_jumps_along_the_first_are_at_level_three[m, l, head, tail, f, h] along)
+  }
+qed
+
+define jumpsHoldAtLevelThree(m, l, a, f, v, p) :=
+  forall s h.
+    seqBelow(m, l, s, a) -> jumpsToThree(m, l, s, f, h) -> returns1(phiMember(m, l), p, True)
+    -> phiLess(m, l, p, v)
+    -> holdsAtThree(jumpedInThree(phiMember(m, l), phiOrd(m, l), h), p)
+
+theorem the_jump_keeps_progress_at_level_three :
+  forall m l a.
+    anOrder(m, l) -> linearOn(m, l) -> returns1(m, a, True)
+    -> (forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> keepsAllAtLevelThree(m, l, g))
+    -> keepsProgressAtLevelThree(m, l, a)
+proof
+  intro m l a order linear aIn lower f props isProg
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  have principals := the_principal_terms_are_an_order[m, l] order linear
+  have terms := the_terms_are_an_order[m, l] order linear
+  have propsLower :
+    forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> keepsPropositionsAtLevelThree(m, l, g) {
+    intro g gIn gBelow
+    cases lower[g] gIn gBelow as [keepsProps keepsProg]
+    exact keepsProps
+  }
+  have jumpProps := the_jumps_along_keep_propositions_at_level_three[m, l, a] propsLower
+  have jumpsOk := the_jumps_along_keep_progress_at_level_three[m, l, a] lower
+  intro x xIn belowX
+  have xDesc := (isDescending_answers_as_lists_of[phiMember(m, l), phiOrd(m, l)] principals)[x, True]
+    xIn
+  cases phi_of_a_term_is_a_principal_term[m, l, a, x] order aIn xDesc as [v made vIn]
+  have claim : forall t. jumpsHoldAtLevelThree(m, l, a, f, v, t)
+      /\ (forall b r rest. returns2(append, b, r :: rest, t) -> jumpsHoldAtLevelThree(m, l, a, f, v, r)) {
+    intro t
+    induction t as head tail forHead forTail
+    { split
+      { intro s2 h2 below2 along2 tIn tBelow
+        have never : returns1(phiMember(m, l), t, False) { evaluate }
+        have same := evaluates_one_value tIn never
+        contradiction
+      }
+      { intro b r rest appended
+        cases appended as [level running]
+        symex running depth 6 opaque append
+      }
+    }
+    { cases forHead as [headAt headMembers]
+      cases forTail as [tailAt tailMembers]
+      split
+      { intro s2 h2 below2 along2 tIn tBelow
+        cases the_parts_of_a_principal_term[m, l, head, tail] tIn as [gIn tailDesc isUnfixed]
+        have tailIn := lists_of_answer_as_isDescending[phiMember(m, l), phiOrd(m, l), tail, True]
+          tailDesc
+        have atSelf := a_principal_term_is_phi_of_its_parts[m, l, head, tail] tIn
+        cases jumpsOk[s2, f, h2] below2 props isProg along2 as [h2Props h2Prog]
+        cases two_indices_compare[m, l, head, a] order linear gIn aIn as [w1 w2 ran1 ran2 ways]
+        cases ways
+        { rewrite ways1 in ran1
+          have lexed := below_phi_with_a_lesser_index[m, l, a, x, v, head, tail] order made ran1 tBelow
+          cases lower[head] gIn ran1 as [gProps gProg]
+          have jProps := gProps[h2] h2Props
+          have jProg := gProg[h2] h2Props h2Prog
+          cases appending_to_a_sequence_below_returns[m, l, s2, a, [head]] below2 as [s3 appendedS]
+          have s3Below := a_sequence_below_goes_on[m, l, s2, head, a, s3] below2 gIn ran1 appendedS
+          have s3Along := jumps_along_one_more_at_level_three[m, l, s2, head, f, h2, s3] along2 appendedS
+          have members :
+            forall b r rest.
+              returns2(append, b, r :: rest, tail)
+              -> holdsAtThree(jumpedInThree(phiMember(m, l), phiOrd(m, l), veblenJumpedThree(m, l, head, h2)), r) {
+            intro b r rest appended
+            have rIn := a_member_of_a_descending_list_is_in_the_order[phiMember(m, l), phiOrd(m, l),
+              b, r, rest, tail] tailDesc appended
+            have rBelow := the_members_of_a_list_below_one_member_are_below_it[phiMember(m, l),
+              phiOrd(m, l), b, r, rest, tail, v] principals tailDesc lexed appended
+            exact (tailMembers[b, r, rest] appended)[s3, veblenJumpedThree(m, l, head, h2)]
+              s3Below s3Along rIn rBelow
+          }
+          have none := nothing_is_needed_below_the_empty_list_at_level_three[phiMember(m, l), phiOrd(m, l),
+            veblenJumpedThree(m, l, head, h2)] principals jProps
+          have belowTail :
+            standsThree(listsBelowThree(phiMember(m, l), phiOrd(m, l), veblenJumpedThree(m, l, head, h2), tail)) {
+            cases a_tree_is_a_pair_or_not[tail] as [c more isTail]
+            { rewrite isTail in members
+              rewrite isTail in tailDesc
+              rewrite isTail
+              have fromNothing : returns2(append, Nil, c :: more, c :: more) { evaluate }
+              exact (holding_below_goes_on_through_its_members_at_level_three[phiMember(m, l), phiOrd(m, l)]
+                  principals)[more, veblenJumpedThree(m, l, head, h2), Nil, c, c :: more]
+                jProps tailDesc fromNothing members none
+            }
+            { cases tailDesc as [levelT testingT]
+              symex testingT depth 6 opaque isDescending
+              exact none
+            }
+          }
+          have atTail := (progressive_by_types_at_level_three[phiTerms(m, l), phiTermOrder(m, l),
+            veblenJumpedThree(m, l, head, h2)] terms jProps jProg)[tail] tailIn belowTail
+          have propsG :
+            forall g. returns1(m, g, True) -> returns2(l, g, head, True) -> keepsPropositionsAtLevelThree(m, l, g) {
+            intro g g2In g2Below
+            exact propsLower[g] g2In (lTransitive g2Below ran1)
+          }
+          exact what_the_jump_says_at_level_three[m, l, head, h2, tail, Nil, h2, head :: tail] order linear
+            (the_jumps_along_keep_propositions_at_level_three[m, l, head] propsG) h2Props atTail
+            (nothing_is_a_sequence_below[m, l, head]) (jumps_along_nothing_at_level_three[m, l, h2]) atSelf
+        }
+        { rewrite ways1 in tBelow
+          rewrite ways1 in atSelf
+          rewrite ways1
+          have lexed := below_phi_with_the_same_index[m, l, a, x, v, tail] order linear made tBelow
+          have atTail := belowX[tail] tailIn (lex_of_answers_as_lexBelow[phiOrd(m, l), tail, x, True] lexed)
+          exact what_the_jump_says_at_level_three[m, l, a, f, tail, s2, h2, a :: tail] order linear
+            jumpProps props atTail below2 along2 atSelf
+        }
+        { rewrite ways1 in ran2
+          have lexed := below_phi_with_a_greater_index[m, l, a, x, v, head, tail]
+            order linear made ran2 tBelow
+          have singleDesc := one_principal_term_is_a_term[m, l, head :: tail] tIn
+          have singleIn := lists_of_answer_as_isDescending[phiMember(m, l), phiOrd(m, l),
+            [head :: tail], True] singleDesc
+          have atSingle := belowX[[head :: tail]] singleIn
+            (lex_of_answers_as_lexBelow[phiOrd(m, l), [head :: tail], x, True] lexed)
+          exact what_the_jump_says_at_level_three[m, l, a, f, [head :: tail], s2, h2, head :: tail]
+            order linear jumpProps props atSingle below2 along2 (phi_of_a_fixed_point[l, a, head, tail] ran2)
+        }
+      }
+      { intro b r rest appended
+        cases appended as [level running]
+        symex running depth 6 opaque append
+        { exact headAt }
+        { have isB : b = b { reflexivity }
+          find (bFirst :: bRest) = whole as bParts
+          have tailRan : returns2(append, bRest, r :: rest, tail) { evaluate }
+          exact tailMembers[bRest, r, rest] tailRan
+        }
+      }
+    }
+  }
+  have saying :
+    forall s h v2.
+      seqBelow(m, l, s, a) -> jumpsToThree(m, l, s, f, h) -> returns3(phiOf, l, a, x, v2)
+      -> holdsAtThree(jumpedInThree(phiMember(m, l), phiOrd(m, l), h), v2) {
+    intro s h v2 below along made2
+    have sameV := evaluates_one_value made2 made
+    rewrite sameV
+    cases jumpsOk[s, f, h] below props isProg along as [hProps hProg]
+    have lowerJumps :
+      forall p.
+        returns1(phiMember(m, l), p, True) -> returns2(phiOrd(m, l), p, v, True)
+        -> holdsAtThree(jumpedInThree(phiMember(m, l), phiOrd(m, l), h), p) {
+      intro p pIn pBelow
+      cases claim[p] as [atP atMembers]
+      exact atP[s, h] below along pIn pBelow
+    }
+    exact (the_jump_in_of_a_progressive_family_is_progressive_at_level_three[phiMember(m, l), phiOrd(m, l),
+      h] principals hProps hProg)[v] vIn lowerJumps
+  }
+  exact what_says_the_jump_at_level_three[m, l, a, f, x] order linear jumpProps props saying
+qed
+
+define jumpHoldsAtLevelThree(m, l, p) :=
+  forall f.
+    propositionsThree(f) -> phiProgressiveAtLevelThree(m, l, f) -> returns1(phiMember(m, l), p, True)
+    -> holdsAtThree(jumpedInThree(phiMember(m, l), phiOrd(m, l), f), p)
+
+theorem the_jump_holds_at_every_principal_term_at_level_three :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l)
+    -> (forall b. returns1(m, b, True) -> keepsAllAtLevelThree(m, l, b))
+    -> forall t.
+         jumpHoldsAtLevelThree(m, l, t)
+         /\ (forall b r rest. returns2(append, b, r :: rest, t) -> jumpHoldsAtLevelThree(m, l, r))
+proof
+  intro m l order linear every t
+  have principals := the_principal_terms_are_an_order[m, l] order linear
+  have terms := the_terms_are_an_order[m, l] order linear
+  induction t as head tail forHead forTail
+  { split
+    { intro f props isProg tIn
+      have never : returns1(phiMember(m, l), t, False) { evaluate }
+      have same := evaluates_one_value tIn never
+      contradiction
+    }
+    { intro b r rest appended
+      cases appended as [level running]
+      symex running depth 6 opaque append
+    }
+  }
+  { cases forHead as [headAt headMembers]
+    cases forTail as [tailAt tailMembers]
+    split
+    { intro f props isProg tIn
+      cases the_parts_of_a_principal_term[m, l, head, tail] tIn as [gIn tailDesc isUnfixed]
+      have tailIn := lists_of_answer_as_isDescending[phiMember(m, l), phiOrd(m, l), tail, True] tailDesc
+      cases every[head] gIn as [gProps gProg]
+      have jProps := gProps[f] props
+      have jProg := gProg[f] props isProg
+      have members :
+        forall b r rest.
+          returns2(append, b, r :: rest, tail)
+          -> holdsAtThree(jumpedInThree(phiMember(m, l), phiOrd(m, l), veblenJumpedThree(m, l, head, f)), r) {
+        intro b r rest appended
+        have rIn := a_member_of_a_descending_list_is_in_the_order[phiMember(m, l), phiOrd(m, l),
+          b, r, rest, tail] tailDesc appended
+        exact (tailMembers[b, r, rest] appended)[veblenJumpedThree(m, l, head, f)] jProps jProg rIn
+      }
+      have none := nothing_is_needed_below_the_empty_list_at_level_three[phiMember(m, l), phiOrd(m, l),
+        veblenJumpedThree(m, l, head, f)] principals jProps
+      have belowTail :
+        standsThree(listsBelowThree(phiMember(m, l), phiOrd(m, l), veblenJumpedThree(m, l, head, f), tail)) {
+        cases a_tree_is_a_pair_or_not[tail] as [c more isTail]
+        { rewrite isTail in members
+          rewrite isTail in tailDesc
+          rewrite isTail
+          have fromNothing : returns2(append, Nil, c :: more, c :: more) { evaluate }
+          exact (holding_below_goes_on_through_its_members_at_level_three[phiMember(m, l), phiOrd(m, l)]
+              principals)[more, veblenJumpedThree(m, l, head, f), Nil, c, c :: more]
+            jProps tailDesc fromNothing members none
+        }
+        { cases tailDesc as [levelT testingT]
+          symex testingT depth 6 opaque isDescending
+          exact none
+        }
+      }
+      have atTail := (progressive_by_types_at_level_three[phiTerms(m, l), phiTermOrder(m, l),
+        veblenJumpedThree(m, l, head, f)] terms jProps jProg)[tail] tailIn belowTail
+      have propsG :
+        forall g. returns1(m, g, True) -> returns2(l, g, head, True) -> keepsPropositionsAtLevelThree(m, l, g) {
+        intro g g2In g2Below
+        cases every[g] g2In as [g2Props g2Prog]
+        exact g2Props
+      }
+      exact what_the_jump_says_at_level_three[m, l, head, f, tail, Nil, f, head :: tail] order linear
+        (the_jumps_along_keep_propositions_at_level_three[m, l, head] propsG) props atTail
+        (nothing_is_a_sequence_below[m, l, head]) (jumps_along_nothing_at_level_three[m, l, f])
+        (a_principal_term_is_phi_of_its_parts[m, l, head, tail] tIn)
+    }
+    { intro b r rest appended
+      cases appended as [level running]
+      symex running depth 6 opaque append
+      { exact headAt }
+      { have isB : b = b { reflexivity }
+        find (bFirst :: bRest) = whole as bParts
+        have tailRan : returns2(append, bRest, r :: rest, tail) { evaluate }
+        exact tailMembers[bRest, r, rest] tailRan
+      }
+    }
+  }
+qed
+
+theorem induction_at_level_three_along_the_terms_if_every_jump_keeps_progress :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l)
+    -> (forall b. returns1(m, b, True) -> keepsAllAtLevelThree(m, l, b))
+    -> inductionAlongThree(phiTerms(m, l), phiTermOrder(m, l))
+proof
+  intro m l order linear every f props isProg
+  have principals := the_principal_terms_are_an_order[m, l] order linear
+  have jumps :
+    forall p. returns1(phiMember(m, l), p, True)
+      -> holdsAtThree(jumpedInThree(phiMember(m, l), phiOrd(m, l), f), p) {
+    intro p pIn
+    cases (the_jump_holds_at_every_principal_term_at_level_three[m, l] order linear every)[p]
+      as [atP atMembers]
+    exact atP[f] props isProg pIn
+  }
+  exact a_family_holds_of_every_list_if_its_jump_holds_of_every_member_at_level_three[phiMember(m, l),
+    phiOrd(m, l), f] principals props isProg jumps
+qed
+
+theorem the_jump_keeps_all_at_level_three_if_those_below_do :
+  forall m l a.
+    anOrder(m, l) -> linearOn(m, l) -> returns1(m, a, True)
+    -> (forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> keepsAllAtLevelThree(m, l, g))
+    -> keepsAllAtLevelThree(m, l, a)
+proof
+  intro m l a order linear aIn lower
+  have propsLower :
+    forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> keepsPropositionsAtLevelThree(m, l, g) {
+    intro g gIn gBelow
+    cases lower[g] gIn gBelow as [keepsProps keepsProg]
+    exact keepsProps
+  }
+  split
+  { exact the_jump_keeps_propositions_at_level_three[m, l, a] order linear propsLower }
+  { exact the_jump_keeps_progress_at_level_three[m, l, a] order linear aIn lower }
+qed
+
+theorem every_jump_over_numbers_keeps_all_at_level_three :
+  forall m.
+    anOrder(m, numberBelow) -> linearOn(m, numberBelow)
+    -> forall b. returns1(m, b, True) -> keepsAllAtLevelThree(m, numberBelow, b)
+proof
+  intro m order linear
+  have below :
+    forall n k.
+      returns2(numberBelow, k, n, True) -> returns1(m, k, True) -> keepsAllAtLevelThree(m, numberBelow, k) {
+    intro n
+    induction n as head tail forHead forTail
+    { intro k isBelow kIn
+      cases below_only_what_is_next isBelow as [j isN]
+      have never := atom[S, j]
+      contradiction
+    }
+    { intro k isBelow kIn
+      cases below_only_what_is_next isBelow as [j isN]
+      cases isN as [isS isTail]
+      rewrite isS in isBelow
+      by_cases k = tail as same
+      { rewrite same
+        rewrite same in kIn
+        have lower :
+          forall g. returns1(m, g, True) -> returns2(numberBelow, g, tail, True)
+            -> keepsAllAtLevelThree(m, numberBelow, g) {
+          intro g gIn gBelow
+          exact forTail[g] gBelow gIn
+        }
+        exact the_jump_keeps_all_at_level_three_if_those_below_do[m, numberBelow, tail]
+          order linear kIn lower
+      }
+      { exact forTail[k] (below_the_next_and_not_the_one_before isBelow same) kIn }
+    }
+  }
+  intro b bIn
+  exact below[S :: b, b] the_number_before_is_below[b] bIn
+qed
+
+theorem induction_at_level_three_along_the_terms_over_numbers :
+  forall m.
+    anOrder(m, numberBelow) -> linearOn(m, numberBelow)
+    -> inductionAlongThree(phiTerms(m, numberBelow), phiTermOrder(m, numberBelow))
+proof
+  intro m order linear
+  exact induction_at_level_three_along_the_terms_if_every_jump_keeps_progress[m, numberBelow] order linear
+    (every_jump_over_numbers_keeps_all_at_level_three[m] order linear)
+qed

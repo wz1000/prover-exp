@@ -1,0 +1,828 @@
+-- Propositions at level 2, and what they can say of level 1.
+--
+-- Written by generate.py at level 2; edit the templates or the
+-- theories of level 1, not this file.
+
+import ../phijumpshigh
+
+-- As lifted.px, one level up. The types of level 1 are the members of
+-- U 1, a type of level 2, so a type of level 2 can say that a program
+-- makes a type of level 1 with a member (holdsLowTwo), and says it at
+-- level 2 exactly when it is so at level 1. The forms made on U 1 are
+-- no types below level 2 and have no members there, at each lower level
+-- by the level below it; so the implications of level 2, whose premises
+-- go through such a form (guardedTwo), are never taken for ones of a lower
+-- level. Some facts of level 1 that the propositions of level 1 need
+-- are proved here too.
+
+define standsTwo(t) := Refl in t at 2
+
+-- A type of level 2 with Refl for a member if it has a member at all.
+define propositionTwo(t) := t type at 2 /\ (forall w u. w = u in t at 2 -> standsTwo(t))
+
+define propositionsTwo(f) := forall v. exists t. applies(f, v, t) /\ propositionTwo(t)
+
+define familyTwo(f) := forall v. exists t. applies(f, v, t) /\ t type at 2
+
+define holdsAtTwo(f, v) := exists t. applies(f, v, t) /\ standsTwo(t)
+
+-- A proposition of level 2 that stands, and is not of a lower level.
+notation highTrueTwo() := Id (U 1) trivial() trivial()
+
+notation guardedTwo(p) := Sigma highTrueTwo() always(p)
+
+-- The second if the first, at level 2.
+notation givesTwo(p, q) := Isect guardedTwo(p) always(q)
+
+-- That f makes of a a type of level 1 with a member.
+notation holdsLowTwo(f, a) := Id (U 1) (Id lowLying(f, a) A A) (Id lowLying(f, a) B A)
+
+theorem the_universe_of_level_zero_is_not_a_type_at_level_zero : not (U 0 type at 0)
+proof
+  intro isType
+  invert isType
+qed
+
+theorem nothing_is_in_the_universe_of_level_zero_at_level_zero : forall a b. not (a = b in U 0 at 0)
+proof
+  intro a b member
+  invert member
+qed
+
+theorem an_identity_in_the_universe_of_level_zero_is_not_a_type_at_level_zero :
+  forall x y. not (Id (U 0) x y type at 0)
+proof
+  intro x y isType
+  invert isType
+  exact the_universe_of_level_zero_is_not_a_type_at_level_zero isType1
+qed
+
+theorem nothing_is_in_an_identity_in_the_universe_of_level_zero_at_level_zero :
+  forall x y w u. not (w = u in Id (U 0) x y at 0)
+proof
+  intro x y w u member
+  invert member
+  exact an_identity_in_the_universe_of_level_zero_is_not_a_type_at_level_zero[x, y] member1
+qed
+
+theorem a_type_guarded_at_level_one_is_not_a_type_at_level_zero :
+  forall p. not (guarded(p) type at 0)
+proof
+  intro p isType
+  invert isType
+  exact an_identity_in_the_universe_of_level_zero_is_not_a_type_at_level_zero[trivial(), trivial()] isType1
+qed
+
+theorem nothing_is_in_a_type_guarded_at_level_one_at_level_zero :
+  forall p w u. not (w = u in guarded(p) at 0)
+proof
+  intro p w u member
+  invert member
+  exact a_type_guarded_at_level_one_is_not_a_type_at_level_zero[p] member1
+qed
+
+theorem an_implication_of_level_one_is_not_a_type_at_level_zero :
+  forall p q. not (givesHigh(p, q) type at 0)
+proof
+  intro p q isType
+  invert isType
+  exact a_type_guarded_at_level_one_is_not_a_type_at_level_zero[p] isType1
+qed
+
+theorem nothing_is_in_an_implication_of_level_one_at_level_zero :
+  forall p q w u. not (w = u in givesHigh(p, q) at 0)
+proof
+  intro p q w u member
+  invert member
+  exact an_implication_of_level_one_is_not_a_type_at_level_zero[p, q] member1
+qed
+
+theorem the_universe_of_level_one_is_not_a_type_at_level_zero : not (U 1 type at 0)
+proof
+  intro isType
+  invert isType
+qed
+
+theorem nothing_is_in_the_universe_of_level_one_at_level_zero : forall a b. not (a = b in U 1 at 0)
+proof
+  intro a b member
+  invert member
+qed
+
+theorem an_identity_in_the_universe_of_level_one_is_not_a_type_at_level_zero :
+  forall x y. not (Id (U 1) x y type at 0)
+proof
+  intro x y isType
+  invert isType
+  exact the_universe_of_level_one_is_not_a_type_at_level_zero isType1
+qed
+
+theorem nothing_is_in_an_identity_in_the_universe_of_level_one_at_level_zero :
+  forall x y w u. not (w = u in Id (U 1) x y at 0)
+proof
+  intro x y w u member
+  invert member
+  exact an_identity_in_the_universe_of_level_one_is_not_a_type_at_level_zero[x, y] member1
+qed
+
+theorem a_type_guarded_at_level_two_is_not_a_type_at_level_zero :
+  forall p. not (guardedTwo(p) type at 0)
+proof
+  intro p isType
+  invert isType
+  exact an_identity_in_the_universe_of_level_one_is_not_a_type_at_level_zero[trivial(), trivial()] isType1
+qed
+
+theorem nothing_is_in_a_type_guarded_at_level_two_at_level_zero :
+  forall p w u. not (w = u in guardedTwo(p) at 0)
+proof
+  intro p w u member
+  invert member
+  exact a_type_guarded_at_level_two_is_not_a_type_at_level_zero[p] member1
+qed
+
+theorem an_implication_of_level_two_is_not_a_type_at_level_zero :
+  forall p q. not (givesTwo(p, q) type at 0)
+proof
+  intro p q isType
+  invert isType
+  exact a_type_guarded_at_level_two_is_not_a_type_at_level_zero[p] isType1
+qed
+
+theorem nothing_is_in_an_implication_of_level_two_at_level_zero :
+  forall p q w u. not (w = u in givesTwo(p, q) at 0)
+proof
+  intro p q w u member
+  invert member
+  exact an_implication_of_level_two_is_not_a_type_at_level_zero[p, q] member1
+qed
+
+theorem the_universe_of_level_one_is_not_a_type_at_level_one : not (U 1 type at 1)
+proof
+  intro isType
+  invert isType
+  exact the_universe_of_level_one_is_not_a_type_at_level_zero isType1
+qed
+
+theorem nothing_is_in_the_universe_of_level_one_at_level_one : forall a b. not (a = b in U 1 at 1)
+proof
+  intro a b member
+  invert member
+  exact nothing_is_in_the_universe_of_level_one_at_level_zero[a, b] member1
+qed
+
+theorem an_identity_in_the_universe_of_level_one_is_not_a_type_at_level_one :
+  forall x y. not (Id (U 1) x y type at 1)
+proof
+  intro x y isType
+  invert isType
+  { exact the_universe_of_level_one_is_not_a_type_at_level_one isType1 }
+  { exact an_identity_in_the_universe_of_level_one_is_not_a_type_at_level_zero[x, y] isType1 }
+qed
+
+theorem nothing_is_in_an_identity_in_the_universe_of_level_one_at_level_one :
+  forall x y w u. not (w = u in Id (U 1) x y at 1)
+proof
+  intro x y w u member
+  invert member
+  { exact an_identity_in_the_universe_of_level_one_is_not_a_type_at_level_one[x, y] member1 }
+  { exact nothing_is_in_an_identity_in_the_universe_of_level_one_at_level_zero[x, y, w, u] member1 }
+qed
+
+theorem a_type_guarded_at_level_two_is_not_a_type_at_level_one :
+  forall p. not (guardedTwo(p) type at 1)
+proof
+  intro p isType
+  invert isType
+  { exact an_identity_in_the_universe_of_level_one_is_not_a_type_at_level_one[trivial(), trivial()] isType1 }
+  { exact a_type_guarded_at_level_two_is_not_a_type_at_level_zero[p] isType1 }
+qed
+
+theorem nothing_is_in_a_type_guarded_at_level_two_at_level_one :
+  forall p w u. not (w = u in guardedTwo(p) at 1)
+proof
+  intro p w u member
+  invert member
+  { exact a_type_guarded_at_level_two_is_not_a_type_at_level_one[p] member1 }
+  { exact nothing_is_in_a_type_guarded_at_level_two_at_level_zero[p, w, u] member1 }
+qed
+
+theorem an_implication_of_level_two_is_not_a_type_at_level_one :
+  forall p q. not (givesTwo(p, q) type at 1)
+proof
+  intro p q isType
+  invert isType
+  { exact a_type_guarded_at_level_two_is_not_a_type_at_level_one[p] isType1 }
+  { exact an_implication_of_level_two_is_not_a_type_at_level_zero[p, q] isType1 }
+qed
+
+theorem nothing_is_in_an_implication_of_level_two_at_level_one :
+  forall p q w u. not (w = u in givesTwo(p, q) at 1)
+proof
+  intro p q w u member
+  invert member
+  { exact an_implication_of_level_two_is_not_a_type_at_level_one[p, q] member1 }
+  { exact nothing_is_in_an_implication_of_level_two_at_level_zero[p, q, w, u] member1 }
+qed
+
+theorem the_family_of_a_low_lying_type_at_level_zero :
+  forall fam arg. lowLying(fam, arg) type at 0 -> exists t. applies(fam, arg, t) /\ t type at 0
+proof
+  intro fam arg isType
+  invert isType
+  have both := any_two_trees_are_equal_in_everything[A, A]
+  cases isType2[A, A] both as [c c2 ran ran2 same]
+  have isSame := a_program_returns_one_value ran ran2
+  rewrite <- isSame in same
+  cases ran as [k run]
+  symex run depth 2
+  exists c
+  split
+  { evaluate }
+  { exact same }
+qed
+
+theorem what_is_in_a_low_lying_type_at_level_zero :
+  forall fam arg x y.
+    x = y in lowLying(fam, arg) at 0
+    -> exists t w. applies(fam, arg, t) /\ t type at 0 /\ w in t at 0
+proof
+  intro fam arg x y member
+  invert member
+  cases the_family_of_a_low_lying_type_at_level_zero[fam, arg] member1 as [t ran tType]
+  cases member3 as [k run]
+  symex run depth 2
+  have ranC : applies(fam, arg, c) { evaluate }
+  have same := a_program_returns_one_value ran ranC
+  rewrite <- same in member4
+  exists t w
+  split
+  { exact ran }
+  { split
+    { exact tType }
+    { exact member4 }
+  }
+qed
+
+theorem what_an_identity_of_low_lying_types_says_at_level_zero :
+  forall fam arg.
+    Id lowLying(fam, arg) A A = Id lowLying(fam, arg) B A type at 0
+    -> exists t w. applies(fam, arg, t) /\ t type at 0 /\ w in t at 0
+proof
+  intro fam arg sameTypes
+  invert sameTypes
+  have way := sameTypes2
+  cases way
+  { exact what_is_in_a_low_lying_type_at_level_zero[fam, arg, A, B] way1 }
+  { contradiction }
+qed
+
+theorem the_ends_of_an_identity_with_a_member_are_equal_at_level_zero :
+  forall ty x y w u. w = u in Id ty x y at 0 -> x = y in ty at 0
+proof
+  intro ty x y w u member
+  cases a_member_of_an_identity_is_refl member as [isW isU same]
+  exact same
+qed
+
+theorem a_type_that_is_every_has_types_at_level_zero :
+  forall fam v. every(fam) type at 0 -> exists t. applies(fam, v, t) /\ t type at 0
+proof
+  intro fam v isType
+  invert isType
+  have itself : v in Tree at 0 { constructor tree }
+  cases isType2[v, v] itself as [c c2 ran ran2 same]
+  have isSame := a_program_returns_one_value ran ran2
+  rewrite <- isSame in same
+  exists c
+  split
+  { exact ran }
+  { exact same }
+qed
+
+theorem everything_is_a_type_at_level_one : everything() type at 1
+proof
+  constructor lower
+  exact everything_is_a_type
+qed
+
+theorem any_two_trees_are_equal_in_everything_at_level_one : forall a b. a = b in everything() at 1
+proof
+  intro a b
+  constructor lower
+  exact any_two_trees_are_equal_in_everything[a, b]
+qed
+
+theorem lying_low_is_a_type_at_level_one :
+  forall f a t. applies(f, a, t) -> t type at 1 -> lowLying(f, a) type at 1
+proof
+  intro f a t ran isType
+  constructor set
+  { exact everything_is_a_type_at_level_one }
+  { intro x y same
+    exists t t
+    cases ran as [k run]
+    symex run depth 1
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { exact isType }
+    }
+  }
+qed
+
+theorem the_family_of_a_low_lying_type_at_level_one :
+  forall fam arg. lowLying(fam, arg) type at 1 -> exists t. applies(fam, arg, t) /\ t type at 1
+proof
+  intro fam arg isType
+  invert isType
+  {
+  have both := any_two_trees_are_equal_in_everything_at_level_one[A, A]
+  cases isType2[A, A] both as [c c2 ran ran2 same]
+  have isSame := a_program_returns_one_value ran ran2
+  rewrite <- isSame in same
+  cases ran as [k run]
+  symex run depth 2
+  exists c
+  split
+  { evaluate }
+  { exact same }
+  }
+  { cases the_family_of_a_low_lying_type_at_level_zero[fam, arg] isType1 as [made ran madeType]
+    exists made
+    split
+    { exact ran }
+    { constructor lower
+    }
+  }
+qed
+
+theorem what_is_in_a_low_lying_type_at_level_one :
+  forall fam arg x y.
+    x = y in lowLying(fam, arg) at 1
+    -> exists t w. applies(fam, arg, t) /\ t type at 1 /\ w in t at 1
+proof
+  intro fam arg x y member
+  invert member
+  {
+  cases the_family_of_a_low_lying_type_at_level_one[fam, arg] member1 as [t ran tType]
+  cases member3 as [k run]
+  symex run depth 2
+  have ranC : applies(fam, arg, c) { evaluate }
+  have same := a_program_returns_one_value ran ranC
+  rewrite <- same in member4
+  exists t w
+  split
+  { exact ran }
+  { split
+    { exact tType }
+    { exact member4 }
+  }
+  }
+  { cases what_is_in_a_low_lying_type_at_level_zero[fam, arg, x, y] member1 as [made held ran madeType inMade]
+    exists made held
+    split
+    { exact ran }
+    { split
+      { constructor lower
+      }
+      { constructor lower
+      }
+    }
+  }
+qed
+
+theorem what_an_identity_of_low_lying_types_says_at_level_one :
+  forall fam arg.
+    Id lowLying(fam, arg) A A = Id lowLying(fam, arg) B A type at 1
+    -> exists t w. applies(fam, arg, t) /\ t type at 1 /\ w in t at 1
+proof
+  intro fam arg sameTypes
+  invert sameTypes
+  {
+  have way := sameTypes2
+  cases way
+  { exact what_is_in_a_low_lying_type_at_level_one[fam, arg, A, B] way1 }
+  { contradiction }
+  }
+  { cases what_an_identity_of_low_lying_types_says_at_level_zero[fam, arg] sameTypes1 as [made held ran madeType inMade]
+    exists made held
+    split
+    { exact ran }
+    { split
+      { constructor lower
+      }
+      { constructor lower
+      }
+    }
+  }
+qed
+
+theorem the_ends_of_an_identity_with_a_member_are_equal_at_level_one :
+  forall ty x y w u. w = u in Id ty x y at 1 -> x = y in ty at 1
+proof
+  intro ty x y w u member
+  invert member
+  { exact member2 }
+  { constructor lower
+    exact the_ends_of_an_identity_with_a_member_are_equal_at_level_zero[ty, x, y, w, u] member1
+  }
+qed
+
+theorem a_type_that_is_every_has_types_at_level_one :
+  forall fam v. every(fam) type at 1 -> exists t. applies(fam, v, t) /\ t type at 1
+proof
+  intro fam v isType
+  invert isType
+  {
+  have itself : v in Tree at 1 { constructor tree }
+  cases isType2[v, v] itself as [c c2 ran ran2 same]
+  have isSame := a_program_returns_one_value ran ran2
+  rewrite <- isSame in same
+  exists c
+  split
+  { exact ran }
+  { exact same }
+  }
+  { cases a_type_that_is_every_has_types_at_level_zero[fam, v] isType1 as [made ran madeType]
+    exists made
+    split
+    { exact ran }
+    { constructor lower
+    }
+  }
+qed
+
+theorem a_high_implication_that_is_a_type_has_a_premise_that_is_a_type :
+  forall p q. givesHigh(p, q) type at 1 -> p type at 1
+proof
+  intro p q isType
+  invert isType
+  { have guardedType := isType1
+    invert guardedType
+    { cases guardedType2[Refl, Refl] the_high_truth_stands as [c c2 ran ran2 same]
+      have isSame := a_program_returns_one_value ran ran2
+      rewrite <- isSame in same
+      cases ran as [k run]
+      symex run depth 1
+      exact same
+    }
+    { exfalso
+      exact a_type_guarded_at_level_one_is_not_a_type_at_level_zero[p] guardedType1
+    }
+  }
+  { exfalso
+    exact an_implication_of_level_one_is_not_a_type_at_level_zero[p, q] isType1
+  }
+qed
+
+theorem equal_in_the_universe_is_equal_as_types_at_level_two :
+  forall a b. a = b in U 1 at 2 -> a = b type at 1
+proof
+  intro a b same
+  invert same
+  { assumption }
+  { exfalso
+    exact nothing_is_in_the_universe_of_level_one_at_level_one[a, b] same1
+  }
+qed
+
+theorem the_high_truth_is_a_type_at_level_two : highTrueTwo() type at 2
+proof
+  constructor id
+  { constructor universe-1 }
+  { right reflexivity }
+  { right reflexivity }
+qed
+
+theorem the_high_truth_stands_at_level_two : standsTwo(highTrueTwo())
+proof
+  constructor id
+  { exact the_high_truth_is_a_type_at_level_two }
+  { constructor universe-1
+    exact an_identity_of_trees_is_a_type_at_level_one[Nil, Nil]
+  }
+qed
+
+theorem a_guarded_type_is_a_type_at_level_two : forall p. p type at 2 -> guardedTwo(p) type at 2
+proof
+  intro p pType
+  constructor sigma
+  { exact the_high_truth_is_a_type_at_level_two }
+  { intro x y same
+    exists p p
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { exact pType }
+    }
+  }
+qed
+
+theorem what_is_guarded_was_there_at_level_two :
+  forall p a b.
+    a = b in guardedTwo(p) at 2 -> exists x y. a = Refl :: x /\ b = Refl :: y /\ x = y in p at 2
+proof
+  intro p a b same
+  invert same
+  { have head := same2
+    invert head
+    { cases same3 as [k run]
+      symex run depth 1
+      exists a' b'
+      split
+      { reflexivity }
+      { split
+        { reflexivity }
+        { exact same4 }
+      }
+    }
+    { exfalso
+      exact nothing_is_in_an_identity_in_the_universe_of_level_one_at_level_one head1
+    }
+  }
+  { exfalso
+    exact nothing_is_in_a_type_guarded_at_level_two_at_level_one[p, a, b] same1
+  }
+qed
+
+theorem what_is_there_is_guarded_at_level_two :
+  forall p x y. p type at 2 -> x = y in p at 2 -> Refl :: x = Refl :: y in guardedTwo(p) at 2
+proof
+  intro p x y pType same
+  have isType := a_guarded_type_is_a_type_at_level_two[p] pType
+  constructor sigma with c := p
+  { exact the_high_truth_stands_at_level_two }
+  { evaluate }
+qed
+
+theorem a_high_implication_is_a_type_at_level_two :
+  forall p q. p type at 2 -> q type at 2 -> givesTwo(p, q) type at 2
+proof
+  intro p q pType qType
+  constructor isect
+  { exact a_guarded_type_is_a_type_at_level_two[p] pType }
+  { intro x y same
+    exists q q
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { exact qType }
+    }
+  }
+qed
+
+theorem a_high_implication_stands_at_level_two :
+  forall p q.
+    p type at 2 -> q type at 2 -> (forall x y. x = y in p at 2 -> standsTwo(q))
+    -> standsTwo(givesTwo(p, q))
+proof
+  intro p q pType qType passing
+  have isType := a_high_implication_is_a_type_at_level_two pType qType
+  constructor isect
+  intro a b same
+  cases what_is_guarded_was_there_at_level_two[p, a, b] same as [x y isA isB inP]
+  exists q
+  split
+  { evaluate }
+  { exact passing[x, y] inP }
+qed
+
+theorem a_high_implication_passes_on_at_level_two :
+  forall p q w v.
+    w = v in givesTwo(p, q) at 2
+    -> forall x y. p type at 2 -> x = y in p at 2 -> w = v in q at 2
+proof
+  intro p q w v equal x y pType same
+  invert equal
+  { have guardedSame := what_is_there_is_guarded_at_level_two[p, x, y] pType same
+    cases equal2[Refl :: x, Refl :: y] guardedSame as [c typed inC]
+    cases typed as [level run]
+    symex run depth 2
+    exact inC
+  }
+  { exfalso
+    exact nothing_is_in_an_implication_of_level_two_at_level_one[p, q, w, v] equal1
+  }
+qed
+
+-- Of every tree, at level 2.
+
+theorem equal_trees_are_identical_at_level_two : forall a b. a = b in Tree at 2 -> a = b
+proof
+  intro a b equal
+  invert equal
+  { reflexivity }
+  { exact equal_trees_are_identical_at_level_one[a, b] equal1 }
+qed
+
+theorem every_is_a_type_at_level_two : forall f. familyTwo(f) -> every(f) type at 2
+proof
+  intro f isFamily
+  constructor isect
+  { constructor tree }
+  { intro x y same
+    have identical := equal_trees_are_identical_at_level_two[x, y] same
+    rewrite identical
+    cases isFamily[y] as [made typed madeType]
+    exists made made
+    split
+    { exact typed }
+    { split
+      { exact typed }
+      { exact madeType }
+    }
+  }
+qed
+
+theorem every_stands_at_level_two :
+  forall f. familyTwo(f) -> (forall v t. applies(f, v, t) -> standsTwo(t)) -> standsTwo(every(f))
+proof
+  intro f isFamily each
+  have isType := every_is_a_type_at_level_two isFamily
+  constructor isect
+  intro x y same
+  have identical := equal_trees_are_identical_at_level_two[x, y] same
+  rewrite identical
+  cases isFamily[y] as [made typed madeType]
+  exists made
+  split
+  { exact typed }
+  { exact each[y, made] typed }
+qed
+
+theorem every_holds_of_each_at_level_two :
+  forall f w u. w = u in every(f) at 2 -> forall v t. applies(f, v, t) -> w = u in t at 2
+proof
+  intro f w u equal v t applying
+  invert equal
+  { have itself : v in Tree at 2 { constructor tree }
+    cases equal2[v, v] itself as [c typed inC]
+    have same := a_program_returns_one_value typed applying
+    rewrite same in inC
+    exact inC
+  }
+  { constructor lower
+    exact every_holds_of_each_at_level_one equal1 applying
+  }
+qed
+
+-- Tests.
+
+theorem an_identity_of_trees_is_a_type_at_level_two : forall a b. Id Tree a b type at 2
+proof
+  intro a b
+  constructor lower
+  exact an_identity_of_trees_is_a_type_at_level_one[a, b]
+qed
+
+theorem an_equation_stands_at_level_two : forall a. standsTwo(Id Tree a a)
+proof
+  intro a
+  constructor lower
+  exact an_equation_stands_at_level_one[a]
+qed
+
+theorem a_test_with_a_member_at_level_two_passed :
+  forall a b w u. w = u in Id Tree a b at 2 -> a = b /\ w = Refl /\ u = Refl
+proof
+  intro a b w u member
+  invert member
+  { split
+    { exact equal_trees_are_identical_at_level_two[a, b] member2 }
+    { split { reflexivity } { reflexivity } }
+  }
+  { exact a_test_with_a_member_at_level_one_passed[a, b, w, u] member1 }
+qed
+
+theorem a_test_is_a_proposition_at_level_two : forall a b. propositionTwo(Id Tree a b)
+proof
+  intro a b
+  split
+  { exact an_identity_of_trees_is_a_type_at_level_two[a, b] }
+  { intro w u member
+    cases a_test_with_a_member_at_level_two_passed[a, b, w, u] member as [same isW isU]
+    rewrite same
+    exact an_equation_stands_at_level_two[b]
+  }
+qed
+
+theorem a_test_that_stands_high_passed_at_level_two : forall a b. standsTwo(Id Tree a b) -> a = b
+proof
+  intro a b standing
+  cases a_test_with_a_member_at_level_two_passed[a, b, Refl, Refl] standing as [same isW isU]
+  exact same
+qed
+
+-- Propositions made from propositions.
+
+theorem a_high_implication_is_a_proposition_at_level_two :
+  forall p q. p type at 2 -> propositionTwo(q) -> propositionTwo(givesTwo(p, q))
+proof
+  intro p q pType qProp
+  cases qProp as [qType qCanon]
+  split
+  { exact a_high_implication_is_a_type_at_level_two pType qType }
+  { intro w u member
+    have passing : forall former latter. former = latter in p at 2 -> standsTwo(q) {
+      intro former latter same
+      exact qCanon[w, u] ((a_high_implication_passes_on_at_level_two member)[former, latter] pType same)
+    }
+    exact a_high_implication_stands_at_level_two pType qType passing
+  }
+qed
+
+theorem a_universal_is_a_proposition_at_level_two :
+  forall f.
+    familyTwo(f) -> (forall v t. applies(f, v, t) -> propositionTwo(t))
+    -> propositionTwo(every(f))
+proof
+  intro f isFamily eachProp
+  split
+  { exact every_is_a_type_at_level_two isFamily }
+  { intro w u member
+    have each : forall any made. applies(f, any, made) -> standsTwo(made) {
+      intro any made applying
+      cases eachProp[any, made] applying as [madeType madeCanon]
+      exact madeCanon[w, u] ((every_holds_of_each_at_level_two member)[any, made] applying)
+    }
+    exact every_stands_at_level_two isFamily each
+  }
+qed
+
+-- What a type of level 1 says, said at level 2.
+
+theorem holding_low_is_a_type_at_level_two : forall f a. holdsLowTwo(f, a) type at 2
+proof
+  intro f a
+  constructor id
+  { constructor universe-1 }
+  { right reflexivity }
+  { right reflexivity }
+qed
+
+theorem what_holds_low_stands_high_at_level_two :
+  forall f a t w. applies(f, a, t) -> t type at 1 -> w in t at 1 -> standsTwo(holdsLowTwo(f, a))
+proof
+  intro f a t w ran isType member
+  have lowType := lying_low_is_a_type_at_level_one[f, a, t] ran isType
+  have apart : A = B in lowLying(f, a) at 1 {
+    constructor set with c := t, w := w
+    { exact any_two_trees_are_equal_in_everything_at_level_one[A, B] }
+    { cases ran as [k run]
+      symex run depth 1
+      evaluate
+    }
+  }
+  constructor id
+  { exact holding_low_is_a_type_at_level_two[f, a] }
+  { constructor universe-1
+    constructor id
+    { left exact apart }
+    { right reflexivity }
+  }
+qed
+
+theorem what_stands_high_holds_low_at_level_two :
+  forall f a.
+    standsTwo(holdsLowTwo(f, a))
+    -> exists t w. applies(f, a, t) /\ t type at 1 /\ w in t at 1
+proof
+  intro f a standing
+  invert standing
+  { have sameTypes := equal_in_the_universe_is_equal_as_types_at_level_two standing2
+    exact what_an_identity_of_low_lying_types_says_at_level_one[f, a] sameTypes
+  }
+  { exfalso
+    exact nothing_is_in_an_identity_in_the_universe_of_level_one_at_level_one standing1
+  }
+qed
+
+theorem holding_low_is_a_proposition_at_level_two : forall f a. propositionTwo(holdsLowTwo(f, a))
+proof
+  intro f a
+  split
+  { exact holding_low_is_a_type_at_level_two[f, a] }
+  { intro w u member
+    invert member
+    { exact member }
+    { exfalso
+      exact nothing_is_in_an_identity_in_the_universe_of_level_one_at_level_one member1
+    }
+  }
+qed
+
+-- The program that makes holdsLowTwo.
+def holdsLowAtTwo = fun g a ->
+  Id (U 1)
+    (Id (Set (Isect (Id Tree A B) (Clo [Tree] (Var 1))) (Clo [g, a] (App (Var 1) (Var 2)))) A A)
+    (Id (Set (Isect (Id Tree A B) (Clo [Tree] (Var 1))) (Clo [g, a] (App (Var 1) (Var 2)))) B A)
+
+theorem holdsLowAt_returns_at_level_two : forall g a. returns2(holdsLowAtTwo, g, a, holdsLowTwo(g, a))
+proof
+  intro g a
+  evaluate
+qed
