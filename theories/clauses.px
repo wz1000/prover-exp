@@ -1,7 +1,7 @@
 -- What a predicate unfolds to at closed arguments is true when one of
 -- its clauses holds of what the arguments stand for: when for some trees
 -- for its variables its patterns stand for those and its premises are
--- true.
+-- true. And it is in scope, as its clauses are.
 
 import sequents
 import unfolding
@@ -1400,7 +1400,9 @@ proof
         cases typeClauses_are_in_scope higher as [cs2 ranTable2 tableInScope]
         have same := evaluates_one_value ranTable2 ranTable
         rewrite same in tableInScope
-        have listed1 : returns1(clauses, SameType universe, cs) { evaluate_by_cases closed typeClauses }
+        have listed1 : returns1(clauses, SameType universe, cs) {
+          evaluate_by_cases closed typeClauses
+        }
         exact what_a_predicate_unfolds_to_is_in_scope
           listed1 tableClauses tableInScope some counted closedArgs unfolded
       }

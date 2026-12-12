@@ -118,7 +118,7 @@ proof
   exact back run
 qed
 
--- The tree is no pair.
+-- What the variable bound i binders out stands for is no pair.
 notation noPairAt(i) := All (All (Imp (Equal (Bound (S :: S :: i)) (Pair (Bound 1) (Bound 0))) Bot))
 
 theorem what_is_no_pair :
@@ -156,7 +156,8 @@ proof
   { intro isAtomic
     have outer :
       forall former.
-        trueIn(former :: bs, fs, All (Imp (Equal (Bound (S :: S :: i)) (Pair (Bound 1) (Bound 0))) Bot)) {
+        trueIn(former :: bs, fs,
+          All (Imp (Equal (Bound (S :: S :: i)) (Pair (Bound 1) (Bound 0))) Bot)) {
       intro former
       have inner :
         forall latter.
@@ -167,7 +168,8 @@ proof
           evaluate
         }
         have right1 :
-          returns3(valueIn, latter :: former :: bs, fs, Pair (Bound 1) (Bound 0), former :: latter) {
+          returns3(valueIn, latter :: former :: bs, fs, Pair (Bound 1) (Bound 0),
+            former :: latter) {
           evaluate
         }
         have refuting :
