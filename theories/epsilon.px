@@ -1,0 +1,960 @@
+-- Induction up to the next ε-number.
+--
+-- Over an order, notations are the lists of exponents, none greater
+-- than the one before it, and an exponent is a member of the order,
+-- tagged Base, or again a notation. The members of the order come
+-- before the notations. If the order stands for an ordinal β, a member
+-- stands for itself, a notation t as an exponent for β + t, and a
+-- notation for the sum of ω to the power of each of its exponents; so
+-- the notations stand for the ordinals below the least ε-number above
+-- β. Over the empty order they are those below ε₀.
+
+import exponentiation
+
+def isBase = fun x -> case x of { Base :: u -> True ; _ -> False }
+
+def memberOf = fun x -> case x of { t :: u -> u ; _ -> x }
+
+-- Whether x is below y, as exponents.
+def rec exponentBelow = fun l x y ->
+  if isBase x
+    then (if isBase y then l (memberOf x) (memberOf y) else True)
+    else
+      (if isBase y
+        then False
+        else lexBelow (Clo [exponentBelow, l] (App (App (Var 1) (Var 2)) (Var 0))) x y)
+
+-- Whether x is an exponent.
+def rec exponentIn = fun m l x ->
+  if isBase x
+    then m (memberOf x)
+    else
+      isDescending
+        (Clo [exponentIn, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0)))
+        (Clo [exponentBelow, l] (App (App (Var 1) (Var 2)) (Var 0)))
+        x
+
+notation expOrder(l) := Clo [exponentBelow, l] (App (App (Var 1) (Var 2)) (Var 0))
+
+notation expMember(m, l) := Clo [exponentIn, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0))
+
+notation epsilonMember(m, l) := listsOf(expMember(m, l), expOrder(l))
+
+notation epsilonOrder(l) := lexOf(expOrder(l))
+
+-- Not a member of the order underneath.
+define untagged(x) := returns1(isBase, x, False)
+
+-- Tagged or not.
+
+theorem isBase_returns : forall x. exists w. returns1(isBase, x, w)
+proof
+  intro x
+  evaluate_by_cases
+qed
+
+theorem a_tagged_member_is_based : forall u. returns1(isBase, Base :: u, True)
+proof
+  intro u
+  evaluate
+qed
+
+theorem what_is_based_is_tagged : forall x. returns1(isBase, x, True) -> exists u. x = Base :: u
+proof
+  intro x based
+  cases based as [level testing]
+  symex testing depth 4
+  have isX : x = x { reflexivity }
+  find (tag :: rest) = whole as xParts
+  exists rest
+  reflexivity
+qed
+
+theorem what_is_not_based_is_untagged :
+  forall x w. returns1(isBase, x, w) -> not (w = True) -> untagged(x)
+proof
+  intro x w tested isNot
+  cases tested as [level testing]
+  symex testing depth 4
+  evaluate
+qed
+
+theorem the_empty_list_is_untagged : untagged(Nil)
+proof
+  evaluate
+qed
+
+theorem a_list_after_a_list_is_untagged : forall h t u. untagged((h :: t) :: u)
+proof
+  intro h t u
+  evaluate
+qed
+
+theorem a_list_after_the_empty_list_is_untagged : forall u. untagged(Nil :: u)
+proof
+  intro u
+  evaluate
+qed
+
+-- How exponents compare.
+
+theorem members_compare_as_they_did :
+  forall l u v w. returns2(l, u, v, w) -> returns3(exponentBelow, l, Base :: u, Base :: v, w)
+proof
+  intro l u v w compared
+  cases compared as [level comparing]
+  symex comparing depth 2
+  evaluate
+qed
+
+theorem members_come_first :
+  forall l u y. untagged(y) -> returns3(exponentBelow, l, Base :: u, y, True)
+proof
+  intro l u y yUntagged
+  evaluate
+qed
+
+theorem notations_come_after :
+  forall l x v. untagged(x) -> returns3(exponentBelow, l, x, Base :: v, False)
+proof
+  intro l x v xUntagged
+  evaluate
+qed
+
+theorem notations_compare_as_lists :
+  forall l x y w.
+    untagged(x) -> untagged(y) -> returns3(lexBelow, expOrder(l), x, y, w)
+    -> returns3(exponentBelow, l, x, y, w)
+proof
+  intro l x y w xUntagged yUntagged ran
+  evaluate
+qed
+
+theorem the_order_of_exponents_answers_as_exponentBelow :
+  forall l x y w. returns3(exponentBelow, l, x, y, w) -> returns2(expOrder(l), x, y, w)
+proof
+  intro l x y w ran
+  evaluate
+qed
+
+theorem exponentBelow_returns :
+  forall m l.
+    anOrder(m, l)
+    -> forall y x.
+         (exists w. returns3(exponentBelow, l, x, y, w))
+         /\ (exists w. returns3(lexBelow, expOrder(l), x, y, w))
+proof
+  intro m l order y
+  cases order as [mAnswers lAnswers lTransitive]
+  induction y as head tail forHead forTail
+  { intro x
+    have yUntagged : untagged(y) { evaluate }
+    have lexAnswers : exists w. returns3(lexBelow, expOrder(l), x, y, w) { evaluate_by_cases }
+    split
+    { cases isBase_returns[x] as [w1 tested]
+      by_cases w1 = True as isTrue
+      { rewrite isTrue in tested
+        cases what_is_based_is_tagged tested as [u isX]
+        rewrite isX
+        exists True
+        exact members_come_first[l, u, y] yUntagged
+      }
+      { have xUntagged := what_is_not_based_is_untagged tested isTrue
+        cases lexAnswers as [w2 ran2]
+        exists w2
+        exact notations_compare_as_lists xUntagged yUntagged ran2
+      }
+    }
+    { exact lexAnswers }
+  }
+  { intro x
+    have lexAnswers : exists w. returns3(lexBelow, expOrder(l), x, head :: tail, w) {
+      cases a_tree_is_a_pair_or_not[x] as [least rest isX]
+      { rewrite isX
+        cases forHead[least] as [headAnswers headLex]
+        cases headAnswers as [w1 ran1]
+        cases forTail[rest] as [tailAnswers tailLex]
+        cases tailLex as [w2 ran2]
+        evaluate_by_cases closed lexBelow exponentBelow
+      }
+      { evaluate_by_cases closed lexBelow }
+    }
+    split
+    { cases isBase_returns[head :: tail] as [w3 testedY]
+      cases isBase_returns[x] as [w1 tested]
+      by_cases w1 = True as isTrue
+      { rewrite isTrue in tested
+        cases what_is_based_is_tagged tested as [u isX]
+        rewrite isX
+        by_cases w3 = True as yIsTrue
+        { rewrite yIsTrue in testedY
+          cases what_is_based_is_tagged testedY as [v isY]
+          rewrite isY
+          cases lAnswers[u, v] as [w4 compared]
+          exists w4
+          exact members_compare_as_they_did compared
+        }
+        { have yUntagged := what_is_not_based_is_untagged testedY yIsTrue
+          exists True
+          exact members_come_first[l, u, head :: tail] yUntagged
+        }
+      }
+      { have xUntagged := what_is_not_based_is_untagged tested isTrue
+        by_cases w3 = True as yIsTrue
+        { rewrite yIsTrue in testedY
+          cases what_is_based_is_tagged testedY as [v isY]
+          rewrite isY
+          exists False
+          exact notations_come_after[l, x, v] xUntagged
+        }
+        { have yUntagged := what_is_not_based_is_untagged testedY yIsTrue
+          cases lexAnswers as [w2 ran2]
+          exists w2
+          exact notations_compare_as_lists xUntagged yUntagged ran2
+        }
+      }
+    }
+    { exact lexAnswers }
+  }
+qed
+theorem exponentBelow_answers_as_the_order_of_exponents :
+  forall m l.
+    anOrder(m, l)
+    -> forall x y w. returns2(expOrder(l), x, y, w) -> returns3(exponentBelow, l, x, y, w)
+proof
+  intro m l order x y w ran
+  cases (exponentBelow_returns[m, l] order)[y, x] as [answers lexAnswers]
+  cases answers as [v ranV]
+  have other := the_order_of_exponents_answers_as_exponentBelow[l, x, y, v] ranV
+  have same := evaluates_one_value ran other
+  rewrite same
+  exact ranV
+qed
+
+theorem exponentBelow_answers_as_lists :
+  forall m l.
+    anOrder(m, l)
+    -> forall x y w.
+         untagged(x) -> untagged(y) -> returns3(exponentBelow, l, x, y, w)
+         -> returns3(lexBelow, expOrder(l), x, y, w)
+proof
+  intro m l order x y w xUntagged yUntagged ran
+  cases (exponentBelow_returns[m, l] order)[y, x] as [answers lexAnswers]
+  cases lexAnswers as [v ranV]
+  have other := notations_compare_as_lists xUntagged yUntagged ranV
+  have same := evaluates_one_value ran other
+  rewrite same
+  exact ranV
+qed
+
+theorem members_answer_as_they_compare :
+  forall m l.
+    anOrder(m, l)
+    -> forall u v w. returns3(exponentBelow, l, Base :: u, Base :: v, w) -> returns2(l, u, v, w)
+proof
+  intro m l order u v w ran
+  cases order as [mAnswers lAnswers lTransitive]
+  cases lAnswers[u, v] as [w2 compared]
+  have other := members_compare_as_they_did compared
+  have same := evaluates_one_value ran other
+  rewrite same
+  exact compared
+qed
+
+-- The order of exponents is transitive where the order of notations is.
+theorem exponents_are_transitive_where_lists_are :
+  forall m l.
+    anOrder(m, l)
+    -> forall y.
+         (forall x z.
+            lexLess(expOrder(l), x, y) -> lexLess(expOrder(l), y, z) -> lexLess(expOrder(l), x, z))
+         -> forall x z.
+              returns3(exponentBelow, l, x, y, True) -> returns3(exponentBelow, l, y, z, True)
+              -> returns3(exponentBelow, l, x, z, True)
+proof
+  intro m l order y lexPart x z first second
+  cases order as [mAnswers lAnswers lTransitive]
+  cases isBase_returns[y] as [wy testedY]
+  cases isBase_returns[x] as [wx testedX]
+  cases isBase_returns[z] as [wz testedZ]
+  by_cases wy = True as yTagged
+  { rewrite yTagged in testedY
+    cases what_is_based_is_tagged testedY as [v isY]
+    rewrite isY in first
+    rewrite isY in second
+    by_cases wx = True as xTagged
+    { rewrite xTagged in testedX
+      cases what_is_based_is_tagged testedX as [u isX]
+      rewrite isX
+      rewrite isX in first
+      have uv := (members_answer_as_they_compare[m, l] order)[u, v, True] first
+      by_cases wz = True as zTagged
+      { rewrite zTagged in testedZ
+        cases what_is_based_is_tagged testedZ as [w isZ]
+        rewrite isZ
+        rewrite isZ in second
+        have vw := (members_answer_as_they_compare[m, l] order)[v, w, True] second
+        exact members_compare_as_they_did (lTransitive uv vw)
+      }
+      { have zUntagged := what_is_not_based_is_untagged testedZ zTagged
+        exact members_come_first[l, u, z] zUntagged
+      }
+    }
+    { have xUntagged := what_is_not_based_is_untagged testedX xTagged
+      have never := notations_come_after[l, x, v] xUntagged
+      have same := evaluates_one_value first never
+      contradiction
+    }
+  }
+  { have yUntagged := what_is_not_based_is_untagged testedY yTagged
+    by_cases wz = True as zTagged
+    { rewrite zTagged in testedZ
+      cases what_is_based_is_tagged testedZ as [w isZ]
+      rewrite isZ in second
+      have never := notations_come_after[l, y, w] yUntagged
+      have same := evaluates_one_value second never
+      contradiction
+    }
+    { have zUntagged := what_is_not_based_is_untagged testedZ zTagged
+      by_cases wx = True as xTagged
+      { rewrite xTagged in testedX
+        cases what_is_based_is_tagged testedX as [u isX]
+        rewrite isX
+        exact members_come_first[l, u, z] zUntagged
+      }
+      { have xUntagged := what_is_not_based_is_untagged testedX xTagged
+        have one := (exponentBelow_answers_as_lists[m, l] order)[x, y, True] xUntagged yUntagged first
+        have two := (exponentBelow_answers_as_lists[m, l] order)[y, z, True] yUntagged zUntagged second
+        exact notations_compare_as_lists xUntagged zUntagged (lexPart[x, z] one two)
+      }
+    }
+  }
+qed
+
+theorem notations_are_transitive :
+  forall m l.
+    anOrder(m, l)
+    -> forall y x z.
+         lexLess(expOrder(l), x, y) -> lexLess(expOrder(l), y, z) -> lexLess(expOrder(l), x, z)
+proof
+  intro m l order y
+  induction y as head tail forHead forTail
+  { intro x z first second
+    cases only_a_list_has_anything_lexically_below first as [p ps isY]
+    have never := atom[p, ps]
+    contradiction
+  }
+  { intro a c first second
+    have headTransitive := (exponents_are_transitive_where_lists_are[m, l] order)[head] forHead
+    cases only_a_list_has_anything_lexically_below second as [top others isC]
+    rewrite isC
+    rewrite isC in second
+    cases a_tree_is_a_pair_or_not[a] as [least rest isA]
+    { rewrite isA
+      rewrite isA in first
+      cases (exponentBelow_returns[m, l] order)[head, least] as [answers1 lexAnswers1]
+      cases answers1 as [w1 ran1]
+      cases (exponentBelow_returns[m, l] order)[top, head] as [answers2 lexAnswers2]
+      cases answers2 as [w2 ran2]
+      by_cases w2 = True as headLess
+      { rewrite headLess in ran2
+        by_cases w1 = True as leastLess
+        { rewrite leastLess in ran1
+          have leastTop := headTransitive[least, top] ran1 ran2
+          exact lexically_below_by_the_first[expOrder(l), least, rest, top, others]
+            (the_order_of_exponents_answers_as_exponentBelow leastTop)
+        }
+        { have notLess :=
+            an_answer_other_than_true (the_order_of_exponents_answers_as_exponentBelow ran1) leastLess
+          cases lexically_below_with_the_same_first first notLess as [same restBelow]
+          rewrite same
+          exact lexically_below_by_the_first[expOrder(l), head, rest, top, others]
+            (the_order_of_exponents_answers_as_exponentBelow ran2)
+        }
+      }
+      { have notLess2 :=
+          an_answer_other_than_true (the_order_of_exponents_answers_as_exponentBelow ran2) headLess
+        cases lexically_below_with_the_same_first second notLess2 as [same2 tailBelow]
+        by_cases w1 = True as leastLess
+        { rewrite leastLess in ran1
+          rewrite <- same2
+          exact lexically_below_by_the_first[expOrder(l), least, rest, head, others]
+            (the_order_of_exponents_answers_as_exponentBelow ran1)
+        }
+        { have notLess :=
+            an_answer_other_than_true (the_order_of_exponents_answers_as_exponentBelow ran1) leastLess
+          cases lexically_below_with_the_same_first first notLess as [same restBelow]
+          have further := forTail[rest, others] restBelow tailBelow
+          cases (exponentBelow_returns[m, l] order)[head, head] as [answers3 lexAnswers3]
+          cases answers3 as [w3 ran3]
+          have answers : exists w. returns2(expOrder(l), head, head, w) {
+            exists w3
+            exact the_order_of_exponents_answers_as_exponentBelow ran3
+          }
+          rewrite same
+          rewrite <- same2
+          exact lexically_below_by_the_rest_where_it_answers answers further
+        }
+      }
+    }
+    { exact what_is_atomic_is_lexically_below_a_list[expOrder(l), a, top, others] (the (atomic(a))) }
+  }
+qed
+
+theorem exponentBelow_is_transitive :
+  forall m l.
+    anOrder(m, l)
+    -> forall x y z.
+         returns3(exponentBelow, l, x, y, True) -> returns3(exponentBelow, l, y, z, True)
+         -> returns3(exponentBelow, l, x, z, True)
+proof
+  intro m l order x y z first second
+  have lexPart := (notations_are_transitive[m, l] order)[y]
+  exact ((exponents_are_transitive_where_lists_are[m, l] order)[y] lexPart)[x, z] first second
+qed
+
+-- Whether a tree is an exponent is settled.
+
+theorem exponentIn_returns :
+  forall m l.
+    anOrder(m, l)
+    -> forall x.
+         (exists w. returns3(exponentIn, m, l, x, w))
+         /\ (exists w. returns3(isDescending, expMember(m, l), expOrder(l), x, w))
+proof
+  intro m l order x
+  cases order as [mAnswers lAnswers lTransitive]
+  induction x as head tail forHead forTail
+  { have xUntagged : untagged(x) { evaluate }
+    have descAnswers : exists w. returns3(isDescending, expMember(m, l), expOrder(l), x, w) {
+      evaluate_by_cases
+    }
+    split
+    { cases descAnswers as [w ran]
+      exists w
+      evaluate
+    }
+    { exact descAnswers }
+  }
+  { have descAnswers :
+      exists w. returns3(isDescending, expMember(m, l), expOrder(l), head :: tail, w) {
+      cases forHead as [headIn headDesc]
+      cases headIn as [w1 ran1]
+      cases forTail as [tailIn tailDesc]
+      cases tailDesc as [w2 ran2]
+      cases a_tree_is_a_pair_or_not[tail] as [next later isTail]
+      { rewrite isTail
+        rewrite isTail in ran2
+        cases (exponentBelow_returns[m, l] order)[head, next] as [answers3 lexAnswers3]
+        cases answers3 as [w3 ran3]
+        evaluate_by_cases closed isDescending exponentBelow exponentIn
+      }
+      { evaluate_by_cases closed isDescending exponentIn }
+    }
+    split
+    { cases isBase_returns[head :: tail] as [w4 tested]
+      by_cases w4 = True as isTrue
+      { rewrite isTrue in tested
+        cases what_is_based_is_tagged tested as [u isX]
+        rewrite isX
+        cases mAnswers[u] as [w5 ran5]
+        cases ran5 as [level5 running5]
+        symex running5 depth 1
+        exists w5
+        evaluate
+      }
+      { have xUntagged := what_is_not_based_is_untagged tested isTrue
+        cases descAnswers as [w ran]
+        exists w
+        evaluate
+      }
+    }
+    { exact descAnswers }
+  }
+qed
+
+theorem exponents_answer_as_exponentIn :
+  forall m l x w. returns3(exponentIn, m, l, x, w) -> returns1(expMember(m, l), x, w)
+proof
+  intro m l x w ran
+  evaluate
+qed
+
+theorem exponentIn_answers_as_exponents :
+  forall m l.
+    anOrder(m, l)
+    -> forall x w. returns1(expMember(m, l), x, w) -> returns3(exponentIn, m, l, x, w)
+proof
+  intro m l order x w ran
+  cases (exponentIn_returns[m, l] order)[x] as [answers descAnswers]
+  cases answers as [v ranV]
+  have other := exponents_answer_as_exponentIn[m, l, x, v] ranV
+  have same := evaluates_one_value ran other
+  rewrite same
+  exact ranV
+qed
+
+-- The exponents are an order.
+theorem the_exponents_are_an_order :
+  forall m l. anOrder(m, l) -> anOrder(expMember(m, l), expOrder(l))
+proof
+  intro m l order
+  split
+  { intro a
+    cases (exponentIn_returns[m, l] order)[a] as [answers descAnswers]
+    cases answers as [w ran]
+    exists w
+    exact exponents_answer_as_exponentIn[m, l, a, w] ran
+  }
+  { split
+    { intro a b
+      cases (exponentBelow_returns[m, l] order)[b, a] as [answers lexAnswers]
+      cases answers as [w ran]
+      exists w
+      exact the_order_of_exponents_answers_as_exponentBelow[l, a, b, w] ran
+    }
+    { intro a b c first second
+      have one := (exponentBelow_answers_as_the_order_of_exponents[m, l] order)[a, b, True] first
+      have two := (exponentBelow_answers_as_the_order_of_exponents[m, l] order)[b, c, True] second
+      exact the_order_of_exponents_answers_as_exponentBelow
+        ((exponentBelow_is_transitive[m, l] order)[a, b, c] one two)
+    }
+  }
+qed
+
+-- Members and notations as exponents.
+
+theorem a_notation_is_an_exponent :
+  forall m l x w.
+    untagged(x) -> returns3(isDescending, expMember(m, l), expOrder(l), x, w)
+    -> returns3(exponentIn, m, l, x, w)
+proof
+  intro m l x w xUntagged isDesc
+  evaluate
+qed
+
+theorem an_untagged_exponent_is_a_notation :
+  forall m l.
+    anOrder(m, l)
+    -> forall x.
+         untagged(x) -> returns3(exponentIn, m, l, x, True)
+         -> descends(expMember(m, l), expOrder(l), x)
+proof
+  intro m l order x xUntagged isIn
+  cases (exponentIn_returns[m, l] order)[x] as [answers descAnswers]
+  cases descAnswers as [w ran]
+  have other := a_notation_is_an_exponent[m, l, x, w] xUntagged ran
+  have same := evaluates_one_value isIn other
+  rewrite <- same in ran
+  exact ran
+qed
+
+theorem a_member_answers_as_an_exponent :
+  forall m l u w. returns1(m, u, w) -> returns3(exponentIn, m, l, Base :: u, w)
+proof
+  intro m l u w ran
+  cases ran as [level running]
+  symex running depth 1
+  evaluate
+qed
+
+theorem a_tagged_exponent_is_a_member :
+  forall m l.
+    anOrder(m, l) -> forall u. returns3(exponentIn, m, l, Base :: u, True) -> returns1(m, u, True)
+proof
+  intro m l order u isIn
+  cases order as [mAnswers lAnswers lTransitive]
+  cases mAnswers[u] as [w ran]
+  have other := a_member_answers_as_an_exponent[m, l, u, w] ran
+  have same := evaluates_one_value isIn other
+  rewrite <- same in ran
+  exact ran
+qed
+
+theorem a_notation_is_untagged :
+  forall m l x. descends(expMember(m, l), expOrder(l), x) -> untagged(x)
+proof
+  intro m l x isDesc
+  cases a_tree_is_a_pair_or_not[x] as [e rest isX]
+  { rewrite isX
+    rewrite isX in isDesc
+    cases the_parts_of_a_descending_list isDesc as [eIn restDesc bounded]
+    by_cases e = Base as isBaseAtom
+    { rewrite isBaseAtom in eIn
+      have other : returns1(expMember(m, l), Base, False) { evaluate }
+      have same := evaluates_one_value eIn other
+      contradiction
+    }
+    { evaluate }
+  }
+  { evaluate }
+qed
+
+theorem an_ordinal_is_untagged : forall t. ordinal(t) -> untagged(t)
+proof
+  intro t isOrd
+  cases a_tree_is_a_pair_or_not[t] as [h rest isT]
+  { rewrite isT
+    rewrite isT in isOrd
+    cases the_parts_of_an_ordinal isOrd as [hOk restOk bounded]
+    by_cases h = Base as isBaseAtom
+    { rewrite isBaseAtom in hOk
+      have other : returns1(isOrdinal, Base, False) { evaluate }
+      have same := evaluates_one_value hOk other
+      contradiction
+    }
+    { evaluate }
+  }
+  { evaluate }
+qed
+
+theorem a_tower_is_untagged : forall n t. returns1(tower, n, t) -> untagged(t)
+proof
+  intro n t ran
+  cases a_tower_is_an_ordinal[n] as [other ranOther otherOk]
+  have same := a_program_returns_one_value ran ranOther
+  rewrite same
+  exact an_ordinal_is_untagged otherOk
+qed
+
+theorem a_tower_is_a_notation :
+  forall m l n t. returns1(tower, n, t) -> descends(expMember(m, l), expOrder(l), t)
+proof
+  intro m l n
+  induction n as head tail forHead forTail
+  { have computed : returns1(tower, n, Nil) { evaluate }
+    intro t ran
+    have same := a_program_returns_one_value ran computed
+    rewrite same
+    exact the_empty_list_descends[expMember(m, l), expOrder(l)]
+  }
+  { by_cases head = S as isS
+    { cases a_tower_is_an_ordinal[tail] as [lower ranLower lowerOk]
+      have computed : returns1(tower, head :: tail, [lower]) { rewrite isS evaluate }
+      intro t ran
+      have same := a_program_returns_one_value ran computed
+      rewrite same
+      have lowerDesc := forTail[lower] ranLower
+      have lowerUntagged := an_ordinal_is_untagged lowerOk
+      have lowerIn := a_notation_is_an_exponent[m, l, lower, True] lowerUntagged lowerDesc
+      evaluate
+    }
+    { have computed : returns1(tower, head :: tail, Nil) { evaluate }
+      intro t ran
+      have same := a_program_returns_one_value ran computed
+      rewrite same
+      exact the_empty_list_descends[expMember(m, l), expOrder(l)]
+    }
+  }
+qed
+
+-- Every notation is below a tower: the one over a tower that its first
+-- exponent is below, or ω if that is a member of the order.
+theorem every_notation_is_below_a_tower :
+  forall m l.
+    anOrder(m, l)
+    -> forall g.
+         descends(expMember(m, l), expOrder(l), g)
+         -> exists n t. returns1(tower, n, t) /\ lexLess(expOrder(l), g, t)
+proof
+  intro m l order g
+  induction g as head tail forHead forTail
+  { intro isDesc
+    cases isDesc as [level testing]
+    symex testing depth 6 opaque isDescending
+    exists (S :: 0) [Nil]
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { intro isDesc
+    cases the_parts_of_a_descending_list isDesc as [headIn tailDesc bounded]
+    have headIsIn := (exponentIn_answers_as_exponents[m, l] order)[head, True] headIn
+    cases isBase_returns[head] as [w tested]
+    by_cases w = True as isTagged
+    { rewrite isTagged in tested
+      cases what_is_based_is_tagged tested as [u isHead]
+      rewrite isHead
+      have first := members_come_first[l, u, Nil] the_empty_list_is_untagged
+      exists (S :: 0) [Nil]
+      split
+      { evaluate }
+      { exact lexically_below_by_the_first[expOrder(l), Base :: u, tail, Nil, Nil]
+          (the_order_of_exponents_answers_as_exponentBelow first)
+      }
+    }
+    { have headUntagged := what_is_not_based_is_untagged tested isTagged
+      have headDesc := (an_untagged_exponent_is_a_notation[m, l] order)[head] headUntagged headIsIn
+      cases forHead headDesc as [height lower ran isUnder]
+      have lowerUntagged := a_tower_is_untagged ran
+      have first := notations_compare_as_lists headUntagged lowerUntagged isUnder
+      exists (S :: height) [lower]
+      split
+      { evaluate }
+      { exact lexically_below_by_the_first[expOrder(l), head, tail, lower, Nil]
+          (the_order_of_exponents_answers_as_exponentBelow first)
+      }
+    }
+  }
+qed
+
+-- A family of the members of the order, from one of the exponents.
+
+notation taggedFamily(f) := Clo [f] code[b, f](f (Base :: b))
+
+theorem what_the_tagged_family_makes :
+  forall f b t. applies(f, Base :: b, t) -> applies(taggedFamily(f), b, t)
+proof
+  intro f b t ran
+  cases ran as [level running]
+  symex running depth 1
+  evaluate
+qed
+
+theorem the_tagged_family_makes_propositions :
+  forall f. propositions(f) -> propositions(taggedFamily(f))
+proof
+  intro f allProps b
+  cases allProps[Base :: b] as [t ran tProp]
+  exists t
+  split
+  { exact what_the_tagged_family_makes ran }
+  { exact tProp }
+qed
+
+theorem holding_at_a_tagged_member :
+  forall f b. propositions(f) -> holdsAt(taggedFamily(f), b) -> holdsAt(f, Base :: b)
+proof
+  intro f b allProps holding
+  cases holding as [t ran standing]
+  cases allProps[Base :: b] as [other ranOther otherProp]
+  have again := what_the_tagged_family_makes ranOther
+  have same := a_program_returns_one_value ran again
+  exists other
+  split
+  { exact ranOther }
+  { rewrite <- same exact standing }
+qed
+
+theorem holding_at_a_member_tagged :
+  forall f b. holdsAt(f, Base :: b) -> holdsAt(taggedFamily(f), b)
+proof
+  intro f b holding
+  cases holding as [t ran standing]
+  exists t
+  split
+  { exact what_the_tagged_family_makes ran }
+  { exact standing }
+qed
+
+-- What is below an exponent that is a member of the order.
+theorem what_is_below_a_member :
+  forall m l.
+    anOrder(m, l)
+    -> forall x v.
+         returns1(expMember(m, l), x, True) -> returns2(expOrder(l), x, Base :: v, True)
+         -> exists u. x = Base :: u /\ returns1(m, u, True) /\ returns2(l, u, v, True)
+proof
+  intro m l order x v xIn xBelow
+  have isBelow := (exponentBelow_answers_as_the_order_of_exponents[m, l] order)[x, Base :: v, True]
+    xBelow
+  cases isBase_returns[x] as [w tested]
+  by_cases w = True as isTagged
+  { rewrite isTagged in tested
+    cases what_is_based_is_tagged tested as [u isX]
+    rewrite isX in xIn
+    rewrite isX in isBelow
+    exists u
+    split
+    { exact isX }
+    { split
+      { exact (a_tagged_exponent_is_a_member[m, l] order)[u]
+          ((exponentIn_answers_as_exponents[m, l] order)[Base :: u, True] xIn)
+      }
+      { exact (members_answer_as_they_compare[m, l] order)[u, v, True] isBelow }
+    }
+  }
+  { have xUntagged := what_is_not_based_is_untagged tested isTagged
+    have never := notations_come_after[l, x, v] xUntagged
+    have same := evaluates_one_value isBelow never
+    contradiction
+  }
+qed
+
+-- The jump of a family progressive along the notations holds of every
+-- member of the order, if induction holds along the order.
+theorem the_jump_holds_of_every_member :
+  forall m l f.
+    anOrder(m, l) -> inductionAlong(m, l) -> propositions(f)
+    -> progressiveAlong(epsilonMember(m, l), epsilonOrder(l), f)
+    -> forall u. returns1(m, u, True) -> holdsAt(jumpedIn(expMember(m, l), expOrder(l), f), Base :: u)
+proof
+  intro m l f order inductive allProps isProg
+  have exponents := the_exponents_are_an_order[m, l] order
+  have jumpProps := the_jump_in_makes_propositions[expMember(m, l), expOrder(l), f] exponents allProps
+  have jumpProg :=
+    the_jump_in_of_a_progressive_family_is_progressive[expMember(m, l), expOrder(l), f]
+      exponents allProps isProg
+  have taggedProps := the_tagged_family_makes_propositions jumpProps
+  have taggedProg :
+    progressiveAlong(m, l, taggedFamily(jumpedIn(expMember(m, l), expOrder(l), f))) {
+    intro b bIn belowB
+    have bExponent := exponents_answer_as_exponentIn (a_member_answers_as_an_exponent[m, l, b, True] bIn)
+    have lower :
+      forall x.
+        returns1(expMember(m, l), x, True) -> returns2(expOrder(l), x, Base :: b, True)
+        -> holdsAt(jumpedIn(expMember(m, l), expOrder(l), f), x) {
+      intro x xIn xBelow
+      cases (what_is_below_a_member[m, l] order)[x, b] xIn xBelow as [u isX uIn uBelow]
+      rewrite isX
+      exact holding_at_a_tagged_member jumpProps (belowB[u] uIn uBelow)
+    }
+    exact holding_at_a_member_tagged (jumpProg[Base :: b] bExponent lower)
+  }
+  have all :=
+    inductive[taggedFamily(jumpedIn(expMember(m, l), expOrder(l), f))] taggedProps taggedProg
+  intro u uIn
+  exact holding_at_a_tagged_member jumpProps (all[u] uIn)
+qed
+
+-- So the jump is progressive along the notations as well.
+theorem the_jump_is_progressive_along_the_notations :
+  forall m l f.
+    anOrder(m, l) -> inductionAlong(m, l) -> propositions(f)
+    -> progressiveAlong(epsilonMember(m, l), epsilonOrder(l), f)
+    -> progressiveAlong(epsilonMember(m, l), epsilonOrder(l), jumpedIn(expMember(m, l), expOrder(l), f))
+proof
+  intro m l f order inductive allProps isProg
+  have exponents := the_exponents_are_an_order[m, l] order
+  have jumpProg :=
+    the_jump_in_of_a_progressive_family_is_progressive[expMember(m, l), expOrder(l), f]
+      exponents allProps isProg
+  have members := the_jump_holds_of_every_member[m, l, f] order inductive allProps isProg
+  intro t tIn belowT
+  have tDesc := (isDescending_answers_as_lists_of[expMember(m, l), expOrder(l)] exponents)[t, True] tIn
+  have tUntagged := a_notation_is_untagged[m, l, t] tDesc
+  have tExponent := exponents_answer_as_exponentIn (a_notation_is_an_exponent[m, l, t, True] tUntagged tDesc)
+  have lower :
+    forall x.
+      returns1(expMember(m, l), x, True) -> returns2(expOrder(l), x, t, True)
+      -> holdsAt(jumpedIn(expMember(m, l), expOrder(l), f), x) {
+    intro x xIn xBelow
+    have xIsIn := (exponentIn_answers_as_exponents[m, l] order)[x, True] xIn
+    cases isBase_returns[x] as [w tested]
+    by_cases w = True as isTagged
+    { rewrite isTagged in tested
+      cases what_is_based_is_tagged tested as [u isX]
+      rewrite isX
+      rewrite isX in xIsIn
+      exact members[u] ((a_tagged_exponent_is_a_member[m, l] order)[u] xIsIn)
+    }
+    { have xUntagged := what_is_not_based_is_untagged tested isTagged
+      have xDesc := (an_untagged_exponent_is_a_notation[m, l] order)[x] xUntagged xIsIn
+      have isBelow :=
+        (exponentBelow_answers_as_the_order_of_exponents[m, l] order)[x, t, True] xBelow
+      have lexBelowT :=
+        (exponentBelow_answers_as_lists[m, l] order)[x, t, True] xUntagged tUntagged isBelow
+      exact belowT[x]
+        (lists_of_answer_as_isDescending[expMember(m, l), expOrder(l), x, True] xDesc)
+        (lex_of_answers_as_lexBelow[expOrder(l), x, t, True] lexBelowT)
+    }
+  }
+  exact jumpProg[t] tExponent lower
+qed
+
+-- Induction along the notations below a tower of ω over the order: a
+-- progressive family holds below it. By induction on the height of the
+-- tower, for all families at once.
+
+define climbsOver(m, l, n) :=
+  forall f.
+    propositions(f) -> progressiveAlong(epsilonMember(m, l), epsilonOrder(l), f)
+    -> forall t g.
+         returns1(tower, n, t) -> returns1(epsilonMember(m, l), g, True)
+         -> returns2(epsilonOrder(l), g, t, True)
+         -> holdsAt(f, g)
+
+theorem nothing_is_below_the_empty_notation :
+  forall m l g. anOrder(m, l) -> not returns2(epsilonOrder(l), g, Nil, True)
+proof
+  intro m l g order isUnder
+  have exponents := the_exponents_are_an_order[m, l] order
+  have gBelow := (lexBelow_answers_as_lex_of[expMember(m, l), expOrder(l)] exponents)[g, Nil, True]
+    isUnder
+  exact nothing_is_lexically_below_the_empty_list[expOrder(l), g] gBelow
+qed
+
+theorem induction_reaches_every_tower_over_an_order :
+  forall m l. anOrder(m, l) -> inductionAlong(m, l) -> forall n. climbsOver(m, l, n)
+proof
+  intro m l order inductive n
+  have exponents := the_exponents_are_an_order[m, l] order
+  have notations := lists_of_an_order_are_an_order[expMember(m, l), expOrder(l)] exponents
+  induction n as head tail forHead forTail
+  { have computed : returns1(tower, n, Nil) { evaluate }
+    intro f allProps isProg t g ran gIn isUnder
+    have same := a_program_returns_one_value ran computed
+    rewrite same in isUnder
+    have never := nothing_is_below_the_empty_notation[m, l, g] order isUnder
+    contradiction
+  }
+  { by_cases head = S as isS
+    { cases a_tower_is_an_ordinal[tail] as [lower ranLower lowerOk]
+      have computed : returns1(tower, head :: tail, [lower]) { rewrite isS evaluate }
+      intro f allProps isProg t g ran gIn isUnder
+      have same := a_program_returns_one_value ran computed
+      rewrite same in isUnder
+      have jumpProps :=
+        the_jump_in_makes_propositions[expMember(m, l), expOrder(l), f] exponents allProps
+      have jumpProg :=
+        the_jump_is_progressive_along_the_notations[m, l, f] order inductive allProps isProg
+      have belowLower := forTail[jumpedIn(expMember(m, l), expOrder(l), f)] jumpProps jumpProg
+      have lowerDesc := a_tower_is_a_notation[m, l, tail, lower] ranLower
+      have lowerIn := lists_of_answer_as_isDescending[expMember(m, l), expOrder(l), lower, True]
+        lowerDesc
+      have atLower := jumpProg[lower] lowerIn (belowLower[lower] ranLower)
+      have oneDesc := a_tower_is_a_notation[m, l, head :: tail, [lower]] computed
+      have appended : returns2(append, Nil, [lower], [lower]) { evaluate }
+      have none := nothing_is_needed_below_the_empty_list[expMember(m, l), expOrder(l), f]
+        exponents allProps
+      have standing :=
+        (the_jump_in_passes_on[expMember(m, l), expOrder(l), f, lower] exponents allProps atLower)
+          [Nil, [lower]] oneDesc appended none
+      exact (what_holds_below_in_holds_of_each[epsilonMember(m, l), epsilonOrder(l), f, [lower]]
+        notations allProps standing)[g] gIn isUnder
+    }
+    { have computed : returns1(tower, head :: tail, Nil) { evaluate }
+      intro f allProps isProg t g ran gIn isUnder
+      have same := a_program_returns_one_value ran computed
+      rewrite same in isUnder
+      have never := nothing_is_below_the_empty_notation[m, l, g] order isUnder
+      contradiction
+    }
+  }
+qed
+
+-- The notations over an order are an order.
+theorem the_notations_over_an_order_are_an_order :
+  forall m l. anOrder(m, l) -> anOrder(epsilonMember(m, l), epsilonOrder(l))
+proof
+  intro m l order
+  exact lists_of_an_order_are_an_order[expMember(m, l), expOrder(l)]
+    (the_exponents_are_an_order[m, l] order)
+qed
+
+-- Induction along an order gives induction along the notations over
+-- it: if the order stands for β, up to the least ε-number above β.
+theorem induction_along_an_order_gives_induction_up_to_the_next_epsilon :
+  forall m l.
+    anOrder(m, l) -> inductionAlong(m, l)
+    -> inductionAlong(epsilonMember(m, l), epsilonOrder(l))
+proof
+  intro m l order inductive f allProps isProg g gIn
+  have exponents := the_exponents_are_an_order[m, l] order
+  have gDesc := (isDescending_answers_as_lists_of[expMember(m, l), expOrder(l)] exponents)[g, True]
+    gIn
+  cases (every_notation_is_below_a_tower[m, l] order)[g] gDesc as [n t ran isUnder]
+  have climbing := (induction_reaches_every_tower_over_an_order[m, l] order inductive)[n]
+  exact (climbing[f] allProps isProg)[t, g] ran gIn
+    (lex_of_answers_as_lexBelow[expOrder(l), g, t, True] isUnder)
+qed

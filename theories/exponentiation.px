@@ -159,12 +159,12 @@ proof
   evaluate
 qed
 
-theorem lexically_below_by_the_rest :
-  forall m l x xs ys. anOrder(m, l) -> lexLess(l, xs, ys) -> lexLess(l, x :: xs, x :: ys)
+theorem lexically_below_by_the_rest_where_it_answers :
+  forall l x xs ys.
+    (exists w. returns2(l, x, x, w)) -> lexLess(l, xs, ys) -> lexLess(l, x :: xs, x :: ys)
 proof
-  intro m l x xs ys order rest
-  cases order as [mAnswers lAnswers lTransitive]
-  cases lAnswers[x, x] as [w compared]
+  intro l x xs ys answers rest
+  cases answers as [w compared]
   by_cases w = True as isTrue
   { rewrite isTrue in compared
     exact lexically_below_by_the_first[l, x, xs, x, ys] compared
@@ -173,6 +173,14 @@ proof
     symex comparing depth 2
     evaluate
   }
+qed
+
+theorem lexically_below_by_the_rest :
+  forall m l x xs ys. anOrder(m, l) -> lexLess(l, xs, ys) -> lexLess(l, x :: xs, x :: ys)
+proof
+  intro m l x xs ys order rest
+  cases order as [mAnswers lAnswers lTransitive]
+  exact lexically_below_by_the_rest_where_it_answers lAnswers[x, x] rest
 qed
 
 theorem lexBelow_returns :
