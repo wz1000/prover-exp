@@ -1,13 +1,22 @@
 {-# OPTIONS --safe #-}
 
--- First-order proofs, built rule by rule.
+-- Proofs built rule by rule.
 --
--- `Γ ⊩ p` is a proof made with the rules of the connectives, the
--- quantifiers, equality and induction, that the checker accepts as
--- proving p from hypotheses among Γ. Each rule of the logic gives a way
--- to build one. Generalising and eliminating an existential take a proof
--- for every name, and use one that nothing proved so far mentions.
-module Derivations where
+-- `Γ ⊩ p` is a proof made with the rules allowed, among them those of the
+-- connectives, the quantifiers, equality and induction, that the checker
+-- accepts as proving p from hypotheses among Γ. Each of those rules gives
+-- a way to build one. Generalising and eliminating an existential take a
+-- proof for every name, and use one that nothing proved so far mentions.
+open import Data.Bool using (Bool; true)
+open import Data.Unit using (⊤; tt)
+open import Relation.Binary.PropositionalEquality using (_≡_)
+import FirstOrder
+open import Step using (Rule)
+
+module Derivations
+  (allowed : Rule ⊤ → Bool)
+  (logical : ∀ r → FirstOrder.allowed r ≡ true → allowed r ≡ true)
+  where
 
 open import Data.Bool using (true; false; _∧_; _∨_)
 open import Data.Fin.Patterns using (0F; 1F)
@@ -27,13 +36,15 @@ open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym
 open import Relation.Nullary using (Dec; yes; no; does; ¬_)
 
 open import Equality using (_≟ᶠ_)
-open import FirstOrder using (first-order)
 open import Names
 open import Passed using (does-so)
 open import Rules using (delete; forPairs)
 open import Step
 open import Substitution
 open import Syntax
+
+-- Whether a proof is made with those rules only.
+open Using allowed (λ _ → ⊤) (λ _ _ _ _ → tt) public using (uses)
 
 infix 2 _⊩_
 
@@ -42,7 +53,7 @@ record _⊩_ (Γ : List (Fm 0)) (p : Fm 0) : Set where
   field
     made : Proof
     from : List (Fm 0)
-    first : first-order made ≡ true
+    first : uses made ≡ true
     accepted : check made ≡ just (from ⊦ p)
     among : from ⊆ Γ
 
@@ -55,6 +66,13 @@ private
 
   self : (p : Fm 0) → does (p ≟ᶠ p) ≡ true
   self p = does-so (p ≟ᶠ p) refl
+
+  -- A rule of the logic, with what its premises use.
+  rule : ∀ r {b} → FirstOrder.allowed r ≡ true → b ≡ true → allowed r ∧ b ≡ true
+  rule r a f rewrite logical r a | f = refl
+
+  both : ∀ {b c} → b ≡ true → c ≡ true → b ∧ c ≡ true
+  both refl refl = refl
 
   does-not : ∀ {P : Set} (d : Dec P) → ¬ P → does d ≡ false
   does-not (yes x) n = ⊥-elim (n x)
@@ -155,83 +173,76 @@ conv : p ≡ q → Γ ⊩ p → Γ ⊩ q
 conv refl d = d
 
 hyp : p ∈ Γ → Γ ⊩ p
-hyp {p = p} m = proved (proof (Assume p)) (p ∷ []) refl refl λ { (here refl) → m }
+hyp {p = p} m = proved (proof (Assume p)) (p ∷ []) (rule (Assume p) refl refl) refl λ { (here refl) → m }
 
 impI : p ∷ Γ ⊩ q → Γ ⊩ Imp p q
-impI {p = p} {q = q} (proved π g f a w) = proved (proof (ImpI p π)) (delete p g) f acc (delete-⊆ p g w)
+impI {p = p} {q = q} (proved π g f a w) =
+  proved (proof (ImpI p π)) (delete p g) (rule (ImpI p tt) refl f) acc (delete-⊆ p g w)
   where
     acc : check (proof (ImpI p π)) ≡ just (delete p g ⊦ Imp p q)
     acc rewrite a = refl
 
 impE : Γ ⊩ Imp p q → Γ ⊩ p → Γ ⊩ q
 impE {p = p} {q = q} (proved π g f a w) (proved π′ d f′ a′ w′) =
-  proved (proof (ImpE π π′)) (g ++ d) fo acc (++⊆ w w′)
+  proved (proof (ImpE π π′)) (g ++ d) (rule (ImpE tt tt) refl (both f f′)) acc (++⊆ w w′)
   where
-    fo : first-order (proof (ImpE π π′)) ≡ true
-    fo rewrite f | f′ = refl
-
     acc : check (proof (ImpE π π′)) ≡ just (g ++ d ⊦ q)
     acc rewrite a | a′ | self p = refl
 
 andI : Γ ⊩ p → Γ ⊩ q → Γ ⊩ And p q
 andI {p = p} {q = q} (proved π g f a w) (proved π′ d f′ a′ w′) =
-  proved (proof (AndI π π′)) (g ++ d) fo acc (++⊆ w w′)
+  proved (proof (AndI π π′)) (g ++ d) (rule (AndI tt tt) refl (both f f′)) acc (++⊆ w w′)
   where
-    fo : first-order (proof (AndI π π′)) ≡ true
-    fo rewrite f | f′ = refl
-
     acc : check (proof (AndI π π′)) ≡ just (g ++ d ⊦ And p q)
     acc rewrite a | a′ = refl
 
 andE1 : Γ ⊩ And p q → Γ ⊩ p
-andE1 {p = p} (proved π g f a w) = proved (proof (AndE1 π)) g f acc w
+andE1 {p = p} (proved π g f a w) = proved (proof (AndE1 π)) g (rule (AndE1 tt) refl f) acc w
   where
     acc : check (proof (AndE1 π)) ≡ just (g ⊦ p)
     acc rewrite a = refl
 
 andE2 : Γ ⊩ And p q → Γ ⊩ q
-andE2 {q = q} (proved π g f a w) = proved (proof (AndE2 π)) g f acc w
+andE2 {q = q} (proved π g f a w) = proved (proof (AndE2 π)) g (rule (AndE2 tt) refl f) acc w
   where
     acc : check (proof (AndE2 π)) ≡ just (g ⊦ q)
     acc rewrite a = refl
 
 orI1 : Γ ⊩ p → Γ ⊩ Or p q
-orI1 {p = p} {q = q} (proved π g f a w) = proved (proof (OrI1 π q)) g f acc w
+orI1 {p = p} {q = q} (proved π g f a w) = proved (proof (OrI1 π q)) g (rule (OrI1 tt q) refl f) acc w
   where
     acc : check (proof (OrI1 π q)) ≡ just (g ⊦ Or p q)
     acc rewrite a = refl
 
 orI2 : Γ ⊩ q → Γ ⊩ Or p q
-orI2 {q = q} {p = p} (proved π g f a w) = proved (proof (OrI2 p π)) g f acc w
+orI2 {q = q} {p = p} (proved π g f a w) = proved (proof (OrI2 p π)) g (rule (OrI2 p tt) refl f) acc w
   where
     acc : check (proof (OrI2 p π)) ≡ just (g ⊦ Or p q)
     acc rewrite a = refl
 
 orE : Γ ⊩ Or p q → p ∷ Γ ⊩ r → q ∷ Γ ⊩ r → Γ ⊩ r
 orE {p = p} {q = q} {r = r} (proved π g f a w) (proved π₁ d₁ f₁ a₁ w₁) (proved π₂ d₂ f₂ a₂ w₂) =
-  proved (proof (OrE π π₁ π₂)) (g ++ delete p d₁ ++ delete q d₂) fo acc
+  proved (proof (OrE π π₁ π₂)) (g ++ delete p d₁ ++ delete q d₂)
+    (rule (OrE tt tt tt) refl (both f (both f₁ f₂))) acc
     (++⊆ w (++⊆ (delete-⊆ p d₁ w₁) (delete-⊆ q d₂ w₂)))
   where
-    fo : first-order (proof (OrE π π₁ π₂)) ≡ true
-    fo rewrite f | f₁ | f₂ = refl
-
     acc : check (proof (OrE π π₁ π₂)) ≡ just (g ++ delete p d₁ ++ delete q d₂ ⊦ r)
     acc rewrite a | a₁ | a₂ | self r = refl
 
 botE : Γ ⊩ Bot → Γ ⊩ p
-botE {p = p} (proved π g f a w) = proved (proof (BotE p π)) g f acc w
+botE {p = p} (proved π g f a w) = proved (proof (BotE p π)) g (rule (BotE p tt) refl f) acc w
   where
     acc : check (proof (BotE p π)) ≡ just (g ⊦ p)
     acc rewrite a = refl
 
 allE : ∀ {S} → Γ ⊩ All S → ∀ t → Γ ⊩ instantiate t S
-allE {S = S} (proved π g f a w) t = proved (proof (AllE t π)) g f acc w
+allE {S = S} (proved π g f a w) t = proved (proof (AllE t π)) g (rule (AllE t tt) refl f) acc w
   where
     acc : check (proof (AllE t π)) ≡ just (g ⊦ instantiate t S)
     acc rewrite a = refl
 
 exI : ∀ S t → Γ ⊩ instantiate t S → Γ ⊩ Ex S
-exI S t (proved π g f a w) = proved (proof (ExI S t π)) g f acc w
+exI S t (proved π g f a w) = proved (proof (ExI S t π)) g (rule (ExI S t tt) refl f) acc w
   where
     acc : check (proof (ExI S t π)) ≡ just (g ⊦ Ex S)
     acc rewrite a | self (instantiate t S) = refl
@@ -244,7 +255,7 @@ allI {Γ = Γ} S k = go (k x)
     x = new (All S ∷ Γ)
 
     go : Γ ⊩ instantiate (var (free x)) S → Γ ⊩ All S
-    go (proved π g f a w) = proved (proof (AllI x π)) g f acc w
+    go (proved π g f a w) = proved (proof (AllI x π)) g (rule (AllI x tt) refl f) acc w
       where
         none : any (mentions x) g ≡ false
         none = none-of x g λ m → new-not-in (All S ∷ Γ) (there (w m))
@@ -266,11 +277,9 @@ exE {Γ = Γ} {r = r} {S = S} (proved π g f a w) k = go (k x)
 
     go : inst ∷ Γ ⊩ r → Γ ⊩ r
     go (proved π′ d f′ a′ w′) =
-      proved (proof (ExE x π π′)) (g ++ delete inst d) fo acc (++⊆ w (delete-⊆ inst d w′))
+      proved (proof (ExE x π π′)) (g ++ delete inst d) (rule (ExE x tt tt) refl (both f f′)) acc
+        (++⊆ w (delete-⊆ inst d w′))
       where
-        fo : first-order (proof (ExE x π π′)) ≡ true
-        fo rewrite f | f′ = refl
-
         unbound : mentions x S ≡ false
         unbound = new-not-in (Ex S ∷ r ∷ Γ) (here refl)
 
@@ -285,35 +294,40 @@ exE {Γ = Γ} {r = r} {S = S} (proved π g f a w) k = go (k x)
         acc rewrite a | a′ | unbound | not-concluded | none = refl
 
 refl′ : ∀ t → Γ ⊩ Equal t t
-refl′ t = proved (proof (Refl t)) [] refl refl λ ()
+refl′ t = proved (proof (Refl t)) [] (rule (Refl t) refl refl) refl λ ()
 
 ≡-subst : ∀ M → Γ ⊩ Equal s t → Γ ⊩ instantiate s M → Γ ⊩ instantiate t M
 ≡-subst {s = s} {t = t} M (proved π g f a w) (proved π′ d f′ a′ w′) =
-  proved (proof (Subst M π π′)) (g ++ d) fo acc (++⊆ w w′)
+  proved (proof (Subst M π π′)) (g ++ d) (rule (Subst M tt tt) refl (both f f′)) acc (++⊆ w w′)
   where
-    fo : first-order (proof (Subst M π π′)) ≡ true
-    fo rewrite f | f′ = refl
-
     acc : check (proof (Subst M π π′)) ≡ just (g ++ d ⊦ instantiate t M)
     acc rewrite a | a′ | self (instantiate s M) = refl
 
 pairInj1 : Γ ⊩ Equal (a ∙ b) (c ∙ e) → Γ ⊩ Equal a c
-pairInj1 {a = a} {c = c} (proved π g f acc′ w) = proved (proof (PairInj1 π)) g f acc w
+pairInj1 {a = a} {c = c} (proved π g f acc′ w) = proved (proof (PairInj1 π)) g (rule (PairInj1 tt) refl f) acc w
   where
     acc : check (proof (PairInj1 π)) ≡ just (g ⊦ Equal a c)
     acc rewrite acc′ = refl
 
 pairInj2 : Γ ⊩ Equal (a ∙ b) (c ∙ e) → Γ ⊩ Equal b e
-pairInj2 {b = b} {e = e} (proved π g f acc′ w) = proved (proof (PairInj2 π)) g f acc w
+pairInj2 {b = b} {e = e} (proved π g f acc′ w) = proved (proof (PairInj2 π)) g (rule (PairInj2 tt) refl f) acc w
   where
     acc : check (proof (PairInj2 π)) ≡ just (g ⊦ Equal b e)
     acc rewrite acc′ = refl
 
 clash : Γ ⊩ Equal s t → clashing s t ≡ true → Γ ⊩ Bot
-clash (proved π g f a w) differ = proved (proof (Clash π)) g f acc w
+clash (proved π g f a w) differ = proved (proof (Clash π)) g (rule (Clash tt) refl f) acc w
   where
     acc : check (proof (Clash π)) ≡ just (g ⊦ Bot)
     acc rewrite a | differ = refl
+
+-- Induction, the instances asked for as they are.
+by-induction : ∀ M → Γ ⊩ All (Imp notPair M) → Γ ⊩ forPairs M → Γ ⊩ All M
+by-induction M (proved π g f a w) (proved π′ d f′ a′ w′) =
+  proved (proof (Induct M π π′)) (g ++ d) (rule (Induct M tt tt) refl (both f f′)) acc (++⊆ w w′)
+  where
+    acc : check (proof (Induct M π π′)) ≡ just (g ++ d ⊦ All M)
+    acc rewrite a | a′ | self (All (Imp notPair M)) | self (forPairs M) = refl
 
 -- Induction, with the instances that it asks for put plainly: the
 -- motive of an atom, given that it is not a pair, and of a pair, given
@@ -354,17 +368,51 @@ induct {Γ = Γ} M atoms pairs =
       cong₂ Imp (inside l r _) (cong₂ Imp (inside l r _) (inside l r (var (bound 1F) ∙ var (bound 0F))))
 
     make : Γ ⊩ All (Imp notPair M) → Γ ⊩ forPairs M → Γ ⊩ All M
-    make (proved π g f a w) (proved π′ d f′ a′ w′) =
-      proved (proof (Induct M π π′)) (g ++ d) fo acc (++⊆ w w′)
-      where
-        fo : first-order (proof (Induct M π π′)) ≡ true
-        fo rewrite f | f′ = refl
+    make = by-induction M
 
-        acc : check (proof (Induct M π π′)) ≡ just (g ++ d ⊦ All M)
-        acc rewrite a | a′ | self (All (Imp notPair M)) | self (forPairs M) = refl
+-- Whether two trees are equal.
+eqDec : ∀ s t → Γ ⊩ Or (Equal s t) (Imp (Equal s t) Bot)
+eqDec s t = proved (proof (EqDec s t)) [] (rule (EqDec s t) refl refl) refl λ ()
 
 -- Proved from no hypotheses.
-closed : [] ⊩ p → Σ[ π ∈ Proof ] first-order π ≡ true × check π ≡ just ([] ⊦ p)
+closed : [] ⊩ p → Σ[ π ∈ Proof ] uses π ≡ true × check π ≡ just ([] ⊦ p)
 closed (proved π [] f a w) = π , f , a
 closed (proved π (h ∷ g) f a w) with w (here refl)
 ... | ()
+
+-- Whatever else it is said to keep, the test is the same.
+module _
+  {P : Sequent → Set}
+  {keeps : ∀ r {s} → allowed (forget r) ≡ true → Premises P r → step r ≡ just s → P s}
+  where
+
+  mutual
+    same-test : ∀ π → Using.uses allowed P keeps π ≡ uses π
+    same-test (proof r) = cong (allowed (forget r) ∧_) (same-within r)
+
+    same-within : ∀ r → Using.within allowed P keeps r ≡ Using.within allowed (λ _ → ⊤) (λ _ _ _ _ → tt) r
+    same-within (Assume p) = refl
+    same-within (ImpI p a) = same-test a
+    same-within (ImpE a b) = cong₂ _∧_ (same-test a) (same-test b)
+    same-within (AndI a b) = cong₂ _∧_ (same-test a) (same-test b)
+    same-within (AndE1 a) = same-test a
+    same-within (AndE2 a) = same-test a
+    same-within (OrI1 a q) = same-test a
+    same-within (OrI2 p a) = same-test a
+    same-within (OrE a b c) = cong₂ _∧_ (same-test a) (cong₂ _∧_ (same-test b) (same-test c))
+    same-within (BotE p a) = same-test a
+    same-within (AllI x a) = same-test a
+    same-within (AllE t a) = same-test a
+    same-within (ExI q t a) = same-test a
+    same-within (ExE x a b) = cong₂ _∧_ (same-test a) (same-test b)
+    same-within (Refl t) = refl
+    same-within (Subst motive a b) = cong₂ _∧_ (same-test a) (same-test b)
+    same-within (PairInj1 a) = same-test a
+    same-within (PairInj2 a) = same-test a
+    same-within (Clash a) = same-test a
+    same-within (EqDec s t) = refl
+    same-within (Induct motive a b) = cong₂ _∧_ (same-test a) (same-test b)
+    same-within (Fold predicate args a) = same-test a
+    same-within (Unfold a) = same-test a
+    same-within (EvalRun budget env code) = refl
+    same-within (Cited name a) = same-test a

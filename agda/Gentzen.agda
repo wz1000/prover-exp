@@ -20,12 +20,12 @@ open import Data.List.Relation.Binary.Subset.Propositional using (_⊆_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just)
 open import Data.Nat using (ℕ; zero; suc)
-open import Data.Product using (Σ-syntax; _×_)
+open import Data.Product using (Σ-syntax; _×_; _,_)
 open import Data.Bool using (true)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans; cong)
 
-open import Derivations
 open import FirstOrder using (first-order)
+open import Derivations FirstOrder.allowed (λ _ e → e)
 open import Names
 open import Notations
 open import Step using (Proof; check; _⊦_)
@@ -42,17 +42,17 @@ private
 
 infix 2 _⊢ₕ_
 
--- Proved from the equations of the order and Γ.
+-- Proved from the equations of the order that the proof uses and Γ.
 _⊢ₕ_ : List (Fm 0) → Fm 0 → Set
-Γ ⊢ₕ p = Hyp ∷ Γ ⊩ p
+Γ ⊢ₕ p = Used ∷ Γ ⊩ p
 
 private
-  swap : Hyp ∷ p ∷ Γ ⊆ p ∷ Hyp ∷ Γ
+  swap : Used ∷ p ∷ Γ ⊆ p ∷ Used ∷ Γ
   swap (here e) = there (here e)
   swap (there (here e)) = here e
   swap (there (there m)) = there (there m)
 
-  swap₂ : Hyp ∷ p ∷ q ∷ Γ ⊆ p ∷ q ∷ Hyp ∷ Γ
+  swap₂ : Used ∷ p ∷ q ∷ Γ ⊆ p ∷ q ∷ Used ∷ Γ
   swap₂ (here e) = there (there (here e))
   swap₂ (there (here e)) = here e
   swap₂ (there (there (here e))) = there (here e)
@@ -137,54 +137,50 @@ _·_ = allE
 -- The equations, one by one.
 
 private
-  ax : p ∈ clauses → Γ ⊢ₕ p
-  ax m = from-conj clauses m (hyp (here refl))
+  ax : p ∈ used → Γ ⊢ₕ p
+  ax m = from-conj used m (hyp (here refl))
 
 N-nil : Γ ⊢ₕ n-nil
-N-nil = ax (there (here refl))
+N-nil = ax (here refl)
 
 N-left : Γ ⊢ₕ n-left
-N-left = ax (there (there (here refl)))
+N-left = ax (there (here refl))
 
 N-right : Γ ⊢ₕ n-right
-N-right = ax (there (there (there (here refl))))
+N-right = ax (there (there (here refl)))
 
 N-bound : Γ ⊢ₕ n-bound
-N-bound = ax (there (there (there (there (here refl)))))
+N-bound = ax (there (there (there (here refl))))
 
 N-one : Γ ⊢ₕ n-one
-N-one = ax (there (there (there (there (there (here refl))))))
+N-one = ax (there (there (there (there (here refl)))))
 
 L-atom : Γ ⊢ₕ l-atom
-L-atom = ax (there (there (there (there (there (there (there (here refl))))))))
+L-atom = ax (there (there (there (there (there (here refl))))))
 
 L-pair : Γ ⊢ₕ l-pair
-L-pair = ax (there (there (there (there (there (there (there (there (here refl)))))))))
+L-pair = ax (there (there (there (there (there (there (here refl)))))))
 
 L-left : Γ ⊢ₕ l-left
-L-left = ax (there (there (there (there (there (there (there (there (there (here refl))))))))))
+L-left = ax (there (there (there (there (there (there (there (here refl))))))))
 
 L-here : Γ ⊢ₕ l-here
-L-here = ax (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))
+L-here = ax (there (there (there (there (there (there (there (there (here refl)))))))))
 
 L-right : Γ ⊢ₕ l-right
-L-right =
-  ax (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))
+L-right = ax (there (there (there (there (there (there (there (there (there (here refl))))))))))
 
 E-atom : Γ ⊢ₕ e-atom
-E-atom =
-  ax (there (there (there (there (there (there (there (there (there (there (there (there
-    (here refl)))))))))))))
+E-atom = ax (there (there (there (there (there (there (there (there (there (there (here refl)))))))))))
 
 E-pair : Γ ⊢ₕ e-pair
 E-pair =
-  ax (there (there (there (there (there (there (there (there (there (there (there (there (there
-    (here refl))))))))))))))
+  ax (there (there (there (there (there (there (there (there (there (there (there (here refl))))))))))))
 
 E-step : Γ ⊢ₕ e-step
 E-step =
-  ax (there (there (there (there (there (there (there (there (there (there (there (there (there
-    (there (there (here refl))))))))))))))))
+  ax (there (there (there (there (there (there (there (there (there (there (there (there
+    (here refl)))))))))))))
 
 -- What continues what continues p continues p.
 ext-trans-motive : Fm 1
@@ -448,7 +444,42 @@ ti-below k p₀ = ⇒I (allI _ λ y → impE (h0 · ‵ y) (allI _ λ x → conv
     HP : along k p₀ ∷ [] ⊢ₕ H (P₀ p₀) (ωᵗ k)
     HP = impE (cite (below-tower k (P₀ p₀))) progressive
 
--- So the fragment proves it from the equations, for every k.
+-- So the fragment proves it from the equations it uses, for every k.
+from-used : ∀ k p₀ → [] ⊩ Imp Used (TI (Below k) p₀)
+from-used k p₀ = impI (ti-below k p₀)
+
+private
+  -- Those are among all the equations.
+  picked : ∀ qs → (∀ {q} → q ∈ qs → q ∈ clauses) → Hyp ∷ [] ⊩ conj qs
+  picked [] _ = refl′ Nil
+  picked (q ∷ []) m = from-conj clauses (m (here refl)) (hyp (here refl))
+  picked (q ∷ q′ ∷ qs) m = andI (from-conj clauses (m (here refl)) (hyp (here refl))) (picked (q′ ∷ qs) (λ k → m (there k)))
+
+  among-all : ∀ {q} → q ∈ used → q ∈ clauses
+  among-all (here e) = there (here e)
+  among-all (there (here e)) = there (there (here e))
+  among-all (there (there (here e))) = there (there (there (here e)))
+  among-all (there (there (there (here e)))) = there (there (there (there (here e))))
+  among-all (there (there (there (there (here e))))) = there (there (there (there (there (here e)))))
+  among-all (there (there (there (there (there m))))) = there (there (there (there (there (there (there (rest m)))))))
+    where
+      rest : ∀ {q} → q ∈ l-atom ∷ l-pair ∷ l-left ∷ l-here ∷ l-right ∷ e-atom ∷ e-pair ∷ e-step ∷ []
+        → q ∈ l-atom ∷ l-pair ∷ l-left ∷ l-here ∷ l-right ∷ e-atom ∷ e-pair ∷ e-refl ∷ e-step ∷ []
+      rest (here e) = here e
+      rest (there (here e)) = there (here e)
+      rest (there (there (here e))) = there (there (here e))
+      rest (there (there (there (here e)))) = there (there (there (here e)))
+      rest (there (there (there (there (here e))))) = there (there (there (there (here e))))
+      rest (there (there (there (there (there (here e)))))) = there (there (there (there (there (here e)))))
+      rest (there (there (there (there (there (there (here e))))))) =
+        there (there (there (there (there (there (here e))))))
+      rest (there (there (there (there (there (there (there (here e)))))))) =
+        there (there (there (there (there (there (there (there (here e))))))))
+
+-- And from all of them.
 lower-bound :
   ∀ k p₀ → Σ[ π ∈ Proof ] first-order π ≡ true × check π ≡ just ([] ⊦ Imp Hyp (TI (Below k) p₀))
-lower-bound k p₀ = closed (impI (ti-below k p₀))
+lower-bound k p₀ = first (closed (impI (impE (weak (λ ()) (from-used k p₀)) (picked used among-all))))
+  where
+    first : ∀ {s} → Σ[ π ∈ Proof ] uses π ≡ true × check π ≡ just s → Σ[ π ∈ Proof ] first-order π ≡ true × check π ≡ just s
+    first (π , f , a) = π , trans (same-test {P = FirstOrder.Holds} {keeps = FirstOrder.step-holds} π) f , a

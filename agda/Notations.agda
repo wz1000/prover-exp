@@ -136,6 +136,18 @@ conj (p ∷ q ∷ ps) = And p (conj (q ∷ ps))
 Hyp : Fm 0
 Hyp = conj clauses
 
+-- Those Gentzen's proof uses: all but that a notation is Nil or a pair,
+-- that b ∙ a is one when its parts are and a is no greater than the
+-- exponent before it, and that p continues p.
+used : List (Fm 0)
+used =
+  n-nil ∷ n-left ∷ n-right ∷ n-bound ∷ n-one
+  ∷ l-atom ∷ l-pair ∷ l-left ∷ l-here ∷ l-right
+  ∷ e-atom ∷ e-pair ∷ e-step ∷ []
+
+Used : Fm 0
+Used = conj used
+
 -- ω_0 = 0 and ω_{k+1} = ω^{ω_k}: the notations below these are all
 -- there are.
 ωᵗ : ℕ → Tm n
