@@ -8,6 +8,7 @@ import Cantor
 import Closing
 import Consistency
 import CutElimination
+import Decision
 import Derivations
 import Embedding
 import Exact
