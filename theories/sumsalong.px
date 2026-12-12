@@ -5,7 +5,7 @@
 -- lesser i come first. If the order summed along stands for γ and the
 -- i-th order for α_i, the sum stands for the sum of the α_i along γ.
 -- Induction along the sum holds if it holds along the order summed
--- along and along each order summed.
+-- along and along each order summed, and the sum is linear if they are.
 
 import sums
 
@@ -665,4 +665,100 @@ proof
   split
   { exact the_sum_along_an_order_is_an_order[mi, li, o] index orders }
   { exact induction_along_a_sum_along_an_order[mi, li, o] inductiveIndex orders }
+qed
+
+-- The sum is linear when the order summed along is, and each order summed.
+
+define linearOrdersAlong(mi, o) :=
+  forall i. returns1(mi, i, True) -> exists m l. returns1(o, i, [m, l]) /\ linearOn(m, l)
+
+theorem nothing_is_below_itself_in_a_sum_along :
+  forall mi li o a.
+    anOrder(mi, li) -> linearOn(mi, li) -> inductiveOrdersAlong(mi, o) -> linearOrdersAlong(mi, o)
+    -> returns1(sumAlongMember(mi, o), a, True) -> not returns2(sumAlongOrder(mi, li, o), a, a, True)
+proof
+  intro mi li o a index linear orders linears aIn isBelow
+  have index2 := index
+  cases index2 as [miAnswers liAnswers liTransitive]
+  cases linear as [irreflexive connected]
+  cases what_is_in_the_sum_along[mi, o, a] miAnswers orders aIn as [i t isA iIn tIn]
+  rewrite isA in isBelow
+  cases below_in_the_sum_along_not_by_the_index[mi, li, o, i, t, i, t] index orders isBelow
+      (irreflexive[i] iIn)
+    as [same iIn2 byOrder]
+  cases linears[i] iIn as [m l made linearI]
+  cases linearI as [irreflexiveI connectedI]
+  exact irreflexiveI[t] (tIn[m, l] made) (byOrder[m, l] made)
+qed
+
+theorem of_two_in_a_sum_along_one_is_below :
+  forall mi li o a b.
+    anOrder(mi, li) -> linearOn(mi, li) -> inductiveOrdersAlong(mi, o) -> linearOrdersAlong(mi, o)
+    -> returns1(sumAlongMember(mi, o), a, True) -> returns1(sumAlongMember(mi, o), b, True)
+    -> not (a = b) -> not returns2(sumAlongOrder(mi, li, o), a, b, True)
+    -> returns2(sumAlongOrder(mi, li, o), b, a, True)
+proof
+  intro mi li o a b index linear orders linears aIn bIn differ notBelow
+  have index2 := index
+  cases index2 as [miAnswers liAnswers liTransitive]
+  cases linear as [irreflexive connected]
+  cases what_is_in_the_sum_along[mi, o, a] miAnswers orders aIn as [i s isA iIn sIn]
+  cases what_is_in_the_sum_along[mi, o, b] miAnswers orders bIn as [j t isB jIn tIn]
+  rewrite isA
+  rewrite isB
+  rewrite isA in differ
+  rewrite isB in differ
+  rewrite isA in notBelow
+  rewrite isB in notBelow
+  by_cases i = j as sameIndex
+  { rewrite <- sameIndex
+    rewrite <- sameIndex in notBelow
+    rewrite <- sameIndex in differ
+    rewrite <- sameIndex in tIn
+    cases linears[i] iIn as [m l made linearI]
+    cases linearI as [irreflexiveI connectedI]
+    cases liAnswers[i, i] as [w compared]
+    have notIndex : not (w = True) {
+      intro isTrue
+      rewrite isTrue in compared
+      exact irreflexive[i] iIn compared
+    }
+    have differT : not (s = t) {
+      intro sameT
+      rewrite sameT in differ
+      have itself : i :: t = i :: t { reflexivity }
+      exact differ itself
+    }
+    have notST : not returns2(l, s, t, True) {
+      intro claimed
+      exact notBelow (below_in_the_sum_along_by_the_order[mi, li, o, i, s, t, w, m, l, True]
+        compared notIndex iIn made claimed)
+    }
+    have ts := connectedI[s, t] (sIn[m, l] made) (tIn[m, l] made) differT notST
+    exact below_in_the_sum_along_by_the_order[mi, li, o, i, t, s, w, m, l, True]
+      compared notIndex iIn made ts
+  }
+  { have notIJ : not returns2(li, i, j, True) {
+      intro claimed
+      exact notBelow (below_in_the_sum_along_by_the_index[mi, li, o, i, s, j, t] claimed)
+    }
+    have ji := connected[i, j] iIn jIn sameIndex notIJ
+    exact below_in_the_sum_along_by_the_index[mi, li, o, j, t, i, s] ji
+  }
+qed
+
+theorem a_sum_along_a_linear_order_of_linear_orders_is_linear :
+  forall mi li o.
+    anOrder(mi, li) -> linearOn(mi, li) -> inductiveOrdersAlong(mi, o) -> linearOrdersAlong(mi, o)
+    -> linearOn(sumAlongMember(mi, o), sumAlongOrder(mi, li, o))
+proof
+  intro mi li o index linear orders linears
+  split
+  { intro a aIn
+    exact nothing_is_below_itself_in_a_sum_along[mi, li, o, a] index linear orders linears aIn
+  }
+  { intro a b aIn bIn differ notBelow
+    exact of_two_in_a_sum_along_one_is_below[mi, li, o, a, b] index linear orders linears
+      aIn bIn differ notBelow
+  }
 qed
