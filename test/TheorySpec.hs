@@ -370,6 +370,7 @@ tests =
         , rests "theories/alike.px" "existentials_are_true_alike"
         , rests "theories/filling.px" "an_abstraction_is_true_alike"
         , rests "theories/scopes.px" "an_abstraction_is_scoped"
+        , rests "theories/independence.px" "a_formula_without_a_variable_is_unmoved"
         ]
     ]
   where
