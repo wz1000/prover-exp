@@ -77,3 +77,47 @@ def rec areWithEvaluation = fun proofs ->
     { (name :: proof) :: rest -> both (withEvaluation proof) (areWithEvaluation rest)
     ; _ -> True
     }
+
+-- Whether a proof is of the language at level 0: it uses those rules,
+-- and folds from their clauses evaluation and equality of types and of
+-- members at level 0, and no other predicate.
+def rec atLevelZero = fun d ->
+  case d of
+    { Assume p -> True
+    ; ImpI p a -> atLevelZero a
+    ; ImpE a b -> both (atLevelZero a) (atLevelZero b)
+    ; AndI a b -> both (atLevelZero a) (atLevelZero b)
+    ; AndE1 a -> atLevelZero a
+    ; AndE2 a -> atLevelZero a
+    ; OrI1 a q -> atLevelZero a
+    ; OrI2 p a -> atLevelZero a
+    ; OrE a b c -> both (atLevelZero a) (both (atLevelZero b) (atLevelZero c))
+    ; BotE p a -> atLevelZero a
+    ; Refl t -> True
+    ; Subst motive a b -> both (atLevelZero a) (atLevelZero b)
+    ; PairInj1 a -> atLevelZero a
+    ; PairInj2 a -> atLevelZero a
+    ; Clash a -> atLevelZero a
+    ; EqDec s t -> True
+    ; AllI x a -> atLevelZero a
+    ; AllE t a -> atLevelZero a
+    ; ExI q t a -> atLevelZero a
+    ; ExE x a b -> both (atLevelZero a) (atLevelZero b)
+    ; Induct motive a b -> both (atLevelZero a) (atLevelZero b)
+    ; Fold q args a ->
+        if q == Evaluates
+          then atLevelZero a
+          else if q == SameType 0
+            then atLevelZero a
+            else if q == SameMember 0 then atLevelZero a else False
+    ; Unfold a -> atLevelZero a
+    ; EvalRun count env code -> True
+    ; Cite name -> True
+    ; _ -> False
+    }
+
+def rec areAtLevelZero = fun proofs ->
+  case proofs of
+    { (name :: proof) :: rest -> both (atLevelZero proof) (areAtLevelZero rest)
+    ; _ -> True
+    }
