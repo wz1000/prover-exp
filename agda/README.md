@@ -39,6 +39,7 @@ cd agda && agda Everything.agda
 | `Consistency` | The theorems. |
 | `Agreement` | The definitions held to the kernel's, by computing. |
 | `Examples` | A few of the kernel's own test derivations, made with these rules. |
+| `Passed`, `Plain` | The rules of the connectives and of equality prove nothing false, with no model: by a truth that is a program. |
 
 The clauses of the type predicates are not an inductive definition:
 a family of types is asked for at the members of its domain, so
@@ -48,6 +49,17 @@ the same type are defined together with the relation each gives its
 members, by induction-recursion. The clauses then hold only because
 those relations are symmetric and transitive, and membership depends
 only on the type; proving that is most of `Types`.
+
+`Plain` is apart from this. For proofs that use only the rules of the
+connectives and of equality, whether a formula holds can be computed,
+and consistency is by induction on the proof with nothing stronger than
+that. It is the argument the language makes about its own checker in
+`theories/consistency.px`, here made about this one, and it is the
+first step of proving consistency fragment by fragment, each with a
+definition of truth for its formulas (S. Artemov, "Provability of
+Consistency", arXiv:2611.31591). `Step.Using` is the induction it goes
+by: over the proofs the checker accepts that are made with some of the
+rules only.
 
 ## What it rests on
 
