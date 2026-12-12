@@ -95,17 +95,19 @@ run context goal (current : rest) = do
 display :: Context -> Goal -> Text
 display context goal =
   Pretty.render . indent 2 . vsep $
-    [pretty name <+> ":=" <+> Pretty.term (short (inside name t)) | (name, t) <- reverse goal.terms]
+    [ pretty name <+> ":=" <+> Pretty.term (short 60 (inside name (short named.limit t)))
+    | (name, t) <- reverse goal.terms
+    ]
       <> [pretty name <+> ":" <+> shown thm.concl | (name, thm) <- reverse goal.facts]
       <> ["⊢" <+> shown goal.target]
   where
-    named = largestFirst ([entry | entry@(_, _ :. _) <- goal.terms] <> functions context)
+    named = labelling ([entry | entry@(_, _ :. _) <- goal.terms] <> functions context)
     shown = showing named
     inside name = \case
       l :. r -> byName others l :. byName others r
       t -> t
       where
-        others = filter ((/= name) . fst) named
+        others = filter ((/= name) . fst) named.trees
     byName names t = case (find ((== t) . snd) names, t) of
       (Just (name, _), _) -> free name
       (Nothing, l :. r) -> byName names l :. byName names r
@@ -113,39 +115,57 @@ display context goal =
 
 -- | A formula shown as a goal is, with defined functions by their names.
 displayFormula :: Context -> Fm0 -> Doc ann
-displayFormula context = showing (largestFirst (functions context))
+displayFormula context = showing (labelling (functions context))
 
 functions :: Context -> [(Name, Tm0)]
 functions context = [(name, embed value) | (name, value@(Clo _ _)) <- Map.toList context.globals]
 
--- | Trees that contain others before them. Past a million nodes they
--- are not told apart.
-largestFirst :: [(Name, Tm0)] -> [(Name, Tm0)]
-largestFirst = sortOn (negate . sizeUpTo 1000000 . snd)
+-- | Trees shown by their names, those that contain others first, and a
+-- number of nodes past which a tree without variables is larger than
+-- any of them and is shown by its mark before they are looked for in it.
+data Labels = Labels
+  { trees :: [(Name, Tm0)]
+  , limit :: Int
+  }
+
+-- | A tree of more than a hundred million nodes is not named: looking
+-- for it would compare it node by node.
+labelling :: [(Name, Tm0)] -> Labels
+labelling given = Labels (map snd (sortOn (negate . fst) sized)) (max 1000000 (2 * largest + 1000))
+  where
+    sized = [(n, entry) | entry@(_, t) <- given, let n = sizeUpTo 100000000 t, n <= 100000000]
+    largest = maximum (0 : map fst sized)
 
 -- | A formula with the named trees in it shown by their names, the first
 -- first, and other large trees without variables by a mark that is the
 -- same for the same tree.
-showing :: [(Name, Tm0)] -> Fm0 -> Doc ann
+showing :: Labels -> Fm0 -> Doc ann
 showing named p =
-  Pretty.formula . abbreviated $
-    foldl (\q (name, t) -> maybe q (instantiate (free name)) (occurrences t q)) p named
+  Pretty.formula . abbreviated 60 $
+    foldl
+      (\q (name, t) -> maybe q (instantiate (free name)) (occurrences t q))
+      (abbreviated named.limit p)
+      named.trees
   where
-    abbreviated :: Fm ctx -> Fm ctx
-    abbreviated = \case
-      Equal a b -> Equal (short a) (short b)
-      Atomic predicate ts -> Atomic predicate (map short ts)
+    abbreviated :: Int -> Fm ctx -> Fm ctx
+    abbreviated limit = \case
+      Equal a b -> Equal (short limit a) (short limit b)
+      Atomic predicate ts -> Atomic predicate (map (short limit) ts)
       Bot -> Bot
-      And l r -> And (abbreviated l) (abbreviated r)
-      Or l r -> Or (abbreviated l) (abbreviated r)
-      Imp l r -> Imp (abbreviated l) (abbreviated r)
-      All h body -> All h (abbreviated body)
-      Ex h body -> Ex h (abbreviated body)
+      And l r -> And (abbreviated limit l) (abbreviated limit r)
+      Or l r -> Or (abbreviated limit l) (abbreviated limit r)
+      Imp l r -> Imp (abbreviated limit l) (abbreviated limit r)
+      All h body -> All h (abbreviated limit body)
+      Ex h body -> Ex h (abbreviated limit body)
 
-short :: Tm ctx -> Tm ctx
-short t = case (traverse (const Nothing) t, t) of
-  (Just tree, _) | sizeUpTo 60 tree > 60 -> Atom ("…" <> mark tree)
-  (_, l :. r) -> short l :. short r
+-- | A term with each tree in it without variables and with more nodes
+-- than the limit shown by its mark.
+short :: Int -> Tm ctx -> Tm ctx
+short limit t = case (traverse (const Nothing) t, t) of
+  (Just tree, _)
+    | sizeUpTo limit tree > limit -> Atom ("…" <> mark tree)
+    | otherwise -> t
+  (Nothing, l :. r) -> short limit l :. short limit r
   _ -> t
 
 -- | The number of nodes of a tree, or one more than the bound if it has
@@ -158,19 +178,18 @@ sizeUpTo limit = go 0
       | l :. r <- t = go (go (n + 1) l) r
       | otherwise = n + 1
 
--- | A mark for a tree, from as many of its first nodes as are needed to
--- tell most trees apart.
+-- | A mark for a tree, from some thousands of its nodes, each half of a
+-- pair looked at as much as the other.
 mark :: Tree -> Text
-mark tree = Text.pack (showHex (fst (digest 4096 tree) `mod` 65536) "")
+mark tree = Text.pack (showHex (digest 4096 tree `mod` 65536) "")
   where
-    digest :: Int -> Tree -> (Int, Int)
+    digest :: Int -> Tree -> Int
     digest budget = \case
-      _ | budget <= 0 -> (0, 0)
-      Atom a -> (Text.foldl' (\h c -> (h * 33 + fromEnum c) `mod` 1000003) 5381 a, budget - 1)
+      _ | budget <= 0 -> 0
+      Atom a -> Text.foldl' (\h c -> (h * 33 + fromEnum c) `mod` 1000003) 5381 a
       l :. r ->
-        let (x, left) = digest (budget - 1) l
-            (y, rest) = digest left r
-         in ((x * 31 + y * 17 + 7) `mod` 1000003, rest)
+        let half = (budget - 1) `div` 2
+         in (digest half l * 31 + digest (budget - 1 - half) r * 17 + 7) `mod` 1000003
       Var v -> absurd v
 
 assumed :: Name -> Thm -> Goal -> Goal
