@@ -1,0 +1,54 @@
+-- What a formula says, as a type.
+--
+-- A formula with quantifiers cannot be judged by a program, but a
+-- program can make the type that says what it does: one that has Refl
+-- for a member exactly when the formula holds. The bound variables are
+-- given their trees in a list, the innermost first, and the free ones
+-- theirs in a list of pairs. A predicate counts as never holding.
+
+import formula
+
+-- The entry so far along a list; the empty list if it ends before.
+def rec nth = fun i xs ->
+  case xs of
+    { x :: rest -> case i of { 0 -> x ; S :: k -> nth k rest ; _ -> [] }
+    ; _ -> []
+    }
+
+def lookup = fun x pairs -> case pairedWith x pairs of { Some v -> v ; None -> [] }
+
+-- The tree a term stands for.
+def rec valueIn = fun bs fs t ->
+  case t of
+    { Const v -> v
+    ; Pair l r -> valueIn bs fs l :: valueIn bs fs r
+    ; Bound i -> nth i bs
+    ; Free x -> lookup x fs
+    ; _ -> []
+    }
+
+-- The function that returns c whatever it is given.
+def constantly = fun c -> Clo [c] (Var 1)
+
+-- The type that has Refl for a member if c has a member at all.
+def occupied = fun c -> Set (Id Tree [] []) (constantly c)
+
+def rec meaning = fun bs fs p ->
+  case p of
+    { Equal s t -> Id Tree (valueIn bs fs s) (valueIn bs fs t)
+    ; And a b -> occupied (Sigma (meaning bs fs a) (constantly (meaning bs fs b)))
+    ; Or a b ->
+        occupied
+          (Sigma Tree
+            (Clo [meaning bs fs a, meaning bs fs b] (Eq (Var 0) (Quote A) (Var 1) (Var 2))))
+    ; Imp a b -> Isect (meaning bs fs a) (constantly (meaning bs fs b))
+    ; All a ->
+        Isect Tree
+          (Clo [bs, fs, a] (App (App (App (Quote meaning) (Pair (Var 0) (Var 1))) (Var 2)) (Var 3)))
+    ; Ex a ->
+        occupied
+          (Sigma Tree
+            (Clo [bs, fs, a]
+              (App (App (App (Quote meaning) (Pair (Var 0) (Var 1))) (Var 2)) (Var 3))))
+    ; _ -> Id Tree A B
+    }

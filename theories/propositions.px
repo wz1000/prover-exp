@@ -134,7 +134,7 @@ qed
 -- One of two: a tree with a member of the first if the tree is A, of
 -- the second if it is not.
 
-notation choice(p, q) := Clo [p, q] code[x, p, q](if x == A then p else q)
+notation choice(p, q) := Clo [p, q] (Eq (Var 0) (Quote A) (Var 1) (Var 2))
 
 notation either(p, q) := inhabited(Sigma Tree choice(p, q))
 
@@ -369,10 +369,11 @@ proof
 qed
 
 theorem an_identity_with_a_member_stands :
-  forall t a b w. w in Id t a b at 0 -> stands(Id t a b)
+  forall t a b w u. w = u in Id t a b at 0 -> stands(Id t a b)
 proof
-  intro t a b w member
-  cases a_member_of_an_identity_is_refl member as [isW isAgain same]
+  intro t a b w u member
+  cases a_member_of_an_identity_is_refl member as [isW isU same]
   rewrite isW in member
+  rewrite isU in member
   exact member
 qed
