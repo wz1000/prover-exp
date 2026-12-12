@@ -1,0 +1,43 @@
+{-# OPTIONS --safe #-}
+
+-- The logic is sound for the model, and so consistent.
+module Consistency where
+
+open import Data.Empty using (⊥)
+open import Data.List using ([]; length)
+open import Data.List.Relation.Unary.All using ([])
+open import Relation.Binary.PropositionalEquality using (_≡_)
+
+open import Definition
+open import Evaluation using (Evalᵣ; eval-sound)
+open import Model
+open import Rules
+open import Syntax
+import Evaluates
+import Soundness
+import Typing
+
+open Soundness Evalᵣ Typeᴹ Memberᴹ
+
+-- Each predicate is a fixed point of its clauses.
+unfolds :
+  ∀ p args
+  → length args ≡ arity p
+  → ∀ (η : Env 0)
+  → ⟦ unfold p args ⟧ η ↔ ⟦ Atomic p args ⟧ η
+unfolds Evaluates args len η = Evaluates.unfolds Typeᴹ Memberᴹ args len η
+unfolds (SameType l) args len η = Typing.unfolds-type l η args len
+unfolds (SameMember l) args len η = Typing.unfolds-member l η args len
+
+-- What is derived holds wherever its hypotheses do.
+sound : ∀ {g p} → g ⊢ p → Valid g p
+sound = soundness unfolds (λ budget env code eq → eval-sound budget env code eq)
+
+-- Nothing false is derived from no hypotheses.
+consistent : [] ⊢ Bot → ⊥
+consistent = consistency unfolds (λ budget env code eq → eval-sound budget env code eq)
+
+-- Nor is a type the same as one that is formed otherwise, say.
+distinct : ∀ {l} → [] ⊢ EqType l TNat TTree → ⊥
+distinct d with sound d (λ { (free x) → Nil }) []
+... | ()
