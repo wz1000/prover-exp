@@ -21,7 +21,9 @@ module Encode
   ) where
 
 import Control.Monad (foldM)
+import Control.Monad.Trans.State.Strict (State, evalState, gets, modify')
 import Data.Bifunctor (first)
+import Data.Functor.Identity (runIdentity)
 import Data.List (sort)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
@@ -64,36 +66,40 @@ formula = \case
   Ex _ p -> node "Ex" [formula p]
 
 proof :: Proof -> Tree
-proof = citing (\name -> node "Cite" [Atom name])
+proof = runIdentity . citing (pure . term) (pure . formula) (pure . formula) (\name -> node "Cite" [Atom name])
 
--- | A proof, with a proof that has a name given as the function says.
-citing :: (Name -> Tree) -> Proof -> Tree
-citing cite (Proof rule) = case fmap (citing cite) rule of
-  Assume p -> node "Assume" [formula p]
-  ImpI p d -> node "ImpI" [formula p, d]
-  ImpE d e -> node "ImpE" [d, e]
-  AndI d e -> node "AndI" [d, e]
-  AndE1 d -> node "AndE1" [d]
-  AndE2 d -> node "AndE2" [d]
-  OrI1 d q -> node "OrI1" [d, formula q]
-  OrI2 p d -> node "OrI2" [formula p, d]
-  OrE d e f -> node "OrE" [d, e, f]
-  BotE p d -> node "BotE" [formula p, d]
-  AllI x d -> node "AllI" [Atom x, d]
-  AllE t d -> node "AllE" [term t, d]
-  ExI _ q t d -> node "ExI" [formula q, term t, d]
-  ExE x d e -> node "ExE" [Atom x, d, e]
-  Refl t -> node "Refl" [term t]
-  Subst motive d e -> node "Subst" [formula motive, d, e]
-  PairInj1 d -> node "PairInj1" [d]
-  PairInj2 d -> node "PairInj2" [d]
-  Clash d -> node "Clash" [d]
-  EqDec s t -> node "EqDec" [term s, term t]
-  Induct motive d e -> node "Induct" [formula motive, d, e]
-  Fold p args d -> node "Fold" [predicate p, list (map term args), d]
-  Unfold d -> node "Unfold" [d]
-  EvalRun budget env code -> node "EvalRun" [count budget, env, code]
-  Cited name _ -> cite name
+-- | A proof, with the terms and formulas of its rules, closed or under a
+-- binder, and the proofs that have names, given as the functions say.
+citing
+  :: Monad m => (Tm0 -> m Tree) -> (Fm0 -> m Tree) -> (Fm1 -> m Tree) -> (Name -> Tree) -> Proof -> m Tree
+citing aTerm closedFormula body cite = go
+  where
+    go (Proof rule) = case rule of
+      Assume p -> node "Assume" <$> sequence [closedFormula p]
+      ImpI p d -> node "ImpI" <$> sequence [closedFormula p, go d]
+      ImpE d e -> node "ImpE" <$> traverse go [d, e]
+      AndI d e -> node "AndI" <$> traverse go [d, e]
+      AndE1 d -> node "AndE1" <$> traverse go [d]
+      AndE2 d -> node "AndE2" <$> traverse go [d]
+      OrI1 d q -> node "OrI1" <$> sequence [go d, closedFormula q]
+      OrI2 p d -> node "OrI2" <$> sequence [closedFormula p, go d]
+      OrE d e f -> node "OrE" <$> traverse go [d, e, f]
+      BotE p d -> node "BotE" <$> sequence [closedFormula p, go d]
+      AllI x d -> node "AllI" <$> sequence [pure (Atom x), go d]
+      AllE t d -> node "AllE" <$> sequence [aTerm t, go d]
+      ExI _ q t d -> node "ExI" <$> sequence [body q, aTerm t, go d]
+      ExE x d e -> node "ExE" <$> sequence [pure (Atom x), go d, go e]
+      Refl t -> node "Refl" <$> sequence [aTerm t]
+      Subst motive d e -> node "Subst" <$> sequence [body motive, go d, go e]
+      PairInj1 d -> node "PairInj1" <$> traverse go [d]
+      PairInj2 d -> node "PairInj2" <$> traverse go [d]
+      Clash d -> node "Clash" <$> traverse go [d]
+      EqDec s t -> node "EqDec" <$> traverse aTerm [s, t]
+      Induct motive d e -> node "Induct" <$> sequence [body motive, go d, go e]
+      Fold p args d -> node "Fold" <$> sequence [pure (predicate p), list <$> traverse aTerm args, go d]
+      Unfold d -> node "Unfold" <$> traverse go [d]
+      EvalRun budget env code -> pure (node "EvalRun" [count budget, env, code])
+      Cited name _ -> pure (cite name)
 
 -- | The proofs a proof cites, directly or not, each once under its name
 -- and before anything that cites it.
@@ -118,7 +124,8 @@ bundle p = list [list [Atom name :. proof sub | (name, sub) <- citations p], pro
 -- hypothesis that is discharged around all that comes after it, and is
 -- assumed where it was cited. What each proves is found by checking it
 -- again, once, and it must rest on no hypotheses; a proof that is itself
--- named is taken as its proof.
+-- named is taken as its proof. A term or formula that recurs is made
+-- once.
 --
 -- > ImpE (ImpI p1 (ImpE (ImpI p2 (.. d ..)) d2)) d1
 standalone :: Proof -> Either Error Tree
@@ -126,9 +133,10 @@ standalone whole = do
   proved <- foldM (\done (name, sub) -> (\s -> Map.insert name s done) <$> found done sub) mempty cited
   let statements = Map.map (formula . (.concl)) proved
       assumed = Map.map (\p -> node "Assume" [p]) statements
-      encoded = citing (assumed Map.!)
-      around (name, sub) rest = node "ImpE" [node "ImpI" [statements Map.! name, rest], encoded sub]
-  pure (foldr around (encoded inner) cited)
+      encoded = citing termOnce closedOnce bodyOnce (assumed Map.!)
+      (main, parts) = evalState ((,) <$> encoded inner <*> traverse (encoded . snd) cited) (Seen mempty mempty mempty)
+      around (name, d) rest = node "ImpE" [node "ImpI" [statements Map.! name, rest], d]
+  pure (foldr around main (zip (map fst cited) parts))
   where
     inner = case whole of
       Proof (Cited _ sub) -> sub
@@ -140,6 +148,31 @@ standalone whole = do
     replay done (Proof rule) = case rule of
       Cited name _ -> Right (done Map.! name)
       _ -> traverse (replay done) rule >>= step
+
+-- | The terms and formulas made so far, closed and under a binder.
+data Seen = Seen
+  { terms :: Map.Map Tm0 Tree
+  , formulas :: Map.Map Fm0 Tree
+  , motives :: Map.Map Fm1 Tree
+  }
+
+termOnce :: Tm0 -> State Seen Tree
+termOnce t =
+  gets (Map.lookup t . (.terms)) >>= \case
+    Just e -> pure e
+    Nothing -> let e = term t in e <$ modify' (\s -> s{terms = Map.insert t e s.terms})
+
+closedOnce :: Fm0 -> State Seen Tree
+closedOnce p =
+  gets (Map.lookup p . (.formulas)) >>= \case
+    Just t -> pure t
+    Nothing -> let t = formula p in t <$ modify' (\s -> s{formulas = Map.insert p t s.formulas})
+
+bodyOnce :: Fm1 -> State Seen Tree
+bodyOnce p =
+  gets (Map.lookup p . (.motives)) >>= \case
+    Just t -> pure t
+    Nothing -> let t = formula p in t <$ modify' (\s -> s{motives = Map.insert p t s.motives})
 
 -- | A theorem as trees: its proof, citing nothing, or what kept it from
 -- being made one, and its statement.
