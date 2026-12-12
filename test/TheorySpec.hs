@@ -442,6 +442,9 @@ tests =
         , rests
             "theories/selectorzero.px"
             "a_proof_selected_at_level_zero_proves_what_is_true_at_level_zero"
+        , rests
+            "theories/selector.px"
+            "no_proof_checked_at_a_level_selected_below_two_proves_what_is_false"
         , testCase "accepts no proof of what is false by the language at level 0" $ do
             loaded <- checked "theories/firstorderhigh.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
@@ -474,6 +477,20 @@ tests =
                     returns areWithEvaluation (bound I1) "True"
                       `Imp` (returns withEvaluation (bound IZ) "True" `Imp` (refuted `Imp` Bot))
                 )
+        ]
+    , testGroup
+        "incompleteness"
+        [ rests "theories/search.px" "the_search_finds_a_tree_made_of_the_atoms"
+        , rests "theories/proving.px" "every_halting_program_is_proved_to_halt"
+        , rests "theories/settling.px" "no_program_finds_proofs_that_settle_halting"
+        , rests "theories/unprovable.px" "the_program_is_not_settled_by_its_atoms"
+        , rests
+            "theories/reflecting.px"
+            "no_program_finds_for_every_program_a_proof_of_whether_it_halts"
+        , rests "theories/sentence.px" "a_true_sentence_is_not_proved_by_its_atoms"
+        , rests
+            "theories/inconsistency.px"
+            "the_logic_of_trees_with_evaluation_does_not_prove_itself_inconsistent"
         ]
     ]
   where
