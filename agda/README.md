@@ -66,6 +66,8 @@ From nothing this takes about two minutes and 6 GB; most of both go to
 | `Veblen`, `VeblenArithmetic` | The ordinals below Γ₀ in Veblen normal form: an order that can be decided, linear and well-founded; sums, ω^ and the binary Veblen function, with their laws. |
 | `VeblenCantor`, `GammaZero`, `VeblenExamples` | The ordinals below ε₀ among them; the ladder γ_n up to Γ₀; comparisons decided by computation. |
 | `VeblenElimination`, `VeblenPredicative` | Predicative cut elimination for any infinitary calculus whose cuts can be reduced, and the arithmetic of the notations it calls. |
+| `LevelDecided`, `LevelExact` | With excluded middle as a parameter and the model: every proof of the whole logic is a derivation in the calculus that decides every atom by the model, so it proves induction for an atom of one argument along no order as long as ε₀, exactly. |
+| `LevelFormulas`, `LevelStages`, `LevelBounded` | The type predicates of level 0 read at stages below Γ₀, in a calculus given abstractly: its cuts eliminated predicatively, it is consistent and bounded by φ(ε₀, 0). |
 | `DenoteLists`, `DenoteCantor`, `DenoteVeblen`, `DenotePowers`, `DenoteTowers`, `DenoteEpsilon`, `DenoteSums`, `DenoteEpsilonFunction`, `DenoteAgreement` | The notation programs of the language's ordinal theorems as functions on trees, and the ordinals their orders are laid along. |
 
 The clauses of the type predicates are not an inductive definition:
@@ -453,8 +455,83 @@ elim : ∀ ρ → ⊢[ α , β ⊕ ω^⟨ ρ ⟩ ] s → ⊢[ φ ρ α , β ] s
 ```
 
 by induction on ρ and, inside it, on the derivation; `VeblenElimination`
-has the facts about the notations this calls. It is not yet applied to
-a calculus of the kernel: nothing here is about the type levels.
+has the facts about the notations this calls. It is applied below to a
+calculus with the type predicates read at stages.
+
+## The type predicates
+
+### Read classically: ε₀ again
+
+`LevelDecided` and `LevelExact` take excluded middle as a module
+parameter, and use the model of `Model`. With it, every atom with as
+many arguments as its predicate is decided by the model, the type
+predicates of every level as well as evaluation: those that hold are
+facts, the others fictions. Every proof the checker accepts, with every
+rule and at every level, is then a derivation below ω² in the calculus
+of `Tait` with that theory of atoms, as `WithEvaluation` embeds those
+with evaluation: an atom folded or unfolded is either true, and what it
+unfolds to has a derivation of the height of its rank, or false, and is
+left out, or cut against the negation of what it unfolds to, which is
+true. The cuts go below ε₀, and the boundedness theorem applies as it
+is, the base being the model:
+
+```agda
+embedding-classical   : check π ≡ just (g ⊦ p)
+                      → Σ[ h ∈ O ] h < ω² × Σ[ ρ ∈ ℕ ] (∀ η → by-model ⊢[ h ∣ ρ ] close η p ∷ negs η g)
+consistent-classical  : check π ≡ just ([] ⊦ Bot) → ⊥
+not-along-ε₀-classical :
+  ∀ Prec p₀ → whole Prec ≡ true → ∀ π → check π ≡ just (g ⊦ TI Prec p₀)
+  → ∀ η → (∀ {h} → h ∈ g → whole h ≡ true × ⟦ h ⟧ (env η))
+  → (f : O → Tree) → ¬ (∀ {β γ} → β < γ → ⟦ Prec ⟨ f β , f γ ⟩ ⟧ (env η))
+exact-classical :
+  (∀ k p₀ → Σ[ π ∈ Proof ] check π ≡ just ([] ⊦ TI (Program-below k) p₀))
+  × (∀ η {β γ} → β < γ → ⟦ Program-order ⟨ ν β , ν γ ⟩ ⟧ η)
+  × (∀ p₀ π → ¬ (check π ≡ just ([] ⊦ TI Program-order p₀)))
+```
+
+So, with excluded middle, the whole logic proves transfinite induction
+for an atom of one argument along no order as long as ε₀ that is true
+in the model, and with Gentzen's proof made with the program's order
+this is exact. The reason is that the clauses of the predicates never
+mention an atom of one argument: the type predicates cannot be made to
+speak of `p₀`, so they add nothing to what can be said of it. Measured
+by induction for an uninterpreted atom, the whole logic is where the
+logic with evaluation was. What the levels add in the language itself,
+induction for families of types along longer orders
+(`theories/phiinduction.px`, `theories/phihigh.px`) and the consistency
+of the level below, this measure does not see.
+
+Excluded middle is needed for this: whether a tree is a type cannot be
+decided, and refuting a clause that is false asks for a member of a
+domain at which a family fails.
+
+### With stages, for an abstract instance
+
+`LevelFormulas`, `LevelStages` and `LevelBounded` are the start of the
+constructive analysis. An atom of a type predicate of level 0, with as
+many arguments as its predicate, is read at a stage, an ordinal below
+Γ₀, of rank ω^stage; a formula of `Tait` is read with its positive atoms
+at one stage and its negative ones at another (`staged`). In the
+calculus of `LevelStages` an atom that is not decided (a complex one)
+has no axiom: at the stage γ it is folded from what its clause says
+read twice below γ, once with what is assumed at no stage and what is
+concluded at δ₁, and once with what is assumed at δ₁ and what is
+concluded at δ₂, for some δ₁ ≤ δ₂ < γ; its negation is unfolded from
+the negation of that, for every such pair. A cut on a complex atom is
+replaced by one on what it unfolds to, which is of lower rank, so
+`VeblenPredicative` eliminates the cuts; with none, falsity has no
+derivation, and the boundedness theorem holds with φ for ω^:
+
+```agda
+consistent      : ∀ ρ → ¬ (⊢[ α , ω^⟨ ρ ⟩ ] ne (T.atom "Nil") (T.atom "Nil") ∷ [])
+not-along-φ-ε₀  : ρ < ε₀ → α < φ ε₀ 𝟘 → ⊢[ α , ω^⟨ ρ ⟩ ] TI ∷ Λ → Refuted (known ι₀) Λ
+                → (f : O → Tree) → ¬ (∀ {β γ} → β < γ → γ < φ ε₀ 𝟘 → f β ≺ f γ)
+```
+
+These are about an abstract instance: the modules take as parameters
+which atoms are facts and fictions, which are complex, and the clauses.
+The kernel's proofs are not translated into an instance, so there is
+no constructive bound yet for the logic with the type predicates.
 
 ## What the language's ordinal theorems are about
 
