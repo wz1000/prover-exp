@@ -1,0 +1,74 @@
+-- Goedel's second incompleteness theorem for the logic of trees with
+-- evaluation, for the sentence that the search for a proof of what is
+-- false among the trees made of the atoms of u does not halt: the
+-- sentence is true at level 0, and if the logic proves the four steps of
+-- secondincompleteness.px, or the one step they make, by proofs made of
+-- the atoms of u that cite nothing, no proof made of them proves the
+-- sentence. It is about this one sentence, not about the consistency the
+-- language proves of the logic as a scheme (S. Artemov, "Provability of
+-- Consistency", arXiv:2611.31591).
+
+import inconsistency
+import secondincompleteness
+
+-- d, made of the atoms of u, proves p citing nothing.
+define provedCitingNothingFrom(u, d, p) := returns2(madeOf, u, d, True) /\ proves(Nil, d, p)
+
+theorem what_is_proved_citing_nothing_is_proved_of_the_stock :
+  forall u d p. provedCitingNothingFrom(u, d, p) -> provedOfStock(u, d, p)
+proof
+  intro u d p proved
+  cases proved as [made proving]
+  split
+  { exact made }
+  { exact what_is_proved_citing_nothing_is_proved_whatever_is_cited proving }
+qed
+
+theorem the_consistency_sentence_is_true_and_not_proved_if_the_step_is :
+  forall w g u h fs.
+    g = goedel(w) -> u = w :: g -> stocked(w)
+    -> provedCitingNothingFrom(u, h, Imp itHalts(g) itHalts(contradictionSearch(u)))
+    -> trueIn(Nil, fs, itLoops(contradictionSearch(u)))
+       /\ (forall proofs d.
+             returns2(madeOf, u, [proofs, d], True)
+             -> not proves(proofs, d, itLoops(contradictionSearch(u))))
+proof
+  intro w g u h fs isG isU isStocked step
+  cases the_logic_of_trees_with_evaluation_does_not_prove_itself_inconsistent[u, fs]
+    as [isTrue haltingUnproved]
+  split
+  { exact isTrue }
+  { exact
+      (the_search_is_not_proved_to_loop_if_the_step_is_proved
+        the_logic_of_trees_with_evaluation_is_right_about_halting)[w, g, u, h]
+        isG isU isStocked (what_is_proved_citing_nothing_is_proved_of_the_stock step)
+  }
+qed
+
+theorem the_consistency_sentence_is_true_and_not_proved_if_the_steps_are :
+  forall w g u d1 d2 d3 d4 fs.
+    g = goedel(w) -> u = w :: g -> stocked(w)
+    -> provedCitingNothingFrom(u, d1, refutedIfItHalts(g, u))
+    -> provedCitingNothingFrom(u, d2, provedToHaltIfItHalts(g, u))
+    -> provedCitingNothingFrom(u, d3, contradictedByBoth(g, u))
+    -> provedCitingNothingFrom(u, d4, foundIfProved(u))
+    -> trueIn(Nil, fs, itLoops(contradictionSearch(u)))
+       /\ (forall proofs d.
+             returns2(madeOf, u, [proofs, d], True)
+             -> not proves(proofs, d, itLoops(contradictionSearch(u))))
+proof
+  intro w g u d1 d2 d3 d4 fs isG isU isStocked step1 step2 step3 step4
+  cases the_logic_of_trees_with_evaluation_does_not_prove_itself_inconsistent[u, fs]
+    as [isTrue haltingUnproved]
+  split
+  { exact isTrue }
+  { exact
+      (the_search_is_not_proved_to_loop_if_the_steps_are_proved
+        the_logic_of_trees_with_evaluation_is_right_about_halting)[w, g, u, d1, d2, d3, d4]
+        isG isU isStocked
+        (what_is_proved_citing_nothing_is_proved_of_the_stock step1)
+        (what_is_proved_citing_nothing_is_proved_of_the_stock step2)
+        (what_is_proved_citing_nothing_is_proved_of_the_stock step3)
+        (what_is_proved_citing_nothing_is_proved_of_the_stock step4)
+  }
+qed
