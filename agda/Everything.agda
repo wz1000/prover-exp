@@ -4,6 +4,7 @@
 module Everything where
 
 import Agreement
+import Cantor
 import Consistency
 import Examples
 import FirstOrder
