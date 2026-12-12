@@ -8,17 +8,17 @@ import search
 import checker
 import computability
 
-define judged(d) := exists w. returns1(withEvaluation, d, w)
+define screened(d) := exists w. returns1(withEvaluation, d, w)
 
 -- The proofs of a rule's premises are among the first three of what
 -- follows its name.
-define judgedWithin(t) :=
-  judged(t)
-  /\ (forall a r. t = a :: r -> judged(a))
-  /\ (forall a b r. t = a :: b :: r -> judged(b))
-  /\ (forall a b c r. t = a :: b :: c :: r -> judged(c))
+define screenedWithin(t) :=
+  screened(t)
+  /\ (forall a r. t = a :: r -> screened(a))
+  /\ (forall a b r. t = a :: b :: r -> screened(b))
+  /\ (forall a b c r. t = a :: b :: c :: r -> screened(c))
 
-theorem withEvaluation_returns_within : forall t. judgedWithin(t)
+theorem withEvaluation_returns_within : forall t. screenedWithin(t)
 proof
   intro t
   induction t as head tail forHead forTail

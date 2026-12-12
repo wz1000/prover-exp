@@ -1,0 +1,193 @@
+-- What the logic of trees with evaluation proves of evaluations and of
+-- halting is so, its proofs being true at level 0: an evaluation is
+-- proved exactly when it holds, a program is proved to halt exactly when
+-- it does, and when it is proved not to halt, it does not. So halting is
+-- not settled by the proofs made of any stock of atoms and of the
+-- program's.
+
+import firstorder
+import settling
+
+theorem the_body_of_an_evaluation_somewhere_is_shaped :
+  forall env c v. shaped(Atomic Evaluates [Bound 0, Const env, Const c, Const v])
+proof
+  intro env c v
+  evaluate
+qed
+
+theorem what_says_the_code_has_a_value_is_true_exactly_when_it_does :
+  forall fs env c v.
+    (trueIn(Nil, fs, evaluatesSomewhere(env, c, v)) -> evaluates(env, c, v))
+    /\ (evaluates(env, c, v) -> trueIn(Nil, fs, evaluatesSomewhere(env, c, v)))
+proof
+  intro fs env c v
+  have shapedBody := the_body_of_an_evaluation_somewhere_is_shaped[env, c, v]
+  split
+  { intro claimed
+    cases a_true_existential_is_true_of_one shapedBody claimed as [k atK]
+    have valued :
+      returns3(valuesIn, [k], fs, [Bound 0, Const env, Const c, Const v], [k, env, c, v]) {
+      evaluate
+    }
+    cases an_evaluation_is_true_when_it_holds valued as [forth back]
+    exists k
+    exact forth atK
+  }
+  { intro holding
+    cases holding as [k run]
+    have valued :
+      returns3(valuesIn, [k], fs, [Bound 0, Const env, Const c, Const v], [k, env, c, v]) {
+      evaluate
+    }
+    cases an_evaluation_is_true_when_it_holds valued as [forth back]
+    exact what_is_true_of_one_is_a_true_existential shapedBody (back run)
+  }
+qed
+
+theorem what_says_a_program_halts_is_true_exactly_when_it_does :
+  forall fs c.
+    (trueIn(Nil, fs, itHalts(c)) -> halts(c)) /\ (halts(c) -> trueIn(Nil, fs, itHalts(c)))
+proof
+  intro fs c
+  have shapedAtom : shaped(Atomic Evaluates [Bound 1, Const Nil, Const c, Bound 0]) { evaluate }
+  have shapedInner : shaped(Ex (Atomic Evaluates [Bound 1, Const Nil, Const c, Bound 0])) {
+    evaluate
+  }
+  split
+  { intro claimed
+    cases a_true_existential_is_true_of_one shapedInner claimed as [k atK]
+    cases a_true_existential_is_true_of_one shapedAtom atK as [v atV]
+    have valued :
+      returns3(valuesIn, [v, k], fs, [Bound 1, Const Nil, Const c, Bound 0], [k, Nil, c, v]) {
+      evaluate
+    }
+    cases an_evaluation_is_true_when_it_holds valued as [forth back]
+    exists k v
+    exact forth atV
+  }
+  { intro halting1
+    cases halting1 as [k v run]
+    have valued :
+      returns3(valuesIn, [v, k], fs, [Bound 1, Const Nil, Const c, Bound 0], [k, Nil, c, v]) {
+      evaluate
+    }
+    cases an_evaluation_is_true_when_it_holds valued as [forth back]
+    have atV := back run
+    have atK := what_is_true_of_one_is_a_true_existential shapedAtom atV
+    exact what_is_true_of_one_is_a_true_existential shapedInner atK
+  }
+qed
+
+theorem what_says_a_program_loops_is_true_exactly_when_it_does :
+  forall fs c.
+    (trueIn(Nil, fs, itLoops(c)) -> not halts(c)) /\ (not halts(c) -> trueIn(Nil, fs, itLoops(c)))
+proof
+  intro fs c
+  have shapedHalts : shaped(itHalts(c)) { evaluate }
+  have shapedBot : shaped(Bot) { evaluate }
+  cases what_says_a_program_halts_is_true_exactly_when_it_does[fs, c] as [forth back]
+  split
+  { intro claimed halting1
+    have botTrue := a_true_implication_passes_on shapedHalts shapedBot claimed (back halting1)
+    exact what_is_false_is_not_true[Nil, fs] botTrue
+  }
+  { intro never
+    apply what_passes_on_is_a_true_implication shapedHalts shapedBot
+    intro claimed
+    exfalso
+    exact never (forth claimed)
+  }
+qed
+
+theorem what_is_proved_is_true : forall proofs d p fs. proves(proofs, d, p) -> trueIn(Nil, fs, p)
+proof
+  intro proofs d p fs proving
+  cases proving as [allOk isWith checking]
+  exact
+    what_the_logic_of_trees_with_evaluation_proves_is_true[proofs, d, p, fs] allOk isWith checking
+qed
+
+-- Completeness and soundness for evaluations: that code has a value at
+-- some depth is proved exactly when it does.
+theorem an_evaluation_is_proved_exactly_when_it_holds :
+  forall env c v.
+    (evaluates(env, c, v) -> exists proofs d. proves(proofs, d, evaluatesSomewhere(env, c, v)))
+    /\ ((exists proofs d. proves(proofs, d, evaluatesSomewhere(env, c, v))) -> evaluates(env, c, v))
+proof
+  intro env c v
+  split
+  { intro holding
+    cases holding as [k run]
+    cases every_evaluation_is_proved_to_be_at_some_depth run as [depth1 count proving]
+    exists Nil
+    exists (ExI (Atomic Evaluates [Bound 0, Const env, Const c, Const v]) (Const depth1)
+      (EvalRun count env c))
+    exact proving
+  }
+  { intro some
+    cases some as [proofs d proving]
+    have true1 := what_is_proved_is_true[proofs, d, evaluatesSomewhere(env, c, v), Nil] proving
+    cases what_says_the_code_has_a_value_is_true_exactly_when_it_does[Nil, env, c, v]
+      as [forth back]
+    exact forth true1
+  }
+qed
+
+theorem a_program_is_proved_to_halt_exactly_when_it_does :
+  forall c.
+    (halts(c) -> exists proofs d. proves(proofs, d, itHalts(c)))
+    /\ ((exists proofs d. proves(proofs, d, itHalts(c))) -> halts(c))
+proof
+  intro c
+  split
+  { intro halting1
+    cases halting1 as [k v run]
+    cases every_halting_program_is_proved_to_halt run as [depth1 count proving]
+    exists Nil
+    exists
+      (ExI (Ex (Atomic Evaluates [Bound 1, Const Nil, Const c, Bound 0])) (Const depth1)
+        (ExI (Atomic Evaluates [Const depth1, Const Nil, Const c, Bound 0]) (Const v)
+          (EvalRun count Nil c)))
+    exact proving
+  }
+  { intro some
+    cases some as [proofs d proving]
+    have true1 := what_is_proved_is_true[proofs, d, itHalts(c), Nil] proving
+    cases what_says_a_program_halts_is_true_exactly_when_it_does[Nil, c] as [forth back]
+    exact forth true1
+  }
+qed
+
+theorem the_logic_of_trees_with_evaluation_is_right_about_halting : rightAboutHalting()
+proof
+  intro proofs d c
+  split
+  { intro proving
+    cases what_says_a_program_halts_is_true_exactly_when_it_does[Nil, c] as [forth back]
+    exact forth (what_is_proved_is_true[proofs, d, itHalts(c), Nil] proving)
+  }
+  { intro proving
+    cases what_says_a_program_loops_is_true_exactly_when_it_does[Nil, c] as [forth back]
+    exact forth (what_is_proved_is_true[proofs, d, itLoops(c), Nil] proving)
+  }
+qed
+
+-- Goedel's first incompleteness theorem for the logic of trees with
+-- evaluation, by way of halting: for every stock of atoms w, some program
+-- is neither proved to halt nor proved not to halt by a proof made of the
+-- atoms of w and of the program.
+theorem the_logic_of_trees_with_evaluation_does_not_settle_halting :
+  forall w. not (forall c. exists t. returns2(madeOf, w :: c, t, True) /\ settlesHalting(c, t))
+proof
+  exact
+    halting_is_not_settled_by_proofs_made_of_any_stock_of_atoms
+      the_logic_of_trees_with_evaluation_is_right_about_halting
+qed
+
+theorem no_program_finds_for_every_program_a_proof_of_whether_it_halts :
+  forall f. not (forall c. exists t. applies(f, c, t) /\ settlesHalting(c, t))
+proof
+  exact
+    no_program_finds_proofs_that_settle_halting
+      the_logic_of_trees_with_evaluation_is_right_about_halting
+qed
