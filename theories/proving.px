@@ -1,0 +1,103 @@
+-- What the checker proves by running programs: every evaluation, at the
+-- depth the interpreter finds for it, and that the code has its value at
+-- some depth, and that a program halts when it does.
+
+import ../self/check
+import ../self/firstorder
+import interpreter
+
+-- A proof made of the rules of the logic of trees with evaluation, from
+-- no hypotheses, citing such proofs.
+define proves(proofs, d, p) :=
+  returns1(areWithEvaluation, proofs, True)
+  /\ returns1(withEvaluation, d, True)
+  /\ returns1(check, [proofs, d], Proved Nil p)
+
+-- The code has the value in the environment at some depth.
+notation evaluatesSomewhere(env, c, v) := Ex (Atomic Evaluates [Bound 0, Const env, Const c, Const v])
+
+-- The program halts: it has some value at some depth.
+notation itHalts(c) := Ex (Ex (Atomic Evaluates [Bound 1, Const Nil, Const c, Bound 0]))
+
+notation itLoops(c) := Imp itHalts(c) Bot
+
+theorem nothing_is_cited : returns1(areWithEvaluation, Nil, True)
+proof
+  evaluate
+qed
+
+theorem running_proves_what_the_interpreter_finds :
+  forall count env c v d rest.
+    returns3(run, count, env, c, Done v d rest)
+    -> proves(Nil, EvalRun count env c, Atomic Evaluates [Const d, Const env, Const c, Const v])
+proof
+  intro count env c v d rest ran
+  split
+  { exact nothing_is_cited }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+-- So every evaluation is proved, at the depth the interpreter gives it,
+-- at which it holds too.
+theorem every_evaluation_is_proved :
+  forall k env c v.
+    Eval k env c v
+    -> exists d count.
+         Eval d env c v
+         /\ proves(Nil, EvalRun count env c, Atomic Evaluates [Const d, Const env, Const c, Const v])
+proof
+  intro k env c v given
+  cases the_interpreter_finds_every_value given as [count d rest ran]
+  exists d count
+  split
+  { exact the_interpreter_returns_evaluations ran }
+  { exact running_proves_what_the_interpreter_finds ran }
+qed
+
+-- And that the code has the value at some depth.
+theorem every_evaluation_is_proved_to_be_at_some_depth :
+  forall k env c v.
+    Eval k env c v
+    -> exists d count.
+         proves(
+           Nil,
+           ExI (Atomic Evaluates [Bound 0, Const env, Const c, Const v]) (Const d)
+             (EvalRun count env c),
+           evaluatesSomewhere(env, c, v))
+proof
+  intro k env c v given
+  cases the_interpreter_finds_every_value given as [count d rest ran]
+  exists d count
+  split
+  { exact nothing_is_cited }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+-- And that a program halts, when it does.
+theorem every_halting_program_is_proved_to_halt :
+  forall k c v.
+    Eval k Nil c v
+    -> exists d count.
+         proves(
+           Nil,
+           ExI (Ex (Atomic Evaluates [Bound 1, Const Nil, Const c, Bound 0])) (Const d)
+             (ExI (Atomic Evaluates [Const d, Const Nil, Const c, Bound 0]) (Const v)
+               (EvalRun count Nil c)),
+           itHalts(c))
+proof
+  intro k c v given
+  cases the_interpreter_finds_every_value given as [count d rest ran]
+  exists d count
+  split
+  { exact nothing_is_cited }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
