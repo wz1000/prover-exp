@@ -1,0 +1,431 @@
+-- At level 1 as at level 0: a formula with a term put for a bound
+-- variable is true when the formula is with that variable given the tree
+-- the term stands for; and a formula with a free variable bound, when
+-- the formula is with the free variable given the tree its binder has.
+
+import alikehigh
+import filling
+
+define fillsTrulyHigh(q) :=
+  forall t k.
+    numeral(k) -> shaped(q)
+    -> exists m.
+         evaluates(Nil, overWith(filler(t), k, q), m)
+         /\ shaped(m)
+         /\ (forall bs cs base fs.
+               fits(k, bs, cs, base, fs, t) -> trueAlikeHigh(bs, fs, m, cs, fs, q))
+
+define fillsTrulyHighWithin(q) :=
+  fillsTrulyHigh(q)
+  /\ (forall a r. q = a :: r -> fillsTrulyHigh(a))
+  /\ (forall a b r. q = a :: b :: r -> fillsTrulyHigh(b))
+
+theorem filling_keeps_the_truth_in_within_at_level_one : forall q. fillsTrulyHighWithin(q)
+proof
+  intro q
+  induction q as head tail forHead forTail
+  { split
+    { intro t k isNumeral hasShape
+      cases hasShape as [level testing]
+      symex testing depth 12 opaque isShaped closed isPredicate isList
+      evaluate
+      intro bs cs base fs fitting
+      exact what_is_false_is_true_alike_at_level_one[bs, fs, cs, fs]
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headFills headFirst headSecond]
+    cases forTail as [tailFills tailFirst tailSecond]
+    split
+    { intro t k isNumeral hasShape
+      cases hasShape as [level testing]
+      symex testing depth 10 opaque isShaped closed isPredicate isList
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases filling_keeps_the_value_in_every_way[one, t, k] isNumeral as [one1 ran1 alike1]
+        cases filling_keeps_the_value_in_every_way[two, t, k] isNumeral as [two1 ran2 alike2]
+        exists (Equal one1 two1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs cs base fs fitting
+            have first := alike1[bs, cs, base, fs] fitting
+            have second := alike2[bs, cs, base, fs] fitting
+            exact equations_are_true_alike_at_level_one first second
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have twoListed : listed(two) { evaluate }
+        cases filling_a_list_returns[two, t, k] isNumeral twoListed as [list1 ranList1 listed1]
+        cases filling_keeps_the_values_in[two, t, k] isNumeral twoListed as [list2 ranList2 alike2]
+        have same := evaluates_one_value ranList2 ranList1
+        rewrite same in alike2
+        exists (Atomic one list1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs cs base fs fitting
+            have valuesAgree := alike2[bs, cs, base, fs] fitting
+            exact predicates_are_true_alike_at_level_one[bs, fs, one, list1, cs, fs, two]
+                valuesAgree
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[t, k] isNumeral shapedOne as [one1 ran1 shaped1 alike1]
+        cases (tailSecond isTail)[t, k] isNumeral shapedTwo as [two1 ran2 shaped2 alike2]
+        exists (Imp one1 two1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs cs base fs fitting
+            have first := alike1[bs, cs, base, fs] fitting
+            have second := alike2[bs, cs, base, fs] fitting
+            exact implications_are_true_alike_at_level_one
+                shaped1 shaped2 shapedOne shapedTwo first second
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[t, k] isNumeral shapedOne as [one1 ran1 shaped1 alike1]
+        cases (tailSecond isTail)[t, k] isNumeral shapedTwo as [two1 ran2 shaped2 alike2]
+        exists (And one1 two1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs cs base fs fitting
+            have first := alike1[bs, cs, base, fs] fitting
+            have second := alike2[bs, cs, base, fs] fitting
+            exact conjunctions_are_true_alike_at_level_one
+                shaped1 shaped2 shapedOne shapedTwo first second
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[t, k] isNumeral shapedOne as [one1 ran1 shaped1 alike1]
+        cases (tailSecond isTail)[t, k] isNumeral shapedTwo as [two1 ran2 shaped2 alike2]
+        exists (Or one1 two1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs cs base fs fitting
+            have first := alike1[bs, cs, base, fs] fitting
+            have second := alike2[bs, cs, base, fs] fitting
+            exact disjunctions_are_true_alike_at_level_one
+                shaped1 shaped2 shapedOne shapedTwo first second
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have deeper : numeral(S :: k) { evaluate }
+        cases (tailFirst isTail)[t, S :: k] deeper shapedOne as [one1 ran1 shaped1 alike1]
+        exists (All one1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs cs base fs fitting
+            have bodies : forall any. trueAlikeHigh(any :: bs, fs, one1, any :: cs, fs, one) {
+              intro any
+              have deeperFit := fitting_under_a_binder[k, bs, cs, base, fs, t, any] fitting
+              exact alike1[any :: bs, any :: cs, base, fs] deeperFit
+            }
+            exact universals_are_true_alike_at_level_one shaped1 shapedOne bodies
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have deeper : numeral(S :: k) { evaluate }
+        cases (tailFirst isTail)[t, S :: k] deeper shapedOne as [one1 ran1 shaped1 alike1]
+        exists (Ex one1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs cs base fs fitting
+            have bodies : forall any. trueAlikeHigh(any :: bs, fs, one1, any :: cs, fs, one) {
+              intro any
+              have deeperFit := fitting_under_a_binder[k, bs, cs, base, fs, t, any] fitting
+              exact alike1[any :: bs, any :: cs, base, fs] deeperFit
+            }
+            exact existentials_are_true_alike_at_level_one shaped1 shapedOne bodies
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headFills
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+define bindsTrulyHigh(p) :=
+  forall x k.
+    shaped(p)
+    -> exists m.
+         evaluates(Nil, overWith(binder(x), k, p), m)
+         /\ shaped(m)
+         /\ (forall bs fs v.
+               returns2(nth, k, bs, v) -> trueAlikeHigh(bs, fs, m, bs, (x :: v) :: fs, p))
+
+define bindsTrulyHighWithin(p) :=
+  bindsTrulyHigh(p)
+  /\ (forall a r. p = a :: r -> bindsTrulyHigh(a))
+  /\ (forall a b r. p = a :: b :: r -> bindsTrulyHigh(b))
+
+theorem binding_keeps_the_truth_in_within_at_level_one : forall p. bindsTrulyHighWithin(p)
+proof
+  intro p
+  induction p as head tail forHead forTail
+  { split
+    { intro x k hasShape
+      cases hasShape as [level testing]
+      symex testing depth 12 opaque isShaped closed isPredicate isList
+      evaluate
+      intro bs fs tree1 nthK
+      exact what_is_false_is_true_alike_at_level_one[bs, fs, bs, (x :: tree1) :: fs]
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headBinds headFirst headSecond]
+    cases forTail as [tailBinds tailFirst tailSecond]
+    split
+    { intro x k hasShape
+      cases hasShape as [level testing]
+      symex testing depth 10 opaque isShaped closed isPredicate isList
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases binding_keeps_the_value_in_every_way[one, x, k] as [one1 ran1 alike1]
+        cases binding_keeps_the_value_in_every_way[two, x, k] as [two1 ran2 alike2]
+        exists (Equal one1 two1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs fs tree1 nthK
+            have first := alike1[bs, fs, tree1] nthK
+            have second := alike2[bs, fs, tree1] nthK
+            exact equations_are_true_alike_at_level_one first second
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have twoListed : listed(two) { evaluate }
+        cases binding_a_list_returns[two, x, k] twoListed as [list1 ranList1 listed1]
+        cases binding_keeps_the_values_in[two, x, k] twoListed as [list2 ranList2 alike2]
+        have same := evaluates_one_value ranList2 ranList1
+        rewrite same in alike2
+        exists (Atomic one list1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs fs tree1 nthK
+            have valuesAgree := alike2[bs, fs, tree1] nthK
+            exact
+              predicates_are_true_alike_at_level_one[bs, fs, one, list1, bs, (x :: tree1) :: fs, two]
+                valuesAgree
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[x, k] shapedOne as [one1 ran1 shaped1 alike1]
+        cases (tailSecond isTail)[x, k] shapedTwo as [two1 ran2 shaped2 alike2]
+        exists (Imp one1 two1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs fs tree1 nthK
+            have first := alike1[bs, fs, tree1] nthK
+            have second := alike2[bs, fs, tree1] nthK
+            exact implications_are_true_alike_at_level_one
+                shaped1 shaped2 shapedOne shapedTwo first second
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[x, k] shapedOne as [one1 ran1 shaped1 alike1]
+        cases (tailSecond isTail)[x, k] shapedTwo as [two1 ran2 shaped2 alike2]
+        exists (And one1 two1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs fs tree1 nthK
+            have first := alike1[bs, fs, tree1] nthK
+            have second := alike2[bs, fs, tree1] nthK
+            exact conjunctions_are_true_alike_at_level_one
+                shaped1 shaped2 shapedOne shapedTwo first second
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[x, k] shapedOne as [one1 ran1 shaped1 alike1]
+        cases (tailSecond isTail)[x, k] shapedTwo as [two1 ran2 shaped2 alike2]
+        exists (Or one1 two1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs fs tree1 nthK
+            have first := alike1[bs, fs, tree1] nthK
+            have second := alike2[bs, fs, tree1] nthK
+            exact disjunctions_are_true_alike_at_level_one
+                shaped1 shaped2 shapedOne shapedTwo first second
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases (tailFirst isTail)[x, S :: k] shapedOne as [one1 ran1 shaped1 alike1]
+        exists (All one1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs fs tree1 nthK
+            have bodies :
+              forall any. trueAlikeHigh(any :: bs, fs, one1, any :: bs, (x :: tree1) :: fs, one) {
+              intro any
+              have deeperNth : returns2(nth, S :: k, any :: bs, tree1) { evaluate }
+              exact alike1[any :: bs, fs, tree1] deeperNth
+            }
+            exact universals_are_true_alike_at_level_one shaped1 shapedOne bodies
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases (tailFirst isTail)[x, S :: k] shapedOne as [one1 ran1 shaped1 alike1]
+        exists (Ex one1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs fs tree1 nthK
+            have bodies :
+              forall any. trueAlikeHigh(any :: bs, fs, one1, any :: bs, (x :: tree1) :: fs, one) {
+              intro any
+              have deeperNth : returns2(nth, S :: k, any :: bs, tree1) { evaluate }
+              exact alike1[any :: bs, fs, tree1] deeperNth
+            }
+            exact existentials_are_true_alike_at_level_one shaped1 shapedOne bodies
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headBinds
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+-- So of the body of a quantifier at a term, and of a formula made the
+-- body of one.
+
+theorem an_instance_is_true_alike_at_level_one :
+  forall t q m bs cs fs v.
+    shaped(q) -> returns2(instantiate, t, q, m) -> agreeExcept(0, bs, cs)
+    -> returns3(valueIn, bs, fs, t, v) -> returns2(nth, 0, cs, v)
+    -> shaped(m) /\ trueAlikeHigh(bs, fs, m, cs, fs, q)
+proof
+  intro t q m bs cs fs v hasShape
+  cases filling_keeps_the_truth_in_within_at_level_one[q] as [whole inFirst inSecond]
+  have zero : numeral(0) { evaluate }
+  cases whole[t, 0] zero hasShape as [made ran shapedMade alike]
+  have computed : returns2(instantiate, t, q, made) { evaluate }
+  intro instantiated agreeing valued nthZero
+  cases instantiated as [depth1 run1]
+  cases computed as [depth2 run2]
+  have same := evaluation_has_one_value run1 run2
+  rewrite same
+  have fitting : fits(0, bs, cs, bs, fs, t) {
+    split
+    { exact agreeing }
+    { split
+      { exact nothing_is_shifted_by_nothing[bs] }
+      { exists v
+        split
+        { exact valued }
+        { exact nthZero }
+      }
+    }
+  }
+  split
+  { exact shapedMade }
+  { exact alike[bs, cs, bs, fs] fitting }
+qed
+
+theorem an_abstraction_is_true_alike_at_level_one :
+  forall x p m bs fs v.
+    shaped(p) -> returns2(abstract, x, p, m) -> returns2(nth, 0, bs, v)
+    -> shaped(m) /\ trueAlikeHigh(bs, fs, m, bs, (x :: v) :: fs, p)
+proof
+  intro x p m bs fs v hasShape
+  cases binding_keeps_the_truth_in_within_at_level_one[p] as [whole inFirst inSecond]
+  cases whole[x, 0] hasShape as [made ran shapedMade alike]
+  have computed : returns2(abstract, x, p, made) { evaluate }
+  intro abstracted nthZero
+  cases abstracted as [depth1 run1]
+  cases computed as [depth2 run2]
+  have same := evaluation_has_one_value run1 run2
+  rewrite same
+  split
+  { exact shapedMade }
+  { exact alike[bs, fs, v] nthZero }
+qed

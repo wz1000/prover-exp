@@ -1,0 +1,317 @@
+-- What the truth of a formula at level 1 does not turn on: the trees
+-- given to bound variables out of its scope, and the tree given to a
+-- free variable that is not in it.
+
+import alikehigh
+import independence
+
+define coincidesHigh(p) :=
+  forall k bs cs fs.
+    shaped(p) -> scoped(k, p) -> agreeBelow(k, bs, cs) -> trueAlikeHigh(bs, fs, p, cs, fs, p)
+
+define coincidesHighWithin(p) :=
+  coincidesHigh(p)
+  /\ (forall a r. p = a :: r -> coincidesHigh(a))
+  /\ (forall a b r. p = a :: b :: r -> coincidesHigh(b))
+
+theorem a_scoped_formula_coincides_within_at_level_one : forall p. coincidesHighWithin(p)
+proof
+  intro p
+  induction p as head tail forHead forTail
+  { split
+    { intro k bs cs fs hasShape scopedP agreeing
+      cases hasShape as [level testing]
+      symex testing depth 12 opaque isShaped closed isPredicate isList
+      exact what_is_false_is_true_alike_at_level_one[bs, fs, cs, fs]
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headCoincides headFirst headSecond]
+    cases forTail as [tailCoincides tailFirst tailSecond]
+    split
+    { intro k bs cs fs hasShape scopedP agreeing
+      cases hasShape as [level testing]
+      symex testing depth 10 opaque isShaped closed isPredicate isList
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerm
+        have firstScoped : termScoped(k, one) { evaluate }
+        have secondScoped : termScoped(k, two) { evaluate }
+        have first := a_scoped_term_coincides[one, k, bs, cs, fs] firstScoped agreeing
+        have second := a_scoped_term_coincides[two, k, bs, cs, fs] secondScoped agreeing
+        exact equations_are_true_alike_at_level_one first second
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerms
+        have twoScoped : termsScoped(k, two) { evaluate }
+        have valuesAgree := scoped_terms_coincide[two, k, bs, cs, fs] twoScoped agreeing
+        exact predicates_are_true_alike_at_level_one[bs, fs, one, two, cs, fs, two] valuesAgree
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerm
+        have scopedOne : scoped(k, one) { evaluate }
+        have scopedTwo : scoped(k, two) { evaluate }
+        have first := (tailFirst isTail)[k, bs, cs, fs] shapedOne scopedOne agreeing
+        have second := (tailSecond isTail)[k, bs, cs, fs] shapedTwo scopedTwo agreeing
+        exact implications_are_true_alike_at_level_one
+            shapedOne shapedTwo shapedOne shapedTwo first second
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerm
+        have scopedOne : scoped(k, one) { evaluate }
+        have scopedTwo : scoped(k, two) { evaluate }
+        have first := (tailFirst isTail)[k, bs, cs, fs] shapedOne scopedOne agreeing
+        have second := (tailSecond isTail)[k, bs, cs, fs] shapedTwo scopedTwo agreeing
+        exact conjunctions_are_true_alike_at_level_one
+            shapedOne shapedTwo shapedOne shapedTwo first second
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerm
+        have scopedOne : scoped(k, one) { evaluate }
+        have scopedTwo : scoped(k, two) { evaluate }
+        have first := (tailFirst isTail)[k, bs, cs, fs] shapedOne scopedOne agreeing
+        have second := (tailSecond isTail)[k, bs, cs, fs] shapedTwo scopedTwo agreeing
+        exact disjunctions_are_true_alike_at_level_one
+            shapedOne shapedTwo shapedOne shapedTwo first second
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerm
+        have scopedOne : scoped(S :: k, one) { evaluate }
+        have bodies : forall any. trueAlikeHigh(any :: bs, fs, one, any :: cs, fs, one) {
+          intro any
+          have deeperAgree := agreeing_below_under_a_binder[k, bs, cs, any] agreeing
+          exact (tailFirst isTail)[S :: k, any :: bs, any :: cs, fs] shapedOne scopedOne deeperAgree
+        }
+        exact universals_are_true_alike_at_level_one shapedOne shapedOne bodies
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerm
+        have scopedOne : scoped(S :: k, one) { evaluate }
+        have bodies : forall any. trueAlikeHigh(any :: bs, fs, one, any :: cs, fs, one) {
+          intro any
+          have deeperAgree := agreeing_below_under_a_binder[k, bs, cs, any] agreeing
+          exact (tailFirst isTail)[S :: k, any :: bs, any :: cs, fs] shapedOne scopedOne deeperAgree
+        }
+        exact existentials_are_true_alike_at_level_one shapedOne shapedOne bodies
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headCoincides
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+-- A formula is true alike however the bound variables out of its scope
+-- are given their trees.
+theorem a_scoped_formula_coincides_at_level_one :
+  forall p k bs cs fs.
+    shaped(p) -> scoped(k, p) -> agreeBelow(k, bs, cs) -> trueAlikeHigh(bs, fs, p, cs, fs, p)
+proof
+  intro p
+  cases a_scoped_formula_coincides_within_at_level_one[p] as [whole first second]
+  exact whole
+qed
+
+define unmovedHigh(p) :=
+  forall k x tree1 bs fs.
+    shaped(p) -> scoped(k, p) -> returns2(avoids, x, p, True)
+    -> trueAlikeHigh(bs, fs, p, bs, (x :: tree1) :: fs, p)
+
+define unmovedHighWithin(p) :=
+  unmovedHigh(p)
+  /\ (forall a r. p = a :: r -> unmovedHigh(a))
+  /\ (forall a b r. p = a :: b :: r -> unmovedHigh(b))
+
+theorem a_formula_without_a_variable_is_unmoved_within_at_level_one : forall p. unmovedHighWithin(p)
+proof
+  intro p
+  induction p as head tail forHead forTail
+  { split
+    { intro k x tree1 bs fs hasShape scopedP avoiding
+      cases hasShape as [level testing]
+      symex testing depth 12 opaque isShaped closed isPredicate isList
+      exact what_is_false_is_true_alike_at_level_one[bs, fs, bs, (x :: tree1) :: fs]
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headUnmoved headFirst headSecond]
+    cases forTail as [tailUnmoved tailFirst tailSecond]
+    split
+    { intro k x tree1 bs fs hasShape scopedP avoiding
+      cases hasShape as [level testing]
+      symex testing depth 10 opaque isShaped closed isPredicate isList
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerm
+        have firstScoped : termScoped(k, one) { evaluate }
+        have secondScoped : termScoped(k, two) { evaluate }
+        cases avoiding as [level3 avoidRun]
+        symex avoidRun depth 10 opaque avoids closed avoidsTerm
+        have firstAvoids : returns2(avoidsTerm, x, one, True) { evaluate }
+        have secondAvoids : returns2(avoidsTerm, x, two, True) { evaluate }
+        have first :=
+          a_term_without_a_variable_is_unmoved[one, k, x, tree1, bs, fs] firstScoped firstAvoids
+        have second :=
+          a_term_without_a_variable_is_unmoved[two, k, x, tree1, bs, fs] secondScoped secondAvoids
+        exact equations_are_true_alike_at_level_one first second
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerms
+        have twoScoped : termsScoped(k, two) { evaluate }
+        cases avoiding as [level3 avoidRun]
+        symex avoidRun depth 10 opaque avoids closed all
+        have twoAvoids : evaluates(Nil, allOver(App (Quote avoidsTerm) (Quote x), two), True) {
+          evaluate
+        }
+        have valuesAgree :=
+          terms_without_a_variable_are_unmoved[two, k, x, tree1, bs, fs] twoScoped twoAvoids
+        exact predicates_are_true_alike_at_level_one[bs, fs, one, two, bs, (x :: tree1) :: fs, two]
+            valuesAgree
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerm
+        have scopedOne : scoped(k, one) { evaluate }
+        have scopedTwo : scoped(k, two) { evaluate }
+        cases avoiding as [level3 avoidRun]
+        symex avoidRun depth 10 opaque avoids closed avoidsTerm
+        have avoidsOne : returns2(avoids, x, one, True) { evaluate }
+        have avoidsTwo : returns2(avoids, x, two, True) { evaluate }
+        have first := (tailFirst isTail)[k, x, tree1, bs, fs] shapedOne scopedOne avoidsOne
+        have second := (tailSecond isTail)[k, x, tree1, bs, fs] shapedTwo scopedTwo avoidsTwo
+        exact implications_are_true_alike_at_level_one
+            shapedOne shapedTwo shapedOne shapedTwo first second
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerm
+        have scopedOne : scoped(k, one) { evaluate }
+        have scopedTwo : scoped(k, two) { evaluate }
+        cases avoiding as [level3 avoidRun]
+        symex avoidRun depth 10 opaque avoids closed avoidsTerm
+        have avoidsOne : returns2(avoids, x, one, True) { evaluate }
+        have avoidsTwo : returns2(avoids, x, two, True) { evaluate }
+        have first := (tailFirst isTail)[k, x, tree1, bs, fs] shapedOne scopedOne avoidsOne
+        have second := (tailSecond isTail)[k, x, tree1, bs, fs] shapedTwo scopedTwo avoidsTwo
+        exact conjunctions_are_true_alike_at_level_one
+            shapedOne shapedTwo shapedOne shapedTwo first second
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerm
+        have scopedOne : scoped(k, one) { evaluate }
+        have scopedTwo : scoped(k, two) { evaluate }
+        cases avoiding as [level3 avoidRun]
+        symex avoidRun depth 10 opaque avoids closed avoidsTerm
+        have avoidsOne : returns2(avoids, x, one, True) { evaluate }
+        have avoidsTwo : returns2(avoids, x, two, True) { evaluate }
+        have first := (tailFirst isTail)[k, x, tree1, bs, fs] shapedOne scopedOne avoidsOne
+        have second := (tailSecond isTail)[k, x, tree1, bs, fs] shapedTwo scopedTwo avoidsTwo
+        exact disjunctions_are_true_alike_at_level_one
+            shapedOne shapedTwo shapedOne shapedTwo first second
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerm
+        have scopedOne : scoped(S :: k, one) { evaluate }
+        cases avoiding as [level3 avoidRun]
+        symex avoidRun depth 10 opaque avoids closed avoidsTerm
+        have avoidsOne : returns2(avoids, x, one, True) { evaluate }
+        have bodies :
+          forall any. trueAlikeHigh(any :: bs, fs, one, any :: bs, (x :: tree1) :: fs, one) {
+          intro any
+          exact (tailFirst isTail)[S :: k, x, tree1, any :: bs, fs] shapedOne scopedOne avoidsOne
+        }
+        exact universals_are_true_alike_at_level_one shapedOne shapedOne bodies
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerm
+        have scopedOne : scoped(S :: k, one) { evaluate }
+        cases avoiding as [level3 avoidRun]
+        symex avoidRun depth 10 opaque avoids closed avoidsTerm
+        have avoidsOne : returns2(avoids, x, one, True) { evaluate }
+        have bodies :
+          forall any. trueAlikeHigh(any :: bs, fs, one, any :: bs, (x :: tree1) :: fs, one) {
+          intro any
+          exact (tailFirst isTail)[S :: k, x, tree1, any :: bs, fs] shapedOne scopedOne avoidsOne
+        }
+        exact existentials_are_true_alike_at_level_one shapedOne shapedOne bodies
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headUnmoved
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+-- A formula is true alike whatever a free variable that is not in it is
+-- given.
+theorem a_formula_without_a_variable_is_unmoved_at_level_one :
+  forall p k x tree1 bs fs.
+    shaped(p) -> scoped(k, p) -> returns2(avoids, x, p, True)
+    -> trueAlikeHigh(bs, fs, p, bs, (x :: tree1) :: fs, p)
+proof
+  intro p
+  cases a_formula_without_a_variable_is_unmoved_within_at_level_one[p] as [whole first second]
+  exact whole
+qed
