@@ -8,8 +8,9 @@ open import Data.Nat.Properties using () renaming (_≟_ to _≟ᴺ_)
 open import Data.String using (String)
 open import Data.String.Properties using () renaming (_≟_ to _≟ˢ_)
 open import Relation.Binary.Definitions using (DecidableEquality)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl)
-open import Relation.Nullary using (yes; no)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong)
+open import Relation.Nullary using (no)
+open import Relation.Nullary.Decidable using (map′)
 
 -- A name is one written in a formula, or stands for an argument of a
 -- predicate while its clauses are made into its meaning: the kernel
@@ -18,12 +19,15 @@ data Name : Set where
   named : String → Name
   slot : ℕ → Name
 
+private
+  named-injective : ∀ {s t} → named s ≡ named t → s ≡ t
+  named-injective refl = refl
+
+  slot-injective : ∀ {i j} → slot i ≡ slot j → i ≡ j
+  slot-injective refl = refl
+
 _≟ⁿ_ : DecidableEquality Name
-named s ≟ⁿ named t with s ≟ˢ t
-... | yes refl = yes refl
-... | no ne = no λ { refl → ne refl }
+named s ≟ⁿ named t = map′ (cong named) named-injective (s ≟ˢ t)
 named s ≟ⁿ slot j = no λ ()
 slot i ≟ⁿ named t = no λ ()
-slot i ≟ⁿ slot j with i ≟ᴺ j
-... | yes refl = yes refl
-... | no ne = no λ { refl → ne refl }
+slot i ≟ⁿ slot j = map′ (cong slot) slot-injective (i ≟ᴺ j)
