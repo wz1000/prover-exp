@@ -5,6 +5,7 @@ import Test.Tasty (defaultMain, testGroup)
 import AgdaSpec qualified
 import EvalSpec qualified
 import KernelSpec qualified
+import LevelSpec qualified
 import ScriptSpec qualified
 import SelfSpec qualified
 import SurfaceSpec qualified
@@ -21,6 +22,7 @@ main =
       , TacticSpec.tests
       , SurfaceSpec.tests
       , ScriptSpec.tests
+      , LevelSpec.tests
       , TheorySpec.tests
       , SelfSpec.tests
       , AgdaSpec.tests

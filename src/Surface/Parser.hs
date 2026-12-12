@@ -6,7 +6,7 @@ module Surface.Parser
 
 import Control.Monad (void)
 import Data.Bifunctor (first)
-import Data.Char (isAlphaNum, isLower, isUpper)
+import Data.Char (isAlphaNum, isDigit, isLower, isUpper)
 import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -20,7 +20,7 @@ import Surface.Syntax
 type Parser = Parsec Void Text
 
 parseProgram :: FilePath -> Text -> Either Text [Decl]
-parseProgram = run (many decl)
+parseProgram = run ((<>) <$> option [] (pure <$> header) <*> many decl)
 
 parseExp :: FilePath -> Text -> Either Text Exp
 parseExp = run expr
@@ -104,10 +104,17 @@ isIdentChar c = isAlphaNum c || c == '_' || c == '\''
 identifier :: (Char -> Bool) -> Parser Text
 identifier isStart = Text.cons <$> satisfy isStart <*> takeWhileP Nothing isIdentChar
 
+-- | A name, perhaps of a theory imported at a level: then the level
+-- follows it after an @.
 lowercase :: [Text] -> Parser Name
 lowercase reserved = label "name" . try $ do
   x <- identifier (\c -> isLower c || c == '_')
-  if x `elem` reserved || x == "_" then fail ("unexpected " <> Text.unpack x) else pure x
+  at <- option "" (Text.cons <$> char '@' <*> takeWhile1P (Just "level") isDigit)
+  if x `elem` reserved || x == "_" then fail ("unexpected " <> Text.unpack x) else pure (x <> at)
+
+-- | A name to declare.
+plain :: Parser Name -> Parser Name
+plain p = p >>= \x -> if Text.any (== '@') x then fail "a level is given by importing" else pure x
 
 -- | A variable of a program.
 variable :: Parser Name
@@ -133,24 +140,32 @@ number = lexeme L.decimal
 equals :: Parser ()
 equals = lexeme (try (char '=' *> notFollowedBy (char '=')))
 
+-- | The level a file is written for: only first in it, so that it needs
+-- no reserved word.
+header :: Parser Decl
+header = keyword "level" *> (Level <$> number <*> optional (keyword "above" *> path))
+
+path :: Parser Text
+path = lexeme (takeWhile1P (Just "path") (\c -> isIdentChar c || c `elem` ['/', '-', '.']))
+
 decl :: Parser Decl
 decl = choice [imported, definition, notation, abbreviation, theorem]
   where
     imported = do
       keyword "import"
-      Import <$> lexeme (takeWhile1P (Just "path") (\c -> isIdentChar c || c `elem` ['/', '-', '.']))
+      Import <$> path <*> optional (keyword "at" *> number)
     definition = do
       keyword "def"
-      Def <$> (isJust <$> optional (keyword "rec")) <*> variable <* equals <*> expr
+      Def <$> (isJust <$> optional (keyword "rec")) <*> plain variable <* equals <*> expr
     notation = do
       keyword "notation"
-      Notation <$> name <*> parens (name `sepBy` symbol ",") <* symbol ":=" <*> term
+      Notation <$> plain name <*> parens (name `sepBy` symbol ",") <* symbol ":=" <*> term
     abbreviation = do
       keyword "define"
-      Define <$> name <*> parens (name `sepBy` symbol ",") <* symbol ":=" <*> formula
+      Define <$> plain name <*> parens (name `sepBy` symbol ",") <* symbol ":=" <*> formula
     theorem = do
       keyword "theorem"
-      Theorem <$> name <* symbol ":" <*> formula <* keyword "proof" <*> many step <* keyword "qed"
+      Theorem <$> plain name <* symbol ":" <*> formula <* keyword "proof" <*> many step <* keyword "qed"
 
 expr :: Parser Exp
 expr = choice [lambda, letIn, caseOf, ifThenElse, comparison]

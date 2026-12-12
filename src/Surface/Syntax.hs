@@ -82,7 +82,7 @@ data Formula
 -- | Something already proved, or what follows from such things.
 data Fact
   = Known Name
-  | -- | The hypothesis of this shape.
+  | -- | The hypothesis of this shape, or else a theorem of it.
     The Formula
   | -- | A universal fact at particular trees.
     At Fact [Term]
@@ -154,8 +154,13 @@ data Step = Step
 
 data Decl
   = -- | Everything another file declares, by its path less the extension,
-    -- from the directory of this one.
-    Import Text
+    -- from the directory of this one; at the given level, if the file is
+    -- written for one.
+    Import Text (Maybe Int)
+  | -- | The level the file is written for, and the file it stands on one
+    -- level below: there, and itself one level down when it is imported
+    -- higher.
+    Level Int (Maybe Text)
   | Def Bool Name Exp
   | -- | A name for a tree that depends on others.
     Notation Name [Name] Term

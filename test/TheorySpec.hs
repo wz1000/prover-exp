@@ -43,13 +43,9 @@ sharing name members =
   withResource (newMVar mempty) (\cache -> void (swapMVar cache mempty)) $ \theories ->
     testGroup name . members $ \file -> do
       cache <- theories
-      modifyMVar cache $ \known -> do
-        now <-
-          if Map.member file known
-            then pure known
-            else loadMore textOf budget known file >>= either (assertFailure . Text.unpack) pure
-        loaded <- maybe (assertFailure (file <> " is not checked")) pure (Map.lookup file now)
-        pure (now, loaded)
+      modifyMVar cache $ \known ->
+        loadMore textOf budget known file
+          >>= either (assertFailure . Text.unpack) (\(loaded, now) -> pure (now, loaded))
 
 -- | The theorems a file proves, latest first.
 theory :: FilePath -> IO [(Text, Thm)]

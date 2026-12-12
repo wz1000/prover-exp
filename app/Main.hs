@@ -17,7 +17,7 @@ import Kernel.Thm (Sequent (..), Thm)
 import Kernel.Tree
 import Pretty qualified
 import Recheck (recheck)
-import Script.Load (Loaded (..), load)
+import Script.Load (Loaded (..), loadAt)
 import Script.Run (Context (..))
 
 -- | Steps allowed to each definition.
@@ -27,28 +27,33 @@ budget = 10000000
 -- | Check a file and what it imports: state each theorem the file itself
 -- proves, then show @main@ if it defines one.
 --
+-- With @--at LEVEL@, the file is checked at that level, if it is written
+-- for one, and its theorems are stated as they are there.
+--
 -- With @--recheck CHECKER@, each of those theorems must also be what the
 -- function @check@ of the file CHECKER makes of its proof.
 main :: IO ()
 main =
   getArgs >>= \case
-    [file] -> () <$ run (\_ _ -> pure ()) file
+    [file] -> () <$ run (\_ _ -> pure ()) Nothing file
+    ["--at", level, file] | [(n, "")] <- reads level -> () <$ run (\_ _ -> pure ()) (Just n) file
     ["--recheck", checker, file] -> do
-      self <- checked checker
+      self <- checked Nothing checker
       case Map.lookup "check" self.context.globals of
         Nothing -> die (checker <> " does not define check")
         Just check -> do
-          proofs <- run (again check) file
+          proofs <- run (again check) Nothing file
           putStrLn (show proofs <> " proofs checked again by " <> checker)
-    _ -> die "usage: prover-exp [--recheck CHECKER] FILE"
+    _ -> die "usage: prover-exp [--at LEVEL | --recheck CHECKER] FILE"
 
-checked :: FilePath -> IO Loaded
-checked file = load textOf budget file >>= either (\e -> Text.hPutStrLn stderr e >> die "failed") pure
+checked :: Maybe Int -> FilePath -> IO Loaded
+checked level file =
+  loadAt textOf budget level file >>= either (\e -> Text.hPutStrLn stderr e >> die "failed") pure
 
 -- | The number of theorems stated.
-run :: (Text -> Thm -> IO ()) -> FilePath -> IO Int
-run also file = do
-  loaded <- checked file
+run :: (Text -> Thm -> IO ()) -> Maybe Int -> FilePath -> IO Int
+run also level file = do
+  loaded <- checked level file
   forM_ (reverse loaded.proved) $ \(name, thm) -> do
     put (vsep [pretty name, indent 2 (Pretty.formula thm.concl)])
     also name thm

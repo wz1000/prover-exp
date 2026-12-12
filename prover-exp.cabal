@@ -37,6 +37,7 @@ library
     Script.Match
     Script.Run
     Surface.Compile
+    Surface.Level
     Surface.Parser
     Surface.Syntax
     Tactic
@@ -75,6 +76,7 @@ test-suite spec
     AgdaSpec
     EvalSpec
     KernelSpec
+    LevelSpec
     ScriptSpec
     SelfSpec
     SurfaceSpec

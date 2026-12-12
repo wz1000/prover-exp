@@ -169,9 +169,9 @@ fact context goal = \case
     Nothing -> failWith ("nothing is known as " <> name)
   The written -> do
     (wanted, _) <- elaborate Elaborate.shape context goal written
-    case find (\thm -> isJust (match wanted thm.concl mempty)) (map snd goal.facts) of
+    case find (\thm -> isJust (match wanted thm.concl mempty)) (map snd goal.facts <> Map.elems context.theorems) of
       Just thm -> pure thm
-      Nothing -> failWith "no hypothesis has that shape"
+      Nothing -> failWith "no hypothesis or theorem has that shape"
   At general ts -> do
     thm <- fact context goal general
     traverse (term context goal) ts >>= foldM (flip allE) thm
