@@ -372,6 +372,7 @@ tests =
         , rests "theories/scopes.px" "an_abstraction_is_scoped"
         , rests "theories/independence.px" "a_formula_without_a_variable_is_unmoved"
         , rests "theories/good.px" "clashing_terms_are_not_equal_in"
+        , rests "theories/sequents.px" "induction_is_sound"
         ]
     ]
   where
