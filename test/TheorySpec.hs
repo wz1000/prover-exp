@@ -369,6 +369,7 @@ tests =
         , rests "theories/environments.px" "binding_keeps_the_value_in"
         , rests "theories/alike.px" "existentials_are_true_alike"
         , rests "theories/filling.px" "an_abstraction_is_true_alike"
+        , rests "theories/scopes.px" "an_abstraction_is_scoped"
         ]
     ]
   where
