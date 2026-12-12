@@ -25,7 +25,7 @@ open import Relation.Nullary using (Dec; yes; no; ¬_)
 open import Relation.Nullary.Decidable using (_×?_)
 
 infixr 6 φ⟨_,_⟩+_
-infix 4 _<ᵛ_ _≤ᵛ_ ⟨_,_⟩≺⟨_,_⟩ _≟_ _<ᵛ?_ _<?_ _<ᴺ_ _<_ _≤_ _≈_
+infix 4 _<ᵛ_ _≤ᵛ_ ⟨_,_⟩≺⟨_,_⟩ _≟_ _<ᵛ?_ _≤ᵛ?_ _<?_ _<ᴺ_ _<_ _≤_ _≈_
 
 data T : Set where
   𝟎 : T
@@ -220,6 +220,32 @@ data Normal : T → Set where
 unfixed : Unfixed a φ⟨ a₁ , b₁ ⟩ → ¬ a <ᵛ a₁
 unfixed (low (inj₁ p)) q = <ᵛ-irrefl _ (<ᵛ-trans p q)
 unfixed (low (inj₂ refl)) q = <ᵛ-irrefl _ q
+
+-- Being in normal form can be decided.
+
+_≤ᵛ?_ : ∀ x y → Dec (x ≤ᵛ y)
+x ≤ᵛ? y with x <ᵛ? y | x ≟ y
+... | yes p | _ = yes (inj₁ p)
+... | no _ | yes e = yes (inj₂ e)
+... | no ¬p | no ¬e = no λ { (inj₁ p) → ¬p p ; (inj₂ e) → ¬e e }
+
+unfixed? : ∀ a b → Dec (Unfixed a b)
+unfixed? a 𝟎 = yes zero
+unfixed? a φ⟨ a₁ , b₁ ⟩ with a₁ ≤ᵛ? a
+... | yes p = yes (low p)
+... | no ¬p = no λ { (low p) → ¬p p }
+unfixed? a (φ⟨ _ , _ ⟩+ φ⟨ _ , _ ⟩+ _) = yes sum
+
+normal? : ∀ x → Dec (Normal x)
+normal? 𝟎 = yes 𝟎
+normal? (φ⟨ a , b ⟩+ c)
+  with normal? a | normal? b | normal? c | unfixed? a b | lead c ≤ᵛ? φ⟨ a , b ⟩
+... | yes na | yes nb | yes nc | yes u | yes l = yes φ⟨ na , nb ⟩+ nc [ u , l ]
+... | no ¬n | _ | _ | _ | _ = no λ { φ⟨ n , _ ⟩+ _ [ _ , _ ] → ¬n n }
+... | yes _ | no ¬n | _ | _ | _ = no λ { φ⟨ _ , n ⟩+ _ [ _ , _ ] → ¬n n }
+... | yes _ | yes _ | no ¬n | _ | _ = no λ { φ⟨ _ , _ ⟩+ n [ _ , _ ] → ¬n n }
+... | yes _ | yes _ | yes _ | no ¬u | _ = no λ { φ⟨ _ , _ ⟩+ _ [ u , _ ] → ¬u u }
+... | yes _ | yes _ | yes _ | yes _ | no ¬l = no λ { φ⟨ _ , _ ⟩+ _ [ _ , l ] → ¬l l }
 
 -- Linear on the terms in normal form.
 
