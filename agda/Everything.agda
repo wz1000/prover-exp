@@ -17,6 +17,7 @@ import FirstOrder
 import Gentzen
 import Notations
 import Plain
+import Programs
 import Tait
 import Transport
 import Truth
