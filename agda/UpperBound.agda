@@ -47,16 +47,24 @@ open S.Tm
 open S.Fm
 open import Tait
 
+private
+  variable
+    T : Atoms
+
 -- Consistency.
 
 -- With no cut, falsity has no derivation: no rule applies to it.
-no-falsity : ∀ {α} → ¬ (⊢[ α ∣ 0 ] ne nil nil ∷ [])
+no-falsity : ∀ {α} → ¬ (T ⊢[ α ∣ 0 ] ne nil nil ∷ [])
 no-falsity (same (here ()))
 no-falsity (same (there ()))
 no-falsity (apart d (here refl)) = d refl
 no-falsity (apart d (there ()))
 no-falsity (clash (here ()) _)
 no-falsity (clash (there ()) _)
+no-falsity (fact (here ()) _)
+no-falsity (fact (there ()) _)
+no-falsity (fiction (here ()) _)
+no-falsity (fiction (there ()) _)
 no-falsity (both (here ()) _ _ _ _)
 no-falsity (both (there ()) _ _ _ _)
 no-falsity (left (here ()) _ _)
@@ -74,13 +82,13 @@ no-falsity (cut _ () _ _ _ _)
 -- proof alone.
 cut-free-embedding :
   ∀ π {g p} → first-order π ≡ true → check π ≡ just (g ⊦ p)
-  → Σ[ h ∈ O ] h < ω² × Σ[ ρ ∈ ℕ ] (∀ η → ⊢[ tower ρ h ∣ 0 ] close η p ∷ Embedding.negs η g)
-cut-free-embedding π used accepted with embedding π used accepted
+  → Σ[ h ∈ O ] h < ω² × Σ[ ρ ∈ ℕ ] (∀ η → T ⊢[ tower ρ h ∣ 0 ] close η p ∷ Embedding.negs η g)
+cut-free-embedding {T = T} π used accepted with embedding {T} π used accepted
 ... | h , small , ρ , d = h , small , ρ , λ η → cut-free (d η)
 
 -- The fragment proves no falsity, by cut elimination and nothing else.
 consistent : ∀ π → first-order π ≡ true → check π ≡ just ([] ⊦ Bot) → ⊥
-consistent π used accepted with cut-free-embedding π used accepted
+consistent π used accepted with cut-free-embedding {T = none} π used accepted
 ... | _ , _ , _ , d = no-falsity (d (λ _ → atom "Nil"))
 
 -- Refutation.
@@ -135,19 +143,34 @@ Holds : Form 0 → Set
 Holds = Holds-in nothing
 
 -- A reading of the atoms other than p₀: none both false and true, and
--- nothing said of p₀.
+-- nothing said of p₀ of one tree.
 record Base (p₀ : Pred) : Set₁ where
   field
     base : Reading
     exclusive : ∀ {p ts} → pos-false base p ts → neg-false base p ts → ⊥
-    silent⁺ : ∀ {ts} → pos-false base p₀ ts → ⊥
-    silent⁻ : ∀ {ts} → neg-false base p₀ ts → ⊥
+    silent⁺ : ∀ {u} → pos-false base p₀ (lift u ∷ []) → ⊥
+    silent⁻ : ∀ {u} → neg-false base p₀ (lift u ∷ []) → ⊥
 
 open Base public
 
 -- The reading with no atom false.
 blank : ∀ {p₀} → Base p₀
 blank = record { base = nothing ; exclusive = λ () ; silent⁺ = λ () ; silent⁻ = λ () }
+
+-- A reading agrees with the atoms the calculus decides: it counts no
+-- fact false and no fiction true; and those leave p₀ of one tree open.
+record Agrees (T : Atoms) (p₀ : Pred) (ι : Reading) : Set where
+  field
+    facts : ∀ {p ts} → pos-false ι p ts → Fact T p ts → ⊥
+    fictions : ∀ {p ts} → neg-false ι p ts → Fiction T p ts → ⊥
+    open⁺ : ∀ {u} → Fact T p₀ (lift u ∷ []) → ⊥
+    open⁻ : ∀ {u} → Fiction T p₀ (lift u ∷ []) → ⊥
+
+open Agrees public
+
+-- With no atom decided, every reading does.
+agrees-none : ∀ {p₀ ι} → Agrees none p₀ ι
+agrees-none = record { facts = λ _ () ; fictions = λ _ () ; open⁺ = λ () ; open⁻ = λ () }
 
 -- Boundedness.
 
@@ -233,8 +256,8 @@ module Bounded (p₀ : Pred) (ι₀ : Base p₀) (P : Form 2) where
         head : List (Term 0) → Term 0
         head (x ∷ _) = x
         head [] = atom "Nil"
-    apart-reading (inj₁ (_ , refl , _)) (inj₂ y) = silent⁻ ι₀ y
-    apart-reading (inj₂ x) (inj₁ (_ , refl , _)) = silent⁺ ι₀ x
+    apart-reading (inj₁ (_ , refl , e , _)) (inj₂ y) = silent⁻ ι₀ (subst (neg-false (base ι₀) p₀) e y)
+    apart-reading (inj₂ x) (inj₁ (_ , refl , e , _)) = silent⁺ ι₀ (subst (pos-false (base ι₀) p₀) e x)
     apart-reading (inj₂ x) (inj₂ y) = exclusive ι₀ x y
 
     from-base : ∀ {J β A} → Refutes (base ι₀) A → Refutes (reading J β) A
@@ -276,41 +299,50 @@ module Bounded (p₀ : Pred) (ι₀ : Base p₀) (P : Form 2) where
           (λ { (inj₁ (u , e , e′ , j)) → inj₁ (u , e , e′ , inj₁ j) ; (inj₂ x) → inj₂ x })
           (r m)
 
-  -- A derivation with no cut of a sequent with NP: the rest is not
-  -- refuted when p₀ is read as the trees out of reach in ω^α.
-  bounded :
-    ∀ {α Γ Δ} → ⊢[ α ∣ 0 ] Γ → Γ ⊆ NP ∷ Δ → ∀ J → Refuted (reading J (ω^⟨ α ⟩)) Δ → ⊥
-  bounded (same m) s J r with r (other (s m) λ ())
-  ... | unequal d = d refl
-  bounded (apart d m) s J r with r (other (s m) λ ())
-  ... | equal = d refl
-  bounded (clash m m′) s J r with r (other (s m) λ ()) | r (other (s m′) λ ())
-  ... | atom⁺ x | atom⁻ y = apart-reading x y
-  bounded (both m p d p′ e) s J r with r (other (s m) λ ())
-  ... | andˡ a = bounded d (shift s) J (lowered p a r)
-  ... | andʳ b = bounded e (shift s) J (lowered p′ b r)
-  bounded (left m p d) s J r with r (other (s m) λ ())
-  ... | or-both a _ = bounded d (shift s) J (lowered p a r)
-  bounded (right m p d) s J r with r (other (s m) λ ())
-  ... | or-both _ b = bounded d (shift s) J (lowered p b r)
-  bounded (every m β p d) s J r with r (other (s m) λ ())
-  ... | all-at t a = bounded (d t) (shift s) J (lowered (p t) a r)
-  bounded (some m t p d) s J r with s m
-  ... | here refl = progressive p J r λ J′ r′ → bounded d (shift s) J′ r′
-  ... | there n with r n
-  ...   | ex-every f = bounded d (shift s) J (lowered p (f t) r)
-  bounded (cut _ () _ _ _ _) s J r
+  -- In a calculus whose decided atoms the base agrees with.
+  module _ {T : Atoms} (fit : Agrees T p₀ (base ι₀)) where
 
-  -- Induction along the order for p₀, at a tree, with no cut, beside
-  -- formulas refuted in the base: the tree has rank below ω^α.
-  rank-below :
-    ∀ {α s Λ} → ⊢[ α ∣ 0 ] pos p₀ (lift s ∷ []) ∷ NP ∷ Λ → Refuted (base ι₀) Λ
-    → ¬ Out nobody (ω^⟨ α ⟩) s
-  rank-below {s = s} {Λ} d rΛ o = bounded d swap nobody refuted
-    where
-      refuted : Refuted (reading nobody _) (pos p₀ (lift s ∷ []) ∷ Λ)
-      refuted (here refl) = atom⁺ (inj₁ (s , refl , refl , o))
-      refuted (there m) = from-base (rΛ m)
+    -- A derivation with no cut of a sequent with NP: the rest is not
+    -- refuted when p₀ is read as the trees out of reach in ω^α.
+    bounded :
+      ∀ {α Γ Δ} → T ⊢[ α ∣ 0 ] Γ → Γ ⊆ NP ∷ Δ → ∀ J → Refuted (reading J (ω^⟨ α ⟩)) Δ → ⊥
+    bounded (same m) s J r with r (other (s m) λ ())
+    ... | unequal d = d refl
+    bounded (apart d m) s J r with r (other (s m) λ ())
+    ... | equal = d refl
+    bounded (clash m m′) s J r with r (other (s m) λ ()) | r (other (s m′) λ ())
+    ... | atom⁺ x | atom⁻ y = apart-reading x y
+    bounded (fact m f) s J r with r (other (s m) λ ())
+    ... | atom⁺ (inj₁ (_ , refl , refl , _)) = open⁺ fit f
+    ... | atom⁺ (inj₂ x) = facts fit x f
+    bounded (fiction m f) s J r with r (other (s m) λ ())
+    ... | atom⁻ (inj₁ (_ , refl , refl , _)) = open⁻ fit f
+    ... | atom⁻ (inj₂ x) = fictions fit x f
+    bounded (both m p d p′ e) s J r with r (other (s m) λ ())
+    ... | andˡ a = bounded d (shift s) J (lowered p a r)
+    ... | andʳ b = bounded e (shift s) J (lowered p′ b r)
+    bounded (left m p d) s J r with r (other (s m) λ ())
+    ... | or-both a _ = bounded d (shift s) J (lowered p a r)
+    bounded (right m p d) s J r with r (other (s m) λ ())
+    ... | or-both _ b = bounded d (shift s) J (lowered p b r)
+    bounded (every m β p d) s J r with r (other (s m) λ ())
+    ... | all-at t a = bounded (d t) (shift s) J (lowered (p t) a r)
+    bounded (some m t p d) s J r with s m
+    ... | here refl = progressive p J r λ J′ r′ → bounded d (shift s) J′ r′
+    ... | there n with r n
+    ...   | ex-every f = bounded d (shift s) J (lowered p (f t) r)
+    bounded (cut _ () _ _ _ _) s J r
+
+    -- Induction along the order for p₀, at a tree, with no cut, beside
+    -- formulas refuted in the base: the tree has rank below ω^α.
+    rank-below :
+      ∀ {α s Λ} → T ⊢[ α ∣ 0 ] pos p₀ (lift s ∷ []) ∷ NP ∷ Λ → Refuted (base ι₀) Λ
+      → ¬ Out nobody (ω^⟨ α ⟩) s
+    rank-below {s = s} {Λ} d rΛ o = bounded d swap nobody refuted
+      where
+        refuted : Refuted (reading nobody _) (pos p₀ (lift s ∷ []) ∷ Λ)
+        refuted (here refl) = atom⁺ (inj₁ (s , refl , refl , o))
+        refuted (there m) = from-base (rΛ m)
 
   -- The ordinals laid in order climb to every rank.
   climb : (f : O → Tree) → (∀ {β γ} → β < γ → f β ≺ f γ) → ∀ β → Out nobody β (f β)
@@ -365,31 +397,31 @@ ti-reads η Prec p₀ =
   cong (λ Z → or (ex (and (all (or Z (pos p₀ (var 0F ∷ [])))) (neg p₀ (var 0F ∷ [])))) (all (pos p₀ (var 0F ∷ []))))
     (~~ (~ form (↑ (↑ ⟪ η ⟫)) Prec))
 
-private
-  -- With no cut, transfinite induction along a formula, beside formulas
-  -- refuted in the base reading.
-  along-bounded :
-    ∀ {α Λ} η Prec p₀ (ι₀ : Base p₀) → ⊢[ α ∣ 0 ] close η (TI Prec p₀) ∷ Λ → Refuted (base ι₀) Λ
-    → ∀ s → ¬ Bounded.Out p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s
-  along-bounded {α} {Λ} η Prec p₀ ι₀ d held s =
-    Bounded.rank-below p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec)
-      (all-inv swap (or-inv (λ m → m) (subst (λ C → ⊢[ α ∣ 0 ] C ∷ Λ) (ti-reads η Prec p₀) d)) s) held
+-- With no cut, transfinite induction along a formula, beside formulas
+-- refuted in the base reading.
+along-bounded :
+  ∀ {α Λ} η Prec p₀ (ι₀ : Base p₀) → Agrees T p₀ (base ι₀)
+  → T ⊢[ α ∣ 0 ] close η (TI Prec p₀) ∷ Λ → Refuted (base ι₀) Λ
+  → ∀ s → ¬ Bounded.Out p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s
+along-bounded {T = T} {α} {Λ} η Prec p₀ ι₀ fit d held s =
+  Bounded.rank-below p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) fit
+    (all-inv swap (or-inv (λ m → m) (subst (λ C → T ⊢[ α ∣ 0 ] C ∷ Λ) (ti-reads η Prec p₀) d)) s) held
 
-  negs-refuted :
-    ∀ {ι} η (g : List (Fm 0)) → (∀ {h} → h ∈ g → Holds-in ι (close η h)) → Refuted ι (Embedding.negs η g)
-  negs-refuted η (h ∷ g) held (here refl) = held (here refl)
-  negs-refuted η (h ∷ g) held (there m) = negs-refuted η g (λ m′ → held (there m′)) m
+negs-refuted :
+  ∀ {ι} η (g : List (Fm 0)) → (∀ {h} → h ∈ g → Holds-in ι (close η h)) → Refuted ι (Embedding.negs η g)
+negs-refuted η (h ∷ g) held (here refl) = held (here refl)
+negs-refuted η (h ∷ g) held (there m) = negs-refuted η g (λ m′ → held (there m′)) m
 
-  -- Laid in order along it, the ordinals below ε₀ would climb past the
-  -- bound.
-  no-climb :
-    ∀ η Prec p₀ (ι₀ : Base p₀) α → (∀ s → ¬ Bounded.Out p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s)
-    → (f : O → Tree) → ¬ (∀ {β γ} → β < γ → Holds-in (base ι₀) (close η (Prec ⟨ f β , f γ ⟩)))
-  no-climb η Prec p₀ ι₀ α limit f up =
-    limit (f (ω^⟨ α ⟩)) (Bounded.climb p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) f laid (ω^⟨ α ⟩))
-    where
-      laid : ∀ {β γ} → β < γ → Bounded._≺_ p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) (f β) (f γ)
-      laid {β} {γ} p = subst (Holds-in (base ι₀)) (sym (order-reads η Prec (f β) (f γ))) (up p)
+-- Laid in order along it, the ordinals below ε₀ would climb past the
+-- bound.
+no-climb :
+  ∀ η Prec p₀ (ι₀ : Base p₀) α → (∀ s → ¬ Bounded.Out p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s)
+  → (f : O → Tree) → ¬ (∀ {β γ} → β < γ → Holds-in (base ι₀) (close η (Prec ⟨ f β , f γ ⟩)))
+no-climb η Prec p₀ ι₀ α limit f up =
+  limit (f (ω^⟨ α ⟩)) (Bounded.climb p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) f laid (ω^⟨ α ⟩))
+  where
+    laid : ∀ {β γ} → β < γ → Bounded._≺_ p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) (f β) (f γ)
+    laid {β} {γ} p = subst (Holds-in (base ι₀)) (sym (order-reads η Prec (f β) (f γ))) (up p)
 
 -- If the fragment proves, from hypotheses, transfinite induction along
 -- the order a formula defines, then, for an ordinal α below ε₀ that the
@@ -400,17 +432,19 @@ ti-bounded-from :
   ∀ Prec p₀ (ι₀ : Base p₀) π {g} → first-order π ≡ true → check π ≡ just (g ⊦ TI Prec p₀)
   → Σ[ α ∈ O ] ∀ η → (∀ {h} → h ∈ g → Holds-in (base ι₀) (close η h))
     → ∀ s → ¬ Bounded.Out p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s
-ti-bounded-from Prec p₀ ι₀ π {g} used accepted with cut-free-embedding π used accepted
-... | h , _ , ρ , d = tower ρ h , λ η held → along-bounded η Prec p₀ ι₀ (d η) (negs-refuted η g held)
+ti-bounded-from Prec p₀ ι₀ π {g} used accepted with cut-free-embedding {T = none} π used accepted
+... | h , _ , ρ , d =
+  tower ρ h , λ η held → along-bounded η Prec p₀ ι₀ agrees-none (d η) (negs-refuted η g held)
 
 -- The same, the hypotheses assumed by an implication.
 ti-bounded-under :
   ∀ Hyp Prec p₀ (ι₀ : Base p₀) π → first-order π ≡ true → check π ≡ just ([] ⊦ Imp Hyp (TI Prec p₀))
   → Σ[ α ∈ O ] ∀ η → Holds-in (base ι₀) (close η Hyp)
     → ∀ s → ¬ Bounded.Out p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s
-ti-bounded-under Hyp Prec p₀ ι₀ π used accepted with cut-free-embedding π used accepted
+ti-bounded-under Hyp Prec p₀ ι₀ π used accepted with cut-free-embedding {T = none} π used accepted
 ... | h , _ , ρ , d =
-  tower ρ h , λ η held → along-bounded η Prec p₀ ι₀ (weaken swap (or-inv (λ m → m) (d η))) λ { (here refl) → held }
+  tower ρ h , λ η held →
+    along-bounded η Prec p₀ ι₀ agrees-none (weaken swap (or-inv (λ m → m) (d η))) λ { (here refl) → held }
 
 -- With no hypotheses, and no atom false.
 ti-bounded :

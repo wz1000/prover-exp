@@ -7,7 +7,7 @@
 -- inverted, and the other side is followed up to where the dual was
 -- introduced. A cut on an equation leaves out the false side; a cut on a
 -- predicate atom puts the one derivation where the other used the atom
--- in an axiom. Every cut of the greatest rank goes at once, at the price
+-- in an axiom, or leaves the atom out where it is decided false. Every cut of the greatest rank goes at once, at the price
 -- of raising the height from α to ω^α; doing that once for each rank
 -- leaves no cut, at a height below a tower of ω's on the first height.
 module CutElimination where
@@ -26,6 +26,7 @@ open import Tait
 
 private
   variable
+    T : Atoms
     ρ : ℕ
     Γ Δ Λ : Seq
     A B : Form 0
@@ -51,11 +52,13 @@ private
 
 -- The cut formula a conjunction: its dual followed up.
 and-reduce :
-  ∀ {α β} → rank (and A B) ≤ⁿ ρ → ⊢[ α ∣ ρ ] and A B ∷ Γ → Γ ⊆ Λ
-  → Δ ⊆ or (~ A) (~ B) ∷ Λ → ⊢[ β ∣ ρ ] Δ → ⊢[ α ⊕ β ∣ ρ ] Λ
+  ∀ {α β} → rank (and A B) ≤ⁿ ρ → T ⊢[ α ∣ ρ ] and A B ∷ Γ → Γ ⊆ Λ
+  → Δ ⊆ or (~ A) (~ B) ∷ Λ → T ⊢[ β ∣ ρ ] Δ → T ⊢[ α ⊕ β ∣ ρ ] Λ
 and-reduce r d g s (same m) = same (other (s m) λ ())
 and-reduce r d g s (apart x m) = apart x (other (s m) λ ())
 and-reduce r d g s (clash m m′) = clash (other (s m) λ ()) (other (s m′) λ ())
+and-reduce r d g s (fact m x) = fact (other (s m) λ ()) x
+and-reduce r d g s (fiction m x) = fiction (other (s m) λ ()) x
 and-reduce {α = α} r d g s (both m p e p′ f) =
   both (other (s m) λ ())
     (⊕-monoʳ α p) (and-reduce r d (into g) (shift s) e) (⊕-monoʳ α p′) (and-reduce r d (into g) (shift s) f)
@@ -79,11 +82,13 @@ and-reduce {α = α} r d g s (cut C r′ p e p′ f) =
 
 -- The cut formula a universal: its dual followed up.
 all-reduce :
-  ∀ {α β} {A : Form 1} → rank (all A) ≤ⁿ ρ → ⊢[ α ∣ ρ ] all A ∷ Γ → Γ ⊆ Λ
-  → Δ ⊆ ex (~ A) ∷ Λ → ⊢[ β ∣ ρ ] Δ → ⊢[ α ⊕ β ∣ ρ ] Λ
+  ∀ {α β} {A : Form 1} → rank (all A) ≤ⁿ ρ → T ⊢[ α ∣ ρ ] all A ∷ Γ → Γ ⊆ Λ
+  → Δ ⊆ ex (~ A) ∷ Λ → T ⊢[ β ∣ ρ ] Δ → T ⊢[ α ⊕ β ∣ ρ ] Λ
 all-reduce r d g s (same m) = same (other (s m) λ ())
 all-reduce r d g s (apart x m) = apart x (other (s m) λ ())
 all-reduce r d g s (clash m m′) = clash (other (s m) λ ()) (other (s m′) λ ())
+all-reduce r d g s (fact m x) = fact (other (s m) λ ()) x
+all-reduce r d g s (fiction m x) = fiction (other (s m) λ ()) x
 all-reduce {α = α} r d g s (both m p e p′ f) =
   both (other (s m) λ ())
     (⊕-monoʳ α p) (all-reduce r d (into g) (shift s) e) (⊕-monoʳ α p′) (all-reduce r d (into g) (shift s) f)
@@ -98,21 +103,26 @@ all-reduce {α = α} {A = A} r d g s (some m t p e) with s m
 ... | here refl =
   cut (A [ t ]) (instance-part A t r) (above α p) (weaken (keep g) (all-inv (λ m → m) d t))
     (⊕-monoʳ α p)
-    (subst (λ C → ⊢[ _ ∣ _ ] C ∷ _) (~-sub (t ▸) A) (all-reduce r d (into g) (shift s) e))
+    (subst (λ C → _ ⊢[ _ ∣ _ ] C ∷ _) (~-sub (t ▸) A) (all-reduce r d (into g) (shift s) e))
 ... | there n = some n t (⊕-monoʳ α p) (all-reduce r d (into g) (shift s) e)
 all-reduce {α = α} r d g s (cut C r′ p e p′ f) =
   cut C r′ (⊕-monoʳ α p) (all-reduce r d (into g) (shift s) e) (⊕-monoʳ α p′) (all-reduce r d (into g) (shift s) f)
 
 -- The cut formula a predicate atom: where its negation is an axiom, the
--- derivation of the atom.
+-- derivation of the atom; where it is a fiction, that derivation with
+-- the atom left out.
 pos-reduce :
-  ∀ {α β p ts} → ⊢[ α ∣ ρ ] pos p ts ∷ Γ → Γ ⊆ Λ → Δ ⊆ neg p ts ∷ Λ → ⊢[ β ∣ ρ ] Δ
-  → ⊢[ α ⊕ β ∣ ρ ] Λ
+  ∀ {α β p ts} → T ⊢[ α ∣ ρ ] pos p ts ∷ Γ → Γ ⊆ Λ → Δ ⊆ neg p ts ∷ Λ → T ⊢[ β ∣ ρ ] Δ
+  → T ⊢[ α ⊕ β ∣ ρ ] Λ
 pos-reduce d g s (same m) = same (other (s m) λ ())
 pos-reduce d g s (apart x m) = apart x (other (s m) λ ())
 pos-reduce {α = α} {β} d g s (clash m m′) with s m′
 ... | here refl = raise (≤⊕ α β) (weaken (with-head (other (s m) λ ()) g) d)
 ... | there n = clash (other (s m) λ ()) n
+pos-reduce d g s (fact m x) = fact (other (s m) λ ()) x
+pos-reduce {α = α} {β} d g s (fiction m x) with s m
+... | here refl = raise (≤⊕ α β) (weaken g (drop (pos x) (λ m → m) d))
+... | there n = fiction n x
 pos-reduce {α = α} d g s (both m p e p′ f) =
   both (other (s m) λ ())
     (⊕-monoʳ α p) (pos-reduce d (into g) (shift s) e) (⊕-monoʳ α p′) (pos-reduce d (into g) (shift s) f)
@@ -129,7 +139,7 @@ pos-reduce {α = α} d g s (cut C r′ p e p′ f) =
   cut C r′ (⊕-monoʳ α p) (pos-reduce d (into g) (shift s) e) (⊕-monoʳ α p′) (pos-reduce d (into g) (shift s) f)
 
 -- The cut formula an equation: one side is false and is left out.
-eq-reduce : ∀ {α β s t} → ⊢[ α ∣ ρ ] eq s t ∷ Γ → ⊢[ β ∣ ρ ] ne s t ∷ Γ → ⊢[ α ⊕ β ∣ ρ ] Γ
+eq-reduce : ∀ {α β s t} → T ⊢[ α ∣ ρ ] eq s t ∷ Γ → T ⊢[ β ∣ ρ ] ne s t ∷ Γ → T ⊢[ α ⊕ β ∣ ρ ] Γ
 eq-reduce {α = α} {β} {s} {t} d e with s ≟ᵀ t
 ... | yes refl = raise (⊕≤ α β) (drop ne (λ m → m) e)
 ... | no n = raise (≤⊕ α β) (drop (eq n) (λ m → m) d)
@@ -148,8 +158,8 @@ private
 
 -- A cut on a formula of rank at most the bound, below a power of ω.
 reduce :
-  ∀ {α β} C → rank C ≤ⁿ ρ → ⊢[ α ∣ ρ ] C ∷ Γ → ⊢[ β ∣ ρ ] ~ C ∷ Γ
-  → ∀ γ → α < ω^⟨ γ ⟩ → β < ω^⟨ γ ⟩ → ⊢[ ω^⟨ γ ⟩ ∣ ρ ] Γ
+  ∀ {α β} C → rank C ≤ⁿ ρ → T ⊢[ α ∣ ρ ] C ∷ Γ → T ⊢[ β ∣ ρ ] ~ C ∷ Γ
+  → ∀ γ → α < ω^⟨ γ ⟩ → β < ω^⟨ γ ⟩ → T ⊢[ ω^⟨ γ ⟩ ∣ ρ ] Γ
 reduce (eq s t) r d e γ p q = raise (<⇒≤ (ω^-sum p q)) (eq-reduce d e)
 reduce (ne s t) r d e γ p q = raise (<⇒≤ (ω^-sum q p)) (eq-reduce e d)
 reduce (pos _ _) r d e γ p q = raise (<⇒≤ (ω^-sum p q)) (pos-reduce d (λ m → m) (λ m → m) e)
@@ -162,10 +172,12 @@ reduce (ex A) r d e γ p q =
   raise (<⇒≤ (ω^-sum q p)) (all-reduce (rank-dual (ex A) r) e (λ m → m) (dual-ex A) d)
 
 -- Every cut of the greatest rank, at once.
-elim : ∀ {α} → ⊢[ α ∣ suc ρ ] Γ → ⊢[ ω^⟨ α ⟩ ∣ ρ ] Γ
+elim : ∀ {α} → T ⊢[ α ∣ suc ρ ] Γ → T ⊢[ ω^⟨ α ⟩ ∣ ρ ] Γ
 elim (same m) = same m
 elim (apart x m) = apart x m
 elim (clash m m′) = clash m m′
+elim (fact m x) = fact m x
+elim (fiction m x) = fiction m x
 elim (both m p d p′ e) = both m (ω^-mono p) (elim d) (ω^-mono p′) (elim e)
 elim (left m p d) = left m (ω^-mono p) (elim d)
 elim (right m p d) = right m (ω^-mono p) (elim d)
@@ -181,6 +193,6 @@ tower zero α = α
 tower (suc k) α = tower k (ω^⟨ α ⟩)
 
 -- With no cut at all.
-cut-free : ∀ {α} → ⊢[ α ∣ ρ ] Γ → ⊢[ tower ρ α ∣ 0 ] Γ
+cut-free : ∀ {α} → T ⊢[ α ∣ ρ ] Γ → T ⊢[ tower ρ α ∣ 0 ] Γ
 cut-free {ρ = zero} d = d
 cut-free {ρ = suc ρ} d = cut-free (elim d)
