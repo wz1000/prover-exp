@@ -113,16 +113,16 @@ qed
 notation refutedIfItHalts(g, u) := Imp itHalts(g) provedFrom(u, itLoops(g))
 
 -- If g halts, a proof made of the atoms of u, whatever it cites, says so:
--- completeness for its halting, proved inside.
+-- completeness for its halting, inside the logic.
 notation provedToHaltIfItHalts(g, u) := Imp itHalts(g) provedWhateverIsCitedFrom(u, itHalts(g))
 
 -- A proof that g does not halt and one that it does make a proof of what
--- is false, all made of the atoms of u: modus ponens, proved inside.
+-- is false, all made of the atoms of u: modus ponens, inside the logic.
 notation contradictedByBoth(g, u) :=
   Imp provedFrom(u, itLoops(g)) (Imp provedWhateverIsCitedFrom(u, itHalts(g)) provedFrom(u, Bot))
 
 -- The search finds a proof of what is false made of the atoms of u, if
--- there is one: completeness of the search, proved inside.
+-- there is one: completeness of the search, inside the logic.
 notation foundIfProved(u) := Imp provedFrom(u, Bot) itHalts(contradictionSought(u))
 
 notation theSteps(g, u, d1, d2, d3, d4) :=

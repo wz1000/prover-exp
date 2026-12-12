@@ -1,6 +1,7 @@
--- Steps of secondincompleteness.px proved by the language about the
--- programs, at level 0, without the truth of what the logic proves: each
--- statement here is, as a formula of the logic, the step itself.
+-- The steps of secondincompleteness.px proved by the language about the
+-- programs, at level 0, without the truth of what the logic proves. As a
+-- formula of the logic, each step theorem here is the step itself, for
+-- the g and u its equations name and, where it asks for one, a stocked w.
 
 import contradicting
 import counting
