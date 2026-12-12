@@ -12,6 +12,8 @@ import Derivations
 import Embedding
 import Examples
 import FirstOrder
+import Gentzen
+import Notations
 import Plain
 import Tait
 import UpperBound
