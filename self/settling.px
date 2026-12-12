@@ -41,6 +41,12 @@ def decide = fun w c -> case search (settling c) (w :: c) of { t :: answer -> an
 -- otherwise.
 def refuting = fun c t -> case settling c t of { Some False -> Some False ; _ -> None }
 
+-- Returns when it finds, among the trees made of the atoms of w and of
+-- the program, a proof that the program does not halt. Else it searches
+-- for ever.
+def haltsIfRefuted = fun w c ->
+  case search (refuting c) (w :: c) of { t :: a -> (case refuting c t of { Some b -> b }) }
+
 -- What the proof a function finds for a program says, if it settles
 -- whether the program halts.
 def answerFor = fun f c -> case settling c (f c) of { Some a -> a ; _ -> None }

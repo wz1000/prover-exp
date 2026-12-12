@@ -1,0 +1,192 @@
+-- A sentence the logic of trees with evaluation does not settle: that a
+-- program does not halt which halts when it finds a proof that it does
+-- not, among the trees made of the atoms of a given tree and of its own.
+-- If what the logic proves of halting is so, the program does not halt,
+-- no such proof says it does not, and no proof at all says it does.
+
+import settling
+
+-- For a stock of atoms w, the function that searches, given itself, for
+-- a proof that it does not halt when applied to itself; and that
+-- application.
+notation refuter(w) := Clo [w] code[x, w](haltsIfRefuted w (App (Quote x) (Quote x)))
+
+notation goedel(w) := App (Quote refuter(w)) (Quote refuter(w))
+
+theorem refuting_returns : forall c t. exists a. returns2(refuting, c, t, a)
+proof
+  intro c t
+  cases settling_returns[c, t] as [a ran]
+  evaluate_by_cases closed refuting settling
+qed
+
+theorem what_refuting_finds_is_a_proof_that_it_loops :
+  forall c t b. returns2(refuting, c, t, Some b) -> returns2(settling, c, t, Some False)
+proof
+  intro c t b ran
+  cases ran as [level running]
+  symex running depth 4 opaque settling
+  evaluate
+qed
+
+theorem a_proof_that_it_loops_refutes_it :
+  forall c t. returns2(settling, c, t, Some False) -> returns2(refuting, c, t, Some False)
+proof
+  intro c t ran
+  evaluate
+qed
+
+theorem the_test_of_refuting :
+  forall c.
+    exists test.
+      answers(test)
+      /\ (forall t a. returns2(refuting, c, t, a) -> returns1(test, t, a))
+      /\ (forall t a. returns1(test, t, a) -> returns2(refuting, c, t, a))
+      /\ returns1(refuting, c, test)
+proof
+  intro c
+  have made : exists test. returns1(refuting, c, test) { evaluate }
+  cases made as [test making]
+  have relating := a_function_given_its_first_argument making
+  exists test
+  split
+  { intro t
+    cases refuting_returns[c, t] as [a ran]
+    exists a
+    cases relating[t, a] as [forth back]
+    exact forth ran
+  }
+  { split
+    { intro t a ran
+      cases relating[t, a] as [forth back]
+      exact forth ran
+    }
+    { split
+      { intro t a ran
+        cases relating[t, a] as [forth back]
+        exact back ran
+      }
+      { exact making }
+    }
+  }
+qed
+
+theorem haltsIfRefuted_returns_what_the_search_finds :
+  forall w c test t b.
+    returns1(refuting, c, test) -> returns2(search, test, w :: c, t :: b)
+    -> returns2(refuting, c, t, Some b) -> returns2(haltsIfRefuted, w, c, b)
+proof
+  intro w c test t b making searching ran
+  cases making as [level calling]
+  symex calling depth 2
+  evaluate
+qed
+
+-- Run, the program runs that search on itself.
+theorem the_program_halts_when_its_search_returns :
+  forall w v. returns2(haltsIfRefuted, w, goedel(w), v) -> halts(goedel(w))
+proof
+  intro w v ran
+  have whole : evaluates(Nil, goedel(w), v) { evaluate }
+  cases whole as [k run]
+  exists k v
+  exact run
+qed
+
+theorem the_program_halts_only_when_its_search_finds_a_refutation :
+  forall w. halts(goedel(w)) -> exists t v. returns2(refuting, goedel(w), t, Some v)
+proof
+  intro w halting1
+  cases halting1 as [k v run]
+  symex run depth 6 opaque search refuting
+  find Eval levelR [tree1, program1] bodyR (Some v) as refuted
+  exists tree1 v
+  evaluate
+qed
+
+theorem the_program_halts_only_if_it_is_proved_not_to :
+  forall w. halts(goedel(w)) -> exists proofs d. proves(proofs, d, itLoops(goedel(w)))
+proof
+  intro w halting1
+  cases the_program_halts_only_when_its_search_finds_a_refutation[w] halting1 as [t v refuted]
+  have settled := what_refuting_finds_is_a_proof_that_it_loops refuted
+  cases what_settling_finds_is_a_proof settled as [proofs d isT either]
+  cases either as [isTrue proving]
+  { contradiction }
+  { exists proofs d
+    exact proving
+  }
+qed
+
+-- So it does not halt: if it did, it would be proved not to.
+theorem the_program_does_not_halt : rightAboutHalting() -> forall w. not halts(goedel(w))
+proof
+  intro isRight w halting1
+  cases the_program_halts_only_if_it_is_proved_not_to[w] halting1 as [proofs d proving]
+  cases isRight[proofs, d, goedel(w)] as [haltsRight loopsRight]
+  exact loopsRight proving halting1
+qed
+
+-- And no proof made of the atoms of w and of the program says so: the
+-- search would find one, and the program would halt.
+theorem that_it_does_not_halt_is_not_proved_by_its_atoms :
+  rightAboutHalting()
+  -> forall w proofs d.
+       returns2(madeOf, w :: goedel(w), [proofs, d], True)
+       -> not proves(proofs, d, itLoops(goedel(w)))
+proof
+  intro isRight w proofs d isMade proving
+  have settled := a_proof_that_a_program_loops_settles_it proving
+  have refuted := a_proof_that_it_loops_refutes_it settled
+  cases the_test_of_refuting[goedel(w)] as [test answering toTest fromTest makingTest]
+  have tested := toTest refuted
+  cases the_search_finds_a_tree_made_of_the_atoms answering isMade tested
+    as [t2 b2 searching tested2]
+  have ran2 := fromTest tested2
+  have returned := haltsIfRefuted_returns_what_the_search_finds makingTest searching ran2
+  have halting1 := the_program_halts_when_its_search_returns returned
+  exact (the_program_does_not_halt isRight)[w] halting1
+qed
+
+-- Nor does any proof say that it halts, since it does not.
+theorem that_it_halts_is_not_proved :
+  rightAboutHalting() -> forall w proofs d. not proves(proofs, d, itHalts(goedel(w)))
+proof
+  intro isRight w proofs d proving
+  cases isRight[proofs, d, goedel(w)] as [haltsRight loopsRight]
+  exact (the_program_does_not_halt isRight)[w] (haltsRight proving)
+qed
+
+-- So no proof made of the atoms of w and of the program settles whether
+-- it halts.
+theorem the_program_is_not_settled_by_its_atoms :
+  rightAboutHalting()
+  -> forall w.
+       not (exists t. returns2(madeOf, w :: goedel(w), t, True) /\ settlesHalting(goedel(w), t))
+proof
+  intro isRight w some
+  cases some as [t isMade settles]
+  cases settles as [proofs d isT either]
+  rewrite isT in isMade
+  cases either as [allOk isWith checking]
+  { have proving : proves(proofs, d, itHalts(goedel(w))) {
+      split
+      { exact allOk }
+      { split
+        { exact isWith }
+        { exact checking }
+      }
+    }
+    exact (that_it_halts_is_not_proved isRight)[w, proofs, d] proving
+  }
+  { have proving : proves(proofs, d, itLoops(goedel(w))) {
+      split
+      { exact allOk }
+      { split
+        { exact isWith }
+        { exact checking }
+      }
+    }
+    exact (that_it_does_not_halt_is_not_proved_by_its_atoms isRight)[w, proofs, d] isMade proving
+  }
+qed
