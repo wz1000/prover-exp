@@ -397,6 +397,19 @@ tests =
         , rests "theories/orderhigh.px" "induction_at_level_one_gives_induction_at_level_zero"
         , rests "theories/sumsalong.px" "a_sum_along_an_inductive_order_is_inductive"
         , rests "theories/iterated.px" "transfinite_induction_up_to_phi_two_of_epsilon_zero"
+        , rests "theories/phi.px" "the_terms_are_linearly_ordered"
+        , rests
+            "theories/phijumps.px"
+            "induction_along_the_terms_if_every_jump_keeps_progress"
+        , rests "theories/phiinduction.px" "transfinite_induction_up_to_phi_of_every_number"
+        , rests "theories/phihigh.px" "transfinite_induction_up_to_phi_epsilon_zero_zero"
+        , rests
+            "theories/phibeyond.px"
+            "transfinite_induction_up_to_phi_of_epsilon_zero_times_two"
+        , rests
+            "theories/jumpshigh.px"
+            "holding_below_goes_on_through_its_members_at_level_one"
+        , rests "theories/phijumpshigh.px" "transfinite_induction_up_to_phi_of_phi_omega_zero"
         ]
     , testGroup
         "truth"
