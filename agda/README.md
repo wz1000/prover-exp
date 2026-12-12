@@ -400,10 +400,13 @@ Its ordinal is ε₀.
 What this does not say:
 
 - The order is checked with a hint, not decided: the relations are
-  that some hint is accepted. Three of the equations are not among
-  those Gentzen's proof uses, and are not proved of the program; one of
-  them, that b ∙ a is a notation when its parts are, asks for two calls
-  of unbounded depth at once.
+  that some hint is accepted. Of the three equations Gentzen's proof
+  does not use, two are proved of the program as well (a notation is
+  Nil or a pair; p continues p). The third, that b ∙ a is a notation
+  when its parts are and a is no greater than the last exponent of b,
+  is not: it asks for two calls of unbounded depth at once, each proved
+  at a depth of its own, and the fragment is not shown to prove that
+  what evaluates at a depth evaluates at a greater one.
 - That the program's relations hold only where those of `Exact` do is
   not proved; the bound does not need it.
 - There is a proof for each k, not one for all k.

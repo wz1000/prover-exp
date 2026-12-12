@@ -28,7 +28,8 @@ open import Evaluation using (Evalᵣ)
 open import Model using (Typeᴹ; Memberᴹ)
 open import Names
 open import Notations
-  using (n-nil; n-left; n-right; n-bound; n-one; l-atom; l-pair; l-left; l-here; l-right; e-atom; e-pair; e-step)
+  using ( n-atom; n-nil; n-left; n-right; n-bound; n-one; l-atom; l-pair; l-left; l-here; l-right
+        ; e-atom; e-pair; e-refl; e-step)
 open import ProgramOrder using (Equations; Program-below; from-equations; put)
 open import Programs
 import Semantics
@@ -192,6 +193,17 @@ private
 lower-bound-with-evaluation :
   ∀ k p₀ → Σ[ π ∈ Proof ] with-evaluation π ≡ true × check π ≡ just ([] ⊦ TI (Program-below k) p₀)
 lower-bound-with-evaluation k p₀ = as-proof (impE (as-derivation (from-equations k p₀)) equations-proved)
+
+-- Of the three equations Gentzen's proof does not use, two: a notation is
+-- Nil or a pair, and p continues p.
+
+n-atom-proved : [] ⊩ put n-atom
+n-atom-proved =
+  allI _ λ x → impI (exE h0 λ _ → exE h0 λ _ →
+    N-shape⁻ h0 (orI1 h0) λ y z → orI2 (exI _ (‵ y) (exI _ (‵ z) (≡sym h0))))
+
+e-refl-proved : [] ⊩ put e-refl
+e-refl-proved = allI _ λ p → exI _ Zero E-refl⁺
 
 -- So the equations are true in the model of the kernel (`Consistency`).
 
