@@ -19,6 +19,7 @@ import Folded
 import Gentzen
 import Notations
 import Plain
+import ProgramOrder
 import Programs
 import Tait
 import Transport
