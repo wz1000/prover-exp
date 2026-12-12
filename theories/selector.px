@@ -14,8 +14,8 @@
 -- its own, and of a proof selected at a level that has none, nothing is
 -- proved here but that it has that level.
 
-import levels
 import firstorderhigh
+import levels
 
 theorem the_table_of_proofs_selected_below_two_is_sound_at_level_one :
   forall proofs cited table m.
