@@ -183,6 +183,24 @@ staged β γ (T.or A B) = or (staged β γ A) (staged β γ B)
 staged β γ (T.all A) = all (staged β γ A)
 staged β γ (T.ex A) = ex (staged β γ A)
 
+-- How an atom is read.
+
+staged-pos-base :
+  ∀ {β γ p} {ts : List (Term n)} → typed p (length ts) ≡ nothing → staged β γ (T.pos p ts) ≡ pos (base p) ts
+staged-pos-base e rewrite e = refl
+
+staged-neg-base :
+  ∀ {β γ p} {ts : List (Term n)} → typed p (length ts) ≡ nothing → staged β γ (T.neg p ts) ≡ neg (base p) ts
+staged-neg-base e rewrite e = refl
+
+staged-pos-stage :
+  ∀ {β γ p k} {ts : List (Term n)} → typed p (length ts) ≡ just k → staged β γ (T.pos p ts) ≡ pos (stage k γ) ts
+staged-pos-stage e rewrite e = refl
+
+staged-neg-stage :
+  ∀ {β γ p k} {ts : List (Term n)} → typed p (length ts) ≡ just k → staged β γ (T.neg p ts) ≡ neg (stage k β) ts
+staged-neg-stage e rewrite e = refl
+
 private
   length-subs : (σ : Sub a b) (ts : List (Term a)) → length (subs σ ts) ≡ length ts
   length-subs σ [] = refl

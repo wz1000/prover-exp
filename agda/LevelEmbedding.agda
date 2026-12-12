@@ -272,12 +272,18 @@ clauses₃ = S.subst as-three (clauses-of Mˡ)
 
 -- The type predicates of level 0 hold where their clauses do, and their
 -- clauses where they hold.
+typed₂ : Fm 2
+typed₂ = Atomic Tˡ (# 1F ∷ # 0F ∷ [])
+
+membered₃ : Fm 3
+membered₃ = Atomic Mˡ (# 2F ∷ # 1F ∷ # 0F ∷ [])
+
 closure : List (Fm 0)
 closure =
-  All (All (Imp clauses₂ (Atomic Tˡ (# 1F ∷ # 0F ∷ []))))
-    ∷ All (All (Imp (Atomic Tˡ (# 1F ∷ # 0F ∷ [])) clauses₂))
-    ∷ All (All (All (Imp clauses₃ (Atomic Mˡ (# 2F ∷ # 1F ∷ # 0F ∷ [])))))
-    ∷ All (All (All (Imp (Atomic Mˡ (# 2F ∷ # 1F ∷ # 0F ∷ [])) clauses₃)))
+  All (All (Imp clauses₂ typed₂))
+    ∷ All (All (Imp typed₂ clauses₂))
+    ∷ All (All (All (Imp clauses₃ membered₃)))
+    ∷ All (All (All (Imp membered₃ clauses₃)))
     ∷ []
 
 -- They name no name.
@@ -491,7 +497,7 @@ private
   fold-member :
     ∀ {g} a b c → E (g ⊦ unfold Mˡ (a ∷ b ∷ c ∷ [])) → E (g ⊦ Atomic Mˡ (a ∷ b ∷ c ∷ []))
   fold-member {g} a b c (h , sh , ρ , d) = h ⊕ 𝟙 ⊕ 𝟙 ⊕ 𝟙 ⊕ 𝟙 , small-4 sh , ρ , λ η →
-    some (there (axiom-at η g {All (All (All (Imp clauses₃ (Atomic Mˡ (# 2F ∷ # 1F ∷ # 0F ∷ [])))))} (there (there (here refl))))) (val η a) (<⊕𝟙 _)
+    some (there (axiom-at η g {All (All (All (Imp clauses₃ membered₃)))} (there (there (here refl))))) (val η a) (<⊕𝟙 _)
       (some (here refl) (val η b) (<⊕𝟙 _)
         (some (here refl) (val η c) (<⊕𝟙 _)
           (both (here refl)
@@ -512,7 +518,7 @@ private
     ∀ {g} a b c → E (g ⊦ Atomic Mˡ (a ∷ b ∷ c ∷ [])) → E (g ⊦ unfold Mˡ (a ∷ b ∷ c ∷ []))
   unfold-member {g} a b c (h , sh , ρ , d) =
     (h ⊕ H) ⊕ 𝟙 ⊕ 𝟙 ⊕ 𝟙 ⊕ 𝟙 , small-4 (small sh (small-fin _)) , ρ , λ η →
-      some (there (axiom-at η g {All (All (All (Imp (Atomic Mˡ (# 2F ∷ # 1F ∷ # 0F ∷ [])) clauses₃)))} (there (there (there (here refl)))))) (val η a) (<⊕𝟙 _)
+      some (there (axiom-at η g {All (All (All (Imp membered₃ clauses₃)))} (there (there (there (here refl)))))) (val η a) (<⊕𝟙 _)
         (some (here refl) (val η b) (<⊕𝟙 _)
           (some (here refl) (val η c) (<⊕𝟙 _)
             (both (here refl)
