@@ -10,9 +10,10 @@
 -- first exponent is.
 --
 -- A notation may be written in more than one way: the exponent ε_b as
--- Eps b or as the notation [Eps b]. Of two notations in normal form,
--- with no exponent written the second way, the order is that of the
--- ordinals they stand for.
+-- Eps b or as the notation [Eps b]. Whatever the way, a notation below
+-- another stands for a lesser ordinal; of two notations in normal form,
+-- with no exponent written the second way, the converse holds as well.
+-- So induction along the order of all notations is induction up to ε_β.
 
 import ladder
 

@@ -997,3 +997,108 @@ proof
     exact forTail[f, longer, head, g] allProps gDesc second lesserJumps upper
   }
 qed
+
+-- Over a linear order the lists are linearly ordered.
+
+theorem no_descending_list_is_below_itself :
+  forall m l. linearOn(m, l) -> forall a. descends(m, l, a) -> not lexLess(l, a, a)
+proof
+  intro m l linear a
+  cases linear as [irreflexive connected]
+  induction a as head tail forHead forTail
+  { intro aDesc isBelow
+    cases only_a_list_has_anything_lexically_below isBelow as [y ys isA]
+    have never := atom[y, ys]
+    contradiction
+  }
+  { intro aDesc isBelow
+    cases the_parts_of_a_descending_list aDesc as [headIn tailDesc bounded]
+    have notLess := irreflexive[head] headIn
+    cases lexically_below_with_the_same_first isBelow notLess as [same tailBelow]
+    exact forTail tailDesc tailBelow
+  }
+qed
+
+theorem descending_lists_are_connected :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l)
+    -> forall a b.
+         descends(m, l, a) -> descends(m, l, b) -> not (a = b) -> not lexLess(l, a, b)
+         -> lexLess(l, b, a)
+proof
+  intro m l order linear a
+  cases linear as [irreflexive connected]
+  induction a as head tail forHead forTail
+  { intro b aDesc bDesc differs notBelow
+    cases aDesc as [level testing]
+    symex testing depth 6 opaque isDescending
+    have nilAtom : atomic(Nil) { intro p q isPair contradiction }
+    cases a_tree_is_a_pair_or_not[b] as [yHead yTail isB]
+    { rewrite isB in notBelow
+      cases notBelow (what_is_atomic_is_lexically_below_a_list[l, Nil, yHead, yTail] nilAtom)
+    }
+    { cases bDesc as [level2 testing2]
+      symex testing2 depth 6 opaque isDescending
+    }
+  }
+  { intro b aDesc bDesc differs notBelow
+    cases the_parts_of_a_descending_list aDesc as [headIn tailDesc bounded]
+    cases a_tree_is_a_pair_or_not[b] as [top others isB]
+    { rewrite isB
+      rewrite isB in bDesc
+      rewrite isB in differs
+      rewrite isB in notBelow
+      cases the_parts_of_a_descending_list bDesc as [yIn ysDesc bounded2]
+      by_cases head = top as same
+      { have tailsDiffer : not (tail = others) {
+          intro eq
+          apply differs
+          rewrite eq
+          rewrite same
+          reflexivity
+        }
+        have tailsNotBelow : not lexLess(l, tail, others) {
+          intro tailBelow
+          apply notBelow
+          rewrite same
+          exact lexically_below_by_the_rest[m, l, top, tail, others] order tailBelow
+        }
+        have further := forTail[others] tailDesc ysDesc tailsDiffer tailsNotBelow
+        rewrite same
+        exact lexically_below_by_the_rest[m, l, top, others, tail] order further
+      }
+      { have headNotLess : not returns2(l, head, top, True) {
+          intro headLess
+          apply notBelow
+          exact lexically_below_by_the_first[l, head, tail, top, others] headLess
+        }
+        have yLess := connected[head, top] headIn yIn same headNotLess
+        exact lexically_below_by_the_first[l, top, others, head, tail] yLess
+      }
+    }
+    { exact what_is_atomic_is_lexically_below_a_list[l, b, head, tail] (the (atomic(b))) }
+  }
+qed
+
+theorem lists_over_a_linear_order_are_linear :
+  forall m l. anOrder(m, l) -> linearOn(m, l) -> linearOn(listsOf(m, l), lexOf(l))
+proof
+  intro m l order linear
+  split
+  { intro a aIn isBelow
+    have aDesc := (isDescending_answers_as_lists_of[m, l] order)[a, True] aIn
+    have aBelow := (lexBelow_answers_as_lex_of[m, l] order)[a, a, True] isBelow
+    exact (no_descending_list_is_below_itself[m, l] linear)[a] aDesc aBelow
+  }
+  { intro a b aIn bIn differs notBelow
+    have aDesc := (isDescending_answers_as_lists_of[m, l] order)[a, True] aIn
+    have bDesc := (isDescending_answers_as_lists_of[m, l] order)[b, True] bIn
+    have notLex : not lexLess(l, a, b) {
+      intro lexBelowAB
+      apply notBelow
+      exact lex_of_answers_as_lexBelow[l, a, b, True] lexBelowAB
+    }
+    exact lex_of_answers_as_lexBelow[l, b, a, True]
+      ((descending_lists_are_connected[m, l] order linear)[a, b] aDesc bDesc differs notLex)
+  }
+qed

@@ -185,3 +185,12 @@ proof
   intro m l f order allProps isProg a aIn standing
   exact isProg[a] aIn (what_holds_below_in_holds_of_each[m, l, f, a] order allProps standing)
 qed
+
+-- The order is linear on its members: none is below itself, and of two
+-- different members, if one is not below the other, the other is below
+-- it.
+define linearOn(m, l) :=
+  (forall a. returns1(m, a, True) -> not returns2(l, a, a, True))
+  /\ (forall a b.
+        returns1(m, a, True) -> returns1(m, b, True) -> not (a = b)
+        -> not returns2(l, a, b, True) -> returns2(l, b, a, True))
