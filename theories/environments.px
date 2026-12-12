@@ -134,15 +134,15 @@ proof
   cases pairing as [level running]
   symex running depth 8
   cases leftValued as [level1 valuing1]
-  symex valuing1 depth 8 opaque valueIn closed nth lookup
+  symex valuing1 depth 8 opaque valueIn closed nth assigned
   cases rightValued as [level2 valuing2]
-  symex valuing2 depth 8 opaque valueIn closed nth lookup
+  symex valuing2 depth 8 opaque valueIn closed nth assigned
   evaluate
 qed
 
 -- What a free variable is given, with one more given first.
 
-theorem looking_up_the_first : forall x v fs. returns2(lookup, x, (x :: v) :: fs, v)
+theorem looking_up_the_first : forall x v fs. returns2(assigned, x, (x :: v) :: fs, v)
 proof
   intro x v fs
   evaluate
@@ -150,7 +150,7 @@ qed
 
 theorem looking_past_another :
   forall x y v fs w.
-    not (x = y) -> returns2(lookup, y, fs, w) -> returns2(lookup, y, (x :: v) :: fs, w)
+    not (x = y) -> returns2(assigned, y, fs, w) -> returns2(assigned, y, (x :: v) :: fs, w)
 proof
   intro x y v fs w differs looked
   cases looked as [level looking]
@@ -177,7 +177,7 @@ proof
   { split
     { intro k bs base fs shifting
       evaluate_by_cases closed raise add
-      evaluate_by_cases closed valueIn nth lookup
+      evaluate_by_cases closed valueIn nth assigned
       evaluate
     }
     { split
@@ -192,7 +192,7 @@ proof
       cases a_tree_is_a_pair_or_not[tail] as [first rest isTail]
       { cases (tailFirst isTail)[k, bs, base, fs] shifting as [w1 ran1 v1 valued11 valued12]
         cases shifting[first] as [sum vj adding nthSum nthFirst]
-        cases lookup_returns[first, fs] as [vl looked]
+        cases assigned_returns[first, fs] as [vl looked]
         cases a_tree_is_a_pair_or_not[rest] as [second more isRest]
         { have isBoth : tail = first :: second :: more {
             rewrite isTail rewrite isRest reflexivity
@@ -200,17 +200,17 @@ proof
           cases (tailSecond isBoth)[k, bs, base, fs] shifting as [w2 ran2 v2 valued21 valued22]
           rewrite isBoth
           evaluate_by_cases closed raise add
-          evaluate_by_cases closed valueIn nth lookup
+          evaluate_by_cases closed valueIn nth assigned
           evaluate
         }
         { rewrite isTail
           evaluate_by_cases closed raise add
-          evaluate_by_cases closed valueIn nth lookup
+          evaluate_by_cases closed valueIn nth assigned
           evaluate
         }
       }
       { evaluate_by_cases closed raise add
-        evaluate_by_cases closed valueIn nth lookup
+        evaluate_by_cases closed valueIn nth assigned
         evaluate
       }
     }
@@ -282,7 +282,7 @@ proof
   { split
     { intro t k bs cs base fs fitting
       evaluate_by_cases closed fillTerm raise pair
-      evaluate_by_cases closed valueIn nth lookup
+      evaluate_by_cases closed valueIn nth assigned
       evaluate
     }
     { split
@@ -304,7 +304,7 @@ proof
         { rewrite same in isTail
           cases (tailFirst isTail)[t, k, bs, cs, base, fs] fitting
             as [w1 ran1 v1 valued11 valued12]
-          cases lookup_returns[k, fs] as [vl looked]
+          cases assigned_returns[k, fs] as [vl looked]
           cases a_tree_is_a_pair_or_not[rest] as [second more isRest]
           { have isBoth : tail = k :: second :: more {
               rewrite isTail rewrite isRest reflexivity
@@ -315,19 +315,19 @@ proof
             have pairValued := the_value_in_of_a_pair pairing valued11 valued21
             rewrite isBoth
             evaluate_by_cases closed fillTerm raise pair
-            evaluate_by_cases closed valueIn nth lookup
+            evaluate_by_cases closed valueIn nth assigned
             evaluate
           }
           { rewrite isTail
             evaluate_by_cases closed fillTerm raise pair
-            evaluate_by_cases closed valueIn nth lookup
+            evaluate_by_cases closed valueIn nth assigned
             evaluate
           }
         }
         { cases agreeing[first] same as [vi nthB nthC]
           cases (tailFirst isTail)[t, k, bs, cs, base, fs] fitting
             as [w1 ran1 v1 valued11 valued12]
-          cases lookup_returns[first, fs] as [vl looked]
+          cases assigned_returns[first, fs] as [vl looked]
           cases a_tree_is_a_pair_or_not[rest] as [second more isRest]
           { have isBoth : tail = first :: second :: more {
               rewrite isTail rewrite isRest reflexivity
@@ -338,18 +338,18 @@ proof
             have pairValued := the_value_in_of_a_pair pairing valued11 valued21
             rewrite isBoth
             evaluate_by_cases closed fillTerm raise pair
-            evaluate_by_cases closed valueIn nth lookup
+            evaluate_by_cases closed valueIn nth assigned
             evaluate
           }
           { rewrite isTail
             evaluate_by_cases closed fillTerm raise pair
-            evaluate_by_cases closed valueIn nth lookup
+            evaluate_by_cases closed valueIn nth assigned
             evaluate
           }
         }
       }
       { evaluate_by_cases closed fillTerm raise pair
-        evaluate_by_cases closed valueIn nth lookup
+        evaluate_by_cases closed valueIn nth assigned
         evaluate
       }
     }
@@ -396,7 +396,7 @@ proof
   { split
     { intro x k bs fs v nthK
       evaluate_by_cases closed bindTerm
-      evaluate_by_cases closed valueIn nth lookup
+      evaluate_by_cases closed valueIn nth assigned
       evaluate
     }
     { split
@@ -421,17 +421,17 @@ proof
             cases (tailSecond isBoth)[x, k, bs, fs, v] nthK as [w2 ran2 v2 valued21 valued22]
             rewrite isBoth
             evaluate_by_cases closed bindTerm
-            evaluate_by_cases closed valueIn nth lookup
+            evaluate_by_cases closed valueIn nth assigned
             evaluate
           }
           { rewrite isTail
             evaluate_by_cases closed bindTerm
-            evaluate_by_cases closed valueIn nth lookup
+            evaluate_by_cases closed valueIn nth assigned
             evaluate
           }
         }
         { have flipped : not (x = first) { intro eq apply same rewrite eq reflexivity }
-          cases lookup_returns[first, fs] as [vl looked]
+          cases assigned_returns[first, fs] as [vl looked]
           have lookedNew := looking_past_another[x, first, v, fs, vl] flipped looked
           cases nth_returns[bs, first] as [vn nthX]
           cases (tailFirst isTail)[x, k, bs, fs, v] nthK as [w1 ran1 v1 valued11 valued12]
@@ -442,18 +442,18 @@ proof
             cases (tailSecond isBoth)[x, k, bs, fs, v] nthK as [w2 ran2 v2 valued21 valued22]
             rewrite isBoth
             evaluate_by_cases closed bindTerm
-            evaluate_by_cases closed valueIn nth lookup
+            evaluate_by_cases closed valueIn nth assigned
             evaluate
           }
           { rewrite isTail
             evaluate_by_cases closed bindTerm
-            evaluate_by_cases closed valueIn nth lookup
+            evaluate_by_cases closed valueIn nth assigned
             evaluate
           }
         }
       }
       { evaluate_by_cases closed bindTerm
-        evaluate_by_cases closed valueIn nth lookup
+        evaluate_by_cases closed valueIn nth assigned
         evaluate
       }
     }

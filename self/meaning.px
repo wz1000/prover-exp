@@ -15,7 +15,7 @@ def rec nth = fun i xs ->
     ; _ -> []
     }
 
-def lookup = fun x pairs -> case pairedWith x pairs of { Some v -> v ; None -> [] }
+def assigned = fun x pairs -> case pairedWith x pairs of { Some v -> v ; None -> [] }
 
 -- The tree a term stands for.
 def rec valueIn = fun bs fs t ->
@@ -23,7 +23,7 @@ def rec valueIn = fun bs fs t ->
     { Const v -> v
     ; Pair l r -> valueIn bs fs l :: valueIn bs fs r
     ; Bound i -> nth i bs
-    ; Free x -> lookup x fs
+    ; Free x -> assigned x fs
     ; _ -> []
     }
 

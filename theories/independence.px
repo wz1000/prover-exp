@@ -99,7 +99,7 @@ proof
             { evaluate }
             { evaluate }
           }
-          { cases lookup_returns[first, fs] as [vl looked]
+          { cases assigned_returns[first, fs] as [vl looked]
             exists vl
             split
             { evaluate }
@@ -211,7 +211,7 @@ proof
               symex avoidRun depth 10 opaque avoidsTerm
             }
             { have flipped : not (x = first) { intro eq apply same rewrite eq reflexivity }
-              cases lookup_returns[first, fs] as [vl looked]
+              cases assigned_returns[first, fs] as [vl looked]
               have lookedNew := looking_past_another[x, first, tree1, fs, vl] flipped looked
               exists vl
               split

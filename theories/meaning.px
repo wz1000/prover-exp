@@ -45,7 +45,7 @@ proof
   }
 qed
 
-theorem lookup_returns : forall x pairs. exists v. returns2(lookup, x, pairs, v)
+theorem assigned_returns : forall x pairs. exists v. returns2(assigned, x, pairs, v)
 proof
   intro x pairs
   cases pairedWith_returns[pairs, x] as [w ran either]
@@ -72,7 +72,7 @@ proof
   intro t
   induction t as head tail forHead forTail
   { split
-    { intro bs fs evaluate_by_cases closed valueIn nth lookup }
+    { intro bs fs evaluate_by_cases closed valueIn nth assigned }
     { split
       { intro a r same have never := atom same contradiction }
       { intro a b r same have never := atom same contradiction }
@@ -85,18 +85,18 @@ proof
       cases a_tree_is_a_pair_or_not[tail] as [first rest isTail]
       { cases (tailFirst isTail)[bs, fs] as [v1 ran1]
         cases nth_returns[bs, first] as [v2 ran2]
-        cases lookup_returns[first, fs] as [v3 ran3]
+        cases assigned_returns[first, fs] as [v3 ran3]
         cases a_tree_is_a_pair_or_not[rest] as [second more isRest]
         { have isBoth : tail = first :: second :: more {
             rewrite isTail rewrite isRest reflexivity
           }
           cases (tailSecond isBoth)[bs, fs] as [v4 ran4]
           rewrite isBoth
-          evaluate_by_cases closed valueIn nth lookup
+          evaluate_by_cases closed valueIn nth assigned
         }
-        { rewrite isTail evaluate_by_cases closed valueIn nth lookup }
+        { rewrite isTail evaluate_by_cases closed valueIn nth assigned }
       }
-      { evaluate_by_cases closed valueIn nth lookup }
+      { evaluate_by_cases closed valueIn nth assigned }
     }
     { split
       { intro a r same
