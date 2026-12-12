@@ -1,0 +1,378 @@
+-- Propositions as types.
+--
+-- A type can say something: that two trees are the same tree is a type
+-- with a member only if they are. Types that say that both of two
+-- things hold, or one of them, or that the one holds if the other does,
+-- or that something holds of every tree or of some, are made here from
+-- the types there are; so what a formula says, however deep, is whether
+-- one tree is a member of a type that a program makes from it.
+--
+-- A proposition stands when Refl is a member of it.
+
+import members
+
+define stands(t) := Refl in t at 0
+
+-- The function that returns c whatever it is given.
+notation always(c) := Clo [c] code[x, c](c)
+
+notation trivial() := Id Tree Nil Nil
+
+-- That a type has a member.
+notation inhabited(c) := Set trivial() always(c)
+
+theorem the_trivial_is_a_type : trivial() type at 0
+proof
+  exact an_identity_of_trees_is_a_type[Nil, Nil]
+qed
+
+theorem the_trivial_stands : stands(trivial())
+proof
+  constructor id
+  { exact the_trivial_is_a_type }
+  { constructor tree }
+qed
+
+theorem being_inhabited_is_a_type : forall c. c type at 0 -> inhabited(c) type at 0
+proof
+  intro c isType
+  constructor set
+  { exact the_trivial_is_a_type }
+  { intro x y same
+    exists c c
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { exact isType }
+    }
+  }
+qed
+
+theorem a_member_makes_inhabited :
+  forall c w. c type at 0 -> w in c at 0 -> stands(inhabited(c))
+proof
+  intro c w isType member
+  constructor set with c := c, w := w
+  { exact being_inhabited_is_a_type isType }
+  { exact the_trivial_stands }
+  { evaluate }
+qed
+
+theorem what_is_inhabited_has_a_member :
+  forall c p q. p = q in inhabited(c) at 0 -> exists w. w in c at 0
+proof
+  intro c p q equal
+  invert equal
+  cases equal3 as [level run]
+  symex run depth 2
+  exists w
+  exact equal4
+qed
+
+-- Its only member is Refl.
+theorem what_is_inhabited_stands :
+  forall c p q. p = q in inhabited(c) at 0 -> stands(inhabited(c))
+proof
+  intro c p q equal
+  have within := members_of_a_subset_are_members equal
+  cases a_member_of_an_identity_is_refl within as [isP isQ same]
+  rewrite isP in equal
+  rewrite isQ in equal
+  exact equal
+qed
+
+-- Both of two.
+
+notation both(p, q) := inhabited(Sigma p always(q))
+
+theorem pairs_form_a_type : forall p q. p type at 0 -> q type at 0 -> Sigma p always(q) type at 0
+proof
+  intro p q pType qType
+  constructor sigma
+  intro x y same
+  exists q q
+  split
+  { evaluate }
+  { split
+    { evaluate }
+    { exact qType }
+  }
+qed
+
+theorem both_is_a_type : forall p q. p type at 0 -> q type at 0 -> both(p, q) type at 0
+proof
+  intro p q pType qType
+  exact being_inhabited_is_a_type (pairs_form_a_type pType qType)
+qed
+
+theorem both_stands :
+  forall p q a b. p type at 0 -> q type at 0 -> a in p at 0 -> b in q at 0 -> stands(both(p, q))
+proof
+  intro p q a b pType qType first second
+  have isType := pairs_form_a_type pType qType
+  have pair : a :: b in Sigma p always(q) at 0 {
+    constructor sigma with c := q
+    evaluate
+  }
+  exact a_member_makes_inhabited isType pair
+qed
+
+theorem both_has_both :
+  forall p q w v. w = v in both(p, q) at 0 -> (exists a. a in p at 0) /\ (exists b. b in q at 0)
+proof
+  intro p q w v equal
+  cases what_is_inhabited_has_a_member equal as [pair member]
+  invert member
+  cases member3 as [level run]
+  symex run depth 2
+  split
+  { exists a exact member2 }
+  { exists a' exact member4 }
+qed
+
+-- One of two: a tree with a member of the first if the tree is A, of
+-- the second if it is not.
+
+notation choice(p, q) := Clo [p, q] code[x, p, q](if x == A then p else q)
+
+notation either(p, q) := inhabited(Sigma Tree choice(p, q))
+
+theorem choices_form_a_type :
+  forall p q. p type at 0 -> q type at 0 -> Sigma Tree choice(p, q) type at 0
+proof
+  intro p q pType qType
+  constructor sigma
+  { constructor tree }
+  { intro x y same
+    invert same
+    by_cases x = A as isA
+    { rewrite isA
+      exists p p
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { exact pType }
+      }
+    }
+    { exists q q
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { exact qType }
+      }
+    }
+  }
+qed
+
+theorem either_is_a_type : forall p q. p type at 0 -> q type at 0 -> either(p, q) type at 0
+proof
+  intro p q pType qType
+  exact being_inhabited_is_a_type (choices_form_a_type pType qType)
+qed
+
+theorem either_stands_by_the_first :
+  forall p q a. p type at 0 -> q type at 0 -> a in p at 0 -> stands(either(p, q))
+proof
+  intro p q a pType qType member
+  have isType := choices_form_a_type pType qType
+  have pair : A :: a in Sigma Tree choice(p, q) at 0 {
+    constructor sigma with c := p
+    { constructor tree }
+    { evaluate }
+  }
+  exact a_member_makes_inhabited isType pair
+qed
+
+theorem either_stands_by_the_second :
+  forall p q b. p type at 0 -> q type at 0 -> b in q at 0 -> stands(either(p, q))
+proof
+  intro p q b pType qType member
+  have isType := choices_form_a_type pType qType
+  have pair : B :: b in Sigma Tree choice(p, q) at 0 {
+    constructor sigma with c := q
+    { constructor tree }
+    { evaluate }
+  }
+  exact a_member_makes_inhabited isType pair
+qed
+
+theorem either_has_one :
+  forall p q w v. w = v in either(p, q) at 0 -> (exists a. a in p at 0) \/ (exists b. b in q at 0)
+proof
+  intro p q w v equal
+  cases what_is_inhabited_has_a_member equal as [pair member]
+  invert member
+  cases member3 as [level run]
+  symex run depth 2
+  { left exists a' exact member4 }
+  { right exists a' exact member4 }
+qed
+
+-- The second if the first.
+
+notation gives(p, q) := Isect p always(q)
+
+theorem gives_is_a_type : forall p q. p type at 0 -> q type at 0 -> gives(p, q) type at 0
+proof
+  intro p q pType qType
+  constructor isect
+  intro x y same
+  exists q q
+  split
+  { evaluate }
+  { split
+    { evaluate }
+    { exact qType }
+  }
+qed
+
+theorem gives_stands :
+  forall p q.
+    p type at 0 -> q type at 0 -> (forall x y. x = y in p at 0 -> stands(q))
+    -> stands(gives(p, q))
+proof
+  intro p q pType qType passing
+  have isType := gives_is_a_type pType qType
+  constructor isect
+  intro x y same
+  exists q
+  split
+  { evaluate }
+  { exact passing[x, y] same }
+qed
+
+theorem gives_passes_on :
+  forall p q w v. w = v in gives(p, q) at 0 -> forall x y. x = y in p at 0 -> w = v in q at 0
+proof
+  intro p q w v equal x y same
+  invert equal
+  cases equal2[x, y] same as [c typed inC]
+  cases typed as [level run]
+  symex run depth 2
+  exact inC
+qed
+
+-- Of every tree, and of some: a family makes a type of each tree.
+
+define family(f) := forall v. exists t. applies(f, v, t) /\ t type at 0
+
+notation every(f) := Isect Tree f
+
+notation some(f) := inhabited(Sigma Tree f)
+
+theorem every_is_a_type : forall f. family(f) -> every(f) type at 0
+proof
+  intro f isFamily
+  constructor isect
+  { constructor tree }
+  { intro x y same
+    invert same
+    cases isFamily[x] as [t typed tType]
+    exists t t
+    split
+    { exact typed }
+    { split
+      { exact typed }
+      { exact tType }
+    }
+  }
+qed
+
+theorem every_stands :
+  forall f. family(f) -> (forall v t. applies(f, v, t) -> stands(t)) -> stands(every(f))
+proof
+  intro f isFamily each
+  have isType := every_is_a_type isFamily
+  constructor isect
+  intro x y same
+  invert same
+  cases isFamily[x] as [t typed tType]
+  exists t
+  split
+  { exact typed }
+  { exact each[x, t] typed }
+qed
+
+theorem every_holds_of_each :
+  forall f w u. w = u in every(f) at 0 -> forall v t. applies(f, v, t) -> w = u in t at 0
+proof
+  intro f w u equal v t applying
+  invert equal
+  have itself : v in Tree at 0 { constructor tree }
+  cases equal2[v, v] itself as [c typed inC]
+  have same := a_program_returns_one_value typed applying
+  rewrite same in inC
+  exact inC
+qed
+
+theorem trees_with_a_family_form_a_type : forall f. family(f) -> Sigma Tree f type at 0
+proof
+  intro f isFamily
+  constructor sigma
+  { constructor tree }
+  { intro x y same
+    invert same
+    cases isFamily[x] as [t typed tType]
+    exists t t
+    split
+    { exact typed }
+    { split
+      { exact typed }
+      { exact tType }
+    }
+  }
+qed
+
+theorem some_is_a_type : forall f. family(f) -> some(f) type at 0
+proof
+  intro f isFamily
+  exact being_inhabited_is_a_type (trees_with_a_family_form_a_type isFamily)
+qed
+
+theorem some_stands :
+  forall f v t w. family(f) -> applies(f, v, t) -> w in t at 0 -> stands(some(f))
+proof
+  intro f v t w isFamily applying member
+  have isType := trees_with_a_family_form_a_type isFamily
+  have pair : v :: w in Sigma Tree f at 0 {
+    constructor sigma with c := t
+    constructor tree
+  }
+  exact a_member_makes_inhabited isType pair
+qed
+
+theorem some_has_one :
+  forall f p q. p = q in some(f) at 0 -> exists v t w. applies(f, v, t) /\ w in t at 0
+proof
+  intro f p q equal
+  cases what_is_inhabited_has_a_member equal as [pair member]
+  invert member
+  exists a c a'
+  split
+  { exact member3 }
+  { exact member4 }
+qed
+
+-- That two trees are the same, and what never holds.
+
+notation never() := Id Tree A B
+
+theorem an_equation_stands : forall a. stands(Id Tree a a)
+proof
+  intro a
+  constructor id
+  { exact an_identity_of_trees_is_a_type[a, a] }
+  { constructor tree }
+qed
+
+theorem an_identity_with_a_member_stands :
+  forall t a b w. w in Id t a b at 0 -> stands(Id t a b)
+proof
+  intro t a b w member
+  cases a_member_of_an_identity_is_refl member as [isW isAgain same]
+  rewrite isW in member
+  exact member
+qed
