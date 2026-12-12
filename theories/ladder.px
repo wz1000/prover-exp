@@ -99,3 +99,64 @@ proof
     }
   }
 qed
+
+-- The rungs are linear orders.
+
+theorem the_notations_below_epsilon_zero_are_linearly_ordered : linearOn(isOrdinal, precedes)
+proof
+  split
+  { intro a aOk
+    exact nothing_is_below_itself[a]
+  }
+  { intro a b aOk bOk differs notBelow
+    have three := of_two_ordinals_one_is_below_or_they_are_the_same[a, b] aOk bOk
+    cases three
+    { exfalso
+      apply notBelow
+      evaluate
+    }
+    { cases differs three1 }
+    { evaluate }
+  }
+qed
+
+theorem every_rung_of_the_ladder_is_linear :
+  forall n m l. returns1(epsilonLadder, n, [m, l]) -> linearOn(m, l)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { have computed : returns1(epsilonLadder, n, [isOrdinal, precedes]) { evaluate }
+    intro m l ran
+    have same := a_program_returns_one_value ran computed
+    cases same as [isM isL]
+    rewrite isM
+    rewrite isL
+    exact the_notations_below_epsilon_zero_are_linearly_ordered
+  }
+  { by_cases head = S as isS
+    { cases transfinite_induction_up_to_every_epsilon_with_a_finite_index[tail]
+        as [lower lowerOrder ranLower lowerInductive]
+      cases lowerInductive as [order along]
+      have computed :
+        returns1(epsilonLadder, head :: tail, [epsilonMember(lower, lowerOrder), epsilonOrder(lowerOrder)]) {
+        rewrite isS
+        evaluate
+      }
+      intro m l ran
+      have same := a_program_returns_one_value ran computed
+      cases same as [isM isL]
+      rewrite isM
+      rewrite isL
+      exact the_notations_over_a_linear_order_are_linear[lower, lowerOrder]
+        order (forTail[lower, lowerOrder] ranLower)
+    }
+    { have computed : returns1(epsilonLadder, head :: tail, [isOrdinal, precedes]) { evaluate }
+      intro m l ran
+      have same := a_program_returns_one_value ran computed
+      cases same as [isM isL]
+      rewrite isM
+      rewrite isL
+      exact the_notations_below_epsilon_zero_are_linearly_ordered
+    }
+  }
+qed

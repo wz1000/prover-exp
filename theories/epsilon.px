@@ -958,3 +958,229 @@ proof
   exact (climbing[f] allProps isProg)[t, g] ran gIn
     (lex_of_answers_as_lexBelow[expOrder(l), g, t, True] isUnder)
 qed
+
+theorem the_empty_list_is_atomic : atomic(Nil)
+proof
+  intro p q isPair
+  contradiction
+qed
+
+-- Over a linear order the exponents, and so the notations, are
+-- linearly ordered.
+
+theorem no_exponent_is_below_itself :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l)
+    -> forall x. returns3(exponentIn, m, l, x, True) -> not returns3(exponentBelow, l, x, x, True)
+proof
+  intro m l order linear x
+  cases linear as [irreflexive connected]
+  induction x as head tail forHead forTail
+  { intro xIn isBelow
+    have xUn : untagged(x) { evaluate }
+    have lexed := (exponentBelow_answers_as_lists[m, l] order)[x, x, True] xUn xUn isBelow
+    cases only_a_list_has_anything_lexically_below lexed as [p ps isX]
+    have never := atom[p, ps]
+    contradiction
+  }
+  { intro xIn isBelow
+    by_cases head = Base as isTag
+    { rewrite isTag in xIn
+      rewrite isTag in isBelow
+      have tailIn := (a_tagged_exponent_is_a_member[m, l] order)[tail] xIn
+      have less := (members_answer_as_they_compare[m, l] order)[tail, tail, True] isBelow
+      exact irreflexive[tail] tailIn less
+    }
+    { have xUn : untagged(head :: tail) { evaluate }
+      have xDesc := (an_untagged_exponent_is_a_notation[m, l] order)[head :: tail] xUn xIn
+      cases the_parts_of_a_descending_list xDesc as [headIn tailDesc bounded]
+      have headIsIn := (exponentIn_answers_as_exponents[m, l] order)[head, True] headIn
+      have headNot : not returns2(expOrder(l), head, head, True) {
+        intro claimed
+        exact forHead headIsIn
+          ((exponentBelow_answers_as_the_order_of_exponents[m, l] order)[head, head, True] claimed)
+      }
+      have lexed := (exponentBelow_answers_as_lists[m, l] order)[head :: tail, head :: tail, True]
+        xUn xUn isBelow
+      cases lexically_below_with_the_same_first lexed headNot as [same tailBelow]
+      have tailUn := a_notation_is_untagged[m, l, tail] tailDesc
+      have tailIsIn := a_notation_is_an_exponent[m, l, tail, True] tailUn tailDesc
+      exact forTail tailIsIn (notations_compare_as_lists tailUn tailUn tailBelow)
+    }
+  }
+qed
+
+theorem exponents_are_connected :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l)
+    -> forall x y.
+         returns3(exponentIn, m, l, x, True) -> returns3(exponentIn, m, l, y, True)
+         -> not (x = y) -> not returns3(exponentBelow, l, x, y, True)
+         -> returns3(exponentBelow, l, y, x, True)
+proof
+  intro m l order linear x
+  have exponents := the_exponents_are_an_order[m, l] order
+  cases linear as [irreflexive connected]
+  induction x as head tail forHead forTail
+  { intro y xIn yIn differs notBelow
+    have xUn : untagged(x) { evaluate }
+    cases isBase_returns[y] as [wy testedY]
+    by_cases wy = True as yTag
+    { rewrite yTag in testedY
+      cases what_is_based_is_tagged testedY as [c isY]
+      rewrite isY
+      exact members_come_first[l, c, x] xUn
+    }
+    { have yUn := what_is_not_based_is_untagged testedY yTag
+      have xDesc := (an_untagged_exponent_is_a_notation[m, l] order)[x] xUn xIn
+      cases xDesc as [level testing]
+      symex testing depth 6 opaque isDescending
+      cases a_tree_is_a_pair_or_not[y] as [top others isY]
+      { rewrite isY in notBelow
+        rewrite isY in yUn
+        have below := what_is_atomic_is_lexically_below_a_list[expOrder(l), Nil, top, others]
+          the_empty_list_is_atomic
+        cases notBelow (notations_compare_as_lists xUn yUn below)
+      }
+      { have yDesc := (an_untagged_exponent_is_a_notation[m, l] order)[y] yUn yIn
+        cases yDesc as [level2 testing2]
+        symex testing2 depth 6 opaque isDescending
+      }
+    }
+  }
+  { intro y xIn yIn differs notBelow
+    cases isBase_returns[y] as [wy testedY]
+    by_cases head = Base as xTag
+    { rewrite xTag in xIn
+      rewrite xTag in differs
+      rewrite xTag in notBelow
+      rewrite xTag
+      have tailIn := (a_tagged_exponent_is_a_member[m, l] order)[tail] xIn
+      by_cases wy = True as yTag
+      { rewrite yTag in testedY
+        cases what_is_based_is_tagged testedY as [c isY]
+        rewrite isY
+        rewrite isY in yIn
+        rewrite isY in differs
+        rewrite isY in notBelow
+        have cIn := (a_tagged_exponent_is_a_member[m, l] order)[c] yIn
+        have tailsDiffer : not (tail = c) {
+          intro same
+          apply differs
+          rewrite same
+          reflexivity
+        }
+        have notLess : not returns2(l, tail, c, True) {
+          intro less
+          exact notBelow (members_compare_as_they_did less)
+        }
+        exact members_compare_as_they_did (connected[tail, c] tailIn cIn tailsDiffer notLess)
+      }
+      { have yUn := what_is_not_based_is_untagged testedY yTag
+        cases notBelow (members_come_first[l, tail, y] yUn)
+      }
+    }
+    { have xUn : untagged(head :: tail) { evaluate }
+      have xDesc := (an_untagged_exponent_is_a_notation[m, l] order)[head :: tail] xUn xIn
+      by_cases wy = True as yTag
+      { rewrite yTag in testedY
+        cases what_is_based_is_tagged testedY as [c isY]
+        rewrite isY
+        exact members_come_first[l, c, head :: tail] xUn
+      }
+      { have yUn := what_is_not_based_is_untagged testedY yTag
+        have yDesc := (an_untagged_exponent_is_a_notation[m, l] order)[y] yUn yIn
+        cases the_parts_of_a_descending_list xDesc as [headIn tailDesc bounded]
+        have headIsIn := (exponentIn_answers_as_exponents[m, l] order)[head, True] headIn
+        cases a_tree_is_a_pair_or_not[y] as [top others isY]
+        { rewrite isY
+          rewrite isY in yDesc
+          rewrite isY in yUn
+          rewrite isY in differs
+          rewrite isY in notBelow
+          cases the_parts_of_a_descending_list yDesc as [topIn othersDesc bounded2]
+          have topIsIn := (exponentIn_answers_as_exponents[m, l] order)[top, True] topIn
+          by_cases head = top as same
+          { rewrite same in xUn
+            have tailUn := a_notation_is_untagged[m, l, tail] tailDesc
+            have othersUn := a_notation_is_untagged[m, l, others] othersDesc
+            have tailsDiffer : not (tail = others) {
+              intro eq
+              apply differs
+              rewrite eq
+              rewrite same
+              reflexivity
+            }
+            have tailsNotBelow : not returns3(exponentBelow, l, tail, others, True) {
+              intro tailBelow
+              apply notBelow
+              rewrite same
+              have lexTail := (exponentBelow_answers_as_lists[m, l] order)[tail, others, True]
+                tailUn othersUn tailBelow
+              exact notations_compare_as_lists xUn yUn
+                (lexically_below_by_the_rest[expMember(m, l), expOrder(l), top, tail, others]
+                  exponents lexTail)
+            }
+            have further := forTail[others]
+              (a_notation_is_an_exponent[m, l, tail, True] tailUn tailDesc)
+              (a_notation_is_an_exponent[m, l, others, True] othersUn othersDesc)
+              tailsDiffer tailsNotBelow
+            have lexFurther := (exponentBelow_answers_as_lists[m, l] order)[others, tail, True]
+              othersUn tailUn further
+            rewrite same
+            exact notations_compare_as_lists yUn xUn
+              (lexically_below_by_the_rest[expMember(m, l), expOrder(l), top, others, tail]
+                exponents lexFurther)
+          }
+          { have headNotLess : not returns3(exponentBelow, l, head, top, True) {
+              intro headLess
+              apply notBelow
+              exact notations_compare_as_lists xUn yUn
+                (lexically_below_by_the_first[expOrder(l), head, tail, top, others]
+                  (the_order_of_exponents_answers_as_exponentBelow headLess))
+            }
+            have topLess := forHead[top] headIsIn topIsIn same headNotLess
+            exact notations_compare_as_lists yUn xUn
+              (lexically_below_by_the_first[expOrder(l), top, others, head, tail]
+                (the_order_of_exponents_answers_as_exponentBelow topLess))
+          }
+        }
+        { exact notations_compare_as_lists yUn xUn
+            (what_is_atomic_is_lexically_below_a_list[expOrder(l), y, head, tail] (the (atomic(y))))
+        }
+      }
+    }
+  }
+qed
+
+theorem the_exponents_over_a_linear_order_are_linear :
+  forall m l. anOrder(m, l) -> linearOn(m, l) -> linearOn(expMember(m, l), expOrder(l))
+proof
+  intro m l order linear
+  split
+  { intro a aIn isBelow
+    exact (no_exponent_is_below_itself[m, l] order linear)[a]
+      ((exponentIn_answers_as_exponents[m, l] order)[a, True] aIn)
+      ((exponentBelow_answers_as_the_order_of_exponents[m, l] order)[a, a, True] isBelow)
+  }
+  { intro a b aIn bIn differs notBelow
+    have notBelowE : not returns3(exponentBelow, l, a, b, True) {
+      intro below
+      exact notBelow (the_order_of_exponents_answers_as_exponentBelow below)
+    }
+    exact the_order_of_exponents_answers_as_exponentBelow
+      ((exponents_are_connected[m, l] order linear)[a, b]
+        ((exponentIn_answers_as_exponents[m, l] order)[a, True] aIn)
+        ((exponentIn_answers_as_exponents[m, l] order)[b, True] bIn)
+        differs notBelowE)
+  }
+qed
+
+theorem the_notations_over_a_linear_order_are_linear :
+  forall m l. anOrder(m, l) -> linearOn(m, l) -> linearOn(epsilonMember(m, l), epsilonOrder(l))
+proof
+  intro m l order linear
+  exact lists_over_a_linear_order_are_linear[expMember(m, l), expOrder(l)]
+    (the_exponents_are_an_order[m, l] order)
+    (the_exponents_over_a_linear_order_are_linear[m, l] order linear)
+qed
