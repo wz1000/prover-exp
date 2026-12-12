@@ -510,6 +510,19 @@ drop w s (rule (by i m a) h hs ds) with s m
 ...   | inj₂ l = drop-side w i l n
 drop w s (cut (cutting C o) q a₀ a₁ d₀ d₁) = cut (cutting C o) q a₀ a₁ (drop w (shift s) d₀) (drop w (shift s) d₁)
 
+-- What a complex atom unfolds to is of lower rank.
+unfolds-to-below : ∀ k ts {γ} (P : Pair k γ) → srank (unfolds-to k ts (lower P) (upper P)) < ω^⟨ γ ⟩
+unfolds-to-below k ts {γ} (pair δ₁ δ₂ o u) =
+  ω^-closed {γ = γ} (⊔-below (staged-below (clause k ts) 𝟘<γ δ₁<γ) (staged-below (clause k ts) above<γ u))
+    (ω^-mono 𝟘<γ)
+  where
+    𝟘<γ : 𝟘 < γ
+    𝟘<γ = ≤-< 𝟘≤ u
+    above<γ : δ₁ ⊕ gap k < γ
+    above<γ = ≤-< o u
+    δ₁<γ : δ₁ < γ
+    δ₁<γ = ≤-< (≤⊕ δ₁ (gap k)) above<γ
+
 -- The reduction of a cut: the side of the dual of the oriented formula is
 -- followed, and the other inverted, or left out where it is false.
 
@@ -571,19 +584,6 @@ private
   atom-reduce {α = α} nc d g s (cut (cutting C o) q a₀ a₁ e₀ e₁) =
     cut (cutting C o) q (⊕-monoʳ α a₀) (⊕-monoʳ α a₁)
       (atom-reduce nc d (into g) (shift s) e₀) (atom-reduce nc d (into g) (shift s) e₁)
-
-  -- What a complex atom unfolds to is of lower rank.
-  unfolds-to-below : ∀ k ts {γ} (P : Pair k γ) → srank (unfolds-to k ts (lower P) (upper P)) < ω^⟨ γ ⟩
-  unfolds-to-below k ts {γ} (pair δ₁ δ₂ o u) =
-    ω^-closed {γ = γ} (⊔-below (staged-below (clause k ts) 𝟘<γ δ₁<γ) (staged-below (clause k ts) above<γ u))
-      (ω^-mono 𝟘<γ)
-    where
-      𝟘<γ : 𝟘 < γ
-      𝟘<γ = ≤-< 𝟘≤ u
-      above<γ : δ₁ ⊕ gap k < γ
-      above<γ = ≤-< o u
-      δ₁<γ : δ₁ < γ
-      δ₁<γ = ≤-< (≤⊕ δ₁ (gap k)) above<γ
 
   -- The cut formula the negation of a complex atom: the atom followed up
   -- to where it was folded, and its negation unfolded there.
