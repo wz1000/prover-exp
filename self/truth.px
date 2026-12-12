@@ -40,6 +40,7 @@ def rec plain = fun d ->
     ; OrE a b c -> both (plain a) (both (plain b) (plain c))
     ; BotE p a -> plain a
     ; Refl t -> True
+    ; Subst motive a b -> both (plain a) (plain b)
     ; PairInj1 a -> plain a
     ; PairInj2 a -> plain a
     ; Clash a -> plain a

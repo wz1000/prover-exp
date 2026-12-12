@@ -11,6 +11,7 @@ import ../self/truth
 import determinism
 import equations
 import held
+import replacing
 
 -- What the proof proves holds, if its hypotheses do.
 define sounds(d) :=
@@ -247,6 +248,33 @@ proof
         symex running depth 40 opaque checkGiven isTerm
         cases value_always_returns[one] as [value1 valued1]
         evaluate
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        have secondPlain : returns1(plain, two, True) { evaluate }
+        have thirdPlain : returns1(plain, three, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven union isFormula instantiate
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved hypsA (Equal lhs rhs))
+          as firstRun
+        find Eval levelB [three, checkGiven, table, known] bodyB (Proved hypsB before)
+          as secondRun
+        have firstRan : returns3(checkGiven, table, known, two, Proved hypsA (Equal lhs rhs)) {
+          evaluate
+        }
+        have secondRan : returns3(checkGiven, table, known, three, Proved hypsB before) {
+          evaluate
+        }
+        have joined : returns2(union, hypsA, hypsB, g) { evaluate }
+        cases held_in_a_union_are_held joined gHeld as [heldA heldB]
+        have equationHeld := (tailSecond isTail) secondPlain firstRan heldA
+        have beforeHeld := (tailThird isTail) thirdPlain secondRan heldB
+        have tested : returns2(isFormula, 1, one, True) { evaluate }
+        have motiveShaped := a_formula_is_shaped tested
+        have filledBefore : returns2(instantiate, lhs, one, before) { evaluate }
+        have filledAfter : returns2(instantiate, rhs, one, p) { evaluate }
+        have sameSides := the_sides_of_a_held_equation_have_one_value equationHeld
+        exact replacing_keeps_the_truth sameSides motiveShaped filledBefore filledAfter beforeHeld
       }
       { have isTail : tail = tail { reflexivity }
         find (one :: others) = whole as parts
