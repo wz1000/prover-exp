@@ -17,6 +17,61 @@ def rec nth = fun i xs ->
 
 def assigned = fun x pairs -> case pairedWith x pairs of { Some v -> v ; None -> [] }
 
+-- What a variable has in an environment, if it has anything.
+def rec fetch = fun env n ->
+  case env of
+    { u :: rest -> case n of { 0 -> Some u ; S :: m -> fetch rest m ; _ -> None }
+    ; _ -> None
+    }
+
+-- What a closure captured, and its body.
+def closureParts = fun f -> case f of { Clo s b -> Some (s :: b) ; _ -> None }
+
+-- The value of code in an environment within a depth of applications, as
+-- Some of it, or None if it has none there. Only an application looks at
+-- the depth, and it looks one below; so this always returns.
+def rec evalAt = fun k env code ->
+  case code of
+    { Var n -> fetch env n
+    ; Quote v -> Some v
+    ; Pair a b ->
+        case evalAt k env a of
+          { Some x -> case evalAt k env b of { Some y -> Some (x :: y) ; _ -> None }
+          ; _ -> None
+          }
+    ; Lam e b -> case evalAt k env e of { Some s -> Some (Clo s b) ; _ -> None }
+    ; App f a ->
+        case k of
+          { S :: j ->
+              case evalAt j env f of
+                { Some g ->
+                    case closureParts g of
+                      { Some (s :: b) ->
+                          case evalAt j env a of { Some u -> evalAt j (u :: s) b ; _ -> None }
+                      ; _ -> None
+                      }
+                ; _ -> None
+                }
+          ; _ -> None
+          }
+    ; Let a b -> case evalAt k env a of { Some u -> evalAt k (u :: env) b ; _ -> None }
+    ; Split s a b ->
+        case evalAt k env s of
+          { Some w -> case w of { x :: y -> evalAt k (x :: y :: env) a ; _ -> evalAt k env b }
+          ; _ -> None
+          }
+    ; Eq a b t e ->
+        case evalAt k env a of
+          { Some x ->
+              case evalAt k env b of
+                { Some y -> if x == y then evalAt k env t else evalAt k env e
+                ; _ -> None
+                }
+          ; _ -> None
+          }
+    ; _ -> None
+    }
+
 -- The tree a term stands for.
 def rec valueIn = fun bs fs t ->
   case t of
