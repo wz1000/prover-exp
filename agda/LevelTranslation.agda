@@ -23,18 +23,9 @@ open import VeblenArithmetic using (ω^⟨_⟩)
 -- above, and the raising hypothesis takes it there from the pair. Atoms of
 -- members of Nat are decided: their clauses are then true or false, which
 -- is given here.
-module LevelTranslation
-  (η : Trees)
-  (raising : LevelKernel.Raising η)
-  (numeral-true :
-    ∀ {k γ ts} → LevelKernel.Fact η (stage k γ) ts → ∀ n p {Γ ρ}
-    → LevelKernel.⊢[_,_]_ η (ω^⟨ srank (staged n p (LevelKernel.clause η k ts)) ⟩) ρ
-        (staged n p (LevelKernel.clause η k ts) ∷ Γ))
-  (numeral-false :
-    ∀ {k γ ts} → LevelKernel.Fiction η (stage k γ) ts → ∀ n p {Γ ρ}
-    → LevelKernel.⊢[_,_]_ η (ω^⟨ srank (staged n p (LevelKernel.clause η k ts)) ⟩) ρ
-        (~ staged n p (LevelKernel.clause η k ts) ∷ Γ))
-  where
+module LevelTranslation (η : Trees) (raising : LevelKernel.Raising η) where
+
+open import LevelNumerals η using (numeral-true; numeral-false)
 
 open import Data.Bool using (true; false)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -65,7 +56,8 @@ import Tait as T
 open T using (Term; _▸; ⇑; substᶠ; lift; sub)
 open import Veblen using (_<_; _≤_; le; lt; ≤-refl; <-≤; ≤-<; ≤-trans; <⇒≤; <-trans; 𝟎)
 open import VeblenArithmetic using (𝟘; 𝟙; _⊕_; _⊕ᵛ_; ω^-mono; ω^-closed; <⊕𝟙; 𝟘≤; ≤⊕; ⊕-monoʳ; 𝟘<φ; φᵛ; ⊕-𝟎)
-open import VeblenCantor using (fromCantor; fromCantor-<)
+open import VeblenCantor using (fromCantor; fromCantor-<; fromCantor-below)
+open import VeblenArithmetic using (ε₀; ω^-fixed; φ-closed)
 open import VeblenElimination using (⊕-assoc)
 
 private
@@ -124,18 +116,30 @@ private
   left-out a sp (here refl) = inj₂ a
   left-out a sp (there m) = sp m
 
--- Stages.
+-- Stages: a derivation of height a, read from β, is read up to τ a β; and
+-- the heights of what it is read as.
+
+s : C.O → O
+s a = ω^⟨ fromCantor a ⟩
+
+τ : C.O → O → O
+τ a β = β ⊕ s a
+
+Hgt : O → O
+Hgt γ = ω^⟨ ω^⟨ γ ⟩ ⟩
+
+-- From 0, below ε₀.
+
+ω^-below-ε₀ : β < ε₀ → ω^⟨ β ⟩ < ε₀
+ω^-below-ε₀ p = <-≤ (ω^-mono p) (le (inj₂ (ω^-fixed {𝟙} {𝟘} (𝟘<φ {𝟘} {𝟘}))))
+
+τ-below-ε₀ : ∀ a → τ a 𝟘 < ε₀
+τ-below-ε₀ a = φ-closed {α = 𝟙} {β = 𝟘} (𝟘<φ {𝟙} {𝟘}) (ω^-below-ε₀ (fromCantor-below a))
+
+Hgt-below-ε₀ : β < ε₀ → Hgt β < ε₀
+Hgt-below-ε₀ p = ω^-below-ε₀ (ω^-below-ε₀ p)
 
 private
-  s : C.O → O
-  s a = ω^⟨ fromCantor a ⟩
-
-  τ : C.O → O → O
-  τ a β = β ⊕ s a
-
-  Hgt : O → O
-  Hgt γ = ω^⟨ ω^⟨ γ ⟩ ⟩
-
   ω^-≤ : β ≤ γ → ω^⟨ β ⟩ ≤ ω^⟨ γ ⟩
   ω^-≤ (le (inj₁ p)) = <⇒≤ (ω^-mono (lt p))
   ω^-≤ (le (inj₂ e)) = le (inj₂ (cong (φᵛ 𝟎) e))
@@ -319,10 +323,10 @@ private
       β<τ-mono p = ⊕-monoʳ β (below p)
   ...   | inj₂ f =
     cut′ (staged β τ₀ K) (staged-below K (β<τ a β) τ₀<τ)
-      (hgt< τ₀<τ) (ω^-mono (staged-below K (β<τ a β) τ₀<τ))
+      (hgt< τ₀<τ) (hgt< (w< (w⁺ {a = a} (w₀ {β = β} {a = a} (below p₀)) (one-below p₀))))
       (inside₁ (≼-refl _) (here refl) ≤-refl (<⇒≤ τ₀<τ) there D)
       (restage (head-≼ (≼-refl _) (here refl) (map-≼ ≤-refl (<⇒≤ τ₀<τ) Δ there))
-        (numeral-false f β τ₀ {Γ = map (staged β τ₀) Δ}))
+        (numeral-false f {β} {τ₀} {τ₀ ⊕ 𝟙} (<-trans (β<τ a₀ β) (<⊕𝟙 τ₀)) (<⊕𝟙 τ₀) {Γ = map (staged β τ₀) Δ}))
     where
       τ₀ = τ a₀ β
       K = clause k ts
@@ -331,7 +335,7 @@ private
       D = subst (λ X → ⊢[ Hgt τ₀ , ω^⟨ τ₀ ⟩ ] staged β τ₀ X ∷ map (staged β τ₀) Δ) eA (dA β)
 
 -- An instance of a closure axiom unfolding an atom: a cut against its
--- negation unfolding-it, the raising hypothesis at each pair.
+-- negation unfolded, the raising hypothesis at each pair.
 
   unfold-use :
     ∀ {a a₀ a₁ Δ} k ts (A B : T.Form 0) → a₀ C.< a → a₁ C.< a
@@ -406,9 +410,9 @@ private
   ... | no nc with fact-or-fiction {γ = 𝟘} nc
   ...   | inj₁ f =
     cut′ (staged τ₁ β K) (staged-below K τ₁<τ (β<τ a β))
-      (ω^-mono (staged-below K τ₁<τ (β<τ a β))) (hgt< τ₁<τ)
+      (hgt< (w< (w⁺ {a = a} (w₀ {β = β} {a = a} (below p₁)) (one-below p₁)))) (hgt< τ₁<τ)
       (restage (head-≼ (≼-refl _) (here refl) (map-≼ ≤-refl (<⇒≤ τ₁<τ) Δ there))
-        (numeral-true f τ₁ β {Γ = map (staged β τ₁) Δ}))
+        (numeral-true f {τ₁} {β} {τ₁ ⊕ 𝟙} (<⊕𝟙 τ₁) (<-trans (β<τ a₁ β) (<⊕𝟙 τ₁)) {Γ = map (staged β τ₁) Δ}))
       (inside₁ (≼-refl _) (here refl) ≤-refl (<⇒≤ τ₁<τ) there E)
     where
       τ₁ = τ a₁ β
@@ -451,12 +455,15 @@ translate {a} {Δ = Δ} (T.fact {p = p} {ts = ts} m f) sp β with sp m
 ... | inj₂ ()
 ... | inj₁ m′ with typed p (length ts) in e
 ...   | just k = ⊥-elim (open-fact e f)
-...   | nothing = fact′ f (subst (_∈ map (staged β (τ a β)) Δ) (staged-pos-base {β = β} {γ = τ a β} e) (∈-map⁺ (staged β (τ a β)) m′))
+...   | nothing =
+  fact′ f (subst (_∈ map (staged β (τ a β)) Δ) (staged-pos-base {β = β} {γ = τ a β} e) (∈-map⁺ (staged β (τ a β)) m′))
 translate {a} {Δ = Δ} (T.fiction {p = p} {ts = ts} m f) sp β with sp m
 ... | inj₂ ()
 ... | inj₁ m′ with typed p (length ts) in e
 ...   | just k = ⊥-elim (open-fiction e f)
-...   | nothing = fiction′ f (subst (_∈ map (staged β (τ a β)) Δ) (staged-neg-base {β = β} {γ = τ a β} e) (∈-map⁺ (staged β (τ a β)) m′))
+...   | nothing =
+  fiction′ f
+    (subst (_∈ map (staged β (τ a β)) Δ) (staged-neg-base {β = β} {γ = τ a β} e) (∈-map⁺ (staged β (τ a β)) m′))
 translate {a} {Δ = Δ} (T.both {A = A} {B = B} {β = a₀} {γ = a₁} m p d p′ e) sp β with sp m
 ... | inj₁ m′ =
   both′ (∈-map⁺ (staged β (τ a β)) m′)

@@ -518,7 +518,8 @@ private
     ∀ {g} a b c → E (g ⊦ Atomic Mˡ (a ∷ b ∷ c ∷ [])) → E (g ⊦ unfold Mˡ (a ∷ b ∷ c ∷ []))
   unfold-member {g} a b c (h , sh , ρ , d) =
     (h ⊕ H) ⊕ 𝟙 ⊕ 𝟙 ⊕ 𝟙 ⊕ 𝟙 , small-4 (small sh (small-fin _)) , ρ , λ η →
-      some (there (axiom-at η g {All (All (All (Imp membered₃ clauses₃)))} (there (there (there (here refl)))))) (val η a) (<⊕𝟙 _)
+      some (there (axiom-at η g {All (All (All (Imp membered₃ clauses₃)))} (there (there (there (here refl))))))
+        (val η a) (<⊕𝟙 _)
         (some (here refl) (val η b) (<⊕𝟙 _)
           (some (here refl) (val η c) (<⊕𝟙 _)
             (both (here refl)
@@ -565,14 +566,18 @@ private
   unfold-step Evaluates args l e = unfolding-evaluation args l e
   unfold-step (SameType (+ zero)) (a ∷ b ∷ []) _ e = unfold-type a b e
   unfold-step (SameType (+ suc k)) (a ∷ b ∷ []) _ e =
-    void (SameType (+ suc k)) (a ∷ b ∷ []) (unfold (SameType (+ suc k)) (a ∷ b ∷ [])) (λ η → fiction-type (+ suc k) η a b λ ()) e
+    void (SameType (+ suc k)) (a ∷ b ∷ []) (unfold (SameType (+ suc k)) (a ∷ b ∷ []))
+      (λ η → fiction-type (+ suc k) η a b λ ()) e
   unfold-step (SameType -[1+ k ]) (a ∷ b ∷ []) _ e =
-    void (SameType -[1+ k ]) (a ∷ b ∷ []) (unfold (SameType -[1+ k ]) (a ∷ b ∷ [])) (λ η → fiction-type -[1+ k ] η a b λ ()) e
+    void (SameType -[1+ k ]) (a ∷ b ∷ []) (unfold (SameType -[1+ k ]) (a ∷ b ∷ []))
+      (λ η → fiction-type -[1+ k ] η a b λ ()) e
   unfold-step (SameMember (+ zero)) (a ∷ b ∷ c ∷ []) _ e = unfold-member a b c e
   unfold-step (SameMember (+ suc k)) (a ∷ b ∷ c ∷ []) _ e =
-    void (SameMember (+ suc k)) (a ∷ b ∷ c ∷ []) (unfold (SameMember (+ suc k)) (a ∷ b ∷ c ∷ [])) (λ η → fiction-member (+ suc k) η a b c λ ()) e
+    void (SameMember (+ suc k)) (a ∷ b ∷ c ∷ []) (unfold (SameMember (+ suc k)) (a ∷ b ∷ c ∷ []))
+      (λ η → fiction-member (+ suc k) η a b c λ ()) e
   unfold-step (SameMember -[1+ k ]) (a ∷ b ∷ c ∷ []) _ e =
-    void (SameMember -[1+ k ]) (a ∷ b ∷ c ∷ []) (unfold (SameMember -[1+ k ]) (a ∷ b ∷ c ∷ [])) (λ η → fiction-member -[1+ k ] η a b c λ ()) e
+    void (SameMember -[1+ k ]) (a ∷ b ∷ c ∷ []) (unfold (SameMember -[1+ k ]) (a ∷ b ∷ c ∷ []))
+      (λ η → fiction-member -[1+ k ] η a b c λ ()) e
 
   fold-step : ∀ {g} p args → allowedᴸ (Fold p args tt) ≡ true → length args ≡ arity p
     → E (g ⊦ unfold p args) → E (g ⊦ Atomic p args)

@@ -30,10 +30,16 @@ import Folded
 import GammaZero
 import Gentzen
 import LevelBounded
+import LevelConsistent
 import LevelDecided
+import LevelEmbedding
 import LevelExact
 import LevelFormulas
+import LevelKernel
+import LevelLemmas
+import LevelNumerals
 import LevelStages
+import LevelTranslation
 import Notations
 import Plain
 import ProgramEquations

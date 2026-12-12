@@ -67,7 +67,10 @@ From nothing this takes about two minutes and 6 GB; most of both go to
 | `VeblenCantor`, `GammaZero`, `VeblenExamples` | The ordinals below ε₀ among them; the ladder γ_n up to Γ₀; comparisons decided by computation. |
 | `VeblenElimination`, `VeblenPredicative` | Predicative cut elimination for any infinitary calculus whose cuts can be reduced, and the arithmetic of the notations it calls. |
 | `LevelDecided`, `LevelExact` | With excluded middle as a parameter and the model: every proof of the whole logic is a derivation in the calculus that decides every atom by the model, so it proves induction for an atom of one argument along no order as long as ε₀, exactly. |
-| `LevelFormulas`, `LevelStages`, `LevelBounded` | The type predicates of level 0 read at stages below Γ₀, in a calculus given abstractly: its cuts eliminated predicatively, it is consistent and bounded by φ(ε₀, 0). |
+| `LevelFormulas`, `LevelStages`, `LevelBounded`, `LevelLemmas` | The type predicates of level 0 read at stages below Γ₀, in a calculus given abstractly: its cuts eliminated predicatively, it is consistent and bounded by φ(ε₀, 0); a formula beside its negation, and stages moved. |
+| `LevelEmbedding` | The proofs of level 0 as derivations of `Tait` beside four closure axioms of the type predicates of level 0, which are left open. |
+| `LevelKernel`, `LevelNumerals` | The calculus with stages for the kernel: members of Nat decided, the other atoms of level 0 complex with the kernel's clauses; the raising hypothesis; the clauses of members of Nat true or false. |
+| `LevelTranslation`, `LevelConsistent` | Those derivations read at stages; so, given the raising hypothesis, the proofs of level 0 are consistent, prove induction along no order as long as φ(ε₀, 0), and find types only below the stage ε₀. |
 | `DenoteLists`, `DenoteCantor`, `DenoteVeblen`, `DenotePowers`, `DenoteTowers`, `DenoteEpsilon`, `DenoteSums`, `DenoteEpsilonFunction`, `DenoteAgreement` | The notation programs of the language's ordinal theorems as functions on trees, and the ordinals their orders are laid along. |
 
 The clauses of the type predicates are not an inductive definition:
@@ -533,8 +536,112 @@ not-along-φ-ε₀  : ρ < ε₀ → α < φ ε₀ 𝟘 → ⊢[ α , ω^⟨ ρ 
 
 These are about an abstract instance: the modules take as parameters
 which atoms are facts and fictions, which are complex, and the clauses.
-The kernel's proofs are not translated into an instance, so there is
-no constructive bound yet for the logic with the type predicates.
+`LevelLemmas` adds what every instance has whose atoms that are not
+complex are facts or fictions at every stage: a formula beside its
+negation with no cut, at the height ω to its rank, and the stages of a
+derivation moved, positive ones up and negative ones down, at the same
+height (`identity`, `restage`).
+
+### The proofs of level 0, at stages
+
+`LevelEmbedding`, `LevelKernel`, `LevelTranslation`, `LevelNumerals`
+and `LevelConsistent` apply the calculus with stages to the kernel. The
+fragment (`level-zero`) has every rule, a predicate folded only when it
+is evaluation or a type predicate of level 0. Excluded middle and the
+model of the types are not used; one lemma is a hypothesis.
+
+First the proofs become derivations of `Tait` (`LevelEmbedding`). An
+atom of evaluation is decided by evaluating, one of a type predicate of
+another level is false, and the atoms of `SameType 0` and `SameMember 0`
+are left open. A proof is then a derivation of what it proves beside the
+negations of its hypotheses and of four closure axioms, that each type
+predicate of level 0 holds where its clauses do and its clauses where it
+holds: folding or unfolding an atom is an instance of one of them, the
+other rules are those of `Embedding` with the four among the hypotheses
+(they name no name), and evaluation is as in `WithEvaluation`. Cut
+elimination keeps the four in the sequent.
+
+The calculus with stages for the kernel (`LevelKernel`), a tree put for
+each name, decides the atoms `LevelEmbedding` decides, and the atoms of
+members of Nat by whether the two are the same numeral, at every stage:
+a numeral is a member of Nat whatever the stage at which Nat is found a
+type. Every other atom of level 0 is complex, its clause the kernel's at
+the trees of its arguments.
+
+A derivation with no cut, of height α, is read at the stages β and
+β + ω^α, for every β (`LevelTranslation`): negative atoms of level 0 at
+β, positive ones at β + ω^α, the closure axioms left out. An instance
+that folds an atom becomes a fold, its premise read twice, at β and at
+δ₁ + g for δ₁ = β + ω^α₀, followed by a cut against the other premise.
+An instance that unfolds an atom becomes a cut against its negation
+unfolded at γ₁ = β + ω^α₀: for every pair below γ₁ the other premise,
+read at γ₁, assumes the clause with what it assumes at a stage above the
+pair's, and that is the hypothesis:
+
+```agda
+Raising : Set
+Raising = ∀ k ts → Complex k ts → ∀ δ₁ δ₂ γ θ → δ₁ ⊕ gap k ≤ δ₂ → δ₂ ≤ γ → δ₂ < θ
+  → ⊢[ ω^⟨ ω^⟨ θ ⟩ ⟩ , ω^⟨ θ ⟩ ]
+      ~ staged 𝟘 δ₁ (clause k ts) ∷ ~ staged (δ₁ ⊕ gap k) δ₂ (clause k ts) ∷ staged γ δ₂ (clause k ts) ∷ []
+```
+
+What an atom unfolds to at a pair of stages gives its clause with what
+the clause assumes read at any stage above. The only things a clause of
+level 0 assumes are members of the domain of a family, in the clauses of
+the four types that bind and in those of members of Pi and Isect; the
+other disjuncts read the same at every such stage, or are false by their
+equations. For a family, the hypothesis says that a member of a domain
+found a type at δ₁, at whatever stage it was found a member, is one at
+δ₁ + 1. In the model of the stages that is so because at each stage the
+types are partial equivalence relations, as `Types` proves them in the
+model; as derivations with stages this is not proved here. The clauses
+of members of Nat are true or false outright (`LevelNumerals`).
+
+All the stages are β + x with x below ω^α; from 0 they stay below ε₀,
+the heights below ω^ω^τ and the cuts below ω^τ, for τ = ω^α. With
+`LevelBounded` (`LevelConsistent`):
+
+```agda
+Raises = ∀ η → LevelKernel.Raising η
+
+consistent-level-zero : Raises → ∀ π → level-zero π ≡ true → check π ≡ just ([] ⊦ Bot) → ⊥
+not-along-φ-ε₀-level-zero :
+  Raises → ∀ Prec p₀ → level-free Prec ≡ true → ∀ π → level-zero π ≡ true → check π ≡ just ([] ⊦ TI Prec p₀)
+  → ∀ η (f : O → Tree) → ¬ (∀ {β γ} → β < γ → γ < φ ε₀ 𝟘 → f β ≺ f γ)
+types-below-ε₀ :
+  Raises → ∀ π d d′ → level-zero π ≡ true → check π ≡ just ([] ⊦ EqType (+ 0) (embed d) (embed d′))
+  → ∀ η → Σ[ γ ∈ O ] γ < ε₀ × Σ[ α ∈ O ] α < ε₀ × Σ[ ρ ∈ O ] ρ < ε₀
+    × ⊢[ α , ω^⟨ ρ ⟩ ] pos (stage type γ) (lift d ∷ lift d′ ∷ []) ∷ []
+```
+
+There `u ≺ t` is the order, which has no atom of level 0, read with
+evaluation decided and the type predicates of the other levels false
+(`order`, `told`).
+
+The last theorem is a measure the type predicates are seen by: a tree
+the fragment proves to be a type is one at a stage below ε₀ of the
+calculus with stages. So it is for the fixed points of an operator with
+no induction over them, whose elements are proved at stages below ε₀
+while the theory's ordinal is φ(ε₀, 0). The levels' own theorems are
+not measured by either bound: induction for families of types along
+φ(ω, 0) at level 0 (`theories/phiinduction.px`) has for its predicate a
+complex atom, which the boundedness theorem does not read; a bound for
+it would read such atoms as false of the trees out of reach, and then
+folding them asks that what they unfold to not be derived, a reading of
+the stages relative to the set out of reach.
+
+What this does not say:
+
+- `Raising` is a hypothesis, derived for no atom. For atoms of the types
+  Nat, Tree and Id and of members of Tree, Sigma, Set and Id it asks
+  only that the disjunct that can hold be read beside itself, the others
+  being false by their equations; for the binding types and members of
+  Pi and Isect it asks for the persistence of membership, which needs
+  the partial equivalences at each stage as derivations, as `Types` has
+  them in the model.
+- The bound on induction is for orders with no atom of level 0.
+- The checker of the whole logic is not covered: only proofs that fold
+  no type predicate of another level.
 
 ## What the language's ordinal theorems are about
 
