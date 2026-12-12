@@ -486,7 +486,7 @@ tests =
         , rests
             theories
             "theories/levels.px"
-            "the_level_selected_bounds_the_rules_of_a_proof_and_those_it_cites"
+            "a_level_is_selected_for_every_proof_the_checker_accepts"
         , rests
             theories
             "theories/selectorzero.px"
@@ -544,6 +544,30 @@ tests =
             theories
             "theories/inconsistency.px"
             "the_logic_of_trees_with_evaluation_does_not_prove_itself_inconsistent"
+        , rests theories "theories/atoms.px" "a_tree_is_made_of_its_atoms"
+        , rests theories "theories/citing.px" "every_table_extends_the_empty_one"
+        , rests
+            theories
+            "theories/derivability.px"
+            "a_refutation_and_a_proof_made_of_some_atoms_make_a_contradiction_made_of_them"
+        , rests theories "theories/finding.px" "what_the_search_finds_is_made_of_the_atoms"
+        , rests
+            theories
+            "theories/contradicting.px"
+            "a_proof_of_what_is_false_made_of_the_atoms_is_found"
+        , rests theories "theories/counting.px" "some_count_of_ones_pays_for_any_number"
+        , rests
+            theories
+            "theories/secondincompleteness.px"
+            "the_search_is_not_proved_to_loop_if_the_steps_are_proved"
+        , rests
+            theories
+            "theories/steps.px"
+            "goedel_halting_makes_the_search_for_a_contradiction_halt"
+        , rests
+            theories
+            "theories/unprovedconsistency.px"
+            "the_consistency_sentence_is_true_and_not_proved_if_the_steps_are"
         ]
     ]
   where
