@@ -533,6 +533,24 @@ tests =
             theories
             "theories/selector.px"
             "no_proof_checked_at_a_level_selected_below_two_proves_what_is_false"
+        , rests
+            theories
+            "theories/truthzero.px"
+            "a_true_equality_of_members_of_the_level_below_holds_at_level_zero"
+        , rests
+            theories
+            "theories/levelsbelow.px"
+            "what_says_only_what_is_folded_does_so_at_the_next_level"
+        , rests
+            theories
+            "theories/lowering.px"
+            "a_true_equality_of_members_of_the_level_below_holds_at_level_one"
+        , rests theories "theories/typinghigh.px" "unfolding_is_sound_at_level_one_when_it_is_true"
+        , rests theories "theories/soundhigh.px" "the_language_below_is_consistent_at_level_one"
+        , rests
+            theories
+            "theories/typingone.px"
+            "what_a_predicate_unfolds_to_is_true_at_level_one_exactly_when_it_is"
         , testCase "accepts no proof of what is false by the language at level 0" $ do
             loaded <- theories "theories/firstorderhigh.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
@@ -549,6 +567,21 @@ tests =
                     returns areAtLevelZero (bound I1) "True"
                       `Imp` (returns atLevelZero (bound IZ) "True" `Imp` (refuted `Imp` Bot))
                 )
+        ]
+    , sharing "truth at level two" $ \theories ->
+        [ rests
+            theories
+            "theories/selectortwo.px"
+            "no_proof_checked_at_a_level_selected_up_to_two_proves_what_is_false"
+        , rests
+            theories
+            "theories/selectedbelow.px"
+            "a_proof_selected_at_a_level_is_of_the_language_below_the_next"
+        , rests
+            theories
+            "theories/typingtwo.px"
+            "what_a_predicate_unfolds_to_is_true_at_level_two_exactly_when_it_is"
+        , rests theories "theories/firstordertwo.px" "the_language_at_level_one_is_consistent"
         ]
     , sharing "incompleteness" $ \theories ->
         [ rests theories "theories/search.px" "the_search_finds_a_tree_made_of_the_atoms"

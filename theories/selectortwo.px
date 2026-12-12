@@ -1,0 +1,129 @@
+-- The selector with truth at level 2 (S. Artemov, "Provability of
+-- Consistency", arXiv:2611.31591, section 5). For every proof the checker
+-- accepts, the selector finds a level (levels.px); if it is at most 2,
+-- the proof is of the language at level 1 (selectedbelow.px), and what it
+-- proves is true at level 2 (firstordertwo.px). So the language proves of
+-- each such proof that it proves nothing false.
+
+import firstordertwo
+import selectedbelow
+
+theorem the_table_of_proofs_selected_up_to_two_is_sound_at_level_two :
+  forall proofs cited table m.
+    returns1(levelOfAll, proofs, Some m) -> levelWithin(m, 2) -> tableSoundHigh@2(cited)
+    -> returns2(checkAll, cited, proofs, table)
+    -> tableSoundHigh@2(table)
+proof
+  intro proofs
+  induction proofs as head tail forHead forTail
+  { intro cited table m selected within citedGood built
+    cases built as [level running]
+    symex running depth 8 opaque checkAll
+    exact citedGood
+  }
+  { intro cited table m selected within citedGood built
+    cases a_tree_is_a_pair_or_not[head] as [name entry isHead]
+    { rewrite isHead in selected
+      rewrite isHead in built
+      cases the_level_of_the_proofs_cited_bounds_each_one_checked selected within
+        as [restSelected entrySelected]
+      cases restSelected as [restLevel restLevelled restWithin]
+      cases built as [level2 running]
+      symex running depth 10 opaque checkAll closed checkGiven
+      find Eval levelA [entry, checkGiven, cited, Nil] bodyA result as entryRun
+      have entryRan : returns3(checkGiven, cited, Nil, entry, result) { evaluate }
+      have restBuilt : returns2(checkAll, (name :: result) :: cited, tail, table) { evaluate }
+      have extended : tableSoundHigh@2((name :: result) :: cited) {
+        intro key hyps conclusion found
+        by_cases name = key as same
+        { rewrite <- same in found
+          cases found as [level3 looking]
+          symex looking depth 8 opaque pairedWith
+          cases entrySelected entryRan as [entryLevel entryLevelled entryWithin]
+          exact
+            proofs_of_the_language_below_are_sound_at_level_one@2
+              what_a_predicate_unfolds_to_is_true_at_level_two_exactly_when_it_is
+              (a_proof_selected_at_a_level_is_of_the_language_below_the_next entryLevelled entryWithin)
+              entryRan citedGood none_are_good
+        }
+        { cases found as [level3 looking]
+          symex looking depth 8 opaque pairedWith
+          have inCited : returns2(pairedWith, key, cited, Some (Proved hyps conclusion)) {
+            evaluate
+          }
+          exact citedGood[key, hyps, conclusion] inCited
+        }
+      }
+      exact forTail[(name :: result) :: cited, table, restLevel] restLevelled restWithin extended restBuilt
+    }
+    { cases built as [level running]
+      symex running depth 8 opaque checkAll
+      exact citedGood
+    }
+  }
+qed
+
+theorem a_proof_selected_at_level_two_or_below_proves_what_is_true_at_level_two :
+  forall proofs d p fs m.
+    returns1(check, [proofs, d], Proved Nil p) -> returns1(selectLevel, [proofs, d], Some m)
+    -> levelWithin(m, 2) -> trueHigh@2(Nil, fs, p)
+proof
+  intro proofs d p fs m proving selecting within
+  cases proving as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [d, checkGiven, table, Nil] bodyA (Proved Nil p) as lastRun
+  have ran : returns3(checkGiven, table, Nil, d, Proved Nil p) { evaluate }
+  have built : returns2(checkAll, Nil, proofs, table) { evaluate }
+  cases the_level_selected_is_of_the_proof_and_those_it_cites selecting within
+    as [citedSelected proofSelected]
+  cases citedSelected as [citedLevel citedLevelled citedWithin]
+  cases proofSelected as [proofLevel proofLevelled proofWithin]
+  have tableGood :=
+    the_table_of_proofs_selected_up_to_two_is_sound_at_level_two
+      citedLevelled citedWithin nothing_cited_is_sound_at_level_one@2 built
+  cases
+      proofs_of_the_language_below_are_sound_at_level_one@2
+        what_a_predicate_unfolds_to_is_true_at_level_two_exactly_when_it_is
+        (a_proof_selected_at_a_level_is_of_the_language_below_the_next proofLevelled proofWithin)
+        ran tableGood none_are_good
+    as [pGood noneGood pFollows]
+  have noneTrue : allTrueHigh@2(fs, Nil) {
+    intro one isIn
+    have never := nothing_is_among_none[one] isIn
+    contradiction
+  }
+  exact pFollows[fs] noneTrue
+qed
+
+-- So for every proof the checker accepts a level is selected, and if it
+-- is at most 2, what the proof proves is true at level 2.
+theorem every_checked_proof_has_a_level_and_up_to_two_proves_what_is_true_at_level_two :
+  forall proofs d p.
+    returns1(check, [proofs, d], Proved Nil p)
+    -> exists m.
+         returns1(selectLevel, [proofs, d], Some m)
+         /\ (levelWithin(m, 2) -> forall fs. trueHigh@2(Nil, fs, p))
+proof
+  intro proofs d p proving
+  cases a_level_is_selected_for_every_proof_the_checker_accepts proving as [m selecting]
+  exists m
+  split
+  { exact selecting }
+  { intro within fs
+    exact
+      a_proof_selected_at_level_two_or_below_proves_what_is_true_at_level_two[proofs, d, p, fs, m]
+        proving selecting within
+  }
+qed
+
+theorem no_proof_checked_at_a_level_selected_up_to_two_proves_what_is_false :
+  forall proofs d m.
+    returns1(selectLevel, [proofs, d], Some m) -> levelWithin(m, 2)
+    -> not returns1(check, [proofs, d], Proved Nil Bot)
+proof
+  intro proofs d m selecting within proving
+  have botTrue :=
+    a_proof_selected_at_level_two_or_below_proves_what_is_true_at_level_two[proofs, d, Bot, Nil, m]
+      proving selecting within
+  exact what_is_false_is_not_true_at_level_one@2[Nil, Nil] botTrue
+qed

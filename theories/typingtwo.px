@@ -1,0 +1,242 @@
+-- The tables of equality of types and of members at level 1, read at
+-- level 2.
+--
+-- typinghigh.px at level 2 proves of each clause what it says there; the
+-- tables of level 1 have, past the clauses of level 0, one for the
+-- universe of level 0 and one from level 0. Going through them proves
+-- what typinghigh.px takes as premises at level 2, and with what each
+-- predicate unfolds to at level 1 (typingone.px), what each unfolds to
+-- at closed arguments is true at level 2 exactly when it is.
+
+import typinghigh at 2
+import typingone
+
+-- A type with members at level 1 is a type there.
+theorem a_type_with_members_at_level_one_is_a_type : membersHaveTypes@2()
+proof
+  intro t a b member
+  invert member
+  { constructor nat }
+  { constructor nat }
+  { constructor tree }
+  { exact member1 }
+  { exact member1 }
+  { exact member1 }
+  { exact member1 }
+  { exact member1 }
+  { constructor universe-0 }
+  { have below := a_type_with_members_at_level_zero_is_a_type member1
+    constructor lower
+  }
+qed
+
+-- What is true at level 1 of the predicates of level 0 is true at level 2.
+
+theorem equal_types_of_level_zero_are_so_at_level_two :
+  forall a b fs bs ts.
+    a = b type at 0 -> returns3(valuesIn, bs, fs, ts, [a, b])
+    -> trueHigh@2(bs, fs, Atomic sameTypeAt(0) ts)
+proof
+  intro a b fs bs ts same valued
+  cases an_equality_of_types_is_true_when_it_holds valued as [forth back]
+  have folded : returns2(foldedAt, U 1, sameTypeAt(0), True) { evaluate }
+  cases a_predicate_folded_below_is_true_at_level_one_when_it_is_below@2[bs, fs, sameTypeAt(0), ts] folded
+    as [lowForth lowBack]
+  exact lowBack (back same)
+qed
+
+theorem equal_members_of_level_zero_are_so_at_level_two :
+  forall t a b fs bs ts.
+    a = b in t at 0 -> returns3(valuesIn, bs, fs, ts, [t, a, b])
+    -> trueHigh@2(bs, fs, Atomic sameMemberAt(0) ts)
+proof
+  intro t a b fs bs ts same valued
+  cases an_equality_of_members_is_true_when_it_holds valued as [forth back]
+  have folded : returns2(foldedAt, U 1, sameMemberAt(0), True) { evaluate }
+  cases a_predicate_folded_below_is_true_at_level_one_when_it_is_below@2[bs, fs, sameMemberAt(0), ts] folded
+    as [lowForth lowBack]
+  exact lowBack (back (a_type_with_members_at_level_zero_is_a_type same) same)
+qed
+
+theorem the_clauses_of_types_at_level_one_say_what_they_stand_for : typeClausesSay@2()
+proof
+  intro fs args a b valued
+  have typed := a_type_with_members_at_level_one_is_a_type
+  split
+  { intro holding
+    cases holding as [clause1 isIn holds1]
+    cases isIn as [level looking]
+    symex looking depth 30
+    { have picked : returns2(nth, 0, typesHere@2, clause1) { evaluate }
+      exact the_clause_for_numbers_gives_equal_types@2 picked valued holds1
+    }
+    { have picked : returns2(nth, 1, typesHere@2, clause1) { evaluate }
+      exact the_clause_for_trees_gives_equal_types@2 picked valued holds1
+    }
+    { have picked : returns2(nth, 2, typesHere@2, clause1) { evaluate }
+      exact the_clause_for_functions_gives_equal_types@2 typed picked valued holds1
+    }
+    { have picked : returns2(nth, 3, typesHere@2, clause1) { evaluate }
+      exact the_clause_for_intersections_gives_equal_types@2 typed picked valued holds1
+    }
+    { have picked : returns2(nth, 4, typesHere@2, clause1) { evaluate }
+      exact the_clause_for_sums_gives_equal_types@2 typed picked valued holds1
+    }
+    { have picked : returns2(nth, 5, typesHere@2, clause1) { evaluate }
+      exact the_clause_for_subsets_gives_equal_types@2 typed picked valued holds1
+    }
+    { have picked : returns2(nth, 6, typesHere@2, clause1) { evaluate }
+      exact the_clause_for_identities_gives_equal_types@2 typed picked valued holds1
+    }
+    { have made : returns1(universeType, 0, clause1) { evaluate }
+      have folded : returns2(foldedAt, U 1, sameTypeAt(0), True) { evaluate }
+      exact the_clause_for_a_universe_gives_equal_types@2 made folded valued holds1
+    }
+    { have made : returns1(lowerType, 0, clause1) { evaluate }
+      have named : returns1(typesBelow, U 1, sameTypeAt(0)) { evaluate }
+      exact the_clause_from_the_level_below_gives_equal_types@2 made named valued holds1
+    }
+  }
+  { intro same
+    invert same
+    { exact the_clause_for_numbers_holds_of_equal_types@2 valued }
+    { exact the_clause_for_trees_holds_of_equal_types@2 valued }
+    { exact the_clause_for_functions_holds_of_equal_types@2 typed valued same1 same2 }
+    { exact the_clause_for_intersections_holds_of_equal_types@2 typed valued same1 same2 }
+    { exact the_clause_for_sums_holds_of_equal_types@2 typed valued same1 same2 }
+    { exact the_clause_for_subsets_holds_of_equal_types@2 typed valued same1 same2 }
+    { exact the_clause_for_identities_holds_of_equal_types@2 typed valued same1 same2 same3 }
+    { have made : exists c. returns1(universeType, 0, c) /\ oneOf(c, typesHere@2) {
+        evaluate
+        evaluate
+      }
+      cases made as [clause1 ranMade isIn]
+      exists clause1
+      split
+      { exact isIn }
+      { exact the_clause_for_a_universe_holds_of_equal_types@2 ranMade valued }
+    }
+    { have made : exists c. returns1(lowerType, 0, c) /\ oneOf(c, typesHere@2) {
+        evaluate
+        evaluate
+      }
+      cases made as [clause1 ranMade isIn]
+      have premiseTrue :
+        forall bs ts. returns3(valuesIn, bs, fs, ts, [a, b]) -> trueHigh@2(bs, fs, Atomic sameTypeAt(0) ts) {
+        intro bs ts valuedP
+        exact equal_types_of_level_zero_are_so_at_level_two same1 valuedP
+      }
+      exists clause1
+      split
+      { exact isIn }
+      { exact the_clause_from_the_level_below_holds_of_equal_types@2 ranMade valued premiseTrue }
+    }
+  }
+qed
+
+theorem the_clauses_of_members_at_level_one_say_what_they_stand_for : memberClausesSay@2()
+proof
+  intro fs args t a b valued
+  have typed := a_type_with_members_at_level_one_is_a_type
+  split
+  { intro holding
+    cases holding as [clause1 isIn holds1]
+    cases isIn as [level looking]
+    symex looking depth 30
+    { have picked : returns2(nth, 0, membersHere@2, clause1) { evaluate }
+      exact the_clause_for_zero_gives_equal_members@2 picked valued holds1
+    }
+    { have picked : returns2(nth, 1, membersHere@2, clause1) { evaluate }
+      exact the_clause_for_a_successor_gives_equal_members@2 picked valued holds1
+    }
+    { have picked : returns2(nth, 2, membersHere@2, clause1) { evaluate }
+      exact the_clause_for_a_tree_gives_equal_members@2 picked valued holds1
+    }
+    { have picked : returns2(nth, 3, membersHere@2, clause1) { evaluate }
+      exact the_clause_for_a_function_gives_equal_members@2 typed picked valued holds1
+    }
+    { have picked : returns2(nth, 4, membersHere@2, clause1) { evaluate }
+      exact the_clause_for_an_intersection_gives_equal_members@2 typed picked valued holds1
+    }
+    { have picked : returns2(nth, 5, membersHere@2, clause1) { evaluate }
+      exact the_clause_for_a_sum_gives_equal_members@2 picked valued holds1
+    }
+    { have picked : returns2(nth, 6, membersHere@2, clause1) { evaluate }
+      exact the_clause_for_a_subset_gives_equal_members@2 picked valued holds1
+    }
+    { have picked : returns2(nth, 7, membersHere@2, clause1) { evaluate }
+      exact the_clause_for_an_identity_gives_equal_members@2 picked valued holds1
+    }
+    { have made : returns1(universeMember, 0, clause1) { evaluate }
+      have folded : returns2(foldedAt, U 1, sameTypeAt(0), True) { evaluate }
+      exact the_clause_for_a_universe_gives_equal_members@2 made folded valued holds1
+    }
+    { have made : returns1(lowerMember, 0, clause1) { evaluate }
+      have named : returns1(membersBelow, U 1, sameMemberAt(0)) { evaluate }
+      exact the_clause_from_the_level_below_gives_equal_members@2 made named valued holds1
+    }
+  }
+  { intro same
+    invert same
+    { exact the_clause_for_zero_holds_of_equal_members@2 valued }
+    { exact the_clause_for_a_successor_holds_of_equal_members@2 valued same1 }
+    { exact the_clause_for_a_tree_holds_of_equal_members@2 valued }
+    { exact the_clause_for_a_function_holds_of_equal_members@2 typed valued same1 same2 }
+    { exact the_clause_for_an_intersection_holds_of_equal_members@2 typed valued same1 same2 }
+    { exact the_clause_for_a_sum_holds_of_equal_members@2 typed valued same1 same2 same3 same4 }
+    { exact the_clause_for_a_subset_holds_of_equal_members@2 typed valued same1 same2 same3 same4 }
+    { exact the_clause_for_an_identity_holds_of_equal_members@2 typed valued same1 same2 }
+    { have made : exists c. returns1(universeMember, 0, c) /\ oneOf(c, membersHere@2) {
+        evaluate
+        evaluate
+      }
+      cases made as [clause1 ranMade isIn]
+      have premiseTrue :
+        forall bs ts. returns3(valuesIn, bs, fs, ts, [a, b]) -> trueHigh@2(bs, fs, Atomic sameTypeAt(0) ts) {
+        intro bs ts valuedP
+        exact equal_types_of_level_zero_are_so_at_level_two same1 valuedP
+      }
+      exists clause1
+      split
+      { exact isIn }
+      { exact the_clause_for_a_universe_holds_of_equal_members@2 ranMade valued premiseTrue }
+    }
+    { have made : exists c. returns1(lowerMember, 0, c) /\ oneOf(c, membersHere@2) {
+        evaluate
+        evaluate
+      }
+      cases made as [clause1 ranMade isIn]
+      have premiseTrue :
+        forall bs ts.
+          returns3(valuesIn, bs, fs, ts, [t, a, b]) -> trueHigh@2(bs, fs, Atomic sameMemberAt(0) ts) {
+        intro bs ts valuedP
+        exact equal_members_of_level_zero_are_so_at_level_two same1 valuedP
+      }
+      exists clause1
+      split
+      { exact isIn }
+      { exact the_clause_from_the_level_below_holds_of_equal_members@2 ranMade valued premiseTrue }
+    }
+  }
+qed
+
+-- What each predicate unfolds to is true at level 1 exactly when it is.
+theorem what_is_unfolded_is_true_at_level_one_when_it_is : unfoldsTrulyBelow@2()
+proof
+  intro q args n h fs accepted notEvaluates takes counted closedArgs unfolded
+  exact
+    what_a_predicate_unfolds_to_is_true_at_level_one_exactly_when_it_is[q, args, n, h, fs]
+      accepted takes counted closedArgs unfolded
+qed
+
+-- So what a predicate unfolds to at closed arguments is true at level 2
+-- exactly when it is.
+theorem what_a_predicate_unfolds_to_is_true_at_level_two_exactly_when_it_is : unfoldsTrulyHigh@2()
+proof
+  exact
+    what_a_predicate_unfolds_to_is_true_at_level_one_when_it_is@2
+      a_type_with_members_at_level_one_is_a_type
+      the_clauses_of_types_at_level_one_say_what_they_stand_for
+      the_clauses_of_members_at_level_one_say_what_they_stand_for
+      what_is_unfolded_is_true_at_level_one_when_it_is
+qed
