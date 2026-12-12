@@ -134,6 +134,19 @@ tests =
               , "  find U 1 type at 2 as g exact the(U 1 type at 2)"
               , "qed"
               ]
+        , testCase "and in the terms every tactic is given" $
+            raises
+              1
+              [ "theorem t : A = A proof"
+              , "  exists (U 0) let x := U 0 by_cases x = U 0 as h apply f[U 0] (g[U 0] h)"
+              , "  cases f[U 0] as h invert f[U 0] rewrite f[U 0] in h constructor sigma with c := U 0"
+              , "qed"
+              ]
+              [ "theorem t : A = A proof"
+              , "  exists (U 1) let x := U 1 by_cases x = U 1 as h apply f[U 1] (g[U 1] h)"
+              , "  cases f[U 1] as h invert f[U 1] rewrite f[U 1] in h constructor sigma with c := U 1"
+              , "qed"
+              ]
         , testCase "and no other numeral" $
             raises 3 ["define d(x) := x = [0, S :: 1, U] /\\ Eval 0 x x x"] ["define d(x) := x = [0, S :: 1, U] /\\ Eval 0 x x x"]
         , testCase "a level does not go below zero" $
