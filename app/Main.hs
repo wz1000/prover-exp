@@ -24,40 +24,46 @@ import Script.Run (Context (..), displayFormula)
 budget :: Int
 budget = 10000000
 
--- | Check a file and what it imports: state each theorem the file itself
+-- | Check a file and what it imports: name each theorem the file itself
 -- proves, then show @main@ if it defines one.
 --
+-- With @--statements@, each theorem is stated in full under its name.
+--
 -- With @--at LEVEL@, the file is checked at that level, if it is written
--- for one, and its theorems are stated as they are there.
+-- for one, and its theorems are those of it there.
 --
 -- With @--recheck CHECKER@, each of those theorems must also be what the
 -- function @check@ of the file CHECKER makes of its proof.
 main :: IO ()
 main =
   getArgs >>= \case
-    [file] -> () <$ run (\_ _ -> pure ()) Nothing file
-    ["--at", level, file] | [(n, "")] <- reads level -> () <$ run (\_ _ -> pure ()) (Just n) file
-    ["--recheck", checker, file] -> do
-      self <- checked Nothing checker
-      case Map.lookup "check" self.context.globals of
-        Nothing -> die (checker <> " does not define check")
-        Just check -> do
-          proofs <- run (again check) Nothing file
-          putStrLn (show proofs <> " proofs checked again by " <> checker)
-    _ -> die "usage: prover-exp [--at LEVEL | --recheck CHECKER] FILE"
+    "--statements" : rest -> go True rest
+    rest -> go False rest
+  where
+    go full = \case
+      [file] -> () <$ run full (\_ _ -> pure ()) Nothing file
+      ["--at", level, file] | [(n, "")] <- reads level -> () <$ run full (\_ _ -> pure ()) (Just n) file
+      ["--recheck", checker, file] -> do
+        self <- checked Nothing checker
+        case Map.lookup "check" self.context.globals of
+          Nothing -> die (checker <> " does not define check")
+          Just check -> do
+            proofs <- run full (again check) Nothing file
+            putStrLn (show proofs <> " proofs checked again by " <> checker)
+      _ -> die "usage: prover-exp [--statements] [--at LEVEL | --recheck CHECKER] FILE"
 
 checked :: Maybe Int -> FilePath -> IO Loaded
 checked level file =
   loadAt textOf budget level file >>= either (\e -> Text.hPutStrLn stderr e >> die "failed") pure
 
--- | The number of theorems stated. A statement shows the functions the
+-- | The number of theorems named. A statement shows the functions the
 -- file defines by their names, and other large trees by marks.
-run :: (Text -> Thm -> IO ()) -> Maybe Int -> FilePath -> IO Int
-run also level file = do
+run :: Bool -> (Text -> Thm -> IO ()) -> Maybe Int -> FilePath -> IO Int
+run full also level file = do
   loaded <- checked level file
   let shown = displayFormula loaded.context
   forM_ (reverse loaded.proved) $ \(name, thm) -> do
-    put (vsep [pretty name, indent 2 (shown thm.concl)])
+    put (if full then vsep [pretty name, indent 2 (shown thm.concl)] else pretty name)
     also name thm
   mapM_ (put . Pretty.tree) (Map.lookup "main" loaded.context.globals)
   pure (length loaded.proved)
