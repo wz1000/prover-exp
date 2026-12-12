@@ -54,10 +54,6 @@ private
   refresh η v [] [] = []
   refresh η v (_∷_ {x = h} fr frs) (y ∷ ys) = proj₂ (fresh-update h fr η v) y ∷ refresh η v frs ys
 
-  embed-sem : ∀ {n} (t : Tree) (η : Env n) → ⟦ embed t ⟧ᵗ η ≡ t
-  embed-sem (atom s) η = refl
-  embed-sem (l ∙ r) η rewrite embed-sem l η | embed-sem r η = refl
-
   pairˡ : ∀ {l r l′ r′ : Tree} → l ∙ r ≡ l′ ∙ r′ → l ≡ l′
   pairˡ refl = refl
 

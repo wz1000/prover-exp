@@ -154,6 +154,16 @@ subst-sem σ (Ex p) η =
   (λ (v , x) → v , proj₁ (ext p (under-sem σ η v)) (proj₁ (subst-sem (under σ) p (η ▹ v)) x))
     , (λ (v , x) → v , proj₂ (subst-sem (under σ) p (η ▹ v)) (proj₂ (ext p (under-sem σ η v)) x))
 
+-- A tree means itself, whatever is substituted.
+
+embed-sem : (t : Tree) (η : Env n) → ⟦ embed t ⟧ᵗ η ≡ t
+embed-sem (atom s) η = refl
+embed-sem (l ∙ r) η = cong₂ _∙_ (embed-sem l η) (embed-sem r η)
+
+sub-embed : (σ : Var a → Tm b) (t : Tree) → sub σ (embed t) ≡ embed t
+sub-embed σ (atom s) = refl
+sub-embed σ (l ∙ r) = cong₂ _∙_ (sub-embed σ l) (sub-embed σ r)
+
 -- The names alone.
 frees : Env n → Env 0
 frees η (free x) = η (free x)
