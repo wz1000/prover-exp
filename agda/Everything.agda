@@ -22,6 +22,7 @@ import GammaZero
 import Gentzen
 import Notations
 import Plain
+import ProgramEquations
 import ProgramOrder
 import ProgramSteps
 import ProgramTrue

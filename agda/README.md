@@ -58,6 +58,7 @@ cd agda && agda Everything.agda
 | `ProgramOrder`, `ProgramTrue`, `ExactEvaluation` | With the program's order: induction below each ω_k from the equations, the ordinals laid along it, and all of it together. |
 | `Unfolded`, `Applied`, `Folded` | What the evaluation of each form of code comes to, proved in the fragment with evaluation. |
 | `Evaluating`, `ProgramSteps` | The same as rules at any terms; with them, each check of the program unfolded down to the calls it makes, and folded up from them. |
+| `ProgramEquations` | The equations of the order, proved of the program in the fragment with evaluation; so induction below each ω_k with no hypothesis. |
 | `Uniqueness` | Every model of the equations of the order reads it as `Exact` does. |
 | `Veblen`, `VeblenArithmetic` | The ordinals below Γ₀ in Veblen normal form: an order that can be decided, linear and well-founded; sums, ω^ and the binary Veblen function, with their laws. |
 | `VeblenCantor`, `GammaZero`, `VeblenExamples` | The ordinals below ε₀ among them; the ladder γ_n up to Γ₀; comparisons decided by computation. |
@@ -348,47 +349,60 @@ holds in more than one way a hint says which, so that each check makes
 at most one call of unbounded depth. The relations are the formulas
 that, at some depth and with some hint, the program so asked returns
 Nil. Put for the three atoms, they leave Gentzen's proof a first-order
-proof (`Transport`), and so one of the fragment with evaluation
-(`ProgramOrder`). The program checks what `Exact` reads the atoms as,
-so the ordinals below ω_k are laid in order along its order below ω_k,
-and all below ε₀ along the whole of it (`ProgramTrue`). Together
-(`ExactEvaluation`), with `Equations` the thirteen equations Gentzen's
-proof uses, the program's relations in them:
+proof (`Transport`), and so one of the fragment with evaluation from
+`Equations`, the thirteen equations Gentzen's proof uses with the
+program's relations in them (`ProgramOrder`).
+
+The fragment proves those equations of the program
+(`ProgramEquations`). `Unfolded`, `Applied` and `Folded` prove in it,
+for every depth, environment, code and value, how each form of code
+evaluates: by unfolding, a split, a comparison, an application, a pair,
+a quotation or a variable evaluates only in its own ways, and code of
+no form not at all; by folding, it evaluates in each of them. Put in
+for all their variables at once, these are rules at any terms
+(`Evaluating`), by which each check of the program is followed down to
+the calls it makes, and up from them (`ProgramSteps`). An equation is
+then a few such steps. Two need an induction: that what is below
+b ∙ a, and is neither below b nor b, continues b with an exponent below
+a, by induction on the count of steps the hint gives the walk from b;
+that what continues b ∙ d, for d below a, is below b ∙ a, by induction
+on what continues b ∙ d. So the lower bound has no hypothesis:
+
+```agda
+lower-bound-with-evaluation :
+  ∀ k p₀ → Σ[ π ∈ Proof ] with-evaluation π ≡ true × check π ≡ just ([] ⊦ TI (Program-below k) p₀)
+```
+
+The program checks what `Exact` reads the atoms as, so the ordinals
+below ω_k are laid in order along its order below ω_k, and all below ε₀
+along the whole of it (`ProgramTrue`). Together (`ExactEvaluation`),
+`Program-order` being `Notation-order` with the program's relations,
+and `Program-below k` its part below ω_k:
 
 ```agda
 exact-with-evaluation :
-  (∀ k p₀ → Σ[ π ∈ Proof ] with-evaluation π ≡ true
-     × check π ≡ just ([] ⊦ Imp Equations (TI (Program-below k) p₀)))
+  (∀ k p₀ → Σ[ π ∈ Proof ] with-evaluation π ≡ true × check π ≡ just ([] ⊦ TI (Program-below k) p₀))
   × (∀ k η {β γ} → β < γ → γ < ω-tower k → ⟦ Program-below k ⟨ ν β , ν γ ⟩ ⟧ η)
-  × (∀ Prec p₀ → ruled proper Prec ≡ true
-     → ∀ π → with-evaluation π ≡ true → check π ≡ just ([] ⊦ TI Prec p₀)
-     → ∀ η (f : O → Tree) → ¬ (∀ {β γ} → β < γ → ⟦ Prec ⟨ f β , f γ ⟩ ⟧ (Std.env η)))
-not-the-whole-program :
-  ∀ p₀ π → with-evaluation π ≡ true → ¬ (check π ≡ just ([] ⊦ TI (put Notation-order) p₀))
+  × (∀ η {β γ} → β < γ → ⟦ Program-order ⟨ ν β , ν γ ⟩ ⟧ η)
+  × (∀ p₀ π → with-evaluation π ≡ true → ¬ (check π ≡ just ([] ⊦ TI Program-order p₀)))
 ```
 
-`Unfolded`, `Applied` and `Folded` prove in the fragment, for every
-depth, environment, code and value, how each form of code evaluates:
-by unfolding, a split, a comparison, an application, a pair, a
-quotation or a variable evaluates only in its own ways, and code of no
-form not at all; by folding, it evaluates in each of them.
+The fragment with evaluation proves, from nothing, transfinite
+induction along the program's order below each ω_k, and not along the
+whole of it, along which the ordinals below ε₀ are laid; nor along any
+ruled order along which they are (`not-along-ε₀-true-with-evaluation`).
+Its ordinal is ε₀.
 
 What this does not say:
 
-- The equations are not proved in the fragment: the lower bound is from
-  them, as a hypothesis. Proving each of them about the program, by the
-  theorems of `Unfolded`, `Applied` and `Folded` along the program's
-  code, is what remains for the bound to be exact for the fragment
-  with evaluation by itself, as it is for the first-order one from its
-  hypothesis.
-- That the equations are true of the program is not proved either:
-  only that the program's relations hold wherever those of `Exact` do,
-  not the converse. So the upper bound is stated for transfinite
-  induction with no hypothesis, and does not cover the lower bound's.
 - The order is checked with a hint, not decided: the relations are
   that some hint is accepted. Three of the equations are not among
-  those Gentzen's proof uses, and one of them, that b ∙ a is a notation
-  when its parts are, asks for two calls of unbounded depth at once.
+  those Gentzen's proof uses, and are not proved of the program; one of
+  them, that b ∙ a is a notation when its parts are, asks for two calls
+  of unbounded depth at once.
+- That the program's relations hold only where those of `Exact` do is
+  not proved; the bound does not need it.
+- There is a proof for each k, not one for all k.
 
 ## Beyond ε₀: the notations below Γ₀
 

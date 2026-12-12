@@ -20,7 +20,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
 
 import FirstOrder
 open import Gentzen using (from-used)
-open import Notations using (Used; Below)
+open import Notations using (Used; Below; Notation-order)
 open import Passed using (both-true)
 open import Programs
 open import Step
@@ -111,6 +111,9 @@ Equations = put Used
 
 Program-below : ℕ → Fm 2
 Program-below k = put (Below k)
+
+Program-order : Fm 2
+Program-order = put Notation-order
 
 -- The logic with evaluation proves transfinite induction along it, for
 -- every k and any atom of one argument, from the equations.
