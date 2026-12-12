@@ -1,6 +1,6 @@
 -- What the logic of trees with evaluation proves of its own proofs.
 
-import ../self/search
+import atoms
 import proving
 
 -- The term for the code that applies the function to the value of a
@@ -293,126 +293,95 @@ proof
   }
 qed
 
-theorem occurs_returns : forall u x. exists b. returns2(occurs, x, u, b)
-proof
-  intro u
-  induction u as head tail forHead forTail
-  { intro x
-    evaluate_by_cases closed occurs
-  }
-  { intro x
-    cases forHead[x] as [b1 inHead]
-    cases forTail[x] as [b2 inTail]
-    evaluate_by_cases closed occurs
-  }
-qed
+-- The atoms of the rules and formulas above, and the functions their
+-- formulas run.
+notation theTags() :=
+  [ImpE, ImpI, Imp, Bot, Assume, And, All, Ex, ExI, EvalRun, Atomic, Evaluates, Bound, S, Z, I, O,
+   Const, Pair, App, Quote, Proved, True, False, Nil]
 
-theorem what_occurs_in_the_first_occurs_in_the_pair :
-  forall x l r. returns2(occurs, x, l, True) -> returns2(occurs, x, l :: r, True)
+notation formulaClosures() := [madeOf, areWithEvaluation, withEvaluation, check, checkGiven]
+
+theorem what_composing_makes_is_made_of_the_atoms_of_its_parts :
+  forall u c h x y.
+    returns2(madeOf, u, theTags(), True) -> returns2(madeOf, u, c, True)
+    -> returns2(madeOf, u, h, True) -> returns2(madeOf, u, x, True) -> returns2(madeOf, u, y, True)
+    -> returns2(madeOf, u, composing(c, h, itHalts(x), itHalts(y)), True)
 proof
-  intro x l r inLeft
+  intro u c h x y tagged cMade hMade xMade yMade
+  cases tagged as [level running]
+  symex running depth 100 opaque occurs
   evaluate
 qed
 
-theorem what_occurs_in_the_second_occurs_in_the_pair :
-  forall x l r. returns2(occurs, x, r, True) -> returns2(occurs, x, l :: r, True)
+theorem what_composing_four_makes_is_made_of_the_atoms_of_its_parts :
+  forall u d1 d2 d3 d4 x y.
+    returns2(madeOf, u, theTags(), True) -> returns2(madeOf, u, formulaClosures(), True)
+    -> returns2(madeOf, u, d1, True) -> returns2(madeOf, u, d2, True)
+    -> returns2(madeOf, u, d3, True) -> returns2(madeOf, u, d4, True)
+    -> returns2(madeOf, u, x, True) -> returns2(madeOf, u, y, True)
+    -> returns2(
+         madeOf,
+         u,
+         composingFour(
+           d1, d2, d3, d4, itHalts(x), provedFrom(u, itLoops(x)),
+           provedWhateverIsCitedFrom(u, itHalts(x)), provedFrom(u, Bot), itHalts(y)),
+         True)
 proof
-  intro x l r inRight
-  cases occurs_returns[l, x] as [b inLeft]
-  evaluate_by_cases closed occurs
+  intro u d1 d2 d3 d4 x y tagged closured made1 made2 made3 made4 xMade yMade
+  cases the_parts_are_made_of_the_atoms_the_pair_is closured as [closure1 rest1]
+  cases the_parts_are_made_of_the_atoms_the_pair_is rest1 as [closure2 rest2]
+  cases the_parts_are_made_of_the_atoms_the_pair_is rest2 as [closure3 rest3]
+  cases the_parts_are_made_of_the_atoms_the_pair_is rest3 as [closure4 rest4]
+  cases the_parts_are_made_of_the_atoms_the_pair_is rest4 as [closure5 rest5]
+  have itself := a_tree_is_made_of_its_atoms[u]
+  cases tagged as [level running]
+  symex running depth 100 opaque occurs
+  evaluate
 qed
 
-theorem a_tree_is_made_of_what_its_atoms_occur_in :
-  forall t u.
-    (forall x. returns2(occurs, x, t, True) -> returns2(occurs, x, u, True))
-    -> returns2(madeOf, u, t, True)
+-- A proof that a leads to what is false, with one of a whatever is
+-- cited, makes one of what is false.
+theorem a_refutation_and_a_proof_make_a_contradiction :
+  forall proofs d e a.
+    proves(proofs, d, Imp a Bot) -> provesWhateverIsCited(e, a) -> proves(proofs, ImpE d e, Bot)
 proof
-  intro t
-  induction t as head tail forHead forTail
-  { intro u enough
-    have itself : returns2(occurs, t, t, True) { evaluate }
-    have there := enough[t] itself
-    evaluate
-  }
-  { intro u enough
-    have headEnough : forall x. returns2(occurs, x, head, True) -> returns2(occurs, x, u, True) {
-      intro x inHead
-      exact enough[x] (what_occurs_in_the_first_occurs_in_the_pair[x, head, tail] inHead)
-    }
-    have tailEnough : forall x. returns2(occurs, x, tail, True) -> returns2(occurs, x, u, True) {
-      intro x inTail
-      exact enough[x] (what_occurs_in_the_second_occurs_in_the_pair[x, head, tail] inTail)
-    }
-    have headMade := forHead[u] headEnough
-    have tailMade := forTail[u] tailEnough
-    evaluate
-  }
-qed
-
-theorem what_occurs_in_what_is_made_of_atoms_occurs_among_them :
-  forall t u x.
-    returns2(madeOf, u, t, True) -> returns2(occurs, x, t, True) -> returns2(occurs, x, u, True)
-proof
-  intro t
-  induction t as head tail forHead forTail
-  { intro u x made occurring
-    cases made as [level running]
-    symex running depth 4 opaque madeOf occurs
-    cases occurring as [level2 looking]
-    symex looking depth 4 opaque occurs
-    evaluate
-  }
-  { intro u x made occurring
-    cases made as [level running]
-    symex running depth 6 opaque madeOf
-    have headMade : returns2(madeOf, u, head, True) { evaluate }
-    have tailMade : returns2(madeOf, u, tail, True) { evaluate }
-    cases occurring as [level2 looking]
-    symex looking depth 6 opaque occurs
-    { have inHead : returns2(occurs, x, head, True) { evaluate }
-      exact forHead[u, x] headMade inHead
-    }
-    { have inTail : returns2(occurs, x, tail, True) { evaluate }
-      exact forTail[u, x] tailMade inTail
-    }
-  }
-qed
-
-theorem what_is_made_of_some_atoms_is_made_of_more :
-  forall u v t.
-    returns2(madeOf, u, t, True)
-    -> (forall x. returns2(occurs, x, u, True) -> returns2(occurs, x, v, True))
-    -> returns2(madeOf, v, t, True)
-proof
-  intro u v t made more
-  apply a_tree_is_made_of_what_its_atoms_occur_in
-  intro x occurring
-  exact more[x] (what_occurs_in_what_is_made_of_atoms_occurs_among_them made occurring)
-qed
-
-theorem the_parts_are_made_of_the_atoms_the_pair_is :
-  forall u l r.
-    returns2(madeOf, u, l :: r, True) -> returns2(madeOf, u, l, True) /\ returns2(madeOf, u, r, True)
-proof
-  intro u l r made
-  cases made as [level running]
-  symex running depth 6 opaque madeOf
+  intro proofs d e a refuting proving
+  cases refuting as [allOk isWith checking]
+  cases proving as [eWith eChecks]
+  cases checking as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [d, checkGiven, table, Nil] bodyA (Proved Nil (Imp a Bot)) as lastRun
+  have ran : returns3(checkGiven, table, Nil, d, Proved Nil (Imp a Bot)) { evaluate }
+  have built : returns2(checkAll, Nil, proofs, table) { evaluate }
+  have eRan := eChecks[table]
   split
-  { evaluate }
-  { evaluate }
+  { exact allOk }
+  { split
+    { evaluate }
+    { evaluate }
+  }
 qed
 
-theorem a_pair_is_made_of_the_atoms_of_its_parts :
-  forall l r. returns2(madeOf, l :: r, l, True) /\ returns2(madeOf, l :: r, r, True)
+-- So, for proofs made of the atoms of u: modus ponens, as the third step
+-- of secondincompleteness.px says it inside the logic.
+theorem a_refutation_and_a_proof_made_of_some_atoms_make_a_contradiction_made_of_them :
+  forall u a.
+    returns2(madeOf, u, theTags(), True)
+    -> (exists proofs d. returns2(madeOf, u, [proofs, d], True) /\ proves(proofs, d, Imp a Bot))
+    -> (exists e. returns2(madeOf, u, e, True) /\ provesWhateverIsCited(e, a))
+    -> exists proofs d. returns2(madeOf, u, [proofs, d], True) /\ proves(proofs, d, Bot)
 proof
-  intro l r
+  intro u a tagged refuted proved
+  cases refuted as [proofs d made refuting]
+  cases proved as [e eMade proving]
+  exists proofs (ImpE d e)
   split
-  { apply a_tree_is_made_of_what_its_atoms_occur_in
-    intro x inLeft
-    exact what_occurs_in_the_first_occurs_in_the_pair[x, l, r] inLeft
+  { cases the_parts_are_made_of_the_atoms_the_pair_is made as [proofsMade restMade]
+    cases the_parts_are_made_of_the_atoms_the_pair_is restMade as [dMade nilMade]
+    cases tagged as [level running]
+    symex running depth 100 opaque occurs
+    evaluate
   }
-  { apply a_tree_is_made_of_what_its_atoms_occur_in
-    intro x inRight
-    exact what_occurs_in_the_second_occurs_in_the_pair[x, l, r] inRight
-  }
+  { exact a_refutation_and_a_proof_make_a_contradiction refuting proving }
 qed
+

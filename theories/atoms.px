@@ -1,0 +1,136 @@
+-- What a tree is made of: the atoms that occur in it.
+
+import ../self/search
+import evaluation
+
+theorem occurs_returns : forall u x. exists b. returns2(occurs, x, u, b)
+proof
+  intro u
+  induction u as head tail forHead forTail
+  { intro x
+    evaluate_by_cases closed occurs
+  }
+  { intro x
+    cases forHead[x] as [b1 inHead]
+    cases forTail[x] as [b2 inTail]
+    evaluate_by_cases closed occurs
+  }
+qed
+
+theorem what_occurs_in_the_first_occurs_in_the_pair :
+  forall x l r. returns2(occurs, x, l, True) -> returns2(occurs, x, l :: r, True)
+proof
+  intro x l r inLeft
+  evaluate
+qed
+
+theorem what_occurs_in_the_second_occurs_in_the_pair :
+  forall x l r. returns2(occurs, x, r, True) -> returns2(occurs, x, l :: r, True)
+proof
+  intro x l r inRight
+  cases occurs_returns[l, x] as [b inLeft]
+  evaluate_by_cases closed occurs
+qed
+
+theorem a_tree_is_made_of_what_its_atoms_occur_in :
+  forall t u.
+    (forall x. returns2(occurs, x, t, True) -> returns2(occurs, x, u, True))
+    -> returns2(madeOf, u, t, True)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { intro u enough
+    have itself : returns2(occurs, t, t, True) { evaluate }
+    have there := enough[t] itself
+    evaluate
+  }
+  { intro u enough
+    have headEnough : forall x. returns2(occurs, x, head, True) -> returns2(occurs, x, u, True) {
+      intro x inHead
+      exact enough[x] (what_occurs_in_the_first_occurs_in_the_pair[x, head, tail] inHead)
+    }
+    have tailEnough : forall x. returns2(occurs, x, tail, True) -> returns2(occurs, x, u, True) {
+      intro x inTail
+      exact enough[x] (what_occurs_in_the_second_occurs_in_the_pair[x, head, tail] inTail)
+    }
+    have headMade := forHead[u] headEnough
+    have tailMade := forTail[u] tailEnough
+    evaluate
+  }
+qed
+
+theorem what_occurs_in_what_is_made_of_atoms_occurs_among_them :
+  forall t u x.
+    returns2(madeOf, u, t, True) -> returns2(occurs, x, t, True) -> returns2(occurs, x, u, True)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { intro u x made occurring
+    cases made as [level running]
+    symex running depth 4 opaque madeOf occurs
+    cases occurring as [level2 looking]
+    symex looking depth 4 opaque occurs
+    evaluate
+  }
+  { intro u x made occurring
+    cases made as [level running]
+    symex running depth 6 opaque madeOf
+    have headMade : returns2(madeOf, u, head, True) { evaluate }
+    have tailMade : returns2(madeOf, u, tail, True) { evaluate }
+    cases occurring as [level2 looking]
+    symex looking depth 6 opaque occurs
+    { have inHead : returns2(occurs, x, head, True) { evaluate }
+      exact forHead[u, x] headMade inHead
+    }
+    { have inTail : returns2(occurs, x, tail, True) { evaluate }
+      exact forTail[u, x] tailMade inTail
+    }
+  }
+qed
+
+theorem what_is_made_of_some_atoms_is_made_of_more :
+  forall u v t.
+    returns2(madeOf, u, t, True)
+    -> (forall x. returns2(occurs, x, u, True) -> returns2(occurs, x, v, True))
+    -> returns2(madeOf, v, t, True)
+proof
+  intro u v t made more
+  apply a_tree_is_made_of_what_its_atoms_occur_in
+  intro x occurring
+  exact more[x] (what_occurs_in_what_is_made_of_atoms_occurs_among_them made occurring)
+qed
+
+theorem the_parts_are_made_of_the_atoms_the_pair_is :
+  forall u l r.
+    returns2(madeOf, u, l :: r, True) -> returns2(madeOf, u, l, True) /\ returns2(madeOf, u, r, True)
+proof
+  intro u l r made
+  cases made as [level running]
+  symex running depth 6 opaque madeOf
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem a_pair_is_made_of_the_atoms_of_its_parts :
+  forall l r. returns2(madeOf, l :: r, l, True) /\ returns2(madeOf, l :: r, r, True)
+proof
+  intro l r
+  split
+  { apply a_tree_is_made_of_what_its_atoms_occur_in
+    intro x inLeft
+    exact what_occurs_in_the_first_occurs_in_the_pair[x, l, r] inLeft
+  }
+  { apply a_tree_is_made_of_what_its_atoms_occur_in
+    intro x inRight
+    exact what_occurs_in_the_second_occurs_in_the_pair[x, l, r] inRight
+  }
+qed
+
+theorem a_tree_is_made_of_its_atoms : forall u. returns2(madeOf, u, u, True)
+proof
+  intro u
+  apply a_tree_is_made_of_what_its_atoms_occur_in
+  intro x occurring
+  exact occurring
+qed
