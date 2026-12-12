@@ -12,10 +12,9 @@
 -- cuts to go.
 --
 -- And a derivation with no cut of transfinite induction along an order,
--- for a predicate atom, is no higher than the order is long: if the
--- fragment proves it, no tree has rank ω^α or more in that order, where
--- α is the height of the derivation and so below ε₀ (the boundedness
--- theorem). Hence transfinite induction is not proved in the fragment
+-- for a predicate atom, bounds the order: if the fragment proves it, no
+-- tree has rank ω^α or more in that order, where α is the height of the
+-- derivation and so below ε₀ (the boundedness theorem). Hence transfinite induction is not proved in the fragment
 -- along any order into which the ordinals below ε₀ can be laid in order.
 module UpperBound where
 

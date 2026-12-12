@@ -9,9 +9,9 @@
 -- the logic is a few rules of the calculus, with a cut where it
 -- eliminates a formula; generalising and eliminating an existential
 -- become the ω-rule, and so does induction, whose instance at a tree is
--- proved by as many cuts as the tree is deep. The height and the bound on
--- the cuts depend on the proof only, not on the trees, and the height is
--- below ω².
+-- proved by cuts at a height that grows with the depth of the tree. The
+-- height and the bound on the cuts depend on the proof only, not on the
+-- trees, and the height is below ω².
 module Embedding where
 
 open import Data.Bool using (true; _∧_; _∨_)
@@ -119,8 +119,8 @@ private
   apart-of η atomPair ()
   apart-of η pairAtom ()
 
--- Induction: the instance at each tree by as many cuts as the tree is
--- deep, then the ω-rule.
+-- Induction: the instance at an atom by a cut on its not being a pair,
+-- at a pair by cuts on the instances at its halves; then the ω-rule.
 module Induction
   (η : Trees) (motive : Fm 1) {g d : List (Fm 0)} {h₁ h₂ : O} {ρ : ℕ}
   (rank-motive : suc (depth motive) ≤ⁿ ρ) (rank-notPair : 4 ≤ⁿ ρ)

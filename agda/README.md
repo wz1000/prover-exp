@@ -41,6 +41,12 @@ cd agda && agda Everything.agda
 | `Examples` | A few of the kernel's own test derivations, made with these rules. |
 | `Passed`, `Plain` | The rules of the connectives and of equality prove nothing false, with no model: by a truth that is a program. |
 | `FirstOrder` | The rules of the connectives, the quantifiers, equality and induction prove only what is true, with no model of the predicates: by truth as a recursion on the formula. |
+| `Cantor` | The ordinals below ε₀ in Cantor normal form: an order that can be decided and is well-founded, addition, and powers of ω. |
+| `Tait` | Infinitary derivations of closed formulas, with the ω-rule, a bound on the height and one on the rank of the cuts; weakening and inversion. |
+| `Closing` | A formula with a tree put for each name, as a closed formula of the calculus; this commutes with substitution. |
+| `Embedding` | Every proof of that fragment is an infinitary derivation, below ω². |
+| `CutElimination` | The cuts of an infinitary derivation can be eliminated, below ε₀. |
+| `UpperBound` | Hence that fragment is consistent with no model, and proves transfinite induction along no order as long as ε₀. |
 
 The clauses of the type predicates are not an inductive definition:
 a family of types is asked for at the members of its domain, so
@@ -74,6 +80,103 @@ induction-recursion.
 first-order-true       : first-order π ≡ true → check π ≡ just ([] ⊦ p) → ∀ η → ⟦ p ⟧ η
 first-order-consistent : first-order π ≡ true → check π ≡ just ([] ⊦ Bot) → ⊥
 ```
+
+## An upper bound: ε₀
+
+A model shows that the fragment is sound, but not how strong it is. The
+modules from `Cantor` to `UpperBound` measure it by the ordinal analysis
+of arithmetic with the ω-rule, done for trees: the fragment proves
+nothing that needs induction as long as ε₀.
+
+The ordinals are the terms ω^ a + b in Cantor normal form (`Cantor`),
+compared by exponent first; the order can be decided, and it is
+well-founded on the terms in normal form. Ordinary addition `_⊕_` is
+enough: it is strictly increasing on the right, and a sum of two
+ordinals below a power of ω stays below it.
+
+The calculus (`Tait`) is classical and one-sided: a sequent is a list of
+closed formulas in negation normal form, read as their disjunction. An
+equation between closed trees is an axiom when it is true; a predicate
+atom is an axiom only together with its negation. A universal formula
+is proved by proving each of its instances, one for every tree. A
+derivation `⊢[ α ∣ ρ ] Γ` has height below α and every cut formula of
+rank below ρ. A classical bound is a bound for the intuitionistic
+fragment too.
+
+A proof of the fragment proves a sequent of the logic; with a tree put
+for each name (`Closing`), the formula it proves and the negations of
+its hypotheses are a closed sequent, and that has a derivation
+(`Embedding`). Generalising, eliminating an existential and induction
+become the ω-rule: the instance of induction at a tree is proved by
+cuts at a height that grows with the depth of the tree, so the height
+stays below ω². The height
+and the rank of the cuts depend on the proof, not on the trees.
+
+Cut elimination (`CutElimination`) is the usual one: a cut on a
+formula of the greatest rank is replaced by cuts on its parts, by
+inverting the side where it is a conjunction or a universal and following
+the other side up to where its dual was introduced; every such cut goes
+at once, raising the height from α to ω^α. From rank ρ the height is a
+tower of ρ ω's on the first height.
+
+```agda
+embedding          : first-order π ≡ true → check π ≡ just (g ⊦ p)
+                   → Σ[ h ∈ O ] h < ω² × Σ[ ρ ∈ ℕ ] (∀ η → ⊢[ h ∣ ρ ] close η p ∷ negs η g)
+cut-free           : ⊢[ α ∣ ρ ] Γ → ⊢[ tower ρ α ∣ 0 ] Γ
+cut-free-embedding : first-order π ≡ true → check π ≡ just (g ⊦ p)
+                   → Σ[ h ∈ O ] h < ω² × Σ[ ρ ∈ ℕ ] (∀ η → ⊢[ tower ρ h ∣ 0 ] close η p ∷ negs η g)
+```
+
+Two things follow (`UpperBound`). No rule applies to a false equation
+alone, so with no cut falsity has no derivation, and the fragment is
+consistent: this uses no model, only that the cuts go.
+
+```agda
+consistent : first-order π ≡ true → check π ≡ just ([] ⊦ Bot) → ⊥
+```
+
+The second is the boundedness theorem. Let `Prec` be a formula of two
+bound variables and `p₀` a predicate; `TI Prec p₀` says that if `p₀`
+holds of a tree whenever it holds of every tree below it, the nearer
+bound variable of `Prec` being below the other, then it holds of every
+tree. A closed formula `Holds` when its negation can be refuted with no
+atom counted false: equations as they are, atoms never, the connectives
+and quantifiers as Tarski said, and an implication when what it assumes
+is refuted or what it concludes holds. The order is `u ≺ t` when
+`Prec ⟨ u , t ⟩` holds (`order-reads`). `Out nobody β s` says that from
+`s` there are steps down in this order to every rank below β: that the
+rank of `s` is at least β.
+
+```agda
+ti-bounded   : first-order π ≡ true → check π ≡ just ([] ⊦ TI Prec p₀)
+             → Σ[ α ∈ O ] ∀ η s → ¬ Bounded.Out p₀ (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s
+not-along-ε₀ : first-order π ≡ true → check π ≡ just ([] ⊦ TI Prec p₀)
+             → ∀ η (f : O → Tree) → ¬ (∀ {β γ} → β < γ → Holds (close η (Prec ⟨ f β , f γ ⟩)))
+```
+
+So if the fragment proves transfinite induction along an order, every
+tree has rank below ω^α in it, for the α below ε₀ that cut elimination
+gives the proof; and no order into which the ordinals below ε₀ can be
+laid in order has it proved. The proof reads the atom as the trees out
+of reach in ω^α steps, from those the derivation has so far assumed, and
+shows by induction on the cut-free derivation that the rest of the
+sequent cannot all be refuted; where progressiveness is used the reach
+grows from β to ω^β ⊕ 𝟙 ⊕ ω^β, which stays below ω^α.
+
+What this does not say:
+
+- It is about the fragment only. Its formulas speak of trees through
+  equations and pairing; the predicates are atoms with no meaning. The
+  orders the kernel's own notations use are defined by programs and
+  types, through rules outside the fragment, and the bound says nothing
+  about them or about the whole logic.
+- The order is the one a formula of the fragment defines, read as it
+  holds outright in the calculus. That this is its truth in the sense
+  of `FirstOrder` is not proved; for an implication it asks for more.
+- There is no lower bound here, and no claim that ε₀ is reached.
+- The bound on the rank is `¬ Out`, a negation: that no tree has a
+  descent as long as ω^α. It is not a function from the trees to the
+  ordinals.
 
 ## What it rests on
 
