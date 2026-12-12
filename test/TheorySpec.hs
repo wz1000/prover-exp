@@ -376,6 +376,7 @@ tests =
     , testGroup "groups" [rests "theories/groups.px" "cayley"]
     , testGroup "sets" [rests "theories/cantor.px" "cantor"]
     , testGroup "numbers" [rests "theories/arithmetic.px" "addition_associates"]
+    , testGroup "ordinals" [rests "theories/ordinals.px" "a_tower_is_an_ordinal"]
     , testGroup
         "truth"
         [ rests "theories/propositions.px" "an_identity_with_a_member_stands"

@@ -1,0 +1,405 @@
+-- Notations for the ordinals below ε₀, and their order.
+--
+-- An ordinal below ε₀ is a sum of powers of ω, the exponents from the
+-- greatest to the least and each again such an ordinal. Its notation is
+-- the list of those exponents: the empty list for 0, [[]] for 1, [[[]]]
+-- for ω. Of two notations the lesser is the one with the lesser
+-- exponent where they first differ, or the one that the other
+-- continues.
+
+import ../self/formula
+import evaluation
+import bounded
+
+def rec precedes = fun a b ->
+  case b of
+    { y :: ys ->
+        case a of
+          { x :: xs -> if precedes x y then True else (if x == y then precedes xs ys else False)
+          ; _ -> True
+          }
+    ; _ -> False
+    }
+
+def atMost = fun a b -> if a == b then True else precedes a b
+
+-- Whether the first of the exponents that follow is no greater than x.
+def bounds = fun x rest -> case rest of { y :: ys -> atMost y x ; _ -> True }
+
+-- Whether a tree is a notation: a list of notations, none greater than
+-- the one before it.
+def rec isOrdinal = fun a ->
+  case a of
+    { [] -> True
+    ; x :: xs -> both (isOrdinal x) (both (bounds x xs) (isOrdinal xs))
+    ; _ -> False
+    }
+
+-- ω to the power of itself n times over, from 0: the notations below
+-- these are all there are.
+def rec tower = fun n -> case n of { S :: k -> [tower k] ; _ -> [] }
+
+define ordinal(a) := returns1(isOrdinal, a, True)
+
+define below(a, b) := returns2(precedes, a, b, True)
+
+define notAbove(a, b) := returns2(atMost, a, b, True)
+
+theorem nothing_is_below_zero : forall a. not below(a, Nil)
+proof
+  intro a isBelow
+  cases isBelow as [level comparing]
+  symex comparing depth 6 opaque precedes
+qed
+
+theorem zero_is_an_ordinal : ordinal(Nil)
+proof
+  evaluate
+qed
+
+theorem zero_is_below_what_has_an_exponent : forall x xs. below(Nil, x :: xs)
+proof
+  intro x xs
+  evaluate
+qed
+
+-- The order is transitive.
+theorem below_is_transitive : forall b a c. below(a, b) -> below(b, c) -> below(a, c)
+proof
+  intro b
+  induction b as head tail forHead forTail
+  { intro a c first second
+    cases first as [level comparing]
+    symex comparing depth 6 opaque precedes
+  }
+  { intro a c first second
+    cases a_tree_is_a_pair_or_not[c] as [top others isC]
+    { rewrite isC in second
+      rewrite isC
+      cases a_tree_is_a_pair_or_not[a] as [least rest isA]
+      { rewrite isA in first
+        rewrite isA
+        cases second as [level2 comparing2]
+        symex comparing2 depth 8 opaque precedes
+        { have headBelow : below(head, top) { evaluate }
+          cases first as [level1 comparing1]
+          symex comparing1 depth 8 opaque precedes
+          { have leastBelow : below(least, head) { evaluate }
+            have further := forHead leastBelow headBelow
+            evaluate
+          }
+          { evaluate }
+        }
+        { have tailBelow : below(tail, others) { evaluate }
+          cases first as [level1 comparing1]
+          symex comparing1 depth 8 opaque precedes
+          { evaluate }
+          { have restBelow : below(rest, tail) { evaluate }
+            have further := forTail restBelow tailBelow
+            evaluate
+          }
+        }
+      }
+      { evaluate }
+    }
+    { cases second as [level2 comparing2]
+      symex comparing2 depth 6 opaque precedes
+    }
+  }
+qed
+
+theorem what_is_below_is_not_above : forall a c. below(a, c) -> notAbove(a, c)
+proof
+  intro a c isBelow
+  evaluate_by_cases closed precedes
+qed
+
+theorem below_what_is_not_above : forall a b c. notAbove(a, b) -> below(b, c) -> below(a, c)
+proof
+  intro a b c first second
+  cases first as [level comparing]
+  symex comparing depth 6 opaque precedes
+  { exact second }
+  { have isBelow : below(a, b) { evaluate }
+    exact below_is_transitive isBelow second
+  }
+qed
+
+theorem not_above_is_transitive : forall a b c. notAbove(a, b) -> notAbove(b, c) -> notAbove(a, c)
+proof
+  intro a b c first second
+  cases first as [level comparing]
+  symex comparing depth 6 opaque precedes
+  { exact second }
+  { have isBelow : below(a, b) { evaluate }
+    cases second as [level2 comparing2]
+    symex comparing2 depth 6 opaque precedes
+    { exact what_is_below_is_not_above isBelow }
+    { have further : below(b, c) { evaluate }
+      exact what_is_below_is_not_above (below_is_transitive isBelow further)
+    }
+  }
+qed
+
+-- Whether one is below another is always settled.
+theorem precedes_returns : forall b a. exists w. returns2(precedes, a, b, w)
+proof
+  intro b
+  induction b as head tail forHead forTail
+  { intro a
+    evaluate_by_cases closed precedes
+  }
+  { intro a
+    cases a_tree_is_a_pair_or_not[a] as [least rest isA]
+    { cases forHead[least] as [w1 ran1]
+      cases forTail[rest] as [w2 ran2]
+      rewrite isA
+      evaluate_by_cases closed precedes
+    }
+    { evaluate_by_cases closed precedes }
+  }
+qed
+
+-- The parts of a notation.
+theorem the_parts_of_an_ordinal :
+  forall x xs. ordinal(x :: xs) -> ordinal(x) /\ ordinal(xs) /\ returns2(bounds, x, xs, True)
+proof
+  intro x xs whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque isOrdinal closed bounds
+  split
+  { evaluate }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+-- Exponents put after those of a notation.
+
+theorem appending_to_an_ordinal_returns :
+  forall b z. ordinal(b) -> exists w. returns2(append, b, z, w)
+proof
+  intro b
+  induction b as head tail forHead forTail
+  { intro z isOrd
+    cases isOrd as [level testing]
+    symex testing depth 6 opaque isOrdinal
+    evaluate
+  }
+  { intro z isOrd
+    cases the_parts_of_an_ordinal isOrd as [headOk tailOk bounded]
+    cases forTail[z] tailOk as [w1 ran1]
+    evaluate
+  }
+qed
+
+theorem appending_one_then_more :
+  forall b c z u.
+    returns2(append, b, c :: z, u)
+    -> exists w. returns2(append, b, [c], w) /\ returns2(append, w, z, u)
+proof
+  intro b
+  induction b as head tail forHead forTail
+  { intro c z u appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    exists [c]
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { intro c z u appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have isU : u = u { reflexivity }
+    find (first :: others) = whole as uParts
+    have tailRan : returns2(append, tail, c :: z, others) { evaluate }
+    cases forTail[c, z, others] tailRan as [w1 ran1 ran2]
+    exists (head :: w1)
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+-- What a notation continues is a notation.
+theorem what_an_ordinal_continues_is_an_ordinal :
+  forall b z u. ordinal(u) -> returns2(append, b, z, u) -> ordinal(b)
+proof
+  intro b
+  induction b as head tail forHead forTail
+  { intro z u isOrd appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    evaluate
+  }
+  { intro z u isOrd appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have isU : u = u { reflexivity }
+    find (first :: others) = whole as uParts
+    have tailRan : returns2(append, tail, z, others) { evaluate }
+    cases the_parts_of_an_ordinal isOrd as [headOk othersOk bounded]
+    have tailOk := forTail[z, others] othersOk tailRan
+    cases a_tree_is_a_pair_or_not[tail] as [next later isTail]
+    { rewrite isTail in tailRan
+      rewrite isTail in tailOk
+      rewrite isTail
+      cases tailRan as [level2 running2]
+      symex running2 depth 6 opaque append
+      cases bounded as [level3 bounding]
+      symex bounding depth 6 opaque atMost
+      evaluate
+    }
+    { cases tailOk as [level2 testing]
+      symex testing depth 6 opaque isOrdinal
+      evaluate
+    }
+  }
+qed
+
+-- An exponent of a notation is a notation, and no greater than the one
+-- before it.
+
+theorem an_exponent_is_an_ordinal :
+  forall b c z u. ordinal(u) -> returns2(append, b, c :: z, u) -> ordinal(c)
+proof
+  intro b
+  induction b as head tail forHead forTail
+  { intro c z u isOrd appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    cases the_parts_of_an_ordinal isOrd as [firstOk restOk bounded]
+    exact firstOk
+  }
+  { intro c z u isOrd appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have isU : u = u { reflexivity }
+    find (first :: others) = whole as uParts
+    have tailRan : returns2(append, tail, c :: z, others) { evaluate }
+    cases the_parts_of_an_ordinal isOrd as [headOk othersOk bounded]
+    exact forTail[c, z, others] othersOk tailRan
+  }
+qed
+
+theorem exponents_do_not_grow :
+  forall b c y ys u. ordinal(u) -> returns2(append, b, c :: y :: ys, u) -> notAbove(y, c)
+proof
+  intro b
+  induction b as head tail forHead forTail
+  { intro c y ys u isOrd appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    cases the_parts_of_an_ordinal isOrd as [firstOk restOk bounded]
+    cases bounded as [level2 bounding]
+    symex bounding depth 6 opaque atMost
+    evaluate
+  }
+  { intro c y ys u isOrd appended
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have isU : u = u { reflexivity }
+    find (first :: others) = whole as uParts
+    have tailRan : returns2(append, tail, c :: y :: ys, others) { evaluate }
+    cases the_parts_of_an_ordinal isOrd as [headOk othersOk bounded]
+    exact forTail[c, y, ys, others] othersOk tailRan
+  }
+qed
+
+-- What is below a notation with one more exponent, and is neither the
+-- notation without it nor below that, goes on from there with a lesser
+-- exponent.
+theorem what_is_below_one_more_exponent :
+  forall b a g w.
+    ordinal(g) -> returns2(append, b, [a], w) -> below(g, w)
+    -> not (g = b) -> not below(g, b)
+    -> exists c rest. returns2(append, b, c :: rest, g) /\ below(c, a)
+proof
+  intro b
+  induction b as head tail forHead forTail
+  { intro a g w isOrd appended isBelow differs notBelow
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    cases a_tree_is_a_pair_or_not[g] as [least others isG]
+    { rewrite isG in isBelow
+      rewrite isG
+      cases isBelow as [level2 comparing]
+      symex comparing depth 8 opaque precedes
+      { exists least others
+        split
+        { evaluate }
+        { evaluate }
+      }
+      { have bad : below(others, Nil) { evaluate }
+        have never := nothing_is_below_zero[others] bad
+        contradiction
+      }
+    }
+    { cases isOrd as [level2 testing]
+      symex testing depth 6 opaque isOrdinal
+    }
+  }
+  { intro a g w isOrd appended isBelow differs notBelow
+    cases appended as [level running]
+    symex running depth 6 opaque append
+    have isW : w = w { reflexivity }
+    find (first :: others) = whole as wParts
+    have tailRan : returns2(append, tail, [a], others) { evaluate }
+    cases a_tree_is_a_pair_or_not[g] as [least rest isG]
+    { rewrite isG in isBelow
+      rewrite isG in isOrd
+      rewrite isG in differs
+      rewrite isG in notBelow
+      rewrite isG
+      cases isBelow as [level2 comparing]
+      symex comparing depth 8 opaque precedes
+      { have isUnder : below(least :: rest, head :: tail) { evaluate }
+        have never := notBelow isUnder
+        contradiction
+      }
+      { have restBelow : below(rest, others) { evaluate }
+        cases the_parts_of_an_ordinal isOrd as [leastOk restOk bounded]
+        have restDiffers : not (rest = tail) { intro eq apply differs rewrite eq reflexivity }
+        have restNotBelow : not below(rest, tail) { intro tailBelow apply notBelow evaluate }
+        cases forTail[a, rest, others] restOk tailRan restBelow restDiffers restNotBelow
+          as [c more ran isUnder]
+        exists c more
+        split
+        { evaluate }
+        { exact isUnder }
+      }
+    }
+    { have isUnder : below(g, head :: tail) { evaluate }
+      have never := notBelow isUnder
+      contradiction
+    }
+  }
+qed
+
+-- The towers are notations.
+theorem a_tower_is_an_ordinal : forall n. exists t. returns1(tower, n, t) /\ ordinal(t)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { exists Nil
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { by_cases head = S as isS
+    { cases forTail as [lower ran isOrd]
+      rewrite isS
+      exists [lower]
+      split
+      { evaluate }
+      { evaluate }
+    }
+    { exists Nil
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+qed
