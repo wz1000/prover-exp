@@ -4,6 +4,7 @@
 module Everything where
 
 import Agreement
+import Applied
 import Cantor
 import Closing
 import Consistency
