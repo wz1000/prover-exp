@@ -3,8 +3,8 @@
 -- A member of the sum is a number n with a member of the n-th order
 -- after it, and the members after a lesser number come first. If the
 -- n-th order stands for α_n, the sum stands for α_0 + α_1 + ..., which
--- is the least ordinal above all of them when each α_n is an ε-number
--- above those before it.
+-- is the least ordinal above all of them when every α_n after the first
+-- is an ε-number above those before it.
 
 import ladder
 
