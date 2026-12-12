@@ -2,8 +2,8 @@
 -- proves is true at level 0, if the selector finds it and the proofs it
 -- may cite at level 0 (see selector.px).
 
-import levels
 import firstorder
+import levels
 
 theorem the_table_of_proofs_selected_at_zero_is_sound :
   forall proofs cited table m.
