@@ -10,6 +10,7 @@ import Consistency
 import CutElimination
 import Derivations
 import Embedding
+import Exact
 import Examples
 import FirstOrder
 import Gentzen
