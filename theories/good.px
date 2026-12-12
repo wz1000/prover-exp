@@ -1,0 +1,169 @@
+-- The formulas a proof may prove: those with the shape of a formula
+-- and every variable bound. Their parts are again such, as far as the
+-- rules take formulas apart.
+
+import ../self/check
+import independence
+import among
+
+define good(p) := shaped(p) /\ scoped(0, p)
+
+theorem a_formula_is_good : forall p. returns2(isFormula, 0, p, True) -> good(p)
+proof
+  intro p accepted
+  split
+  { exact a_formula_is_shaped accepted }
+  { exact a_formula_is_scoped[p, 0] accepted }
+qed
+
+theorem the_sides_of_a_scoped_equation :
+  forall k s t. scoped(k, Equal s t) -> termScoped(k, s) /\ termScoped(k, t)
+proof
+  intro k s t whole
+  cases whole as [level scoping]
+  symex scoping depth 10 opaque isScoped closed scopedTerm
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem the_parts_of_a_scoped_implication :
+  forall k a b. scoped(k, Imp a b) -> scoped(k, a) /\ scoped(k, b)
+proof
+  intro k a b whole
+  cases whole as [level scoping]
+  symex scoping depth 10 opaque isScoped closed scopedTerm
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem the_parts_of_a_scoped_conjunction :
+  forall k a b. scoped(k, And a b) -> scoped(k, a) /\ scoped(k, b)
+proof
+  intro k a b whole
+  cases whole as [level scoping]
+  symex scoping depth 10 opaque isScoped closed scopedTerm
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem the_parts_of_a_scoped_disjunction :
+  forall k a b. scoped(k, Or a b) -> scoped(k, a) /\ scoped(k, b)
+proof
+  intro k a b whole
+  cases whole as [level scoping]
+  symex scoping depth 10 opaque isScoped closed scopedTerm
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem the_body_of_a_scoped_universal : forall k a. scoped(k, All a) -> scoped(S :: k, a)
+proof
+  intro k a whole
+  cases whole as [level scoping]
+  symex scoping depth 10 opaque isScoped closed scopedTerm
+  evaluate
+qed
+
+theorem the_body_of_a_scoped_existential : forall k a. scoped(k, Ex a) -> scoped(S :: k, a)
+proof
+  intro k a whole
+  cases whole as [level scoping]
+  symex scoping depth 10 opaque isScoped closed scopedTerm
+  evaluate
+qed
+
+theorem the_parts_of_a_good_implication : forall a b. good(Imp a b) -> good(a) /\ good(b)
+proof
+  intro a b whole
+  cases whole as [hasShape inScope]
+  cases the_parts_of_an_implication_are_shaped hasShape as [shapedA shapedB]
+  cases the_parts_of_a_scoped_implication inScope as [scopedA scopedB]
+  split
+  { split { exact shapedA } { exact scopedA } }
+  { split { exact shapedB } { exact scopedB } }
+qed
+
+theorem the_parts_of_a_good_conjunction : forall a b. good(And a b) -> good(a) /\ good(b)
+proof
+  intro a b whole
+  cases whole as [hasShape inScope]
+  cases the_parts_of_a_conjunction_are_shaped hasShape as [shapedA shapedB]
+  cases the_parts_of_a_scoped_conjunction inScope as [scopedA scopedB]
+  split
+  { split { exact shapedA } { exact scopedA } }
+  { split { exact shapedB } { exact scopedB } }
+qed
+
+theorem the_parts_of_a_good_disjunction : forall a b. good(Or a b) -> good(a) /\ good(b)
+proof
+  intro a b whole
+  cases whole as [hasShape inScope]
+  cases the_parts_of_a_disjunction_are_shaped hasShape as [shapedA shapedB]
+  cases the_parts_of_a_scoped_disjunction inScope as [scopedA scopedB]
+  split
+  { split { exact shapedA } { exact scopedA } }
+  { split { exact shapedB } { exact scopedB } }
+qed
+
+-- The halves of the two sides of an equation between pairs.
+
+theorem the_halves_of_a_good_equation_are_good :
+  forall e a b. returns1(apart, e, Some (a :: b)) -> good(e) -> good(a) /\ good(b)
+proof
+  intro e a b parting eGood
+  cases parting as [level running]
+  symex running depth 16
+  have isE : e = e { reflexivity }
+  find (Equal lhs rhs) = whole as eParts
+  cases eGood as [eShaped eScoped]
+  cases the_sides_of_a_scoped_equation eScoped as [leftScoped rightScoped]
+  cases leftScoped as [level2 leftScope]
+  symex leftScope depth 8 opaque scopedTerm closed less
+  cases rightScoped as [level3 rightScope]
+  symex rightScope depth 8 opaque scopedTerm closed less
+  split
+  { split { evaluate } { evaluate } }
+  { split { evaluate } { evaluate } }
+qed
+
+theorem the_halves_of_a_true_equation_are_true :
+  forall e a b bs fs.
+    returns1(apart, e, Some (a :: b)) -> trueIn(bs, fs, e)
+    -> trueIn(bs, fs, a) /\ trueIn(bs, fs, b)
+proof
+  intro e a b bs fs parting eTrue
+  cases parting as [level running]
+  symex running depth 16
+  have isE : e = e { reflexivity }
+  find (Equal lhs rhs) = whole as eParts
+  cases a_true_equation_has_equal_sides eTrue as [value0 leftValued rightValued]
+  cases leftValued as [level2 leftValue]
+  symex leftValue depth 8 opaque valueIn
+  cases rightValued as [level3 rightValue]
+  symex rightValue depth 8 opaque valueIn
+  split
+  { evaluate
+    apply an_equation_stands
+  }
+  { evaluate
+    apply an_equation_stands
+  }
+qed
+
+-- An atom and a different atom, or an atom and a pair.
+theorem clashing_terms_are_not_equal_in :
+  forall s t bs fs. returns2(clash, s, t, True) -> not trueIn(bs, fs, Equal s t)
+proof
+  intro s t bs fs clashing eTrue
+  cases clashing as [level running]
+  symex running depth 16
+  cases a_true_equation_has_equal_sides eTrue as [value0 leftValued rightValued]
+  cases leftValued as [level2 leftValue]
+  symex leftValue depth 8 opaque valueIn
+  cases rightValued as [level3 rightValue]
+  symex rightValue depth 8 opaque valueIn
+qed
