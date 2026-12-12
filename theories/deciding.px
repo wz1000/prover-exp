@@ -460,7 +460,8 @@ proof
                           { rewrite isSplit
                             by_cases rest3 = Nil as isEnd
                             { rewrite isEnd
-                              cases evaluated_or_not ((parts firstPart)[r]) as [taken ranFirst runFirst]
+                              cases evaluated_or_not ((parts firstPart)[r])
+                                as [taken ranFirst runFirst]
                               { have shape := a_tree_is_a_pair_or_not[taken]
                                 cases shape as [one two isTaken]
                                 { rewrite isTaken in ranFirst
@@ -476,7 +477,8 @@ proof
                                       { exact isSome }
                                       { constructor split-pair }
                                     }
-                                    { find not (exists v. Eval k (one :: two :: r) second v) as never
+                                    { find not (exists v. Eval k (one :: two :: r) second v)
+                                      as never
                                       right
                                       split
                                       { find w = None as isNone exact isNone }
@@ -552,7 +554,8 @@ proof
                               { rewrite isEq
                                 by_cases rest4 = Nil as isEnd
                                 { rewrite isEnd
-                                  cases evaluated_or_not ((parts firstPart)[r]) as [x ranFirst runFirst]
+                                  cases evaluated_or_not ((parts firstPart)[r])
+                                    as [x ranFirst runFirst]
                                   { cases evaluated_or_not ((parts secondPart)[r])
                                       as [y ranSecond runSecond]
                                     { by_cases x = y as isSame

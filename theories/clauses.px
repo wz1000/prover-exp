@@ -1,0 +1,714 @@
+-- What a predicate unfolds to at closed arguments is true when one of
+-- its clauses holds of what the arguments stand for: when for some trees
+-- for its variables its patterns stand for those and its premises are
+-- true.
+
+import sequents
+import unfolding
+
+-- The trees for the variables of a clause, the outermost first, put in
+-- front of those for the bound variables already there.
+def rec pushAll = fun vs bs -> case vs of { v :: rest -> pushAll rest (v :: bs) ; _ -> bs }
+
+define allTrueIn(bs, fs, ps) := forall h. oneOf(h, ps) -> trueIn(bs, fs, h)
+
+-- Lists put one after the other.
+
+theorem what_is_in_an_append_is_in_one :
+  forall xs ys zs h. returns2(append, xs, ys, zs) -> oneOf(h, zs) -> oneOf(h, xs) \/ oneOf(h, ys)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro ys zs h appending isIn
+    cases appending as [level running]
+    symex running depth 6 opaque append
+    right
+    exact isIn
+  }
+  { intro ys zs h appending isIn
+    cases appending as [level running]
+    symex running depth 6 opaque append
+    have isZs : zs = zs { reflexivity }
+    find (first :: others) = whole as parts
+    have tailAppended : returns2(append, tail, ys, others) { evaluate }
+    cases isIn as [level2 looking]
+    symex looking depth 6 opaque member
+    { left evaluate }
+    { have inOthers : oneOf(h, others) { evaluate }
+      cases forTail tailAppended inOthers
+      { have inTail : oneOf(h, tail) { evaluate }
+        left
+        evaluate_by_cases closed member
+      }
+      { have inSecond : oneOf(h, ys) { evaluate }
+        right
+        exact inSecond
+      }
+    }
+  }
+qed
+
+theorem the_first_is_in_an_append :
+  forall xs ys zs h. returns2(append, xs, ys, zs) -> oneOf(h, xs) -> oneOf(h, zs)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro ys zs h appending isIn
+    cases isIn as [level looking]
+    symex looking depth 6 opaque member
+  }
+  { intro ys zs h appending isIn
+    cases appending as [level running]
+    symex running depth 6 opaque append
+    have isZs : zs = zs { reflexivity }
+    find (first :: others) = whole as parts
+    have tailAppended : returns2(append, tail, ys, others) { evaluate }
+    cases isIn as [level2 looking]
+    symex looking depth 6 opaque member
+    { evaluate }
+    { have inTail : oneOf(h, tail) { evaluate }
+      have inOthers := forTail tailAppended inTail
+      evaluate_by_cases closed member
+    }
+  }
+qed
+
+theorem the_second_is_in_an_append :
+  forall xs ys zs h. returns2(append, xs, ys, zs) -> oneOf(h, ys) -> oneOf(h, zs)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro ys zs h appending isIn
+    cases appending as [level running]
+    symex running depth 6 opaque append
+    exact isIn
+  }
+  { intro ys zs h appending isIn
+    cases appending as [level running]
+    symex running depth 6 opaque append
+    have isZs : zs = zs { reflexivity }
+    find (first :: others) = whole as parts
+    have tailAppended : returns2(append, tail, ys, others) { evaluate }
+    have inOthers := forTail tailAppended isIn
+    evaluate_by_cases closed member
+  }
+qed
+
+-- A conjunction of a list is true when all in the list are.
+theorem a_conjunction_of_a_list_is_true_when_all_are :
+  forall ps bs fs p.
+    someShaped(ps) -> returns1(conj, ps, p)
+    -> (trueIn(bs, fs, p) -> allTrueIn(bs, fs, ps)) /\ (allTrueIn(bs, fs, ps) -> trueIn(bs, fs, p))
+proof
+  intro ps
+  induction ps as head tail forHead forTail
+  { intro bs fs p some made
+    cases some as [are first rest isPair]
+    have never := atom isPair
+    contradiction
+  }
+  { intro bs fs p some made
+    cases some as [are first rest isPair]
+    cases the_first_of_shaped_ones_is_shaped are as [headShaped tailShaped]
+    cases made as [level making]
+    symex making depth 6 opaque conj
+    { split
+      { intro isTrue one isIn
+        by_cases one = p as same
+        { rewrite same exact isTrue }
+        { have inRest := what_is_among_is_the_first_or_among_the_rest isIn same
+          have never := nothing_is_among_none[one] inRest
+          contradiction
+        }
+      }
+      { intro allOf
+        exact allOf[p] the_first_is_among[p, Nil]
+      }
+    }
+    { have isP : p = p { reflexivity }
+      find (And one inner) = wholeP as pParts
+      have innerMade : returns1(conj, tail, inner) { evaluate }
+      cases a_tree_is_a_pair_or_not[tail] as [second others isTail]
+      { have tailSome : someShaped(tail) {
+          split
+          { exact tailShaped }
+          { exists second others exact isTail }
+        }
+        cases conj_returns_shaped tailSome as [made2 ran2 innerShaped]
+        have same := evaluates_one_value ran2 innerMade
+        rewrite same in innerShaped
+        cases forTail[bs, fs, inner] tailSome innerMade as [forth back]
+        split
+        { intro isTrue
+          cases a_true_conjunction_has_both headShaped innerShaped isTrue as [headTrue innerTrue]
+          intro h isIn
+          by_cases h = head as isHead
+          { rewrite isHead exact headTrue }
+          { exact (forth innerTrue)[h] (what_is_among_is_the_first_or_among_the_rest isIn isHead) }
+        }
+        { intro allOf
+          have headTrue := allOf[head] the_first_is_among[head, tail]
+          have restTrue : allTrueIn(bs, fs, tail) {
+            intro h isIn
+            exact allOf[h] (what_is_among_the_rest_is_among[h, head, tail] isIn)
+          }
+          exact both_true_make_a_true_conjunction headShaped innerShaped headTrue (back restTrue)
+        }
+      }
+      { cases tailShaped as [level3 testing]
+        symex testing depth 4
+      }
+    }
+  }
+qed
+
+-- A disjunction of a list is true when one in the list is.
+theorem a_disjunction_of_a_list_is_true_when_one_is :
+  forall ps bs fs p.
+    someShaped(ps) -> returns1(disj, ps, p)
+    -> (trueIn(bs, fs, p) -> exists h. oneOf(h, ps) /\ trueIn(bs, fs, h))
+       /\ ((exists h. oneOf(h, ps) /\ trueIn(bs, fs, h)) -> trueIn(bs, fs, p))
+proof
+  intro ps
+  induction ps as head tail forHead forTail
+  { intro bs fs p some made
+    cases some as [are first rest isPair]
+    have never := atom isPair
+    contradiction
+  }
+  { intro bs fs p some made
+    cases some as [are first rest isPair]
+    cases the_first_of_shaped_ones_is_shaped are as [headShaped tailShaped]
+    cases made as [level making]
+    symex making depth 6 opaque disj
+    { split
+      { intro isTrue
+        exists p
+        split
+        { exact the_first_is_among[p, Nil] }
+        { exact isTrue }
+      }
+      { intro one
+        cases one as [h isIn hTrue]
+        by_cases h = p as same
+        { rewrite same in hTrue exact hTrue }
+        { have inRest := what_is_among_is_the_first_or_among_the_rest isIn same
+          have never := nothing_is_among_none[h] inRest
+          contradiction
+        }
+      }
+    }
+    { have isP : p = p { reflexivity }
+      find (Or one inner) = wholeP as pParts
+      have innerMade : returns1(disj, tail, inner) { evaluate }
+      cases a_tree_is_a_pair_or_not[tail] as [second others isTail]
+      { have tailSome : someShaped(tail) {
+          split
+          { exact tailShaped }
+          { exists second others exact isTail }
+        }
+        cases disj_returns_shaped tailSome as [made2 ran2 innerShaped]
+        have same := evaluates_one_value ran2 innerMade
+        rewrite same in innerShaped
+        cases forTail[bs, fs, inner] tailSome innerMade as [forth back]
+        split
+        { intro isTrue
+          cases a_true_disjunction_has_one headShaped innerShaped isTrue
+          { find Refl in made at 0 as standing
+            have headTrue : trueIn(bs, fs, head) {
+              exists made
+              split
+              { evaluate }
+              { exact standing }
+            }
+            exists head
+            split
+            { exact the_first_is_among[head, tail] }
+            { exact headTrue }
+          }
+          { find Refl in made at 0 as standing
+            have innerTrue : trueIn(bs, fs, inner) {
+              exists made
+              split
+              { evaluate }
+              { exact standing }
+            }
+            cases forth innerTrue as [h isIn hTrue]
+            exists h
+            split
+            { exact what_is_among_the_rest_is_among[h, head, tail] isIn }
+            { exact hTrue }
+          }
+        }
+        { intro one
+          cases one as [h isIn hTrue]
+          by_cases h = head as isHead
+          { rewrite isHead in hTrue
+            exact the_first_true_makes_a_true_disjunction headShaped innerShaped hTrue
+          }
+          { have inTail := what_is_among_is_the_first_or_among_the_rest isIn isHead
+            have inner1 : exists h. oneOf(h, tail) /\ trueIn(bs, fs, h) {
+              exists h
+              split
+              { exact inTail }
+              { exact hTrue }
+            }
+            exact the_second_true_makes_a_true_disjunction headShaped innerShaped (back inner1)
+          }
+        }
+      }
+      { cases tailShaped as [level3 testing]
+        symex testing depth 4
+      }
+    }
+  }
+qed
+
+-- What a clause is at the arguments, for each clause in a list.
+
+theorem what_is_held_is_a_clause_held :
+  forall cs actual ws h.
+    evaluates(Nil, mapOver(App (Quote holds) (Quote actual), cs), ws) -> oneOf(h, ws)
+    -> exists c. oneOf(c, cs) /\ returns2(holds, actual, c, h)
+proof
+  intro cs
+  induction cs as head tail forHead forTail
+  { intro actual ws h mapped isIn
+    cases mapped as [level running]
+    symex running depth 6 opaque map
+    have never := nothing_is_among_none[h] isIn
+    contradiction
+  }
+  { intro actual ws h mapped isIn
+    cases mapped as [level running]
+    symex running depth 8 opaque map closed holds
+    have isWs : ws = ws { reflexivity }
+    find (first :: others) = whole as parts
+    have headHeld : returns2(holds, actual, head, first) { evaluate }
+    have tailMapped : evaluates(Nil, mapOver(App (Quote holds) (Quote actual), tail), others) {
+      evaluate
+    }
+    by_cases h = first as same
+    { exists head
+      split
+      { exact the_first_is_among[head, tail] }
+      { rewrite same exact headHeld }
+    }
+    { have inOthers := what_is_among_is_the_first_or_among_the_rest isIn same
+      cases forTail[actual, others, h] tailMapped inOthers as [c inTail held]
+      exists c
+      split
+      { exact what_is_among_the_rest_is_among[c, head, tail] inTail }
+      { exact held }
+    }
+  }
+qed
+
+theorem a_clause_held_is_held :
+  forall cs actual ws c h.
+    evaluates(Nil, mapOver(App (Quote holds) (Quote actual), cs), ws) -> oneOf(c, cs)
+    -> returns2(holds, actual, c, h) -> oneOf(h, ws)
+proof
+  intro cs
+  induction cs as head tail forHead forTail
+  { intro actual ws c h mapped isIn held
+    cases isIn as [level looking]
+    symex looking depth 6 opaque member
+  }
+  { intro actual ws c h mapped isIn held
+    cases mapped as [level running]
+    symex running depth 8 opaque map closed holds
+    have isWs : ws = ws { reflexivity }
+    find (first :: others) = whole as parts
+    have headHeld : returns2(holds, actual, head, first) { evaluate }
+    have tailMapped : evaluates(Nil, mapOver(App (Quote holds) (Quote actual), tail), others) {
+      evaluate
+    }
+    by_cases c = head as same
+    { rewrite same in held
+      have isFirst := evaluates_one_value held headHeld
+      rewrite isFirst
+      exact the_first_is_among[first, others]
+    }
+    { have inTail := what_is_among_is_the_first_or_among_the_rest isIn same
+      have inOthers := forTail[actual, others, c, h] tailMapped inTail held
+      exact what_is_among_the_rest_is_among[h, first, others] inOthers
+    }
+  }
+qed
+
+-- A formula under so many existentials is true when it is true with
+-- some trees for them.
+theorem some_trees_make_it_true :
+  forall n p bs fs w.
+    numeral(n) -> shaped(p) -> returns2(forSome, n, p, w)
+    -> (trueIn(bs, fs, w)
+        -> exists vs env.
+             returns1(length, vs, n) /\ returns2(pushAll, vs, bs, env) /\ trueIn(env, fs, p))
+       /\ ((exists vs env.
+              returns1(length, vs, n) /\ returns2(pushAll, vs, bs, env) /\ trueIn(env, fs, p))
+           -> trueIn(bs, fs, w))
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro p bs fs w isNumeral hasShape made
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    cases made as [level2 making]
+    symex making depth 6 opaque forSome
+    split
+    { intro isTrue
+      exists Nil bs
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { exact isTrue }
+      }
+    }
+    { intro some
+      cases some as [vs env counted pushed envTrue]
+      cases counted as [level3 counting]
+      symex counting depth 6 opaque length
+      cases pushed as [level4 pushing]
+      symex pushing depth 6 opaque pushAll
+      exact envTrue
+    }
+  }
+  { intro p bs fs w isNumeral hasShape made
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have lower : numeral(tail) { evaluate }
+    cases made as [level2 making]
+    symex making depth 6 opaque forSome
+    have isW : w = w { reflexivity }
+    find (Ex inner) = wholeW as wParts
+    have innerMade : returns2(forSome, tail, p, inner) { evaluate }
+    cases forSome_returns_shaped lower hasShape as [made2 ran2 innerShaped]
+    have same := evaluates_one_value ran2 innerMade
+    rewrite same in innerShaped
+    split
+    { intro isTrue
+      cases a_true_existential_is_true_of_one innerShaped isTrue as [any innerTrue]
+      cases forTail[p, any :: bs, fs, inner] lower hasShape innerMade as [forth back]
+      cases forth innerTrue as [vs env counted pushed envTrue]
+      exists (any :: vs) env
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { exact envTrue }
+      }
+    }
+    { intro some
+      cases some as [vs env counted pushed envTrue]
+      cases counted as [level3 counting]
+      symex counting depth 6 opaque length
+      have isVs : vs = vs { reflexivity }
+      find (any :: others) = wholeVs as vsParts
+      have othersCounted : returns1(length, others, tail) { evaluate }
+      cases pushed as [level4 pushing]
+      symex pushing depth 6 opaque pushAll
+      have othersPushed : returns2(pushAll, others, any :: bs, env) { evaluate }
+      cases forTail[p, any :: bs, fs, inner] lower hasShape innerMade as [forth back]
+      have inner1 :
+        exists vs env.
+          returns1(length, vs, tail)
+          /\ returns2(pushAll, vs, any :: bs, env)
+          /\ trueIn(env, fs, p) {
+        exists others env
+        split
+        { exact othersCounted }
+        { split
+          { exact othersPushed }
+          { exact envTrue }
+        }
+      }
+      exact what_is_true_of_one_is_a_true_existential innerShaped (back inner1)
+    }
+  }
+qed
+
+-- The equations between the arguments and the patterns are true when
+-- the two stand for the same trees.
+theorem true_equations_have_equal_sides :
+  forall actual patterns es n env fs.
+    returns1(length, actual, n) -> returns1(length, patterns, n)
+    -> returns2(equations, actual, patterns, es)
+    -> (allTrueIn(env, fs, es) -> valuesAlike(env, fs, patterns, env, fs, actual))
+       /\ (valuesAlike(env, fs, patterns, env, fs, actual) -> allTrueIn(env, fs, es))
+proof
+  intro actual
+  induction actual as head tail forHead forTail
+  { intro patterns es n env fs counted1 counted2 made
+    cases counted1 as [level1 counting1]
+    symex counting1 depth 6 opaque length
+    cases counted2 as [level2 counting2]
+    symex counting2 depth 6 opaque length
+    cases made as [level3 making]
+    symex making depth 6 opaque equations
+    split
+    { intro allOf
+      exists Nil
+      split
+      { evaluate }
+      { evaluate }
+    }
+    { intro alike one isIn
+      have never := nothing_is_among_none[one] isIn
+      contradiction
+    }
+  }
+  { intro patterns es n env fs counted1 counted2 made
+    cases counted1 as [level1 counting1]
+    symex counting1 depth 6 opaque length
+    have isN : n = n { reflexivity }
+    find (S :: m) = wholeN as nParts
+    have tailCounted : returns1(length, tail, m) { evaluate }
+    cases counted2 as [level2 counting2]
+    symex counting2 depth 6 opaque length
+    have isPatterns : patterns = patterns { reflexivity }
+    find (pattern1 :: others) = wholePatterns as patternParts
+    have othersCounted : returns1(length, others, m) { evaluate }
+    cases made as [level3 making]
+    symex making depth 6 opaque equations
+    have isEs : es = es { reflexivity }
+    find (equation1 :: rest) = wholeEs as esParts
+    have restMade : returns2(equations, tail, others, rest) { evaluate }
+    cases forTail[others, rest, m, env, fs] tailCounted othersCounted restMade as [forth back]
+    split
+    { intro allOf
+      have firstTrue := allOf[equation1] the_first_is_among[equation1, rest]
+      cases a_true_equation_has_equal_sides firstTrue as [value1 valued1 valued2]
+      have restTrue : allTrueIn(env, fs, rest) {
+        intro one isIn
+        exact allOf[one] (what_is_among_the_rest_is_among[one, equation1, rest] isIn)
+      }
+      cases forth restTrue as [values1 valued3 valued4]
+      exists (value1 :: values1)
+      split
+      { evaluate }
+      { evaluate }
+    }
+    { cases valueIn_returns[head, env, fs] as [value1 valued1]
+      cases valuesIn_returns[tail, env, fs] as [values1 valued3]
+      have actualValued : returns3(valuesIn, env, fs, head :: tail, value1 :: values1) {
+        evaluate
+      }
+      intro alike
+      cases alike as [values0 valuedPatterns valuedActual]
+      have sameActual := evaluates_one_value valuedActual actualValued
+      rewrite sameActual in valuedPatterns
+      cases valuedPatterns as [level4 valuing]
+      symex valuing depth 6 opaque valuesIn closed valueIn
+      have patternValued : returns3(valueIn, env, fs, pattern1, value1) { evaluate }
+      have othersValued : returns3(valuesIn, env, fs, others, values1) { evaluate }
+      have firstTrue := an_equation_with_equal_sides_is_true valued1 patternValued
+      have restAlike : valuesAlike(env, fs, others, env, fs, tail) {
+        exists values1
+        split
+        { exact othersValued }
+        { exact valued3 }
+      }
+      have restTrue := back restAlike
+      intro one isIn
+      by_cases one = equation1 as isFirst
+      { rewrite isFirst exact firstTrue }
+      { exact restTrue[one] (what_is_among_is_the_first_or_among_the_rest isIn isFirst) }
+    }
+  }
+qed
+
+-- One way for a predicate to hold at the trees the arguments stand for:
+-- trees for the clause's variables at which its patterns stand for those
+-- and its premises are true.
+define clauseHolds(fs, actual, c) :=
+  exists n patterns premises vs env.
+    c = Clause n patterns premises
+    /\ returns1(length, vs, n)
+    /\ returns2(pushAll, vs, Nil, env)
+    /\ valuesAlike(env, fs, patterns, Nil, fs, actual)
+    /\ allTrueIn(env, fs, premises)
+
+theorem a_clause_is_true_when_it_holds :
+  forall c actual b h fs.
+    clauseFor(S :: b, c) -> returns1(length, actual, S :: b) -> termsScoped(0, actual)
+    -> returns2(holds, actual, c, h)
+    -> (trueIn(Nil, fs, h) -> clauseHolds(fs, actual, c))
+       /\ (clauseHolds(fs, actual, c) -> trueIn(Nil, fs, h))
+proof
+  intro c actual b h fs good counted closedArgs
+  cases good as [level testing]
+  symex testing depth 8 closed isNumber length areShaped
+  have isC : c = c { reflexivity }
+  find (Clause vars patterns premises) = clause0 as clauseParts
+  have varsNumeral : numeral(vars) { evaluate }
+  have patternsCounted : returns1(length, patterns, S :: b) { evaluate }
+  have premisesShaped : allShaped(premises) { evaluate }
+  cases equations_returns_some_shaped counted patternsCounted as [es ranEqs someEqs]
+  cases append_onto_some_shaped someEqs premisesShaped as [all1 ranAll someAll]
+  cases conj_returns_shaped someAll as [body ranBody bodyShaped]
+  cases forSome_returns_shaped varsNumeral bodyShaped as [w ranW shapedW]
+  have heldAgain : returns2(holds, actual, c, w) { evaluate }
+  intro held
+  have same := evaluates_one_value heldAgain held
+  rewrite same in ranW
+  cases some_trees_make_it_true[vars, body, Nil, fs, h] varsNumeral bodyShaped ranW
+    as [forSomeForth forSomeBack]
+  split
+  { intro isTrue
+    cases forSomeForth isTrue as [vs env counted2 pushed envTrue]
+    cases a_conjunction_of_a_list_is_true_when_all_are[all1, env, fs, body] someAll ranBody
+      as [conjForth conjBack]
+    have allOf := conjForth envTrue
+    have eqsTrue : allTrueIn(env, fs, es) {
+      intro one isIn
+      exact allOf[one] (the_first_is_in_an_append ranAll isIn)
+    }
+    have premisesTrue : allTrueIn(env, fs, premises) {
+      intro one isIn
+      exact allOf[one] (the_second_is_in_an_append ranAll isIn)
+    }
+    cases true_equations_have_equal_sides[actual, patterns, es, S :: b, env, fs]
+        counted patternsCounted ranEqs
+      as [eqForth eqBack]
+    cases eqForth eqsTrue as [values0 valuedPatterns valuedActual]
+    cases scoped_terms_coincide[actual, 0, env, Nil, fs] closedArgs
+        any_two_agree_below_none[env, Nil]
+      as [values1 valuedHere valuedThere]
+    have sameValues := evaluates_one_value valuedActual valuedHere
+    rewrite sameValues in valuedPatterns
+    exists vars patterns premises vs env
+    split
+    { reflexivity }
+    { split
+      { exact counted2 }
+      { split
+        { exact pushed }
+        { split
+          { exists values1
+            split
+            { exact valuedPatterns }
+            { exact valuedThere }
+          }
+          { exact premisesTrue }
+        }
+      }
+    }
+  }
+  { intro holding
+    cases holding as [n1 patterns1 premises1 vs env isClause counted2 pushed alike premisesTrue]
+    cases isClause as [sameVars samePatterns samePremises]
+    rewrite <- samePatterns in alike
+    rewrite <- samePremises in premisesTrue
+    rewrite <- sameVars in counted2
+    cases alike as [values0 valuedPatterns valuedThere]
+    cases scoped_terms_coincide[actual, 0, env, Nil, fs] closedArgs
+        any_two_agree_below_none[env, Nil]
+      as [values1 valuedHere valuedThere2]
+    have sameValues := evaluates_one_value valuedThere2 valuedThere
+    rewrite sameValues in valuedHere
+    have eqAlike : valuesAlike(env, fs, patterns, env, fs, actual) {
+      exists values0
+      split
+      { exact valuedPatterns }
+      { exact valuedHere }
+    }
+    cases true_equations_have_equal_sides[actual, patterns, es, S :: b, env, fs]
+        counted patternsCounted ranEqs
+      as [eqForth eqBack]
+    have eqsTrue := eqBack eqAlike
+    have allOf : allTrueIn(env, fs, all1) {
+      intro one isIn
+      cases what_is_in_an_append_is_in_one ranAll isIn
+      { have inEqs : oneOf(one, es) { evaluate }
+        exact eqsTrue[one] inEqs
+      }
+      { have inPremises : oneOf(one, premises) { evaluate }
+        exact premisesTrue[one] inPremises
+      }
+    }
+    cases a_conjunction_of_a_list_is_true_when_all_are[all1, env, fs, body] someAll ranBody
+      as [conjForth conjBack]
+    have envTrue := conjBack allOf
+    apply forSomeBack
+    exists vs env
+    split
+    { exact counted2 }
+    { split
+      { exact pushed }
+      { exact envTrue }
+    }
+  }
+qed
+
+theorem a_clause_among_clauses :
+  forall cs a c. clausesFor(a, cs) -> oneOf(c, cs) -> clauseFor(a, c)
+proof
+  intro cs
+  induction cs as head tail forHead forTail
+  { intro a c are isIn
+    cases isIn as [level looking]
+    symex looking depth 6 opaque member
+  }
+  { intro a c are isIn
+    cases the_first_of_clauses_is_a_clause are as [headClause tailClauses]
+    by_cases c = head as same
+    { rewrite same exact headClause }
+    { exact forTail[a, c] tailClauses (what_is_among_is_the_first_or_among_the_rest isIn same) }
+  }
+qed
+
+define someClauseHolds(fs, actual, cs) := exists c. oneOf(c, cs) /\ clauseHolds(fs, actual, c)
+
+-- So what a predicate unfolds to at closed arguments is true when one of
+-- its clauses holds of what they stand for.
+theorem what_a_predicate_unfolds_to_is_true_when_a_clause_holds :
+  forall q args cs b h fs.
+    returns1(clauses, q, cs) -> clausesFor(S :: b, cs) -> (exists c rest. cs = c :: rest)
+    -> returns1(length, args, S :: b) -> termsScoped(0, args) -> returns2(unfold, q, args, h)
+    -> (trueIn(Nil, fs, h) -> someClauseHolds(fs, args, cs))
+       /\ (someClauseHolds(fs, args, cs) -> trueIn(Nil, fs, h))
+proof
+  intro q args cs b h fs listed1 allClauses some counted closedArgs
+  cases some as [c0 rest0 isPair]
+  cases holding_each_clause_returns allClauses counted as [ws ranMap shapedWs someWs]
+  have wsSome : someShaped(ws) {
+    split
+    { exact shapedWs }
+    { exact someWs isPair }
+  }
+  cases disj_returns_shaped wsSome as [w ranDisj shapedW]
+  have unfolded : returns2(unfold, q, args, w) { evaluate }
+  intro unfoldedToo
+  have same := evaluates_one_value unfolded unfoldedToo
+  rewrite same in ranDisj
+  cases a_disjunction_of_a_list_is_true_when_one_is[ws, Nil, fs, h] wsSome ranDisj
+    as [disjForth disjBack]
+  split
+  { intro isTrue
+    cases disjForth isTrue as [one isIn oneTrue]
+    cases what_is_held_is_a_clause_held ranMap isIn as [c inCs held]
+    have isClause := a_clause_among_clauses allClauses inCs
+    cases a_clause_is_true_when_it_holds[c, args, b, one, fs] isClause counted closedArgs held
+      as [clauseForth clauseBack]
+    exists c
+    split
+    { exact inCs }
+    { exact clauseForth oneTrue }
+  }
+  { intro someHolds
+    cases someHolds as [c inCs holding]
+    have isClause := a_clause_among_clauses allClauses inCs
+    cases holds_returns_shaped isClause counted as [one held shapedOne]
+    cases a_clause_is_true_when_it_holds[c, args, b, one, fs] isClause counted closedArgs held
+      as [clauseForth clauseBack]
+    have oneTrue := clauseBack holding
+    have inWs := a_clause_held_is_held ranMap inCs held
+    apply disjBack
+    exists one
+    split
+    { exact inWs }
+    { exact oneTrue }
+  }
+qed

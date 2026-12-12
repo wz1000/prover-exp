@@ -383,7 +383,8 @@ proof
           { evaluate }
           { intro bs fs tree1 nthK
             have valuesAgree := alike2[bs, fs, tree1] nthK
-            exact predicates_are_true_alike[bs, fs, one, list1, bs, (x :: tree1) :: fs, two] valuesAgree
+            exact
+              predicates_are_true_alike[bs, fs, one, list1, bs, (x :: tree1) :: fs, two] valuesAgree
           }
         }
       }
