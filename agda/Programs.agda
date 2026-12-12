@@ -72,59 +72,58 @@ TE = atom "E"
 
 -- The checks, each in the environment of its variables.
 
-private
-  -- x ∙ w, then the tag, the payload, the program.
-  notation : Tree
-  notation =
-    CSplit (v 1)
+-- x ∙ w, then the tag, the payload, the program.
+checkN : Tree
+checkN =
+  CSplit (v 1)
+    (CSplit (v 0)
+      (CSplit (v 3)
+        (CSplit (v 1)
+          (andThen (call 10 TN (CPair (v 4) (v 2)))
+            (andThen (call 10 TN (CPair (v 5) (v 0)))
+              (CSplit (v 4)
+                (CSplit (v 3) (call 14 TL (CPair (v 9) (CPair (v 3) (v 1)))) (same (v 7) (v 1)))
+                OK)))
+          STUCK)
+        STUCK)
+      (same (v 0) (CQuote Nil)))
+    STUCK
+
+-- x ∙ (y ∙ w).
+checkL : Tree
+checkL =
+  CSplit (v 1)
+    (CSplit (v 1)
       (CSplit (v 0)
         (CSplit (v 3)
-          (CSplit (v 1)
-            (andThen (call 10 TN (CPair (v 4) (v 2)))
-              (andThen (call 10 TN (CPair (v 5) (v 0)))
-                (CSplit (v 4)
-                  (CSplit (v 3) (call 14 TL (CPair (v 9) (CPair (v 3) (v 1)))) (same (v 7) (v 1)))
-                  OK)))
-            STUCK)
-          STUCK)
-        (same (v 0) (CQuote Nil)))
-      STUCK
-
-  -- x ∙ (y ∙ w).
-  below : Tree
-  below =
-    CSplit (v 1)
-      (CSplit (v 1)
-        (CSplit (v 0)
-          (CSplit (v 3)
-            (CSplit (v 0)
-              (call 12 TA (CPair (v 8) (CPair (v 4) (CPair (v 5) (v 3)))))
-              (call 10 TL (CPair (v 6) (CPair (v 2) (v 1)))))
-            (same (v 4) (v 0)))
-          STUCK)
+          (CSplit (v 0)
+            (call 12 TA (CPair (v 8) (CPair (v 4) (CPair (v 5) (v 3)))))
+            (call 10 TL (CPair (v 6) (CPair (v 2) (v 1)))))
+          (same (v 4) (v 0)))
         STUCK)
-      STUCK
+      STUCK)
+    STUCK
 
-  -- x ∙ (b ∙ (a ∙ (c ∙ w))).
-  walk : Tree
-  walk =
-    CSplit (v 1)
+-- x ∙ (b ∙ (a ∙ (c ∙ w))).
+checkA : Tree
+checkA =
+  CSplit (v 1)
+    (CSplit (v 1)
       (CSplit (v 1)
         (CSplit (v 1)
-          (CSplit (v 1)
-            (CSplit (v 6)
-              (CSplit (v 2)
-                (call 14 TA (CPair (v 2) (CPair (v 8) (CPair (v 6) (CPair (v 1) (v 5))))))
-                (andThen (same (v 0) (v 6)) (call 12 TL (CPair (v 1) (CPair (v 4) (v 3))))))
-              STUCK)
+          (CSplit (v 6)
+            (CSplit (v 2)
+              (call 14 TA (CPair (v 2) (CPair (v 8) (CPair (v 6) (CPair (v 1) (v 5))))))
+              (andThen (same (v 0) (v 6)) (call 12 TL (CPair (v 1) (CPair (v 4) (v 3))))))
             STUCK)
           STUCK)
         STUCK)
-      STUCK
+      STUCK)
+    STUCK
 
-  -- p ∙ x.
-  continues : Tree
-  continues = CSplit (v 1) (CEq (v 1) (v 0) OK (CSplit (v 1) (call 6 TE (CPair (v 2) (v 0))) STUCK)) STUCK
+-- p ∙ x.
+checkE : Tree
+checkE = CSplit (v 1) (CEq (v 1) (v 0) OK (CSplit (v 1) (call 6 TE (CPair (v 2) (v 0))) STUCK)) STUCK
 
 -- The program: it splits what it is given into itself and the question,
 -- the question into the tag and the payload, and goes by the tag.
@@ -132,7 +131,7 @@ BODY : Tree
 BODY =
   CSplit (v 0)
     (CSplit (v 1)
-      (CEq (v 0) (CQuote TN) notation (CEq (v 0) (CQuote TL) below (CEq (v 0) (CQuote TA) walk continues)))
+      (CEq (v 0) (CQuote TN) checkN (CEq (v 0) (CQuote TL) checkL (CEq (v 0) (CQuote TA) checkA checkE)))
       STUCK)
     STUCK
 

@@ -359,12 +359,13 @@ TI Prec p₀ = Imp (All (Imp (All (Imp Prec x)) x)) (All x)
     x : ∀ {n} → Fm (suc n)
     x = Atomic p₀ (var (bound 0F) ∷ [])
 
-private
-  pair-at : Tree → Tree → Var 2 → Tm 0
-  pair-at u t (bound 0F) = S.embed u
-  pair-at u t (bound 1F) = S.embed t
-  pair-at u t (free x) = var (free x)
+-- u for the nearer bound variable and t for the other.
+pair-at : Tree → Tree → Var 2 → Tm 0
+pair-at u t (bound 0F) = S.embed u
+pair-at u t (bound 1F) = S.embed t
+pair-at u t (free x) = var (free x)
 
+private
   embed-lift : ∀ {a b} (κ : Val a b) (u : Tree) → termᵗ κ (S.embed u) ≡ lift u
   embed-lift κ (atom s) = refl
   embed-lift κ (l ∙ r) = cong₂ _∙_ (embed-lift κ l) (embed-lift κ r)

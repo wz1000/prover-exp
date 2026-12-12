@@ -13,6 +13,7 @@ import Decision
 import Derivations
 import Embedding
 import Exact
+import ExactEvaluation
 import Examples
 import FirstOrder
 import Folded
@@ -20,6 +21,7 @@ import Gentzen
 import Notations
 import Plain
 import ProgramOrder
+import ProgramTrue
 import Programs
 import Tait
 import Transport
