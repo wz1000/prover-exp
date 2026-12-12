@@ -1,0 +1,666 @@
+-- That an order is inductive, said by a proposition of level 1.
+--
+-- That induction holds along an order is not a type of level 0: it
+-- speaks of every family of types of level 0. At level 1 it is one. For
+-- each tree f, a type of level 0 made from f says that f is a family of
+-- types of level 0, another that it is progressive, another that it
+-- holds of every member; a proposition of level 1 says, of every f, that
+-- the first two give the third (lifted.px). That the programs are an
+-- order is said by one type of level 0.
+
+import inductionhigh
+import ladder
+
+-- That f makes a type of level 0 of every tree.
+def familyAt = fun f v -> implies (f v) (Id Tree [] [])
+
+def familyType = fun f -> Isect Tree (Clo [f] (App (App (Quote familyAt) (Var 1)) (Var 0)))
+
+notation familyTypeFamily(f) := Clo [f] code[v, f](familyAt f v)
+
+theorem what_the_family_type_is : forall f. applies(familyType, f, every(familyTypeFamily(f)))
+proof
+  intro f
+  evaluate
+qed
+
+theorem what_the_family_type_makes :
+  forall f v t. applies(f, v, t) -> applies(familyTypeFamily(f), v, gives(t, trivial()))
+proof
+  intro f v t ran
+  cases ran as [k run]
+  symex run depth 1
+  evaluate
+qed
+
+theorem the_family_type_is_a_type :
+  forall f. family(f) -> every(familyTypeFamily(f)) type at 0
+proof
+  intro f isFamily
+  have each : family(familyTypeFamily(f)) {
+    intro v
+    cases isFamily[v] as [t ran tType]
+    exists gives(t, trivial())
+    split
+    { exact what_the_family_type_makes ran }
+    { exact gives_is_a_type tType the_trivial_is_a_type }
+  }
+  exact every_is_a_type each
+qed
+
+theorem the_family_type_stands :
+  forall f. family(f) -> stands(every(familyTypeFamily(f)))
+proof
+  intro f isFamily
+  have each : family(familyTypeFamily(f)) {
+    intro v
+    cases isFamily[v] as [t ran tType]
+    exists gives(t, trivial())
+    split
+    { exact what_the_family_type_makes ran }
+    { exact gives_is_a_type tType the_trivial_is_a_type }
+  }
+  have standing : forall v made. applies(familyTypeFamily(f), v, made) -> stands(made) {
+    intro v made applying
+    cases isFamily[v] as [t ran tType]
+    have same := a_program_returns_one_value applying (what_the_family_type_makes ran)
+    rewrite same
+    have passing : forall x y. x = y in t at 0 -> stands(trivial()) {
+      intro x y inT
+      exact the_trivial_stands
+    }
+    exact gives_stands tType the_trivial_is_a_type passing
+  }
+  exact every_stands each standing
+qed
+
+theorem what_the_family_type_says :
+  forall f. every(familyTypeFamily(f)) type at 0 -> family(f)
+proof
+  intro f isType v
+  invert isType
+  have itself : v in Tree at 0 { constructor tree }
+  cases isType2[v, v] itself as [c c2 ran ran2 sameType]
+  have same := a_program_returns_one_value ran ran2
+  rewrite <- same in sameType
+  cases ran as [k run]
+  symex run depth 5
+  invert sameType
+  exists x7
+  split
+  { evaluate }
+  { exact sameType1 }
+qed
+
+-- What a family makes of a tree, made a proposition: that it has a
+-- member.
+def inhabitedAt = fun f v -> Set (Id Tree [] []) (regardless (f v))
+
+notation inhabitedOf(f) := Clo [f] code[v, f](inhabitedAt f v)
+
+theorem what_inhabitedOf_makes :
+  forall f v t. applies(f, v, t) -> applies(inhabitedOf(f), v, inhabited(t))
+proof
+  intro f v t ran
+  cases ran as [k run]
+  symex run depth 1
+  evaluate
+qed
+
+theorem a_family_made_propositions : forall f. family(f) -> propositions(inhabitedOf(f))
+proof
+  intro f isFamily v
+  cases isFamily[v] as [t ran tType]
+  exists inhabited(t)
+  split
+  { exact what_inhabitedOf_makes ran }
+  { split
+    { exact being_inhabited_is_a_type tType }
+    { intro w u member
+      exact what_is_inhabited_stands member
+    }
+  }
+qed
+
+theorem what_holds_as_inhabited_has_a_member :
+  forall f v. family(f) -> holdsAt(inhabitedOf(f), v) -> exists t w. applies(f, v, t) /\ w in t at 0
+proof
+  intro f v isFamily holding
+  cases holding as [made ranMade standing]
+  cases isFamily[v] as [t ran tType]
+  have same := a_program_returns_one_value ranMade (what_inhabitedOf_makes ran)
+  rewrite same in standing
+  cases what_is_inhabited_has_a_member standing as [w member]
+  exists t w
+  split
+  { exact ran }
+  { exact member }
+qed
+
+theorem what_has_a_member_holds_as_inhabited :
+  forall f v t w. applies(f, v, t) -> t type at 0 -> w in t at 0 -> holdsAt(inhabitedOf(f), v)
+proof
+  intro f v t w ran tType member
+  exists inhabited(t)
+  split
+  { exact what_inhabitedOf_makes ran }
+  { exact a_member_makes_inhabited tType member }
+qed
+
+def progressiveAt = fun m l f a ->
+  implies (Id Tree (m a) True)
+    (implies (allBelowIn m l (Clo [f] (App (App (Quote inhabitedAt) (Var 1)) (Var 0))) a)
+      (inhabitedAt f a))
+
+def progressiveType = fun m l f ->
+  Isect Tree
+    (Clo [m, l, f] (App (App (App (App (Quote progressiveAt) (Var 1)) (Var 2)) (Var 3)) (Var 0)))
+
+notation progressiveFamily(m, l, f) := Clo [m, l, f] code[a, m, l, f](progressiveAt m l f a)
+
+theorem what_the_progressive_type_is :
+  forall m l f. returns3(progressiveType, m, l, f, every(progressiveFamily(m, l, f)))
+proof
+  intro m l f
+  evaluate
+qed
+
+theorem what_the_progressive_type_makes :
+  forall m l f a w t.
+    returns1(m, a, w) -> applies(f, a, t)
+    -> applies(
+         progressiveFamily(m, l, f), a,
+         gives(Id Tree w True, gives(holdsBelowIn(m, l, inhabitedOf(f), a), inhabited(t))))
+proof
+  intro m l f a w t tested ran
+  cases tested as [levelM runM]
+  symex runM depth 1
+  cases ran as [levelF runF]
+  symex runF depth 1
+  evaluate
+qed
+
+theorem the_progressive_type_is_a_proposition :
+  forall m l f. anOrder(m, l) -> family(f) -> proposition(every(progressiveFamily(m, l, f)))
+proof
+  intro m l f order isFamily
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  have props := a_family_made_propositions[f] isFamily
+  have each :
+    forall a. exists made.
+      applies(progressiveFamily(m, l, f), a, made) /\ proposition(made) {
+    intro a
+    cases mAnswers[a] as [w tested]
+    cases isFamily[a] as [t ran tType]
+    exists gives(Id Tree w True, gives(holdsBelowIn(m, l, inhabitedOf(f), a), inhabited(t)))
+    split
+    { exact what_the_progressive_type_makes[m, l, f, a, w, t] tested ran }
+    { have lower := holding_below_in_is_a_proposition[m, l, inhabitedOf(f), a] order props
+      cases lower as [lowerType lowerCanon]
+      have upper : proposition(inhabited(t)) {
+        split
+        { exact being_inhabited_is_a_type tType }
+        { intro x y member
+          exact what_is_inhabited_stands member
+        }
+      }
+      exact an_implication_is_a_proposition
+        an_identity_of_trees_is_a_type[w, True]
+        (an_implication_is_a_proposition lowerType upper)
+    }
+  }
+  have isFamily2 : family(progressiveFamily(m, l, f)) {
+    intro a
+    cases each[a] as [made ran madeProp]
+    cases madeProp as [madeType madeCanon]
+    exists made
+    split
+    { exact ran }
+    { exact madeType }
+  }
+  have eachProp :
+    forall a made. applies(progressiveFamily(m, l, f), a, made) -> proposition(made) {
+    intro a made applying
+    cases each[a] as [other ran otherProp]
+    have same := a_program_returns_one_value applying ran
+    rewrite same
+    exact otherProp
+  }
+  exact a_universal_is_a_proposition isFamily2 eachProp
+qed
+
+theorem what_the_progressive_type_says :
+  forall m l f.
+    anOrder(m, l) -> family(f) -> stands(every(progressiveFamily(m, l, f)))
+    -> progressiveAlong(m, l, inhabitedOf(f))
+proof
+  intro m l f order isFamily standing a aIn below
+  have props := a_family_made_propositions[f] isFamily
+  cases isFamily[a] as [t ran tType]
+  have applying := what_the_progressive_type_makes[m, l, f, a, True, t] aIn ran
+  have outer := every_holds_of_each standing applying
+  have inner := gives_passes_on outer an_equation_stands[True]
+  have lower := what_holds_of_each_holds_below_in[m, l, inhabitedOf(f), a] order props below
+  have inT := gives_passes_on inner lower
+  exists inhabited(t)
+  split
+  { exact what_inhabitedOf_makes ran }
+  { exact inT }
+qed
+
+theorem what_says_the_progressive_type :
+  forall m l f.
+    anOrder(m, l) -> family(f) -> progressiveAlong(m, l, inhabitedOf(f))
+    -> stands(every(progressiveFamily(m, l, f)))
+proof
+  intro m l f order isFamily isProg
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  have props := a_family_made_propositions[f] isFamily
+  cases the_progressive_type_is_a_proposition[m, l, f] order isFamily as [isType canon]
+  invert isType
+  have isFamily2 : family(progressiveFamily(m, l, f)) {
+    intro a
+    have itself : a in Tree at 0 { constructor tree }
+    cases isType2[a, a] itself as [made other ran ranOther sameType]
+    have same := a_program_returns_one_value ran ranOther
+    rewrite <- same in sameType
+    exists made
+    split
+    { exact ran }
+    { exact sameType }
+  }
+  have each : forall a made. applies(progressiveFamily(m, l, f), a, made) -> stands(made) {
+    intro a made applying
+    cases mAnswers[a] as [w tested]
+    cases isFamily[a] as [t ran tType]
+    have same := a_program_returns_one_value applying
+      (what_the_progressive_type_makes[m, l, f, a, w, t] tested ran)
+    rewrite same
+    have lower := holding_below_in_is_a_proposition[m, l, inhabitedOf(f), a] order props
+    cases lower as [lowerType lowerCanon]
+    have upperType := being_inhabited_is_a_type tType
+    have whenTested :
+      forall x y. x = y in Id Tree w True at 0
+        -> stands(gives(holdsBelowIn(m, l, inhabitedOf(f), a), inhabited(t))) {
+      intro x y member
+      have passed := a_test_that_stands_passed[w, True] (an_identity_with_a_member_stands member)
+      rewrite passed in tested
+      have whenBelow :
+        forall p q. p = q in holdsBelowIn(m, l, inhabitedOf(f), a) at 0 -> stands(inhabited(t)) {
+        intro p q inLower
+        have belowStands := lowerCanon[p, q] inLower
+        have allBelow :=
+          what_holds_below_in_holds_of_each[m, l, inhabitedOf(f), a] order props belowStands
+        cases isProg[a] tested allBelow as [made2 ran2 standing2]
+        have same2 := a_program_returns_one_value ran2 (what_inhabitedOf_makes ran)
+        rewrite same2 in standing2
+        exact standing2
+      }
+      exact gives_stands lowerType upperType whenBelow
+    }
+    exact gives_stands an_identity_of_trees_is_a_type[w, True]
+      (gives_is_a_type lowerType upperType) whenTested
+  }
+  exact every_stands isFamily2 each
+qed
+
+def everywhereAt = fun m f a -> implies (Id Tree (m a) True) (inhabitedAt f a)
+
+def everywhereType = fun m f ->
+  Isect Tree (Clo [m, f] (App (App (App (Quote everywhereAt) (Var 1)) (Var 2)) (Var 0)))
+
+notation everywhereFamily(m, f) := Clo [m, f] code[a, m, f](everywhereAt m f a)
+
+theorem what_the_everywhere_type_is :
+  forall m f. returns2(everywhereType, m, f, every(everywhereFamily(m, f)))
+proof
+  intro m f
+  evaluate
+qed
+
+theorem what_the_everywhere_type_makes :
+  forall m f a w t.
+    returns1(m, a, w) -> applies(f, a, t)
+    -> applies(everywhereFamily(m, f), a, gives(Id Tree w True, inhabited(t)))
+proof
+  intro m f a w t tested ran
+  cases tested as [levelM runM]
+  symex runM depth 1
+  cases ran as [levelF runF]
+  symex runF depth 1
+  evaluate
+qed
+
+theorem the_everywhere_type_is_a_proposition :
+  forall m f.
+    (forall a. exists w. returns1(m, a, w)) -> family(f) -> proposition(every(everywhereFamily(m, f)))
+proof
+  intro m f mAnswers isFamily
+  have each :
+    forall a. exists made. applies(everywhereFamily(m, f), a, made) /\ proposition(made) {
+    intro a
+    cases mAnswers[a] as [w tested]
+    cases isFamily[a] as [t ran tType]
+    exists gives(Id Tree w True, inhabited(t))
+    split
+    { exact what_the_everywhere_type_makes[m, f, a, w, t] tested ran }
+    { have upper : proposition(inhabited(t)) {
+        split
+        { exact being_inhabited_is_a_type tType }
+        { intro x y member
+          exact what_is_inhabited_stands member
+        }
+      }
+      exact an_implication_is_a_proposition an_identity_of_trees_is_a_type[w, True] upper
+    }
+  }
+  have isFamily2 : family(everywhereFamily(m, f)) {
+    intro a
+    cases each[a] as [made ran madeProp]
+    cases madeProp as [madeType madeCanon]
+    exists made
+    split
+    { exact ran }
+    { exact madeType }
+  }
+  have eachProp : forall a made. applies(everywhereFamily(m, f), a, made) -> proposition(made) {
+    intro a made applying
+    cases each[a] as [other ran otherProp]
+    have same := a_program_returns_one_value applying ran
+    rewrite same
+    exact otherProp
+  }
+  exact a_universal_is_a_proposition isFamily2 eachProp
+qed
+
+theorem what_the_everywhere_type_says :
+  forall m f.
+    family(f) -> stands(every(everywhereFamily(m, f)))
+    -> forall a. returns1(m, a, True) -> holdsAt(inhabitedOf(f), a)
+proof
+  intro m f isFamily standing a aIn
+  cases isFamily[a] as [t ran tType]
+  have applying := what_the_everywhere_type_makes[m, f, a, True, t] aIn ran
+  have outer := every_holds_of_each standing applying
+  have inT := gives_passes_on outer an_equation_stands[True]
+  exists inhabited(t)
+  split
+  { exact what_inhabitedOf_makes ran }
+  { exact inT }
+qed
+
+theorem what_says_the_everywhere_type :
+  forall m f.
+    (forall a. exists w. returns1(m, a, w)) -> family(f)
+    -> (forall a. returns1(m, a, True) -> holdsAt(inhabitedOf(f), a))
+    -> stands(every(everywhereFamily(m, f)))
+proof
+  intro m f mAnswers isFamily allHold
+  cases the_everywhere_type_is_a_proposition[m, f] mAnswers isFamily as [isType canon]
+  invert isType
+  have isFamily2 : family(everywhereFamily(m, f)) {
+    intro a
+    have itself : a in Tree at 0 { constructor tree }
+    cases isType2[a, a] itself as [made other ran ranOther sameType]
+    have same := a_program_returns_one_value ran ranOther
+    rewrite <- same in sameType
+    exists made
+    split
+    { exact ran }
+    { exact sameType }
+  }
+  have each : forall a made. applies(everywhereFamily(m, f), a, made) -> stands(made) {
+    intro a made applying
+    cases mAnswers[a] as [w tested]
+    cases isFamily[a] as [t ran tType]
+    have same := a_program_returns_one_value applying
+      (what_the_everywhere_type_makes[m, f, a, w, t] tested ran)
+    rewrite same
+    have upperType := being_inhabited_is_a_type tType
+    have whenTested : forall x y. x = y in Id Tree w True at 0 -> stands(inhabited(t)) {
+      intro x y member
+      have passed := a_test_that_stands_passed[w, True] (an_identity_with_a_member_stands member)
+      rewrite passed in tested
+      cases allHold[a] tested as [made2 ran2 standing2]
+      have same2 := a_program_returns_one_value ran2 (what_inhabitedOf_makes ran)
+      rewrite same2 in standing2
+      exact standing2
+    }
+    exact gives_stands an_identity_of_trees_is_a_type[w, True] upperType whenTested
+  }
+  exact every_stands isFamily2 each
+qed
+
+theorem propositions_make_a_family : forall f. propositions(f) -> family(f)
+proof
+  intro f allProps v
+  cases allProps[v] as [t ran tProp]
+  cases tProp as [tType tCanon]
+  exists t
+  split
+  { exact ran }
+  { exact tType }
+qed
+
+theorem holding_as_inhabited_is_holding :
+  forall f g. propositions(f) -> holdsAt(inhabitedOf(f), g) -> holdsAt(f, g)
+proof
+  intro f g allProps holding
+  have isFamily := propositions_make_a_family[f] allProps
+  cases what_holds_as_inhabited_has_a_member[f, g] isFamily holding as [t w ran member]
+  cases allProps[g] as [t2 ran2 tProp]
+  have same := a_program_returns_one_value ran ran2
+  rewrite <- same in tProp
+  cases tProp as [tType tCanon]
+  exists t
+  split
+  { exact ran }
+  { exact tCanon[w, w] member }
+qed
+
+theorem holding_is_holding_as_inhabited :
+  forall f g. propositions(f) -> holdsAt(f, g) -> holdsAt(inhabitedOf(f), g)
+proof
+  intro f g allProps holding
+  cases holding as [t ran standing]
+  cases allProps[g] as [t2 ran2 tProp]
+  have same := a_program_returns_one_value ran ran2
+  rewrite <- same in tProp
+  cases tProp as [tType tCanon]
+  exact what_has_a_member_holds_as_inhabited ran tType standing
+qed
+
+def inductionAtHigh = fun m l f ->
+  impliesHigh (holdsLowAt familyType f)
+    (impliesHigh
+      (holdsLowAt (Clo [m, l] (App (App (App (Quote progressiveType) (Var 1)) (Var 2)) (Var 0))) f)
+      (holdsLowAt (Clo [m] (App (App (Quote everywhereType) (Var 1)) (Var 0))) f))
+
+def inductionHigh = fun m l ->
+  Isect Tree (Clo [m, l] (App (App (App (Quote inductionAtHigh) (Var 1)) (Var 2)) (Var 0)))
+
+notation progressiveTypeOf(m, l) := Clo [m, l] code[f, m, l](progressiveType m l f)
+
+notation everywhereTypeOf(m) := Clo [m] code[f, m](everywhereType m f)
+
+notation inductionFamilyHigh(m, l) := Clo [m, l] code[f, m, l](inductionAtHigh m l f)
+
+notation inductionSaidHigh(m, l) := every(inductionFamilyHigh(m, l))
+
+theorem inductionHigh_returns : forall m l. returns2(inductionHigh, m, l, inductionSaidHigh(m, l))
+proof
+  intro m l
+  evaluate
+qed
+
+theorem what_induction_at_level_one_makes :
+  forall m l f.
+    applies(
+      inductionFamilyHigh(m, l), f,
+      givesHigh(
+        holdsLow(familyType, f),
+        givesHigh(holdsLow(progressiveTypeOf(m, l), f), holdsLow(everywhereTypeOf(m), f))))
+proof
+  intro m l f
+  evaluate
+qed
+
+theorem what_the_progressive_type_of_makes :
+  forall m l f. applies(progressiveTypeOf(m, l), f, every(progressiveFamily(m, l, f)))
+proof
+  intro m l f
+  evaluate
+qed
+
+theorem what_the_everywhere_type_of_makes :
+  forall m f. applies(everywhereTypeOf(m), f, every(everywhereFamily(m, f)))
+proof
+  intro m f
+  evaluate
+qed
+
+theorem induction_said_at_level_one_is_a_proposition :
+  forall m l. propositionHigh(inductionSaidHigh(m, l))
+proof
+  intro m l
+  have each :
+    forall f made. applies(inductionFamilyHigh(m, l), f, made) -> propositionHigh(made) {
+    intro f made applying
+    have same := a_program_returns_one_value applying what_induction_at_level_one_makes[m, l, f]
+    rewrite same
+    have inner := a_high_implication_is_a_proposition
+      holding_low_is_a_type_at_level_one[progressiveTypeOf(m, l), f]
+      holding_low_is_a_proposition_at_level_one[everywhereTypeOf(m), f]
+    exact a_high_implication_is_a_proposition
+      holding_low_is_a_type_at_level_one[familyType, f] inner
+  }
+  have isFamily : familyHigh(inductionFamilyHigh(m, l)) {
+    intro f
+    have made := what_induction_at_level_one_makes[m, l, f]
+    cases each[f, givesHigh(
+        holdsLow(familyType, f),
+        givesHigh(holdsLow(progressiveTypeOf(m, l), f), holdsLow(everywhereTypeOf(m), f)))] made
+      as [madeType madeCanon]
+    exists givesHigh(
+        holdsLow(familyType, f),
+        givesHigh(holdsLow(progressiveTypeOf(m, l), f), holdsLow(everywhereTypeOf(m), f)))
+    split
+    { exact made }
+    { exact madeType }
+  }
+  exact a_universal_is_a_proposition_at_level_one isFamily each
+qed
+
+theorem induction_along_an_order_stands_at_level_one :
+  forall m l. anOrder(m, l) -> inductionAlong(m, l) -> standsHigh(inductionSaidHigh(m, l))
+proof
+  intro m l order inductive
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  cases induction_said_at_level_one_is_a_proposition[m, l] as [isType canon]
+  have isFamily : familyHigh(inductionFamilyHigh(m, l)) {
+    intro f
+    exists givesHigh(
+        holdsLow(familyType, f),
+        givesHigh(holdsLow(progressiveTypeOf(m, l), f), holdsLow(everywhereTypeOf(m), f)))
+    split
+    { exact what_induction_at_level_one_makes[m, l, f] }
+    { exact a_high_implication_is_a_type
+        holding_low_is_a_type_at_level_one[familyType, f]
+        (a_high_implication_is_a_type
+          holding_low_is_a_type_at_level_one[progressiveTypeOf(m, l), f]
+          holding_low_is_a_type_at_level_one[everywhereTypeOf(m), f])
+    }
+  }
+  have each : forall f made. applies(inductionFamilyHigh(m, l), f, made) -> standsHigh(made) {
+    intro f made applying
+    have same := a_program_returns_one_value applying what_induction_at_level_one_makes[m, l, f]
+    rewrite same
+    have whenFamily :
+      forall x y. x = y in holdsLow(familyType, f) at 1
+        -> standsHigh(givesHigh(holdsLow(progressiveTypeOf(m, l), f), holdsLow(everywhereTypeOf(m), f))) {
+      intro x y member
+      cases holding_low_is_a_proposition_at_level_one[familyType, f] as [famType famCanon]
+      cases what_stands_high_holds_low[familyType, f] (famCanon[x, y] member)
+        as [t w ranT tType inT]
+      have sameT := a_program_returns_one_value ranT what_the_family_type_is[f]
+      rewrite sameT in tType
+      have isFamilyF := what_the_family_type_says[f] tType
+      have props := a_family_made_propositions[f] isFamilyF
+      have whenProgressive :
+        forall x2 y2. x2 = y2 in holdsLow(progressiveTypeOf(m, l), f) at 1
+          -> standsHigh(holdsLow(everywhereTypeOf(m), f)) {
+        intro x2 y2 member2
+        cases holding_low_is_a_proposition_at_level_one[progressiveTypeOf(m, l), f]
+          as [progType progCanon]
+        cases what_stands_high_holds_low[progressiveTypeOf(m, l), f] (progCanon[x2, y2] member2)
+          as [t2 w2 ranT2 t2Type inT2]
+        have sameT2 := a_program_returns_one_value ranT2 what_the_progressive_type_of_makes[m, l, f]
+        rewrite sameT2 in inT2
+        cases the_progressive_type_is_a_proposition[m, l, f] order isFamilyF
+          as [progType0 progCanon0]
+        have isProg := what_the_progressive_type_says[m, l, f] order isFamilyF
+          (progCanon0[w2, w2] inT2)
+        have allHold := inductive[inhabitedOf(f)] props isProg
+        have everywhere := what_says_the_everywhere_type[m, f] mAnswers isFamilyF allHold
+        cases the_everywhere_type_is_a_proposition[m, f] mAnswers isFamilyF
+          as [everyType everyCanon]
+        exact what_holds_low_stands_high what_the_everywhere_type_of_makes[m, f]
+          everyType everywhere
+      }
+      exact a_high_implication_stands
+        holding_low_is_a_type_at_level_one[progressiveTypeOf(m, l), f]
+        holding_low_is_a_type_at_level_one[everywhereTypeOf(m), f]
+        whenProgressive
+    }
+    exact a_high_implication_stands
+      holding_low_is_a_type_at_level_one[familyType, f]
+      (a_high_implication_is_a_type
+        holding_low_is_a_type_at_level_one[progressiveTypeOf(m, l), f]
+        holding_low_is_a_type_at_level_one[everywhereTypeOf(m), f])
+      whenFamily
+  }
+  exact every_stands_at_level_one isFamily each
+qed
+
+theorem what_induction_said_at_level_one_says :
+  forall m l. anOrder(m, l) -> standsHigh(inductionSaidHigh(m, l)) -> inductionAlong(m, l)
+proof
+  intro m l order standing f allProps isProg a aIn
+  have isFamilyF := propositions_make_a_family[f] allProps
+  have props := a_family_made_propositions[f] isFamilyF
+  have atF := (every_holds_of_each_at_level_one standing)[f,
+    givesHigh(
+      holdsLow(familyType, f),
+      givesHigh(holdsLow(progressiveTypeOf(m, l), f), holdsLow(everywhereTypeOf(m), f)))]
+    what_induction_at_level_one_makes[m, l, f]
+  have famStands := what_holds_low_stands_high what_the_family_type_is[f]
+    (the_family_type_is_a_type[f] isFamilyF) (the_family_type_stands[f] isFamilyF)
+  have afterFamily := (a_high_implication_passes_on atF)[Refl, Refl]
+    holding_low_is_a_type_at_level_one[familyType, f] famStands
+  have progInhabited : progressiveAlong(m, l, inhabitedOf(f)) {
+    intro b bIn below
+    have belowF :
+      forall g. returns1(m, g, True) -> returns2(l, g, b, True) -> holdsAt(f, g) {
+      intro g gIn gBelow
+      exact holding_as_inhabited_is_holding[f, g] allProps (below[g] gIn gBelow)
+    }
+    exact holding_is_holding_as_inhabited[f, b] allProps (isProg[b] bIn belowF)
+  }
+  cases the_progressive_type_is_a_proposition[m, l, f] order isFamilyF as [progType progCanon]
+  have progStands := what_holds_low_stands_high what_the_progressive_type_of_makes[m, l, f]
+    progType (what_says_the_progressive_type[m, l, f] order isFamilyF progInhabited)
+  have everywhereStands := (a_high_implication_passes_on afterFamily)[Refl, Refl]
+    holding_low_is_a_type_at_level_one[progressiveTypeOf(m, l), f] progStands
+  cases what_stands_high_holds_low[everywhereTypeOf(m), f] everywhereStands
+    as [t w ranT tType inT]
+  have sameT := a_program_returns_one_value ranT what_the_everywhere_type_of_makes[m, f]
+  rewrite sameT in inT
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  cases the_everywhere_type_is_a_proposition[m, f] mAnswers isFamilyF as [everyType everyCanon]
+  have allHold := what_the_everywhere_type_says[m, f] isFamilyF (everyCanon[w, w] inT)
+  exact holding_as_inhabited_is_holding[f, a] allProps (allHold[a] aIn)
+qed

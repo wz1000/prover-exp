@@ -14,6 +14,7 @@
 
 import propositions
 import determinism
+import evaluation
 
 define standsHigh(t) := Refl in t at 1
 
@@ -479,4 +480,16 @@ proof
       invert member3
     }
   }
+qed
+
+-- The program that makes holdsLow.
+def holdsLowAt = fun g a ->
+  Id (U 0)
+    (Id (Set (Isect (Id Tree A B) (Clo [Tree] (Var 1))) (Clo [g, a] (App (Var 1) (Var 2)))) A A)
+    (Id (Set (Isect (Id Tree A B) (Clo [Tree] (Var 1))) (Clo [g, a] (App (Var 1) (Var 2)))) B A)
+
+theorem holdsLowAt_returns : forall g a. returns2(holdsLowAt, g, a, holdsLow(g, a))
+proof
+  intro g a
+  evaluate
 qed
