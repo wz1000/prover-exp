@@ -1,5 +1,7 @@
 module TheorySpec (tests) where
 
+import Control.Concurrent.MVar (modifyMVar, newMVar, swapMVar)
+import Control.Monad (void)
 import Data.Map qualified as Map
 import Data.Maybe (listToMaybe)
 import Data.Text (Text)
@@ -15,7 +17,7 @@ import DeBruijn
   , pattern I7
   , pattern IZ
   )
-import Test.Tasty (TestTree, testGroup)
+import Test.Tasty (TestName, TestTree, testGroup, withResource)
 import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
 
 import Kernel.Code
@@ -25,18 +27,38 @@ import Kernel.Tree
 import Script.Load
 import Script.Run (Context (..))
 
+textOf :: FilePath -> IO (Maybe Text)
+textOf = fmap Just . Text.readFile
+
+budget :: Int
+budget = 10000000
+
 checked :: FilePath -> IO Loaded
-checked file =
-  load (fmap Just . Text.readFile) 10000000 file >>= either (assertFailure . Text.unpack) pure
+checked file = load textOf budget file >>= either (assertFailure . Text.unpack) pure
+
+-- | A group of tests whose theories are each checked once for all of them,
+-- and let go after the last.
+sharing :: TestName -> ((FilePath -> IO Loaded) -> [TestTree]) -> TestTree
+sharing name members =
+  withResource (newMVar mempty) (\cache -> void (swapMVar cache mempty)) $ \theories ->
+    testGroup name . members $ \file -> do
+      cache <- theories
+      modifyMVar cache $ \known -> do
+        now <-
+          if Map.member file known
+            then pure known
+            else loadMore textOf budget known file >>= either (assertFailure . Text.unpack) pure
+        loaded <- maybe (assertFailure (file <> " is not checked")) pure (Map.lookup file now)
+        pure (now, loaded)
 
 -- | The theorems a file proves, latest first.
 theory :: FilePath -> IO [(Text, Thm)]
 theory file = (.proved) <$> checked file
 
 -- | The file's theorems are proved, down to its last, on no hypotheses.
-rests :: FilePath -> Text -> TestTree
-rests file lastOne = testCase file $ do
-  theorems <- theory file
+rests :: (FilePath -> IO Loaded) -> FilePath -> Text -> TestTree
+rests theories file lastOne = testCase file $ do
+  theorems <- (.proved) <$> theories file
   fmap fst (listToMaybe theorems) @?= Just lastOne
   mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
 
@@ -295,12 +317,11 @@ tests =
                   ]
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
         ]
-    , testGroup
-        "what the checker's functions return for"
-        [ rests "theories/shapes.px" "pairedWith_returns"
-        , rests "theories/substitution.px" "avoiding_shaped_ones_returns"
-        , rests "theories/running.px" "run_always_returns"
-        , rests "theories/unfolding.px" "unfold_returns_shaped"
+    , sharing "what the checker's functions return for" $ \theories ->
+        [ rests theories "theories/shapes.px" "pairedWith_returns"
+        , rests theories "theories/substitution.px" "avoiding_shaped_ones_returns"
+        , rests theories "theories/running.px" "run_always_returns"
+        , rests theories "theories/unfolding.px" "unfold_returns_shaped"
         ]
     , testGroup
         "the checker written in the language"
@@ -373,96 +394,97 @@ tests =
                       `Imp` (Ex "i" . Ex "j") (Imp (Equal (bound I1) (bound IZ)) Bot `And` together)
                   )
         ]
-    , testGroup "groups" [rests "theories/groups.px" "cayley"]
-    , testGroup "sets" [rests "theories/cantor.px" "cantor"]
-    , testGroup "numbers" [rests "theories/arithmetic.px" "addition_associates"]
-    , testGroup
-        "ordinals"
-        [ rests "theories/ordinals.px" "of_two_ordinals_one_is_below_or_they_are_the_same"
-        , rests "theories/induction.px" "transfinite_induction_up_to_epsilon_zero"
-        , rests "theories/orders.px" "progressive_by_types"
-        , rests "theories/exponentiation.px" "lists_over_a_linear_order_are_linear"
-        , rests "theories/epsilon.px" "the_notations_over_a_linear_order_are_linear"
-        , rests "theories/ladder.px" "every_rung_of_the_ladder_is_linear"
-        , rests "theories/veblen.px" "notations_in_normal_form_are_connected"
-        , rests "theories/sums.px" "the_order_up_to_epsilon_omega_is_linear"
+    , testGroup "groups" [rests checked "theories/groups.px" "cayley"]
+    , testGroup "sets" [rests checked "theories/cantor.px" "cantor"]
+    , testGroup "numbers" [rests checked "theories/arithmetic.px" "addition_associates"]
+    , sharing "ordinals" $ \theories ->
+        [ rests theories "theories/ordinals.px" "of_two_ordinals_one_is_below_or_they_are_the_same"
+        , rests theories "theories/induction.px" "transfinite_induction_up_to_epsilon_zero"
+        , rests theories "theories/orders.px" "progressive_by_types"
+        , rests theories "theories/exponentiation.px" "lists_over_a_linear_order_are_linear"
+        , rests theories "theories/epsilon.px" "the_notations_over_a_linear_order_are_linear"
+        , rests theories "theories/ladder.px" "every_rung_of_the_ladder_is_linear"
+        , rests theories "theories/veblen.px" "notations_in_normal_form_are_connected"
+        , rests theories "theories/sums.px" "the_order_up_to_epsilon_omega_is_linear"
         , rests
+            theories
             "theories/fixedpoints.px"
             "transfinite_induction_up_to_the_first_fixed_point_of_epsilon"
-        , rests "theories/wellordering.px" "transfinite_induction_for_a_formula"
-        , rests "theories/lifted.px" "holdsLowAt_returns"
+        , rests theories "theories/wellordering.px" "transfinite_induction_for_a_formula"
+        , rests theories "theories/lifted.px" "holdsLowAt_returns"
         , rests
+            theories
             "theories/inductionhigh.px"
             "transfinite_induction_up_to_epsilon_zero_at_level_one"
-        , rests "theories/orderhigh.px" "induction_at_level_one_gives_induction_at_level_zero"
         , rests
+            theories
+            "theories/orderhigh.px"
+            "induction_at_level_one_gives_induction_at_level_zero"
+        , rests
+            theories
             "theories/sumsalong.px"
             "a_sum_along_a_linear_order_of_linear_orders_is_linear"
-        , rests "theories/towers.px" "the_tower_of_height_two_over_omega_is_inductive"
+        , rests theories "theories/towers.px" "the_tower_of_height_two_over_omega_is_inductive"
         , rests
+            theories
             "theories/generated/phitwo.px"
             "the_tower_of_height_three_over_omega_is_inductive"
         , rests
+            theories
             "theories/generated/phithree.px"
             "the_tower_of_height_four_over_omega_is_inductive"
-        , rests "theories/iterated.px" "transfinite_induction_up_to_phi_two_of_epsilon_zero"
-        , rests "theories/phi.px" "the_terms_are_linearly_ordered"
         , rests
+            theories
+            "theories/iterated.px"
+            "transfinite_induction_up_to_phi_two_of_epsilon_zero"
+        , rests theories "theories/phi.px" "the_terms_are_linearly_ordered"
+        , rests
+            theories
             "theories/phijumps.px"
             "induction_along_the_terms_if_every_jump_keeps_progress"
-        , rests "theories/phiinduction.px" "transfinite_induction_up_to_phi_of_every_number"
-        , rests "theories/phihigh.px" "transfinite_induction_up_to_phi_epsilon_zero_zero"
         , rests
+            theories
+            "theories/phiinduction.px"
+            "transfinite_induction_up_to_phi_of_every_number"
+        , rests theories "theories/phihigh.px" "transfinite_induction_up_to_phi_epsilon_zero_zero"
+        , rests
+            theories
             "theories/phibeyond.px"
             "transfinite_induction_up_to_phi_of_epsilon_zero_times_two"
         , rests
+            theories
             "theories/jumpshigh.px"
             "holding_below_goes_on_through_its_members_at_level_one"
-        , rests "theories/phijumpshigh.px" "transfinite_induction_up_to_phi_of_phi_omega_zero"
-        ]
-    , testGroup
-        "truth"
-        [ rests "theories/propositions.px" "an_identity_with_a_member_stands"
-        , rests "theories/meaning.px" "a_body_makes_a_family"
-        , rests "theories/tarski.px" "what_is_true_of_one_is_a_true_existential"
-        , rests "theories/among.px" "what_is_in_a_union_is_in_one"
-        , rests "theories/environments.px" "binding_keeps_the_value_in"
-        , rests "theories/alike.px" "existentials_are_true_alike"
-        , rests "theories/filling.px" "an_abstraction_is_true_alike"
-        , rests "theories/scopes.px" "an_abstraction_is_scoped"
-        , rests "theories/independence.px" "a_formula_without_a_variable_is_unmoved"
-        , rests "theories/good.px" "clashing_terms_are_not_equal_in"
-        , rests "theories/sequents.px" "induction_is_sound"
-        , rests "theories/deciding.px" "what_the_evaluator_finds_is_an_evaluation"
-        , rests "theories/clauses.px" "unfold_returns_scoped"
-        , rests "theories/folding.px" "running_is_sound"
         , rests
+            theories
+            "theories/phijumpshigh.px"
+            "transfinite_induction_up_to_phi_of_phi_omega_zero"
+        ]
+    , sharing "truth" $ \theories ->
+        [ rests theories "theories/propositions.px" "an_identity_with_a_member_stands"
+        , rests theories "theories/meaning.px" "a_body_makes_a_family"
+        , rests theories "theories/tarski.px" "what_is_true_of_one_is_a_true_existential"
+        , rests theories "theories/among.px" "what_is_in_a_union_is_in_one"
+        , rests theories "theories/environments.px" "binding_keeps_the_value_in"
+        , rests theories "theories/alike.px" "existentials_are_true_alike"
+        , rests theories "theories/filling.px" "an_abstraction_is_true_alike"
+        , rests theories "theories/scopes.px" "an_abstraction_is_scoped"
+        , rests theories "theories/independence.px" "a_formula_without_a_variable_is_unmoved"
+        , rests theories "theories/good.px" "clashing_terms_are_not_equal_in"
+        , rests theories "theories/sequents.px" "induction_is_sound"
+        , rests theories "theories/deciding.px" "what_the_evaluator_finds_is_an_evaluation"
+        , rests theories "theories/clauses.px" "unfold_returns_scoped"
+        , rests theories "theories/folding.px" "running_is_sound"
+        , rests
+            theories
             "theories/levels.px"
             "the_level_selected_bounds_the_rules_of_a_proof_and_those_it_cites"
         , rests
+            theories
             "theories/selectorzero.px"
             "a_proof_selected_at_level_zero_proves_what_is_true_at_level_zero"
-        , rests
-            "theories/selector.px"
-            "no_proof_checked_at_a_level_selected_below_two_proves_what_is_false"
-        , testCase "accepts no proof of what is false by the language at level 0" $ do
-            loaded <- checked "theories/firstorderhigh.px"
-            mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
-            let global name =
-                  maybe (assertFailure "a function is missing") pure $
-                    Map.lookup name loaded.context.globals
-            check <- global "check"
-            atLevelZero <- global "atLevelZero"
-            areAtLevelZero <- global "areAtLevelZero"
-            let refuted = returns check (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
-            fmap (.concl) (lookup "the_language_at_level_zero_is_consistent" loaded.proved)
-              @?= Just
-                ( All "proofs" . All "d" $
-                    returns areAtLevelZero (bound I1) "True"
-                      `Imp` (returns atLevelZero (bound IZ) "True" `Imp` (refuted `Imp` Bot))
-                )
         , testCase "accepts no proof of what is false by the logic of trees with evaluation" $ do
-            loaded <- checked "theories/firstorder.px"
+            loaded <- theories "theories/firstorder.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
             let global name =
                   maybe (assertFailure "a function is missing") pure $
@@ -478,17 +500,40 @@ tests =
                       `Imp` (returns withEvaluation (bound IZ) "True" `Imp` (refuted `Imp` Bot))
                 )
         ]
-    , testGroup
-        "incompleteness"
-        [ rests "theories/search.px" "the_search_finds_a_tree_made_of_the_atoms"
-        , rests "theories/proving.px" "every_halting_program_is_proved_to_halt"
-        , rests "theories/settling.px" "no_program_finds_proofs_that_settle_halting"
-        , rests "theories/unprovable.px" "the_program_is_not_settled_by_its_atoms"
+    , sharing "truth at level one" $ \theories ->
+        [ rests
+            theories
+            "theories/selector.px"
+            "no_proof_checked_at_a_level_selected_below_two_proves_what_is_false"
+        , testCase "accepts no proof of what is false by the language at level 0" $ do
+            loaded <- theories "theories/firstorderhigh.px"
+            mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
+            let global name =
+                  maybe (assertFailure "a function is missing") pure $
+                    Map.lookup name loaded.context.globals
+            check <- global "check"
+            atLevelZero <- global "atLevelZero"
+            areAtLevelZero <- global "areAtLevelZero"
+            let refuted = returns check (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
+            fmap (.concl) (lookup "the_language_at_level_zero_is_consistent" loaded.proved)
+              @?= Just
+                ( All "proofs" . All "d" $
+                    returns areAtLevelZero (bound I1) "True"
+                      `Imp` (returns atLevelZero (bound IZ) "True" `Imp` (refuted `Imp` Bot))
+                )
+        ]
+    , sharing "incompleteness" $ \theories ->
+        [ rests theories "theories/search.px" "the_search_finds_a_tree_made_of_the_atoms"
+        , rests theories "theories/proving.px" "every_halting_program_is_proved_to_halt"
+        , rests theories "theories/settling.px" "no_program_finds_proofs_that_settle_halting"
+        , rests theories "theories/unprovable.px" "the_program_is_not_settled_by_its_atoms"
         , rests
+            theories
             "theories/reflecting.px"
             "no_program_finds_for_every_program_a_proof_of_whether_it_halts"
-        , rests "theories/sentence.px" "a_true_sentence_is_not_proved_by_its_atoms"
+        , rests theories "theories/sentence.px" "a_true_sentence_is_not_proved_by_its_atoms"
         , rests
+            theories
             "theories/inconsistency.px"
             "the_logic_of_trees_with_evaluation_does_not_prove_itself_inconsistent"
         ]
