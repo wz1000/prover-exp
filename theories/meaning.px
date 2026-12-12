@@ -4,6 +4,7 @@
 import ../self/meaning
 import propositions
 import shapes
+import deciding
 
 -- The type made of the body of a quantifier at each tree.
 notation under(bs, fs, a) := Clo [bs, fs, a] code[v, bs, fs, a](meaning (v :: bs) fs a)
@@ -119,6 +120,52 @@ proof
   exact whole
 qed
 
+theorem valuesIn_returns : forall ts bs fs. exists vs. returns3(valuesIn, bs, fs, ts, vs)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro bs fs evaluate_by_cases closed valuesIn }
+  { intro bs fs
+    cases forTail[bs, fs] as [values1 valued1]
+    cases valueIn_returns[head, bs, fs] as [value2 valued2]
+    evaluate
+  }
+qed
+
+-- What a predicate is made to say of trees is an identity of trees.
+theorem an_atom_means_an_identity :
+  forall q vs. exists a b. returns2(atomType, q, vs, Id Tree a b)
+proof
+  intro q vs
+  by_cases q = Evaluates as isEvaluates
+  { rewrite isEvaluates
+    cases a_tree_is_a_pair_or_not[vs] as [k rest1 isVs]
+    { rewrite isVs
+      cases a_tree_is_a_pair_or_not[rest1] as [r rest2 isRest1]
+      { rewrite isRest1
+        cases a_tree_is_a_pair_or_not[rest2] as [c rest3 isRest2]
+        { rewrite isRest2
+          cases a_tree_is_a_pair_or_not[rest3] as [v rest4 isRest3]
+          { rewrite isRest3
+            by_cases rest4 = Nil as isEnd
+            { rewrite isEnd
+              cases evalAt_returns[k, r, c] as [w ran]
+              exists w (Some v)
+              evaluate
+            }
+            { exists A B evaluate_by_cases closed evalAt }
+          }
+          { exists A B evaluate_by_cases closed evalAt }
+        }
+        { exists A B evaluate_by_cases closed evalAt }
+      }
+      { exists A B evaluate_by_cases closed evalAt }
+    }
+    { exists A B evaluate_by_cases closed evalAt }
+  }
+  { exists A B evaluate_by_cases closed evalAt }
+qed
+
 -- What is made of a formula is a type, and one that has Refl for a
 -- member if it has a member at all.
 
@@ -174,11 +221,15 @@ proof
           { intro one1 one2 member exact an_identity_with_a_member_stands member }
         }
       }
-      { exists never()
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases valuesIn_returns[two, bs, fs] as [values valued]
+        cases an_atom_means_an_identity[one, values] as [value1 value2 made]
+        exists (Id Tree value1 value2)
         split
         { evaluate }
         { split
-          { exact an_identity_of_trees_is_a_type[A, B] }
+          { exact an_identity_of_trees_is_a_type[value1, value2] }
           { intro one1 one2 member exact an_identity_with_a_member_stands member }
         }
       }

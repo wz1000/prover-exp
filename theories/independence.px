@@ -251,6 +251,67 @@ proof
   exact whole
 qed
 
+theorem scoped_terms_coincide :
+  forall ts k bs cs fs.
+    termsScoped(k, ts) -> agreeBelow(k, bs, cs) -> valuesAlike(bs, fs, ts, cs, fs, ts)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro k bs cs fs scopedTs agreeing
+    exists Nil
+    split
+    { evaluate_by_cases closed valuesIn }
+    { evaluate_by_cases closed valuesIn }
+  }
+  { intro k bs cs fs scopedTs agreeing
+    cases scopedTs as [level testing]
+    symex testing depth 8 opaque scopedTerms closed scopedTerm
+    have headScoped : termScoped(k, head) { evaluate }
+    have tailScoped : termsScoped(k, tail) { evaluate }
+    cases forTail[k, bs, cs, fs] tailScoped agreeing as [values1 valued11 valued12]
+    cases a_scoped_term_coincides[head, k, bs, cs, fs] headScoped agreeing
+      as [value2 valued21 valued22]
+    exists (value2 :: values1)
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+theorem terms_without_a_variable_are_unmoved :
+  forall ts k x tree1 bs fs.
+    termsScoped(k, ts) -> evaluates(Nil, allOver(App (Quote avoidsTerm) (Quote x), ts), True)
+    -> valuesAlike(bs, fs, ts, bs, (x :: tree1) :: fs, ts)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro k x tree1 bs fs scopedTs avoiding
+    exists Nil
+    split
+    { evaluate_by_cases closed valuesIn }
+    { evaluate_by_cases closed valuesIn }
+  }
+  { intro k x tree1 bs fs scopedTs avoiding
+    cases scopedTs as [level testing]
+    symex testing depth 8 opaque scopedTerms closed scopedTerm
+    have headScoped : termScoped(k, head) { evaluate }
+    have tailScoped : termsScoped(k, tail) { evaluate }
+    cases avoiding as [level2 avoidRun]
+    symex avoidRun depth 8 opaque all closed avoidsTerm
+    have headAvoids : returns2(avoidsTerm, x, head, True) { evaluate }
+    have tailAvoids : evaluates(Nil, allOver(App (Quote avoidsTerm) (Quote x), tail), True) {
+      evaluate
+    }
+    cases forTail[k, x, tree1, bs, fs] tailScoped tailAvoids as [values1 valued11 valued12]
+    cases a_term_without_a_variable_is_unmoved[head, k, x, tree1, bs, fs] headScoped headAvoids
+      as [value2 valued21 valued22]
+    exists (value2 :: values1)
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
 define coincides(p) :=
   forall k bs cs fs.
     shaped(p) -> scoped(k, p) -> agreeBelow(k, bs, cs) -> trueAlike(bs, fs, p, cs, fs, p)
@@ -293,7 +354,11 @@ proof
       }
       { have isTail : tail = tail { reflexivity }
         find (one :: two :: others) = whole as parts
-        exact predicates_are_true_alike[bs, fs, one, two, cs, fs, one, two]
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerms
+        have twoScoped : termsScoped(k, two) { evaluate }
+        have valuesAgree := scoped_terms_coincide[two, k, bs, cs, fs] twoScoped agreeing
+        exact predicates_are_true_alike[bs, fs, one, two, cs, fs, two] valuesAgree
       }
       { have isTail : tail = tail { reflexivity }
         find (one :: two :: others) = whole as parts
@@ -432,7 +497,17 @@ proof
       }
       { have isTail : tail = tail { reflexivity }
         find (one :: two :: others) = whole as parts
-        exact predicates_are_true_alike[bs, fs, one, two, bs, (x :: tree1) :: fs, one, two]
+        cases scopedP as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerms
+        have twoScoped : termsScoped(k, two) { evaluate }
+        cases avoiding as [level3 avoidRun]
+        symex avoidRun depth 10 opaque avoids closed all
+        have twoAvoids : evaluates(Nil, allOver(App (Quote avoidsTerm) (Quote x), two), True) {
+          evaluate
+        }
+        have valuesAgree :=
+          terms_without_a_variable_are_unmoved[two, k, x, tree1, bs, fs] twoScoped twoAvoids
+        exact predicates_are_true_alike[bs, fs, one, two, bs, (x :: tree1) :: fs, two] valuesAgree
       }
       { have isTail : tail = tail { reflexivity }
         find (one :: two :: others) = whole as parts

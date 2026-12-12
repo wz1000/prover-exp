@@ -28,6 +28,49 @@ proof
   }
 qed
 
+theorem filling_keeps_the_values_in :
+  forall ts t k.
+    numeral(k) -> listed(ts)
+    -> exists w.
+         evaluates(Nil, mapOver(App filler(t) (Quote k), ts), w)
+         /\ (forall bs cs base fs.
+               fits(k, bs, cs, base, fs, t) -> valuesAlike(bs, fs, w, cs, fs, ts))
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro t k isNumeral isList
+    cases isList as [level testing]
+    symex testing depth 6
+    exists Nil
+    split
+    { evaluate }
+    { intro bs cs base fs fitting
+      exists Nil
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+  { intro t k isNumeral isList
+    cases isList as [level testing]
+    symex testing depth 6 opaque isList
+    have others : listed(tail) { evaluate }
+    cases forTail[t, k] isNumeral others as [w1 ran1 alike1]
+    cases filling_keeps_the_value_in_every_way[head, t, k] isNumeral as [w2 ran2 alike2]
+    exists (w2 :: w1)
+    split
+    { evaluate }
+    { intro bs cs base fs fitting
+      cases alike1[bs, cs, base, fs] fitting as [values1 valued11 valued12]
+      cases alike2[bs, cs, base, fs] fitting as [value2 valued21 valued22]
+      exists (value2 :: values1)
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+qed
+
 define fillsTruly(q) :=
   forall t k.
     numeral(k) -> shaped(q)
@@ -85,13 +128,17 @@ proof
         find (one :: two :: others) = whole as parts
         have twoListed : listed(two) { evaluate }
         cases filling_a_list_returns[two, t, k] isNumeral twoListed as [list1 ranList1 listed1]
+        cases filling_keeps_the_values_in[two, t, k] isNumeral twoListed as [list2 ranList2 alike2]
+        have same := evaluates_one_value ranList2 ranList1
+        rewrite same in alike2
         exists (Atomic one list1)
         split
         { evaluate }
         { split
           { evaluate }
           { intro bs cs base fs fitting
-            exact predicates_are_true_alike[bs, fs, one, list1, cs, fs, one, two]
+            have valuesAgree := alike2[bs, cs, base, fs] fitting
+            exact predicates_are_true_alike[bs, fs, one, list1, cs, fs, two] valuesAgree
           }
         }
       }
@@ -226,6 +273,49 @@ proof
   }
 qed
 
+theorem binding_keeps_the_values_in :
+  forall ts x k.
+    listed(ts)
+    -> exists w.
+         evaluates(Nil, mapOver(App binder(x) (Quote k), ts), w)
+         /\ (forall bs fs v.
+               returns2(nth, k, bs, v) -> valuesAlike(bs, fs, w, bs, (x :: v) :: fs, ts))
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro x k isList
+    cases isList as [level testing]
+    symex testing depth 6
+    exists Nil
+    split
+    { evaluate }
+    { intro bs fs tree1 nthK
+      exists Nil
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+  { intro x k isList
+    cases isList as [level testing]
+    symex testing depth 6 opaque isList
+    have others : listed(tail) { evaluate }
+    cases forTail[x, k] others as [w1 ran1 alike1]
+    cases binding_keeps_the_value_in_every_way[head, x, k] as [w2 ran2 alike2]
+    exists (w2 :: w1)
+    split
+    { evaluate }
+    { intro bs fs tree1 nthK
+      cases alike1[bs, fs, tree1] nthK as [values1 valued11 valued12]
+      cases alike2[bs, fs, tree1] nthK as [value2 valued21 valued22]
+      exists (value2 :: values1)
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+qed
+
 define bindsTruly(p) :=
   forall x k.
     shaped(p)
@@ -283,13 +373,17 @@ proof
         find (one :: two :: others) = whole as parts
         have twoListed : listed(two) { evaluate }
         cases binding_a_list_returns[two, x, k] twoListed as [list1 ranList1 listed1]
+        cases binding_keeps_the_values_in[two, x, k] twoListed as [list2 ranList2 alike2]
+        have same := evaluates_one_value ranList2 ranList1
+        rewrite same in alike2
         exists (Atomic one list1)
         split
         { evaluate }
         { split
           { evaluate }
           { intro bs fs tree1 nthK
-            exact predicates_are_true_alike[bs, fs, one, list1, bs, (x :: tree1) :: fs, one, two]
+            have valuesAgree := alike2[bs, fs, tree1] nthK
+            exact predicates_are_true_alike[bs, fs, one, list1, bs, (x :: tree1) :: fs, two] valuesAgree
           }
         }
       }

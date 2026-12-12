@@ -22,18 +22,17 @@ proof
 qed
 
 theorem predicates_are_true_alike :
-  forall bs fs q ts cs gs q2 ts2. trueAlike(bs, fs, Atomic q ts, cs, gs, Atomic q2 ts2)
+  forall bs fs q ts cs gs us.
+    valuesAlike(bs, fs, ts, cs, gs, us) -> trueAlike(bs, fs, Atomic q ts, cs, gs, Atomic q us)
 proof
-  intro bs fs q ts cs gs q2 ts2
+  intro bs fs q ts cs gs us alike
+  cases alike as [vs valued1 valued2]
+  cases an_atom_means_an_identity[q, vs] as [value1 value2 made]
+  cases the_truth_of_an_atom valued1 made as [forth1 back1]
+  cases the_truth_of_an_atom valued2 made as [forth2 back2]
   split
-  { intro isTrue
-    have never := a_predicate_is_not_true[bs, fs, q, ts] isTrue
-    contradiction
-  }
-  { intro isTrue
-    have never := a_predicate_is_not_true[cs, gs, q2, ts2] isTrue
-    contradiction
-  }
+  { intro isTrue exact back2 (forth1 isTrue) }
+  { intro isTrue exact back1 (forth2 isTrue) }
 qed
 
 theorem equations_are_true_alike :

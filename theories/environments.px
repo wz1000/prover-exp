@@ -12,6 +12,10 @@ import substitution
 define valuedAlike(bs, fs, s, cs, gs, t) :=
   exists v. returns3(valueIn, bs, fs, s, v) /\ returns3(valueIn, cs, gs, t, v)
 
+-- And so do the two lists of terms.
+define valuesAlike(bs, fs, ts, cs, gs, us) :=
+  exists vs. returns3(valuesIn, bs, fs, ts, vs) /\ returns3(valuesIn, cs, gs, us, vs)
+
 theorem a_term_stands_for_one_tree :
   forall bs fs t v w. returns3(valueIn, bs, fs, t, v) -> returns3(valueIn, bs, fs, t, w) -> v = w
 proof

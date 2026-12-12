@@ -19,10 +19,13 @@ def rec scopedTerm = fun k t ->
     ; _ -> False
     }
 
+def rec scopedTerms = fun k ts ->
+  case ts of { [] -> True ; t :: rest -> both (scopedTerm k t) (scopedTerms k rest) ; _ -> False }
+
 def rec isScoped = fun k p ->
   case p of
     { Equal s t -> both (scopedTerm k s) (scopedTerm k t)
-    ; Atomic q ts -> True
+    ; Atomic q ts -> scopedTerms k ts
     ; Imp a b -> both (isScoped k a) (isScoped k b)
     ; And a b -> both (isScoped k a) (isScoped k b)
     ; Or a b -> both (isScoped k a) (isScoped k b)
@@ -33,6 +36,8 @@ def rec isScoped = fun k p ->
     }
 
 define termScoped(k, t) := returns2(scopedTerm, k, t, True)
+
+define termsScoped(k, ts) := returns2(scopedTerms, k, ts, True)
 
 define scoped(k, p) := returns2(isScoped, k, p, True)
 
@@ -179,6 +184,26 @@ proof
   intro t
   cases a_term_is_scoped_within[t] as [whole first second]
   exact whole
+qed
+
+theorem terms_are_scoped : forall ts k. returns2(areTerms, k, ts, True) -> termsScoped(k, ts)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro k are
+    cases are as [level testing]
+    symex testing depth 6 closed isTerm
+    evaluate
+  }
+  { intro k are
+    cases are as [level testing]
+    symex testing depth 8 opaque areTerms closed isTerm
+    have headTerm : returns2(isTerm, k, head, True) { evaluate }
+    have others : returns2(areTerms, k, tail, True) { evaluate }
+    have headScoped := a_term_is_scoped headTerm
+    have tailScoped := forTail others
+    evaluate
+  }
 qed
 
 theorem the_pair_of_scoped_terms_is_scoped :
@@ -508,6 +533,65 @@ proof
   exact whole
 qed
 
+theorem filling_keeps_terms_scoped :
+  forall ts t k.
+    numeral(k) -> termScoped(0, t) -> termsScoped(S :: k, ts)
+    -> exists w. evaluates(Nil, mapOver(App filler(t) (Quote k), ts), w) /\ termsScoped(k, w)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro t k isNumeral closedT scopedTs
+    cases scopedTs as [level testing]
+    symex testing depth 6
+    exists Nil
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { intro t k isNumeral closedT scopedTs
+    cases scopedTs as [level testing]
+    symex testing depth 8 opaque scopedTerms closed scopedTerm
+    have headScoped : termScoped(S :: k, head) { evaluate }
+    have tailScoped : termsScoped(S :: k, tail) { evaluate }
+    cases forTail[t, k] isNumeral closedT tailScoped as [w1 ran1 scoped1]
+    cases filling_keeps_a_term_scoped[head, t, k] isNumeral closedT headScoped
+      as [w2 ran2 scoped2]
+    exists (w2 :: w1)
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+theorem binding_keeps_terms_scoped :
+  forall ts x k.
+    numeral(k) -> termsScoped(k, ts)
+    -> exists w. evaluates(Nil, mapOver(App binder(x) (Quote k), ts), w) /\ termsScoped(S :: k, w)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro x k isNumeral scopedTs
+    cases scopedTs as [level testing]
+    symex testing depth 6
+    exists Nil
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { intro x k isNumeral scopedTs
+    cases scopedTs as [level testing]
+    symex testing depth 8 opaque scopedTerms closed scopedTerm
+    have headScoped : termScoped(k, head) { evaluate }
+    have tailScoped : termsScoped(k, tail) { evaluate }
+    cases forTail[x, k] isNumeral tailScoped as [w1 ran1 scoped1]
+    cases binding_keeps_a_term_scoped[head, x, k] isNumeral headScoped as [w2 ran2 scoped2]
+    exists (w2 :: w1)
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
 -- What the checker accepts as a formula has its variables in scope.
 
 define scopedIfFormula(p) := forall k. returns2(isFormula, k, p, True) -> scoped(k, p)
@@ -546,7 +630,12 @@ proof
         have secondScoped := a_term_is_scoped secondTerm
         evaluate
       }
-      { evaluate }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have are : returns2(areTerms, k, two, True) { evaluate }
+        have twoScoped := terms_are_scoped are
+        evaluate
+      }
       { have isTail : tail = tail { reflexivity }
         find (one :: two :: others) = whole as parts
         have first : returns2(isFormula, k, one, True) { evaluate }
@@ -659,8 +748,11 @@ proof
       }
       { have isTail : tail = tail { reflexivity }
         find (one :: two :: others) = whole as parts
-        have twoListed : listed(two) { evaluate }
-        cases filling_a_list_returns[two, t, k] isNumeral twoListed as [list1 ranList1 listed1]
+        cases scopedQ as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerms
+        have twoScoped : termsScoped(S :: k, two) { evaluate }
+        cases filling_keeps_terms_scoped[two, t, k] isNumeral closedT twoScoped
+          as [list1 ranList1 scoped1]
         exists (Atomic one list1)
         split
         { evaluate }
@@ -806,8 +898,10 @@ proof
       }
       { have isTail : tail = tail { reflexivity }
         find (one :: two :: others) = whole as parts
-        have twoListed : listed(two) { evaluate }
-        cases binding_a_list_returns[two, x, k] twoListed as [list1 ranList1 listed1]
+        cases scopedQ as [level2 scoping]
+        symex scoping depth 10 opaque isScoped closed scopedTerms
+        have twoScoped : termsScoped(k, two) { evaluate }
+        cases binding_keeps_terms_scoped[two, x, k] isNumeral twoScoped as [list1 ranList1 scoped1]
         exists (Atomic one list1)
         split
         { evaluate }

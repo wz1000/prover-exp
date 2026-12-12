@@ -4,7 +4,9 @@
 -- program can make the type that says what it does: one that has Refl
 -- for a member exactly when the formula holds. The bound variables are
 -- given their trees in a list, the innermost first, and the free ones
--- theirs in a list of pairs. A predicate counts as never holding.
+-- theirs in a list of pairs. Evaluation holds when a program that
+-- evaluates within the depth finds the value; the other predicates count
+-- as never holding.
 
 import formula
 
@@ -82,6 +84,17 @@ def rec valueIn = fun bs fs t ->
     ; _ -> []
     }
 
+def rec valuesIn = fun bs fs ts ->
+  case ts of { t :: rest -> valueIn bs fs t :: valuesIn bs fs rest ; _ -> [] }
+
+-- The type that says a predicate holds of trees.
+def atomType = fun q vs ->
+  case q of
+    { Evaluates ->
+        case vs of { [k, r, c, v] -> Id Tree (evalAt k r c) (Some v) ; _ -> Id Tree A B }
+    ; _ -> Id Tree A B
+    }
+
 -- The function that returns c whatever it is given.
 def constantly = fun c -> Clo [c] (Var 1)
 
@@ -91,6 +104,7 @@ def occupied = fun c -> Set (Id Tree [] []) (constantly c)
 def rec meaning = fun bs fs p ->
   case p of
     { Equal s t -> Id Tree (valueIn bs fs s) (valueIn bs fs t)
+    ; Atomic q ts -> atomType q (valuesIn bs fs ts)
     ; And a b -> occupied (Sigma (meaning bs fs a) (constantly (meaning bs fs b)))
     ; Or a b ->
         occupied

@@ -5,7 +5,8 @@
 -- language, whatever the depth of the formula it is said of; and it
 -- does of each connective and quantifier what Tarski's definition of
 -- truth does. It is said with the types, which the formulas it is said
--- of do not speak of: a predicate counts as never holding.
+-- of do not speak of: evaluation holds when it does, and the other
+-- predicates count as never holding.
 
 import meaning
 import determinism
@@ -32,14 +33,66 @@ proof
   exact the_identity_of_two_atoms_is_empty[Refl, Refl] standing
 qed
 
-theorem a_predicate_is_not_true : forall bs fs q ts. not trueIn(bs, fs, Atomic q ts)
+-- An atom is true when the type made of what its terms stand for has
+-- Refl for a member.
+theorem the_truth_of_an_atom :
+  forall bs fs q ts vs t.
+    returns3(valuesIn, bs, fs, ts, vs) -> returns2(atomType, q, vs, t)
+    -> (trueIn(bs, fs, Atomic q ts) -> stands(t)) /\ (stands(t) -> trueIn(bs, fs, Atomic q ts))
 proof
-  intro bs fs q ts
-  have computed : returns3(meaning, bs, fs, Atomic q ts, never()) { evaluate }
-  intro claimed
-  cases claimed as [made ran standing]
-  have same := a_meaning_is_one_type ran computed
-  rewrite same in standing
+  intro bs fs q ts vs t valued made
+  have computed : returns3(meaning, bs, fs, Atomic q ts, t) { evaluate }
+  split
+  { intro claimed
+    cases claimed as [type1 ran standing]
+    have same := a_meaning_is_one_type ran computed
+    rewrite same in standing
+    exact standing
+  }
+  { intro standing
+    exists t
+    split
+    { exact computed }
+    { exact standing }
+  }
+qed
+
+-- An evaluation is true when it holds of what its terms stand for.
+theorem an_evaluation_is_true_when_it_holds :
+  forall bs fs ts k r c v.
+    returns3(valuesIn, bs, fs, ts, [k, r, c, v])
+    -> (trueIn(bs, fs, Atomic Evaluates ts) -> Eval k r c v)
+       /\ (Eval k r c v -> trueIn(bs, fs, Atomic Evaluates ts))
+proof
+  intro bs fs ts k r c v valued
+  cases evalAt_returns[k, r, c] as [w ran]
+  have made : returns2(atomType, Evaluates, [k, r, c, v], Id Tree w (Some v)) { evaluate }
+  cases the_truth_of_an_atom valued made as [forth back]
+  split
+  { intro claimed
+    have standing := forth claimed
+    have equal :=
+      an_identity_of_trees_has_a_member_only_if_they_are_identical[w, Some v, Refl, Refl] standing
+    rewrite equal in ran
+    exact what_the_evaluator_finds_is_an_evaluation ran
+  }
+  { intro run
+    have found := the_evaluator_finds_each_evaluation run
+    have same := evaluates_one_value ran found
+    apply back
+    rewrite same
+    exact an_equation_stands[Some v]
+  }
+qed
+
+theorem another_predicate_is_not_true :
+  forall bs fs q ts. not (q = Evaluates) -> not trueIn(bs, fs, Atomic q ts)
+proof
+  intro bs fs q ts other claimed
+  cases valuesIn_returns[ts, bs, fs] as [vs valued]
+  have made : returns2(atomType, q, vs, never()) { evaluate_by_cases closed evalAt }
+  cases the_truth_of_an_atom valued made as [forth back]
+  have standing := forth claimed
   exact the_identity_of_two_atoms_is_empty[Refl, Refl] standing
 qed
 
