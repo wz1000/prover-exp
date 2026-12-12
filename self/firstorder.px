@@ -1,0 +1,32 @@
+-- The proofs of the logic of trees alone.
+
+import formula
+
+-- Whether a proof uses only the rules of the connectives, the
+-- quantifiers and equality, and induction: none of a predicate or of
+-- running a program, and no proof cited by name.
+def rec firstOrder = fun d ->
+  case d of
+    { Assume p -> True
+    ; ImpI p a -> firstOrder a
+    ; ImpE a b -> both (firstOrder a) (firstOrder b)
+    ; AndI a b -> both (firstOrder a) (firstOrder b)
+    ; AndE1 a -> firstOrder a
+    ; AndE2 a -> firstOrder a
+    ; OrI1 a q -> firstOrder a
+    ; OrI2 p a -> firstOrder a
+    ; OrE a b c -> both (firstOrder a) (both (firstOrder b) (firstOrder c))
+    ; BotE p a -> firstOrder a
+    ; Refl t -> True
+    ; Subst motive a b -> both (firstOrder a) (firstOrder b)
+    ; PairInj1 a -> firstOrder a
+    ; PairInj2 a -> firstOrder a
+    ; Clash a -> firstOrder a
+    ; EqDec s t -> True
+    ; AllI x a -> firstOrder a
+    ; AllE t a -> firstOrder a
+    ; ExI q t a -> firstOrder a
+    ; ExE x a b -> both (firstOrder a) (firstOrder b)
+    ; Induct motive a b -> both (firstOrder a) (firstOrder b)
+    ; _ -> False
+    }

@@ -339,6 +339,22 @@ tests =
                                 `Imp` Bot
                             )
                 )
+        , testCase "accepts no proof of what is false by the rules of the logic of trees" $ do
+            loaded <- checked "theories/firstorder.px"
+            mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
+            let global name =
+                  maybe (assertFailure "a function is missing") pure $
+                    Map.lookup name loaded.context.globals
+            check <- global "check"
+            firstOrder <- global "firstOrder"
+            fmap (.concl) (lookup "the_logic_of_trees_is_consistent" loaded.proved)
+              @?= Just
+                ( All "proofs" . All "d" $
+                    returns firstOrder (bound IZ) "True"
+                      `Imp` ( returns check (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
+                                `Imp` Bot
+                            )
+                )
         ]
     , testGroup
         "pigeonhole"

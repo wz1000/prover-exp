@@ -1,0 +1,487 @@
+-- The logic of trees is sound, by the checker's own account of it.
+--
+-- A proof that uses only the rules of the connectives, the quantifiers
+-- and equality, and induction, proves what is true: under every
+-- assignment to its free variables, if its hypotheses are. True is said
+-- of a formula with the types, which these proofs do not speak of; so
+-- the language proves here, of a part of itself that it can say all of,
+-- that it proves nothing false (S. Artemov, "Provability of
+-- Consistency", arXiv:2611.31591).
+
+import ../self/check
+import ../self/firstorder
+import sequents
+
+define sounds(d) :=
+  returns1(firstOrder, d, True)
+  -> forall table known g p.
+       returns3(checkGiven, table, known, d, Proved g p) -> allGood(known) -> sound(g, p)
+
+-- The proofs of a rule's premises are among the first three of what
+-- follows its name.
+define soundsWithin(t) :=
+  sounds(t)
+  /\ (forall a r. t = a :: r -> sounds(a))
+  /\ (forall a b r. t = a :: b :: r -> sounds(b))
+  /\ (forall a b c r. t = a :: b :: c :: r -> sounds(c))
+
+theorem first_order_proofs_are_sound_within : forall t. soundsWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro isFirstOrder table known g p checking knownGood
+      cases isFirstOrder as [level testing]
+      symex testing depth 40 opaque firstOrder
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { split
+        { intro a b r same have never := atom same contradiction }
+        { intro a b c r same have never := atom same contradiction }
+      }
+    }
+  }
+  { cases forHead as [headSounds headFirst headSecond headThird]
+    cases forTail as [tailSounds tailFirst tailSecond tailThird]
+    split
+    { intro isFirstOrder table known g p checking knownGood
+      cases isFirstOrder as [level testing]
+      symex testing depth 40 opaque firstOrder
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases checking as [level2 running]
+        symex running depth 30 opaque checkGiven member isFormula
+        { have isIn : oneOf(one, known) { evaluate }
+          exact assuming_is_sound (knownGood[one] isIn)
+        }
+        { have accepted : returns2(isFormula, 0, one, True) { evaluate }
+          exact assuming_is_sound (a_formula_is_good accepted)
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premiseOk : returns1(firstOrder, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula remove
+        find Eval levelA [two, checkGiven, table, one :: known] bodyA (Proved hyps after)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, one :: known, two, Proved hyps after) {
+          evaluate
+        }
+        have removed : returns2(remove, one, hyps, g) { evaluate }
+        have accepted : returns2(isFormula, 0, one, True) { evaluate }
+        have oneGood := a_formula_is_good accepted
+        have moreGood := one_more_good oneGood knownGood
+        have premiseSound := (tailSecond isTail) premiseOk premiseRan moreGood
+        exact discharging_is_sound oneGood premiseSound removed
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have firstOk : returns1(firstOrder, one, True) { evaluate }
+        have secondOk : returns1(firstOrder, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven union
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA (Imp before p))
+          as firstRun
+        find Eval levelB [two, checkGiven, table, known] bodyB (Proved hypsB before)
+          as secondRun
+        have firstRan : returns3(checkGiven, table, known, one, Proved hypsA (Imp before p)) {
+          evaluate
+        }
+        have secondRan : returns3(checkGiven, table, known, two, Proved hypsB before) {
+          evaluate
+        }
+        have joined : returns2(union, hypsA, hypsB, g) { evaluate }
+        have major := (tailFirst isTail) firstOk firstRan knownGood
+        have minor := (tailSecond isTail) secondOk secondRan knownGood
+        exact detaching_is_sound major minor joined
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have firstOk : returns1(firstOrder, one, True) { evaluate }
+        have secondOk : returns1(firstOrder, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven union
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA former)
+          as firstRun
+        find Eval levelB [two, checkGiven, table, known] bodyB (Proved hypsB latter)
+          as secondRun
+        have firstRan : returns3(checkGiven, table, known, one, Proved hypsA former) {
+          evaluate
+        }
+        have secondRan : returns3(checkGiven, table, known, two, Proved hypsB latter) {
+          evaluate
+        }
+        have joined : returns2(union, hypsA, hypsB, g) { evaluate }
+        have first := (tailFirst isTail) firstOk firstRan knownGood
+        have second := (tailSecond isTail) secondOk secondRan knownGood
+        exact joining_is_sound first second joined
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premiseOk : returns1(firstOrder, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g (And p other))
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g (And p other)) {
+          evaluate
+        }
+        have premiseSound := (tailFirst isTail) premiseOk premiseRan knownGood
+        exact taking_the_first_is_sound premiseSound
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premiseOk : returns1(firstOrder, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g (And other p))
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g (And other p)) {
+          evaluate
+        }
+        have premiseSound := (tailFirst isTail) premiseOk premiseRan knownGood
+        exact taking_the_second_is_sound premiseSound
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premiseOk : returns1(firstOrder, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g former)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g former) {
+          evaluate
+        }
+        have premiseSound := (tailFirst isTail) premiseOk premiseRan knownGood
+        have accepted : returns2(isFormula, 0, two, True) { evaluate }
+        exact weakening_to_the_first_is_sound premiseSound (a_formula_is_good accepted)
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premiseOk : returns1(firstOrder, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved g latter)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, two, Proved g latter) {
+          evaluate
+        }
+        have premiseSound := (tailSecond isTail) premiseOk premiseRan knownGood
+        have accepted : returns2(isFormula, 0, one, True) { evaluate }
+        exact weakening_to_the_second_is_sound premiseSound (a_formula_is_good accepted)
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        have firstOk : returns1(firstOrder, one, True) { evaluate }
+        have secondOk : returns1(firstOrder, two, True) { evaluate }
+        have thirdOk : returns1(firstOrder, three, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven union remove
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved hypsA (Or former latter))
+          as firstRun
+        find Eval levelB [two, checkGiven, table, former :: known] bodyB (Proved hypsB p)
+          as secondRun
+        find Eval levelC [three, checkGiven, table, latter :: known] bodyC (Proved hypsC p)
+          as thirdRun
+        find Eval levelD [hypsB, former, remove] bodyD restB as removingB
+        find Eval levelE [hypsC, latter, remove] bodyE restC as removingC
+        find Eval levelF [restC, restB, union] bodyF joinedBC as joiningBC
+        have ranA : returns3(checkGiven, table, known, one, Proved hypsA (Or former latter)) {
+          evaluate
+        }
+        have ranB : returns3(checkGiven, table, former :: known, two, Proved hypsB p) {
+          evaluate
+        }
+        have ranC : returns3(checkGiven, table, latter :: known, three, Proved hypsC p) {
+          evaluate
+        }
+        have removedB : returns2(remove, former, hypsB, restB) { evaluate }
+        have removedC : returns2(remove, latter, hypsC, restC) { evaluate }
+        have joinedInner : returns2(union, restB, restC, joinedBC) { evaluate }
+        have joinedOuter : returns2(union, hypsA, joinedBC, g) { evaluate }
+        have major := (tailFirst isTail) firstOk ranA knownGood
+        cases major as [wholeGood hypsGood wholeFollows]
+        cases the_parts_of_a_good_disjunction wholeGood as [formerGood latterGood]
+        have knownB := one_more_good formerGood knownGood
+        have knownC := one_more_good latterGood knownGood
+        have second := (tailSecond isTail) secondOk ranB knownB
+        have third := (tailThird isTail) thirdOk ranC knownC
+        exact taking_cases_is_sound major second third removedB removedC joinedInner joinedOuter
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premiseOk : returns1(firstOrder, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved g Bot) as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, two, Proved g Bot) { evaluate }
+        have premiseSound := (tailSecond isTail) premiseOk premiseRan knownGood
+        have accepted : returns2(isFormula, 0, one, True) { evaluate }
+        exact anything_from_what_is_false_is_sound premiseSound (a_formula_is_good accepted)
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isTerm
+        have isATerm : returns2(isTerm, 0, one, True) { evaluate }
+        exact a_term_equals_itself_soundly isATerm
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        have secondOk : returns1(firstOrder, two, True) { evaluate }
+        have thirdOk : returns1(firstOrder, three, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven union isFormula instantiate
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved hypsA (Equal lhs rhs))
+          as firstRun
+        find Eval levelB [three, checkGiven, table, known] bodyB (Proved hypsB before)
+          as secondRun
+        have firstRan : returns3(checkGiven, table, known, two, Proved hypsA (Equal lhs rhs)) {
+          evaluate
+        }
+        have secondRan : returns3(checkGiven, table, known, three, Proved hypsB before) {
+          evaluate
+        }
+        have joined : returns2(union, hypsA, hypsB, g) { evaluate }
+        have major := (tailSecond isTail) secondOk firstRan knownGood
+        have minor := (tailThird isTail) thirdOk secondRan knownGood
+        have tested : returns2(isFormula, 1, one, True) { evaluate }
+        have filledBefore : returns2(instantiate, lhs, one, before) { evaluate }
+        have filledAfter : returns2(instantiate, rhs, one, p) { evaluate }
+        exact replacing_equals_is_sound major minor tested filledBefore filledAfter joined
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premiseOk : returns1(firstOrder, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven apart
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g equation)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g equation) {
+          evaluate
+        }
+        have premiseSound := (tailFirst isTail) premiseOk premiseRan knownGood
+        find Eval levelB envB bodyB (Some (p :: second)) as partingRun
+        have parted : returns1(apart, equation, Some (p :: second)) { evaluate }
+        exact the_first_halves_are_equal_soundly premiseSound parted
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premiseOk : returns1(firstOrder, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven apart
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g equation)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g equation) {
+          evaluate
+        }
+        have premiseSound := (tailFirst isTail) premiseOk premiseRan knownGood
+        find Eval levelB envB bodyB (Some (first :: p)) as partingRun
+        have parted : returns1(apart, equation, Some (first :: p)) { evaluate }
+        exact the_second_halves_are_equal_soundly premiseSound parted
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have premiseOk : returns1(firstOrder, one, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven clash
+        find Eval levelA [one, checkGiven, table, known] bodyA (Proved g (Equal lhs rhs))
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, one, Proved g (Equal lhs rhs)) {
+          evaluate
+        }
+        have premiseSound := (tailFirst isTail) premiseOk premiseRan knownGood
+        have clashed : returns2(clash, lhs, rhs, True) { evaluate }
+        exact a_clash_is_sound premiseSound clashed
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isTerm
+        have firstTerm : returns2(isTerm, 0, one, True) { evaluate }
+        have secondTerm : returns2(isTerm, 0, two, True) { evaluate }
+        exact deciding_an_equation_is_sound firstTerm secondTerm
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premiseOk : returns1(firstOrder, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven all avoids abstract
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved g before) as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, two, Proved g before) { evaluate }
+        have premiseSound := (tailSecond isTail) premiseOk premiseRan knownGood
+        have isP : p = p { reflexivity }
+        find (All made) = conclusion as pParts
+        have abstracted : returns2(abstract, one, before, made) { evaluate }
+        have tested : evaluates(Nil, allOver(App (Quote avoids) (Quote one), g), True) {
+          evaluate
+        }
+        have noneHas := all_avoid_what_the_test_passes tested
+        exact generalising_is_sound premiseSound abstracted noneHas
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have premiseOk : returns1(firstOrder, two, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isTerm instantiate
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved g (All body))
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, two, Proved g (All body)) {
+          evaluate
+        }
+        have premiseSound := (tailSecond isTail) premiseOk premiseRan knownGood
+        have isATerm : returns2(isTerm, 0, one, True) { evaluate }
+        have instantiated : returns2(instantiate, one, body, p) { evaluate }
+        exact instantiating_is_sound premiseSound isATerm instantiated
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        have premiseOk : returns1(firstOrder, three, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula isTerm instantiate
+        find Eval levelA [three, checkGiven, table, known] bodyA (Proved g before)
+          as premiseRun
+        have premiseRan : returns3(checkGiven, table, known, three, Proved g before) {
+          evaluate
+        }
+        have premiseSound := (tailThird isTail) premiseOk premiseRan knownGood
+        have accepted : returns2(isFormula, 1, one, True) { evaluate }
+        have isATerm : returns2(isTerm, 0, two, True) { evaluate }
+        have instantiated : returns2(instantiate, two, one, before) { evaluate }
+        exact witnessing_is_sound premiseSound accepted isATerm instantiated
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        have firstOk : returns1(firstOrder, two, True) { evaluate }
+        have secondOk : returns1(firstOrder, three, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven instantiate remove avoids all union
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved hypsA (Ex body))
+          as firstRun
+        find Eval levelB [three, checkGiven, table, opened :: known] bodyB (Proved hypsB p)
+          as secondRun
+        find Eval levelC [hypsB, opened, remove] bodyC rest as removing
+        have firstRan : returns3(checkGiven, table, known, two, Proved hypsA (Ex body)) {
+          evaluate
+        }
+        have secondRan : returns3(checkGiven, table, opened :: known, three, Proved hypsB p) {
+          evaluate
+        }
+        have instantiated : returns2(instantiate, Free one, body, opened) { evaluate }
+        have removed : returns2(remove, opened, hypsB, rest) { evaluate }
+        have joined : returns2(union, hypsA, rest, g) { evaluate }
+        have bodyAvoids : returns2(avoids, one, body, True) { evaluate }
+        have conclusionAvoids : returns2(avoids, one, p, True) { evaluate }
+        have tested : evaluates(Nil, allOver(App (Quote avoids) (Quote one), rest), True) {
+          evaluate
+        }
+        have noneHas := all_avoid_what_the_test_passes tested
+        have major := (tailSecond isTail) firstOk firstRan knownGood
+        cases major as [wholeGood hypsGood wholeFollows]
+        cases wholeGood as [wholeShaped wholeScoped]
+        have bodyShaped := the_body_of_an_existential_is_shaped wholeShaped
+        have bodyScoped := the_body_of_a_scoped_existential wholeScoped
+        have variableClosed : termScoped(0, Free one) { evaluate }
+        have openedGood :=
+          an_instance_of_a_scoped_body_is_good variableClosed bodyShaped bodyScoped instantiated
+        have moreGood := one_more_good openedGood knownGood
+        have minor := (tailThird isTail) secondOk secondRan moreGood
+        exact using_a_witness_is_sound
+          major minor instantiated removed bodyAvoids conclusionAvoids noneHas joined
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: three :: others) = whole as parts
+        have firstOk : returns1(firstOrder, two, True) { evaluate }
+        have secondOk : returns1(firstOrder, three, True) { evaluate }
+        cases checking as [level2 running]
+        symex running depth 40 opaque checkGiven isFormula instantiate union
+        find Eval levelA [two, checkGiven, table, known] bodyA (Proved hypsA atomCase)
+          as firstRun
+        find Eval levelB [three, checkGiven, table, known] bodyB
+            (Proved hypsB (All (All (Imp m1 (Imp m0 m10)))))
+          as secondRun
+        have firstRan :
+          returns3(checkGiven, table, known, two, Proved hypsA (All (Imp notAPair() one))) {
+          evaluate
+        }
+        have secondRan :
+          returns3(checkGiven, table, known, three,
+            Proved hypsB (All (All (Imp m1 (Imp m0 m10))))) {
+          evaluate
+        }
+        have accepted : returns2(isFormula, 1, one, True) { evaluate }
+        have first : returns2(instantiate, Bound 1, one, m1) { evaluate }
+        have second : returns2(instantiate, Bound 0, one, m0) { evaluate }
+        have third : returns2(instantiate, Pair (Bound 1) (Bound 0), one, m10) { evaluate }
+        have joined : returns2(union, hypsA, hypsB, g) { evaluate }
+        have forAtoms := (tailSecond isTail) firstOk firstRan knownGood
+        have forPairs := (tailThird isTail) secondOk secondRan knownGood
+        exact induction_is_sound accepted first second third forAtoms forPairs joined
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headSounds
+      }
+      { split
+        { intro a b r same
+          cases same as [sameHead sameTail]
+          exact tailFirst sameTail
+        }
+        { intro a b c r same
+          cases same as [sameHead sameTail]
+          exact tailSecond sameTail
+        }
+      }
+    }
+  }
+qed
+
+-- What a proof of the logic of trees proves follows from its hypotheses.
+theorem first_order_proofs_are_sound :
+  forall d table known g p.
+    returns1(firstOrder, d, True) -> returns3(checkGiven, table, known, d, Proved g p)
+    -> allGood(known)
+    -> sound(g, p)
+proof
+  intro d
+  cases first_order_proofs_are_sound_within[d] as [whole first second third]
+  intro table known g p isFirstOrder checking knownGood
+  exact whole isFirstOrder checking knownGood
+qed
+
+-- So of the checker as it is called, with whatever proofs to cite, which
+-- such a proof does not: what it proves from no hypotheses is true,
+-- whatever its free variables are given.
+theorem what_the_logic_of_trees_proves_is_true :
+  forall proofs d p fs.
+    returns1(firstOrder, d, True) -> returns1(check, [proofs, d], Proved Nil p)
+    -> trueIn(Nil, fs, p)
+proof
+  intro proofs d p fs isFirstOrder proving
+  cases proving as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [d, checkGiven, table, Nil] bodyA (Proved Nil p) as lastRun
+  have ran : returns3(checkGiven, table, Nil, d, Proved Nil p) { evaluate }
+  cases first_order_proofs_are_sound isFirstOrder ran none_are_good as [pGood noneGood pFollows]
+  have noneTrue : allTrue(fs, Nil) {
+    intro one isIn
+    have never := nothing_is_among_none[one] isIn
+    contradiction
+  }
+  exact pFollows[fs] noneTrue
+qed
+
+-- And what is false is not true.
+theorem the_logic_of_trees_is_consistent :
+  forall proofs d.
+    returns1(firstOrder, d, True) -> not returns1(check, [proofs, d], Proved Nil Bot)
+proof
+  intro proofs d isFirstOrder proving
+  have botTrue := what_the_logic_of_trees_proves_is_true[proofs, d, Bot, Nil] isFirstOrder proving
+  exact what_is_false_is_not_true[Nil, Nil] botTrue
+qed
