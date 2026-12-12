@@ -38,3 +38,42 @@ def rec areFirstOrder = fun proofs ->
     { (name :: proof) :: rest -> both (firstOrder proof) (areFirstOrder rest)
     ; _ -> True
     }
+
+-- Whether a proof uses only those rules and the ones of evaluation:
+-- evaluation folded from its clauses, a predicate unfolded, and a program
+-- run within a count of steps.
+def rec withEvaluation = fun d ->
+  case d of
+    { Assume p -> True
+    ; ImpI p a -> withEvaluation a
+    ; ImpE a b -> both (withEvaluation a) (withEvaluation b)
+    ; AndI a b -> both (withEvaluation a) (withEvaluation b)
+    ; AndE1 a -> withEvaluation a
+    ; AndE2 a -> withEvaluation a
+    ; OrI1 a q -> withEvaluation a
+    ; OrI2 p a -> withEvaluation a
+    ; OrE a b c -> both (withEvaluation a) (both (withEvaluation b) (withEvaluation c))
+    ; BotE p a -> withEvaluation a
+    ; Refl t -> True
+    ; Subst motive a b -> both (withEvaluation a) (withEvaluation b)
+    ; PairInj1 a -> withEvaluation a
+    ; PairInj2 a -> withEvaluation a
+    ; Clash a -> withEvaluation a
+    ; EqDec s t -> True
+    ; AllI x a -> withEvaluation a
+    ; AllE t a -> withEvaluation a
+    ; ExI q t a -> withEvaluation a
+    ; ExE x a b -> both (withEvaluation a) (withEvaluation b)
+    ; Induct motive a b -> both (withEvaluation a) (withEvaluation b)
+    ; Fold q args a -> if q == Evaluates then withEvaluation a else False
+    ; Unfold a -> withEvaluation a
+    ; EvalRun count env code -> True
+    ; Cite name -> True
+    ; _ -> False
+    }
+
+def rec areWithEvaluation = fun proofs ->
+  case proofs of
+    { (name :: proof) :: rest -> both (withEvaluation proof) (areWithEvaluation rest)
+    ; _ -> True
+    }
