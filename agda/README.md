@@ -22,6 +22,9 @@ With Agda 2.8.0 and its standard library 2.4:
 cd agda && agda Everything.agda
 ```
 
+From nothing this takes about two minutes and 6 GB; most of both go to
+`Unfolded` and `Applied`.
+
 ## How it goes
 
 | Module | What is in it |
