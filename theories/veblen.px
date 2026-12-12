@@ -12,7 +12,9 @@
 -- A notation may be written in more than one way: the exponent ε_b as
 -- Eps b or as the notation [Eps b]. Whatever the way, a notation below
 -- another stands for a lesser ordinal; of two notations in normal form,
--- with no exponent written the second way, the converse holds as well.
+-- with no exponent written the second way, the converse holds as well:
+-- over a linear order, of two such notations one is below the other or
+-- they are the same (notations_in_normal_form_are_connected, at the end).
 -- So induction along the order of all notations is induction up to ε_β.
 
 import ladder
@@ -1736,4 +1738,415 @@ proof
     isBelow
   exact (no_eps_exponent_is_below_itself[m, l] order irreflexive)[a] aIsIn
     (notations_compare_as_lists_of_exponents aUn aUn lexed)
+qed
+
+-- Normal forms. The exponent Eps b and the exponent [Eps b] stand for the
+-- same ε_b; in normal form no exponent is written the second way. Of two
+-- exponents in normal form, or of two notations whose exponents are, one
+-- is below the other or they are the same.
+
+-- Whether x is the list of a single ε-number.
+def isSingleEps = fun x ->
+  case x of
+    { e :: rest -> (if isEps e then (case rest of { a :: b -> False ; _ -> True }) else False)
+    ; _ -> False
+    }
+
+-- Whether x is an exponent in normal form.
+def rec epsNormalIn = fun m l x ->
+  if isEps x
+    then m (memberOf x)
+    else
+      (if isSingleEps x
+        then False
+        else
+          isDescending
+            (Clo [epsNormalIn, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0)))
+            (Clo [epsBelow, l] (App (App (Var 1) (Var 2)) (Var 0)))
+            x)
+
+notation epsNormalMember(m, l) := Clo [epsNormalIn, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0))
+
+define epsNormal(m, l, x) := returns3(epsNormalIn, m, l, x, True)
+
+-- A notation in normal form: its exponents are.
+define veblenNormal(m, l, x) := descends(epsNormalMember(m, l), epsOrder(l), x)
+
+theorem an_eps_in_normal_form_is_of_a_member :
+  forall m l u. epsNormal(m, l, Eps :: u) -> returns1(m, u, True)
+proof
+  intro m l u normal
+  cases normal as [k run]
+  symex run depth 3
+  evaluate
+qed
+
+theorem a_notation_in_normal_form_as_an_exponent :
+  forall m l x. unEps(x) -> epsNormal(m, l, x) -> veblenNormal(m, l, x)
+proof
+  intro m l x xUn normal
+  cases a_tree_is_a_pair_or_not[x] as [h t isX]
+  { rewrite isX in normal
+    rewrite isX in xUn
+    rewrite isX
+    by_cases h = Eps as isTag
+    { rewrite isTag in xUn
+      have same := evaluates_one_value xUn an_eps_is_tagged[t]
+      contradiction
+    }
+    { cases normal as [k run]
+      symex run depth 4 opaque isDescending isSingleEps
+      evaluate
+    }
+  }
+  { cases normal as [k run]
+    symex run depth 4 opaque isDescending isSingleEps
+    evaluate
+  }
+qed
+
+theorem a_single_eps_is_not_in_normal_form : forall m l v. returns3(epsNormalIn, m, l, [Eps :: v], False)
+proof
+  intro m l v
+  evaluate
+qed
+
+theorem no_single_eps_is_in_normal_form : forall m l v. not epsNormal(m, l, [Eps :: v])
+proof
+  intro m l v normal
+  have same := evaluates_one_value normal a_single_eps_is_not_in_normal_form[m, l, v]
+  contradiction
+qed
+
+theorem an_exponent_of_a_notation_in_normal_form_is_in_normal_form :
+  forall m l e rest. veblenNormal(m, l, e :: rest) -> epsNormal(m, l, e) /\ veblenNormal(m, l, rest)
+proof
+  intro m l e rest normal
+  cases the_parts_of_a_descending_list normal as [eIn restNormal bounded]
+  split
+  { cases eIn as [k run]
+    symex run depth 4
+    evaluate
+  }
+  { exact restNormal }
+qed
+
+theorem an_atom_in_normal_form_is_nothing :
+  forall m l x. atomic(x) -> veblenNormal(m, l, x) -> x = Nil
+proof
+  intro m l x isAtom normal
+  cases normal as [k run]
+  symex run depth 6 opaque isDescending
+  reflexivity
+qed
+
+define epsTrichotomy(l, x, y) := epsLess(l, x, y) \/ x = y \/ epsLess(l, y, x)
+
+define lexTrichotomy(l, x, y) := lexLess(epsOrder(l), x, y) \/ x = y \/ lexLess(epsOrder(l), y, x)
+
+theorem two_eps_compare :
+  forall m l u v.
+    linearOn(m, l) -> (forall a b. exists w. returns2(l, a, b, w))
+    -> returns1(m, u, True) -> returns1(m, v, True) -> epsTrichotomy(l, Eps :: u, Eps :: v)
+proof
+  intro m l u v linear lAnswers uIn vIn
+  cases linear as [irreflexive connected]
+  by_cases u = v as same
+  { rewrite same
+    right left
+    reflexivity
+  }
+  { cases lAnswers[u, v] as [w compared]
+    by_cases w = True as isLess
+    { rewrite isLess in compared
+      left
+      exact eps_compare_as_members[l, u, v, True] compared
+    }
+    { have notLess : not returns2(l, u, v, True) {
+        intro claimed
+        have sameW := evaluates_one_value compared claimed
+        exact isLess sameW
+      }
+      right right
+      exact eps_compare_as_members[l, v, u, True] (connected[u, v] uIn vIn same notLess)
+    }
+  }
+qed
+
+theorem an_eps_and_a_notation_in_normal_form_compare :
+  forall m l u e rest.
+    anOrder(m, l) -> unEps(e :: rest) -> epsNormal(m, l, e :: rest)
+    -> epsTrichotomy(l, Eps :: u, e) -> epsTrichotomy(l, Eps :: u, e :: rest)
+proof
+  intro m l u e rest order yUn yNormal first
+  cases first
+  { left
+    have less : epsLess(l, Eps :: u, e) { evaluate }
+    exact an_eps_is_below_a_notation_by_the_first[l, u, e, rest] yUn less
+  }
+  { rewrite <- first1 in yNormal
+    rewrite <- first1 in yUn
+    rewrite <- first1
+    cases a_tree_is_a_pair_or_not[rest] as [r rs isRest]
+    { rewrite isRest
+      cases (epsBelow_returns[m, l] order)[Eps :: u, Eps :: u] as [answers lexAnswers]
+      cases answers as [w self]
+      left
+      exact an_eps_is_below_what_goes_on_from_it[l, u, r, rs, w] self
+    }
+    { have yList := a_notation_in_normal_form_as_an_exponent[m, l, (Eps :: u) :: rest] yUn yNormal
+      cases an_exponent_of_a_notation_in_normal_form_is_in_normal_form[m, l, Eps :: u, rest] yList
+        as [eNormal restList]
+      have restNil := an_atom_in_normal_form_is_nothing[m, l, rest] (the (atomic(rest))) restList
+      rewrite restNil in yNormal
+      have never := no_single_eps_is_in_normal_form[m, l, u]
+      contradiction
+    }
+  }
+  { have more : epsLess(l, e, Eps :: u) { evaluate }
+    right right
+    exact a_notation_is_below_an_eps_as_its_first[l, e, rest, u, True] yUn more
+  }
+qed
+
+theorem lists_of_exponents_compare_by_their_parts :
+  forall m l e1 r1 e2 r2.
+    anOrder(m, l) -> epsTrichotomy(l, e1, e2) -> lexTrichotomy(l, r1, r2)
+    -> lexTrichotomy(l, e1 :: r1, e2 :: r2)
+proof
+  intro m l e1 r1 e2 r2 order heads tails
+  have exponents := the_eps_exponents_are_an_order[m, l] order
+  cases heads
+  { have less : epsLess(l, e1, e2) { evaluate }
+    left
+    exact lexically_below_by_the_first[epsOrder(l), e1, r1, e2, r2]
+      (the_order_of_exponents_answers_as_epsBelow[l, e1, e2, True] less)
+  }
+  { rewrite heads1
+    cases tails
+    { have less : lexLess(epsOrder(l), r1, r2) { evaluate }
+      left
+      exact lexically_below_by_the_rest[epsMember(m, l), epsOrder(l), e2, r1, r2] exponents less
+    }
+    { rewrite tails1
+      right left
+      reflexivity
+    }
+    { have more : lexLess(epsOrder(l), r2, r1) { evaluate }
+      right right
+      exact lexically_below_by_the_rest[epsMember(m, l), epsOrder(l), e2, r2, r1] exponents more
+    }
+  }
+  { have more : epsLess(l, e2, e1) { evaluate }
+    right right
+    exact lexically_below_by_the_first[epsOrder(l), e2, r2, e1, r1]
+      (the_order_of_exponents_answers_as_epsBelow[l, e2, e1, True] more)
+  }
+qed
+
+theorem exponents_that_are_notations_compare_as_lists :
+  forall l x y. unEps(x) -> unEps(y) -> lexTrichotomy(l, x, y) -> epsTrichotomy(l, x, y)
+proof
+  intro l x y xUn yUn lex
+  cases lex
+  { have less : lexLess(epsOrder(l), x, y) { evaluate }
+    left
+    exact notations_compare_as_lists_of_exponents[l, x, y, True] xUn yUn less
+  }
+  { right left
+    exact lex1
+  }
+  { have more : lexLess(epsOrder(l), y, x) { evaluate }
+    right right
+    exact notations_compare_as_lists_of_exponents[l, y, x, True] yUn xUn more
+  }
+qed
+
+theorem an_eps_in_normal_form_compares_with_every_exponent_in_normal_form :
+  forall m l u.
+    anOrder(m, l) -> linearOn(m, l) -> epsNormal(m, l, Eps :: u)
+    -> forall y. epsNormal(m, l, y) -> epsTrichotomy(l, Eps :: u, y)
+proof
+  intro m l u order linear xNormal y
+  have order2 := order
+  cases order2 as [mAnswers lAnswers lTransitive]
+  have uIn := an_eps_in_normal_form_is_of_a_member[m, l, u] xNormal
+  have nilAtom : atomic(Nil) { intro p q isPair contradiction }
+  induction y as head tail forHead forTail
+  { intro yNormal
+    have yUn := what_is_atomic_is_unEps[y] (the (atomic(y)))
+    have yNil := an_atom_in_normal_form_is_nothing[m, l, y] (the (atomic(y)))
+      (a_notation_in_normal_form_as_an_exponent[m, l, y] yUn yNormal)
+    rewrite yNil
+    right right
+    exact an_atom_is_below_every_eps[l, Nil, u] nilAtom
+  }
+  { intro yNormal
+    by_cases head = Eps as isTag
+    { rewrite isTag
+      rewrite isTag in yNormal
+      have vIn := an_eps_in_normal_form_is_of_a_member[m, l, tail] yNormal
+      exact two_eps_compare[m, l, u, tail] linear lAnswers uIn vIn
+    }
+    { have yUn : unEps(head :: tail) { evaluate }
+      have yList := a_notation_in_normal_form_as_an_exponent[m, l, head :: tail] yUn yNormal
+      cases an_exponent_of_a_notation_in_normal_form_is_in_normal_form[m, l, head, tail] yList
+        as [headNormal tailList]
+      exact an_eps_and_a_notation_in_normal_form_compare[m, l, u, head, tail] order yUn yNormal
+        (forHead headNormal)
+    }
+  }
+qed
+
+-- Of two exponents in normal form one is below the other or they are the
+-- same; so of two notations whose exponents are, by induction on the
+-- first, for every second at once.
+theorem exponents_and_notations_in_normal_form_are_connected :
+  forall m l.
+    anOrder(m, l) -> linearOn(m, l)
+    -> forall x.
+         (forall y. epsNormal(m, l, x) -> epsNormal(m, l, y) -> epsTrichotomy(l, x, y))
+         /\ (forall y. veblenNormal(m, l, x) -> veblenNormal(m, l, y) -> lexTrichotomy(l, x, y))
+proof
+  intro m l order linear x
+  have nilAtom : atomic(Nil) { intro p q isPair contradiction }
+  induction x as head tail forHead forTail
+  { have xUn := what_is_atomic_is_unEps[x] (the (atomic(x)))
+    have lists : forall y. veblenNormal(m, l, x) -> veblenNormal(m, l, y) -> lexTrichotomy(l, x, y) {
+      intro y xList yList
+      have xNil := an_atom_in_normal_form_is_nothing[m, l, x] (the (atomic(x))) xList
+      rewrite xNil
+      cases a_tree_is_a_pair_or_not[y] as [e rest isY]
+      { rewrite isY
+        left
+        exact what_is_atomic_is_lexically_below_a_list[epsOrder(l), Nil, e, rest] nilAtom
+      }
+      { have yNil := an_atom_in_normal_form_is_nothing[m, l, y] (the (atomic(y))) yList
+        rewrite yNil
+        right left
+        reflexivity
+      }
+    }
+    split
+    { intro y xNormal yNormal
+      have xList := a_notation_in_normal_form_as_an_exponent[m, l, x] xUn xNormal
+      have xNil := an_atom_in_normal_form_is_nothing[m, l, x] (the (atomic(x))) xList
+      cases a_tree_is_a_pair_or_not[y] as [e rest isY]
+      { rewrite isY in yNormal
+        rewrite isY
+        by_cases e = Eps as isTag
+        { rewrite isTag
+          rewrite xNil
+          left
+          exact an_atom_is_below_every_eps[l, Nil, rest] nilAtom
+        }
+        { have yUn : unEps(e :: rest) { evaluate }
+          have yList := a_notation_in_normal_form_as_an_exponent[m, l, e :: rest] yUn yNormal
+          exact exponents_that_are_notations_compare_as_lists[l, x, e :: rest] xUn yUn
+            (lists[e :: rest] xList yList)
+        }
+      }
+      { have yUn := what_is_atomic_is_unEps[y] (the (atomic(y)))
+        have yList := a_notation_in_normal_form_as_an_exponent[m, l, y] yUn yNormal
+        exact exponents_that_are_notations_compare_as_lists[l, x, y] xUn yUn (lists[y] xList yList)
+      }
+    }
+    { exact lists }
+  }
+  { cases forHead as [headExponents headLists]
+    cases forTail as [tailExponents tailLists]
+    have lists :
+      forall y.
+        veblenNormal(m, l, head :: tail) -> veblenNormal(m, l, y) -> lexTrichotomy(l, head :: tail, y) {
+      intro y xList yList
+      cases an_exponent_of_a_notation_in_normal_form_is_in_normal_form[m, l, head, tail] xList
+        as [headNormal tailList]
+      cases a_tree_is_a_pair_or_not[y] as [e rest isY]
+      { rewrite isY
+        rewrite isY in yList
+        cases an_exponent_of_a_notation_in_normal_form_is_in_normal_form[m, l, e, rest] yList
+          as [eNormal restList]
+        exact lists_of_exponents_compare_by_their_parts[m, l, head, tail, e, rest] order
+          (headExponents[e] headNormal eNormal) (tailLists[rest] tailList restList)
+      }
+      { have yNil := an_atom_in_normal_form_is_nothing[m, l, y] (the (atomic(y))) yList
+        rewrite yNil
+        right right
+        exact what_is_atomic_is_lexically_below_a_list[epsOrder(l), Nil, head, tail] nilAtom
+      }
+    }
+    split
+    { intro y xNormal yNormal
+      by_cases head = Eps as isTag
+      { rewrite isTag
+        rewrite isTag in xNormal
+        exact (an_eps_in_normal_form_compares_with_every_exponent_in_normal_form[m, l, tail]
+          order linear xNormal)[y] yNormal
+      }
+      { have xUn : unEps(head :: tail) { evaluate }
+        have xList := a_notation_in_normal_form_as_an_exponent[m, l, head :: tail] xUn xNormal
+        cases a_tree_is_a_pair_or_not[y] as [e rest isY]
+        { rewrite isY in yNormal
+          rewrite isY
+          by_cases e = Eps as yTag
+          { rewrite yTag
+            rewrite yTag in yNormal
+            have flipped :=
+              (an_eps_in_normal_form_compares_with_every_exponent_in_normal_form[m, l, rest]
+                order linear yNormal)[head :: tail] xNormal
+            cases flipped
+            { have more : epsLess(l, Eps :: rest, head :: tail) { evaluate }
+              right right
+              exact more
+            }
+            { exfalso
+              apply isTag
+              symmetry
+              exact flipped1
+            }
+            { have less : epsLess(l, head :: tail, Eps :: rest) { evaluate }
+              left
+              exact less
+            }
+          }
+          { have yUn : unEps(e :: rest) { evaluate }
+            have yList := a_notation_in_normal_form_as_an_exponent[m, l, e :: rest] yUn yNormal
+            exact exponents_that_are_notations_compare_as_lists[l, head :: tail, e :: rest] xUn yUn
+              (lists[e :: rest] xList yList)
+          }
+        }
+        { have yUn := what_is_atomic_is_unEps[y] (the (atomic(y)))
+          have yList := a_notation_in_normal_form_as_an_exponent[m, l, y] yUn yNormal
+          exact exponents_that_are_notations_compare_as_lists[l, head :: tail, y] xUn yUn
+            (lists[y] xList yList)
+        }
+      }
+    }
+    { exact lists }
+  }
+qed
+
+-- Of two notations in normal form, one is below the other or they are the
+-- same; with no_notation_up_to_an_epsilon_is_below_itself, the order is
+-- linear on the notations in normal form.
+theorem notations_in_normal_form_are_connected :
+  forall m l x y.
+    anOrder(m, l) -> linearOn(m, l) -> veblenNormal(m, l, x) -> veblenNormal(m, l, y)
+    -> returns2(veblenOrder(l), x, y, True) \/ x = y \/ returns2(veblenOrder(l), y, x, True)
+proof
+  intro m l x y order linear xNormal yNormal
+  cases (exponents_and_notations_in_normal_form_are_connected[m, l] order linear)[x] as [exponents lists]
+  have compared := lists[y] xNormal yNormal
+  cases compared
+  { have less : lexLess(epsOrder(l), x, y) { evaluate }
+    left
+    exact lex_of_answers_as_lexBelow[epsOrder(l), x, y, True] less
+  }
+  { right left
+    exact compared1
+  }
+  { have more : lexLess(epsOrder(l), y, x) { evaluate }
+    right right
+    exact lex_of_answers_as_lexBelow[epsOrder(l), y, x, True] more
+  }
 qed
