@@ -3,6 +3,9 @@
 -- one level up. The implications are those of level 1 (lifted.px),
 -- whose premises go through a type never of level 0.
 
+level 1
+
+import inductionhigh
 import orderhigh
 
 -- Of g: if it is a member below d, the family holds of it, at level 1.

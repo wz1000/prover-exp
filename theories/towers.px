@@ -9,13 +9,13 @@
 -- That induction holds along every tower over the notations below ε₀, for
 -- the families of level 0, is inductiveAlongEveryTower(isOrdinal,
 -- precedes): a formula of level 0, and not proved. Its instances are: the
--- height 1 here, with level 1; the height N in generated/phiN.px
--- (the_tower_of_height_N_over_epsilon_zero_is_inductive), with level N.
--- The proof for height N speaks of propositions of level N, and a level is
--- a numeral in a predicate, which no formula quantifies over; so there is
--- a theorem for each height, and none for all. Over the numbers the same,
--- one height higher: heights 1 and 2 here, with levels 0 and 1, and N + 1
--- in generated/phiN.px.
+-- height 1 here, with level 1; the heights 2 and 3 in phitwo.px and
+-- phithree.px (the_tower_of_height_N_over_epsilon_zero_is_inductive), with
+-- level N. The proof for height N speaks of propositions of level N, and a
+-- level is a numeral in a predicate, which no formula quantifies over; so
+-- there is a theorem for each height, and none for all. Over the numbers
+-- the same, one height higher: heights 1 and 2 here, with levels 0 and 1,
+-- and N + 1 in the file of level N.
 --
 -- Outside the language, as a claim about the intended order types: the
 -- tower of height N over ε₀ stands for γ_N, where γ_0 = ε₀ and γ_(n+1) =
@@ -129,7 +129,24 @@ proof
     the_numbers_are_an_order the_numbers_are_linearly_ordered
 qed
 
--- Height 2 with level 1 (phijumpshigh.px).
+-- Transfinite induction up to φ(φ(ω, 0), 0): along the terms whose
+-- indices are the terms over the numbers, along which induction holds at
+-- level 1 (phijumpshigh.px).
+theorem transfinite_induction_up_to_phi_of_phi_omega_zero :
+  inductionAlong(
+    phiTerms(phiTerms(isNumber, numberBelow), phiTermOrder(isNumber, numberBelow)),
+    phiTermOrder(phiTerms(isNumber, numberBelow), phiTermOrder(isNumber, numberBelow)))
+proof
+  exact induction_at_level_one_along_the_indices_gives_induction_along_the_terms[
+      phiTerms(isNumber, numberBelow), phiTermOrder(isNumber, numberBelow)]
+    (the_terms_are_an_order[isNumber, numberBelow] the_numbers_are_an_order the_numbers_are_linearly_ordered)
+    (the_terms_are_linearly_ordered[isNumber, numberBelow]
+      the_numbers_are_an_order the_numbers_are_linearly_ordered)
+    (induction_at_level_one_along_the_terms_over_numbers[isNumber]
+      the_numbers_are_an_order the_numbers_are_linearly_ordered)
+qed
+
+-- Height 2 with level 1.
 theorem the_tower_of_height_two_over_omega_is_inductive :
   forall m l. returns2(phiTowerOf, [isNumber, numberBelow], [S, S], [m, l]) -> inductionAlong(m, l)
 proof

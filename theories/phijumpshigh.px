@@ -8,8 +8,10 @@
 -- induction on the number, which needs nothing of level 2; so induction
 -- at level 1 holds along the terms over the numbers, which stand for the
 -- ordinals below φ(ω, 0), and the Veblen function over these terms gives
--- induction at level 0 up to φ(φ(ω, 0), 0) (phihigh.px). What the orders
--- stand for is a claim outside the language.
+-- induction at level 0 up to φ(φ(ω, 0), 0) (phihigh.px, towers.px). What
+-- the orders stand for is a claim outside the language.
+
+level 1
 
 import phihigh
 import jumpshigh
@@ -685,21 +687,4 @@ proof
   intro m order linear
   exact induction_at_level_one_along_the_terms_if_every_jump_keeps_progress[m, numberBelow] order linear
     (every_jump_over_numbers_keeps_all_at_level_one[m] order linear)
-qed
-
--- Transfinite induction up to φ(φ(ω, 0), 0): along the terms whose
--- indices are the terms over the numbers, along which induction holds at
--- level 1.
-theorem transfinite_induction_up_to_phi_of_phi_omega_zero :
-  inductionAlong(
-    phiTerms(phiTerms(isNumber, numberBelow), phiTermOrder(isNumber, numberBelow)),
-    phiTermOrder(phiTerms(isNumber, numberBelow), phiTermOrder(isNumber, numberBelow)))
-proof
-  exact induction_at_level_one_along_the_indices_gives_induction_along_the_terms[
-      phiTerms(isNumber, numberBelow), phiTermOrder(isNumber, numberBelow)]
-    (the_terms_are_an_order[isNumber, numberBelow] the_numbers_are_an_order the_numbers_are_linearly_ordered)
-    (the_terms_are_linearly_ordered[isNumber, numberBelow]
-      the_numbers_are_an_order the_numbers_are_linearly_ordered)
-    (induction_at_level_one_along_the_terms_over_numbers[isNumber]
-      the_numbers_are_an_order the_numbers_are_linearly_ordered)
 qed

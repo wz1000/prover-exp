@@ -1,0 +1,94 @@
+-- Induction for the families of level 0 along the towers of the Veblen
+-- function that level 3 reaches (phitwo.px).
+
+import phitwo
+import phihigher at 3
+import phijumpshigh at 3
+
+notation epsilonTowerThree() := phiTerms(epsilonTowerTwo(), epsilonTowerOrderTwo())
+
+notation epsilonTowerOrderThree() := phiTermOrder(epsilonTowerTwo(), epsilonTowerOrderTwo())
+
+notation omegaTowerFour() := phiTerms(omegaTowerThree(), omegaTowerOrderThree())
+
+notation omegaTowerOrderFour() := phiTermOrder(omegaTowerThree(), omegaTowerOrderThree())
+
+-- Induction for every family of propositions of level 0 along the
+-- tower of height 3 over the notations below ε₀: from induction at
+-- level 3 up to ε₀, each level down through the Veblen function once
+-- more.
+theorem transfinite_induction_up_to_the_three_fold_phi_tower_over_epsilon_zero :
+  inductionAlong(epsilonTowerThree(), epsilonTowerOrderThree())
+proof
+  have order0 := the_notations_below_epsilon_zero_are_an_order
+  have linear0 := the_notations_below_epsilon_zero_are_linearly_ordered
+  have along3 := induction_along_the_notations_below_epsilon_zero_at_level_one@3
+  have along2 := induction_along_the_indices_gives_induction_a_level_down_along_the_terms@3
+    order0 linear0 along3
+  have order1 := the_terms_are_an_order order0 linear0
+  have linear1 := the_terms_are_linearly_ordered order0 linear0
+  have along1 := induction_along_the_indices_gives_induction_a_level_down_along_the_terms
+    order1 linear1 along2
+  have order2 := the_terms_are_an_order order1 linear1
+  have linear2 := the_terms_are_linearly_ordered order1 linear1
+  have along0 := induction_at_level_one_along_the_indices_gives_induction_along_the_terms
+    order2 linear2 along1
+  exact along0
+qed
+
+-- The same along the tower of height 4 over the numbers: along the
+-- terms over the numbers induction holds at level 3 by induction on the
+-- numbers alone.
+theorem transfinite_induction_up_to_the_four_fold_phi_tower_over_omega :
+  inductionAlong(omegaTowerFour(), omegaTowerOrderFour())
+proof
+  have numbers := the_numbers_are_an_order
+  have numbersLinear := the_numbers_are_linearly_ordered
+  have along3 := induction_at_level_one_along_the_terms_over_numbers@3[isNumber]
+    numbers numbersLinear
+  have order0 := the_terms_are_an_order numbers numbersLinear
+  have linear0 := the_terms_are_linearly_ordered numbers numbersLinear
+  have along2 := induction_along_the_indices_gives_induction_a_level_down_along_the_terms@3
+    order0 linear0 along3
+  have order1 := the_terms_are_an_order order0 linear0
+  have linear1 := the_terms_are_linearly_ordered order0 linear0
+  have along1 := induction_along_the_indices_gives_induction_a_level_down_along_the_terms
+    order1 linear1 along2
+  have order2 := the_terms_are_an_order order1 linear1
+  have linear2 := the_terms_are_linearly_ordered order1 linear1
+  have along0 := induction_at_level_one_along_the_indices_gives_induction_along_the_terms
+    order2 linear2 along1
+  exact along0
+qed
+
+-- The same of the towers made by phiTowerOf (towers.px): instances of
+-- inductiveAlongEveryTower, which no level proves for every height.
+theorem the_tower_of_height_three_over_epsilon_zero_is_inductive :
+  forall m l. returns2(phiTowerOf, [isOrdinal, precedes], [S, S, S], [m, l]) -> inductionAlong(m, l)
+proof
+  intro m l made
+  have computed :
+    returns2(phiTowerOf, [isOrdinal, precedes], [S, S, S], [epsilonTowerThree(), epsilonTowerOrderThree()]) {
+    evaluate
+  }
+  have same := evaluates_one_value made computed
+  cases same as [isM isL]
+  rewrite isM
+  rewrite isL
+  exact transfinite_induction_up_to_the_three_fold_phi_tower_over_epsilon_zero
+qed
+
+theorem the_tower_of_height_four_over_omega_is_inductive :
+  forall m l. returns2(phiTowerOf, [isNumber, numberBelow], [S, S, S, S], [m, l]) -> inductionAlong(m, l)
+proof
+  intro m l made
+  have computed :
+    returns2(phiTowerOf, [isNumber, numberBelow], [S, S, S, S], [omegaTowerFour(), omegaTowerOrderFour()]) {
+    evaluate
+  }
+  have same := evaluates_one_value made computed
+  cases same as [isM isL]
+  rewrite isM
+  rewrite isL
+  exact transfinite_induction_up_to_the_four_fold_phi_tower_over_omega
+qed

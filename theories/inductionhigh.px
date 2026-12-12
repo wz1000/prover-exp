@@ -6,6 +6,8 @@
 -- something of all the types of level 0 (lifted.px), which no family of
 -- level 0 can.
 
+level 1
+
 import lifted
 import induction
 
@@ -527,4 +529,28 @@ proof
   cases every_ordinal_is_below_a_tower[g] gOk as [height bound ran isUnder]
   exact transfinite_induction_below_every_tower_at_level_one[f, height, bound, g]
     allProps isProg ran gOk isUnder
+qed
+
+-- Induction along an order for the families of propositions of level 1.
+
+define progressiveAlongHigh(m, l, f) :=
+  forall a.
+    returns1(m, a, True)
+    -> (forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> holdsAtHigh(f, g))
+    -> holdsAtHigh(f, a)
+
+define inductionAlongHigh(m, l) :=
+  forall f.
+    propositionsHigh(f) -> progressiveAlongHigh(m, l, f)
+    -> forall a. returns1(m, a, True) -> holdsAtHigh(f, a)
+
+theorem induction_along_the_notations_below_epsilon_zero_at_level_one :
+  inductionAlongHigh(isOrdinal, precedes)
+proof
+  intro f allProps isProg a aIn
+  have prog : progressiveHigh(f) {
+    intro b bOk standing
+    exact isProg[b] bOk (what_holds_below_holds_of_each_at_level_one[f, b] allProps standing)
+  }
+  exact transfinite_induction_up_to_epsilon_zero_at_level_one[f, a] allProps prog aIn
 qed

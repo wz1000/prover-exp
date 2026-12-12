@@ -34,7 +34,11 @@ budget :: Int
 budget = 10000000
 
 checked :: FilePath -> IO Loaded
-checked file = load textOf budget file >>= either (assertFailure . Text.unpack) pure
+checked = checkedAt Nothing
+
+-- | A file checked, at a level if given.
+checkedAt :: Maybe Int -> FilePath -> IO Loaded
+checkedAt level file = loadAt textOf budget level file >>= either (assertFailure . Text.unpack) pure
 
 -- | A group of tests whose theories are each checked once for all of them,
 -- and let go after the last.
@@ -55,6 +59,13 @@ theory file = (.proved) <$> checked file
 rests :: (FilePath -> IO Loaded) -> FilePath -> Text -> TestTree
 rests theories file lastOne = testCase file $ do
   theorems <- (.proved) <$> theories file
+  fmap fst (listToMaybe theorems) @?= Just lastOne
+  mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
+
+-- | The same of a file written for a level, at another.
+restsAt :: Int -> FilePath -> Text -> TestTree
+restsAt level file lastOne = testCase (file <> " at " <> show level) $ do
+  theorems <- (.proved) <$> checkedAt (Just level) file
   fmap fst (listToMaybe theorems) @?= Just lastOne
   mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
 
@@ -407,11 +418,15 @@ tests =
             "theories/fixedpoints.px"
             "transfinite_induction_up_to_the_first_fixed_point_of_epsilon"
         , rests theories "theories/wellordering.px" "transfinite_induction_for_a_formula"
+        , rests
+            theories
+            "theories/liftedzero.px"
+            "what_an_identity_of_low_lying_types_says_at_level_zero"
         , rests theories "theories/lifted.px" "holdsLowAt_returns"
         , rests
             theories
             "theories/inductionhigh.px"
-            "transfinite_induction_up_to_epsilon_zero_at_level_one"
+            "induction_along_the_notations_below_epsilon_zero_at_level_one"
         , rests
             theories
             "theories/orderhigh.px"
@@ -421,14 +436,11 @@ tests =
             "theories/sumsalong.px"
             "a_sum_along_a_linear_order_of_linear_orders_is_linear"
         , rests theories "theories/towers.px" "the_tower_of_height_two_over_omega_is_inductive"
-        , rests
-            theories
-            "theories/generated/phitwo.px"
-            "the_tower_of_height_three_over_omega_is_inductive"
-        , rests
-            theories
-            "theories/generated/phithree.px"
-            "the_tower_of_height_four_over_omega_is_inductive"
+        , rests theories "theories/typeshigh.px" "what_says_the_everywhere_type_at_level_one"
+        , rests theories "theories/phihigher.px" "induction_gives_induction_a_level_down"
+        , restsAt 3 "theories/phihigher.px" "induction_gives_induction_a_level_down@3"
+        , rests theories "theories/phitwo.px" "the_tower_of_height_three_over_omega_is_inductive"
+        , rests theories "theories/phithree.px" "the_tower_of_height_four_over_omega_is_inductive"
         , rests
             theories
             "theories/iterated.px"
@@ -454,7 +466,7 @@ tests =
         , rests
             theories
             "theories/phijumpshigh.px"
-            "transfinite_induction_up_to_phi_of_phi_omega_zero"
+            "induction_at_level_one_along_the_terms_over_numbers"
         ]
     , sharing "truth" $ \theories ->
         [ rests theories "theories/propositions.px" "an_identity_with_a_member_stands"
