@@ -13,6 +13,7 @@ module Agreement where
 
 open import Data.Fin using (Fin)
 open import Data.Fin.Patterns
+open import Data.Integer using (+_; -[1+_])
 open import Data.List using ([]; _∷_)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ)
@@ -245,7 +246,7 @@ _ :
 _ = refl
 
 _ :
-  unfold (SameType 0) (atom "Pi" ∙ ` "d" ∙ ` "f" ∙ atom "Nil" ∷ ` "t'" ∷ [])
+  unfold (SameType (+ 0)) (atom "Pi" ∙ ` "d" ∙ ` "f" ∙ atom "Nil" ∷ ` "t'" ∷ [])
     ≡
       (Or
         (And
@@ -265,11 +266,11 @@ _ :
                       (And
                         (Equal (` "t'") (atom "Pi" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                         (And
-                          (Atomic (SameType 0) (# 3F ∷ # 1F ∷ []))
+                          (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ []))
                           (All
                             (All
                               (Imp
-                                (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                 (Ex
                                   (Ex
                                     (And
@@ -278,7 +279,7 @@ _ :
                                       (And
                                         (Ex
                                           (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                        (Atomic (SameType 0) (# 1F ∷ # 0F ∷ []))))))))))))))))
+                                        (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ []))))))))))))))))
             (Or
               (Ex
                 (Ex
@@ -289,11 +290,11 @@ _ :
                         (And
                           (Equal (` "t'") (atom "Isect" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                           (And
-                            (Atomic (SameType 0) (# 3F ∷ # 1F ∷ []))
+                            (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ []))
                             (All
                               (All
                                 (Imp
-                                  (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                  (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                   (Ex
                                     (Ex
                                       (And
@@ -302,7 +303,7 @@ _ :
                                         (And
                                           (Ex
                                             (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                          (Atomic (SameType 0) (# 1F ∷ # 0F ∷ []))))))))))))))))
+                                          (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ []))))))))))))))))
               (Or
                 (Ex
                   (Ex
@@ -313,11 +314,11 @@ _ :
                           (And
                             (Equal (` "t'") (atom "Sigma" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                             (And
-                              (Atomic (SameType 0) (# 3F ∷ # 1F ∷ []))
+                              (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ []))
                               (All
                                 (All
                                   (Imp
-                                    (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                    (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                     (Ex
                                       (Ex
                                         (And
@@ -326,7 +327,7 @@ _ :
                                           (And
                                             (Ex
                                               (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                            (Atomic (SameType 0) (# 1F ∷ # 0F ∷ []))))))))))))))))
+                                            (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ []))))))))))))))))
                 (Or
                   (Ex
                     (Ex
@@ -337,11 +338,11 @@ _ :
                             (And
                               (Equal (` "t'") (atom "Set" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                               (And
-                                (Atomic (SameType 0) (# 3F ∷ # 1F ∷ []))
+                                (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ []))
                                 (All
                                   (All
                                     (Imp
-                                      (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                      (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                       (Ex
                                         (Ex
                                           (And
@@ -350,7 +351,7 @@ _ :
                                             (And
                                               (Ex
                                                 (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                              (Atomic (SameType 0) (# 1F ∷ # 0F ∷ []))))))))))))))))
+                                              (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ []))))))))))))))))
                   (Ex
                     (Ex
                       (Ex
@@ -362,18 +363,18 @@ _ :
                                 (And
                                   (Equal (` "t'") (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                                   (And
-                                    (Atomic (SameType 0) (# 5F ∷ # 2F ∷ []))
+                                    (Atomic (SameType (+ 0)) (# 5F ∷ # 2F ∷ []))
                                     (And
                                       (Or
-                                        (Atomic (SameMember 0) (# 5F ∷ # 4F ∷ # 1F ∷ []))
+                                        (Atomic (SameMember (+ 0)) (# 5F ∷ # 4F ∷ # 1F ∷ []))
                                         (Equal (# 4F) (# 1F)))
                                       (Or
-                                        (Atomic (SameMember 0) (# 5F ∷ # 3F ∷ # 0F ∷ []))
+                                        (Atomic (SameMember (+ 0)) (# 5F ∷ # 3F ∷ # 0F ∷ []))
                                         (Equal (# 3F) (# 0F)))))))))))))))))))
 _ = refl
 
 _ :
-  unfold (SameType 2) (` "a" ∷ ` "b" ∷ [])
+  unfold (SameType (+ 2)) (` "a" ∷ ` "b" ∷ [])
     ≡
       (Or
         (And
@@ -393,11 +394,11 @@ _ :
                       (And
                         (Equal (` "b") (atom "Pi" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                         (And
-                          (Atomic (SameType 2) (# 3F ∷ # 1F ∷ []))
+                          (Atomic (SameType (+ 2)) (# 3F ∷ # 1F ∷ []))
                           (All
                             (All
                               (Imp
-                                (Atomic (SameMember 2) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                (Atomic (SameMember (+ 2)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                 (Ex
                                   (Ex
                                     (And
@@ -406,7 +407,7 @@ _ :
                                       (And
                                         (Ex
                                           (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                        (Atomic (SameType 2) (# 1F ∷ # 0F ∷ []))))))))))))))))
+                                        (Atomic (SameType (+ 2)) (# 1F ∷ # 0F ∷ []))))))))))))))))
             (Or
               (Ex
                 (Ex
@@ -417,11 +418,11 @@ _ :
                         (And
                           (Equal (` "b") (atom "Isect" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                           (And
-                            (Atomic (SameType 2) (# 3F ∷ # 1F ∷ []))
+                            (Atomic (SameType (+ 2)) (# 3F ∷ # 1F ∷ []))
                             (All
                               (All
                                 (Imp
-                                  (Atomic (SameMember 2) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                  (Atomic (SameMember (+ 2)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                   (Ex
                                     (Ex
                                       (And
@@ -430,7 +431,7 @@ _ :
                                         (And
                                           (Ex
                                             (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                          (Atomic (SameType 2) (# 1F ∷ # 0F ∷ []))))))))))))))))
+                                          (Atomic (SameType (+ 2)) (# 1F ∷ # 0F ∷ []))))))))))))))))
               (Or
                 (Ex
                   (Ex
@@ -441,11 +442,11 @@ _ :
                           (And
                             (Equal (` "b") (atom "Sigma" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                             (And
-                              (Atomic (SameType 2) (# 3F ∷ # 1F ∷ []))
+                              (Atomic (SameType (+ 2)) (# 3F ∷ # 1F ∷ []))
                               (All
                                 (All
                                   (Imp
-                                    (Atomic (SameMember 2) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                    (Atomic (SameMember (+ 2)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                     (Ex
                                       (Ex
                                         (And
@@ -454,7 +455,7 @@ _ :
                                           (And
                                             (Ex
                                               (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                            (Atomic (SameType 2) (# 1F ∷ # 0F ∷ []))))))))))))))))
+                                            (Atomic (SameType (+ 2)) (# 1F ∷ # 0F ∷ []))))))))))))))))
                 (Or
                   (Ex
                     (Ex
@@ -465,11 +466,11 @@ _ :
                             (And
                               (Equal (` "b") (atom "Set" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                               (And
-                                (Atomic (SameType 2) (# 3F ∷ # 1F ∷ []))
+                                (Atomic (SameType (+ 2)) (# 3F ∷ # 1F ∷ []))
                                 (All
                                   (All
                                     (Imp
-                                      (Atomic (SameMember 2) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                      (Atomic (SameMember (+ 2)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                       (Ex
                                         (Ex
                                           (And
@@ -478,7 +479,7 @@ _ :
                                             (And
                                               (Ex
                                                 (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                              (Atomic (SameType 2) (# 1F ∷ # 0F ∷ []))))))))))))))))
+                                              (Atomic (SameType (+ 2)) (# 1F ∷ # 0F ∷ []))))))))))))))))
                   (Or
                     (Ex
                       (Ex
@@ -491,13 +492,13 @@ _ :
                                   (And
                                     (Equal (` "b") (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                                     (And
-                                      (Atomic (SameType 2) (# 5F ∷ # 2F ∷ []))
+                                      (Atomic (SameType (+ 2)) (# 5F ∷ # 2F ∷ []))
                                       (And
                                         (Or
-                                          (Atomic (SameMember 2) (# 5F ∷ # 4F ∷ # 1F ∷ []))
+                                          (Atomic (SameMember (+ 2)) (# 5F ∷ # 4F ∷ # 1F ∷ []))
                                           (Equal (# 4F) (# 1F)))
                                         (Or
-                                          (Atomic (SameMember 2) (# 5F ∷ # 3F ∷ # 0F ∷ []))
+                                          (Atomic (SameMember (+ 2)) (# 5F ∷ # 3F ∷ # 0F ∷ []))
                                           (Equal (# 3F) (# 0F)))))))))))))
                     (Or
                       (And
@@ -513,11 +514,139 @@ _ :
                               (Equal (` "a") (# 1F))
                               (And
                                 (Equal (` "b") (# 0F))
-                                (Atomic (SameType 1) (# 1F ∷ # 0F ∷ [])))))))))))))))
+                                (Atomic (SameType (+ 1)) (# 1F ∷ # 0F ∷ [])))))))))))))))
 _ = refl
 
 _ :
-  unfold (SameMember 0) (` "c" ∷ ` "a" ∙ ` "a'" ∷ ` "w" ∷ [])
+  unfold (SameType -[1+ 0 ]) (` "a" ∷ ` "b" ∷ [])
+    ≡
+      (Or
+        (And
+          (Equal (` "a") (atom "Nat"))
+          (Equal (` "b") (atom "Nat")))
+        (Or
+          (And
+            (Equal (` "a") (atom "Tree"))
+            (Equal (` "b") (atom "Tree")))
+          (Or
+            (Ex
+              (Ex
+                (Ex
+                  (Ex
+                    (And
+                      (Equal (` "a") (atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil"))
+                      (And
+                        (Equal (` "b") (atom "Pi" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
+                        (And
+                          (Atomic (SameType -[1+ 0 ]) (# 3F ∷ # 1F ∷ []))
+                          (All
+                            (All
+                              (Imp
+                                (Atomic (SameMember -[1+ 0 ]) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                (Ex
+                                  (Ex
+                                    (And
+                                      (Ex
+                                        (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ [])))
+                                      (And
+                                        (Ex
+                                          (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
+                                        (Atomic (SameType -[1+ 0 ]) (# 1F ∷ # 0F ∷ []))))))))))))))))
+            (Or
+              (Ex
+                (Ex
+                  (Ex
+                    (Ex
+                      (And
+                        (Equal (` "a") (atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil"))
+                        (And
+                          (Equal (` "b") (atom "Isect" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
+                          (And
+                            (Atomic (SameType -[1+ 0 ]) (# 3F ∷ # 1F ∷ []))
+                            (All
+                              (All
+                                (Imp
+                                  (Atomic (SameMember -[1+ 0 ]) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                  (Ex
+                                    (Ex
+                                      (And
+                                        (Ex
+                                          (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ [])))
+                                        (And
+                                          (Ex
+                                            (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
+                                          (Atomic (SameType -[1+ 0 ]) (# 1F ∷ # 0F ∷ []))))))))))))))))
+              (Or
+                (Ex
+                  (Ex
+                    (Ex
+                      (Ex
+                        (And
+                          (Equal (` "a") (atom "Sigma" ∙ # 3F ∙ # 2F ∙ atom "Nil"))
+                          (And
+                            (Equal (` "b") (atom "Sigma" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
+                            (And
+                              (Atomic (SameType -[1+ 0 ]) (# 3F ∷ # 1F ∷ []))
+                              (All
+                                (All
+                                  (Imp
+                                    (Atomic (SameMember -[1+ 0 ]) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                    (Ex
+                                      (Ex
+                                        (And
+                                          (Ex
+                                            (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ [])))
+                                          (And
+                                            (Ex
+                                              (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
+                                            (Atomic (SameType -[1+ 0 ]) (# 1F ∷ # 0F ∷ []))))))))))))))))
+                (Or
+                  (Ex
+                    (Ex
+                      (Ex
+                        (Ex
+                          (And
+                            (Equal (` "a") (atom "Set" ∙ # 3F ∙ # 2F ∙ atom "Nil"))
+                            (And
+                              (Equal (` "b") (atom "Set" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
+                              (And
+                                (Atomic (SameType -[1+ 0 ]) (# 3F ∷ # 1F ∷ []))
+                                (All
+                                  (All
+                                    (Imp
+                                      (Atomic (SameMember -[1+ 0 ]) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                      (Ex
+                                        (Ex
+                                          (And
+                                            (Ex
+                                              (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ [])))
+                                            (And
+                                              (Ex
+                                                (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
+                                              (Atomic (SameType -[1+ 0 ]) (# 1F ∷ # 0F ∷ []))))))))))))))))
+                  (Ex
+                    (Ex
+                      (Ex
+                        (Ex
+                          (Ex
+                            (Ex
+                              (And
+                                (Equal (` "a") (atom "Id" ∙ # 5F ∙ # 4F ∙ # 3F ∙ atom "Nil"))
+                                (And
+                                  (Equal (` "b") (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil"))
+                                  (And
+                                    (Atomic (SameType -[1+ 0 ]) (# 5F ∷ # 2F ∷ []))
+                                    (And
+                                      (Or
+                                        (Atomic (SameMember -[1+ 0 ]) (# 5F ∷ # 4F ∷ # 1F ∷ []))
+                                        (Equal (# 4F) (# 1F)))
+                                      (Or
+                                        (Atomic (SameMember -[1+ 0 ]) (# 5F ∷ # 3F ∷ # 0F ∷ []))
+                                        (Equal (# 3F) (# 0F)))))))))))))))))))
+_ = refl
+
+_ :
+  unfold (SameMember (+ 0)) (` "c" ∷ ` "a" ∙ ` "a'" ∷ ` "w" ∷ [])
     ≡
       (Or
         (And
@@ -534,7 +663,7 @@ _ :
                   (Equal (` "a" ∙ ` "a'") (atom "S" ∙ # 1F))
                   (And
                     (Equal (` "w") (atom "S" ∙ # 0F))
-                    (Atomic (SameMember 0) (atom "Nat" ∷ # 1F ∷ # 0F ∷ [])))))))
+                    (Atomic (SameMember (+ 0)) (atom "Nat" ∷ # 1F ∷ # 0F ∷ [])))))))
           (Or
             (Ex
               (And
@@ -554,11 +683,11 @@ _ :
                           (And
                             (Equal (` "w") (# 0F))
                             (And
-                              (Atomic (SameType 0) (atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ []))
+                              (Atomic (SameType (+ 0)) (atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ []))
                               (All
                                 (All
                                   (Imp
-                                    (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                    (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                     (Ex
                                       (Ex
                                         (Ex
@@ -571,7 +700,7 @@ _ :
                                               (And
                                                 (Ex
                                                   (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 6F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                                (Atomic (SameMember 0) (# 2F ∷ # 1F ∷ # 0F ∷ [])))))))))))))))))))
+                                                (Atomic (SameMember (+ 0)) (# 2F ∷ # 1F ∷ # 0F ∷ [])))))))))))))))))))
               (Or
                 (Ex
                   (Ex
@@ -584,16 +713,16 @@ _ :
                             (And
                               (Equal (` "w") (# 0F))
                               (And
-                                (Atomic (SameType 0) (atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ []))
+                                (Atomic (SameType (+ 0)) (atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ []))
                                 (All
                                   (All
                                     (Imp
-                                      (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                      (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                       (Ex
                                         (And
                                           (Ex
                                             (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 6F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                          (Atomic (SameMember 0) (# 0F ∷ # 4F ∷ # 3F ∷ [])))))))))))))))
+                                          (Atomic (SameMember (+ 0)) (# 0F ∷ # 4F ∷ # 3F ∷ [])))))))))))))))
                 (Or
                   (Ex
                     (Ex
@@ -609,13 +738,13 @@ _ :
                                     (And
                                       (Equal (` "w") (# 2F ∙ # 1F))
                                       (And
-                                        (Atomic (SameType 0) (atom "Sigma" ∙ # 6F ∙ # 5F ∙ atom "Nil" ∷ atom "Sigma" ∙ # 6F ∙ # 5F ∙ atom "Nil" ∷ []))
+                                        (Atomic (SameType (+ 0)) (atom "Sigma" ∙ # 6F ∙ # 5F ∙ atom "Nil" ∷ atom "Sigma" ∙ # 6F ∙ # 5F ∙ atom "Nil" ∷ []))
                                         (And
-                                          (Atomic (SameMember 0) (# 6F ∷ # 4F ∷ # 2F ∷ []))
+                                          (Atomic (SameMember (+ 0)) (# 6F ∷ # 4F ∷ # 2F ∷ []))
                                           (And
                                             (Ex
                                               (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 6F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                            (Atomic (SameMember 0) (# 0F ∷ # 3F ∷ # 1F ∷ [])))))))))))))))
+                                            (Atomic (SameMember (+ 0)) (# 0F ∷ # 3F ∷ # 1F ∷ [])))))))))))))))
                   (Or
                     (Ex
                       (Ex
@@ -630,13 +759,13 @@ _ :
                                     (And
                                       (Equal (` "w") (# 2F))
                                       (And
-                                        (Atomic (SameType 0) (atom "Set" ∙ # 5F ∙ # 4F ∙ atom "Nil" ∷ atom "Set" ∙ # 5F ∙ # 4F ∙ atom "Nil" ∷ []))
+                                        (Atomic (SameType (+ 0)) (atom "Set" ∙ # 5F ∙ # 4F ∙ atom "Nil" ∷ atom "Set" ∙ # 5F ∙ # 4F ∙ atom "Nil" ∷ []))
                                         (And
-                                          (Atomic (SameMember 0) (# 5F ∷ # 3F ∷ # 2F ∷ []))
+                                          (Atomic (SameMember (+ 0)) (# 5F ∷ # 3F ∷ # 2F ∷ []))
                                           (And
                                             (Ex
                                               (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ [])))
-                                            (Atomic (SameMember 0) (# 1F ∷ # 0F ∷ # 0F ∷ []))))))))))))))
+                                            (Atomic (SameMember (+ 0)) (# 1F ∷ # 0F ∷ # 0F ∷ []))))))))))))))
                     (Ex
                       (Ex
                         (Ex
@@ -647,12 +776,12 @@ _ :
                               (And
                                 (Equal (` "w") (atom "Refl"))
                                 (And
-                                  (Atomic (SameType 0) (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil" ∷ atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil" ∷ []))
-                                  (Atomic (SameMember 0) (# 2F ∷ # 1F ∷ # 0F ∷ []))))))))))))))))
+                                  (Atomic (SameType (+ 0)) (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil" ∷ atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil" ∷ []))
+                                  (Atomic (SameMember (+ 0)) (# 2F ∷ # 1F ∷ # 0F ∷ []))))))))))))))))
 _ = refl
 
 _ :
-  unfold (SameMember 2) (atom "U" ∙ (atom "S" ∙ atom "Z") ∙ atom "Nil" ∷ ` "x" ∷ ` "y" ∷ [])
+  unfold (SameMember (+ 2)) (atom "U" ∙ (atom "S" ∙ atom "Z") ∙ atom "Nil" ∷ ` "x" ∷ ` "y" ∷ [])
     ≡
       (Or
         (And
@@ -669,7 +798,7 @@ _ :
                   (Equal (` "x") (atom "S" ∙ # 1F))
                   (And
                     (Equal (` "y") (atom "S" ∙ # 0F))
-                    (Atomic (SameMember 2) (atom "Nat" ∷ # 1F ∷ # 0F ∷ [])))))))
+                    (Atomic (SameMember (+ 2)) (atom "Nat" ∷ # 1F ∷ # 0F ∷ [])))))))
           (Or
             (Ex
               (And
@@ -689,11 +818,11 @@ _ :
                           (And
                             (Equal (` "y") (# 0F))
                             (And
-                              (Atomic (SameType 2) (atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ []))
+                              (Atomic (SameType (+ 2)) (atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ []))
                               (All
                                 (All
                                   (Imp
-                                    (Atomic (SameMember 2) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                    (Atomic (SameMember (+ 2)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                     (Ex
                                       (Ex
                                         (Ex
@@ -706,7 +835,7 @@ _ :
                                               (And
                                                 (Ex
                                                   (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 6F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                                (Atomic (SameMember 2) (# 2F ∷ # 1F ∷ # 0F ∷ [])))))))))))))))))))
+                                                (Atomic (SameMember (+ 2)) (# 2F ∷ # 1F ∷ # 0F ∷ [])))))))))))))))))))
               (Or
                 (Ex
                   (Ex
@@ -719,16 +848,16 @@ _ :
                             (And
                               (Equal (` "y") (# 0F))
                               (And
-                                (Atomic (SameType 2) (atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ []))
+                                (Atomic (SameType (+ 2)) (atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ []))
                                 (All
                                   (All
                                     (Imp
-                                      (Atomic (SameMember 2) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                      (Atomic (SameMember (+ 2)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                       (Ex
                                         (And
                                           (Ex
                                             (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 6F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                          (Atomic (SameMember 2) (# 0F ∷ # 4F ∷ # 3F ∷ [])))))))))))))))
+                                          (Atomic (SameMember (+ 2)) (# 0F ∷ # 4F ∷ # 3F ∷ [])))))))))))))))
                 (Or
                   (Ex
                     (Ex
@@ -744,13 +873,13 @@ _ :
                                     (And
                                       (Equal (` "y") (# 2F ∙ # 1F))
                                       (And
-                                        (Atomic (SameType 2) (atom "Sigma" ∙ # 6F ∙ # 5F ∙ atom "Nil" ∷ atom "Sigma" ∙ # 6F ∙ # 5F ∙ atom "Nil" ∷ []))
+                                        (Atomic (SameType (+ 2)) (atom "Sigma" ∙ # 6F ∙ # 5F ∙ atom "Nil" ∷ atom "Sigma" ∙ # 6F ∙ # 5F ∙ atom "Nil" ∷ []))
                                         (And
-                                          (Atomic (SameMember 2) (# 6F ∷ # 4F ∷ # 2F ∷ []))
+                                          (Atomic (SameMember (+ 2)) (# 6F ∷ # 4F ∷ # 2F ∷ []))
                                           (And
                                             (Ex
                                               (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 6F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                            (Atomic (SameMember 2) (# 0F ∷ # 3F ∷ # 1F ∷ [])))))))))))))))
+                                            (Atomic (SameMember (+ 2)) (# 0F ∷ # 3F ∷ # 1F ∷ [])))))))))))))))
                   (Or
                     (Ex
                       (Ex
@@ -765,13 +894,13 @@ _ :
                                     (And
                                       (Equal (` "y") (# 2F))
                                       (And
-                                        (Atomic (SameType 2) (atom "Set" ∙ # 5F ∙ # 4F ∙ atom "Nil" ∷ atom "Set" ∙ # 5F ∙ # 4F ∙ atom "Nil" ∷ []))
+                                        (Atomic (SameType (+ 2)) (atom "Set" ∙ # 5F ∙ # 4F ∙ atom "Nil" ∷ atom "Set" ∙ # 5F ∙ # 4F ∙ atom "Nil" ∷ []))
                                         (And
-                                          (Atomic (SameMember 2) (# 5F ∷ # 3F ∷ # 2F ∷ []))
+                                          (Atomic (SameMember (+ 2)) (# 5F ∷ # 3F ∷ # 2F ∷ []))
                                           (And
                                             (Ex
                                               (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ [])))
-                                            (Atomic (SameMember 2) (# 1F ∷ # 0F ∷ # 0F ∷ []))))))))))))))
+                                            (Atomic (SameMember (+ 2)) (# 1F ∷ # 0F ∷ # 0F ∷ []))))))))))))))
                     (Or
                       (Ex
                         (Ex
@@ -783,8 +912,8 @@ _ :
                                 (And
                                   (Equal (` "y") (atom "Refl"))
                                   (And
-                                    (Atomic (SameType 2) (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil" ∷ atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil" ∷ []))
-                                    (Atomic (SameMember 2) (# 2F ∷ # 1F ∷ # 0F ∷ [])))))))))
+                                    (Atomic (SameType (+ 2)) (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil" ∷ atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil" ∷ []))
+                                    (Atomic (SameMember (+ 2)) (# 2F ∷ # 1F ∷ # 0F ∷ [])))))))))
                       (Or
                         (Ex
                           (Ex
@@ -794,7 +923,7 @@ _ :
                                 (Equal (` "x") (# 1F))
                                 (And
                                   (Equal (` "y") (# 0F))
-                                  (Atomic (SameType 0) (# 1F ∷ # 0F ∷ [])))))))
+                                  (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ [])))))))
                         (Or
                           (Ex
                             (Ex
@@ -804,7 +933,7 @@ _ :
                                   (Equal (` "x") (# 1F))
                                   (And
                                     (Equal (` "y") (# 0F))
-                                    (Atomic (SameType 1) (# 1F ∷ # 0F ∷ [])))))))
+                                    (Atomic (SameType (+ 1)) (# 1F ∷ # 0F ∷ [])))))))
                           (Ex
                             (Ex
                               (Ex
@@ -814,7 +943,142 @@ _ :
                                     (Equal (` "x") (# 1F))
                                     (And
                                       (Equal (` "y") (# 0F))
-                                      (Atomic (SameMember 1) (# 2F ∷ # 1F ∷ # 0F ∷ []))))))))))))))))))
+                                      (Atomic (SameMember (+ 1)) (# 2F ∷ # 1F ∷ # 0F ∷ []))))))))))))))))))
+_ = refl
+
+_ :
+  unfold (SameMember -[1+ 2 ]) (` "t" ∷ ` "a" ∷ ` "b" ∷ [])
+    ≡
+      (Or
+        (And
+          (Equal (` "t") (atom "Nat"))
+          (And
+            (Equal (` "a") (atom "Z"))
+            (Equal (` "b") (atom "Z"))))
+        (Or
+          (Ex
+            (Ex
+              (And
+                (Equal (` "t") (atom "Nat"))
+                (And
+                  (Equal (` "a") (atom "S" ∙ # 1F))
+                  (And
+                    (Equal (` "b") (atom "S" ∙ # 0F))
+                    (Atomic (SameMember -[1+ 2 ]) (atom "Nat" ∷ # 1F ∷ # 0F ∷ [])))))))
+          (Or
+            (Ex
+              (And
+                (Equal (` "t") (atom "Tree"))
+                (And
+                  (Equal (` "a") (# 0F))
+                  (Equal (` "b") (# 0F)))))
+            (Or
+              (Ex
+                (Ex
+                  (Ex
+                    (Ex
+                      (And
+                        (Equal (` "t") (atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil"))
+                        (And
+                          (Equal (` "a") (# 1F))
+                          (And
+                            (Equal (` "b") (# 0F))
+                            (And
+                              (Atomic (SameType -[1+ 2 ]) (atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ []))
+                              (All
+                                (All
+                                  (Imp
+                                    (Atomic (SameMember -[1+ 2 ]) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                    (Ex
+                                      (Ex
+                                        (Ex
+                                          (And
+                                            (Ex
+                                              (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 8F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ atom "Nil" ∷ # 3F ∷ [])))
+                                            (And
+                                              (Ex
+                                                (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ [])))
+                                              (And
+                                                (Ex
+                                                  (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 6F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
+                                                (Atomic (SameMember -[1+ 2 ]) (# 2F ∷ # 1F ∷ # 0F ∷ [])))))))))))))))))))
+              (Or
+                (Ex
+                  (Ex
+                    (Ex
+                      (Ex
+                        (And
+                          (Equal (` "t") (atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil"))
+                          (And
+                            (Equal (` "a") (# 1F))
+                            (And
+                              (Equal (` "b") (# 0F))
+                              (And
+                                (Atomic (SameType -[1+ 2 ]) (atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil" ∷ []))
+                                (All
+                                  (All
+                                    (Imp
+                                      (Atomic (SameMember -[1+ 2 ]) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                      (Ex
+                                        (And
+                                          (Ex
+                                            (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 6F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
+                                          (Atomic (SameMember -[1+ 2 ]) (# 0F ∷ # 4F ∷ # 3F ∷ [])))))))))))))))
+                (Or
+                  (Ex
+                    (Ex
+                      (Ex
+                        (Ex
+                          (Ex
+                            (Ex
+                              (Ex
+                                (And
+                                  (Equal (` "t") (atom "Sigma" ∙ # 6F ∙ # 5F ∙ atom "Nil"))
+                                  (And
+                                    (Equal (` "a") (# 4F ∙ # 3F))
+                                    (And
+                                      (Equal (` "b") (# 2F ∙ # 1F))
+                                      (And
+                                        (Atomic (SameType -[1+ 2 ]) (atom "Sigma" ∙ # 6F ∙ # 5F ∙ atom "Nil" ∷ atom "Sigma" ∙ # 6F ∙ # 5F ∙ atom "Nil" ∷ []))
+                                        (And
+                                          (Atomic (SameMember -[1+ 2 ]) (# 6F ∷ # 4F ∷ # 2F ∷ []))
+                                          (And
+                                            (Ex
+                                              (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 6F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
+                                            (Atomic (SameMember -[1+ 2 ]) (# 0F ∷ # 3F ∷ # 1F ∷ [])))))))))))))))
+                  (Or
+                    (Ex
+                      (Ex
+                        (Ex
+                          (Ex
+                            (Ex
+                              (Ex
+                                (And
+                                  (Equal (` "t") (atom "Set" ∙ # 5F ∙ # 4F ∙ atom "Nil"))
+                                  (And
+                                    (Equal (` "a") (# 3F))
+                                    (And
+                                      (Equal (` "b") (# 2F))
+                                      (And
+                                        (Atomic (SameType -[1+ 2 ]) (atom "Set" ∙ # 5F ∙ # 4F ∙ atom "Nil" ∷ atom "Set" ∙ # 5F ∙ # 4F ∙ atom "Nil" ∷ []))
+                                        (And
+                                          (Atomic (SameMember -[1+ 2 ]) (# 5F ∷ # 3F ∷ # 2F ∷ []))
+                                          (And
+                                            (Ex
+                                              (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ [])))
+                                            (Atomic (SameMember -[1+ 2 ]) (# 1F ∷ # 0F ∷ # 0F ∷ []))))))))))))))
+                    (Ex
+                      (Ex
+                        (Ex
+                          (And
+                            (Equal (` "t") (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil"))
+                            (And
+                              (Equal (` "a") (atom "Refl"))
+                              (And
+                                (Equal (` "b") (atom "Refl"))
+                                (And
+                                  (Atomic (SameType -[1+ 2 ]) (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil" ∷ atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil" ∷ []))
+                                  (Atomic (SameMember -[1+ 2 ]) (# 2F ∷ # 1F ∷ # 0F ∷ []))))))))))))))))
 _ = refl
 
 _ : eval 0 (atom "Nil") (atom "Quote" ∙ atom "A" ∙ atom "Nil") ≡ nothing
@@ -1088,7 +1352,7 @@ _ = refl
 _ :
   check
     (proof (Fold
-      (SameType 0)
+      (SameType (+ 0))
       (atom "Nat" ∷ atom "Nat" ∷ [])
       (proof (OrI1
         (proof (AndI
@@ -1096,16 +1360,16 @@ _ :
             (atom "Nat")))
           (proof (Refl
             (atom "Nat")))))
-        (Or (And (Equal (atom "Nat") (atom "Tree")) (Equal (atom "Nat") (atom "Tree"))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Pi" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType 0) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Isect" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType 0) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Sigma" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Sigma" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType 0) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Set" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Set" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType 0) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Ex (Ex (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Id" ∙ # 5F ∙ # 4F ∙ # 3F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 5F ∷ # 2F ∷ [])) (And (Or (Atomic (SameMember 0) (# 5F ∷ # 4F ∷ # 1F ∷ [])) (Equal (# 4F) (# 1F))) (Or (Atomic (SameMember 0) (# 5F ∷ # 3F ∷ # 0F ∷ [])) (Equal (# 3F) (# 0F))))))))))))))))))))))
+        (Or (And (Equal (atom "Nat") (atom "Tree")) (Equal (atom "Nat") (atom "Tree"))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Pi" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Isect" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Sigma" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Sigma" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Set" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Set" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Ex (Ex (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Id" ∙ # 5F ∙ # 4F ∙ # 3F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 5F ∷ # 2F ∷ [])) (And (Or (Atomic (SameMember (+ 0)) (# 5F ∷ # 4F ∷ # 1F ∷ [])) (Equal (# 4F) (# 1F))) (Or (Atomic (SameMember (+ 0)) (# 5F ∷ # 3F ∷ # 0F ∷ [])) (Equal (# 3F) (# 0F))))))))))))))))))))))
     ≡ just ([] ⊦
-      (Atomic (SameType 0) (atom "Nat" ∷ atom "Nat" ∷ [])))
+      (Atomic (SameType (+ 0)) (atom "Nat" ∷ atom "Nat" ∷ [])))
 _ = refl
 
 _ :
   check
     (proof (Unfold
       (proof (Fold
-        (SameType 0)
+        (SameType (+ 0))
         (atom "Nat" ∷ atom "Nat" ∷ [])
         (proof (OrI1
           (proof (AndI
@@ -1113,7 +1377,7 @@ _ :
               (atom "Nat")))
             (proof (Refl
               (atom "Nat")))))
-          (Or (And (Equal (atom "Nat") (atom "Tree")) (Equal (atom "Nat") (atom "Tree"))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Pi" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType 0) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Isect" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType 0) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Sigma" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Sigma" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType 0) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Set" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Set" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType 0) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Ex (Ex (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Id" ∙ # 5F ∙ # 4F ∙ # 3F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 5F ∷ # 2F ∷ [])) (And (Or (Atomic (SameMember 0) (# 5F ∷ # 4F ∷ # 1F ∷ [])) (Equal (# 4F) (# 1F))) (Or (Atomic (SameMember 0) (# 5F ∷ # 3F ∷ # 0F ∷ [])) (Equal (# 3F) (# 0F))))))))))))))))))))))))
+          (Or (And (Equal (atom "Nat") (atom "Tree")) (Equal (atom "Nat") (atom "Tree"))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Pi" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Isect" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Sigma" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Sigma" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Set" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Set" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Ex (Ex (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Id" ∙ # 5F ∙ # 4F ∙ # 3F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 5F ∷ # 2F ∷ [])) (And (Or (Atomic (SameMember (+ 0)) (# 5F ∷ # 4F ∷ # 1F ∷ [])) (Equal (# 4F) (# 1F))) (Or (Atomic (SameMember (+ 0)) (# 5F ∷ # 3F ∷ # 0F ∷ [])) (Equal (# 3F) (# 0F))))))))))))))))))))))))
     ≡ just ([] ⊦
       (Or
         (And
@@ -1133,11 +1397,11 @@ _ :
                       (And
                         (Equal (atom "Nat") (atom "Pi" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                         (And
-                          (Atomic (SameType 0) (# 3F ∷ # 1F ∷ []))
+                          (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ []))
                           (All
                             (All
                               (Imp
-                                (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                 (Ex
                                   (Ex
                                     (And
@@ -1146,7 +1410,7 @@ _ :
                                       (And
                                         (Ex
                                           (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                        (Atomic (SameType 0) (# 1F ∷ # 0F ∷ []))))))))))))))))
+                                        (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ []))))))))))))))))
             (Or
               (Ex
                 (Ex
@@ -1157,11 +1421,11 @@ _ :
                         (And
                           (Equal (atom "Nat") (atom "Isect" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                           (And
-                            (Atomic (SameType 0) (# 3F ∷ # 1F ∷ []))
+                            (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ []))
                             (All
                               (All
                                 (Imp
-                                  (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                  (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                   (Ex
                                     (Ex
                                       (And
@@ -1170,7 +1434,7 @@ _ :
                                         (And
                                           (Ex
                                             (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                          (Atomic (SameType 0) (# 1F ∷ # 0F ∷ []))))))))))))))))
+                                          (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ []))))))))))))))))
               (Or
                 (Ex
                   (Ex
@@ -1181,11 +1445,11 @@ _ :
                           (And
                             (Equal (atom "Nat") (atom "Sigma" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                             (And
-                              (Atomic (SameType 0) (# 3F ∷ # 1F ∷ []))
+                              (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ []))
                               (All
                                 (All
                                   (Imp
-                                    (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                    (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                     (Ex
                                       (Ex
                                         (And
@@ -1194,7 +1458,7 @@ _ :
                                           (And
                                             (Ex
                                               (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                            (Atomic (SameType 0) (# 1F ∷ # 0F ∷ []))))))))))))))))
+                                            (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ []))))))))))))))))
                 (Or
                   (Ex
                     (Ex
@@ -1205,11 +1469,11 @@ _ :
                             (And
                               (Equal (atom "Nat") (atom "Set" ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                               (And
-                                (Atomic (SameType 0) (# 3F ∷ # 1F ∷ []))
+                                (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ []))
                                 (All
                                   (All
                                     (Imp
-                                      (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ []))
+                                      (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ []))
                                       (Ex
                                         (Ex
                                           (And
@@ -1218,7 +1482,7 @@ _ :
                                             (And
                                               (Ex
                                                 (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ [])))
-                                              (Atomic (SameType 0) (# 1F ∷ # 0F ∷ []))))))))))))))))
+                                              (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ []))))))))))))))))
                   (Ex
                     (Ex
                       (Ex
@@ -1230,13 +1494,13 @@ _ :
                                 (And
                                   (Equal (atom "Nat") (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil"))
                                   (And
-                                    (Atomic (SameType 0) (# 5F ∷ # 2F ∷ []))
+                                    (Atomic (SameType (+ 0)) (# 5F ∷ # 2F ∷ []))
                                     (And
                                       (Or
-                                        (Atomic (SameMember 0) (# 5F ∷ # 4F ∷ # 1F ∷ []))
+                                        (Atomic (SameMember (+ 0)) (# 5F ∷ # 4F ∷ # 1F ∷ []))
                                         (Equal (# 4F) (# 1F)))
                                       (Or
-                                        (Atomic (SameMember 0) (# 5F ∷ # 3F ∷ # 0F ∷ []))
+                                        (Atomic (SameMember (+ 0)) (# 5F ∷ # 3F ∷ # 0F ∷ []))
                                         (Equal (# 3F) (# 0F))))))))))))))))))))
 _ = refl
 
@@ -1245,7 +1509,7 @@ _ :
     (proof (Cited
       "numbers"
       (proof (Fold
-        (SameType 0)
+        (SameType (+ 0))
         (atom "Nat" ∷ atom "Nat" ∷ [])
         (proof (OrI1
           (proof (AndI
@@ -1253,9 +1517,9 @@ _ :
               (atom "Nat")))
             (proof (Refl
               (atom "Nat")))))
-          (Or (And (Equal (atom "Nat") (atom "Tree")) (Equal (atom "Nat") (atom "Tree"))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Pi" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType 0) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Isect" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType 0) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Sigma" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Sigma" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType 0) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Set" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Set" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember 0) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType 0) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Ex (Ex (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Id" ∙ # 5F ∙ # 4F ∙ # 3F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType 0) (# 5F ∷ # 2F ∷ [])) (And (Or (Atomic (SameMember 0) (# 5F ∷ # 4F ∷ # 1F ∷ [])) (Equal (# 4F) (# 1F))) (Or (Atomic (SameMember 0) (# 5F ∷ # 3F ∷ # 0F ∷ [])) (Equal (# 3F) (# 0F))))))))))))))))))))))))
+          (Or (And (Equal (atom "Nat") (atom "Tree")) (Equal (atom "Nat") (atom "Tree"))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Pi" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Pi" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Isect" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Isect" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Sigma" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Sigma" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Or (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Set" ∙ # 3F ∙ # 2F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Set" ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 3F ∷ # 1F ∷ [])) (All (All (Imp (Atomic (SameMember (+ 0)) (# 5F ∷ # 1F ∷ # 0F ∷ [])) (Ex (Ex (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 7F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 4F ∙ atom "Nil") ∙ atom "Nil" ∷ # 2F ∷ []))) (And (Ex (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ atom "App" ∙ (atom "Quote" ∙ # 5F ∙ atom "Nil") ∙ (atom "Quote" ∙ # 3F ∙ atom "Nil") ∙ atom "Nil" ∷ # 1F ∷ []))) (Atomic (SameType (+ 0)) (# 1F ∷ # 0F ∷ [])))))))))))))))) (Ex (Ex (Ex (Ex (Ex (Ex (And (Equal (atom "Nat") (atom "Id" ∙ # 5F ∙ # 4F ∙ # 3F ∙ atom "Nil")) (And (Equal (atom "Nat") (atom "Id" ∙ # 2F ∙ # 1F ∙ # 0F ∙ atom "Nil")) (And (Atomic (SameType (+ 0)) (# 5F ∷ # 2F ∷ [])) (And (Or (Atomic (SameMember (+ 0)) (# 5F ∷ # 4F ∷ # 1F ∷ [])) (Equal (# 4F) (# 1F))) (Or (Atomic (SameMember (+ 0)) (# 5F ∷ # 3F ∷ # 0F ∷ [])) (Equal (# 3F) (# 0F))))))))))))))))))))))))
     ≡ just ([] ⊦
-      (Atomic (SameType 0) (atom "Nat" ∷ atom "Nat" ∷ [])))
+      (Atomic (SameType (+ 0)) (atom "Nat" ∷ atom "Nat" ∷ [])))
 _ = refl
 
 _ :
@@ -1320,7 +1584,7 @@ _ = refl
 _ :
   check
     (proof (Fold
-      (SameType 0)
+      (SameType (+ 0))
       (atom "Nat" ∷ [])
       (proof (Refl
         (atom "Nat")))))
@@ -1330,7 +1594,7 @@ _ = refl
 _ :
   check
     (proof (Fold
-      (SameType 0)
+      (SameType (+ 0))
       (atom "Nat" ∷ atom "Nat" ∷ [])
       (proof (Refl
         (atom "Nat")))))
@@ -1349,7 +1613,7 @@ _ :
   check
     (proof (Unfold
       (proof (Assume
-        (Atomic (SameType 0) (atom "Nat" ∷ []))))))
+        (Atomic (SameType (+ 0)) (atom "Nat" ∷ []))))))
     ≡ nothing
 _ = refl
 

@@ -7,7 +7,7 @@ module Equality where
 open import Data.Fin.Properties using () renaming (_≟_ to _≟ᶠⁱⁿ_)
 open import Data.List using (List; []; _∷_)
 open import Data.Nat using (ℕ)
-open import Data.Nat.Properties using () renaming (_≟_ to _≟ᴺ_)
+open import Data.Integer.Properties using () renaming (_≟_ to _≟ᶻ_)
 open import Data.String.Properties using () renaming (_≟_ to _≟ˢ_)
 open import Relation.Binary.Definitions using (DecidableEquality)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
@@ -73,13 +73,13 @@ Evaluates ≟ᵖ Evaluates = yes refl
 Evaluates ≟ᵖ SameType _ = no λ ()
 Evaluates ≟ᵖ SameMember _ = no λ ()
 SameType _ ≟ᵖ Evaluates = no λ ()
-SameType i ≟ᵖ SameType j with i ≟ᴺ j
+SameType i ≟ᵖ SameType j with i ≟ᶻ j
 ... | yes refl = yes refl
 ... | no ne = no λ { refl → ne refl }
 SameType _ ≟ᵖ SameMember _ = no λ ()
 SameMember _ ≟ᵖ Evaluates = no λ ()
 SameMember _ ≟ᵖ SameType _ = no λ ()
-SameMember i ≟ᵖ SameMember j with i ≟ᴺ j
+SameMember i ≟ᵖ SameMember j with i ≟ᶻ j
 ... | yes refl = yes refl
 ... | no ne = no λ { refl → ne refl }
 

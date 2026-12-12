@@ -5,6 +5,7 @@
 module Examples where
 
 open import Data.Fin using (zero)
+open import Data.Integer using (+_)
 open import Data.List using ([]; _∷_)
 open import Data.List.Relation.Unary.All using ([])
 open import Data.Product using (Σ-syntax; _,_)
@@ -39,9 +40,9 @@ every-tree-equals-itself = induct (Equal (var (bound zero)) (var (bound zero))) 
       allI (named "x") [] (allI (named "y") [] (impI (Equal x x) (impI (Equal y y) (refl′ (x ∙ y)))))
 
 -- By the first clause of the predicate.
-the-numbers-are-a-type : [] ⊢ EqType 0 TNat TNat
+the-numbers-are-a-type : [] ⊢ EqType (+ 0) TNat TNat
 the-numbers-are-a-type =
-  fold (SameType 0) (TNat ∷ TNat ∷ []) refl (orI1 (andI (refl′ TNat) (refl′ TNat)) _)
+  fold (SameType (+ 0)) (TNat ∷ TNat ∷ []) refl (orI1 (andI (refl′ TNat) (refl′ TNat)) _)
 
 -- By running it.
 the-identity-returns-its-argument :

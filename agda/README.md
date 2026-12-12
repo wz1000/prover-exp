@@ -66,8 +66,10 @@ with it. They differ where it does not matter to what is accepted:
   steps, by the same number, which is what lets Agda accept it. A step
   is spent on the way into each nesting, so the bound is never met
   first.
-- A level is a natural number here and an `Int` there. The parser reads
-  a level as a numeral without a sign, so a negative one is not written.
+- A level is any integer here and an `Int` there, and the two part at
+  the least `Int`. A level under the lowest has no universes below it;
+  but at the least `Int` the kernel's `n - 1` wraps around, and it has
+  a clause for each of some 2⁶³ universes. That level is not covered.
 
 `Agreement.agda` closes part of this gap by computing. It is written by
 the kernel's tests (`test/AgdaSpec.hs`) from what the kernel returns,

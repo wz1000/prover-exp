@@ -4,6 +4,7 @@
 -- clauses.
 module Typing where
 
+open import Data.Integer using (ℤ; +_)
 open import Data.List using (List; []; _∷_; length; applyUpTo)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.List.Relation.Unary.Any.Properties using (++⁺ˡ; ++⁺ʳ; ++⁻; applyUpTo⁺; applyUpTo⁻)
@@ -41,14 +42,14 @@ private
   -- The clause for the level below.
 
   type-lower : ∀ l η → Some (lowerTypes l) (types η x₀ x₁) → Typeᴹ l x₀ x₁
-  type-lower (suc l) η (c₀ (t , t′ , refl , refl , p)) = Next.lift l p
+  type-lower (+ suc l) η (c₀ (t , t′ , refl , refl , p)) = Next.lift l p
 
   member-lower : ∀ l η → Some (lowerMembers l) (members η x₀ x₁ x₂) → Memberᴹ l x₀ x₁ x₂
-  member-lower (suc l) η (c₀ (t , a , b , refl , refl , refl , p , e)) =
+  member-lower (+ suc l) η (c₀ (t , a , b , refl , refl , refl , p , e)) =
     Next.lift l p , Next.lift-el l p e
 
-module _ (l : ℕ) (η : Env 0) where
-  open OfLevel l
+module _ (l : ℤ) (η : Env 0) where
+  open OfLevel (below l)
 
   private
     -- A family as the clauses have it, over the members of its domain,
@@ -88,7 +89,7 @@ module _ (l : ℕ) (η : Env 0) where
     type-formed (c₆ (t , a , b , t′ , a′ , b′ , refl , refl , pt , ea , eb)) =
       ident pt (end pt ea) (end pt eb)
 
-    type-universe : ∀ {i} → i < l → ⟦ disjunct (universeType i) ⟧ (types η x₀ x₁) → Ty x₀ x₁
+    type-universe : ∀ {i} → i < below l → ⟦ disjunct (universeType i) ⟧ (types η x₀ x₁) → Ty x₀ x₁
     type-universe {i = i} lt (e₀ , e₁) = given (≡-trans e₀ same) (≡-trans e₁ same)
       where
         same = cong (λ z → TUniverse z) (embed-sem (numeral i) _)
@@ -99,7 +100,7 @@ module _ (l : ℕ) (η : Env 0) where
     from-type : Some (sameType l) (types η x₀ x₁) → Ty x₀ x₁
     from-type h with ++⁻ (typeFormers l) h
     ... | inj₁ formed = type-formed formed
-    ... | inj₂ rest with ++⁻ (applyUpTo universeType l) rest
+    ... | inj₂ rest with ++⁻ (applyUpTo universeType (below l)) rest
     ... | inj₂ lower = type-lower l η lower
     ... | inj₁ universes with applyUpTo⁻ universeType universes
     ... | i , lt , u = type-universe lt u
@@ -108,9 +109,9 @@ module _ (l : ℕ) (η : Env 0) where
     formed-type = ++⁺ˡ
 
     universe-type :
-      ∀ {i} → i < l → ⟦ disjunct (universeType i) ⟧ (types η x₀ x₁) → Some (sameType l) (types η x₀ x₁)
+      ∀ {i} → i < below l → ⟦ disjunct (universeType i) ⟧ (types η x₀ x₁) → Some (sameType l) (types η x₀ x₁)
     universe-type lt u =
-      ++⁺ʳ (typeFormers l) (++⁺ˡ {xs = applyUpTo universeType l} (applyUpTo⁺ universeType u lt))
+      ++⁺ʳ (typeFormers l) (++⁺ˡ {xs = applyUpTo universeType (below l)} (applyUpTo⁺ universeType u lt))
 
     to-type : Ty x₀ x₁ → Some (sameType l) (types η x₀ x₁)
     to-type nat = formed-type (c₀ (refl , refl))
@@ -161,7 +162,7 @@ module _ (l : ℕ) (η : Env 0) where
       ident pt ea eb , refl , refl , uv q pt e
 
     member-universe :
-      ∀ {i} → i < l → ⟦ disjunct (universeMember i) ⟧ (members η x₀ x₁ x₂) → Memberᴹ l x₀ x₁ x₂
+      ∀ {i} → i < below l → ⟦ disjunct (universeMember i) ⟧ (members η x₀ x₁ x₂) → Memberᴹ l x₀ x₁ x₂
     member-universe {i = i} lt (a , b , e₀ , refl , refl , p) =
       given (≡-trans e₀ (cong (λ z → TUniverse z) (twice _ _ (numeral i) _)))
       where
@@ -171,7 +172,7 @@ module _ (l : ℕ) (η : Env 0) where
     from-member : Some (sameMember l) (members η x₀ x₁ x₂) → Memberᴹ l x₀ x₁ x₂
     from-member h with ++⁻ (memberFormers l) h
     ... | inj₁ formed = member-formed formed
-    ... | inj₂ rest with ++⁻ (applyUpTo universeMember l) rest
+    ... | inj₂ rest with ++⁻ (applyUpTo universeMember (below l)) rest
     ... | inj₂ lower = member-lower l η lower
     ... | inj₁ universes with applyUpTo⁻ universeMember universes
     ... | i , lt , u = member-universe lt u
@@ -182,11 +183,11 @@ module _ (l : ℕ) (η : Env 0) where
 
     universe-member :
       ∀ {i}
-      → i < l
+      → i < below l
       → ⟦ disjunct (universeMember i) ⟧ (members η x₀ x₁ x₂)
       → Some (sameMember l) (members η x₀ x₁ x₂)
     universe-member lt u =
-      ++⁺ʳ (memberFormers l) (++⁺ˡ {xs = applyUpTo universeMember l} (applyUpTo⁺ universeMember u lt))
+      ++⁺ʳ (memberFormers l) (++⁺ˡ {xs = applyUpTo universeMember (below l)} (applyUpTo⁺ universeMember u lt))
 
     to-member : (p : Ty x₀ x₀) → El p x₁ x₂ → Some (sameMember l) (members η x₀ x₁ x₂)
     to-member nat zero = formed-member (c₀ (refl , refl , refl))

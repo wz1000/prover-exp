@@ -65,6 +65,7 @@ header =
   , ""
   , "open import Data.Fin using (Fin)"
   , "open import Data.Fin.Patterns"
+  , "open import Data.Integer using (+_; -[1+_])"
   , "open import Data.List using ([]; _∷_)"
   , "open import Data.Maybe using (just; nothing)"
   , "open import Data.Nat using (ℕ)"
@@ -92,13 +93,17 @@ header =
 
 -- | The arguments are named as the variables of clauses are, and are of
 -- the shapes the clauses match, so that nothing is left out by chance.
+-- The levels are the lowest, one with levels below it, and ones under
+-- the lowest.
 unfoldings :: [(Pred, [Tm0])]
 unfoldings =
   [ (Evaluates, [free "k", free "u" :. free "r", CApp (free "f") "A", free "v"])
   , (SameType 0, [TPi (free "d") (free "f"), free "t'"])
   , (SameType 2, [free "a", free "b"])
+  , (SameType (-1), [free "a", free "b"])
   , (SameMember 0, [free "c", free "a" :. free "a'", free "w"])
   , (SameMember 2, [TUniverse (numeral 1), free "x", free "y"])
+  , (SameMember (-3), [free "t", free "a", free "b"])
   ]
 
 unfolding :: (Pred, [Tm0]) -> [Text]
@@ -305,8 +310,13 @@ shut ls = init ls <> [last ls <> ")"]
 predicate :: Pred -> Text
 predicate = \case
   Evaluates -> "Evaluates"
-  SameType level -> "(SameType " <> shown level <> ")"
-  SameMember level -> "(SameMember " <> shown level <> ")"
+  SameType level -> "(SameType " <> integer level <> ")"
+  SameMember level -> "(SameMember " <> integer level <> ")"
+  where
+    integer :: Int -> Text
+    integer i
+      | i >= 0 = "(+ " <> shown i <> ")"
+      | otherwise = "-[1+ " <> shown (negate (i + 1)) <> " ]"
 
 listed :: [Text] -> Text
 listed ts = "(" <> Text.intercalate " ∷ " (ts <> ["[]"]) <> ")"

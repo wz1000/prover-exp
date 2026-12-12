@@ -1,14 +1,14 @@
 {-# OPTIONS --safe #-}
 
-open import Data.Nat using (ℕ)
+open import Data.Integer using (ℤ)
 
 open import Syntax
 
 -- The predicate of evaluation, meaning the relation, is a fixed point of
 -- its clauses.
 module Evaluates
-  (Typeᴹ : ℕ → Tree → Tree → Set)
-  (Memberᴹ : ℕ → Tree → Tree → Tree → Set)
+  (Typeᴹ : ℤ → Tree → Tree → Set)
+  (Memberᴹ : ℤ → Tree → Tree → Tree → Set)
   where
 
 open import Data.List using (List; []; _∷_; length)

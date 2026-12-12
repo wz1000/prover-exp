@@ -1,5 +1,6 @@
 {-# OPTIONS --safe #-}
 
+open import Data.Integer using (ℤ)
 open import Data.Nat using (ℕ; zero; suc)
 
 open import Syntax
@@ -8,8 +9,8 @@ open import Syntax
 -- a formula is a set, of the proofs that it holds.
 module Semantics
   (Evalᴹ : Tree → Tree → Tree → Tree → Set)
-  (Typeᴹ : ℕ → Tree → Tree → Set)
-  (Memberᴹ : ℕ → Tree → Tree → Tree → Set)
+  (Typeᴹ : ℤ → Tree → Tree → Set)
+  (Memberᴹ : ℤ → Tree → Tree → Tree → Set)
   where
 
 open import Data.Empty using (⊥; ⊥-elim)

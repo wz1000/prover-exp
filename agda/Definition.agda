@@ -4,6 +4,7 @@
 module Definition where
 
 open import Data.Fin.Patterns using (0F; 1F; 2F; 3F; 4F)
+open import Data.Integer using (ℤ; +_; -[1+_])
 open import Data.List using (List; []; _∷_; _++_; map; foldr; applyUpTo)
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.Nat.Show using (show)
@@ -119,7 +120,7 @@ evaluation =
     y = ` "y"
 
 -- Families over equal domains that are equal at equal arguments.
-sameFamily : ℕ → Tm 0 → Tm 0 → Tm 0 → Fm 0
+sameFamily : ℤ → Tm 0 → Tm 0 → Tm 0 → Fm 0
 sameFamily l d f f′ =
   All (All (Imp (EqMember l (up2 d) (# 1F) (# 0F))
     (Ex (Ex (And (applies (up4 f) (# 3F) (# 1F))
@@ -128,12 +129,18 @@ sameFamily l d f f′ =
 universe : ℕ → String
 universe i = "universe-" <> show i
 
+-- How many levels are below a level. A level is any integer, as in the
+-- kernel; one under the lowest has none below it either.
+below : ℤ → ℕ
+below (+ l) = l
+below -[1+ _ ] = 0
+
 -- Types are equal when built alike from equal parts; a type of a lower
 -- level is a type. The clauses come in three lots, as in the kernel:
 -- those every level has, one for each universe below, and one for the
 -- level below if there is one.
 
-typeFormers : ℕ → List Clause
+typeFormers : ℤ → List Clause
 typeFormers l =
   clause "nat" [] (TNat ∷ TNat ∷ []) []
     ∷ clause "tree" [] (TTree ∷ TTree ∷ []) []
@@ -171,15 +178,15 @@ universeType : ℕ → Clause
 universeType i =
   clause (universe i) [] (TUniverse (embed (numeral i)) ∷ TUniverse (embed (numeral i)) ∷ []) []
 
-lowerTypes : ℕ → List Clause
-lowerTypes zero = []
-lowerTypes (suc below) =
-  clause "lower" ("t" ∷ "t'" ∷ []) (` "t" ∷ ` "t'" ∷ []) (EqType below (` "t") (` "t'") ∷ []) ∷ []
+lowerTypes : ℤ → List Clause
+lowerTypes (+ suc l) =
+  clause "lower" ("t" ∷ "t'" ∷ []) (` "t" ∷ ` "t'" ∷ []) (EqType (+ l) (` "t") (` "t'") ∷ []) ∷ []
+lowerTypes _ = []
 
-sameType : ℕ → List Clause
-sameType l = typeFormers l ++ applyUpTo universeType l ++ lowerTypes l
+sameType : ℤ → List Clause
+sameType l = typeFormers l ++ applyUpTo universeType (below l) ++ lowerTypes l
 
-memberFormers : ℕ → List Clause
+memberFormers : ℤ → List Clause
 memberFormers l =
   clause "zero" [] (TNat ∷ Zero ∷ Zero ∷ []) []
     ∷ clause "succ" ("a" ∷ "b" ∷ []) (TNat ∷ Succ a ∷ Succ b ∷ []) (EqMember l TNat a b ∷ [])
@@ -251,20 +258,20 @@ universeMember i =
     (universe i)
     ("a" ∷ "b" ∷ [])
     (TUniverse (embed (numeral i)) ∷ ` "a" ∷ ` "b" ∷ [])
-    (EqType i (` "a") (` "b") ∷ [])
+    (EqType (+ i) (` "a") (` "b") ∷ [])
 
-lowerMembers : ℕ → List Clause
-lowerMembers zero = []
-lowerMembers (suc below) =
+lowerMembers : ℤ → List Clause
+lowerMembers (+ suc l) =
   clause
     "lower"
     ("t" ∷ "a" ∷ "b" ∷ [])
     (` "t" ∷ ` "a" ∷ ` "b" ∷ [])
-    (EqMember below (` "t") (` "a") (` "b") ∷ [])
+    (EqMember (+ l) (` "t") (` "a") (` "b") ∷ [])
     ∷ []
+lowerMembers _ = []
 
-sameMember : ℕ → List Clause
-sameMember l = memberFormers l ++ applyUpTo universeMember l ++ lowerMembers l
+sameMember : ℤ → List Clause
+sameMember l = memberFormers l ++ applyUpTo universeMember (below l) ++ lowerMembers l
 
 clauses : Pred → List Clause
 clauses Evaluates = evaluation

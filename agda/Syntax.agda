@@ -8,6 +8,7 @@ module Syntax where
 
 open import Data.Empty using (⊥)
 open import Data.Fin using (Fin; zero; suc)
+open import Data.Integer using (ℤ)
 open import Data.List using (List; []; _∷_)
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (_×_)
@@ -85,8 +86,8 @@ weaken = sub (λ x → var (up x))
 
 data Pred : Set where
   Evaluates : Pred
-  SameType : ℕ → Pred
-  SameMember : ℕ → Pred
+  SameType : ℤ → Pred
+  SameMember : ℤ → Pred
 
 data Fm (n : ℕ) : Set where
   Equal : Tm n → Tm n → Fm n
