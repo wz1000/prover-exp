@@ -17,16 +17,21 @@ module ProgramEquations where
 open import Data.Bool using (true)
 open import Data.Fin.Patterns using (0F; 1F; 2F; 3F)
 open import Data.List using ([]; _∷_)
-open import Data.List.Relation.Unary.Any using (there)
+open import Data.List.Relation.Unary.All using ([])
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (just)
 open import Data.Product using (Σ-syntax; _×_; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
+import Consistency
+open import Evaluation using (Evalᵣ)
+open import Model using (Typeᴹ; Memberᴹ)
 open import Names
 open import Notations
   using (n-nil; n-left; n-right; n-bound; n-one; l-atom; l-pair; l-left; l-here; l-right; e-atom; e-pair; e-step)
 open import ProgramOrder using (Equations; Program-below; from-equations; put)
 open import Programs
+import Semantics
 open import Step using (Proof; check; _⊦_)
 open import Syntax
 open import UpperBound using (TI)
@@ -187,3 +192,16 @@ private
 lower-bound-with-evaluation :
   ∀ k p₀ → Σ[ π ∈ Proof ] with-evaluation π ≡ true × check π ≡ just ([] ⊦ TI (Program-below k) p₀)
 lower-bound-with-evaluation k p₀ = as-proof (impE (as-derivation (from-equations k p₀)) equations-proved)
+
+-- So the equations are true in the model of the kernel (`Consistency`).
+
+module Kernel = Semantics Evalᵣ Typeᴹ Memberᴹ
+
+private
+  true-of : ∀ {p} → [] ⊩ p → ∀ η → Kernel.⟦ p ⟧ η
+  true-of (proved π [] _ accepted _) η = Consistency.checked π accepted .Consistency.wherever η []
+  true-of (proved π (h ∷ g) _ _ among) η with among (here refl)
+  ... | ()
+
+equations-true : ∀ η → Kernel.⟦ Equations ⟧ η
+equations-true = true-of equations-proved

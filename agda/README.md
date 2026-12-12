@@ -371,7 +371,11 @@ on what continues b ∙ d. So the lower bound has no hypothesis:
 ```agda
 lower-bound-with-evaluation :
   ∀ k p₀ → Σ[ π ∈ Proof ] with-evaluation π ≡ true × check π ≡ just ([] ⊦ TI (Program-below k) p₀)
+equations-true : ∀ η → Kernel.⟦ Equations ⟧ η
 ```
+
+The second is by `Consistency`: what the logic proves is true in the
+model of the kernel.
 
 The program checks what `Exact` reads the atoms as, so the ordinals
 below ω_k are laid in order along its order below ω_k, and all below ε₀
