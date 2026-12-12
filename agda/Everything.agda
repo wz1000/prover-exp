@@ -5,7 +5,9 @@ module Everything where
 
 import Agreement
 import Cantor
+import Closing
 import Consistency
+import Embedding
 import Examples
 import FirstOrder
 import Plain

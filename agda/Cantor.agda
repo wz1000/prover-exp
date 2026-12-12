@@ -306,17 +306,17 @@ fin k = ⟨ finᶜ k ∣ fin-normal k ⟩
 𝟘≤ : 𝟘 ≤ α
 𝟘≤ = le 𝟎≤
 
-≤⊕ : α ≤ α ⊕ β
-≤⊕ {α} {β} = le (≤-⊕ {cnf α} {cnf β})
+≤⊕ : ∀ α β → α ≤ α ⊕ β
+≤⊕ α β = le (≤-⊕ {cnf α} {cnf β})
 
-⊕≤ : β ≤ α ⊕ β
-⊕≤ {β} {α} = le (⊕-≤ {a = cnf α} (normal β))
+⊕≤ : ∀ α β → β ≤ α ⊕ β
+⊕≤ α β = le (⊕-≤ {a = cnf α} (normal β))
 
-⊕-monoʳ : β < γ → α ⊕ β < α ⊕ γ
-⊕-monoʳ {α = α} (lt p) = lt (⊕-mono {a = cnf α} p)
+⊕-monoʳ : ∀ α → β < γ → α ⊕ β < α ⊕ γ
+⊕-monoʳ α (lt p) = lt (⊕-mono {a = cnf α} p)
 
-<⊕𝟙 : α < α ⊕ 𝟙
-<⊕𝟙 {α} = lt (subst (λ x → x <ᶜ cnf α ⊕ᶜ (ω^ 𝟎 + 𝟎)) ⊕-𝟎 (⊕-mono {a = cnf α} zero<))
+<⊕𝟙 : ∀ α → α < α ⊕ 𝟙
+<⊕𝟙 α = lt (subst (λ x → x <ᶜ cnf α ⊕ᶜ (ω^ 𝟎 + 𝟎)) ⊕-𝟎 (⊕-mono {a = cnf α} zero<))
 
 ω^-mono : α < β → ω^⟨ α ⟩ < ω^⟨ β ⟩
 ω^-mono (lt p) = lt (head< p)
@@ -330,4 +330,13 @@ fin<ω (suc k) = lt (head< zero<)
 
 fin-mono : ∀ {j k} → j <ⁿ k → fin j < fin k
 fin-mono p = lt (finᶜ-mono p)
+
+ω² : O
+ω² = ω^⟨ fin 2 ⟩
+
+𝟙<ω : 𝟙 < ω
+𝟙<ω = lt (head< zero<)
+
+ω<ω² : ω < ω²
+ω<ω² = lt (head< (tail< zero<))
 

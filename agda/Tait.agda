@@ -159,6 +159,12 @@ private
   second (_ ∙ r) = r
   second t = t
 
+∙-injectiveˡ : ∀ {l r l′ r′ : Term n} → l ∙ r ≡ l′ ∙ r′ → l ≡ l′
+∙-injectiveˡ refl = refl
+
+∙-injectiveʳ : ∀ {l r l′ r′ : Term n} → l ∙ r ≡ l′ ∙ r′ → r ≡ r′
+∙-injectiveʳ refl = refl
+
 lift-injective : ∀ {u v} → lift {n} u ≡ lift v → u ≡ v
 lift-injective {u = atom s} {atom t} refl = refl
 lift-injective {u = atom _} {_ ∙ _} ()
