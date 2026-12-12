@@ -24,14 +24,19 @@ def veblenJumpAtHigh = fun vj m l a f x s ->
 def rec veblenJumpHigh = fun m l a f x ->
   Isect Tree
     (Clo [veblenJumpHigh, m, l, a, f, x]
-      (App (App (App (App (App (App (App (Quote veblenJumpAtHigh) (Var 1)) (Var 2)) (Var 3)) (Var 4)) (Var 5)) (Var 6)) (Var 0)))
+      (App
+        (App (App (App (App (App (App (Quote veblenJumpAtHigh) (Var 1)) (Var 2)) (Var 3)) (Var 4)) (Var 5)) (Var 6))
+        (Var 0)))
 
 notation veblenJumpedHigh(m, l, a, f) :=
-  Clo [veblenJumpHigh, m, l, a, f] (App (App (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 4)) (Var 5)) (Var 0))
+  Clo [veblenJumpHigh, m, l, a, f]
+    (App (App (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 4)) (Var 5)) (Var 0))
 
 notation veblenSeqsHigh(m, l, a, f, x) :=
   Clo [veblenJumpHigh, m, l, a, f, x]
-    (App (App (App (App (App (App (App (Quote veblenJumpAtHigh) (Var 1)) (Var 2)) (Var 3)) (Var 4)) (Var 5)) (Var 6)) (Var 0))
+    (App
+      (App (App (App (App (App (App (Quote veblenJumpAtHigh) (Var 1)) (Var 2)) (Var 3)) (Var 4)) (Var 5)) (Var 6))
+      (Var 0))
 
 define jumpsToHigh(m, l, s, f, h) := returnsFive(jumpsAlong, veblenJumpHigh, m, l, s, f, h)
 
