@@ -18,13 +18,14 @@ open import Data.Product using (_×_; _,_; proj₁; proj₂)
 open import Data.String using (String)
 open import Data.String.Properties using () renaming (_≟_ to _≟ˢ_)
 open import Data.Unit using (⊤; tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl)
+open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; cong; trans)
 open import Relation.Nullary using (Dec; yes; no; does)
 
 open import Definition using (arity; unfold)
 open import Equality
 open import Evaluator using (eval)
 open import Names
+open import Passed
 open import Rules
 open import Syntax
 
@@ -248,24 +249,6 @@ private
     b c : Bool
     s : Sequent
 
-  then-just : ∀ b {x : Maybe A} {y} → (if b then x else nothing) ≡ just y → (b ≡ true) × (x ≡ just y)
-  then-just true eq = refl , eq
-
-  else-just : ∀ b {x : Maybe A} {y} → (if b then nothing else x) ≡ just y → (b ≡ false) × (x ≡ just y)
-  else-just false eq = refl , eq
-
-  both-true : ∀ b {c} → b ∧ c ≡ true → (b ≡ true) × (c ≡ true)
-  both-true true eq = refl , eq
-
-  both-false : ∀ b {c} → b ∨ c ≡ false → (b ≡ false) × (c ≡ false)
-  both-false false eq = refl , eq
-
-  is : ∀ {P : Set} (decided : Dec P) → does decided ≡ true → P
-  is (yes p) eq = p
-
-  is-not : ∀ {P : Set} (decided : Dec P) → does decided ≡ false → P → ⊥
-  is-not (no ne) eq = ne
-
   freshᵗ : ∀ x (t : Tm n) → mentionsᵗ x t ≡ false → Freshᵗ x t
   freshᵗ x (atom _) eq = tt
   freshᵗ x (l ∙ r) eq with both-false (mentionsᵗ x l) eq
@@ -296,9 +279,6 @@ private
   all-fresh x [] eq = []
   all-fresh x (p ∷ g) eq with both-false (mentions x p) eq
   ... | eqᵖ , eqᵍ = fresh x p eqᵖ ∷ all-fresh x g eqᵍ
-
-  not-true : ∀ b → not b ≡ true → b ≡ false
-  not-true false eq = refl
 
   clashes : ∀ s t → clashing s t ≡ true → Clashes s t
   clashes (atom a) (atom b) eq = atoms (is-not (a ≟ˢ b) (not-true _ eq))
@@ -411,3 +391,138 @@ mutual
   premises-derive (EvalRun budget env code) refl = tt
   premises-derive (Cited name a) eq with check a in eqᵃ
   premises-derive (Cited name a) refl | just _ = check-derives a eqᵃ
+
+-- A rule as it is applied, without what it is applied to.
+forget : ∀ {R : Set} → Rule R → Rule ⊤
+forget (Assume p) = Assume p
+forget (ImpI p _) = ImpI p tt
+forget (ImpE _ _) = ImpE tt tt
+forget (AndI _ _) = AndI tt tt
+forget (AndE1 _) = AndE1 tt
+forget (AndE2 _) = AndE2 tt
+forget (OrI1 _ q) = OrI1 tt q
+forget (OrI2 p _) = OrI2 p tt
+forget (OrE _ _ _) = OrE tt tt tt
+forget (BotE p _) = BotE p tt
+forget (AllI x _) = AllI x tt
+forget (AllE t _) = AllE t tt
+forget (ExI q t _) = ExI q t tt
+forget (ExE x _ _) = ExE x tt tt
+forget (Refl t) = Refl t
+forget (Subst motive _ _) = Subst motive tt tt
+forget (PairInj1 _) = PairInj1 tt
+forget (PairInj2 _) = PairInj2 tt
+forget (Clash _) = Clash tt
+forget (EqDec s t) = EqDec s t
+forget (Induct motive _ _) = Induct motive tt tt
+forget (Fold predicate args _) = Fold predicate args tt
+forget (Unfold _) = Unfold tt
+forget (EvalRun budget env code) = EvalRun budget env code
+forget (Cited name _) = Cited name tt
+
+-- Induction on what is accepted, for proofs made with some of the rules
+-- only: what holds of what a rule gives whenever it holds of what the
+-- rule is given, holds of what such a proof proves.
+module Using
+  (allowed : Rule ⊤ → Bool)
+  (P : Sequent → Set)
+  (step-keeps : ∀ r {s} → allowed (forget r) ≡ true → Premises P r → step r ≡ just s → P s)
+  where
+
+  mutual
+    -- Whether a proof is made with those rules only.
+    uses : Proof → Bool
+    uses (proof r) = allowed (forget r) ∧ within r
+
+    within : Rule Proof → Bool
+    within (Assume p) = true
+    within (ImpI p a) = uses a
+    within (ImpE a b) = uses a ∧ uses b
+    within (AndI a b) = uses a ∧ uses b
+    within (AndE1 a) = uses a
+    within (AndE2 a) = uses a
+    within (OrI1 a q) = uses a
+    within (OrI2 p a) = uses a
+    within (OrE a b c) = uses a ∧ uses b ∧ uses c
+    within (BotE p a) = uses a
+    within (AllI x a) = uses a
+    within (AllE t a) = uses a
+    within (ExI q t a) = uses a
+    within (ExE x a b) = uses a ∧ uses b
+    within (Refl t) = true
+    within (Subst motive a b) = uses a ∧ uses b
+    within (PairInj1 a) = uses a
+    within (PairInj2 a) = uses a
+    within (Clash a) = uses a
+    within (EqDec s t) = true
+    within (Induct motive a b) = uses a ∧ uses b
+    within (Fold predicate args a) = uses a
+    within (Unfold a) = uses a
+    within (EvalRun budget env code) = true
+    within (Cited name a) = uses a
+
+  private
+    Kept : Rule Proof → Rule Sequent → Set
+    Kept r sequents = (forget sequents ≡ forget r) × Premises P sequents
+
+  mutual
+    checked : ∀ π → uses π ≡ true → check π ≡ just s → P s
+    checked (proof r) used eq with premises r in found
+    ... | just sequents with both-true (allowed (forget r)) used
+    ... | isAllowed , inside with kept r inside found
+    ... | same , held = step-keeps sequents (trans (cong allowed same) isAllowed) held eq
+
+    kept : ∀ r {sequents} → within r ≡ true → premises r ≡ just sequents → Kept r sequents
+    kept (Assume p) _ refl = refl , tt
+    kept (ImpI p a) used eq with check a in eqᵃ
+    kept (ImpI p a) used refl | just _ = refl , checked a used eqᵃ
+    kept (ImpE a b) used eq with check a in eqᵃ | check b in eqᵇ
+    kept (ImpE a b) used refl | just _ | just _ with both-true (uses a) used
+    ... | usedᵃ , usedᵇ = refl , checked a usedᵃ eqᵃ , checked b usedᵇ eqᵇ
+    kept (AndI a b) used eq with check a in eqᵃ | check b in eqᵇ
+    kept (AndI a b) used refl | just _ | just _ with both-true (uses a) used
+    ... | usedᵃ , usedᵇ = refl , checked a usedᵃ eqᵃ , checked b usedᵇ eqᵇ
+    kept (AndE1 a) used eq with check a in eqᵃ
+    kept (AndE1 a) used refl | just _ = refl , checked a used eqᵃ
+    kept (AndE2 a) used eq with check a in eqᵃ
+    kept (AndE2 a) used refl | just _ = refl , checked a used eqᵃ
+    kept (OrI1 a q) used eq with check a in eqᵃ
+    kept (OrI1 a q) used refl | just _ = refl , checked a used eqᵃ
+    kept (OrI2 p a) used eq with check a in eqᵃ
+    kept (OrI2 p a) used refl | just _ = refl , checked a used eqᵃ
+    kept (OrE a b c) used eq with check a in eqᵃ | check b in eqᵇ | check c in eqᶜ
+    kept (OrE a b c) used refl | just _ | just _ | just _ with both-true (uses a) used
+    ... | usedᵃ , others with both-true (uses b) others
+    ... | usedᵇ , usedᶜ = refl , checked a usedᵃ eqᵃ , checked b usedᵇ eqᵇ , checked c usedᶜ eqᶜ
+    kept (BotE p a) used eq with check a in eqᵃ
+    kept (BotE p a) used refl | just _ = refl , checked a used eqᵃ
+    kept (AllI x a) used eq with check a in eqᵃ
+    kept (AllI x a) used refl | just _ = refl , checked a used eqᵃ
+    kept (AllE t a) used eq with check a in eqᵃ
+    kept (AllE t a) used refl | just _ = refl , checked a used eqᵃ
+    kept (ExI q t a) used eq with check a in eqᵃ
+    kept (ExI q t a) used refl | just _ = refl , checked a used eqᵃ
+    kept (ExE x a b) used eq with check a in eqᵃ | check b in eqᵇ
+    kept (ExE x a b) used refl | just _ | just _ with both-true (uses a) used
+    ... | usedᵃ , usedᵇ = refl , checked a usedᵃ eqᵃ , checked b usedᵇ eqᵇ
+    kept (Refl t) _ refl = refl , tt
+    kept (Subst motive a b) used eq with check a in eqᵃ | check b in eqᵇ
+    kept (Subst motive a b) used refl | just _ | just _ with both-true (uses a) used
+    ... | usedᵃ , usedᵇ = refl , checked a usedᵃ eqᵃ , checked b usedᵇ eqᵇ
+    kept (PairInj1 a) used eq with check a in eqᵃ
+    kept (PairInj1 a) used refl | just _ = refl , checked a used eqᵃ
+    kept (PairInj2 a) used eq with check a in eqᵃ
+    kept (PairInj2 a) used refl | just _ = refl , checked a used eqᵃ
+    kept (Clash a) used eq with check a in eqᵃ
+    kept (Clash a) used refl | just _ = refl , checked a used eqᵃ
+    kept (EqDec s t) _ refl = refl , tt
+    kept (Induct motive a b) used eq with check a in eqᵃ | check b in eqᵇ
+    kept (Induct motive a b) used refl | just _ | just _ with both-true (uses a) used
+    ... | usedᵃ , usedᵇ = refl , checked a usedᵃ eqᵃ , checked b usedᵇ eqᵇ
+    kept (Fold predicate args a) used eq with check a in eqᵃ
+    kept (Fold predicate args a) used refl | just _ = refl , checked a used eqᵃ
+    kept (Unfold a) used eq with check a in eqᵃ
+    kept (Unfold a) used refl | just _ = refl , checked a used eqᵃ
+    kept (EvalRun budget env code) _ refl = refl , tt
+    kept (Cited name a) used eq with check a in eqᵃ
+    kept (Cited name a) used refl | just _ = refl , checked a used eqᵃ
