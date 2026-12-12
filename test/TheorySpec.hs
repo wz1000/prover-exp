@@ -378,8 +378,17 @@ tests =
     , testGroup "numbers" [rests "theories/arithmetic.px" "addition_associates"]
     , testGroup
         "ordinals"
-        [ rests "theories/ordinals.px" "every_ordinal_is_below_a_tower"
+        [ rests "theories/ordinals.px" "of_two_ordinals_one_is_below_or_they_are_the_same"
         , rests "theories/induction.px" "transfinite_induction_up_to_epsilon_zero"
+        , rests "theories/orders.px" "progressive_by_types"
+        , rests "theories/exponentiation.px" "lists_over_a_linear_order_are_linear"
+        , rests "theories/epsilon.px" "the_notations_over_a_linear_order_are_linear"
+        , rests "theories/ladder.px" "every_rung_of_the_ladder_is_linear"
+        , rests "theories/veblen.px" "no_notation_up_to_an_epsilon_is_below_itself"
+        , rests "theories/sums.px" "the_order_up_to_epsilon_omega_is_linear"
+        , rests
+            "theories/fixedpoints.px"
+            "transfinite_induction_up_to_the_first_fixed_point_of_epsilon"
         , rests "theories/wellordering.px" "transfinite_induction_for_a_formula"
         ]
     , testGroup
