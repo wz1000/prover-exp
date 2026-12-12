@@ -4,7 +4,7 @@
 -- premises are true at level 1.
 
 import sequentshigh
-import clauses
+import unfoldedclauses
 
 define allTrueInHigh(bs, fs, ps) := forall h. oneOf(h, ps) -> trueHigh(bs, fs, h)
 

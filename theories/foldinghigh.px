@@ -3,7 +3,8 @@
 -- when it is.
 
 import clauseshigh
-import folding
+import evaluating
+import interpreter
 
 theorem the_parts_of_a_clause_that_holds_at_level_one :
   forall fs actual n patterns premises.

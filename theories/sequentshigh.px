@@ -3,7 +3,7 @@
 -- variables the conclusion is true at level 1 if the hypotheses are.
 -- Each rule of the logic of trees takes sound sequents to a sound one.
 
-import sequents
+import hypotheses
 import fillinghigh
 import independencehigh
 
@@ -43,6 +43,39 @@ proof
   symex leftValue depth 8 opaque valueIn
   cases rightValued as [level3 rightValue]
   symex rightValue depth 8 opaque valueIn
+qed
+
+-- What the checker's substitutions make of good formulas.
+
+theorem an_instance_of_a_shaped_formula_is_shaped :
+  forall t q m. shaped(q) -> returns2(instantiate, t, q, m) -> shaped(m)
+proof
+  intro t q m hasShape instantiated
+  cases instantiate_returns_shaped[t, q] hasShape as [made ran madeShaped]
+  have same := evaluates_one_value ran instantiated
+  rewrite same in madeShaped
+  exact madeShaped
+qed
+
+theorem an_abstraction_of_a_shaped_formula_is_shaped :
+  forall x p m. shaped(p) -> returns2(abstract, x, p, m) -> shaped(m)
+proof
+  intro x p m hasShape abstracted
+  cases abstract_returns_shaped[x, p] hasShape as [made ran madeShaped]
+  have same := evaluates_one_value ran abstracted
+  rewrite same in madeShaped
+  exact madeShaped
+qed
+
+theorem an_instance_of_a_scoped_body_is_a_good_formula :
+  forall t q m.
+    termScoped(0, t) -> shaped(q) -> scoped(S :: 0, q) -> returns2(instantiate, t, q, m)
+    -> good(m)
+proof
+  intro t q m closedT hasShape inScope instantiated
+  split
+  { exact an_instance_of_a_shaped_formula_is_shaped hasShape instantiated }
+  { exact an_instance_is_scoped closedT hasShape inScope instantiated }
 qed
 
 define allTrueHigh(fs, g) := forall h. oneOf(h, g) -> trueHigh(Nil, fs, h)
@@ -431,7 +464,7 @@ proof
   have motiveShaped := a_formula_is_shaped accepted
   have motiveScoped := a_formula_is_scoped[motive, 1] accepted
   split
-  { exact an_instance_of_a_scoped_body_is_good tScoped motiveShaped motiveScoped second }
+  { exact an_instance_of_a_scoped_body_is_a_good_formula tScoped motiveShaped motiveScoped second }
   { split
     { exact two_good_lists_make_one joined gGood hGood }
     { intro fs trueAll
@@ -462,7 +495,7 @@ proof
   intro x p m g premise abstracted noneHas
   cases premise as [pGood gGood gFollows]
   cases pGood as [pShaped pScoped]
-  have mShaped := an_abstraction_is_shaped pShaped abstracted
+  have mShaped := an_abstraction_of_a_shaped_formula_is_shaped pShaped abstracted
   have mScoped := an_abstraction_is_scoped pShaped pScoped abstracted
   split
   { split
@@ -510,7 +543,7 @@ proof
   have qScoped := the_body_of_a_scoped_universal wholeScoped
   have tScoped := a_term_is_scoped isATerm
   split
-  { exact an_instance_of_a_scoped_body_is_good tScoped qShaped qScoped instantiated }
+  { exact an_instance_of_a_scoped_body_is_a_good_formula tScoped qShaped qScoped instantiated }
   { split
     { exact gGood }
     { intro fs trueAll
@@ -662,9 +695,9 @@ proof
   have motiveShaped := a_formula_is_shaped accepted
   have motiveScoped := a_formula_is_scoped[motive, 1] accepted
   have wholeAccepted : returns2(isFormula, 0, All motive, True) { evaluate }
-  have m1Shaped := an_instance_is_shaped motiveShaped first
-  have m0Shaped := an_instance_is_shaped motiveShaped second
-  have m10Shaped := an_instance_is_shaped motiveShaped third
+  have m1Shaped := an_instance_of_a_shaped_formula_is_shaped motiveShaped first
+  have m0Shaped := an_instance_of_a_shaped_formula_is_shaped motiveShaped second
+  have m10Shaped := an_instance_of_a_shaped_formula_is_shaped motiveShaped third
   have innerShaped : shaped(Imp m0 m10) { evaluate }
   have stepShaped : shaped(Imp m1 (Imp m0 m10)) { evaluate }
   have middleShaped : shaped(All (Imp m1 (Imp m0 m10))) { evaluate }

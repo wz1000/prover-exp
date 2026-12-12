@@ -6,8 +6,9 @@
 -- members at level 0, and cites only such proofs, proves what is true at
 -- level 1: under every assignment to its free variables, if its
 -- hypotheses are. Truth at level 1 says what the types of level 0 are,
--- which these proofs speak of; they do not speak of the types of level
--- 1 (S. Artemov, "Provability of Consistency", arXiv:2611.31591).
+-- which these proofs fold and unfold; the predicates of the levels above
+-- they may only unfold, and those count as never holding (S. Artemov,
+-- "Provability of Consistency", arXiv:2611.31591).
 
 import ../self/check
 import ../self/firstorder
@@ -395,7 +396,7 @@ proof
         have bodyScoped := the_body_of_a_scoped_existential wholeScoped
         have variableClosed : termScoped(0, Free one) { evaluate }
         have openedGood :=
-          an_instance_of_a_scoped_body_is_good variableClosed bodyShaped bodyScoped instantiated
+          an_instance_of_a_scoped_body_is_a_good_formula variableClosed bodyShaped bodyScoped instantiated
         have moreGood := one_more_good openedGood knownGood
         have minor := (tailThird isTail) secondOk secondRan tableGood moreGood
         exact using_a_witness_is_sound_at_level_one
@@ -453,7 +454,7 @@ proof
         have premiseSound := (tailThird isTail) premiseOk premiseRan tableGood knownGood
         have areArgs : returns2(areTerms, 0, two, True) { evaluate }
         have counted : returns1(length, two, 2) { evaluate }
-        have unfolded : returns2(unfold, (SameType 0), two, before) { evaluate }
+        have unfolded : returns2(unfold, SameType 0, two, before) { evaluate }
         exact folding_equal_types_is_sound_at_level_one premiseSound areArgs counted unfolded
       }
       { have isTail : tail = tail { reflexivity }
@@ -466,7 +467,7 @@ proof
         have premiseSound := (tailThird isTail) premiseOk premiseRan tableGood knownGood
         have areArgs : returns2(areTerms, 0, two, True) { evaluate }
         have counted : returns1(length, two, 3) { evaluate }
-        have unfolded : returns2(unfold, (SameMember 0), two, before) { evaluate }
+        have unfolded : returns2(unfold, SameMember 0, two, before) { evaluate }
         exact folding_equal_members_is_sound_at_level_one premiseSound areArgs counted unfolded
       }
       { have isTail : tail = tail { reflexivity }

@@ -1,0 +1,140 @@
+-- A term or a list of terms stands for the same trees with a term put for
+-- a bound variable as with that variable given the tree the term stands
+-- for; and with a free variable bound, as with the free variable given
+-- the tree its binder has.
+--
+-- filling.px proves these too, with truth at level 0; the theories of
+-- truth at level 1 take them from here, without it.
+
+import environments
+
+theorem filling_keeps_the_value_in_every_way :
+  forall u t k.
+    numeral(k)
+    -> exists w.
+         returns3(fillTerm, t, k, u, w)
+         /\ (forall bs cs base fs.
+               fits(k, bs, cs, base, fs, t) -> valuedAlike(bs, fs, w, cs, fs, u))
+proof
+  intro u t k isNumeral
+  cases fillTerm_returns[u, t, k] isNumeral as [w ran]
+  exists w
+  split
+  { exact ran }
+  { intro bs cs base fs fitting
+    cases filling_keeps_the_value_in[u, t, k, bs, cs, base, fs] fitting as [again ranAgain alike]
+    cases ran as [depth1 run1]
+    cases ranAgain as [depth2 run2]
+    have same := evaluation_has_one_value run2 run1
+    rewrite same in alike
+    exact alike
+  }
+qed
+
+theorem filling_keeps_the_values_in :
+  forall ts t k.
+    numeral(k) -> listed(ts)
+    -> exists w.
+         evaluates(Nil, mapOver(App filler(t) (Quote k), ts), w)
+         /\ (forall bs cs base fs.
+               fits(k, bs, cs, base, fs, t) -> valuesAlike(bs, fs, w, cs, fs, ts))
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro t k isNumeral isList
+    cases isList as [level testing]
+    symex testing depth 6
+    exists Nil
+    split
+    { evaluate }
+    { intro bs cs base fs fitting
+      exists Nil
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+  { intro t k isNumeral isList
+    cases isList as [level testing]
+    symex testing depth 6 opaque isList
+    have others : listed(tail) { evaluate }
+    cases forTail[t, k] isNumeral others as [w1 ran1 alike1]
+    cases filling_keeps_the_value_in_every_way[head, t, k] isNumeral as [w2 ran2 alike2]
+    exists (w2 :: w1)
+    split
+    { evaluate }
+    { intro bs cs base fs fitting
+      cases alike1[bs, cs, base, fs] fitting as [values1 valued11 valued12]
+      cases alike2[bs, cs, base, fs] fitting as [value2 valued21 valued22]
+      exists (value2 :: values1)
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+qed
+
+theorem binding_keeps_the_value_in_every_way :
+  forall s x k.
+    exists w.
+      returns3(bindTerm, x, k, s, w)
+      /\ (forall bs fs v.
+            returns2(nth, k, bs, v) -> valuedAlike(bs, fs, w, bs, (x :: v) :: fs, s))
+proof
+  intro s x k
+  cases bindTerm_returns[s, x, k] as [w ran]
+  exists w
+  split
+  { exact ran }
+  { intro bs fs v nthK
+    cases binding_keeps_the_value_in[s, x, k, bs, fs, v] nthK as [again ranAgain alike]
+    cases ran as [depth1 run1]
+    cases ranAgain as [depth2 run2]
+    have same := evaluation_has_one_value run2 run1
+    rewrite same in alike
+    exact alike
+  }
+qed
+
+theorem binding_keeps_the_values_in :
+  forall ts x k.
+    listed(ts)
+    -> exists w.
+         evaluates(Nil, mapOver(App binder(x) (Quote k), ts), w)
+         /\ (forall bs fs v.
+               returns2(nth, k, bs, v) -> valuesAlike(bs, fs, w, bs, (x :: v) :: fs, ts))
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro x k isList
+    cases isList as [level testing]
+    symex testing depth 6
+    exists Nil
+    split
+    { evaluate }
+    { intro bs fs tree1 nthK
+      exists Nil
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+  { intro x k isList
+    cases isList as [level testing]
+    symex testing depth 6 opaque isList
+    have others : listed(tail) { evaluate }
+    cases forTail[x, k] others as [w1 ran1 alike1]
+    cases binding_keeps_the_value_in_every_way[head, x, k] as [w2 ran2 alike2]
+    exists (w2 :: w1)
+    split
+    { evaluate }
+    { intro bs fs tree1 nthK
+      cases alike1[bs, fs, tree1] nthK as [values1 valued11 valued12]
+      cases alike2[bs, fs, tree1] nthK as [value2 valued21 valued22]
+      exists (value2 :: values1)
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+qed

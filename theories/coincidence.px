@@ -1,0 +1,315 @@
+-- What the tree a term stands for does not turn on: the trees given to
+-- bound variables out of its scope, and the tree given to a free variable
+-- that is not in it.
+--
+-- independence.px proves these too, with truth at level 0; the theories of
+-- truth at level 1 take them from here, without it.
+
+import scopes
+
+-- The two give the bound variables within k binders the same trees.
+define agreeBelow(k, bs, cs) :=
+  forall i. returns2(less, i, k, True) -> exists v. returns2(nth, i, bs, v) /\ returns2(nth, i, cs, v)
+
+theorem any_two_agree_below_none : forall bs cs. agreeBelow(0, bs, cs)
+proof
+  intro bs cs i isLess
+  cases isLess as [level testing]
+  symex testing depth 6 opaque less
+qed
+
+theorem agreeing_below_under_a_binder :
+  forall k bs cs any. agreeBelow(k, bs, cs) -> agreeBelow(S :: k, any :: bs, any :: cs)
+proof
+  intro k bs cs any agreeing i isLess
+  cases isLess as [level testing]
+  symex testing depth 8 opaque less
+  { exists any
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { have isI : i = i { reflexivity }
+    find (top :: lesser) = whole as parts
+    have inner : returns2(less, lesser, k, True) { evaluate }
+    cases agreeing[lesser] inner as [value1 inFirst inSecond]
+    exists value1
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+define coincidesTerm(s) :=
+  forall k bs cs fs.
+    termScoped(k, s) -> agreeBelow(k, bs, cs) -> valuedAlike(bs, fs, s, cs, fs, s)
+
+define coincidesTermWithin(s) :=
+  coincidesTerm(s)
+  /\ (forall a r. s = a :: r -> coincidesTerm(a))
+  /\ (forall a b r. s = a :: b :: r -> coincidesTerm(b))
+
+theorem a_scoped_term_coincides_within : forall s. coincidesTermWithin(s)
+proof
+  intro s
+  induction s as head tail forHead forTail
+  { split
+    { intro k bs cs fs scopedS agreeing
+      cases scopedS as [level testing]
+      symex testing depth 10 opaque scopedTerm closed less
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headCoincides headFirst headSecond]
+    cases forTail as [tailCoincides tailFirst tailSecond]
+    split
+    { intro k bs cs fs scopedS agreeing
+      cases a_tree_is_a_pair_or_not[tail] as [first rest isTail]
+      { cases a_tree_is_a_pair_or_not[rest] as [second more isRest]
+        { have isBoth : tail = first :: second :: more {
+            rewrite isTail rewrite isRest reflexivity
+          }
+          rewrite isBoth in scopedS
+          rewrite isBoth
+          cases scopedS as [level testing]
+          symex testing depth 10 opaque scopedTerm closed less
+          have firstScoped : termScoped(k, first) { evaluate }
+          have secondScoped : termScoped(k, second) { evaluate }
+          cases (tailFirst isTail)[k, bs, cs, fs] firstScoped agreeing as [leftValue valued11 valued12]
+          cases (tailSecond isBoth)[k, bs, cs, fs] secondScoped agreeing as [rightValue valued21 valued22]
+          exists (leftValue :: rightValue)
+          split
+          { evaluate }
+          { evaluate }
+        }
+        { rewrite isTail in scopedS
+          rewrite isTail
+          cases scopedS as [level testing]
+          symex testing depth 10 opaque scopedTerm closed less
+          { exists first
+            split
+            { evaluate }
+            { evaluate }
+          }
+          { have isLess : returns2(less, first, k, True) { evaluate }
+            cases agreeing[first] isLess as [vi nthB nthC]
+            exists vi
+            split
+            { evaluate }
+            { evaluate }
+          }
+          { cases assigned_returns[first, fs] as [vl looked]
+            exists vl
+            split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+      { cases scopedS as [level testing]
+        symex testing depth 10 opaque scopedTerm closed less
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headCoincides
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+-- A term stands for the same tree however the bound variables out of
+-- its scope are given theirs.
+theorem a_scoped_term_coincides :
+  forall s k bs cs fs.
+    termScoped(k, s) -> agreeBelow(k, bs, cs) -> valuedAlike(bs, fs, s, cs, fs, s)
+proof
+  intro s
+  cases a_scoped_term_coincides_within[s] as [whole first second]
+  exact whole
+qed
+
+define freshTerm(s) :=
+  forall k x tree1 bs fs.
+    termScoped(k, s) -> returns2(avoidsTerm, x, s, True)
+    -> valuedAlike(bs, fs, s, bs, (x :: tree1) :: fs, s)
+
+define freshTermWithin(s) :=
+  freshTerm(s)
+  /\ (forall a r. s = a :: r -> freshTerm(a))
+  /\ (forall a b r. s = a :: b :: r -> freshTerm(b))
+
+theorem a_term_without_a_variable_is_unmoved_within : forall s. freshTermWithin(s)
+proof
+  intro s
+  induction s as head tail forHead forTail
+  { split
+    { intro k x tree1 bs fs scopedS avoiding
+      cases scopedS as [level testing]
+      symex testing depth 10 opaque scopedTerm closed less
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headFresh headFirst headSecond]
+    cases forTail as [tailFresh tailFirst tailSecond]
+    split
+    { intro k x tree1 bs fs scopedS avoiding
+      cases a_tree_is_a_pair_or_not[tail] as [first rest isTail]
+      { cases a_tree_is_a_pair_or_not[rest] as [second more isRest]
+        { have isBoth : tail = first :: second :: more {
+            rewrite isTail rewrite isRest reflexivity
+          }
+          rewrite isBoth in scopedS
+          rewrite isBoth in avoiding
+          rewrite isBoth
+          cases scopedS as [level testing]
+          symex testing depth 10 opaque scopedTerm closed less
+          have firstScoped : termScoped(k, first) { evaluate }
+          have secondScoped : termScoped(k, second) { evaluate }
+          cases avoiding as [level2 avoidRun]
+          symex avoidRun depth 10 opaque avoidsTerm
+          have firstAvoids : returns2(avoidsTerm, x, first, True) { evaluate }
+          have secondAvoids : returns2(avoidsTerm, x, second, True) { evaluate }
+          cases (tailFirst isTail)[k, x, tree1, bs, fs] firstScoped firstAvoids
+            as [leftValue valued11 valued12]
+          cases (tailSecond isBoth)[k, x, tree1, bs, fs] secondScoped secondAvoids
+            as [rightValue valued21 valued22]
+          exists (leftValue :: rightValue)
+          split
+          { evaluate }
+          { evaluate }
+        }
+        { rewrite isTail in scopedS
+          rewrite isTail in avoiding
+          rewrite isTail
+          cases scopedS as [level testing]
+          symex testing depth 10 opaque scopedTerm closed less
+          { exists first
+            split
+            { evaluate }
+            { evaluate }
+          }
+          { cases nth_returns[bs, first] as [vn nthX]
+            exists vn
+            split
+            { evaluate }
+            { evaluate }
+          }
+          { by_cases first = x as same
+            { rewrite same in avoiding
+              cases avoiding as [level2 avoidRun]
+              symex avoidRun depth 10 opaque avoidsTerm
+            }
+            { have flipped : not (x = first) { intro eq apply same rewrite eq reflexivity }
+              cases assigned_returns[first, fs] as [vl looked]
+              have lookedNew := looking_past_another[x, first, tree1, fs, vl] flipped looked
+              exists vl
+              split
+              { evaluate }
+              { evaluate }
+            }
+          }
+        }
+      }
+      { cases scopedS as [level testing]
+        symex testing depth 10 opaque scopedTerm closed less
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headFresh
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+-- A term stands for the same tree whatever a free variable that is not
+-- in it is given.
+theorem a_term_without_a_variable_is_unmoved :
+  forall s k x tree1 bs fs.
+    termScoped(k, s) -> returns2(avoidsTerm, x, s, True)
+    -> valuedAlike(bs, fs, s, bs, (x :: tree1) :: fs, s)
+proof
+  intro s
+  cases a_term_without_a_variable_is_unmoved_within[s] as [whole first second]
+  exact whole
+qed
+
+theorem scoped_terms_coincide :
+  forall ts k bs cs fs.
+    termsScoped(k, ts) -> agreeBelow(k, bs, cs) -> valuesAlike(bs, fs, ts, cs, fs, ts)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro k bs cs fs scopedTs agreeing
+    exists Nil
+    split
+    { evaluate_by_cases closed valuesIn }
+    { evaluate_by_cases closed valuesIn }
+  }
+  { intro k bs cs fs scopedTs agreeing
+    cases scopedTs as [level testing]
+    symex testing depth 8 opaque scopedTerms closed scopedTerm
+    have headScoped : termScoped(k, head) { evaluate }
+    have tailScoped : termsScoped(k, tail) { evaluate }
+    cases forTail[k, bs, cs, fs] tailScoped agreeing as [values1 valued11 valued12]
+    cases a_scoped_term_coincides[head, k, bs, cs, fs] headScoped agreeing
+      as [value2 valued21 valued22]
+    exists (value2 :: values1)
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+theorem terms_without_a_variable_are_unmoved :
+  forall ts k x tree1 bs fs.
+    termsScoped(k, ts) -> evaluates(Nil, allOver(App (Quote avoidsTerm) (Quote x), ts), True)
+    -> valuesAlike(bs, fs, ts, bs, (x :: tree1) :: fs, ts)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro k x tree1 bs fs scopedTs avoiding
+    exists Nil
+    split
+    { evaluate_by_cases closed valuesIn }
+    { evaluate_by_cases closed valuesIn }
+  }
+  { intro k x tree1 bs fs scopedTs avoiding
+    cases scopedTs as [level testing]
+    symex testing depth 8 opaque scopedTerms closed scopedTerm
+    have headScoped : termScoped(k, head) { evaluate }
+    have tailScoped : termsScoped(k, tail) { evaluate }
+    cases avoiding as [level2 avoidRun]
+    symex avoidRun depth 8 opaque all closed avoidsTerm
+    have headAvoids : returns2(avoidsTerm, x, head, True) { evaluate }
+    have tailAvoids : evaluates(Nil, allOver(App (Quote avoidsTerm) (Quote x), tail), True) {
+      evaluate
+    }
+    cases forTail[k, x, tree1, bs, fs] tailScoped tailAvoids as [values1 valued11 valued12]
+    cases a_term_without_a_variable_is_unmoved[head, k, x, tree1, bs, fs] headScoped headAvoids
+      as [value2 valued21 valued22]
+    exists (value2 :: values1)
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed

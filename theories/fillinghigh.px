@@ -4,7 +4,7 @@
 -- the formula is with the free variable given the tree its binder has.
 
 import alikehigh
-import filling
+import instances
 
 define fillsTrulyHigh(q) :=
   forall t k.

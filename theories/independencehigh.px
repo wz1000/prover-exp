@@ -3,7 +3,7 @@
 -- free variable that is not in it.
 
 import alikehigh
-import independence
+import coincidence
 
 define coincidesHigh(p) :=
   forall k bs cs fs.

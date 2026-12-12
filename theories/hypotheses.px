@@ -1,0 +1,125 @@
+-- Lists of hypotheses that are formulas a proof may prove, or that a
+-- variable is not free in; lists of trees for the bound variables that
+-- agree but at one place; and the formula that says a tree is no pair.
+--
+-- sequents.px proves these too, with truth at level 0; the theories of
+-- truth at level 1 take them from here, without it.
+
+import wellformed
+import coincidence
+import among
+
+define allGood(g) := forall h. oneOf(h, g) -> good(h)
+
+theorem none_are_good : allGood(Nil)
+proof
+  intro one isIn
+  have never := nothing_is_among_none[one] isIn
+  contradiction
+qed
+
+theorem one_more_good : forall p g. good(p) -> allGood(g) -> allGood(p :: g)
+proof
+  intro p g pGood gGood one isIn
+  by_cases one = p as same
+  { rewrite same exact pGood }
+  { exact gGood[one] (what_is_among_is_the_first_or_among_the_rest isIn same) }
+qed
+
+theorem what_is_left_is_good :
+  forall p h g. returns2(remove, p, h, g) -> allGood(h) -> allGood(g)
+proof
+  intro p h g removed hGood one isIn
+  exact hGood[one] (what_is_left_was_there removed isIn)
+qed
+
+theorem two_good_lists_make_one :
+  forall g h u. returns2(union, g, h, u) -> allGood(g) -> allGood(h) -> allGood(u)
+proof
+  intro g h u joined gGood hGood one isIn
+  cases what_is_in_a_union_is_in_one joined isIn
+  { have inFirst : oneOf(one, g) { evaluate }
+    exact gGood[one] inFirst
+  }
+  { have inSecond : oneOf(one, h) { evaluate }
+    exact hGood[one] inSecond
+  }
+qed
+
+-- A free variable is in none of the hypotheses.
+define allAvoid(x, g) := forall h. oneOf(h, g) -> returns2(avoids, x, h, True)
+
+theorem all_avoid_what_the_test_passes :
+  forall g x. evaluates(Nil, allOver(App (Quote avoids) (Quote x), g), True) -> allAvoid(x, g)
+proof
+  intro g
+  induction g as head tail forHead forTail
+  { intro x tested one isIn
+    cases isIn as [level looking]
+    symex looking depth 6 opaque member
+  }
+  { intro x tested one isIn
+    cases tested as [level testing]
+    symex testing depth 12 opaque all avoids
+    have headAvoids : returns2(avoids, x, head, True) { evaluate }
+    have tailTested : evaluates(Nil, allOver(App (Quote avoids) (Quote x), tail), True) {
+      evaluate
+    }
+    have others := forTail[x] tailTested
+    cases isIn as [level2 looking]
+    symex looking depth 6 opaque member
+    { exact headAvoids }
+    { have inTail : oneOf(one, tail) { evaluate }
+      exact others[one] inTail
+    }
+  }
+qed
+
+theorem anything_agrees_with_itself : forall k bs. agreeExcept(k, bs, bs)
+proof
+  intro k bs i differs
+  cases nth_returns[bs, i] as [value0 valued]
+  exists value0
+  split
+  { exact valued }
+  { exact valued }
+qed
+
+theorem the_first_may_differ : forall a b rest. agreeExcept(0, a :: rest, b :: rest)
+proof
+  intro a b rest i differs
+  cases a_tree_is_a_pair_or_not[i] as [top lesser isI]
+  { by_cases top = S as isS
+    { cases nth_returns[rest, lesser] as [value0 valued]
+      rewrite isI
+      rewrite isS
+      exists value0
+      split
+      { evaluate }
+      { evaluate }
+    }
+    { rewrite isI
+      exists Nil
+      split
+      { evaluate_by_cases closed nth }
+      { evaluate_by_cases closed nth }
+    }
+  }
+  { exists Nil
+    split
+    { evaluate_by_cases closed nth }
+    { evaluate_by_cases closed nth }
+  }
+qed
+
+theorem one_binder_sees_the_first : forall a bs cs. agreeBelow(1, a :: bs, a :: cs)
+proof
+  intro a bs cs
+  exact agreeing_below_under_a_binder[0, bs, cs, a] any_two_agree_below_none[bs, cs]
+qed
+
+-- The tree is the pair of the two bound within it: what the formula
+-- for not being a pair denies of every two.
+notation isThePair() := Equal (Bound 2) (Pair (Bound 1) (Bound 0))
+
+notation notAPair() := All (All (Imp isThePair() Bot))
