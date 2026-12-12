@@ -450,3 +450,90 @@ proof
     { evaluate }
   }
 qed
+
+theorem nothing_is_below_itself : forall a. not below(a, a)
+proof
+  intro a
+  induction a as head tail forHead forTail
+  { intro isBelow
+    cases isBelow as [level comparing]
+    symex comparing depth 6 opaque precedes
+  }
+  { intro isBelow
+    cases isBelow as [level comparing]
+    symex comparing depth 8 opaque precedes
+    { have headBelow : below(head, head) { evaluate }
+      exact forHead headBelow
+    }
+    { have tailBelow : below(tail, tail) { evaluate }
+      exact forTail tailBelow
+    }
+  }
+qed
+
+theorem of_two_ordinals_one_is_below_or_they_are_the_same :
+  forall a b. ordinal(a) -> ordinal(b) -> below(a, b) \/ a = b \/ below(b, a)
+proof
+  intro a
+  induction a as head tail forHead forTail
+  { intro b aOk bOk
+    cases aOk as [level testing]
+    symex testing depth 6 opaque isOrdinal
+    cases a_tree_is_a_pair_or_not[b] as [top others isB]
+    { rewrite isB
+      left
+      evaluate
+    }
+    { cases bOk as [level2 testing2]
+      symex testing2 depth 6 opaque isOrdinal
+      right
+      left
+      reflexivity
+    }
+  }
+  { intro b aOk bOk
+    cases the_parts_of_an_ordinal aOk as [headOk tailOk bounded]
+    cases a_tree_is_a_pair_or_not[b] as [top others isB]
+    { rewrite isB
+      rewrite isB in bOk
+      cases the_parts_of_an_ordinal bOk as [topOk othersOk bounded2]
+      cases precedes_returns[top, top] as [w ran]
+      have notTrue : not (w = True) {
+        intro isTrue
+        rewrite isTrue in ran
+        exact nothing_is_below_itself[top] ran
+      }
+      have heads := forHead[top] headOk topOk
+      cases heads
+      { left
+        evaluate
+      }
+      { rewrite heads1
+        have tails := forTail[others] tailOk othersOk
+        cases tails
+        { left
+          evaluate
+        }
+        { right
+          left
+          rewrite tails1
+          reflexivity
+        }
+        { right
+          right
+          evaluate
+        }
+      }
+      { right
+        right
+        evaluate
+      }
+    }
+    { cases bOk as [level2 testing2]
+      symex testing2 depth 6 opaque isOrdinal
+      right
+      right
+      evaluate
+    }
+  }
+qed
