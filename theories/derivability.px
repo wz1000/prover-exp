@@ -1,0 +1,124 @@
+-- What the logic of trees with evaluation proves of its own proofs.
+
+import proving
+
+-- The term for the code that applies the function to the value of a term.
+notation callOf(f, x) :=
+  Pair (Const App) (Pair (Const (Quote f)) (Pair (Pair (Const Quote) (Pair x (Const Nil))) (Const Nil)))
+
+-- Some proof proves p, from no hypotheses, citing proofs of the logic of
+-- trees with evaluation: proves(proofs, d, p) said inside the logic, of
+-- some proofs and some d.
+notation provedBody(p) :=
+  Ex
+    (And (Ex (Atomic Evaluates [Bound 0, Const Nil, callOf(areWithEvaluation, Bound 2), Const True]))
+      (And (Ex (Atomic Evaluates [Bound 0, Const Nil, callOf(withEvaluation, Bound 1), Const True]))
+        (Ex
+          (Atomic Evaluates
+            [Bound 0, Const Nil, callOf(check, Pair (Bound 2) (Pair (Bound 1) (Const Nil))),
+             Const (Proved Nil p)]))))
+
+notation provedInside(p) := Ex provedBody(p)
+
+-- The body of provedBody(p), the proofs cited given.
+notation provedCiting(proofs, p) :=
+  And (Ex (Atomic Evaluates [Bound 0, Const Nil, Const (App (Quote areWithEvaluation) (Quote proofs)), Const True]))
+    (And (Ex (Atomic Evaluates [Bound 0, Const Nil, callOf(withEvaluation, Bound 1), Const True]))
+      (Ex
+        (Atomic Evaluates
+          [Bound 0, Const Nil, callOf(check, Pair (Const proofs) (Pair (Bound 1) (Const Nil))),
+           Const (Proved Nil p)])))
+
+-- The proof that code has a value somewhere, by running it.
+notation ranProof(c, v, height, count) :=
+  ExI (Atomic Evaluates [Bound 0, Const Nil, Const c, Const v]) (Const height) (EvalRun count Nil c)
+
+-- The proof that proofs and d prove p, by running the checker.
+notation provedProof(proofs, d, p, depth1, count1, depth2, count2, depth3, count3) :=
+  ExI provedBody(p) (Const proofs)
+    (ExI provedCiting(proofs, p) (Const d)
+      (AndI ranProof(App (Quote areWithEvaluation) (Quote proofs), True, depth1, count1)
+        (AndI ranProof(App (Quote withEvaluation) (Quote d), True, depth2, count2)
+          ranProof(App (Quote check) (Quote [proofs, d]), Proved Nil p, depth3, count3))))
+
+-- A proof of the logic with evaluation that proves p whatever the proofs
+-- it may cite were found to prove.
+define provesWhateverIsCited(d, p) :=
+  returns1(withEvaluation, d, True)
+  /\ (forall table. returns3(checkGiven, table, Nil, d, Proved Nil p))
+
+theorem what_is_proved_whatever_is_cited_is_proved :
+  forall d p. provesWhateverIsCited(d, p) -> proves(Nil, d, p)
+proof
+  intro d p proving
+  cases proving as [isWith checking]
+  have ran := checking[Nil]
+  split
+  { exact nothing_is_cited }
+  { split
+    { exact isWith }
+    { evaluate }
+  }
+qed
+
+-- What the logic proves, it proves it proves: the checker runs on the
+-- proof, and running is a rule.
+theorem what_is_proved_is_proved_to_be_proved :
+  forall proofs d p. proves(proofs, d, p) -> exists e. provesWhateverIsCited(e, provedInside(p))
+proof
+  intro proofs d p proving
+  cases proving as [allOk isWith checking]
+  cases allOk as [k1 run1]
+  cases the_interpreter_finds_every_value run1 as [count1 depth1 rest1 ran1]
+  cases isWith as [k2 run2]
+  cases the_interpreter_finds_every_value run2 as [count2 depth2 rest2 ran2]
+  cases checking as [k3 run3]
+  cases the_interpreter_finds_every_value run3 as [count3 depth3 rest3 ran3]
+  exists provedProof(proofs, d, p, depth1, count1, depth2, count2, depth3, count3)
+  split
+  { evaluate }
+  { intro table
+    evaluate
+  }
+qed
+
+-- So a program that halts is proved to be proved to halt.
+theorem a_halting_program_is_proved_to_be_proved_to_halt :
+  forall c. halts(c) -> exists e. provesWhateverIsCited(e, provedInside(itHalts(c)))
+proof
+  intro c halting1
+  cases halting1 as [k v run]
+  cases every_halting_program_is_proved_to_halt run as [height count proving]
+  exact what_is_proved_is_proved_to_be_proved proving
+qed
+
+-- From proofs of b -> Bot and of a -> b, one of a -> Bot.
+notation composing(c, h, a, b) :=
+  ImpE
+    (ImpE
+      (ImpI (Imp b Bot)
+        (ImpI (Imp a b) (ImpI a (ImpE (Assume (Imp b Bot)) (ImpE (Assume (Imp a b)) (Assume a))))))
+      c)
+    h
+
+theorem a_refutation_is_carried_back_along_a_proved_implication :
+  forall proofs c h x y.
+    proves(proofs, c, itLoops(y)) -> provesWhateverIsCited(h, Imp itHalts(x) itHalts(y))
+    -> proves(proofs, composing(c, h, itHalts(x), itHalts(y)), itLoops(x))
+proof
+  intro proofs c h x y refuting leading
+  cases refuting as [allOk isWith checking]
+  cases leading as [hWith hChecks]
+  cases checking as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [c, checkGiven, table, Nil] bodyA (Proved Nil itLoops(y)) as lastRun
+  have ran : returns3(checkGiven, table, Nil, c, Proved Nil itLoops(y)) { evaluate }
+  have built : returns2(checkAll, Nil, proofs, table) { evaluate }
+  have hRan := hChecks[table]
+  split
+  { exact allOk }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
