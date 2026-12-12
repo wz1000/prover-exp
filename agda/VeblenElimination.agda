@@ -10,11 +10,13 @@
 -- every ρᵢ < ρ; they are removed from the right by the induction
 -- hypothesis for ρₖ, …, ρ₁, raising a height h to φ(ρ₁, ⋯ φ(ρₖ, h)),
 -- which stays below φ(ρ, α) since φ(ρ, α) is a fixed point of each
--- φ(ρᵢ, ·). These are the facts about the notations that this calls.
+-- φ(ρᵢ, ·). For ρ = 0, φ(0, α) = ω^α and a cut of rank below β + 1 has
+-- rank at most β. These are the facts about the notations that this
+-- calls; VeblenPredicative puts them together.
 module VeblenElimination where
 
 open import Data.Empty using (⊥-elim)
-open import Data.List using (List; []; _∷_; _∷ʳ_)
+open import Data.List using (List; []; _∷_)
 open import Data.List.Relation.Unary.All using (All; []; _∷_)
 open import Data.Product using (Σ; _×_; _,_)
 open import Data.Sum using (inj₁; inj₂)
@@ -27,7 +29,7 @@ open import VeblenArithmetic
 private
   variable
     a b c t x y z : T
-    α β γ δ ρ ρ₀ σ : O
+    α β γ δ ρ ρ₀ σ τ : O
     ρs : List O
 
 -- Sums of normal forms.
@@ -151,23 +153,36 @@ private
 ⊕-assoc : ∀ α β γ → (α ⊕ β) ⊕ γ ≈ α ⊕ (β ⊕ γ)
 ⊕-assoc α β γ = ⊕-assocᵛ (normal α) (normal β)
 
-Σω-∷ʳ : ∀ ρs ρ → Σω (ρs ∷ʳ ρ) ≈ Σω ρs ⊕ ω^⟨ ρ ⟩
-Σω-∷ʳ [] ρ = ⊕-𝟎 _
-Σω-∷ʳ (ρ₀ ∷ ρs) ρ =
-  trans (cong (term ω^⟨ ρ₀ ⟩ ⊕ᵛ_) (Σω-∷ʳ ρs ρ)) (sym (⊕-assoc ω^⟨ ρ₀ ⟩ (Σω ρs) ω^⟨ ρ ⟩))
+private
+  𝟙-least : ¬ φ⟨ a , b ⟩ <ᵛ φ⟨ 𝟎 , 𝟎 ⟩
+  𝟙-least (head< (arg< ()))
+  𝟙-least (head< (fst< () _))
+  𝟙-least (head< (snd< ()))
+  𝟙-least (tail< ())
 
--- The last power is removed first.
-last-power : ∀ β ρs ρ → β ⊕ Σω (ρs ∷ʳ ρ) ≈ (β ⊕ Σω ρs) ⊕ ω^⟨ ρ ⟩
-last-power β ρs ρ =
-  trans (cong (term β ⊕ᵛ_) (Σω-∷ʳ ρs ρ)) (sym (⊕-assoc β (Σω ρs) ω^⟨ ρ ⟩))
+  𝟙≤ : ∀ a b → φ⟨ 𝟎 , 𝟎 ⟩ ≤ᵛ φ⟨ a , b ⟩
+  𝟙≤ 𝟎 𝟎 = inj₂ refl
+  𝟙≤ 𝟎 (φ⟨ _ , _ ⟩+ _) = inj₁ (head< (snd< zero<))
+  𝟙≤ (φ⟨ _ , _ ⟩+ _) _ = inj₁ (head< (fst< zero< zero<))
+
+  successor : x <ᵛ y → x ⊕ᵛ φ⟨ 𝟎 , 𝟎 ⟩ ≤ᵛ y
+  successor (zero< {a} {b} {c}) = ≤ᵛ-trans (𝟙≤ a b) (lead≤ c)
+  successor (head< p) = inj₁ (subst (_<ᵛ _) (sym (⊕-keep 𝟙-least)) (head< p))
+  successor (tail< q) with successor q
+  ... | inj₁ r = inj₁ (subst (_<ᵛ _) (sym (⊕-keep 𝟙-least)) (tail< r))
+  ... | inj₂ e = inj₂ (trans (⊕-keep 𝟙-least) (cong (φ⟨ _ , _ ⟩+_) e))
+
+-- Nothing lies strictly between σ and σ + 1.
+<⊕𝟙-≤ : τ < σ ⊕ 𝟙 → τ ≤ σ
+<⊕𝟙-≤ p = not<-≤ λ { (lt q) → <-irrefl (≤-< (le (successor q)) p) }
 
 -- The heights of the premises.
-premise : β < α → φ ρ β < φ ρ α
-premise = φ-mono₂
+height-of-premise : β < α → φ ρ β < φ ρ α
+height-of-premise = φ-mono₂
 
 -- The height of a cut on premises below φ(ρ, α), with ρ > 0.
-cut : 𝟘 < ρ → γ < φ ρ α → δ < φ ρ α → (γ ⊕ δ) ⊕ 𝟙 < φ ρ α
-cut {ρ} {α = α} p q r =
+height-of-cut : 𝟘 < ρ → γ < φ ρ α → δ < φ ρ α → (γ ⊕ δ) ⊕ 𝟙 < φ ρ α
+height-of-cut {ρ} {α = α} p q r =
   φ-closed {α = ρ} {α} (φ-closed {α = ρ} {α} q r) (φ-<-fst {β′ = α} p (𝟘<φ {ρ} {α}))
 
 -- φ(ρ₁, ⋯ φ(ρₖ, γ)).
