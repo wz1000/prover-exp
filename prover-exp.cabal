@@ -57,6 +57,7 @@ executable prover-exp
   import:         lang
   hs-source-dirs: app
   main-is:        Main.hs
+  ghc-options:    -with-rtsopts=--nonmoving-gc
   build-depends:
     , base
     , containers
@@ -69,6 +70,7 @@ test-suite spec
   type:           exitcode-stdio-1.0
   hs-source-dirs: test
   main-is:        Main.hs
+  ghc-options:    -with-rtsopts=--nonmoving-gc
   other-modules:
     AgdaSpec
     EvalSpec
