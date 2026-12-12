@@ -1059,3 +1059,93 @@ proof
   intro m l
   evaluate
 qed
+
+-- Induction along an order for the families of propositions of level 1.
+
+define progressiveAlongHigh(m, l, f) :=
+  forall a.
+    returns1(m, a, True)
+    -> (forall g. returns1(m, g, True) -> returns2(l, g, a, True) -> holdsAtHigh(f, g))
+    -> holdsAtHigh(f, a)
+
+define inductionAlongHigh(m, l) :=
+  forall f.
+    propositionsHigh(f) -> progressiveAlongHigh(m, l, f)
+    -> forall a. returns1(m, a, True) -> holdsAtHigh(f, a)
+
+theorem induction_along_the_notations_below_epsilon_zero_at_level_one :
+  inductionAlongHigh(isOrdinal, precedes)
+proof
+  intro f allProps isProg a aIn
+  have prog : progressiveHigh(f) {
+    intro b bOk standing
+    exact isProg[b] bOk (what_holds_below_holds_of_each_at_level_one[f, b] allProps standing)
+  }
+  exact transfinite_induction_up_to_epsilon_zero_at_level_one[f, a] allProps prog aIn
+qed
+
+-- What a family of level 0 says, said at level 1.
+notation saidLow(f) := Clo [f] code[v, f](holdsLowAt f v)
+
+theorem what_saidLow_makes : forall f v. applies(saidLow(f), v, holdsLow(f, v))
+proof
+  intro f v
+  evaluate
+qed
+
+theorem what_a_family_says_at_level_one_it_says_at_level_zero :
+  forall f v. propositions(f) -> holdsAtHigh(saidLow(f), v) -> holdsAt(f, v)
+proof
+  intro f v allProps holding
+  cases holding as [made ran standing]
+  have same := a_program_returns_one_value ran what_saidLow_makes[f, v]
+  rewrite same in standing
+  cases what_stands_high_holds_low[f, v] standing as [t w ranT tType inT]
+  cases allProps[v] as [t2 ranT2 tProp]
+  have sameT := a_program_returns_one_value ranT ranT2
+  rewrite <- sameT in tProp
+  cases tProp as [tType2 tCanon]
+  exists t
+  split
+  { exact ranT }
+  { exact tCanon[w, w] inT }
+qed
+
+theorem what_a_family_says_at_level_zero_it_says_at_level_one :
+  forall f v. propositions(f) -> holdsAt(f, v) -> holdsAtHigh(saidLow(f), v)
+proof
+  intro f v allProps holding
+  cases holding as [t ranT standing]
+  cases allProps[v] as [t2 ranT2 tProp]
+  have sameT := a_program_returns_one_value ranT ranT2
+  rewrite <- sameT in tProp
+  cases tProp as [tType tCanon]
+  exists holdsLow(f, v)
+  split
+  { exact what_saidLow_makes[f, v] }
+  { exact what_holds_low_stands_high ranT tType standing }
+qed
+
+-- Induction at level 1 gives induction at level 0.
+theorem induction_at_level_one_gives_induction_at_level_zero :
+  forall m l. inductionAlongHigh(m, l) -> inductionAlong(m, l)
+proof
+  intro m l inductive f allProps isProg a aIn
+  have saidProps : propositionsHigh(saidLow(f)) {
+    intro v
+    exists holdsLow(f, v)
+    split
+    { exact what_saidLow_makes[f, v] }
+    { exact holding_low_is_a_proposition_at_level_one[f, v] }
+  }
+  have saidProg : progressiveAlongHigh(m, l, saidLow(f)) {
+    intro b bIn below
+    have belowLow : forall g. returns1(m, g, True) -> returns2(l, g, b, True) -> holdsAt(f, g) {
+      intro g gIn gBelow
+      exact what_a_family_says_at_level_one_it_says_at_level_zero[f, g] allProps (below[g] gIn gBelow)
+    }
+    exact what_a_family_says_at_level_zero_it_says_at_level_one[f, b] allProps (isProg[b] bIn belowLow)
+  }
+  exact what_a_family_says_at_level_one_it_says_at_level_zero[f, a] allProps
+    ((inductive[saidLow(f)] saidProps saidProg)[a] aIn)
+qed
