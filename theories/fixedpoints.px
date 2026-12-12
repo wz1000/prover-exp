@@ -1,0 +1,103 @@
+-- Induction up to ε_{ε₀}, and up to the first fixed point of ε.
+--
+-- In Veblen's notation ε_β is φ(1, β), and the least ordinal α with
+-- ε_α = α is φ(2, 0): the least ordinal above ε₀, ε_{ε₀},
+-- ε_{ε_{ε₀}}, ...
+
+import veblen
+import sums
+
+-- The notations over those below ε₀ for the ε-numbers stand for the
+-- ordinals below ε_{ε₀}.
+theorem transfinite_induction_up_to_epsilon_of_epsilon_zero :
+  inductionAlong(veblenMember(isOrdinal, precedes), veblenOrder(precedes))
+proof
+  exact induction_along_an_order_gives_induction_up_to_epsilon_of_it[isOrdinal, precedes]
+    the_notations_below_epsilon_zero_are_an_order
+    induction_along_the_notations_below_epsilon_zero
+qed
+
+-- The empty order.
+
+def nothingIn = fun x -> False
+
+def nothingBelow = fun x y -> False
+
+theorem the_empty_order_is_an_inductive_order : inductiveOrder(nothingIn, nothingBelow)
+proof
+  split
+  { split
+    { intro a
+      exists False
+      evaluate
+    }
+    { split
+      { intro a b
+        exists False
+        evaluate
+      }
+      { intro a b c first second
+        cases first as [level comparing]
+        symex comparing depth 4
+      }
+    }
+  }
+  { intro f allProps isProg a aIn
+    cases aIn as [level testing]
+    symex testing depth 4
+  }
+qed
+
+-- The orders that stand for 0, ε₀, ε_{ε₀}, ...: each that of the
+-- notations over the one before it for the ε-numbers.
+
+def veblenMemberData = fun m l -> listsOfIn (epsMemberIn m l) (epsOrderIn l)
+
+def veblenOrderData = fun l -> lexOfIn (epsOrderIn l)
+
+def nextVeblen = fun order ->
+  case order of { [m, l] -> [veblenMemberData m l, veblenOrderData l] ; _ -> order }
+
+def rec veblenLadder = fun n ->
+  case n of { S :: k -> nextVeblen (veblenLadder k) ; _ -> [nothingIn, nothingBelow] }
+
+theorem every_rung_of_the_ladder_of_epsilons_is_inductive : inductiveOrders(veblenLadder)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { exists nothingIn nothingBelow
+    split
+    { evaluate }
+    { exact the_empty_order_is_an_inductive_order }
+  }
+  { by_cases head = S as isS
+    { cases forTail as [m l ran inductive]
+      cases inductive as [order along]
+      exists veblenMember(m, l) veblenOrder(l)
+      split
+      { rewrite isS
+        evaluate
+      }
+      { split
+        { exact the_notations_up_to_an_epsilon_are_an_order[m, l] order }
+        { exact induction_along_an_order_gives_induction_up_to_epsilon_of_it[m, l] order along }
+      }
+    }
+    { exists nothingIn nothingBelow
+      split
+      { evaluate }
+      { exact the_empty_order_is_an_inductive_order }
+    }
+  }
+qed
+
+-- Transfinite induction up to φ(2, 0): the sum of the orders that stand
+-- for 0, ε₀, ε_{ε₀}, ... stands for it.
+theorem transfinite_induction_up_to_the_first_fixed_point_of_epsilon :
+  inductiveOrder(sumMember(veblenLadder), sumOrder(veblenLadder))
+proof
+  have orders := every_rung_of_the_ladder_of_epsilons_is_inductive
+  split
+  { exact the_sum_is_an_order[veblenLadder] orders }
+  { exact induction_along_a_sum[veblenLadder] orders }
+qed
