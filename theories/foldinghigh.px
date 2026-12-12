@@ -1,6 +1,9 @@
 -- Evaluation is true at level 1 of trees exactly when one of its clauses
 -- holds of them: what it unfolds to at closed arguments is true exactly
--- when it is.
+-- when it is. Written for level 1, it holds as written at every level
+-- from 1 up.
+
+level 1
 
 import clauseshigh
 import evaluating
@@ -57,7 +60,7 @@ qed
 
 -- What evaluation is made to say of a list of trees not four long.
 theorem four_or_never_at_level_one :
-  forall vs. (exists k r c v. vs = [k, r, c, v]) \/ returns2(atomTypeHigh, Evaluates, vs, never())
+  forall vs. (exists k r c v. vs = [k, r, c, v]) \/ returns3(atomTypeAt, U 1, Evaluates, vs, never())
 proof
   intro vs
   cases a_tree_is_a_pair_or_not[vs] as [k rest1 isVs]
@@ -102,7 +105,7 @@ proof
     { exact valued }
     { exact forth isTrue }
   }
-  { have made : returns2(atomTypeHigh, Evaluates, vs, never()) { evaluate }
+  { have made : returns3(atomTypeAt, U 1, Evaluates, vs, never()) { evaluate }
     cases the_truth_of_an_atom_at_level_one valued made as [forth back]
     have standing := forth isTrue
     have nothing := nothing_is_in_never_at_level_one[Refl, Refl] standing

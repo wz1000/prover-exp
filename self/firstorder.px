@@ -202,3 +202,71 @@ def selectLevel = fun given ->
     { [proofs, proof] -> higherLevel (levelOfAll proofs) (levelOf proof)
     ; _ -> None
     }
+
+-- Whether a proof is of the language at a level, given by its universe:
+-- it uses the rules of the logic of trees with evaluation, and folds from
+-- their clauses evaluation and equality of types and of members at the
+-- levels below, and no other predicate. At U 1 that is atLevelZero.
+
+def foldedAt = fun here q ->
+  if q == Evaluates
+    then True
+    else
+      case here of
+        { U n ->
+            case q of
+              { SameType j -> if isNumber j then levelAtMost (S :: j) n else False
+              ; SameMember j -> if isNumber j then levelAtMost (S :: j) n else False
+              ; _ -> False
+              }
+        ; _ -> False
+        }
+
+def rec atLevel = fun here d ->
+  case d of
+    { Assume p -> True
+    ; ImpI p a -> atLevel here a
+    ; ImpE a b -> both (atLevel here a) (atLevel here b)
+    ; AndI a b -> both (atLevel here a) (atLevel here b)
+    ; AndE1 a -> atLevel here a
+    ; AndE2 a -> atLevel here a
+    ; OrI1 a q -> atLevel here a
+    ; OrI2 p a -> atLevel here a
+    ; OrE a b c -> both (atLevel here a) (both (atLevel here b) (atLevel here c))
+    ; BotE p a -> atLevel here a
+    ; Refl t -> True
+    ; Subst motive a b -> both (atLevel here a) (atLevel here b)
+    ; PairInj1 a -> atLevel here a
+    ; PairInj2 a -> atLevel here a
+    ; Clash a -> atLevel here a
+    ; EqDec s t -> True
+    ; AllI x a -> atLevel here a
+    ; AllE t a -> atLevel here a
+    ; ExI q t a -> atLevel here a
+    ; ExE x a b -> both (atLevel here a) (atLevel here b)
+    ; Induct motive a b -> both (atLevel here a) (atLevel here b)
+    ; Fold q args a -> if foldedAt here q then atLevel here a else False
+    ; Unfold a -> atLevel here a
+    ; EvalRun count env code -> True
+    ; Cite name -> True
+    ; _ -> False
+    }
+
+-- Whether every predicate a formula says something of is folded at a
+-- level.
+def rec atomsFoldedAt = fun here p ->
+  case p of
+    { Atomic q ts -> foldedAt here q
+    ; Imp a b -> both (atomsFoldedAt here a) (atomsFoldedAt here b)
+    ; And a b -> both (atomsFoldedAt here a) (atomsFoldedAt here b)
+    ; Or a b -> both (atomsFoldedAt here a) (atomsFoldedAt here b)
+    ; All a -> atomsFoldedAt here a
+    ; Ex a -> atomsFoldedAt here a
+    ; _ -> True
+    }
+
+def rec areAtLevel = fun here proofs ->
+  case proofs of
+    { (name :: proof) :: rest -> both (atLevel here proof) (areAtLevel here rest)
+    ; _ -> True
+    }

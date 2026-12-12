@@ -122,50 +122,75 @@ def rec meaning = fun bs fs p ->
     ; _ -> Id Tree A B
     }
 
--- The same at level 1, where the predicates of level 0 can be said too.
--- Types of level 0 are members of U 0, equal there when they are equal
--- types; and a and b are equal members of t at level 0 when two types of
--- identities over a subset of every tree are equal, one made of A and A
--- and one of B and A, since A and B are its members only if Id t a b
--- has one. Such types of level 1 are never of level 0; nor is the type
--- an implication takes its premise through, so that a member of it at
--- level 1 comes from members of the premise at level 1.
+-- The same at every level, the level given by its universe: at level n,
+-- U n; at U 0 it is the meaning of level 0. At level n + 1 the predicates
+-- of level n can be said too. Types of level n are members of U n, equal
+-- there when they are equal types; and a and b are equal members of t at
+-- level n when two types of identities over a subset of every tree are
+-- equal, one made of A and A and one of B and A, since A and B are its
+-- members only if Id t a b has one. A predicate of a level below n is
+-- said by what the type that says it at level n holds low, the same way.
+-- Such types of level n + 1 are never of level n; nor is the type an
+-- implication takes its premise through, so that a member of it at level
+-- n + 1 comes from members of the premise at level n + 1.
 
-def equalLow = fun t a b ->
+-- The predicates of the level below a level.
+def typesBelow = fun here -> case here of { U (S :: m) -> SameType m ; _ -> None }
+
+def membersBelow = fun here -> case here of { U (S :: m) -> SameMember m ; _ -> None }
+
+-- That t is a type of level m with a member, as a type of level m + 1.
+def holdingLow = fun m t ->
   let low =
     Set (Isect (Id Tree A B) (Clo [Tree] (Var 1)))
-      (Clo [constantly (Id t a b), []] (App (Var 1) (Var 2))) in
-  Id (U 0) (Id low A A) (Id low B A)
+      (Clo [constantly t, []] (App (Var 1) (Var 2))) in
+  Id (U m) (Id low A A) (Id low B A)
 
-def atomTypeHigh = fun q vs ->
+def rec atomTypeAt = fun here q vs ->
   if q == Evaluates
     then (case vs of { [k, r, c, v] -> Id Tree (evalAt k r c) (Some v) ; _ -> Id Tree A B })
-    else if q == SameType 0
-      then (case vs of { [a, b] -> Id (U 0) a b ; _ -> Id Tree A B })
-      else if q == SameMember 0
-        then (case vs of { [t, a, b] -> equalLow t a b ; _ -> Id Tree A B })
-        else Id Tree A B
+    else
+      case here of
+        { U (S :: m) ->
+            if q == SameType m
+              then (case vs of { [a, b] -> Id (U m) a b ; _ -> Id Tree A B })
+              else if q == SameMember m
+                then (case vs of { [t, a, b] -> holdingLow m (Id t a b) ; _ -> Id Tree A B })
+                else holdingLow m (atomTypeAt (U m) q vs)
+        ; _ -> Id Tree A B
+        }
 
-def premiseHigh = fun c -> Sigma (Id (U 0) (Id Tree [] []) (Id Tree [] [])) (constantly c)
+def premiseAt = fun m c -> Sigma (Id (U m) (Id Tree [] []) (Id Tree [] [])) (constantly c)
 
-def rec meaningHigh = fun bs fs p ->
-  case p of
-    { Equal s t -> Id Tree (valueIn bs fs s) (valueIn bs fs t)
-    ; Atomic q ts -> atomTypeHigh q (valuesIn bs fs ts)
-    ; And a b -> occupied (Sigma (meaningHigh bs fs a) (constantly (meaningHigh bs fs b)))
-    ; Or a b ->
-        occupied
-          (Sigma Tree
-            (Clo [meaningHigh bs fs a, meaningHigh bs fs b] (Eq (Var 0) (Quote A) (Var 1) (Var 2))))
-    ; Imp a b -> Isect (premiseHigh (meaningHigh bs fs a)) (constantly (meaningHigh bs fs b))
-    ; All a ->
-        Isect Tree
-          (Clo [bs, fs, a]
-            (App (App (App (Quote meaningHigh) (Pair (Var 0) (Var 1))) (Var 2)) (Var 3)))
-    ; Ex a ->
-        occupied
-          (Sigma Tree
-            (Clo [bs, fs, a]
-              (App (App (App (Quote meaningHigh) (Pair (Var 0) (Var 1))) (Var 2)) (Var 3))))
-    ; _ -> Id Tree A B
+def rec meaningAt = fun here bs fs p ->
+  case here of
+    { U (S :: m) ->
+        case p of
+          { Equal s t -> Id Tree (valueIn bs fs s) (valueIn bs fs t)
+          ; Atomic q ts -> atomTypeAt here q (valuesIn bs fs ts)
+          ; And a b ->
+              occupied (Sigma (meaningAt here bs fs a) (constantly (meaningAt here bs fs b)))
+          ; Or a b ->
+              occupied
+                (Sigma Tree
+                  (Clo [meaningAt here bs fs a, meaningAt here bs fs b]
+                    (Eq (Var 0) (Quote A) (Var 1) (Var 2))))
+          ; Imp a b ->
+              Isect (premiseAt m (meaningAt here bs fs a)) (constantly (meaningAt here bs fs b))
+          ; All a ->
+              Isect Tree
+                (Clo [here, bs, fs, a]
+                  (App
+                    (App (App (App (Quote meaningAt) (Var 1)) (Pair (Var 0) (Var 2))) (Var 3))
+                    (Var 4)))
+          ; Ex a ->
+              occupied
+                (Sigma Tree
+                  (Clo [here, bs, fs, a]
+                    (App
+                      (App (App (App (Quote meaningAt) (Var 1)) (Pair (Var 0) (Var 2))) (Var 3))
+                      (Var 4))))
+          ; _ -> Id Tree A B
+          }
+    ; _ -> meaning bs fs p
     }

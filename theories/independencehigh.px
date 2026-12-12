@@ -1,6 +1,9 @@
 -- What the truth of a formula at level 1 does not turn on: the trees
 -- given to bound variables out of its scope, and the tree given to a
--- free variable that is not in it.
+-- free variable that is not in it. Written for level 1, it holds as
+-- written at every level from 1 up.
+
+level 1
 
 import alikehigh
 import coincidence

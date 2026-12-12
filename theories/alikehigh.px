@@ -1,5 +1,8 @@
 -- Formulas that are true together at level 1, each with its own trees
--- for the variables: built alike from parts that are, they are.
+-- for the variables: built alike from parts that are, they are. Written
+-- for level 1, it holds as written at every level from 1 up.
+
+level 1
 
 import tarskihigh
 import environments

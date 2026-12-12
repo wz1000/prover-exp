@@ -1,7 +1,10 @@
 -- What a predicate unfolds to at closed arguments is true at level 1
 -- when one of its clauses holds of what the arguments stand for: when for
 -- some trees for its variables its patterns stand for those and its
--- premises are true at level 1.
+-- premises are true at level 1. Written for level 1, it holds as written
+-- at every level from 1 up.
+
+level 1
 
 import sequentshigh
 import unfoldedclauses

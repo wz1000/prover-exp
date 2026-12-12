@@ -1,0 +1,145 @@
+-- The tables of equality of types and of members at level 0, read at
+-- level 1.
+--
+-- typinghigh.px proves of each clause what it says at level 1, at every
+-- level from 1 up; that the clauses of a table say no more and no less
+-- than the predicate takes going through the whole table, and the tables
+-- have a clause for each universe below their level and, above level 0,
+-- one from the level below. So it is proved here for the tables of level
+-- 0, which have neither, and so what each predicate unfolds to at closed
+-- arguments is true at level 1 exactly when it is.
+
+import typinghigh
+
+-- A type with members at level 0 is a type there.
+theorem a_type_with_members_at_level_zero_is_a_type : membersHaveTypes()
+proof
+  intro t a b member
+  invert member
+  { constructor nat }
+  { constructor nat }
+  { constructor tree }
+  { exact member1 }
+  { exact member1 }
+  { exact member1 }
+  { exact member1 }
+  { exact member1 }
+qed
+
+theorem the_clauses_of_types_at_level_zero_say_what_they_stand_for : typeClausesSay()
+proof
+  intro fs args a b valued
+  have typed := a_type_with_members_at_level_zero_is_a_type
+  split
+  { intro holding
+    cases holding as [clause1 isIn holds1]
+    cases isIn as [level looking]
+    symex looking depth 30
+    { have picked : returns2(nth, 0, typesHere, clause1) { evaluate }
+      exact the_clause_for_numbers_gives_equal_types picked valued holds1
+    }
+    { have picked : returns2(nth, 1, typesHere, clause1) { evaluate }
+      exact the_clause_for_trees_gives_equal_types picked valued holds1
+    }
+    { have picked : returns2(nth, 2, typesHere, clause1) { evaluate }
+      exact the_clause_for_functions_gives_equal_types typed picked valued holds1
+    }
+    { have picked : returns2(nth, 3, typesHere, clause1) { evaluate }
+      exact the_clause_for_intersections_gives_equal_types typed picked valued holds1
+    }
+    { have picked : returns2(nth, 4, typesHere, clause1) { evaluate }
+      exact the_clause_for_sums_gives_equal_types typed picked valued holds1
+    }
+    { have picked : returns2(nth, 5, typesHere, clause1) { evaluate }
+      exact the_clause_for_subsets_gives_equal_types typed picked valued holds1
+    }
+    { have picked : returns2(nth, 6, typesHere, clause1) { evaluate }
+      exact the_clause_for_identities_gives_equal_types typed picked valued holds1
+    }
+  }
+  { intro same
+    invert same
+    { exact the_clause_for_numbers_holds_of_equal_types valued }
+    { exact the_clause_for_trees_holds_of_equal_types valued }
+    { exact the_clause_for_functions_holds_of_equal_types typed valued same1 same2 }
+    { exact the_clause_for_intersections_holds_of_equal_types typed valued same1 same2 }
+    { exact the_clause_for_sums_holds_of_equal_types typed valued same1 same2 }
+    { exact the_clause_for_subsets_holds_of_equal_types typed valued same1 same2 }
+    { exact the_clause_for_identities_holds_of_equal_types typed valued same1 same2 same3 }
+  }
+qed
+
+theorem the_clauses_of_members_at_level_zero_say_what_they_stand_for : memberClausesSay()
+proof
+  intro fs args t a b valued
+  have typed := a_type_with_members_at_level_zero_is_a_type
+  split
+  { intro holding
+    cases holding as [clause1 isIn holds1]
+    cases isIn as [level looking]
+    symex looking depth 30
+    { have picked : returns2(nth, 0, membersHere, clause1) { evaluate }
+      exact the_clause_for_zero_gives_equal_members picked valued holds1
+    }
+    { have picked : returns2(nth, 1, membersHere, clause1) { evaluate }
+      exact the_clause_for_a_successor_gives_equal_members picked valued holds1
+    }
+    { have picked : returns2(nth, 2, membersHere, clause1) { evaluate }
+      exact the_clause_for_a_tree_gives_equal_members picked valued holds1
+    }
+    { have picked : returns2(nth, 3, membersHere, clause1) { evaluate }
+      exact the_clause_for_a_function_gives_equal_members typed picked valued holds1
+    }
+    { have picked : returns2(nth, 4, membersHere, clause1) { evaluate }
+      exact the_clause_for_an_intersection_gives_equal_members typed picked valued holds1
+    }
+    { have picked : returns2(nth, 5, membersHere, clause1) { evaluate }
+      exact the_clause_for_a_sum_gives_equal_members picked valued holds1
+    }
+    { have picked : returns2(nth, 6, membersHere, clause1) { evaluate }
+      exact the_clause_for_a_subset_gives_equal_members picked valued holds1
+    }
+    { have picked : returns2(nth, 7, membersHere, clause1) { evaluate }
+      exact the_clause_for_an_identity_gives_equal_members picked valued holds1
+    }
+  }
+  { intro same
+    invert same
+    { exact the_clause_for_zero_holds_of_equal_members valued }
+    { exact the_clause_for_a_successor_holds_of_equal_members valued same1 }
+    { exact the_clause_for_a_tree_holds_of_equal_members valued }
+    { exact the_clause_for_a_function_holds_of_equal_members typed valued same1 same2 }
+    { exact the_clause_for_an_intersection_holds_of_equal_members typed valued same1 same2 }
+    { exact the_clause_for_a_sum_holds_of_equal_members typed valued same1 same2 same3 same4 }
+    { exact the_clause_for_a_subset_holds_of_equal_members typed valued same1 same2 same3 same4 }
+    { exact the_clause_for_an_identity_holds_of_equal_members typed valued same1 same2 }
+  }
+qed
+
+-- At level 0 no predicate but evaluation is true, and none but it folded.
+theorem what_is_unfolded_is_true_at_level_zero_when_it_is : unfoldsTrulyBelow()
+proof
+  intro q args n h fs accepted notEvaluates takes counted closedArgs unfolded
+  split
+  { intro claimed
+    cases true_at_zero_is_true[Nil, fs, Atomic q args] as [toTrue fromTrue]
+    exfalso
+    exact another_predicate_is_not_true[Nil, fs, q, args] notEvaluates (toTrue claimed)
+  }
+  { intro folded
+    cases folded as [level running]
+    symex running depth 20 opaque isNumber
+  }
+qed
+
+-- So what a predicate unfolds to at closed arguments is true at level 1
+-- exactly when it is.
+theorem what_a_predicate_unfolds_to_is_true_at_level_one_exactly_when_it_is : unfoldsTrulyHigh()
+proof
+  exact
+    what_a_predicate_unfolds_to_is_true_at_level_one_when_it_is
+      a_type_with_members_at_level_zero_is_a_type
+      the_clauses_of_types_at_level_zero_say_what_they_stand_for
+      the_clauses_of_members_at_level_zero_say_what_they_stand_for
+      what_is_unfolded_is_true_at_level_zero_when_it_is
+qed

@@ -2,6 +2,9 @@
 -- variable is true when the formula is with that variable given the tree
 -- the term stands for; and a formula with a free variable bound, when
 -- the formula is with the free variable given the tree its binder has.
+-- Written for level 1, it holds as written at every level from 1 up.
+
+level 1
 
 import alikehigh
 import instances

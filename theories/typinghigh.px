@@ -2,9 +2,29 @@
 -- trees exactly when one of its clauses holds of them: what each unfolds
 -- to at closed arguments is true at level 1 exactly when it is. So
 -- folding and unfolding them keep sequents sound at level 1.
+--
+-- Written for level 1, it holds as written at every level from 1 up. Of
+-- each clause of the tables of level 0, it proves that the clause holds
+-- of trees just when they are equal by the rule the clause stands for.
+-- That one of them holds when trees are equal types or members, and that
+-- the trees are such when one holds, is had by going through the whole
+-- table, and that a type with members is one by inverting the clauses of
+-- members: the tables have a clause for each universe below, so these
+-- are proved at each level (typingone.px, typingtwo.px) and are premises
+-- here. The predicates of the levels further below are true at level 1
+-- exactly when at level 0 (lowering.px), so what they unfold to is true
+-- exactly when they are if it is so at level 0: a premise too.
+
+level 1
 
 import foldinghigh
 import premiseshigh
+import lowering
+
+-- The clauses of equality of types and of members at level 0.
+def typesHere = clauses (SameType 0)
+
+def membersHere = clauses (SameMember 0)
 
 -- Each clause, and the rule of types or members it stands for. The
 -- clause holds of trees only if what its premises say of them makes them
@@ -12,7 +32,7 @@ import premiseshigh
 
 theorem the_clause_for_numbers_gives_equal_types :
   forall fs args a b clause1.
-    returns2(nth, 0, types0, clause1)
+    returns2(nth, 0, typesHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b type at 0
 proof
@@ -44,7 +64,7 @@ qed
 
 theorem the_clause_for_trees_gives_equal_types :
   forall fs args a b clause1.
-    returns2(nth, 1, types0, clause1)
+    returns2(nth, 1, typesHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b type at 0
 proof
@@ -76,11 +96,11 @@ qed
 
 theorem the_clause_for_functions_gives_equal_types :
   forall fs args a b clause1.
-    returns2(nth, 2, types0, clause1)
+    membersHaveTypes() -> returns2(nth, 2, typesHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b type at 0
 proof
-  intro fs args a b clause1 picked valued holds1
+  intro fs args a b clause1 typed picked valued holds1
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -114,7 +134,7 @@ proof
   cases an_equality_of_types_is_true_when_it_holds valuedA as [forthA backA]
   have runA := forthA (premisesTrue[premiseA] inA)
   have inB : oneOf(premiseB, [premiseA, premiseB]) { evaluate }
-  cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs]
+  cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs] typed
     as [forthB backB]
   have runB := forthB (premisesTrue[premiseB] inB)
   constructor pi
@@ -122,11 +142,11 @@ qed
 
 theorem the_clause_for_intersections_gives_equal_types :
   forall fs args a b clause1.
-    returns2(nth, 3, types0, clause1)
+    membersHaveTypes() -> returns2(nth, 3, typesHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b type at 0
 proof
-  intro fs args a b clause1 picked valued holds1
+  intro fs args a b clause1 typed picked valued holds1
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -160,7 +180,7 @@ proof
   cases an_equality_of_types_is_true_when_it_holds valuedA as [forthA backA]
   have runA := forthA (premisesTrue[premiseA] inA)
   have inB : oneOf(premiseB, [premiseA, premiseB]) { evaluate }
-  cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs]
+  cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs] typed
     as [forthB backB]
   have runB := forthB (premisesTrue[premiseB] inB)
   constructor isect
@@ -168,11 +188,11 @@ qed
 
 theorem the_clause_for_sums_gives_equal_types :
   forall fs args a b clause1.
-    returns2(nth, 4, types0, clause1)
+    membersHaveTypes() -> returns2(nth, 4, typesHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b type at 0
 proof
-  intro fs args a b clause1 picked valued holds1
+  intro fs args a b clause1 typed picked valued holds1
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -206,7 +226,7 @@ proof
   cases an_equality_of_types_is_true_when_it_holds valuedA as [forthA backA]
   have runA := forthA (premisesTrue[premiseA] inA)
   have inB : oneOf(premiseB, [premiseA, premiseB]) { evaluate }
-  cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs]
+  cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs] typed
     as [forthB backB]
   have runB := forthB (premisesTrue[premiseB] inB)
   constructor sigma
@@ -214,11 +234,11 @@ qed
 
 theorem the_clause_for_subsets_gives_equal_types :
   forall fs args a b clause1.
-    returns2(nth, 5, types0, clause1)
+    membersHaveTypes() -> returns2(nth, 5, typesHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b type at 0
 proof
-  intro fs args a b clause1 picked valued holds1
+  intro fs args a b clause1 typed picked valued holds1
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -252,7 +272,7 @@ proof
   cases an_equality_of_types_is_true_when_it_holds valuedA as [forthA backA]
   have runA := forthA (premisesTrue[premiseA] inA)
   have inB : oneOf(premiseB, [premiseA, premiseB]) { evaluate }
-  cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs]
+  cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs] typed
     as [forthB backB]
   have runB := forthB (premisesTrue[premiseB] inB)
   constructor set
@@ -260,11 +280,11 @@ qed
 
 theorem the_clause_for_identities_gives_equal_types :
   forall fs args a b clause1.
-    returns2(nth, 6, types0, clause1)
+    membersHaveTypes() -> returns2(nth, 6, typesHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b type at 0
 proof
-  intro fs args a b clause1 picked valued holds1
+  intro fs args a b clause1 typed picked valued holds1
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -301,14 +321,14 @@ proof
   have nthTB : returns2(nth, 5, env, type1) { evaluate }
   have nthLB : returns2(nth, 4, env, left1) { evaluate }
   have nthRB : returns2(nth, 1, env, left2) { evaluate }
-  cases the_truth_of_members_or_the_same_at_level_one[fs] nthTB nthLB nthRB
+  cases the_truth_of_members_or_the_same_at_level_one[fs] typed nthTB nthLB nthRB
     as [forthB backB]
   have runB := forthB (premisesTrue[premiseB] inB)
   have inC : oneOf(premiseC, [premiseA, premiseB, premiseC]) { evaluate }
   have nthTC : returns2(nth, 5, env, type1) { evaluate }
   have nthLC : returns2(nth, 3, env, right1) { evaluate }
   have nthRC : returns2(nth, 0, env, right2) { evaluate }
-  cases the_truth_of_members_or_the_same_at_level_one[fs] nthTC nthLC nthRC
+  cases the_truth_of_members_or_the_same_at_level_one[fs] typed nthTC nthLC nthRC
     as [forthC backC]
   have runC := forthC (premisesTrue[premiseC] inC)
   constructor id
@@ -317,10 +337,10 @@ qed
 theorem the_clause_for_numbers_holds_of_equal_types :
   forall fs args.
     returns3(valuesIn, Nil, fs, args, [Nat, Nat])
-    -> someClauseHoldsHigh(fs, args, types0)
+    -> someClauseHoldsHigh(fs, args, typesHere)
 proof
   intro fs args valued
-  cases nth_returns[types0, 0] as [clause1 picked]
+  cases nth_returns[typesHere, 0] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -349,10 +369,10 @@ qed
 theorem the_clause_for_trees_holds_of_equal_types :
   forall fs args.
     returns3(valuesIn, Nil, fs, args, [Tree, Tree])
-    -> someClauseHoldsHigh(fs, args, types0)
+    -> someClauseHoldsHigh(fs, args, typesHere)
 proof
   intro fs args valued
-  cases nth_returns[types0, 1] as [clause1 picked]
+  cases nth_returns[typesHere, 1] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -380,13 +400,13 @@ qed
 
 theorem the_clause_for_functions_holds_of_equal_types :
   forall fs args domain1 family1 domain2 family2.
-    returns3(valuesIn, Nil, fs, args, [Pi domain1 family1, Pi domain2 family2])
+    membersHaveTypes() -> returns3(valuesIn, Nil, fs, args, [Pi domain1 family1, Pi domain2 family2])
     -> domain1 = domain2 type at 0
     -> familiesAlike(domain1, family1, family2)
-    -> someClauseHoldsHigh(fs, args, types0)
+    -> someClauseHoldsHigh(fs, args, typesHere)
 proof
-  intro fs args domain1 family1 domain2 family2 valued factA factB
-  cases nth_returns[types0, 2] as [clause1 picked]
+  intro fs args domain1 family1 domain2 family2 typed valued factA factB
+  cases nth_returns[typesHere, 2] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -417,7 +437,7 @@ proof
         cases an_equality_of_types_is_true_when_it_holds valuedA as [forthA backA]
         exact backA factA
       }
-      { cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs]
+      { cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs] typed
           as [forthB backB]
         exact backB factB
       }
@@ -427,13 +447,14 @@ qed
 
 theorem the_clause_for_intersections_holds_of_equal_types :
   forall fs args domain1 family1 domain2 family2.
-    returns3(valuesIn, Nil, fs, args, [Isect domain1 family1, Isect domain2 family2])
+    membersHaveTypes()
+    -> returns3(valuesIn, Nil, fs, args, [Isect domain1 family1, Isect domain2 family2])
     -> domain1 = domain2 type at 0
     -> familiesAlike(domain1, family1, family2)
-    -> someClauseHoldsHigh(fs, args, types0)
+    -> someClauseHoldsHigh(fs, args, typesHere)
 proof
-  intro fs args domain1 family1 domain2 family2 valued factA factB
-  cases nth_returns[types0, 3] as [clause1 picked]
+  intro fs args domain1 family1 domain2 family2 typed valued factA factB
+  cases nth_returns[typesHere, 3] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -464,7 +485,7 @@ proof
         cases an_equality_of_types_is_true_when_it_holds valuedA as [forthA backA]
         exact backA factA
       }
-      { cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs]
+      { cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs] typed
           as [forthB backB]
         exact backB factB
       }
@@ -474,13 +495,14 @@ qed
 
 theorem the_clause_for_sums_holds_of_equal_types :
   forall fs args domain1 family1 domain2 family2.
-    returns3(valuesIn, Nil, fs, args, [Sigma domain1 family1, Sigma domain2 family2])
+    membersHaveTypes()
+    -> returns3(valuesIn, Nil, fs, args, [Sigma domain1 family1, Sigma domain2 family2])
     -> domain1 = domain2 type at 0
     -> familiesAlike(domain1, family1, family2)
-    -> someClauseHoldsHigh(fs, args, types0)
+    -> someClauseHoldsHigh(fs, args, typesHere)
 proof
-  intro fs args domain1 family1 domain2 family2 valued factA factB
-  cases nth_returns[types0, 4] as [clause1 picked]
+  intro fs args domain1 family1 domain2 family2 typed valued factA factB
+  cases nth_returns[typesHere, 4] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -511,7 +533,7 @@ proof
         cases an_equality_of_types_is_true_when_it_holds valuedA as [forthA backA]
         exact backA factA
       }
-      { cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs]
+      { cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs] typed
           as [forthB backB]
         exact backB factB
       }
@@ -521,13 +543,13 @@ qed
 
 theorem the_clause_for_subsets_holds_of_equal_types :
   forall fs args domain1 family1 domain2 family2.
-    returns3(valuesIn, Nil, fs, args, [Set domain1 family1, Set domain2 family2])
+    membersHaveTypes() -> returns3(valuesIn, Nil, fs, args, [Set domain1 family1, Set domain2 family2])
     -> domain1 = domain2 type at 0
     -> familiesAlike(domain1, family1, family2)
-    -> someClauseHoldsHigh(fs, args, types0)
+    -> someClauseHoldsHigh(fs, args, typesHere)
 proof
-  intro fs args domain1 family1 domain2 family2 valued factA factB
-  cases nth_returns[types0, 5] as [clause1 picked]
+  intro fs args domain1 family1 domain2 family2 typed valued factA factB
+  cases nth_returns[typesHere, 5] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -558,7 +580,7 @@ proof
         cases an_equality_of_types_is_true_when_it_holds valuedA as [forthA backA]
         exact backA factA
       }
-      { cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs]
+      { cases the_truth_of_families_alike_at_level_one[family2, domain2, family1, domain1, fs] typed
           as [forthB backB]
         exact backB factB
       }
@@ -568,14 +590,15 @@ qed
 
 theorem the_clause_for_identities_holds_of_equal_types :
   forall fs args type1 left1 right1 type2 left2 right2.
-    returns3(valuesIn, Nil, fs, args, [Id type1 left1 right1, Id type2 left2 right2])
+    membersHaveTypes()
+    -> returns3(valuesIn, Nil, fs, args, [Id type1 left1 right1, Id type2 left2 right2])
     -> type1 = type2 type at 0
     -> left1 = left2 in type1 at 0 \/ left1 = left2
     -> right1 = right2 in type1 at 0 \/ right1 = right2
-    -> someClauseHoldsHigh(fs, args, types0)
+    -> someClauseHoldsHigh(fs, args, typesHere)
 proof
-  intro fs args type1 left1 right1 type2 left2 right2 valued factA factB factC
-  cases nth_returns[types0, 6] as [clause1 picked]
+  intro fs args type1 left1 right1 type2 left2 right2 typed valued factA factB factC
+  cases nth_returns[typesHere, 6] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -613,7 +636,7 @@ proof
           returns2(nth, 4, [right2, left2, type2, right1, left1, type1], left1) { evaluate }
         have nthRB :
           returns2(nth, 1, [right2, left2, type2, right1, left1, type1], left2) { evaluate }
-        cases the_truth_of_members_or_the_same_at_level_one[fs] nthTB nthLB nthRB
+        cases the_truth_of_members_or_the_same_at_level_one[fs] typed nthTB nthLB nthRB
           as [forthB backB]
         exact backB factB
       }
@@ -623,7 +646,7 @@ proof
           returns2(nth, 3, [right2, left2, type2, right1, left1, type1], right1) { evaluate }
         have nthRC :
           returns2(nth, 0, [right2, left2, type2, right1, left1, type1], right2) { evaluate }
-        cases the_truth_of_members_or_the_same_at_level_one[fs] nthTC nthLC nthRC
+        cases the_truth_of_members_or_the_same_at_level_one[fs] typed nthTC nthLC nthRC
           as [forthC backC]
         exact backC factC
       }
@@ -633,7 +656,7 @@ qed
 
 theorem the_clause_for_zero_gives_equal_members :
   forall fs args t a b clause1.
-    returns2(nth, 0, members0, clause1)
+    returns2(nth, 0, membersHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [t, a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b in t at 0
 proof
@@ -666,7 +689,7 @@ qed
 
 theorem the_clause_for_a_successor_gives_equal_members :
   forall fs args t a b clause1.
-    returns2(nth, 1, members0, clause1)
+    returns2(nth, 1, membersHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [t, a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b in t at 0
 proof
@@ -709,7 +732,7 @@ qed
 
 theorem the_clause_for_a_tree_gives_equal_members :
   forall fs args t a b clause1.
-    returns2(nth, 2, members0, clause1)
+    returns2(nth, 2, membersHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [t, a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b in t at 0
 proof
@@ -744,11 +767,11 @@ qed
 
 theorem the_clause_for_a_function_gives_equal_members :
   forall fs args t a b clause1.
-    returns2(nth, 3, members0, clause1)
+    membersHaveTypes() -> returns2(nth, 3, membersHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [t, a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b in t at 0
 proof
-  intro fs args t a b clause1 picked valued holds1
+  intro fs args t a b clause1 typed picked valued holds1
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -783,7 +806,7 @@ proof
   cases an_equality_of_types_is_true_when_it_holds valuedA as [forthA backA]
   have runA := forthA (premisesTrue[premiseA] inA)
   have inB : oneOf(premiseB, [premiseA, premiseB]) { evaluate }
-  cases the_truth_of_functions_alike_at_level_one[right1, left1, family1, domain1, fs]
+  cases the_truth_of_functions_alike_at_level_one[right1, left1, family1, domain1, fs] typed
     as [forthB backB]
   have runB := forthB (premisesTrue[premiseB] inB)
   constructor pi
@@ -791,11 +814,11 @@ qed
 
 theorem the_clause_for_an_intersection_gives_equal_members :
   forall fs args t a b clause1.
-    returns2(nth, 4, members0, clause1)
+    membersHaveTypes() -> returns2(nth, 4, membersHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [t, a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b in t at 0
 proof
-  intro fs args t a b clause1 picked valued holds1
+  intro fs args t a b clause1 typed picked valued holds1
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -831,7 +854,7 @@ proof
   cases an_equality_of_types_is_true_when_it_holds valuedA as [forthA backA]
   have runA := forthA (premisesTrue[premiseA] inA)
   have inB : oneOf(premiseB, [premiseA, premiseB]) { evaluate }
-  cases the_truth_of_members_everywhere_at_level_one[right1, left1, family1, domain1, fs]
+  cases the_truth_of_members_everywhere_at_level_one[right1, left1, family1, domain1, fs] typed
     as [forthB backB]
   have runB := forthB (premisesTrue[premiseB] inB)
   constructor isect
@@ -839,7 +862,7 @@ qed
 
 theorem the_clause_for_a_sum_gives_equal_members :
   forall fs args t a b clause1.
-    returns2(nth, 5, members0, clause1)
+    returns2(nth, 5, membersHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [t, a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b in t at 0
 proof
@@ -907,7 +930,7 @@ qed
 
 theorem the_clause_for_a_subset_gives_equal_members :
   forall fs args t a b clause1.
-    returns2(nth, 6, members0, clause1)
+    returns2(nth, 6, membersHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [t, a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b in t at 0
 proof
@@ -973,7 +996,7 @@ qed
 
 theorem the_clause_for_an_identity_gives_equal_members :
   forall fs args t a b clause1.
-    returns2(nth, 7, members0, clause1)
+    returns2(nth, 7, membersHere, clause1)
     -> returns3(valuesIn, Nil, fs, args, [t, a, b])
     -> clauseHoldsHigh(fs, args, clause1) -> a = b in t at 0
 proof
@@ -1026,10 +1049,10 @@ qed
 theorem the_clause_for_zero_holds_of_equal_members :
   forall fs args.
     returns3(valuesIn, Nil, fs, args, [Nat, 0, 0])
-    -> someClauseHoldsHigh(fs, args, members0)
+    -> someClauseHoldsHigh(fs, args, membersHere)
 proof
   intro fs args valued
-  cases nth_returns[members0, 0] as [clause1 picked]
+  cases nth_returns[membersHere, 0] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -1059,10 +1082,10 @@ theorem the_clause_for_a_successor_holds_of_equal_members :
   forall fs args left1 right1.
     returns3(valuesIn, Nil, fs, args, [Nat, S :: left1, S :: right1])
     -> left1 = right1 in Nat at 0
-    -> someClauseHoldsHigh(fs, args, members0)
+    -> someClauseHoldsHigh(fs, args, membersHere)
 proof
   intro fs args left1 right1 valued factA
-  cases nth_returns[members0, 1] as [clause1 picked]
+  cases nth_returns[membersHere, 1] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -1090,7 +1113,8 @@ proof
           evaluate
         }
         cases an_equality_of_members_is_true_when_it_holds valuedA as [forthA backA]
-        exact backA factA
+        have natType : Nat type at 0 { constructor nat }
+        exact backA natType factA
       }
     }
   }
@@ -1099,10 +1123,10 @@ qed
 theorem the_clause_for_a_tree_holds_of_equal_members :
   forall fs args value1.
     returns3(valuesIn, Nil, fs, args, [Tree, value1, value1])
-    -> someClauseHoldsHigh(fs, args, members0)
+    -> someClauseHoldsHigh(fs, args, membersHere)
 proof
   intro fs args value1 valued
-  cases nth_returns[members0, 2] as [clause1 picked]
+  cases nth_returns[membersHere, 2] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -1130,13 +1154,13 @@ qed
 
 theorem the_clause_for_a_function_holds_of_equal_members :
   forall fs args domain1 family1 left1 right1.
-    returns3(valuesIn, Nil, fs, args, [Pi domain1 family1, left1, right1])
+    membersHaveTypes() -> returns3(valuesIn, Nil, fs, args, [Pi domain1 family1, left1, right1])
     -> Pi domain1 family1 = Pi domain1 family1 type at 0
     -> pointwiseAlike(domain1, family1, left1, right1)
-    -> someClauseHoldsHigh(fs, args, members0)
+    -> someClauseHoldsHigh(fs, args, membersHere)
 proof
-  intro fs args domain1 family1 left1 right1 valued factA factB
-  cases nth_returns[members0, 3] as [clause1 picked]
+  intro fs args domain1 family1 left1 right1 typed valued factA factB
+  cases nth_returns[membersHere, 3] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -1168,7 +1192,7 @@ proof
         cases an_equality_of_types_is_true_when_it_holds valuedA as [forthA backA]
         exact backA factA
       }
-      { cases the_truth_of_functions_alike_at_level_one[right1, left1, family1, domain1, fs]
+      { cases the_truth_of_functions_alike_at_level_one[right1, left1, family1, domain1, fs] typed
           as [forthB backB]
         exact backB factB
       }
@@ -1178,13 +1202,13 @@ qed
 
 theorem the_clause_for_an_intersection_holds_of_equal_members :
   forall fs args domain1 family1 left1 right1.
-    returns3(valuesIn, Nil, fs, args, [Isect domain1 family1, left1, right1])
+    membersHaveTypes() -> returns3(valuesIn, Nil, fs, args, [Isect domain1 family1, left1, right1])
     -> Isect domain1 family1 = Isect domain1 family1 type at 0
     -> everywhereAlike(domain1, family1, left1, right1)
-    -> someClauseHoldsHigh(fs, args, members0)
+    -> someClauseHoldsHigh(fs, args, membersHere)
 proof
-  intro fs args domain1 family1 left1 right1 valued factA factB
-  cases nth_returns[members0, 4] as [clause1 picked]
+  intro fs args domain1 family1 left1 right1 typed valued factA factB
+  cases nth_returns[membersHere, 4] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -1216,7 +1240,7 @@ proof
         cases an_equality_of_types_is_true_when_it_holds valuedA as [forthA backA]
         exact backA factA
       }
-      { cases the_truth_of_members_everywhere_at_level_one[right1, left1, family1, domain1, fs]
+      { cases the_truth_of_members_everywhere_at_level_one[right1, left1, family1, domain1, fs] typed
           as [forthB backB]
         exact backB factB
       }
@@ -1226,15 +1250,16 @@ qed
 
 theorem the_clause_for_a_sum_holds_of_equal_members :
   forall fs args domain1 family1 left1 left2 right1 right2 chosen1.
-    returns3(valuesIn, Nil, fs, args, [Sigma domain1 family1, left1 :: left2, right1 :: right2])
+    membersHaveTypes()
+    -> returns3(valuesIn, Nil, fs, args, [Sigma domain1 family1, left1 :: left2, right1 :: right2])
     -> Sigma domain1 family1 = Sigma domain1 family1 type at 0
     -> left1 = right1 in domain1 at 0
     -> applies(family1, left1, chosen1)
     -> left2 = right2 in chosen1 at 0
-    -> someClauseHoldsHigh(fs, args, members0)
+    -> someClauseHoldsHigh(fs, args, membersHere)
 proof
-  intro fs args domain1 family1 left1 left2 right1 right2 chosen1 valued factA factB factC factD
-  cases nth_returns[members0, 5] as [clause1 picked]
+  intro fs args domain1 family1 left1 left2 right1 right2 chosen1 typed valued factA factB factC factD
+  cases nth_returns[membersHere, 5] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -1277,7 +1302,7 @@ proof
           evaluate
         }
         cases an_equality_of_members_is_true_when_it_holds valuedB as [forthB backB]
-        exact backB factB
+        exact backB (typed factB) factB
       }
       { have nthFC :
           returns2(nth, 5, [chosen1, right2, right1, left2, left1, family1, domain1], family1) {
@@ -1301,7 +1326,7 @@ proof
           evaluate
         }
         cases an_equality_of_members_is_true_when_it_holds valuedD as [forthD backD]
-        exact backD factD
+        exact backD (typed factD) factD
       }
     }
   }
@@ -1309,15 +1334,15 @@ qed
 
 theorem the_clause_for_a_subset_holds_of_equal_members :
   forall fs args domain1 family1 left1 right1 chosen1 witness1.
-    returns3(valuesIn, Nil, fs, args, [Set domain1 family1, left1, right1])
+    membersHaveTypes() -> returns3(valuesIn, Nil, fs, args, [Set domain1 family1, left1, right1])
     -> Set domain1 family1 = Set domain1 family1 type at 0
     -> left1 = right1 in domain1 at 0
     -> applies(family1, left1, chosen1)
     -> witness1 = witness1 in chosen1 at 0
-    -> someClauseHoldsHigh(fs, args, members0)
+    -> someClauseHoldsHigh(fs, args, membersHere)
 proof
-  intro fs args domain1 family1 left1 right1 chosen1 witness1 valued factA factB factC factD
-  cases nth_returns[members0, 6] as [clause1 picked]
+  intro fs args domain1 family1 left1 right1 chosen1 witness1 typed valued factA factB factC factD
+  cases nth_returns[membersHere, 6] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -1360,7 +1385,7 @@ proof
           evaluate
         }
         cases an_equality_of_members_is_true_when_it_holds valuedB as [forthB backB]
-        exact backB factB
+        exact backB (typed factB) factB
       }
       { have nthFC :
           returns2(nth, 4, [witness1, chosen1, right1, left1, family1, domain1], family1) {
@@ -1382,7 +1407,7 @@ proof
           evaluate
         }
         cases an_equality_of_members_is_true_when_it_holds valuedD as [forthD backD]
-        exact backD factD
+        exact backD (typed factD) factD
       }
     }
   }
@@ -1390,13 +1415,13 @@ qed
 
 theorem the_clause_for_an_identity_holds_of_equal_members :
   forall fs args type1 left1 right1.
-    returns3(valuesIn, Nil, fs, args, [Id type1 left1 right1, Refl, Refl])
+    membersHaveTypes() -> returns3(valuesIn, Nil, fs, args, [Id type1 left1 right1, Refl, Refl])
     -> Id type1 left1 right1 = Id type1 left1 right1 type at 0
     -> left1 = right1 in type1 at 0
-    -> someClauseHoldsHigh(fs, args, members0)
+    -> someClauseHoldsHigh(fs, args, membersHere)
 proof
-  intro fs args type1 left1 right1 valued factA factB
-  cases nth_returns[members0, 7] as [clause1 picked]
+  intro fs args type1 left1 right1 typed valued factA factB
+  cases nth_returns[membersHere, 7] as [clause1 picked]
   cases picked as [level0 picking]
   symex picking depth 30
   have isClause : clause1 = clause1 { reflexivity }
@@ -1435,115 +1460,10 @@ proof
           evaluate
         }
         cases an_equality_of_members_is_true_when_it_holds valuedB as [forthB backB]
-        exact backB factB
+        exact backB (typed factB) factB
       }
     }
   }
-qed
-
-
--- So a clause of the types of level 0 holds of trees exactly when they
--- are equal types, and one of the members exactly when they are equal
--- members.
-
-theorem a_clause_of_types_holds_only_of_equal_types :
-  forall fs args a b.
-    returns3(valuesIn, Nil, fs, args, [a, b]) -> someClauseHoldsHigh(fs, args, types0)
-    -> a = b type at 0
-proof
-  intro fs args a b valued holding
-  cases holding as [clause1 isIn holds1]
-  cases isIn as [level looking]
-  symex looking depth 30
-  { have picked : returns2(nth, 0, types0, clause1) { evaluate }
-    exact the_clause_for_numbers_gives_equal_types picked valued holds1
-  }
-  { have picked : returns2(nth, 1, types0, clause1) { evaluate }
-    exact the_clause_for_trees_gives_equal_types picked valued holds1
-  }
-  { have picked : returns2(nth, 2, types0, clause1) { evaluate }
-    exact the_clause_for_functions_gives_equal_types picked valued holds1
-  }
-  { have picked : returns2(nth, 3, types0, clause1) { evaluate }
-    exact the_clause_for_intersections_gives_equal_types picked valued holds1
-  }
-  { have picked : returns2(nth, 4, types0, clause1) { evaluate }
-    exact the_clause_for_sums_gives_equal_types picked valued holds1
-  }
-  { have picked : returns2(nth, 5, types0, clause1) { evaluate }
-    exact the_clause_for_subsets_gives_equal_types picked valued holds1
-  }
-  { have picked : returns2(nth, 6, types0, clause1) { evaluate }
-    exact the_clause_for_identities_gives_equal_types picked valued holds1
-  }
-qed
-
-theorem equal_types_hold_by_a_clause_of_them :
-  forall fs args a b.
-    returns3(valuesIn, Nil, fs, args, [a, b]) -> a = b type at 0
-    -> someClauseHoldsHigh(fs, args, types0)
-proof
-  intro fs args a b valued same
-  invert same
-  { exact the_clause_for_numbers_holds_of_equal_types valued }
-  { exact the_clause_for_trees_holds_of_equal_types valued }
-  { exact the_clause_for_functions_holds_of_equal_types valued same1 same2 }
-  { exact the_clause_for_intersections_holds_of_equal_types valued same1 same2 }
-  { exact the_clause_for_sums_holds_of_equal_types valued same1 same2 }
-  { exact the_clause_for_subsets_holds_of_equal_types valued same1 same2 }
-  { exact the_clause_for_identities_holds_of_equal_types valued same1 same2 same3 }
-qed
-
-theorem a_clause_of_members_holds_only_of_equal_members :
-  forall fs args t a b.
-    returns3(valuesIn, Nil, fs, args, [t, a, b]) -> someClauseHoldsHigh(fs, args, members0)
-    -> a = b in t at 0
-proof
-  intro fs args t a b valued holding
-  cases holding as [clause1 isIn holds1]
-  cases isIn as [level looking]
-  symex looking depth 30
-  { have picked : returns2(nth, 0, members0, clause1) { evaluate }
-    exact the_clause_for_zero_gives_equal_members picked valued holds1
-  }
-  { have picked : returns2(nth, 1, members0, clause1) { evaluate }
-    exact the_clause_for_a_successor_gives_equal_members picked valued holds1
-  }
-  { have picked : returns2(nth, 2, members0, clause1) { evaluate }
-    exact the_clause_for_a_tree_gives_equal_members picked valued holds1
-  }
-  { have picked : returns2(nth, 3, members0, clause1) { evaluate }
-    exact the_clause_for_a_function_gives_equal_members picked valued holds1
-  }
-  { have picked : returns2(nth, 4, members0, clause1) { evaluate }
-    exact the_clause_for_an_intersection_gives_equal_members picked valued holds1
-  }
-  { have picked : returns2(nth, 5, members0, clause1) { evaluate }
-    exact the_clause_for_a_sum_gives_equal_members picked valued holds1
-  }
-  { have picked : returns2(nth, 6, members0, clause1) { evaluate }
-    exact the_clause_for_a_subset_gives_equal_members picked valued holds1
-  }
-  { have picked : returns2(nth, 7, members0, clause1) { evaluate }
-    exact the_clause_for_an_identity_gives_equal_members picked valued holds1
-  }
-qed
-
-theorem equal_members_hold_by_a_clause_of_them :
-  forall fs args t a b.
-    returns3(valuesIn, Nil, fs, args, [t, a, b]) -> a = b in t at 0
-    -> someClauseHoldsHigh(fs, args, members0)
-proof
-  intro fs args t a b valued same
-  invert same
-  { exact the_clause_for_zero_holds_of_equal_members valued }
-  { exact the_clause_for_a_successor_holds_of_equal_members valued same1 }
-  { exact the_clause_for_a_tree_holds_of_equal_members valued }
-  { exact the_clause_for_a_function_holds_of_equal_members valued same1 same2 }
-  { exact the_clause_for_an_intersection_holds_of_equal_members valued same1 same2 }
-  { exact the_clause_for_a_sum_holds_of_equal_members valued same1 same2 same3 same4 }
-  { exact the_clause_for_a_subset_holds_of_equal_members valued same1 same2 same3 same4 }
-  { exact the_clause_for_an_identity_holds_of_equal_members valued same1 same2 }
 qed
 
 theorem two_values :
@@ -1576,98 +1496,506 @@ proof
   evaluate
 qed
 
--- What equality of types and of members at level 0 unfold to at closed
--- arguments is true at level 1 exactly when they hold of what the
--- arguments stand for.
+-- The clauses of the universes of the levels below level 0, and the one
+-- from the level below it. What the trees are equal by is had one level
+-- down: universes there are types (lowering.px), and so is what is true
+-- of the predicates there.
+
+theorem the_clause_for_a_universe_gives_equal_types :
+  forall fs args a b k clause1.
+    returns1(universeType, k, clause1) -> returns2(foldedAt, U 0, sameTypeAt(k), True)
+    -> returns3(valuesIn, Nil, fs, args, [a, b])
+    -> clauseHoldsHigh(fs, args, clause1) -> a = b type at 0
+proof
+  intro fs args a b k clause1 made folded valued holds1
+  cases made as [level0 making]
+  symex making depth 30
+  have isClause : clause1 = clause1 { reflexivity }
+  find (Clause places patterns premises) = wholeClause
+    as clauseParts
+  cases the_parts_of_a_clause_that_holds_at_level_one holds1
+    as [vs env counted pushed alike premisesTrue]
+  cases counted as [level2 counting]
+  symex counting depth 30
+  cases pushed as [level3 pushing]
+  symex pushing depth 30
+  have computed : returns3(valuesIn, env, fs, patterns, [universeOf(k), universeOf(k)]) { evaluate }
+  cases alike as [values0 valuedPatterns valuedArgs]
+  have samePatterns := evaluates_one_value valuedPatterns computed
+  have sameArgs := evaluates_one_value valuedArgs valued
+  rewrite samePatterns in sameArgs
+  cases sameArgs as [isFirst isSecond spare]
+  rewrite <- isFirst
+  rewrite <- isSecond
+  exact the(forall k. returns2(foldedAt, U 0, sameTypeAt(k), True) -> universeOf(k) type at 0) folded
+qed
+
+theorem the_clause_for_a_universe_holds_of_equal_types :
+  forall fs args k clause1.
+    returns1(universeType, k, clause1) -> returns3(valuesIn, Nil, fs, args, [universeOf(k), universeOf(k)])
+    -> clauseHoldsHigh(fs, args, clause1)
+proof
+  intro fs args k clause1 made valued
+  cases made as [level0 making]
+  symex making depth 30
+  have isClause : clause1 = clause1 { reflexivity }
+  find (Clause places patterns premises) = wholeClause
+    as clauseParts
+  apply a_clause_holds_at_level_one[fs, args, places, patterns, premises, [], []]
+  { evaluate }
+  { evaluate }
+  { exists [universeOf(k), universeOf(k)]
+    split
+    { evaluate }
+    { exact valued }
+  }
+  { intro h isIn
+    cases isIn as [level1 looking]
+    symex looking depth 10
+  }
+qed
+
+theorem the_clause_for_a_universe_gives_equal_members :
+  forall fs args t a b k clause1.
+    returns1(universeMember, k, clause1) -> returns2(foldedAt, U 0, sameTypeAt(k), True)
+    -> returns3(valuesIn, Nil, fs, args, [t, a, b])
+    -> clauseHoldsHigh(fs, args, clause1) -> a = b in t at 0
+proof
+  intro fs args t a b k clause1 made folded valued holds1
+  cases made as [level0 making]
+  symex making depth 30
+  have isClause : clause1 = clause1 { reflexivity }
+  find (Clause places patterns [premiseA]) = wholeClause
+    as clauseParts
+  have samePremiseA : premiseA = premiseA { reflexivity }
+  find (Atomic predicateA termsA) = wholeA as partsA
+  cases the_parts_of_a_clause_that_holds_at_level_one holds1
+    as [vs env counted pushed alike premisesTrue]
+  cases counted as [level2 counting]
+  symex counting depth 30
+  find returns1(length, [left1, right1], count1)
+    as named
+  cases pushed as [level3 pushing]
+  symex pushing depth 30
+  have computed : returns3(valuesIn, env, fs, patterns, [universeOf(k), left1, right1]) { evaluate }
+  cases alike as [values0 valuedPatterns valuedArgs]
+  have samePatterns := evaluates_one_value valuedPatterns computed
+  have sameArgs := evaluates_one_value valuedArgs valued
+  rewrite samePatterns in sameArgs
+  cases sameArgs as [isFirst isSecond isThird spare]
+  rewrite <- isFirst
+  rewrite <- isSecond
+  rewrite <- isThird
+  have inA : oneOf(premiseA, [premiseA]) { evaluate }
+  have valuedA : returns3(valuesIn, env, fs, termsA, [left1, right1]) { evaluate }
+  have isPredicateA : predicateA = sameTypeAt(k) { reflexivity }
+  have trueA := premisesTrue[premiseA] inA
+  rewrite isPredicateA in trueA
+  cases a_predicate_folded_below_is_true_at_level_one_when_it_is_below[env, fs, sameTypeAt(k), termsA]
+      folded
+    as [forthA backA]
+  exact
+    the(forall k bs fs ts a b.
+        returns2(foldedAt, U 0, sameTypeAt(k), True) -> returns3(valuesIn, bs, fs, ts, [a, b])
+        -> trueBelow(bs, fs, Atomic sameTypeAt(k) ts) -> a = b in universeOf(k) at 0)
+      folded valuedA (forthA trueA)
+qed
+
+theorem the_clause_for_a_universe_holds_of_equal_members :
+  forall fs args k a b clause1.
+    returns1(universeMember, k, clause1) -> returns3(valuesIn, Nil, fs, args, [universeOf(k), a, b])
+    -> (forall bs ts. returns3(valuesIn, bs, fs, ts, [a, b]) -> trueHigh(bs, fs, Atomic sameTypeAt(k) ts))
+    -> clauseHoldsHigh(fs, args, clause1)
+proof
+  intro fs args k a b clause1 made valued premiseTrue
+  cases made as [level0 making]
+  symex making depth 30
+  have isClause : clause1 = clause1 { reflexivity }
+  find (Clause places patterns [premiseA]) = wholeClause
+    as clauseParts
+  apply a_clause_holds_at_level_one[fs, args, places, patterns, [premiseA], [a, b], [b, a]]
+  { evaluate }
+  { evaluate }
+  { exists [universeOf(k), a, b]
+    split
+    { evaluate }
+    { exact valued }
+  }
+  { intro h isIn
+    cases isIn as [level1 looking]
+    symex looking depth 10
+    have isA : premiseA = premiseA { reflexivity }
+    find (Atomic predicateA termsA) = wholeA as partsA
+    have valuedA : returns3(valuesIn, [b, a], fs, termsA, [a, b]) { evaluate }
+    have isPredicateA : predicateA = sameTypeAt(k) { reflexivity }
+    rewrite isPredicateA
+    exact premiseTrue[[b, a], termsA] valuedA
+  }
+qed
+
+theorem the_clause_from_the_level_below_gives_equal_types :
+  forall fs args a b m clause1.
+    returns1(lowerType, m, clause1) -> returns1(typesBelow, U 0, sameTypeAt(m))
+    -> returns3(valuesIn, Nil, fs, args, [a, b])
+    -> clauseHoldsHigh(fs, args, clause1) -> a = b type at 0
+proof
+  intro fs args a b m clause1 made named valued holds1
+  cases made as [level0 making]
+  symex making depth 30
+  have isClause : clause1 = clause1 { reflexivity }
+  find (Clause places patterns [premiseA]) = wholeClause
+    as clauseParts
+  have samePremiseA : premiseA = premiseA { reflexivity }
+  find (Atomic predicateA termsA) = wholeA as partsA
+  cases the_parts_of_a_clause_that_holds_at_level_one holds1
+    as [vs env counted pushed alike premisesTrue]
+  cases counted as [level2 counting]
+  symex counting depth 30
+  find returns1(length, [left1, right1], count1)
+    as named2
+  cases pushed as [level3 pushing]
+  symex pushing depth 30
+  have computed : returns3(valuesIn, env, fs, patterns, [left1, right1]) { evaluate }
+  cases alike as [values0 valuedPatterns valuedArgs]
+  have samePatterns := evaluates_one_value valuedPatterns computed
+  have sameArgs := evaluates_one_value valuedArgs valued
+  rewrite samePatterns in sameArgs
+  cases sameArgs as [isFirst isSecond spare]
+  rewrite <- isFirst
+  rewrite <- isSecond
+  have inA : oneOf(premiseA, [premiseA]) { evaluate }
+  have valuedA : returns3(valuesIn, env, fs, termsA, [left1, right1]) { evaluate }
+  have isPredicateA : predicateA = sameTypeAt(m) { reflexivity }
+  have trueA := premisesTrue[premiseA] inA
+  rewrite isPredicateA in trueA
+  have folded :=
+    the(forall m. returns1(typesBelow, U 0, sameTypeAt(m)) -> returns2(foldedAt, U 0, sameTypeAt(m), True))
+      named
+  cases a_predicate_folded_below_is_true_at_level_one_when_it_is_below[env, fs, sameTypeAt(m), termsA]
+      folded
+    as [forthA backA]
+  exact
+    the(forall bs fs q ts a b.
+        returns1(typesBelow, U 0, q) -> returns3(valuesIn, bs, fs, ts, [a, b])
+        -> trueBelow(bs, fs, Atomic q ts) -> a = b type at 0)
+      named valuedA (forthA trueA)
+qed
+
+theorem the_clause_from_the_level_below_holds_of_equal_types :
+  forall fs args a b m clause1.
+    returns1(lowerType, m, clause1) -> returns3(valuesIn, Nil, fs, args, [a, b])
+    -> (forall bs ts. returns3(valuesIn, bs, fs, ts, [a, b]) -> trueHigh(bs, fs, Atomic sameTypeAt(m) ts))
+    -> clauseHoldsHigh(fs, args, clause1)
+proof
+  intro fs args a b m clause1 made valued premiseTrue
+  cases made as [level0 making]
+  symex making depth 30
+  have isClause : clause1 = clause1 { reflexivity }
+  find (Clause places patterns [premiseA]) = wholeClause
+    as clauseParts
+  apply a_clause_holds_at_level_one[fs, args, places, patterns, [premiseA], [a, b], [b, a]]
+  { evaluate }
+  { evaluate }
+  { exists [a, b]
+    split
+    { evaluate }
+    { exact valued }
+  }
+  { intro h isIn
+    cases isIn as [level1 looking]
+    symex looking depth 10
+    have isA : premiseA = premiseA { reflexivity }
+    find (Atomic predicateA termsA) = wholeA as partsA
+    have valuedA : returns3(valuesIn, [b, a], fs, termsA, [a, b]) { evaluate }
+    have isPredicateA : predicateA = sameTypeAt(m) { reflexivity }
+    rewrite isPredicateA
+    exact premiseTrue[[b, a], termsA] valuedA
+  }
+qed
+
+theorem the_clause_from_the_level_below_gives_equal_members :
+  forall fs args t a b m clause1.
+    returns1(lowerMember, m, clause1) -> returns1(membersBelow, U 0, sameMemberAt(m))
+    -> returns3(valuesIn, Nil, fs, args, [t, a, b])
+    -> clauseHoldsHigh(fs, args, clause1) -> a = b in t at 0
+proof
+  intro fs args t a b m clause1 made named valued holds1
+  cases made as [level0 making]
+  symex making depth 30
+  have isClause : clause1 = clause1 { reflexivity }
+  find (Clause places patterns [premiseA]) = wholeClause
+    as clauseParts
+  have samePremiseA : premiseA = premiseA { reflexivity }
+  find (Atomic predicateA termsA) = wholeA as partsA
+  cases the_parts_of_a_clause_that_holds_at_level_one holds1
+    as [vs env counted pushed alike premisesTrue]
+  cases counted as [level2 counting]
+  symex counting depth 30
+  find returns1(length, [type1, left1, right1], count1)
+    as named2
+  cases pushed as [level3 pushing]
+  symex pushing depth 30
+  have computed : returns3(valuesIn, env, fs, patterns, [type1, left1, right1]) { evaluate }
+  cases alike as [values0 valuedPatterns valuedArgs]
+  have samePatterns := evaluates_one_value valuedPatterns computed
+  have sameArgs := evaluates_one_value valuedArgs valued
+  rewrite samePatterns in sameArgs
+  cases sameArgs as [isFirst isSecond isThird spare]
+  rewrite <- isFirst
+  rewrite <- isSecond
+  rewrite <- isThird
+  have inA : oneOf(premiseA, [premiseA]) { evaluate }
+  have valuedA : returns3(valuesIn, env, fs, termsA, [type1, left1, right1]) { evaluate }
+  have isPredicateA : predicateA = sameMemberAt(m) { reflexivity }
+  have trueA := premisesTrue[premiseA] inA
+  rewrite isPredicateA in trueA
+  have folded :=
+    the(forall m.
+        returns1(membersBelow, U 0, sameMemberAt(m)) -> returns2(foldedAt, U 0, sameMemberAt(m), True))
+      named
+  cases a_predicate_folded_below_is_true_at_level_one_when_it_is_below[env, fs, sameMemberAt(m), termsA]
+      folded
+    as [forthA backA]
+  exact
+    the(forall bs fs q ts t a b.
+        returns1(membersBelow, U 0, q) -> returns3(valuesIn, bs, fs, ts, [t, a, b])
+        -> trueBelow(bs, fs, Atomic q ts) -> a = b in t at 0)
+      named valuedA (forthA trueA)
+qed
+
+theorem the_clause_from_the_level_below_holds_of_equal_members :
+  forall fs args t a b m clause1.
+    returns1(lowerMember, m, clause1) -> returns3(valuesIn, Nil, fs, args, [t, a, b])
+    -> (forall bs ts. returns3(valuesIn, bs, fs, ts, [t, a, b]) -> trueHigh(bs, fs, Atomic sameMemberAt(m) ts))
+    -> clauseHoldsHigh(fs, args, clause1)
+proof
+  intro fs args t a b m clause1 made valued premiseTrue
+  cases made as [level0 making]
+  symex making depth 30
+  have isClause : clause1 = clause1 { reflexivity }
+  find (Clause places patterns [premiseA]) = wholeClause
+    as clauseParts
+  apply a_clause_holds_at_level_one[fs, args, places, patterns, [premiseA], [t, a, b], [b, a, t]]
+  { evaluate }
+  { evaluate }
+  { exists [t, a, b]
+    split
+    { evaluate }
+    { exact valued }
+  }
+  { intro h isIn
+    cases isIn as [level1 looking]
+    symex looking depth 10
+    have isA : premiseA = premiseA { reflexivity }
+    find (Atomic predicateA termsA) = wholeA as partsA
+    have valuedA : returns3(valuesIn, [b, a, t], fs, termsA, [t, a, b]) { evaluate }
+    have isPredicateA : predicateA = sameMemberAt(m) { reflexivity }
+    rewrite isPredicateA
+    exact premiseTrue[[b, a, t], termsA] valuedA
+  }
+qed
+
+-- What the tables say at each level, and what holds one level down.
+
+-- A clause of equality of types at level 0 holds of trees just when they
+-- are equal types, and one of members just when they are equal members.
+define typeClausesSay() :=
+  forall fs args a b.
+    returns3(valuesIn, Nil, fs, args, [a, b])
+    -> (someClauseHoldsHigh(fs, args, typesHere) -> a = b type at 0)
+       /\ (a = b type at 0 -> someClauseHoldsHigh(fs, args, typesHere))
+
+define memberClausesSay() :=
+  forall fs args t a b.
+    returns3(valuesIn, Nil, fs, args, [t, a, b])
+    -> (someClauseHoldsHigh(fs, args, membersHere) -> a = b in t at 0)
+       /\ (a = b in t at 0 -> someClauseHoldsHigh(fs, args, membersHere))
+
+-- What a predicate unfolds to at closed arguments is true when the
+-- predicate is, and the predicate is when it is folded at the level and
+-- what it unfolds to is true.
+define unfoldsTrulyHigh() :=
+  forall q args n h fs.
+    returns1(isPredicate, q, True) -> returns1(arity, q, n) -> returns1(length, args, n)
+    -> termsScoped(0, args) -> returns2(unfold, q, args, h)
+    -> (trueHigh(Nil, fs, Atomic q args) -> trueHigh(Nil, fs, h))
+       /\ (returns2(foldedAt, U 1, q, True) -> trueHigh(Nil, fs, h) -> trueHigh(Nil, fs, Atomic q args))
+
+define unfoldsTrulyBelow() :=
+  forall q args n h fs.
+    returns1(isPredicate, q, True) -> not (q = Evaluates) -> returns1(arity, q, n) -> returns1(length, args, n)
+    -> termsScoped(0, args) -> returns2(unfold, q, args, h)
+    -> (trueBelow(Nil, fs, Atomic q args) -> trueBelow(Nil, fs, h))
+       /\ (returns2(foldedAt, U 0, q, True) -> trueBelow(Nil, fs, h) -> trueBelow(Nil, fs, Atomic q args))
 
 theorem types_unfold_to_what_is_true_when_they_are_equal :
   forall args h fs a b.
-    termsScoped(0, args) -> returns1(length, args, 2) -> returns2(unfold, SameType 0, args, h)
-    -> returns3(valuesIn, Nil, fs, args, [a, b])
+    typeClausesSay() -> termsScoped(0, args) -> returns1(length, args, 2)
+    -> returns2(unfold, SameType 0, args, h) -> returns3(valuesIn, Nil, fs, args, [a, b])
     -> (trueHigh(Nil, fs, h) -> a = b type at 0) /\ (a = b type at 0 -> trueHigh(Nil, fs, h))
 proof
-  intro args h fs a b closedArgs counted unfolded valued
-  have listed1 : returns1(clauses, SameType 0, types0) { evaluate }
-  have isTable : types0 = types0 { reflexivity }
+  intro args h fs a b typesSay closedArgs counted unfolded valued
+  have listed1 : returns1(clauses, SameType 0, typesHere) { evaluate }
+  have isTable : typesHere = typesHere { reflexivity }
   find (clause1 :: others) = table as tableParts
-  have some : exists first rest. types0 = first :: rest { exists clause1 others reflexivity }
-  cases the_clauses_of_types_are_clauses as [typeClauses higherClauses]
+  have some : exists first rest. typesHere = first :: rest { exists clause1 others reflexivity }
+  have typeClauses : clausesFor(2, typesHere) { evaluate }
   cases
       what_a_predicate_unfolds_to_is_true_when_a_clause_holds_at_level_one
-          [SameType 0, args, types0, 1, h, fs]
+          [SameType 0, args, typesHere, 1, h, fs]
         listed1 typeClauses some counted closedArgs unfolded
     as [forth back]
+  cases typesSay[fs, args, a, b] valued as [clauseGives clauseHolds]
   split
   { intro isTrue
-    exact a_clause_of_types_holds_only_of_equal_types valued (forth isTrue)
+    exact clauseGives (forth isTrue)
   }
   { intro same
-    exact back (equal_types_hold_by_a_clause_of_them valued same)
+    exact back (clauseHolds same)
   }
 qed
 
 theorem members_unfold_to_what_is_true_when_they_are_equal :
   forall args h fs t a b.
-    termsScoped(0, args) -> returns1(length, args, 3) -> returns2(unfold, SameMember 0, args, h)
-    -> returns3(valuesIn, Nil, fs, args, [t, a, b])
+    memberClausesSay() -> termsScoped(0, args) -> returns1(length, args, 3)
+    -> returns2(unfold, SameMember 0, args, h) -> returns3(valuesIn, Nil, fs, args, [t, a, b])
     -> (trueHigh(Nil, fs, h) -> a = b in t at 0) /\ (a = b in t at 0 -> trueHigh(Nil, fs, h))
 proof
-  intro args h fs t a b closedArgs counted unfolded valued
-  have listed1 : returns1(clauses, SameMember 0, members0) { evaluate }
-  have isTable : members0 = members0 { reflexivity }
+  intro args h fs t a b membersSay closedArgs counted unfolded valued
+  have listed1 : returns1(clauses, SameMember 0, membersHere) { evaluate }
+  have isTable : membersHere = membersHere { reflexivity }
   find (clause1 :: others) = table as tableParts
-  have some : exists first rest. members0 = first :: rest { exists clause1 others reflexivity }
-  cases the_clauses_of_members_are_clauses as [memberClauses higherClauses]
+  have some : exists first rest. membersHere = first :: rest { exists clause1 others reflexivity }
+  have memberClauses : clausesFor(3, membersHere) { evaluate }
   cases
       what_a_predicate_unfolds_to_is_true_when_a_clause_holds_at_level_one
-          [SameMember 0, args, members0, 2, h, fs]
+          [SameMember 0, args, membersHere, 2, h, fs]
         listed1 memberClauses some counted closedArgs unfolded
     as [forth back]
+  cases membersSay[fs, args, t, a, b] valued as [clauseGives clauseHolds]
   split
   { intro isTrue
-    exact a_clause_of_members_holds_only_of_equal_members valued (forth isTrue)
+    exact clauseGives (forth isTrue)
   }
   { intro same
-    exact back (equal_members_hold_by_a_clause_of_them valued same)
+    exact back (clauseHolds same)
   }
 qed
 
--- The rules of types and members at level 0 take sound sequents to sound
--- ones.
-
-theorem folding_equal_types_is_sound_at_level_one :
-  forall args p g.
-    soundHigh(g, p) -> returns2(areTerms, 0, args, True) -> returns1(length, args, 2)
-    -> returns2(unfold, SameType 0, args, p) -> soundHigh(g, Atomic (SameType 0) args)
+-- So what a predicate unfolds to is true at level 1 when it is, if the
+-- tables say so and it is so one level down.
+theorem what_a_predicate_unfolds_to_is_true_at_level_one_when_it_is :
+  membersHaveTypes() -> typeClausesSay() -> memberClausesSay() -> unfoldsTrulyBelow()
+  -> unfoldsTrulyHigh()
 proof
-  intro args p g premise areArgs counted unfolded
-  cases premise as [pGood gGood gFollows]
-  have argsScoped := terms_are_scoped areArgs
-  have argsListed := terms_are_a_list areArgs
-  split
-  { split
-    { evaluate }
-    { evaluate }
+  intro typed typesSay membersSay below q args n h fs accepted takes counted closedArgs unfolded
+  have topFolded : returns2(foldedAt, U 1, SameType 0, True) { evaluate }
+  by_cases q = Evaluates as isEvaluates
+  { rewrite isEvaluates in takes
+    rewrite isEvaluates in unfolded
+    rewrite isEvaluates
+    have four : returns1(arity, Evaluates, 4) { evaluate }
+    have sameArity := evaluates_one_value takes four
+    rewrite sameArity in counted
+    cases four_values[args, Nil, fs] counted as [k r c v valued]
+    cases evaluation_unfolds_to_what_is_true_when_it_holds_at_level_one closedArgs counted unfolded valued
+      as [forth back]
+    cases an_evaluation_is_true_at_level_one_when_it_holds valued as [atomForth atomBack]
+    split
+    { intro atomTrue exact back (atomForth atomTrue) }
+    { intro folded hTrue exact atomBack (forth hTrue) }
   }
-  { split
-    { exact gGood }
-    { intro fs trueAll
-      have pTrue := gFollows[fs] trueAll
+  { by_cases q = SameType 0 as isType
+    { rewrite isType in takes
+      rewrite isType in unfolded
+      rewrite isType
+      have two : returns1(arity, SameType 0, 2) { evaluate }
+      have sameArity := evaluates_one_value takes two
+      rewrite sameArity in counted
       cases two_values[args, Nil, fs] counted as [a b valued]
-      cases types_unfold_to_what_is_true_when_they_are_equal argsScoped counted unfolded valued
+      cases types_unfold_to_what_is_true_when_they_are_equal typesSay closedArgs counted unfolded valued
         as [forth back]
       cases an_equality_of_types_is_true_when_it_holds valued as [atomForth atomBack]
-      exact atomBack (forth pTrue)
+      split
+      { intro atomTrue exact back (atomForth atomTrue) }
+      { intro folded hTrue exact atomBack (forth hTrue) }
+    }
+    { by_cases q = SameMember 0 as isMember
+      { rewrite isMember in takes
+        rewrite isMember in unfolded
+        rewrite isMember
+        have three : returns1(arity, SameMember 0, 3) { evaluate }
+        have sameArity := evaluates_one_value takes three
+        rewrite sameArity in counted
+        cases three_values[args, Nil, fs] counted as [t a b valued]
+        cases members_unfold_to_what_is_true_when_they_are_equal membersSay closedArgs counted unfolded valued
+          as [forth back]
+        cases an_equality_of_members_is_true_when_it_holds valued as [atomForth atomBack]
+        split
+        { intro atomTrue exact back (atomForth atomTrue) }
+        { intro folded hTrue
+          have same := forth hTrue
+          exact atomBack (typed same) same
+        }
+      }
+      { cases unfold_returns_shaped accepted takes counted as [made ranMade shapedH]
+        have sameH := evaluates_one_value ranMade unfolded
+        rewrite sameH in shapedH
+        cases below[q, args, n, h, fs] accepted isEvaluates takes counted closedArgs unfolded
+          as [belowForth belowBack]
+        cases another_predicate_is_true_at_level_one_when_it_is_below[Nil, fs, q, args]
+            isEvaluates isType isMember
+          as [atomForth atomBack]
+        have lowerParts :
+          returns2(foldedAt, U 1, q, True) -> returns2(foldedAt, U 0, q, True)
+          /\ returns2(atomsFoldedAt, U 0, h, True) {
+          intro folded
+          cases what_is_folded_at_the_next_level_is_of_it_or_folded_there topFolded folded
+          { contradiction }
+          { contradiction }
+          { contradiction }
+          { have lower : returns2(foldedAt, U 0, q, True) { evaluate }
+            split
+            { exact lower }
+            { exact
+                the(forall q args n h.
+                    returns1(isPredicate, q, True) -> returns2(foldedAt, U 0, q, True)
+                    -> returns1(arity, q, n) -> returns1(length, args, n) -> returns2(unfold, q, args, h)
+                    -> returns2(atomsFoldedAt, U 0, h, True))
+                  accepted lower takes counted unfolded
+            }
+          }
+        }
+        split
+        { intro atomTrue
+          cases a_true_atom_is_of_a_predicate_folded_at_level_one atomTrue
+          { contradiction }
+          { have folded : returns2(foldedAt, U 1, q, True) { evaluate }
+            cases lowerParts folded as [lower foldedH]
+            cases truth_at_level_one_is_truth_below[h, Nil, fs] shapedH foldedH as [lowerH raiseH]
+            exact raiseH (belowForth (atomForth atomTrue))
+          }
+        }
+        { intro folded hTrue
+          cases lowerParts folded as [lower foldedH]
+          cases truth_at_level_one_is_truth_below[h, Nil, fs] shapedH foldedH as [lowerH raiseH]
+          exact atomBack (belowBack lower (lowerH hTrue))
+        }
+      }
     }
   }
 qed
 
-theorem folding_equal_members_is_sound_at_level_one :
-  forall args p g.
-    soundHigh(g, p) -> returns2(areTerms, 0, args, True) -> returns1(length, args, 3)
-    -> returns2(unfold, SameMember 0, args, p) -> soundHigh(g, Atomic (SameMember 0) args)
+-- So folding a predicate folded at level 1, and unfolding any, keep
+-- sequents sound at level 1, if what it unfolds to is true when it is.
+
+theorem folding_is_sound_at_level_one_when_unfolding_is_true :
+  forall q args n p g.
+    unfoldsTrulyHigh() -> soundHigh(g, p) -> returns1(isPredicate, q, True)
+    -> returns2(foldedAt, U 1, q, True) -> returns1(arity, q, n) -> returns2(areTerms, 0, args, True)
+    -> returns1(length, args, n) -> returns2(unfold, q, args, p) -> soundHigh(g, Atomic q args)
 proof
-  intro args p g premise areArgs counted unfolded
+  intro q args n p g unfoldsTruly premise accepted folded takes areArgs counted unfolded
   cases premise as [pGood gGood gFollows]
   have argsScoped := terms_are_scoped areArgs
   have argsListed := terms_are_a_list areArgs
@@ -1680,23 +2008,18 @@ proof
     { exact gGood }
     { intro fs trueAll
       have pTrue := gFollows[fs] trueAll
-      cases three_values[args, Nil, fs] counted as [t a b valued]
-      cases members_unfold_to_what_is_true_when_they_are_equal argsScoped counted unfolded valued
-        as [forth back]
-      cases an_equality_of_members_is_true_when_it_holds valued as [atomForth atomBack]
-      exact atomBack (forth pTrue)
+      cases unfoldsTruly[q, args, n, p, fs] accepted takes counted argsScoped unfolded as [forth back]
+      exact back folded pTrue
     }
   }
 qed
 
--- Unfolding any predicate: those of the levels above 0 are never true at
--- level 1, so what is unfolded from them follows from what is true.
-theorem unfolding_is_sound_at_level_one :
+theorem unfolding_is_sound_at_level_one_when_it_is_true :
   forall q args n p g.
-    soundHigh(g, Atomic q args) -> returns1(arity, q, n) -> returns1(length, args, n)
-    -> returns2(unfold, q, args, p) -> soundHigh(g, p)
+    unfoldsTrulyHigh() -> soundHigh(g, Atomic q args) -> returns1(arity, q, n)
+    -> returns1(length, args, n) -> returns2(unfold, q, args, p) -> soundHigh(g, p)
 proof
-  intro q args n p g premise takes counted unfolded
+  intro q args n p g unfoldsTruly premise takes counted unfolded
   cases premise as [atomGood gGood gFollows]
   cases atomGood as [atomShaped atomScoped]
   cases a_shaped_atom_has_a_predicate_and_a_list atomShaped as [accepted argsListed]
@@ -1714,56 +2037,9 @@ proof
     { exact gGood }
     { intro fs trueAll
       have atomTrue := gFollows[fs] trueAll
-      by_cases q = Evaluates as isEvaluates
-      { rewrite isEvaluates in takes
-        rewrite isEvaluates in unfolded
-        rewrite isEvaluates in atomTrue
-        have four : returns1(arity, Evaluates, 4) { evaluate }
-        have sameArity := evaluates_one_value takes four
-        rewrite sameArity in counted
-        cases four_values[args, Nil, fs] counted as [k r c v valued]
-        cases
-            evaluation_unfolds_to_what_is_true_when_it_holds_at_level_one
-              argsScoped counted unfolded valued
-          as [forth back]
-        cases an_evaluation_is_true_at_level_one_when_it_holds valued as [atomForth atomBack]
-        exact back (atomForth atomTrue)
-      }
-      { by_cases q = SameType 0 as isType
-        { rewrite isType in takes
-          rewrite isType in unfolded
-          rewrite isType in atomTrue
-          have two : returns1(arity, SameType 0, 2) { evaluate }
-          have sameArity := evaluates_one_value takes two
-          rewrite sameArity in counted
-          cases two_values[args, Nil, fs] counted as [a b valued]
-          cases types_unfold_to_what_is_true_when_they_are_equal argsScoped counted unfolded valued
-            as [forth back]
-          cases an_equality_of_types_is_true_when_it_holds valued as [atomForth atomBack]
-          exact back (atomForth atomTrue)
-        }
-        { by_cases q = SameMember 0 as isMember
-          { rewrite isMember in takes
-            rewrite isMember in unfolded
-            rewrite isMember in atomTrue
-            have three : returns1(arity, SameMember 0, 3) { evaluate }
-            have sameArity := evaluates_one_value takes three
-            rewrite sameArity in counted
-            cases three_values[args, Nil, fs] counted as [t a b valued]
-            cases
-                members_unfold_to_what_is_true_when_they_are_equal
-                  argsScoped counted unfolded valued
-              as [forth back]
-            cases an_equality_of_members_is_true_when_it_holds valued as [atomForth atomBack]
-            exact back (atomForth atomTrue)
-          }
-          { have never :=
-              another_predicate_is_not_true_at_level_one[Nil, fs, q, args]
-                isEvaluates isType isMember atomTrue
-            contradiction
-          }
-        }
-      }
+      cases unfoldsTruly[q, args, n, p, fs] accepted takes counted argsScoped unfolded as [forth back]
+      exact forth atomTrue
     }
   }
 qed
+

@@ -2,9 +2,19 @@
 -- when they are true at level 1: that a function returns a tree, that
 -- families are equal at equal arguments, that functions are, and that
 -- trees are equal members or the same.
+--
+-- That trees are equal members of a type is true at level 1 when they are
+-- of a type known to be one; so these take for granted that a type with
+-- members is one, which is had at each level by inverting the clauses of
+-- the members there. Written for level 1, it holds as written at every
+-- level from 1 up.
+
+level 1
 
 import tarskihigh
 import environments
+
+define membersHaveTypes() := forall t a b. a = b in t at 0 -> t type at 0
 
 -- The function bound i binders out, applied to the argument bound j
 -- binders out, gives the tree bound k binders out.
@@ -97,10 +107,11 @@ notation familiesAlikeAt() := All (All (Imp meetAt() (Ex (Ex familyResults()))))
 
 theorem the_truth_of_families_alike_at_level_one :
   forall g d2 f d fs.
-    (trueHigh([g, d2, f, d], fs, familiesAlikeAt()) -> familiesAlike(d, f, g))
-    /\ (familiesAlike(d, f, g) -> trueHigh([g, d2, f, d], fs, familiesAlikeAt()))
+    membersHaveTypes()
+    -> (trueHigh([g, d2, f, d], fs, familiesAlikeAt()) -> familiesAlike(d, f, g))
+       /\ (familiesAlike(d, f, g) -> trueHigh([g, d2, f, d], fs, familiesAlikeAt()))
 proof
-  intro g d2 f d fs
+  intro g d2 f d fs typed
   have meetShaped : shaped(meetAt()) { evaluate }
   have firstShaped := an_application_is_shaped[6, 3, 1]
   have secondShaped := an_application_is_shaped[4, 2, 0]
@@ -123,7 +134,7 @@ proof
     }
     cases an_equality_of_members_is_true_when_it_holds meetValued as [meetForth meetBack]
     have bodyTrue :=
-      a_true_implication_passes_on_at_level_one meetShaped bodyShaped step (meetBack same)
+      a_true_implication_passes_on_at_level_one meetShaped bodyShaped step (meetBack (typed[d, x, y] same) same)
     cases a_true_existential_is_true_of_one_at_level_one innerShaped bodyTrue as [c innerTrue]
     cases a_true_existential_is_true_of_one_at_level_one resultsShaped innerTrue
       as [c2 resultsTrue]
@@ -218,10 +229,11 @@ notation pointwiseAt() := All (All (Imp meetAt() (Ex (Ex (Ex pointResults())))))
 
 theorem the_truth_of_functions_alike_at_level_one :
   forall b a f d fs.
-    (trueHigh([b, a, f, d], fs, pointwiseAt()) -> pointwiseAlike(d, f, a, b))
-    /\ (pointwiseAlike(d, f, a, b) -> trueHigh([b, a, f, d], fs, pointwiseAt()))
+    membersHaveTypes()
+    -> (trueHigh([b, a, f, d], fs, pointwiseAt()) -> pointwiseAlike(d, f, a, b))
+       /\ (pointwiseAlike(d, f, a, b) -> trueHigh([b, a, f, d], fs, pointwiseAt()))
 proof
-  intro b a f d fs
+  intro b a f d fs typed
   have meetShaped : shaped(meetAt()) { evaluate }
   have firstShaped := an_application_is_shaped[7, 4, 2]
   have secondShaped := an_application_is_shaped[6, 4, 1]
@@ -252,7 +264,7 @@ proof
     }
     cases an_equality_of_members_is_true_when_it_holds meetValued as [meetForth meetBack]
     have bodyTrue :=
-      a_true_implication_passes_on_at_level_one meetShaped bodyShaped step (meetBack same)
+      a_true_implication_passes_on_at_level_one meetShaped bodyShaped step (meetBack (typed[d, x, y] same) same)
     cases a_true_existential_is_true_of_one_at_level_one middleExShaped bodyTrue as [c trueC]
     cases a_true_existential_is_true_of_one_at_level_one innerShaped trueC as [u trueU]
     cases a_true_existential_is_true_of_one_at_level_one resultsShaped trueU as [v resultsTrue]
@@ -329,7 +341,7 @@ proof
             as [memberForth memberBack]
           have lastTrue :=
             both_true_make_a_true_conjunction_at_level_one thirdShaped memberShaped
-              (thirdBack third) (memberBack member)
+              (thirdBack third) (memberBack (typed[c, u, v] member) member)
           have restTrue :=
             both_true_make_a_true_conjunction_at_level_one secondShaped lastShaped
               (secondBack second) lastTrue
@@ -361,10 +373,11 @@ notation everywhereAt() := All (All (Imp meetAt() (Ex everywhereResults())))
 
 theorem the_truth_of_members_everywhere_at_level_one :
   forall b a f d fs.
-    (trueHigh([b, a, f, d], fs, everywhereAt()) -> everywhereAlike(d, f, a, b))
-    /\ (everywhereAlike(d, f, a, b) -> trueHigh([b, a, f, d], fs, everywhereAt()))
+    membersHaveTypes()
+    -> (trueHigh([b, a, f, d], fs, everywhereAt()) -> everywhereAlike(d, f, a, b))
+       /\ (everywhereAlike(d, f, a, b) -> trueHigh([b, a, f, d], fs, everywhereAt()))
 proof
-  intro b a f d fs
+  intro b a f d fs typed
   have meetShaped : shaped(meetAt()) { evaluate }
   have firstShaped := an_application_is_shaped[5, 2, 0]
   have memberShaped : shaped(Atomic (SameMember 0) [Bound 0, Bound 4, Bound 3]) { evaluate }
@@ -382,7 +395,7 @@ proof
     }
     cases an_equality_of_members_is_true_when_it_holds meetValued as [meetForth meetBack]
     have bodyTrue :=
-      a_true_implication_passes_on_at_level_one meetShaped bodyShaped step (meetBack same)
+      a_true_implication_passes_on_at_level_one meetShaped bodyShaped step (meetBack (typed[d, x, y] same) same)
     cases a_true_existential_is_true_of_one_at_level_one resultsShaped bodyTrue
       as [c resultsTrue]
     cases a_true_conjunction_has_both_at_level_one firstShaped memberShaped resultsTrue
@@ -432,7 +445,7 @@ proof
             as [memberForth memberBack]
           have resultsTrue :=
             both_true_make_a_true_conjunction_at_level_one firstShaped memberShaped
-              (firstBack first) (memberBack member)
+              (firstBack first) (memberBack (typed[c, a, b] member) member)
           exact what_is_true_of_one_is_a_true_existential_at_level_one resultsShaped resultsTrue
         }
         exact what_passes_on_is_a_true_implication_at_level_one meetShaped bodyShaped passing
@@ -450,11 +463,11 @@ notation memberOrSame(i, j, k) :=
 
 theorem the_truth_of_members_or_the_same_at_level_one :
   forall fs bs i j k t a b.
-    returns2(nth, i, bs, t) -> returns2(nth, j, bs, a) -> returns2(nth, k, bs, b)
+    membersHaveTypes() -> returns2(nth, i, bs, t) -> returns2(nth, j, bs, a) -> returns2(nth, k, bs, b)
     -> (trueHigh(bs, fs, memberOrSame(i, j, k)) -> a = b in t at 0 \/ a = b)
        /\ (a = b in t at 0 \/ a = b -> trueHigh(bs, fs, memberOrSame(i, j, k)))
 proof
-  intro fs bs i j k t a b nthI nthJ nthK
+  intro fs bs i j k t a b typed nthI nthJ nthK
   have memberShaped : shaped(Atomic (SameMember 0) [Bound i, Bound j, Bound k]) { evaluate }
   have equalShaped : shaped(Equal (Bound j) (Bound k)) { evaluate }
   have valued : returns3(valuesIn, bs, fs, [Bound i, Bound j, Bound k], [t, a, b]) { evaluate }
@@ -493,7 +506,7 @@ proof
     cases either
     { find a = b in t at 0 as member
       exact the_first_true_makes_a_true_disjunction_at_level_one memberShaped equalShaped
-        (memberBack member)
+        (memberBack (typed[t, a, b] member) member)
     }
     { find a = b as same
       rewrite <- same in valuedK

@@ -2,6 +2,9 @@
 -- formulas a proof may prove, and under every assignment to the free
 -- variables the conclusion is true at level 1 if the hypotheses are.
 -- Each rule of the logic of trees takes sound sequents to a sound one.
+-- Written for level 1, it holds as written at every level from 1 up.
+
+level 1
 
 import hypotheses
 import fillinghigh

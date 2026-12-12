@@ -6,6 +6,18 @@ import propositions
 import shapes
 import deciding
 
+-- The universe of the level k, and equality of types there, whatever
+-- level a theory is written for.
+notation universeOf(k) := U k
+
+notation sameTypeAt(k) := SameType k
+
+notation sameMemberAt(k) := SameMember k
+
+-- What the program of the level given by its universe makes of a formula.
+define meansAt(here, bs, fs, p, t) :=
+  evaluates(Nil, App (App (App (App (Quote meaningAt) (Quote here)) (Quote bs)) (Quote fs)) (Quote p), t)
+
 -- The type made of the body of a quantifier at each tree.
 notation under(bs, fs, a) := Clo [bs, fs, a] code[v, bs, fs, a](meaning (v :: bs) fs a)
 

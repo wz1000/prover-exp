@@ -7,12 +7,14 @@
 -- What this is: one selector, a program of the language, proved to
 -- select a level for every proof the checker accepts, with the reflection
 -- proved for the levels that have a theory of truth: level 0
--- (selectorzero.px) and level 1 (here). What it is not: the selector
--- proof of section 5 for every level. A level is a numeral of the
--- kernel's predicates, not a term, so no formula of the language says
--- "true at level n" for every n; each level needs a theory of truth of
--- its own, and of a proof selected at a level that has none, nothing is
--- proved here but that it has that level.
+-- (selectorzero.px), level 1 (here) and level 2 (selectortwo.px). What
+-- it is not: the selector proof of section 5 for every level. A level is
+-- a numeral of the kernel's predicates, not a term, so no formula of the
+-- language says "true at level n" for every n. The theory of truth is
+-- written once for every level from 1 up (soundhigh.px), but going
+-- through the clause tables of a level is proved for each (typingone.px,
+-- typingtwo.px); of a proof selected at a level that has none, nothing
+-- is proved here but that it has that level.
 
 import firstorderhigh
 import levels
