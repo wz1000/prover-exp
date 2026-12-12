@@ -1,0 +1,8 @@
+{-# OPTIONS --safe #-}
+
+-- All of it: checking this checks every module.
+module Everything where
+
+import Agreement
+import Consistency
+import Examples
