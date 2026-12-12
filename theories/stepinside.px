@@ -1,0 +1,177 @@
+-- The step to the second incompleteness theorem, proved inside the logic
+-- by the proof that steps.px has of it, if the checker of the language
+-- accepts that proof.
+--
+-- The proof of goedel_halting_makes_the_search_for_a_contradiction_halt,
+-- made to cite nothing, proves for all w, g and u that if g = goedel(w),
+-- u = w :: g and w is stocked, then g halting makes the search halt.
+-- Taken at a stock w, at goedel(w) and at w :: goedel(w), with the
+-- equations proved by reflexivity and the stock proved stocked by running
+-- madeOf, it proves the step itself. Everything here is at level 0 and
+-- about this one consistency sentence, not about the consistency scheme
+-- that the language proves level by level (S. Artemov, "Provability of
+-- Consistency", arXiv:2611.31591).
+
+import steps
+
+-- What the theorem says, as a formula of the logic.
+notation theStep() := statementOf goedel_halting_makes_the_search_for_a_contradiction_halt
+
+-- stocked(w), as a formula of the logic.
+notation stockedInside(w) :=
+  And (Ex (Atomic Evaluates [Bound 0, Const Nil, Const (App (App (Quote madeOf) (Quote w)) (Quote theTags())), Const True]))
+    (Ex
+      (Atomic Evaluates
+        [Bound 0, Const Nil,
+         Const (App (App (Quote madeOf) (Quote w)) (Quote (haltsIfContradicted :: formulaClosures()))),
+         Const True]))
+
+-- The proof that w is stocked, by running madeOf twice.
+notation stockProof(w, height1, count1, height2, count2) :=
+  AndI ranProof(App (App (Quote madeOf) (Quote w)) (Quote theTags()), True, height1, count1)
+    ranProof(App (App (Quote madeOf) (Quote w)) (Quote (haltsIfContradicted :: formulaClosures())), True, height2, count2)
+
+-- The proof a of the theorem, at w, goedel(w) and w :: goedel(w), given a
+-- proof s that w is stocked.
+notation instanceOfTheStep(a, s, w) :=
+  ImpE
+    (ImpE
+      (ImpE
+        (AllE (Const (w :: goedel(w))) (AllE (Const goedel(w)) (AllE (Const w) a)))
+        (Refl (Const goedel(w))))
+      (Refl (Const (w :: goedel(w)))))
+    s
+
+-- The atoms of those rules that theTags() leaves out.
+notation moreTags() := [AndI, AllE, Refl]
+
+theorem the_instance_of_the_step_is_proved_whatever_is_cited :
+  forall a s w.
+    provesWhateverIsCited(a, theStep())
+    -> provesWhateverIsCited(s, stockedInside(w))
+    -> provesWhateverIsCited(
+         instanceOfTheStep(a, s, w), Imp itHalts(goedel(w)) itHalts(contradictionSought(w :: goedel(w))))
+proof
+  intro a s w stepProved stockProved
+  cases stepProved as [aWith aChecks]
+  cases stockProved as [sWith sChecks]
+  split
+  { evaluate }
+  { intro table
+    have ranA := aChecks[table]
+    have ranS := sChecks[table]
+    evaluate
+  }
+qed
+
+theorem the_instance_of_the_step_is_made_of_the_atoms_of_its_parts :
+  forall u a s w.
+    returns2(madeOf, u, theTags(), True) -> returns2(madeOf, u, moreTags(), True)
+    -> returns2(madeOf, u, a, True) -> returns2(madeOf, u, s, True)
+    -> returns2(madeOf, u, w, True) -> returns2(madeOf, u, goedel(w), True)
+    -> returns2(madeOf, u, instanceOfTheStep(a, s, w), True)
+proof
+  intro u a s w tagged more aMade sMade wMade gMade
+  cases tagged as [level running]
+  symex running depth 100 opaque occurs
+  cases more as [level2 running2]
+  symex running2 depth 20 opaque occurs
+  evaluate
+qed
+
+-- A stocked stock is proved stocked, inside the logic, by running madeOf
+-- with counts made of I and Nil to depths made of S and Z.
+theorem a_stocked_stock_is_proved_stocked_by_a_proof_made_of_its_atoms :
+  forall w u.
+    stocked(w)
+    -> returns2(madeOf, u, theTags(), True) -> returns2(madeOf, u, moreTags(), True)
+    -> returns2(madeOf, u, haltsIfContradicted :: formulaClosures(), True)
+    -> returns2(madeOf, u, w, True)
+    -> exists s. returns2(madeOf, u, s, True) /\ provesWhateverIsCited(s, stockedInside(w))
+proof
+  intro w u isStocked tagged more closured wMade
+  cases isStocked as [tagsRun closuresRun]
+  cases tagsRun as [k1 run1]
+  cases found_at_every_depth[k1, App (App (Quote madeOf) (Quote w)) (Quote theTags())] run1
+    as [d1 withSpends1]
+  cases withSpends1[0] as [needed1 enough1]
+  cases some_count_of_ones_pays_for_any_number[needed1] as [count1 rest1 paid1 countMade1]
+  cases enough1 paid1 as [mid1 ran1 after1]
+  have depthMade1 := the_depth_the_interpreter_gives_is_made_of_S_and_Z ran1
+  cases closuresRun as [k2 run2]
+  cases
+    found_at_every_depth[
+      k2, App (App (Quote madeOf) (Quote w)) (Quote (haltsIfContradicted :: formulaClosures()))]
+      run2
+    as [d2 withSpends2]
+  cases withSpends2[0] as [needed2 enough2]
+  cases some_count_of_ones_pays_for_any_number[needed2] as [count2 rest2 paid2 countMade2]
+  cases enough2 paid2 as [mid2 ran2 after2]
+  have depthMade2 := the_depth_the_interpreter_gives_is_made_of_S_and_Z ran2
+  cases tagged as [level3 tagging]
+  symex tagging depth 100 opaque occurs
+  have digits :
+    forall atom1. returns2(occurs, atom1, [S, Z], True) -> returns2(occurs, atom1, u, True) {
+    intro atom1 occurring
+    cases occurring as [level1 looking]
+    symex looking depth 12
+    { evaluate }
+    { evaluate }
+    { evaluate }
+  }
+  have ones :
+    forall atom1. returns2(occurs, atom1, [I, Nil], True) -> returns2(occurs, atom1, u, True) {
+    intro atom1 occurring
+    cases occurring as [level1 looking]
+    symex looking depth 12
+    { evaluate }
+    { evaluate }
+  }
+  have depthU1 := what_is_made_of_some_atoms_is_made_of_more depthMade1 digits
+  have depthU2 := what_is_made_of_some_atoms_is_made_of_more depthMade2 digits
+  have countU1 := what_is_made_of_some_atoms_is_made_of_more countMade1 ones
+  have countU2 := what_is_made_of_some_atoms_is_made_of_more countMade2 ones
+  cases the_parts_are_made_of_the_atoms_the_pair_is closured as [searchMade formulasMade]
+  cases the_parts_are_made_of_the_atoms_the_pair_is formulasMade as [madeOfMade restMade]
+  cases more as [level4 running4]
+  symex running4 depth 20 opaque occurs
+  exists stockProof(w, d1, count1, d2, count2)
+  split
+  { evaluate }
+  { split
+    { evaluate }
+    { intro table
+      evaluate
+    }
+  }
+qed
+
+-- So the proof of the step that steps.px has, if it proves the step
+-- whatever is cited, proves it at a stocked w by a proof made of the
+-- atoms of w :: goedel(w), if it is made of those of w.
+theorem the_step_is_proved_by_a_proof_made_of_the_atoms_of_the_stock :
+  forall a w.
+    provesWhateverIsCited(a, theStep()) -> stocked(w)
+    -> returns2(madeOf, w, moreTags(), True) -> returns2(madeOf, w, a, True)
+    -> exists h.
+         provedOfStock(
+           w :: goedel(w), h, Imp itHalts(goedel(w)) itHalts(contradictionSought(w :: goedel(w))))
+proof
+  intro a w stepProved isStocked moreW aW
+  cases the_stock_with_more_has_what_the_stock_has[w, goedel(w)] isStocked
+    as [tagsU formulasMade searchMade]
+  have stockedAgain := isStocked
+  cases stockedAgain as [tagsW closuresW]
+  have closuresU := what_is_made_of_a_stock_is_made_of_it_with_more[w, goedel(w)] closuresW
+  have moreU := what_is_made_of_a_stock_is_made_of_it_with_more[w, goedel(w)] moreW
+  have aU := what_is_made_of_a_stock_is_made_of_it_with_more[w, goedel(w)] aW
+  cases a_pair_is_made_of_the_atoms_of_its_parts[w, goedel(w)] as [wU gU]
+  cases
+    a_stocked_stock_is_proved_stocked_by_a_proof_made_of_its_atoms[w, w :: goedel(w)]
+      isStocked tagsU moreU closuresU wU
+    as [s sMade sProved]
+  exists instanceOfTheStep(a, s, w)
+  split
+  { exact the_instance_of_the_step_is_made_of_the_atoms_of_its_parts tagsU moreU aU sMade wU gU }
+  { exact the_instance_of_the_step_is_proved_whatever_is_cited stepProved sProved }
+qed
