@@ -380,6 +380,7 @@ tests =
         "ordinals"
         [ rests "theories/ordinals.px" "every_ordinal_is_below_a_tower"
         , rests "theories/induction.px" "transfinite_induction_up_to_epsilon_zero"
+        , rests "theories/wellordering.px" "transfinite_induction_for_a_formula"
         ]
     , testGroup
         "truth"
