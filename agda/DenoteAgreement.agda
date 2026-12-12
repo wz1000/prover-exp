@@ -17,7 +17,7 @@
 -- orders of transfinite_induction_up_to_phi_epsilon_zero_zero
 -- (phihigh.px), transfinite_induction_up_to_phi_omega_zero
 -- (phiinduction.px), the_tower_of_height_two_over_epsilon_zero_is_inductive
--- (generated/phitwo.px), the first rung of
+-- (phitwo.px), the first rung of
 -- transfinite_induction_up_to_every_epsilon_with_a_finite_index
 -- (ladder.px) and the programs of the order of
 -- transfinite_induction_up_to_epsilon_omega (sums.px). Subtrees that occur
