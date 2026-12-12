@@ -109,8 +109,8 @@ its hypotheses are a closed sequent, and that has a derivation
 (`Embedding`). Generalising, eliminating an existential and induction
 become the ω-rule: the instance of induction at a tree is proved by
 cuts at a height that grows with the depth of the tree, so the height
-stays below ω². The height
-and the rank of the cuts depend on the proof, not on the trees.
+stays below ω². The height and the rank of the cuts depend on the
+proof, not on the trees.
 
 Cut elimination (`CutElimination`) is the usual one: a cut on a
 formula of the greatest rank is replaced by cuts on its parts, by
@@ -157,11 +157,13 @@ not-along-ε₀ : first-order π ≡ true → check π ≡ just ([] ⊦ TI Prec 
 So if the fragment proves transfinite induction along an order, every
 tree has rank below ω^α in it, for the α below ε₀ that cut elimination
 gives the proof; and no order into which the ordinals below ε₀ can be
-laid in order has it proved. The proof reads the atom as the trees out
-of reach in ω^α steps, from those the derivation has so far assumed, and
-shows by induction on the cut-free derivation that the rest of the
-sequent cannot all be refuted; where progressiveness is used the reach
-grows from β to ω^β ⊕ 𝟙 ⊕ ω^β, which stays below ω^α.
+laid in order has it proved. The proof reads the atom, in a derivation
+of height α, as false of the trees out of reach in ω^α steps down from
+those the derivation has so far assumed, and shows by induction on the
+cut-free derivation that the formulas of the sequent other than the
+negated progressiveness cannot all be refuted. Where progressiveness is
+used on a tree, at a premise of height β, the tree is within reach in
+ω^β ⊕ 𝟙, and assuming it costs ω^β more; that stays below ω^α.
 
 What this does not say:
 
