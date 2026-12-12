@@ -16,11 +16,11 @@ open import Data.Bool using (Bool; true; false; _∧_; not)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (zero; suc)
 open import Data.Integer using (ℤ)
-open import Data.List using (List; []; _∷_; map)
+open import Data.List using (List; []; _∷_; map; length)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here)
 open import Data.Maybe using (just)
-open import Data.Nat using (ℕ)
+open import Data.Nat using (ℕ; suc)
 open import Data.Product using (Σ-syntax; _×_; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; _≢_; refl; sym; trans; cong; cong₂; subst)
@@ -47,10 +47,15 @@ private
   variable
     n : ℕ
 
--- No quantifier, and every atom of a predicate decided.
-plain : (Pred → Bool) → Fm n → Bool
+-- Which atoms are decided: by the predicate and the number of its
+-- arguments.
+Decided : Set
+Decided = Pred → ℕ → Bool
+
+-- No quantifier, and every atom decided.
+plain : Decided → Fm n → Bool
 plain d (Equal _ _) = true
-plain d (Atomic p _) = d p
+plain d (Atomic p ts) = d p (length ts)
 plain d Bot = true
 plain d (And p q) = plain d p ∧ plain d q
 plain d (Or p q) = plain d p ∧ plain d q
@@ -58,11 +63,10 @@ plain d (Imp p q) = plain d p ∧ plain d q
 plain d (All _) = false
 plain d (Ex _) = false
 
--- Every atom of a predicate decided, and what each implication assumes
--- plain.
-ruled : (Pred → Bool) → Fm n → Bool
+-- Every atom decided, and what each implication assumes plain.
+ruled : Decided → Fm n → Bool
 ruled d (Equal _ _) = true
-ruled d (Atomic p _) = d p
+ruled d (Atomic p ts) = d p (length ts)
 ruled d Bot = true
 ruled d (And p q) = ruled d p ∧ ruled d q
 ruled d (Or p q) = ruled d p ∧ ruled d q
@@ -72,9 +76,13 @@ ruled d (Ex p) = ruled d p
 
 -- A substitution changes neither.
 
+length-subs : ∀ {a b} (σ : Var a → Tm b) (ts : List (Tm a)) → length (S.subs σ ts) ≡ length ts
+length-subs σ [] = refl
+length-subs σ (t ∷ ts) = cong suc (length-subs σ ts)
+
 plain-subst : ∀ d {a b} (σ : Var a → Tm b) (p : Fm a) → plain d (S.subst σ p) ≡ plain d p
 plain-subst d σ (Equal _ _) = refl
-plain-subst d σ (Atomic _ _) = refl
+plain-subst d σ (Atomic p ts) = cong (d p) (length-subs σ ts)
 plain-subst d σ Bot = refl
 plain-subst d σ (And p q) = cong₂ _∧_ (plain-subst d σ p) (plain-subst d σ q)
 plain-subst d σ (Or p q) = cong₂ _∧_ (plain-subst d σ p) (plain-subst d σ q)
@@ -84,7 +92,7 @@ plain-subst d σ (Ex _) = refl
 
 ruled-subst : ∀ d {a b} (σ : Var a → Tm b) (p : Fm a) → ruled d (S.subst σ p) ≡ ruled d p
 ruled-subst d σ (Equal _ _) = refl
-ruled-subst d σ (Atomic _ _) = refl
+ruled-subst d σ (Atomic p ts) = cong (d p) (length-subs σ ts)
 ruled-subst d σ Bot = refl
 ruled-subst d σ (And p q) = cong₂ _∧_ (ruled-subst d σ p) (ruled-subst d σ q)
 ruled-subst d σ (Or p q) = cong₂ _∧_ (ruled-subst d σ p) (ruled-subst d σ q)
@@ -116,21 +124,22 @@ module Model
   (Evalᴹ : Tree → Tree → Tree → Tree → Set)
   (Typeᴹ : ℤ → Tree → Tree → Set)
   (Memberᴹ : ℤ → Tree → Tree → Tree → Set)
-  (decided : Pred → Bool)
-  (decide : ∀ p vs → decided p ≡ true → Dec (Semantics.holds Evalᴹ Typeᴹ Memberᴹ p vs))
+  (decided : Decided)
+  (decide : ∀ p vs → decided p (length vs) ≡ true → Dec (Semantics.holds Evalᴹ Typeᴹ Memberᴹ p vs))
   where
 
   open Semantics Evalᴹ Typeᴹ Memberᴹ
 
-  -- The atoms of the predicates decided, read in the model.
+  -- The atoms decided, read in the model.
   model : Reading
   model = record
-    { pos-false = λ p ts → decided p ≡ true × ¬ holds p (map unlift ts)
-    ; neg-false = λ p ts → decided p ≡ true × holds p (map unlift ts)
+    { pos-false = λ p ts → decided p (length ts) ≡ true × ¬ holds p (map unlift ts)
+    ; neg-false = λ p ts → decided p (length ts) ≡ true × holds p (map unlift ts)
     }
 
-  -- A base for the boundedness theorem, for a predicate not decided.
-  model-base : ∀ p₀ → decided p₀ ≡ false → Base p₀
+  -- A base for the boundedness theorem, for a predicate whose atoms of
+  -- one argument are not decided.
+  model-base : ∀ p₀ → decided p₀ 1 ≡ false → Base p₀
   model-base p₀ undecided = record
     { base = model
     ; exclusive = λ (_ , n) (_ , h) → n h
@@ -138,7 +147,7 @@ module Model
     ; silent⁻ = λ (d , _) → absurd d
     }
     where
-      absurd : decided p₀ ≡ true → ⊥
+      absurd : decided p₀ 1 ≡ true → ⊥
       absurd d with trans (sym d) undecided
       ... | ()
 
@@ -157,6 +166,14 @@ module Model
     terms-agree e [] = refl
     terms-agree e (t ∷ ts) =
       cong₂ _∷_ (trans (cong unlift (term-agrees e t)) (unlift-lift _)) (terms-agree e ts)
+
+    length-terms : ∀ {κ : Val n 0} (ts : List (Tm n)) → length (terms κ ts) ≡ length ts
+    length-terms [] = refl
+    length-terms (t ∷ ts) = cong ℕ.suc (length-terms ts)
+
+    length-sem : ∀ (ts : List (Tm n)) η → length (⟦ ts ⟧ˢ η) ≡ length ts
+    length-sem [] η = refl
+    length-sem (t ∷ ts) η = cong ℕ.suc (length-sem ts η)
 
     under-agrees : ∀ {κ : Val n 0} {η} → κ ≈ η → ∀ u → (λ v → sub (u ▸) (↑ κ v)) ≈ (η ▹ u)
     under-agrees e u (bound zero) = refl
@@ -211,7 +228,7 @@ module Model
   -- Whether a plain formula is true can be told.
   decide-plain : ∀ (p : Fm n) → plain decided p ≡ true → ∀ η → Dec (⟦ p ⟧ η)
   decide-plain (Equal s t) _ η = ⟦ s ⟧ᵗ η ≟ᵗʳᵉᵉ ⟦ t ⟧ᵗ η
-  decide-plain (Atomic p ts) d η = decide p (⟦ ts ⟧ˢ η) d
+  decide-plain (Atomic p ts) d η = decide p (⟦ ts ⟧ˢ η) (trans (cong (decided p) (length-sem ts η)) d)
   decide-plain Bot _ η = no λ ()
   decide-plain (And p q) d η with halves {plain decided p} d
   ... | dp , dq with decide-plain p dp η | decide-plain q dq η
@@ -250,7 +267,8 @@ module Model
     true-holds (Equal s t) _ e h =
       subst (λ x → Refutes model (ne (termᵗ _ s) x)) (trans (term-agrees e s) (trans (cong lift h)
         (sym (term-agrees e t)))) equal
-    true-holds (Atomic p ts) d e h = atom⁻ (d , subst (holds p) (sym (terms-agree e ts)) h)
+    true-holds (Atomic p ts) d e h =
+      atom⁻ (trans (cong (decided p) (length-terms ts)) d , subst (holds p) (sym (terms-agree e ts)) h)
     true-holds Bot _ e ()
     true-holds (And p q) d e (a , b) with halves {ruled decided p} d
     ... | dp , dq = or-both (true-holds p dp e a) (true-holds q dq e b)
@@ -272,7 +290,8 @@ module Model
       → Refutes model (form κ p)
     false-refuted (Equal s t) _ e n =
       unequal λ same → n (lift-injective (trans (sym (term-agrees e s)) (trans same (term-agrees e t))))
-    false-refuted (Atomic p ts) d e n = atom⁺ (d , λ h → n (subst (holds p) (terms-agree e ts) h))
+    false-refuted (Atomic p ts) d e n =
+      atom⁺ (trans (cong (decided p) (length-terms ts)) d , λ h → n (subst (holds p) (terms-agree e ts) h))
     false-refuted Bot _ e n = equal
     false-refuted (And p q) d {η} e n with halves {plain decided p} d
     ... | dp , dq with decide-plain p dp η
@@ -304,7 +323,7 @@ module Model
   -- a ruled formula defines, then the ordinals below ε₀ cannot be laid
   -- in order along the order that formula is, true in the model.
   not-along-ε₀-true :
-    ∀ Hyp Prec p₀ (undecided : decided p₀ ≡ false) π → first-order π ≡ true
+    ∀ Hyp Prec p₀ (undecided : decided p₀ 1 ≡ false) π → first-order π ≡ true
     → check π ≡ just ([] ⊦ Imp Hyp (TI Prec p₀))
     → ruled decided Hyp ≡ true → ruled decided Prec ≡ true
     → ∀ η → ⟦ Hyp ⟧ (env η)
@@ -321,11 +340,11 @@ module Model
 module _ (p₀ : Pred) where
 
   -- The predicates other than p₀.
-  besides : Pred → Bool
-  besides p = not (does (p ≟ᵖ p₀))
+  besides : Decided
+  besides p _ = not (does (p ≟ᵖ p₀))
 
   private
-    undecided : besides p₀ ≡ false
+    undecided : besides p₀ 1 ≡ false
     undecided rewrite does-so (p₀ ≟ᵖ p₀) refl = refl
 
     bare : ∀ p vs → ¬ Semantics.holds (λ _ _ _ _ → ⊥) (λ _ _ _ → ⊥) (λ _ _ _ _ → ⊥) p vs

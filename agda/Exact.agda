@@ -17,7 +17,7 @@ open import Data.Bool using (Bool; true; false; _∧_; _∨_)
 open import Data.Bool.Properties using (∨-zeroʳ) renaming (_≟_ to _≟ᵇ_)
 open import Data.Empty using (⊥)
 open import Data.Integer using (ℤ; +_; -[1+_])
-open import Data.List using (List; []; _∷_)
+open import Data.List using (List; []; _∷_; length)
 open import Data.Maybe using (just)
 open import Data.Nat using (ℕ; zero; suc)
 open import Data.Product using (Σ-syntax; _×_; _,_)
@@ -82,19 +82,23 @@ Typeᴹ _ _ _ = ⊥
 
 open Semantics (λ _ _ _ _ → ⊥) Typeᴹ (λ _ _ _ _ → ⊥) using (⟦_⟧; ⟦_⟧ᵗ; holds; embed-sem)
 
--- The atoms of the order.
-order-atom : Pred → Bool
-order-atom (SameType (+ 0)) = true
-order-atom (SameType (+ 1)) = true
-order-atom (SameType (+ 2)) = true
-order-atom _ = false
+-- The atoms of the order: of the three predicates, of two arguments.
+order-atom : Pred → ℕ → Bool
+order-atom p 2 = of-order p
+  where
+    of-order : Pred → Bool
+    of-order (SameType (+ 0)) = true
+    of-order (SameType (+ 1)) = true
+    of-order (SameType (+ 2)) = true
+    of-order _ = false
+order-atom _ _ = false
 
-decide : ∀ p vs → order-atom p ≡ true → Dec (holds p vs)
-decide Evaluates vs ()
-decide (SameMember _) vs ()
-decide (SameType _) [] _ = no λ ()
-decide (SameType _) (_ ∷ []) _ = no λ ()
-decide (SameType _) (_ ∷ _ ∷ _ ∷ _) _ = no λ ()
+decide : ∀ p vs → order-atom p (length vs) ≡ true → Dec (holds p vs)
+decide p [] ()
+decide p (_ ∷ []) ()
+decide p (_ ∷ _ ∷ _ ∷ _) ()
+decide Evaluates (_ ∷ _ ∷ []) ()
+decide (SameMember _) (_ ∷ _ ∷ []) ()
 decide (SameType (+ 0)) (x ∷ y ∷ []) _ = below x y ≟ᵇ true
 decide (SameType (+ 1)) (x ∷ y ∷ []) _ = notation x ≟ᵇ true
 decide (SameType (+ 2)) (x ∷ y ∷ []) _ = continues x y ≟ᵇ true
@@ -337,30 +341,28 @@ provable :
   ∀ k p₀ → Σ[ π ∈ Proof ] first-order π ≡ true × check π ≡ just ([] ⊦ Imp Hyp (TI (Below k) p₀))
 provable = lower-bound
 
--- For an atom p₀ other than those of the order, it proves it along no
--- order that a formula over the atoms of the order defines, with no
--- quantifier in what an implication assumes, along which all the
--- ordinals below ε₀ can be laid in order, the formula read as true in
--- the notations.
+-- For any atom p₀ of one argument, it proves it along no order that a
+-- formula over the atoms of the order defines, with no quantifier in
+-- what an implication assumes, along which all the ordinals below ε₀ can
+-- be laid in order, the formula read as true in the notations.
 unprovable :
-  ∀ Prec p₀ → order-atom p₀ ≡ false → ruled order-atom Prec ≡ true
+  ∀ Prec p₀ → ruled order-atom Prec ≡ true
   → ∀ π → first-order π ≡ true → check π ≡ just ([] ⊦ Imp Hyp (TI Prec p₀))
   → ∀ (η : Trees) (f : O → Tree) → ¬ (∀ {β γ} → β < γ → ⟦ Prec ⟨ f β , f γ ⟩ ⟧ (Std.env η))
-unprovable Prec p₀ out rp π used accepted η =
-  Std.not-along-ε₀-true Hyp Prec p₀ out π used accepted refl rp η (hyp-true (Std.env η))
+unprovable Prec p₀ rp π used accepted η =
+  Std.not-along-ε₀-true Hyp Prec p₀ refl π used accepted refl rp η (hyp-true (Std.env η))
 
 -- So not along the whole order of the notations.
 not-the-whole :
-  ∀ p₀ → order-atom p₀ ≡ false → ∀ π → first-order π ≡ true
-  → ¬ (check π ≡ just ([] ⊦ Imp Hyp (TI Notation-order p₀)))
-not-the-whole p₀ out π used accepted =
-  unprovable Notation-order p₀ out refl π used accepted (λ _ → Nil) ν (laid _)
+  ∀ p₀ π → first-order π ≡ true → ¬ (check π ≡ just ([] ⊦ Imp Hyp (TI Notation-order p₀)))
+not-the-whole p₀ π used accepted =
+  unprovable Notation-order p₀ refl π used accepted (λ _ → Nil) ν (laid _)
 
 -- All together: the ordinal of the fragment, so measured, is ε₀.
 exact :
   (∀ k p₀ → Σ[ π ∈ Proof ] first-order π ≡ true × check π ≡ just ([] ⊦ Imp Hyp (TI (Below k) p₀)))
   × (∀ k η {β γ} → β < γ → γ < ω-tower k → ⟦ Below k ⟨ ν β , ν γ ⟩ ⟧ η)
-  × (∀ Prec p₀ → order-atom p₀ ≡ false → ruled order-atom Prec ≡ true
+  × (∀ Prec p₀ → ruled order-atom Prec ≡ true
      → ∀ π → first-order π ≡ true → check π ≡ just ([] ⊦ Imp Hyp (TI Prec p₀))
      → ∀ η (f : O → Tree) → ¬ (∀ {β γ} → β < γ → ⟦ Prec ⟨ f β , f γ ⟩ ⟧ (Std.env η)))
 exact = provable , laid-below , unprovable
