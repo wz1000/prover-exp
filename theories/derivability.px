@@ -1,22 +1,29 @@
 -- What the logic of trees with evaluation proves of its own proofs.
 
+import ../self/search
 import proving
 
--- The term for the code that applies the function to the value of a term.
+-- The term for the code that applies the function to the value of a
+-- term with a variable; and to a tree and then to that value.
 notation callOf(f, x) :=
   Pair (Const App) (Pair (Const (Quote f)) (Pair (Pair (Const Quote) (Pair x (Const Nil))) (Const Nil)))
 
+notation call2Of(f, a, x) :=
+  Pair (Const App)
+    (Pair (Const (App (Quote f) (Quote a))) (Pair (Pair (Const Quote) (Pair x (Const Nil))) (Const Nil)))
+
+-- proves(proofs, d, p) said inside the logic, of the terms for proofs and
+-- d under a binder for the depth.
+notation provesBody(proofs, d, p) :=
+  And (Ex (Atomic Evaluates [Bound 0, Const Nil, callOf(areWithEvaluation, proofs), Const True]))
+    (And (Ex (Atomic Evaluates [Bound 0, Const Nil, callOf(withEvaluation, d), Const True]))
+      (Ex
+        (Atomic Evaluates
+          [Bound 0, Const Nil, callOf(check, Pair proofs (Pair d (Const Nil))), Const (Proved Nil p)])))
+
 -- Some proof proves p, from no hypotheses, citing proofs of the logic of
--- trees with evaluation: proves(proofs, d, p) said inside the logic, of
--- some proofs and some d.
-notation provedBody(p) :=
-  Ex
-    (And (Ex (Atomic Evaluates [Bound 0, Const Nil, callOf(areWithEvaluation, Bound 2), Const True]))
-      (And (Ex (Atomic Evaluates [Bound 0, Const Nil, callOf(withEvaluation, Bound 1), Const True]))
-        (Ex
-          (Atomic Evaluates
-            [Bound 0, Const Nil, callOf(check, Pair (Bound 2) (Pair (Bound 1) (Const Nil))),
-             Const (Proved Nil p)]))))
+-- trees with evaluation: proves(proofs, d, p) of some proofs and some d.
+notation provedBody(p) := Ex provesBody(Bound 2, Bound 1, p)
 
 notation provedInside(p) := Ex provedBody(p)
 
@@ -120,5 +127,292 @@ proof
   { split
     { evaluate }
     { evaluate }
+  }
+qed
+
+-- Some proof made of the atoms of u proves p, citing proofs of the logic
+-- of trees with evaluation.
+notation provedFromBody(u, p) :=
+  Ex
+    (And
+      (Ex
+        (Atomic Evaluates
+          [Bound 0, Const Nil, call2Of(madeOf, u, Pair (Bound 2) (Pair (Bound 1) (Const Nil))),
+           Const True]))
+      provesBody(Bound 2, Bound 1, p))
+
+notation provedFrom(u, p) := Ex provedFromBody(u, p)
+
+notation provedFromCiting(u, proofs, p) :=
+  And
+    (Ex
+      (Atomic Evaluates
+        [Bound 0, Const Nil, call2Of(madeOf, u, Pair (Const proofs) (Pair (Bound 1) (Const Nil))),
+         Const True]))
+    provedCiting(proofs, p)
+
+notation provedFromProof(u, proofs, d, p, depth0, count0, depth1, count1, depth2, count2, depth3, count3) :=
+  ExI provedFromBody(u, p) (Const proofs)
+    (ExI provedFromCiting(u, proofs, p) (Const d)
+      (AndI ranProof(App (App (Quote madeOf) (Quote u)) (Quote [proofs, d]), True, depth0, count0)
+        (AndI ranProof(App (Quote areWithEvaluation) (Quote proofs), True, depth1, count1)
+          (AndI ranProof(App (Quote withEvaluation) (Quote d), True, depth2, count2)
+            ranProof(App (Quote check) (Quote [proofs, d]), Proved Nil p, depth3, count3)))))
+
+theorem what_is_proved_from_some_atoms_is_proved_to_be :
+  forall u proofs d p.
+    returns2(madeOf, u, [proofs, d], True) -> proves(proofs, d, p)
+    -> exists e. provesWhateverIsCited(e, provedFrom(u, p))
+proof
+  intro u proofs d p made proving
+  cases made as [k0 run0]
+  cases the_interpreter_finds_every_value run0 as [count0 depth0 rest0 ran0]
+  cases proving as [allOk isWith checking]
+  cases allOk as [k1 run1]
+  cases the_interpreter_finds_every_value run1 as [count1 depth1 rest1 ran1]
+  cases isWith as [k2 run2]
+  cases the_interpreter_finds_every_value run2 as [count2 depth2 rest2 ran2]
+  cases checking as [k3 run3]
+  cases the_interpreter_finds_every_value run3 as [count3 depth3 rest3 ran3]
+  exists
+    provedFromProof(u, proofs, d, p, depth0, count0, depth1, count1, depth2, count2, depth3, count3)
+  split
+  { evaluate }
+  { intro table
+    evaluate
+  }
+qed
+
+-- The term for the code that checks d, given what the proofs cited were
+-- found to prove.
+notation checkCallOf(table, d) :=
+  Pair (Const App)
+    (Pair (Pair (Const App) (Pair callOf(checkGiven, table) (Const [Quote Nil])))
+      (Pair (Pair (Const Quote) (Pair d (Const Nil))) (Const Nil)))
+
+-- Some proof made of the atoms of u proves p whatever the proofs it may
+-- cite were found to prove.
+notation provedWhateverIsCitedBody(u, p) :=
+  And (Ex (Atomic Evaluates [Bound 0, Const Nil, call2Of(madeOf, u, Bound 1), Const True]))
+    (And (Ex (Atomic Evaluates [Bound 0, Const Nil, callOf(withEvaluation, Bound 1), Const True]))
+      (All (Ex (Atomic Evaluates [Bound 0, Const Nil, checkCallOf(Bound 1, Bound 2), Const (Proved Nil p)]))))
+
+notation provedWhateverIsCitedFrom(u, p) := Ex provedWhateverIsCitedBody(u, p)
+
+-- At a proof and a table, the formula says what provesWhateverIsCited
+-- does of them.
+theorem the_body_at_a_proof :
+  forall u p d.
+    returns2(
+      instantiate,
+      Const d,
+      provedWhateverIsCitedBody(u, p),
+      And (Ex (Atomic Evaluates [Bound 0, Const Nil, Const (App (App (Quote madeOf) (Quote u)) (Quote d)), Const True]))
+        (And (Ex (Atomic Evaluates [Bound 0, Const Nil, Const (App (Quote withEvaluation) (Quote d)), Const True]))
+          (All
+            (Ex
+              (Atomic Evaluates
+                [Bound 0, Const Nil,
+                 Pair (Const App)
+                   (Pair (Pair (Const App) (Pair callOf(checkGiven, Bound 1) (Const [Quote Nil])))
+                     (Const [Quote d])),
+                 Const (Proved Nil p)])))))
+proof
+  intro u p d
+  evaluate
+qed
+
+theorem the_body_at_a_proof_and_a_table :
+  forall p d table.
+    returns2(
+      instantiate,
+      Const table,
+      Ex
+        (Atomic Evaluates
+          [Bound 0, Const Nil,
+           Pair (Const App)
+             (Pair (Pair (Const App) (Pair callOf(checkGiven, Bound 1) (Const [Quote Nil])))
+               (Const [Quote d])),
+           Const (Proved Nil p)]),
+      Ex
+        (Atomic Evaluates
+          [Bound 0, Const Nil, Const (App (App (App (Quote checkGiven) (Quote table)) (Quote Nil)) (Quote d)),
+           Const (Proved Nil p)]))
+proof
+  intro p d table
+  evaluate
+qed
+
+-- From proofs of a -> r, a -> q, r -> q -> b and b -> c, one of a -> c.
+notation composingFour(d1, d2, d3, d4, a, r, q, b, c) :=
+  ImpE
+    (ImpE
+      (ImpE
+        (ImpE
+          (ImpI (Imp a r)
+            (ImpI (Imp a q)
+              (ImpI (Imp r (Imp q b))
+                (ImpI (Imp b c)
+                  (ImpI a
+                    (ImpE (Assume (Imp b c))
+                      (ImpE
+                        (ImpE (Assume (Imp r (Imp q b))) (ImpE (Assume (Imp a r)) (Assume a)))
+                        (ImpE (Assume (Imp a q)) (Assume a)))))))))
+          d1)
+        d2)
+      d3)
+    d4
+
+theorem the_steps_to_a_contradiction_compose :
+  forall d1 d2 d3 d4 x y u.
+    provesWhateverIsCited(d1, Imp itHalts(x) provedFrom(u, itLoops(x)))
+    -> provesWhateverIsCited(d2, Imp itHalts(x) provedWhateverIsCitedFrom(u, itHalts(x)))
+    -> provesWhateverIsCited(
+         d3,
+         Imp provedFrom(u, itLoops(x)) (Imp provedWhateverIsCitedFrom(u, itHalts(x)) provedFrom(u, Bot)))
+    -> provesWhateverIsCited(d4, Imp provedFrom(u, Bot) itHalts(y))
+    -> provesWhateverIsCited(
+         composingFour(
+           d1, d2, d3, d4, itHalts(x), provedFrom(u, itLoops(x)),
+           provedWhateverIsCitedFrom(u, itHalts(x)), provedFrom(u, Bot), itHalts(y)),
+         Imp itHalts(x) itHalts(y))
+proof
+  intro d1 d2 d3 d4 x y u first second third fourth
+  cases first as [with1 checks1]
+  cases second as [with2 checks2]
+  cases third as [with3 checks3]
+  cases fourth as [with4 checks4]
+  split
+  { evaluate }
+  { intro table
+    have ran1 := checks1[table]
+    have ran2 := checks2[table]
+    have ran3 := checks3[table]
+    have ran4 := checks4[table]
+    evaluate
+  }
+qed
+
+theorem occurs_returns : forall u x. exists b. returns2(occurs, x, u, b)
+proof
+  intro u
+  induction u as head tail forHead forTail
+  { intro x
+    evaluate_by_cases closed occurs
+  }
+  { intro x
+    cases forHead[x] as [b1 inHead]
+    cases forTail[x] as [b2 inTail]
+    evaluate_by_cases closed occurs
+  }
+qed
+
+theorem what_occurs_in_the_first_occurs_in_the_pair :
+  forall x l r. returns2(occurs, x, l, True) -> returns2(occurs, x, l :: r, True)
+proof
+  intro x l r inLeft
+  evaluate
+qed
+
+theorem what_occurs_in_the_second_occurs_in_the_pair :
+  forall x l r. returns2(occurs, x, r, True) -> returns2(occurs, x, l :: r, True)
+proof
+  intro x l r inRight
+  cases occurs_returns[l, x] as [b inLeft]
+  evaluate_by_cases closed occurs
+qed
+
+theorem a_tree_is_made_of_what_its_atoms_occur_in :
+  forall t u.
+    (forall x. returns2(occurs, x, t, True) -> returns2(occurs, x, u, True))
+    -> returns2(madeOf, u, t, True)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { intro u enough
+    have itself : returns2(occurs, t, t, True) { evaluate }
+    have there := enough[t] itself
+    evaluate
+  }
+  { intro u enough
+    have headEnough : forall x. returns2(occurs, x, head, True) -> returns2(occurs, x, u, True) {
+      intro x inHead
+      exact enough[x] (what_occurs_in_the_first_occurs_in_the_pair[x, head, tail] inHead)
+    }
+    have tailEnough : forall x. returns2(occurs, x, tail, True) -> returns2(occurs, x, u, True) {
+      intro x inTail
+      exact enough[x] (what_occurs_in_the_second_occurs_in_the_pair[x, head, tail] inTail)
+    }
+    have headMade := forHead[u] headEnough
+    have tailMade := forTail[u] tailEnough
+    evaluate
+  }
+qed
+
+theorem what_occurs_in_what_is_made_of_atoms_occurs_among_them :
+  forall t u x.
+    returns2(madeOf, u, t, True) -> returns2(occurs, x, t, True) -> returns2(occurs, x, u, True)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { intro u x made occurring
+    cases made as [level running]
+    symex running depth 4 opaque madeOf occurs
+    cases occurring as [level2 looking]
+    symex looking depth 4 opaque occurs
+    evaluate
+  }
+  { intro u x made occurring
+    cases made as [level running]
+    symex running depth 6 opaque madeOf
+    have headMade : returns2(madeOf, u, head, True) { evaluate }
+    have tailMade : returns2(madeOf, u, tail, True) { evaluate }
+    cases occurring as [level2 looking]
+    symex looking depth 6 opaque occurs
+    { have inHead : returns2(occurs, x, head, True) { evaluate }
+      exact forHead[u, x] headMade inHead
+    }
+    { have inTail : returns2(occurs, x, tail, True) { evaluate }
+      exact forTail[u, x] tailMade inTail
+    }
+  }
+qed
+
+theorem what_is_made_of_some_atoms_is_made_of_more :
+  forall u v t.
+    returns2(madeOf, u, t, True)
+    -> (forall x. returns2(occurs, x, u, True) -> returns2(occurs, x, v, True))
+    -> returns2(madeOf, v, t, True)
+proof
+  intro u v t made more
+  apply a_tree_is_made_of_what_its_atoms_occur_in
+  intro x occurring
+  exact more[x] (what_occurs_in_what_is_made_of_atoms_occurs_among_them made occurring)
+qed
+
+theorem the_parts_are_made_of_the_atoms_the_pair_is :
+  forall u l r.
+    returns2(madeOf, u, l :: r, True) -> returns2(madeOf, u, l, True) /\ returns2(madeOf, u, r, True)
+proof
+  intro u l r made
+  cases made as [level running]
+  symex running depth 6 opaque madeOf
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem a_pair_is_made_of_the_atoms_of_its_parts :
+  forall l r. returns2(madeOf, l :: r, l, True) /\ returns2(madeOf, l :: r, r, True)
+proof
+  intro l r
+  split
+  { apply a_tree_is_made_of_what_its_atoms_occur_in
+    intro x inLeft
+    exact what_occurs_in_the_first_occurs_in_the_pair[x, l, r] inLeft
+  }
+  { apply a_tree_is_made_of_what_its_atoms_occur_in
+    intro x inRight
+    exact what_occurs_in_the_second_occurs_in_the_pair[x, l, r] inRight
   }
 qed
