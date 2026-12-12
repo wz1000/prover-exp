@@ -32,7 +32,7 @@ cd agda && agda Everything.agda
 | `Step` | `step` and `check`, as the functions they are: `Kernel.Thm`. What they accept is derivable. |
 | `Rules` | `g ⊢ p`: derivable, with one way of deriving for each case in which `step` gives a sequent. |
 | `Semantics` | What a formula means, given a relation for each predicate; what substitution means. |
-| `Soundness` | Every rule preserves truth, if each predicate is a fixed point of its clauses and the evaluator returns evaluations. |
+| `Soundness` | One lemma for each rule: it takes sequents that hold to one that holds. Those of a predicate and of running a program ask that each predicate be a fixed point of its clauses and that the evaluator return evaluations; the others ask nothing of the predicates. |
 | `Evaluation`, `Evaluates` | Evaluation as the least relation closed under its clauses; it is deterministic, the evaluator is sound for it, and it is a fixed point. |
 | `Types` | The model of the type predicates, and that it is made of partial equivalence relations. |
 | `Model`, `Typing` | The two type predicates are fixed points of their clauses in the model. |
@@ -40,6 +40,7 @@ cd agda && agda Everything.agda
 | `Agreement` | The definitions held to the kernel's, by computing. |
 | `Examples` | A few of the kernel's own test derivations, made with these rules. |
 | `Passed`, `Plain` | The rules of the connectives and of equality prove nothing false, with no model: by a truth that is a program. |
+| `FirstOrder` | The rules of the connectives, the quantifiers, equality and induction prove only what is true, with no model of the predicates: by truth as a recursion on the formula. |
 
 The clauses of the type predicates are not an inductive definition:
 a family of types is asked for at the members of its domain, so
@@ -60,6 +61,19 @@ definition of truth for its formulas (S. Artemov, "Provability of
 Consistency", arXiv:2611.31591). `Step.Using` is the induction it goes
 by: over the proofs the checker accepts that are made with some of the
 rules only.
+
+`FirstOrder` is the next step, and the counterpart of
+`theories/firstorder.px`: all the rules but those of a predicate and of
+running a program. With quantifiers truth is no longer a program, but
+it is still a recursion on the formula, with every predicate read as
+holding of nothing; so this fragment too is sound without the model of
+the types, which is the only part of the development that needs
+induction-recursion.
+
+```agda
+first-order-true       : first-order π ≡ true → check π ≡ just ([] ⊦ p) → ∀ η → ⟦ p ⟧ η
+first-order-consistent : first-order π ≡ true → check π ≡ just ([] ⊦ Bot) → ⊥
+```
 
 ## What it rests on
 

@@ -6,4 +6,5 @@ module Everything where
 import Agreement
 import Consistency
 import Examples
+import FirstOrder
 import Plain

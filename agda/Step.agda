@@ -261,29 +261,30 @@ private
   freshˢ x (t ∷ ts) eq with both-false (mentionsᵗ x t) eq
   ... | eqᵗ , eqˢ = freshᵗ x t eqᵗ , freshˢ x ts eqˢ
 
-  fresh : ∀ x (p : Fm n) → mentions x p ≡ false → Fresh x p
-  fresh x (Equal s t) eq with both-false (mentionsᵗ x s) eq
-  ... | eqˢ , eqᵗ = freshᵗ x s eqˢ , freshᵗ x t eqᵗ
-  fresh x (Atomic _ ts) eq = freshˢ x ts eq
-  fresh x Bot eq = tt
-  fresh x (And p q) eq with both-false (mentions x p) eq
-  ... | eqᵖ , eqᵠ = fresh x p eqᵖ , fresh x q eqᵠ
-  fresh x (Or p q) eq with both-false (mentions x p) eq
-  ... | eqᵖ , eqᵠ = fresh x p eqᵖ , fresh x q eqᵠ
-  fresh x (Imp p q) eq with both-false (mentions x p) eq
-  ... | eqᵖ , eqᵠ = fresh x p eqᵖ , fresh x q eqᵠ
-  fresh x (All p) eq = fresh x p eq
-  fresh x (Ex p) eq = fresh x p eq
+-- What the tests of a rule establish, for any account of the rules.
+fresh : ∀ x (p : Fm n) → mentions x p ≡ false → Fresh x p
+fresh x (Equal s t) eq with both-false (mentionsᵗ x s) eq
+... | eqˢ , eqᵗ = freshᵗ x s eqˢ , freshᵗ x t eqᵗ
+fresh x (Atomic _ ts) eq = freshˢ x ts eq
+fresh x Bot eq = tt
+fresh x (And p q) eq with both-false (mentions x p) eq
+... | eqᵖ , eqᵠ = fresh x p eqᵖ , fresh x q eqᵠ
+fresh x (Or p q) eq with both-false (mentions x p) eq
+... | eqᵖ , eqᵠ = fresh x p eqᵖ , fresh x q eqᵠ
+fresh x (Imp p q) eq with both-false (mentions x p) eq
+... | eqᵖ , eqᵠ = fresh x p eqᵖ , fresh x q eqᵠ
+fresh x (All p) eq = fresh x p eq
+fresh x (Ex p) eq = fresh x p eq
 
-  all-fresh : ∀ x (g : Hyps) → any (mentions x) g ≡ false → Every (Fresh x) g
-  all-fresh x [] eq = []
-  all-fresh x (p ∷ g) eq with both-false (mentions x p) eq
-  ... | eqᵖ , eqᵍ = fresh x p eqᵖ ∷ all-fresh x g eqᵍ
+all-fresh : ∀ x (g : Hyps) → any (mentions x) g ≡ false → Every (Fresh x) g
+all-fresh x [] eq = []
+all-fresh x (p ∷ g) eq with both-false (mentions x p) eq
+... | eqᵖ , eqᵍ = fresh x p eqᵖ ∷ all-fresh x g eqᵍ
 
-  clashes : ∀ s t → clashing s t ≡ true → Clashes s t
-  clashes (atom a) (atom b) eq = atoms (is-not (a ≟ˢ b) (not-true _ eq))
-  clashes (atom _) (_ ∙ _) eq = atomPair
-  clashes (_ ∙ _) (atom _) eq = pairAtom
+clashes : ∀ s t → clashing s t ≡ true → Clashes s t
+clashes (atom a) (atom b) eq = atoms (is-not (a ≟ˢ b) (not-true _ eq))
+clashes (atom _) (_ ∙ _) eq = atomPair
+clashes (_ ∙ _) (atom _) eq = pairAtom
 
 step-derives : ∀ r → Premises Derivable r → step r ≡ just s → Derivable s
 step-derives (Assume p) _ refl = assume p
