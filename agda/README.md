@@ -46,7 +46,12 @@ cd agda && agda Everything.agda
 | `Closing` | A formula with a tree put for each name, as a closed formula of the calculus; this commutes with substitution. |
 | `Embedding` | Every proof of that fragment is an infinitary derivation, below ω². |
 | `CutElimination` | The cuts of an infinitary derivation can be eliminated, below ε₀. |
-| `UpperBound` | Hence that fragment is consistent with no model, and proves transfinite induction along no order as long as ε₀. |
+| `UpperBound` | Hence that fragment is consistent with no model, and proves transfinite induction, from hypotheses that hold in a reading of the other atoms, along no order as long as ε₀. |
+| `Truth` | What holds in the reading a model gives is true in it; what is true holds in it, when no implication assumes a quantified formula. |
+| `Substitution`, `Derivations` | Substitutions compose; proofs of that fragment built rule by rule, with what `check` makes of them. |
+| `Notations` | The notations below ε₀ as atoms of that fragment, with the equations that define them as the hypothesis. |
+| `Gentzen` | From them, that fragment proves transfinite induction along the notations below each ω_k. |
+| `Exact` | So the ordinal of that fragment is ε₀. |
 
 The clauses of the type predicates are not an inductive definition:
 a family of types is asked for at the members of its domain, so
@@ -81,12 +86,19 @@ first-order-true       : first-order π ≡ true → check π ≡ just ([] ⊦ p
 first-order-consistent : first-order π ≡ true → check π ≡ just ([] ⊦ Bot) → ⊥
 ```
 
-## An upper bound: ε₀
+## The ordinal of the fragment: ε₀
 
 A model shows that the fragment is sound, but not how strong it is. The
-modules from `Cantor` to `UpperBound` measure it by the ordinal analysis
-of arithmetic with the ω-rule, done for trees: the fragment proves
-nothing that needs induction as long as ε₀.
+modules from `Cantor` on measure it as arithmetic is measured, by the
+orders along which it proves transfinite induction, and find ε₀ exactly:
+it proves induction along the notations below each ω_k (ω_0 = 0,
+ω_{k+1} = ω^{ω_k}), and along no order as long as ε₀. The upper bound is
+the ordinal analysis of arithmetic with the ω-rule, done for trees
+(`Cantor` to `UpperBound`); the lower bound is Gentzen's proof, made in
+the fragment (`Notations`, `Gentzen`); `Truth` reads the orders as true,
+and `Exact` puts the two together.
+
+### The upper bound
 
 The ordinals are the terms ω^ a + b in Cantor normal form (`Cantor`),
 compared by exponent first; the order can be decided, and it is
@@ -139,43 +151,144 @@ The second is the boundedness theorem. Let `Prec` be a formula of two
 bound variables and `p₀` a predicate; `TI Prec p₀` says that if `p₀`
 holds of a tree whenever it holds of every tree below it, the nearer
 bound variable of `Prec` being below the other, then it holds of every
-tree. A closed formula `Holds` when its negation can be refuted with no
-atom counted false: equations as they are, atoms never, the connectives
-and quantifiers as Tarski said, and an implication when what it assumes
-is refuted or what it concludes holds. The order is `u ≺ t` when
-`Prec ⟨ u , t ⟩` holds (`order-reads`). `Out nobody β s` says that from
-`s` there are steps down in this order to every rank below β: that the
-rank of `s` is at least β.
+tree. A reading says when an atom counts as false and when its negation
+does; a `Base p₀` is one that never counts an atom both ways and says
+nothing of `p₀`. A closed formula `Holds-in` a reading when its negation
+can be refuted in it: equations as they are, atoms as the reading has
+them, the connectives and quantifiers as Tarski said, and an implication
+when what it assumes is refuted or what it concludes holds. The order is
+`u ≺ t` when `Prec ⟨ u , t ⟩` holds in the base (`order-reads`).
+`Out nobody β s` says that from `s` there are steps down in this order
+to every rank below β: that the rank of `s` is at least β.
 
 ```agda
-ti-bounded   : first-order π ≡ true → check π ≡ just ([] ⊦ TI Prec p₀)
-             → Σ[ α ∈ O ] ∀ η s → ¬ Bounded.Out p₀ (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s
-not-along-ε₀ : first-order π ≡ true → check π ≡ just ([] ⊦ TI Prec p₀)
-             → ∀ η (f : O → Tree) → ¬ (∀ {β γ} → β < γ → Holds (close η (Prec ⟨ f β , f γ ⟩)))
+ti-bounded-under   : first-order π ≡ true → check π ≡ just ([] ⊦ Imp Hyp (TI Prec p₀))
+                   → Σ[ α ∈ O ] ∀ η → Holds-in (base ι₀) (close η Hyp)
+                     → ∀ s → ¬ Bounded.Out p₀ ι₀ (form (↑ (↑ ⟪ η ⟫)) Prec) nobody (ω^⟨ α ⟩) s
+not-along-ε₀-under : first-order π ≡ true → check π ≡ just ([] ⊦ Imp Hyp (TI Prec p₀))
+                   → ∀ η → Holds-in (base ι₀) (close η Hyp)
+                   → (f : O → Tree) → ¬ (∀ {β γ} → β < γ → Holds-in (base ι₀) (close η (Prec ⟨ f β , f γ ⟩)))
 ```
 
-So if the fragment proves transfinite induction along an order, every
-tree has rank below ω^α in it, for the α below ε₀ that cut elimination
-gives the proof; and no order into which the ordinals below ε₀ can be
-laid in order has it proved. The proof reads the atom, in a derivation
+So if the fragment proves transfinite induction along an order, from a
+hypothesis that holds in the base, every tree has rank below ω^α in it,
+for the α below ε₀ that cut elimination gives the proof; and no order
+into which the ordinals below ε₀ can be laid in order has it proved.
+(`ti-bounded-from` and `not-along-ε₀-from` take the hypotheses of the
+sequent instead; with none, and with no atom false, they are
+`ti-bounded` and `not-along-ε₀`.) The proof reads `p₀`, in a derivation
 of height α, as false of the trees out of reach in ω^α steps down from
-those the derivation has so far assumed, and shows by induction on the
-cut-free derivation that the formulas of the sequent other than the
-negated progressiveness cannot all be refuted. Where progressiveness is
-used on a tree, at a premise of height β, the tree is within reach in
-ω^β ⊕ 𝟙, and assuming it costs ω^β more; that stays below ω^α.
+those the derivation has so far assumed, and the other atoms as the base
+has them, and shows by induction on the cut-free derivation that the
+formulas of the sequent other than the negated progressiveness cannot
+all be refuted. Where progressiveness is used on a tree, at a premise of
+height β, the tree is within reach in ω^β ⊕ 𝟙, and assuming it costs ω^β
+more; that stays below ω^α.
+
+### Holding and truth
+
+A model of the predicates, as `Semantics` takes one, with some of the
+predicates decided, gives a reading (`Truth.Model`): an atom of a
+predicate decided is false when it does not hold, its negation when it
+does, and the other atoms are not read. Then what holds is true, and
+what is true holds when it is `ruled`: its atoms are all of predicates
+decided, and what each implication assumes has no quantifier, so that
+whether it is true can be told.
+
+```agda
+holds-is-true : ∀ η p → Holds-in model (close η p) → ⟦ p ⟧ (env η)
+true-is-held  : ∀ η p → ruled decided p ≡ true → ⟦ p ⟧ (env η) → Holds-in model (close η p)
+```
+
+So the boundedness theorem is about truth, for ruled orders and
+hypotheses: `not-along-ε₀-true` in a model with `p₀` not decided, and,
+with no hypothesis, `not-along-ε₀-true-bare` in the truth of
+`FirstOrder`, where no predicate holds, every predicate but `p₀` being
+decided.
+
+### The lower bound
+
+The fragment has no recursion on trees but induction, and no function
+symbols, so it cannot define the order on notations; the order comes in
+as predicate atoms, with the equations that define it as a hypothesis
+(`Notations`). The notations are those of `theories/ordinals.px`: the
+list of the exponents of a Cantor normal form, from the greatest down,
+each again a notation; of two, the lesser has the lesser exponent where
+they first differ, or is continued by the other. One thing differs: the
+list is built from its end, `b ∙ a` being `b` with `a` put after it, so
+that `b ∙ a` is b + ω^a and Gentzen's jump b ↦ b + ω^a is pairing. With
+the list built from the front, as the kernel's programs build it, the
+jump would need an atom for appending and lemmas about it. There are
+three atoms, all binary so that `Semantics` can read them: `N x` (x is a
+notation), `L x y` (x is below y), and `E p x` (x is p with exponents
+put after it). `Hyp` is the conjunction of their equations, each split
+into implications whose premises have no quantifier: what a notation
+is, `N (b ∙ a)` when b and a are and a is no greater than the last
+exponent of b; nothing below an atom, and below `b ∙ a` what is below b,
+b, and what continues b with an exponent below a; what continues p is
+p and what continues it with one more exponent. They fix the three
+relations on all trees, by recursion on the last argument. `Below k` is
+the order of the notations below ω_k: `N x ∧ N y ∧ L x y ∧ L y ω_k`.
+
+Gentzen's proof (`Gentzen`) is that of `theories/induction.px`, made of
+formulas instead of types. From the equations, by induction on trees,
+the order is transitive. The jump of a formula X of one variable says
+of a: for every b, if X holds below b, it holds below b ∙ a. If X is
+progressive, so is its jump, by an induction along what continues b ∙ c
+for c below a. If every progressive formula holds below ω_k, then the
+jump of X holds below ω_k and so at ω_k, and X holds below ω_{k+1}. The
+formulas grow with k: the proof for k is made by recursion on k, with
+the jump of X for X. The proofs are built rule by rule
+(`Derivations`), each rule with what `check` makes of it, so they are
+accepted by the checker as it is.
+
+```agda
+lower-bound : ∀ k p₀ → Σ[ π ∈ Proof ] first-order π ≡ true × check π ≡ just ([] ⊦ Imp Hyp (TI (Below k) p₀))
+```
+
+### Exact
+
+In the notations themselves (`Exact`), the three atoms are read by
+programs on trees, which decide them; the equations are true there
+(`hyp-true`), and the notation of an ordinal below ε₀ (`ν`, from its
+Cantor normal form) is a notation, in order. So the ordinals below ω_k
+are laid in order along `Below k`, those below ε₀ along the whole order
+`Notation-order`, and:
+
+```agda
+exact :
+  (∀ k p₀ → Σ[ π ∈ Proof ] first-order π ≡ true × check π ≡ just ([] ⊦ Imp Hyp (TI (Below k) p₀)))
+  × (∀ k η {β γ} → β < γ → γ < ω-tower k → ⟦ Below k ⟨ ν β , ν γ ⟩ ⟧ η)
+  × (∀ Prec p₀ → order-atom p₀ ≡ false → ruled order-atom Prec ≡ true
+     → ∀ π → first-order π ≡ true → check π ≡ just ([] ⊦ Imp Hyp (TI Prec p₀))
+     → ∀ η (f : O → Tree) → ¬ (∀ {β γ} → β < γ → ⟦ Prec ⟨ f β , f γ ⟩ ⟧ (Std.env η)))
+not-the-whole :
+  ∀ p₀ → order-atom p₀ ≡ false → ∀ π → first-order π ≡ true
+  → ¬ (check π ≡ just ([] ⊦ Imp Hyp (TI Notation-order p₀)))
+```
+
+The fragment proves, from the equations, induction along orders as long
+as each ω_k, and along none as long as ε₀.
 
 What this does not say:
 
 - It is about the fragment only. Its formulas speak of trees through
-  equations and pairing; the predicates are atoms with no meaning. The
-  orders the kernel's own notations use are defined by programs and
-  types, through rules outside the fragment, and the bound says nothing
-  about them or about the whole logic.
-- The order is the one a formula of the fragment defines, read as it
-  holds outright in the calculus. That this is its truth in the sense
-  of `FirstOrder` is not proved; for an implication it asks for more.
-- There is no lower bound here, and no claim that ε₀ is reached.
+  equations and pairing; the predicates are atoms with no meaning but
+  what a hypothesis says of them. The orders the kernel's own notations
+  use are defined by programs and types, through rules outside the
+  fragment, and nothing here is about them or about the whole logic.
+- The orders are those of the formulation: formulas over the three
+  atoms, with the equations as the hypothesis of the implication proved.
+  The upper bound with truth is for ruled formulas only, read in the
+  model `Exact` gives, or in any model `Truth.Model` is given where the
+  hypothesis is true; that every model of the equations reads the atoms
+  as `Exact` does is not proved. For other formulas it is stated with
+  `Holds-in`, which for an implication asks for more than truth.
+- `p₀` must not be one of the three atoms of the order for the upper
+  bound; the lower bound holds for any.
+- There is a proof for each k, not one proof for all k.
+- That nothing longer than ω_k can be laid along `Below k` is not
+  proved; it is not needed for the bound to be exact.
 - The bound on the rank is `¬ Out`, a negation: that no tree has a
   descent as long as ω^α. It is not a function from the trees to the
   ordinals.
