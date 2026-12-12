@@ -63,6 +63,7 @@ cd agda && agda Everything.agda
 | `Veblen`, `VeblenArithmetic` | The ordinals below Γ₀ in Veblen normal form: an order that can be decided, linear and well-founded; sums, ω^ and the binary Veblen function, with their laws. |
 | `VeblenCantor`, `GammaZero`, `VeblenExamples` | The ordinals below ε₀ among them; the ladder γ_n up to Γ₀; comparisons decided by computation. |
 | `VeblenElimination`, `VeblenPredicative` | Predicative cut elimination for any infinitary calculus whose cuts can be reduced, and the arithmetic of the notations it calls. |
+| `DenoteLists`, `DenoteCantor`, `DenoteVeblen`, `DenotePowers`, `DenoteTowers`, `DenoteEpsilon`, `DenoteSums`, `DenoteEpsilonFunction`, `DenoteAgreement` | The notation programs of the language's ordinal theorems as functions on trees, and the ordinals their orders are laid along. |
 
 The clauses of the type predicates are not an inductive definition:
 a family of types is asked for at the members of its domain, so
@@ -451,6 +452,42 @@ elim : ∀ ρ → ⊢[ α , β ⊕ ω^⟨ ρ ⟩ ] s → ⊢[ φ ρ α , β ] s
 by induction on ρ and, inside it, on the derivation; `VeblenElimination`
 has the facts about the notations this calls. It is not yet applied to
 a calculus of the kernel: nothing here is about the type levels.
+
+## What the language's ordinal theorems are about
+
+The theories of `theories/` prove transfinite induction along orders
+given by programs, and name in comments the ordinals they are meant to
+reach. The modules `Denote*` say that they do. Each program of the
+notations is transcribed case for case as a function on trees
+(`DenoteLists`, then each module for its own theory), and an order
+given by programs (m, l) is laid along the ordinals below β when the
+trees m accepts are read one to one onto them, l being the order of
+what they are read as (`DenoteTowers`); it is then a well-order of
+order type β.
+
+- `DenoteCantor`: the notations of `ordinals.px`, `isOrdinal` and
+  `precedes`, are isomorphic to `Cantor.O`, the ordinals below ε₀.
+- `DenoteVeblen`, `DenotePowers`: the terms of `phi.px` over an order of
+  indices read as exactly the ordinals below c are read as exactly those
+  below φ(c, 0); the lists of `exponentiation.px` over it, as exactly
+  those below ω^c.
+- `DenoteTowers`: the towers of `towers.px` of every height n are laid
+  along γ_n over the notations below ε₀, and along δ_n over the numbers
+  (δ_0 = ω, each next one φ of the one before and 0).
+- `DenoteEpsilon`, `DenoteSums`: the notations of `epsilon.px` over an
+  order read as exactly the ordinals below c are read as exactly those
+  below the next ε-number, so the rungs of `ladder.px` are laid along
+  ε_n; the sum of `sums.px` along the ladder is laid along ε_ω.
+- `DenoteEpsilonFunction`: the order of the ε-function notations of
+  `veblen.px` is well-founded on all the notations it accepts, and they
+  stand for ordinals below ε_c; but it is not linear on them
+  (`not-linear`: ε₀ is written both as [Eps 0] and as [[Eps 0]], and
+  neither is below the other). That they are read onto the ordinals
+  below ε_c is not proved.
+- `DenoteAgreement` holds the transcriptions to the kernel's own values
+  of the programs on some trees, by computing; it is written by hand
+  from what the kernel prints, not by the tests, so it is kept in step
+  with the theories by hand.
 
 ## What it rests on
 
