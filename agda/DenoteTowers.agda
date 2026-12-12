@@ -151,93 +151,92 @@ count (_ ∙ k) = suc (count k)
 ωᵛ : T
 ωᵛ = φ⟨ 𝟎 , φ⟨ 𝟎 , 𝟎 ⟩ ⟩
 
-private
-  numeral-count : ∀ t → isNumber t ≡ true → t ≡ numeral (count t)
-  numeral-count (atom s) e = same {atom s} {Zero} e
-  numeral-count (s ∙ k) e with decide (s == atom "S")
-  ... | inj₁ q = cong₂ _∙_ (same {s} {atom "S"} q) (numeral-count k (if-true q e))
-  ... | inj₂ q with () ← if-false q e
+numeral-count : ∀ t → isNumber t ≡ true → t ≡ numeral (count t)
+numeral-count (atom s) e = same {atom s} {Zero} e
+numeral-count (s ∙ k) e with decide (s == atom "S")
+... | inj₁ q = cong₂ _∙_ (same {s} {atom "S"} q) (numeral-count k (if-true q e))
+... | inj₂ q with () ← if-false q e
 
-  count-numeral : ∀ n → count (numeral n) ≡ n
-  count-numeral zero = refl
-  count-numeral (suc n) = cong suc (count-numeral n)
+count-numeral : ∀ n → count (numeral n) ≡ n
+count-numeral zero = refl
+count-numeral (suc n) = cong suc (count-numeral n)
 
-  numeral-number : ∀ n → isNumber (numeral n) ≡ true
-  numeral-number zero = self Zero
-  numeral-number (suc n) = numeral-number n
+numeral-number : ∀ n → isNumber (numeral n) ≡ true
+numeral-number zero = self Zero
+numeral-number (suc n) = numeral-number n
 
-  below-numeral : ∀ i j → numberBelow (numeral i) (numeral j) ≡ true → i <ⁿ j
-  below-numeral i zero ()
-  below-numeral i (suc j) e with decide (numeral i == numeral j)
-  ... | inj₁ q = subst (_<ⁿ suc j) (sym (numeral-injective (same q))) (n<1+n j)
-    where
-      numeral-injective : numeral i ≡ numeral j → i ≡ j
-      numeral-injective q = trans (sym (count-numeral i)) (trans (cong count q) (count-numeral j))
-  ... | inj₂ q = m<n⇒m<1+n (below-numeral i j (if-false q e))
+below-numeral : ∀ i j → numberBelow (numeral i) (numeral j) ≡ true → i <ⁿ j
+below-numeral i zero ()
+below-numeral i (suc j) e with decide (numeral i == numeral j)
+... | inj₁ q = subst (_<ⁿ suc j) (sym (numeral-injective (same q))) (n<1+n j)
+  where
+    numeral-injective : numeral i ≡ numeral j → i ≡ j
+    numeral-injective q = trans (sym (count-numeral i)) (trans (cong count q) (count-numeral j))
+... | inj₂ q = m<n⇒m<1+n (below-numeral i j (if-false q e))
 
-  numeral-below : ∀ {i j} → i <ⁿ j → numberBelow (numeral i) (numeral j) ≡ true
-  numeral-below {i} {suc j} (s≤s i≤j) with decide (numeral i == numeral j)
-  ... | inj₁ q = by-then q refl
-  ... | inj₂ q = by-else q (numeral-below (≤∧≢⇒< i≤j differs))
-    where
-      differs : i ≢ j
-      differs refl = true≢false (trans (sym (self (numeral i))) q)
+numeral-below : ∀ {i j} → i <ⁿ j → numberBelow (numeral i) (numeral j) ≡ true
+numeral-below {i} {suc j} (s≤s i≤j) with decide (numeral i == numeral j)
+... | inj₁ q = by-then q refl
+... | inj₂ q = by-else q (numeral-below (≤∧≢⇒< i≤j differs))
+  where
+    differs : i ≢ j
+    differs refl = true≢false (trans (sym (self (numeral i))) q)
 
-  finᵛ-normal : ∀ n → Normal (finᵛ n)
-  finᵛ-normal zero = V.𝟎
-  finᵛ-normal (suc n) = φ⟨ V.𝟎 , V.𝟎 ⟩+ finᵛ-normal n [ V.zero , lead-one n ]
-    where
-      lead-one : ∀ n → lead (finᵛ n) ≤ᵛ φ⟨ 𝟎 , 𝟎 ⟩
-      lead-one zero = inj₁ zero<
-      lead-one (suc n) = inj₂ refl
+finᵛ-normal : ∀ n → Normal (finᵛ n)
+finᵛ-normal zero = V.𝟎
+finᵛ-normal (suc n) = φ⟨ V.𝟎 , V.𝟎 ⟩+ finᵛ-normal n [ V.zero , lead-one n ]
+  where
+    lead-one : ∀ n → lead (finᵛ n) ≤ᵛ φ⟨ 𝟎 , 𝟎 ⟩
+    lead-one zero = inj₁ zero<
+    lead-one (suc n) = inj₂ refl
 
-  finᵛ-mono : ∀ {i j} → i <ⁿ j → finᵛ i <ᵛ finᵛ j
-  finᵛ-mono {zero} {suc j} _ = zero<
-  finᵛ-mono {suc i} {suc j} (s≤s p) = tail< (finᵛ-mono p)
+finᵛ-mono : ∀ {i j} → i <ⁿ j → finᵛ i <ᵛ finᵛ j
+finᵛ-mono {zero} {suc j} _ = zero<
+finᵛ-mono {suc i} {suc j} (s≤s p) = tail< (finᵛ-mono p)
 
-  finᵛ-reflect : ∀ {i j} → finᵛ i <ᵛ finᵛ j → i <ⁿ j
-  finᵛ-reflect {i} {j} p with <-cmp i j
-  ... | tri< q _ _ = q
-  ... | tri≈ _ refl _ = ⊥-elim (<ᵛ-irrefl _ p)
-  ... | tri> _ _ q = ⊥-elim (<ᵛ-asym p (finᵛ-mono q))
+finᵛ-reflect : ∀ {i j} → finᵛ i <ᵛ finᵛ j → i <ⁿ j
+finᵛ-reflect {i} {j} p with <-cmp i j
+... | tri< q _ _ = q
+... | tri≈ _ refl _ = ⊥-elim (<ᵛ-irrefl _ p)
+... | tri> _ _ q = ⊥-elim (<ᵛ-asym p (finᵛ-mono q))
 
-  finᵛ-injective : ∀ {i j} → finᵛ i ≡ finᵛ j → i ≡ j
-  finᵛ-injective {zero} {zero} _ = refl
-  finᵛ-injective {suc i} {suc j} q = cong suc (finᵛ-injective (cong rest q))
-    where
-      rest : T → T
-      rest 𝟎 = 𝟎
-      rest (φ⟨ _ , _ ⟩+ c) = c
+finᵛ-injective : ∀ {i j} → finᵛ i ≡ finᵛ j → i ≡ j
+finᵛ-injective {zero} {zero} _ = refl
+finᵛ-injective {suc i} {suc j} q = cong suc (finᵛ-injective (cong rest q))
+  where
+    rest : T → T
+    rest 𝟎 = 𝟎
+    rest (φ⟨ _ , _ ⟩+ c) = c
 
-  finᵛ<ω : ∀ n → finᵛ n <ᵛ ωᵛ
-  finᵛ<ω zero = zero<
-  finᵛ<ω (suc n) = head< (snd< zero<)
+finᵛ<ω : ∀ n → finᵛ n <ᵛ ωᵛ
+finᵛ<ω zero = zero<
+finᵛ<ω (suc n) = head< (snd< zero<)
 
-  below-one : ∀ {b} → b <ᵛ φ⟨ 𝟎 , 𝟎 ⟩ → b ≡ 𝟎
-  below-one zero< = refl
-  below-one (head< (arg< ()))
-  below-one (head< (fst< () _))
-  below-one (head< (snd< ()))
-  below-one (tail< ())
+below-one : ∀ {b} → b <ᵛ φ⟨ 𝟎 , 𝟎 ⟩ → b ≡ 𝟎
+below-one zero< = refl
+below-one (head< (arg< ()))
+below-one (head< (fst< () _))
+below-one (head< (snd< ()))
+below-one (tail< ())
 
-  one-below : ∀ {a b c} → φ⟨ a , b ⟩+ c <ᵛ ωᵛ → (a ≡ 𝟎) × (b ≡ 𝟎)
-  one-below (head< (arg< p)) with below-one p
-  ... | ()
-  one-below (head< V.arg≡) = refl , refl
-  one-below (head< (fst< () _))
-  one-below (head< (snd< p)) = refl , below-one p
-  one-below (tail< ())
+one-below : ∀ {a b c} → φ⟨ a , b ⟩+ c <ᵛ ωᵛ → (a ≡ 𝟎) × (b ≡ 𝟎)
+one-below (head< (arg< p)) with below-one p
+... | ()
+one-below (head< V.arg≡) = refl , refl
+one-below (head< (fst< () _))
+one-below (head< (snd< p)) = refl , below-one p
+one-below (tail< ())
 
-  rest-ω : ∀ c → lead c ≤ᵛ φ⟨ 𝟎 , 𝟎 ⟩ → c <ᵛ ωᵛ
-  rest-ω 𝟎 _ = zero<
-  rest-ω (φ⟨ _ , _ ⟩+ _) (inj₁ p) = head< (≺-trans (heads p) (snd< zero<))
-  rest-ω (φ⟨ _ , _ ⟩+ _) (inj₂ refl) = head< (snd< zero<)
+rest-ω : ∀ c → lead c ≤ᵛ φ⟨ 𝟎 , 𝟎 ⟩ → c <ᵛ ωᵛ
+rest-ω 𝟎 _ = zero<
+rest-ω (φ⟨ _ , _ ⟩+ _) (inj₁ p) = head< (≺-trans (heads p) (snd< zero<))
+rest-ω (φ⟨ _ , _ ⟩+ _) (inj₂ refl) = head< (snd< zero<)
 
-  fin-onto : ∀ {y} → Normal y → y <ᵛ ωᵛ → Σ ℕ λ n → finᵛ n ≡ y
-  fin-onto V.𝟎 _ = zero , refl
-  fin-onto (φ⟨ _ , _ ⟩+ nc [ _ , le ]) p with one-below p
-  ... | refl , refl with fin-onto nc (rest-ω _ le)
-  ...   | n , refl = suc n , refl
+fin-onto : ∀ {y} → Normal y → y <ᵛ ωᵛ → Σ ℕ λ n → finᵛ n ≡ y
+fin-onto V.𝟎 _ = zero , refl
+fin-onto (φ⟨ _ , _ ⟩+ nc [ _ , le ]) p with one-below p
+... | refl , refl with fin-onto nc (rest-ω _ le)
+...   | n , refl = suc n , refl
 
 numbers : Reading isNumber numberBelow
 numbers = record

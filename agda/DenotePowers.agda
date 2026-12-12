@@ -53,56 +53,56 @@ private
   variable
     a b c c′ x y : T
 
-  power-mono : c <ᵛ c′ → ⟨ base c , exponent c ⟩≺⟨ base c′ , exponent c′ ⟩
-  power-mono {c} {c′} p = heads (subst₂ _<ᵛ_ (sym (power-is c)) (sym (power-is c′)) (φᵛ-mono₂ p))
+power-mono : c <ᵛ c′ → ⟨ base c , exponent c ⟩≺⟨ base c′ , exponent c′ ⟩
+power-mono {c} {c′} p = heads (subst₂ _<ᵛ_ (sym (power-is c)) (sym (power-is c′)) (φᵛ-mono₂ p))
 
-  power-normal : Normal c → Normal (base c) × Normal (exponent c) × Unfixed (base c) (exponent c)
-  power-normal {c} n with subst Normal (sym (power-is c)) (φᵛ-normal V.𝟎 n)
-  ... | φ⟨ na , nb ⟩+ _ [ u , _ ] = na , nb , u
+power-normal : Normal c → Normal (base c) × Normal (exponent c) × Unfixed (base c) (exponent c)
+power-normal {c} n with subst Normal (sym (power-is c)) (φᵛ-normal V.𝟎 n)
+... | φ⟨ na , nb ⟩+ _ [ u , _ ] = na , nb , u
 
-  power-reflect : Normal c → Normal c′ → ⟨ base c , exponent c ⟩≺⟨ base c′ , exponent c′ ⟩ → c <ᵛ c′
-  power-reflect {c} {c′} n n′ p with V.compare n n′
-  ... | V.less q = q
-  ... | V.same refl = ⊥-elim (≺-irrefl _ _ p)
-  ... | V.more q = ⊥-elim (≺-irrefl _ _ (≺-trans p (power-mono q)))
+power-reflect : Normal c → Normal c′ → ⟨ base c , exponent c ⟩≺⟨ base c′ , exponent c′ ⟩ → c <ᵛ c′
+power-reflect {c} {c′} n n′ p with V.compare n n′
+... | V.less q = q
+... | V.same refl = ⊥-elim (≺-irrefl _ _ p)
+... | V.more q = ⊥-elim (≺-irrefl _ _ (≺-trans p (power-mono q)))
 
-  power-injective : Normal c → Normal c′ → base c ≡ base c′ → exponent c ≡ exponent c′ → c ≡ c′
-  power-injective {c} {c′} n n′ e₁ e₂ with V.compare n n′
-  ... | V.same e = e
-  ... | V.less q = ⊥-elim (≺-irrefl _ _ (subst₂ (λ u v → ⟨ base c , exponent c ⟩≺⟨ u , v ⟩)
-                                           (sym e₁) (sym e₂) (power-mono q)))
-  ... | V.more q = ⊥-elim (≺-irrefl _ _ (subst₂ (λ u v → ⟨ base c′ , exponent c′ ⟩≺⟨ u , v ⟩)
-                                           e₁ e₂ (power-mono q)))
+power-injective : Normal c → Normal c′ → base c ≡ base c′ → exponent c ≡ exponent c′ → c ≡ c′
+power-injective {c} {c′} n n′ e₁ e₂ with V.compare n n′
+... | V.same e = e
+... | V.less q = ⊥-elim (≺-irrefl _ _ (subst₂ (λ u v → ⟨ base c , exponent c ⟩≺⟨ u , v ⟩)
+                                         (sym e₁) (sym e₂) (power-mono q)))
+... | V.more q = ⊥-elim (≺-irrefl _ _ (subst₂ (λ u v → ⟨ base c′ , exponent c′ ⟩≺⟨ u , v ⟩)
+                                         e₁ e₂ (power-mono q)))
 
-  below-zero : a ≤ᵛ 𝟎 → a ≡ 𝟎
-  below-zero (inj₂ e) = e
+below-zero : a ≤ᵛ 𝟎 → a ≡ 𝟎
+below-zero (inj₂ e) = e
 
-  -- Every single term in normal form is ω^e for some e in normal form.
-  logarithm : Normal a → Normal b → Unfixed a b → Σ T λ e → Normal e × base e ≡ a × exponent e ≡ b
-  logarithm {𝟎} _ V.𝟎 _ = 𝟎 , V.𝟎 , refl , refl
-  logarithm {𝟎} _ nb@(φ⟨ _ , _ ⟩+ V.𝟎 [ _ , _ ]) (low q) with below-zero q
-  ... | refl = _ , nb , refl , refl
-  logarithm {𝟎} _ nb@(φ⟨ _ , _ ⟩+ (φ⟨ _ , _ ⟩+ _ [ _ , _ ]) [ _ , _ ]) _ = _ , nb , refl , refl
-  logarithm {φ⟨ _ , _ ⟩+ _} na nb u = _ , φ⟨ na , nb ⟩+ V.𝟎 [ u , 𝟎≤ ] , refl , refl
+-- Every single term in normal form is ω^e for some e in normal form.
+logarithm : Normal a → Normal b → Unfixed a b → Σ T λ e → Normal e × base e ≡ a × exponent e ≡ b
+logarithm {𝟎} _ V.𝟎 _ = 𝟎 , V.𝟎 , refl , refl
+logarithm {𝟎} _ nb@(φ⟨ _ , _ ⟩+ V.𝟎 [ _ , _ ]) (low q) with below-zero q
+... | refl = _ , nb , refl , refl
+logarithm {𝟎} _ nb@(φ⟨ _ , _ ⟩+ (φ⟨ _ , _ ⟩+ _ [ _ , _ ]) [ _ , _ ]) _ = _ , nb , refl , refl
+logarithm {φ⟨ _ , _ ⟩+ _} na nb u = _ , φ⟨ na , nb ⟩+ V.𝟎 [ u , 𝟎≤ ] , refl , refl
 
-  heads≡ : ∀ {a b a′ b′ c d} → a ≡ a′ → b ≡ b′ → c <ᵛ d → φ⟨ a , b ⟩+ c <ᵛ φ⟨ a′ , b′ ⟩+ d
-  heads≡ refl refl p = tail< p
+heads≡ : ∀ {a b a′ b′ c d} → a ≡ a′ → b ≡ b′ → c <ᵛ d → φ⟨ a , b ⟩+ c <ᵛ φ⟨ a′ , b′ ⟩+ d
+heads≡ refl refl p = tail< p
 
-  split< : ∀ {a b c a′ b′ d} → φ⟨ a , b ⟩+ c <ᵛ φ⟨ a′ , b′ ⟩+ d →
-           ⟨ a , b ⟩≺⟨ a′ , b′ ⟩ ⊎ ((a ≡ a′) × (b ≡ b′) × c <ᵛ d)
-  split< (head< p) = inj₁ p
-  split< (tail< p) = inj₂ (refl , refl , p)
+split< : ∀ {a b c a′ b′ d} → φ⟨ a , b ⟩+ c <ᵛ φ⟨ a′ , b′ ⟩+ d →
+         ⟨ a , b ⟩≺⟨ a′ , b′ ⟩ ⊎ ((a ≡ a′) × (b ≡ b′) × c <ᵛ d)
+split< (head< p) = inj₁ p
+split< (tail< p) = inj₂ (refl , refl , p)
 
-  φ-injective : ∀ {a b c a′ b′ c′} → φ⟨ a , b ⟩+ c ≡ φ⟨ a′ , b′ ⟩+ c′ → (a ≡ a′) × (b ≡ b′) × (c ≡ c′)
-  φ-injective refl = refl , refl , refl
+φ-injective : ∀ {a b c a′ b′ c′} → φ⟨ a , b ⟩+ c ≡ φ⟨ a′ , b′ ⟩+ c′ → (a ≡ a′) × (b ≡ b′) × (c ≡ c′)
+φ-injective refl = refl , refl , refl
 
-  equal : ∀ {s t} → s ≡ t → (s == t) ≡ true
-  equal {s} refl = self s
+equal : ∀ {s t} → s ≡ t → (s == t) ≡ true
+equal {s} refl = self s
 
-  rest-below : ∀ {a b a′ b′} c → lead c ≤ᵛ φ⟨ a , b ⟩ → ⟨ a , b ⟩≺⟨ a′ , b′ ⟩ → c <ᵛ φ⟨ a′ , b′ ⟩
-  rest-below 𝟎 _ _ = zero<
-  rest-below (φ⟨ _ , _ ⟩+ _) (inj₁ p) q = head< (≺-trans (heads p) q)
-  rest-below (φ⟨ _ , _ ⟩+ _) (inj₂ refl) q = head< q
+rest-below : ∀ {a b a′ b′} c → lead c ≤ᵛ φ⟨ a , b ⟩ → ⟨ a , b ⟩≺⟨ a′ , b′ ⟩ → c <ᵛ φ⟨ a′ , b′ ⟩
+rest-below 𝟎 _ _ = zero<
+rest-below (φ⟨ _ , _ ⟩+ _) (inj₁ p) q = head< (≺-trans (heads p) q)
+rest-below (φ⟨ _ , _ ⟩+ _) (inj₂ refl) q = head< q
 
 -- The reading of the lists.
 
