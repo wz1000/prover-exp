@@ -1,0 +1,101 @@
+-- Induction up to ε₁, and up to each ε-number with a finite index.
+--
+-- The notations below ε₀ are an order along which induction holds; the
+-- notations over them stand for the ordinals below ε₁, the notations
+-- over those for the ordinals below ε₂, and so on.
+
+import epsilon
+
+theorem the_notations_below_epsilon_zero_are_an_order : anOrder(isOrdinal, precedes)
+proof
+  split
+  { exact isOrdinal_returns }
+  { split
+    { intro a b
+      exact precedes_returns[b, a]
+    }
+    { intro a b c first second
+      exact below_is_transitive first second
+    }
+  }
+qed
+
+theorem induction_along_the_notations_below_epsilon_zero : inductionAlong(isOrdinal, precedes)
+proof
+  intro f allProps isProg a aIn
+  have prog : progressive(f) {
+    intro b bOk standing
+    exact isProg[b] bOk (what_holds_below_holds_of_each[f, b] allProps standing)
+  }
+  exact transfinite_induction_up_to_epsilon_zero[f, a] allProps prog aIn
+qed
+
+-- Transfinite induction up to ε₁.
+theorem transfinite_induction_up_to_epsilon_one :
+  inductionAlong(epsilonMember(isOrdinal, precedes), epsilonOrder(precedes))
+proof
+  exact induction_along_an_order_gives_induction_up_to_the_next_epsilon[isOrdinal, precedes]
+    the_notations_below_epsilon_zero_are_an_order
+    induction_along_the_notations_below_epsilon_zero
+qed
+
+-- The orders that stand for ε₀, ε₁, ε₂, ...: the n-th is the order of
+-- the notations over the one before it.
+
+def expOrderIn = fun l -> Clo [exponentBelow, l] (App (App (Var 1) (Var 2)) (Var 0))
+
+def expMemberIn = fun m l ->
+  Clo [exponentIn, m, l] (App (App (App (Var 1) (Var 2)) (Var 3)) (Var 0))
+
+def nextEpsilon = fun order ->
+  case order of
+    { [m, l] -> [listsOfIn (expMemberIn m l) (expOrderIn l), lexOfIn (expOrderIn l)]
+    ; _ -> order
+    }
+
+def rec epsilonLadder = fun n ->
+  case n of { S :: k -> nextEpsilon (epsilonLadder k) ; _ -> [isOrdinal, precedes] }
+
+define inductiveOrder(m, l) := anOrder(m, l) /\ inductionAlong(m, l)
+
+theorem the_notations_below_epsilon_zero_are_an_inductive_order :
+  inductiveOrder(isOrdinal, precedes)
+proof
+  split
+  { exact the_notations_below_epsilon_zero_are_an_order }
+  { exact induction_along_the_notations_below_epsilon_zero }
+qed
+
+-- Transfinite induction up to ε_n, for every n at once.
+theorem transfinite_induction_up_to_every_epsilon_with_a_finite_index :
+  forall n. exists m l. returns1(epsilonLadder, n, [m, l]) /\ inductiveOrder(m, l)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { exists isOrdinal precedes
+    split
+    { evaluate }
+    { exact the_notations_below_epsilon_zero_are_an_inductive_order }
+  }
+  { by_cases head = S as isS
+    { cases forTail as [m l ran inductive]
+      cases inductive as [order along]
+      exists epsilonMember(m, l) epsilonOrder(l)
+      split
+      { rewrite isS
+        evaluate
+      }
+      { split
+        { exact the_notations_over_an_order_are_an_order[m, l] order }
+        { exact induction_along_an_order_gives_induction_up_to_the_next_epsilon[m, l]
+            order along
+        }
+      }
+    }
+    { exists isOrdinal precedes
+      split
+      { evaluate }
+      { exact the_notations_below_epsilon_zero_are_an_inductive_order }
+    }
+  }
+qed
