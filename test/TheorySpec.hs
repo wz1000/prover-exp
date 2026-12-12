@@ -358,6 +358,7 @@ tests =
                   )
         ]
     , testGroup "groups" [rests "theories/groups.px" "cayley"]
+    , testGroup "sets" [rests "theories/cantor.px" "cantor"]
     ]
   where
     computability = "theories/computability.px"
