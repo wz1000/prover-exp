@@ -90,6 +90,69 @@ proof
   exact cancelling isGroup aInside bInside cInside first second
 qed
 
+-- An identity on the left and inverses on the left are enough.
+--
+-- Let b a be the identity, and c b. Then b (a b) is (b a) b, which is b,
+-- so c (b (a b)) is the identity; and it is (c b) (a b), which is a b.
+-- So a b is the identity; and then a e is a (b a), which is (a b) a,
+-- which is a.
+
+define neutralOnTheLeft(g, m, e) :=
+  inside(g, e) /\ (forall a. inside(g, a) -> times(m, e, a, a))
+
+define invertsOnTheLeft(g, m, e) :=
+  forall a. inside(g, a) -> exists b. inside(g, b) /\ times(m, b, a, e)
+
+theorem one_side_is_enough :
+  forall g m e.
+    stays(g, m) -> associates(g, m) -> neutralOnTheLeft(g, m, e) -> invertsOnTheLeft(g, m, e)
+    -> group(g, m, e)
+proof
+  intro g m e staying associating unit inverting
+  cases unit as [eInside eLaw]
+  have onTheRight :
+    forall a b. inside(g, a) -> inside(g, b) -> times(m, b, a, e) -> times(m, a, b, e) {
+    intro a b aInside bInside ba
+    cases inverting[b] bInside as [c cInside cb]
+    cases staying[a, b] aInside bInside as [x ab xInside]
+    have eb := eLaw[b] bInside
+    have ex := eLaw[x] xInside
+    have bx := associating[b, a, b, e, x, b] bInside aInside bInside ba ab eb
+    have cbIsX := associating[c, b, x, e, b, x] cInside bInside xInside cb bx ex
+    have isE := a_product_is_one_tree cbIsX cb
+    rewrite isE in ab
+    exact ab
+  }
+  split
+  { exact staying }
+  { split
+    { exact associating }
+    { split
+      { split
+        { exact eInside }
+        { intro a aInside
+          cases inverting[a] aInside as [b bInside ba]
+          have ab := onTheRight[a, b] aInside bInside ba
+          have ea := eLaw[a] aInside
+          split
+          { exact ea }
+          { exact associating[a, b, a, e, e, a] aInside bInside aInside ab ba ea }
+        }
+      }
+      { intro a aInside
+        cases inverting[a] aInside as [b bInside ba]
+        exists b
+        split
+        { exact bInside }
+        { split
+          { exact onTheRight[a, b] aInside bInside ba }
+          { exact ba }
+        }
+      }
+    }
+  }
+qed
+
 -- If every member is its own inverse, the product does not depend on
 -- the order: b (b a) is a, so (a b) (b a) is a a, the identity, as is
 -- (a b) (a b).
