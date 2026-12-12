@@ -1,0 +1,26 @@
+-- Searching for a proof of what is false.
+
+import check
+import firstorder
+import search
+
+-- Some True when t is a proof of the logic of trees with evaluation, with
+-- the proofs it cites, of what is false, from no hypotheses; None
+-- otherwise.
+def contradicting = fun t ->
+  case t of
+    { [proofs, d] ->
+        if both (areWithEvaluation proofs) (withEvaluation d)
+          then
+            (case check t of
+              { Proved g p -> if g == [] then (if p == Bot then Some True else None) else None
+              ; _ -> None
+              })
+          else None
+    ; _ -> None
+    }
+
+-- Returns when it finds, among the trees made of the atoms of w, a proof
+-- of what is false. Else it searches for ever.
+def haltsIfContradicted = fun w ->
+  case search contradicting w of { t :: a -> (case contradicting t of { Some b -> b }) }
