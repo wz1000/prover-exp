@@ -489,8 +489,8 @@ proof
   }
 qed
 
-define
-    someClauseHoldsHigh(fs, actual, cs) := exists c. oneOf(c, cs) /\ clauseHoldsHigh(fs, actual, c)
+define someClauseHoldsHigh(fs, actual, cs) :=
+  exists c. oneOf(c, cs) /\ clauseHoldsHigh(fs, actual, c)
 
 -- So what a predicate unfolds to at closed arguments is true when one of
 -- its clauses holds of what they stand for.
