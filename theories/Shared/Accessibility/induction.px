@@ -1,0 +1,33 @@
+import loop
+
+define graphInduction() :=
+  forall s x. node(s, x) type at 0 -> graphAccessible(s, x)
+
+theorem graph_accessibility_covers_subrelations :
+  forall s r x. (forall y v. child(r, y, v) -> enumerated(s, y, v)) ->
+    graphAccessible(s, x) -> accessibleHigh(r, x)
+proof
+  intro s r x covers acc f props progress
+  apply acc[f] props
+  intro v total below
+  apply progress[v]
+  intro y edge
+  exact below[y] (covers[y, v] edge)
+qed
+
+theorem graph_induction_implies_the_converse :
+  graphInduction() ->
+    forall s r x. exactEnumeration(s, r) -> node(s, x) type at 0 -> accessible(r, x)
+proof
+  intro rule s r x enumeration formed
+  cases enumeration as [within covers]
+  exact high_accessibility_implies_accessibility[r, x]
+    (graph_accessibility_covers_subrelations[s, r, x] covers (rule[s, x] formed))
+qed
+
+theorem graph_induction_excludes_the_loop :
+  graphInduction() -> not (loopType() type at 0)
+proof
+  intro rule
+  exact a_converse_would_rule_out_the_loop (graph_induction_implies_the_converse rule)
+qed

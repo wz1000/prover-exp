@@ -4,6 +4,7 @@
 module Everything where
 
 import Base.Accessibility.Independence
+import Base.Accessibility.Induction
 import Base.Consistency.Consistency
 import Base.Consistency.Examples
 import Base.Consistency.Signed

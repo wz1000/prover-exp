@@ -10,6 +10,12 @@ define accessibleHigh(r, x) :=
 define enumeratesWithin(s, r) :=
   (forall x. answers(s, x)) /\ (forall y x. enumerated(s, y, x) -> child(r, y, x))
 
+define graphStep(s, f) :=
+  forall x. answers(s, x) -> (forall y. enumerated(s, y, x) -> holdsAtHigh(f, y)) -> holdsAtHigh(f, x)
+
+define graphAccessible(s, x) :=
+  forall f. propositionsHigh(f) -> graphStep(s, f) -> holdsAtHigh(f, x)
+
 notation memberClaim(s, x, a, b) := holdsLow(always(Id node(s, x) a b), Nil)
 
 notation memberClaims(s, a, b) :=
@@ -62,17 +68,52 @@ proof
   { exact what_holds_low_stands_high ran valid refl }
 qed
 
+theorem equal_numbers_are_preserved_at_a_node :
+  forall s a b. a = b in Nat at 0 -> graphStep(s, memberClaims(s, a, b))
+proof
+  intro s a b numbers x total below
+  have children : forall y. enumerated(s, y, x) -> node(s, y) type at 0 /\ a = b in node(s, y) at 0 {
+    intro y edge
+    exact a_node_claim_gives_formation_and_membership[s, y, a, b] (below[y] edge)
+  }
+  cases forming_a_node_with_equal_numbers[s, x, a, b] total numbers children as [formed member]
+  exact formation_and_membership_give_a_node_claim formed member
+qed
+
+theorem graph_accessibility_gives_formation :
+  forall s x. graphAccessible(s, x) -> node(s, x) type at 0
+proof
+  intro s x acc
+  have zero : 0 in Nat at 0 { constructor zero }
+  have claim := acc[memberClaims(s, 0, 0)] node_claims_are_propositions[s, 0, 0]
+    (equal_numbers_are_preserved_at_a_node[s, 0, 0] zero)
+  cases a_node_claim_gives_formation_and_membership[s, x, 0, 0] claim as [formed member]
+  exact formed
+qed
+
+theorem a_graph_step_is_progressive :
+  forall s r f. enumeratesWithin(s, r) -> graphStep(s, f) -> closedHigh(r, f)
+proof
+  intro s r f enumerates step x below
+  cases enumerates as [total sound]
+  apply step[x] total[x]
+  intro y edge
+  exact below[y] (sound[y, x] edge)
+qed
+
+theorem high_accessibility_covers_the_enumeration :
+  forall s r x. enumeratesWithin(s, r) -> accessibleHigh(r, x) -> graphAccessible(s, x)
+proof
+  intro s r x enumerates acc f props step
+  exact acc[f] props (a_graph_step_is_progressive[s, r, f] enumerates step)
+qed
+
 theorem node_claims_are_progressive :
   forall s r a b. enumeratesWithin(s, r) -> a = b in Nat at 0 -> closedHigh(r, memberClaims(s, a, b))
 proof
-  intro s r a b enumerates numbers x below
-  cases enumerates as [total sound]
-  have children : forall y. enumerated(s, y, x) -> node(s, y) type at 0 /\ a = b in node(s, y) at 0 {
-    intro y edge
-    exact a_node_claim_gives_formation_and_membership[s, y, a, b] (below[y] (sound[y, x] edge))
-  }
-  cases forming_a_node_with_equal_numbers[s, x, a, b] total[x] numbers children as [formed member]
-  exact formation_and_membership_give_a_node_claim formed member
+  intro s r a b enumerates numbers
+  exact a_graph_step_is_progressive[s, r, memberClaims(s, a, b)] enumerates
+    (equal_numbers_are_preserved_at_a_node[s, a, b] numbers)
 qed
 
 theorem accessible_nodes_contain_the_numbers :
@@ -80,18 +121,18 @@ theorem accessible_nodes_contain_the_numbers :
     node(s, x) type at 0 /\ a = b in node(s, x) at 0
 proof
   intro s r x a b enumerates acc numbers
-  have progress := node_claims_are_progressive[s, r, a, b] enumerates numbers
+  have graph := high_accessibility_covers_the_enumeration[s, r, x] enumerates acc
+  have progress := equal_numbers_are_preserved_at_a_node[s, a, b] numbers
   exact a_node_claim_gives_formation_and_membership[s, x, a, b]
-    (acc[memberClaims(s, a, b)] node_claims_are_propositions[s, a, b] progress)
+    (graph[memberClaims(s, a, b)] node_claims_are_propositions[s, a, b] progress)
 qed
 
 theorem accessible_nodes_form_types :
   forall s r x. enumeratesWithin(s, r) -> accessibleHigh(r, x) -> node(s, x) type at 0
 proof
   intro s r x enumerates acc
-  have zero : 0 in Nat at 0 { constructor zero }
-  cases accessible_nodes_contain_the_numbers[s, r, x, 0, 0] enumerates acc zero as [formed member]
-  exact formed
+  exact graph_accessibility_gives_formation[s, x]
+    (high_accessibility_covers_the_enumeration[s, r, x] enumerates acc)
 qed
 
 theorem high_accessibility_implies_accessibility :
