@@ -65,7 +65,7 @@ module Output (p : Tree) (n : ℕ) (candidate : Fin n → Tree) where
   value : Fin n → Tree → Event
   value a z = number (Ticket.result (make a (ranks z) (times z))) , required a (times z)
 
-  abstract
+  opaque
     accepts : ∀ a z → Dec (Ticket.valid (make a (ranks z) (times z)))
     accepts a z = valid? a (ranks z) (times z)
 

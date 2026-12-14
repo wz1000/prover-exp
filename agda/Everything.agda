@@ -52,6 +52,7 @@ import Shared.Difference.Omega.Arrays
 import Shared.Difference.Omega.CompileBack
 import Shared.Difference.Omega.Correctness
 import Shared.Difference.Omega.Enumerate
+import Shared.Difference.Omega.Examples
 import Shared.Difference.Omega.Forward
 import Shared.Difference.Omega.Machine
 import Shared.Difference.Omega.Programs
@@ -59,6 +60,7 @@ import Shared.Difference.Omega.Reverse
 import Shared.Difference.Omega.Tables
 import Shared.Difference.Omega.Tickets
 import Shared.Difference.Omega.Traces
+import Shared.Difference.Omega.Uniform
 import Shared.Difference.Opens
 import Shared.Difference.Patterns
 import Shared.Difference.PowerBlock
