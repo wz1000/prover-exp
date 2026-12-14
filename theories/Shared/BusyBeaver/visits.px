@@ -1,0 +1,144 @@
+import ../Difference/clock
+import ../Evaluation/programs
+
+define emits(p, i, x) := tick(i) /\ applies(p, i, x)
+define feeds(p) := forall i. tick(i) -> exists x. applies(p, i, x)
+define recurs(p, x) := forall b. tick(b) -> exists i. emits(p, i, x) /\ byTick(b, i)
+define soleAnswer(p, x) := feeds(p) /\ recurs(p, x) /\ (forall y. recurs(p, y) -> y = x)
+
+def rec visits = fun i args -> case i of
+  { 0 -> 0
+  ; S :: j -> case args of { p :: x ->
+      let n = visits j args in if p j == x then S :: n else n } }
+
+define countAt(p, x, i, n) := returns2(visits, i, p :: x, n)
+define visit(p, x, n) := exists i. emits(p, i, x) /\ countAt(p, x, i, n)
+
+theorem a_hit_advances_the_count :
+  forall p x i n. countAt(p, x, i, n) -> applies(p, i, x) -> countAt(p, x, S :: i, S :: n)
+proof
+  intro p x i n count hit cases hit as [d run] symex run depth 1 evaluate
+qed
+
+theorem a_miss_keeps_the_count :
+  forall p x i n y. countAt(p, x, i, n) -> applies(p, i, y) -> not y = x -> countAt(p, x, S :: i, n)
+proof
+  intro p x i n y count hit different cases hit as [d run] symex run depth 1 evaluate
+qed
+
+define historyOf(p, x, i, n) :=
+  tick(n) /\ byTick(n, i) /\ countAt(p, x, i, n) /\
+  (forall j m. tick(j) -> tick(m) -> before(j, i) -> countAt(p, x, j, m) -> byTick(m, n)) /\
+  (forall m. tick(m) -> before(m, n) -> visit(p, x, m))
+
+theorem earlier_counts_stay_below :
+  forall p x i n r. tick(i) -> historyOf(p, x, i, n) -> tick(r) -> byTick(n, r) ->
+    forall j m. tick(j) -> tick(m) -> before(j, S :: i) -> countAt(p, x, j, m) -> byTick(m, r)
+proof
+  intro p x i n r isI past isR bound j m isJ isM earlier seen
+  cases past as [isN small count lower all]
+  cases before_a_successor isJ isI earlier as [d run]
+  { rewrite h in seen rewrite (evaluates_one_value seen count) exact bound }
+  { have prior : before(j, i) { exists d exact run }
+    exact ticks_compose isM isN isR (lower isJ isM prior seen) bound }
+qed
+
+theorem each_prefix_has_a_history :
+  forall i p x. tick(i) -> feeds(p) -> exists n. historyOf(p, x, i, n)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro p x number total
+    cases number as [d run] symex run depth 5 opaque isNumber
+    exists 0 split { exact first_tick }
+    { split { left reflexivity }
+      { split { evaluate }
+        { split { intro j m isJ isM earlier exfalso exact none_before_zero earlier }
+          { intro m isM earlier exfalso exact none_before_zero earlier } } } } }
+  { intro p x number total
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have isI : tick(rest) { evaluate }
+    cases ih[p, x] isI total as [n past]
+    cases past as [isN small count lower all]
+    cases total isI as [out report]
+    by_cases out = x as same
+    { rewrite same in report
+      exists (S :: n) split { exact next_tick isN }
+      { split
+        { cases small as [fuel call]
+          { rewrite small1 left reflexivity }
+          { right apply before_successors[n, rest] exists fuel exact call } }
+        { split { exact a_hit_advances_the_count count report }
+          { split
+            { apply earlier_counts_stay_below isI past (next_tick isN)
+              right exact before_next isN }
+            { intro m isM earlier
+              cases before_a_successor isM isN earlier as [fuel call]
+              { rewrite h exists rest split { split { exact isI } { exact report } } { exact count } }
+              { apply all isM exists fuel exact call } } } } } }
+    { exists n split { exact isN }
+      { split { right exact through_then_before isN isI small }
+        { split { exact a_miss_keeps_the_count count report same }
+          { split
+            { apply earlier_counts_stay_below isI past isN left reflexivity }
+            { exact all } } } } }
+  }
+qed
+
+theorem counts_increase :
+  forall p x i j m n. tick(i) -> tick(j) -> tick(m) -> feeds(p) -> byTick(i, j) ->
+    countAt(p, x, i, m) -> countAt(p, x, j, n) -> byTick(m, n)
+proof
+  intro p x i j m n isI isJ isM total level seen count
+  cases level as [d run]
+  { rewrite level1 in seen left exact evaluates_one_value seen count }
+  { cases each_prefix_has_a_history[j, p, x] isJ total as [rank past]
+    cases past as [isR small actual lower all]
+    rewrite (evaluates_one_value count actual)
+    have strictly : before(i, j) { exists d exact run }
+    exact lower isI isM strictly seen }
+qed
+
+theorem a_late_hit_supplies_every_earlier_visit :
+  forall p x i m. emits(p, i, x) -> feeds(p) -> tick(m) ->
+    (forall n. countAt(p, x, i, n) -> byTick(m, n)) -> visit(p, x, m)
+proof
+  intro p x i m event total isM lower
+  cases event as [isI hit]
+  cases each_prefix_has_a_history[i, p, x] isI total as [n past]
+  cases past as [isN small actual prior all]
+  cases lower actual as [d run]
+  { rewrite h exists i split { exact event } { exact actual } }
+  { apply all isM exists d exact run }
+qed
+
+theorem a_recurring_answer_receives_every_visit :
+  forall m p x. tick(m) -> feeds(p) -> recurs(p, x) -> visit(p, x, m)
+proof
+  intro m
+  induction m as tag rest forTag ih
+  { intro p x number total often
+    cases number as [d run] symex run depth 5 opaque isNumber
+    cases often first_tick as [i event level]
+    cases event as [isI hit]
+    apply a_late_hit_supplies_every_earlier_visit event total first_tick
+    intro n count
+    cases each_prefix_has_a_history[i, p, x] isI total as [rank past]
+    cases past as [isR small actual prior all]
+    rewrite (evaluates_one_value count actual)
+    cases tick_comparison first_tick isR as [fuel call]
+    { left exact h }
+    { right exists fuel exact call }
+    { exfalso apply none_before_zero[rank] exists fuel exact call } }
+  { intro p x number total often
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases ih[p, x] prior total often as [i earlier count]
+    cases earlier as [isI hit]
+    cases often (next_tick isI) as [j event level]
+    cases event as [isJ report]
+    apply a_late_hit_supplies_every_earlier_visit event total (next_tick prior)
+    intro n actual
+    exact counts_increase (next_tick isI) isJ (next_tick prior) total level
+      (a_hit_advances_the_count count hit) actual }
+qed
