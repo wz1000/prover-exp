@@ -44,6 +44,7 @@ import Shared.Denotation.DenoteTowers
 import Shared.Denotation.DenoteVeblen
 import Shared.Difference.Blocks
 import Shared.Difference.Copy
+import Shared.Difference.Examples
 import Shared.Difference.Finite
 import Shared.Difference.Matrix
 import Shared.Difference.Opens
