@@ -87,6 +87,7 @@ import Shared.Difference.Omega.PX.Complexity
 import Shared.Difference.Omega.PX.Evaluator
 import Shared.Difference.Omega.PX.Fixed
 import Shared.Difference.Omega.PX.Interpreter
+import Shared.Difference.Omega.PX.Names
 import Shared.Difference.Omega.PX.Numbering
 import Shared.Difference.Omega.PX.Run
 import Shared.Difference.Omega.PX.Stages

@@ -194,11 +194,9 @@ wrapping-computed f = gives (computed refl)
 listing-computed : ∀ e → Gives lister e (list e)
 listing-computed e = gives (computed refl)
 
--- A program of length k computing a name gives a name of length k + 4 + |wrapping|.
-short-bounded : ∀ k E → Short k E → Bounded (k + (4 + size wrapping)) E
-short-bounded k E ((f , sf) , le , total , onto) =
-  wrapᶜ (f , sf) , subst (_≤ k + (4 + size wrapping)) (sym (size-closure f wrapping))
-    (+-monoˡ-≤ _ le) , from , to
+-- A program computing a name of E, wrapped, is a name of E.
+wrapped : ∀ f E → Computes (proj₁ f) E → Names (wrapᶜ f) E
+wrapped (f , sf) E (total , onto) = from , to
   where
     from : ∀ x → C.W (wrapᶜ (f , sf)) x → E x
     from x w with proj₁ (enumerates (wrapᶜ (f , sf)) x) w
@@ -211,12 +209,9 @@ short-bounded k E ((f , sf) , le , total , onto) =
     to x ex with onto x ex
     ... | n , g = proj₂ (enumerates (wrapᶜ (f , sf)) x) (n , x ∙ Nil , wraps f n x g , here refl)
 
--- A name of length k of a point in some basic open gives a program of length
--- k + 4 + |listing| computing a name.
-bounded-short : ∀ k E → (∃ λ y → E y) → Bounded k E → Short (k + (4 + size listing)) E
-bounded-short k E (y , ey) ((e , se) , le , into , onto) =
-  listᶜ (e , se) , subst (_≤ k + (4 + size listing)) (sym (size-closure e listing))
-    (+-monoˡ-≤ _ le) , total , every
+-- A name of a nonempty E, listed, computes a name of E.
+listed-computes : ∀ e E → (∃ λ y → E y) → Names e E → Computes (list (proj₁ e)) E
+listed-computes (e , se) E (y , ey) (into , onto) = total , every
   where
     code = (e , se)
 
@@ -229,6 +224,19 @@ bounded-short k E (y , ey) ((e , se) , le , into , onto) =
     ... | s , mem with member-nth (stageAt e (diagonal s)) mem
     ...   | j , found with reached s j
     ...     | n , at = n , listed-at e n s j x at found
+
+-- A program of length k computing a name gives a name of length k + 4 + |wrapping|.
+short-bounded : ∀ k E → Short k E → Bounded (k + (4 + size wrapping)) E
+short-bounded k E (f , le , computes) =
+  wrapᶜ f , subst (_≤ k + (4 + size wrapping)) (sym (size-closure (proj₁ f) wrapping))
+    (+-monoˡ-≤ _ le) , wrapped f E computes
+
+-- A name of length k of a point in some basic open gives a program of length
+-- k + 4 + |listing| computing a name.
+bounded-short : ∀ k E → (∃ λ y → E y) → Bounded k E → Short (k + (4 + size listing)) E
+bounded-short k E inhabited (e , le , names) =
+  listᶜ e , subst (_≤ k + (4 + size listing)) (sym (size-closure (proj₁ e) listing))
+    (+-monoˡ-≤ _ le) , listed-computes e E inhabited names
 
 -- The K classes with either bound, on a space where every point lies in a basic open.
 module Classes (S : Space) where

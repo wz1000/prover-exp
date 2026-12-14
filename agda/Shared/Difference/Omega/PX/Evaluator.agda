@@ -175,10 +175,10 @@ private
   fetch-sound (u ∙ r) (h ∙ n) eq | no _ with h ≟ᵗʳᵉᵉ atom "S"
   ... | yes refl = var-there (fetch-sound r n eq)
 
-  closure-sound : ∀ g {s b} → closure g ≡ just (s , b) → g ≡ Clo s b
-  closure-sound (h ∙ t) eq with h ≟ᵗʳᵉᵉ atom "Clo"
-  closure-sound (h ∙ (s ∙ b ∙ t)) eq | yes refl with t ≟ᵗʳᵉᵉ Nil
-  closure-sound (h ∙ (s ∙ b ∙ t)) refl | yes refl | yes refl = refl
+closure-sound : ∀ g {s b} → closure g ≡ just (s , b) → g ≡ Clo s b
+closure-sound (h ∙ t) eq with h ≟ᵗʳᵉᵉ atom "Clo"
+closure-sound (h ∙ (s ∙ b ∙ t)) eq | yes refl with t ≟ᵗʳᵉᵉ Nil
+closure-sound (h ∙ (s ∙ b ∙ t)) refl | yes refl | yes refl = refl
 
 -- What it gives is an evaluation at the depth.
 mutual
