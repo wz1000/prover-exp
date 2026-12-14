@@ -9,6 +9,7 @@ import Boundaries
 import Cantor
 import Closing
 import Consistency
+import Continuity
 import CutElimination
 import Decision
 import DenoteAgreement
