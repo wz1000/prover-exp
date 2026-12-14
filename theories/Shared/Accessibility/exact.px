@@ -1,0 +1,111 @@
+import intersectionhigh
+
+notation numberClaim(a, b) := holdsLow(always(Id Nat a b), Nil)
+notation onlyNumbers(s, x, a, b) := givesHigh(memberClaim(s, x, a, b), numberClaim(a, b))
+notation testsForNumbers(s, a, b) :=
+  Clo [memberClaims(s, a, b), numberClaim(a, b)] code[x, f, q](impliesHigh (f x) q)
+
+theorem making_the_test_for_numbers :
+  forall s x a b. applies(testsForNumbers(s, a, b), x, onlyNumbers(s, x, a, b))
+proof
+  intro s x a b evaluate
+qed
+
+theorem the_tests_for_numbers_are_propositions :
+  forall s a b. propositionsHigh(testsForNumbers(s, a, b))
+proof
+  intro s a b x
+  exists onlyNumbers(s, x, a, b)
+  split { exact making_the_test_for_numbers[s, x, a, b] }
+  { exact a_high_implication_is_a_proposition
+      holding_low_is_a_type_at_level_one[always(Id node(s, x) a b), Nil]
+      holding_low_is_a_proposition_at_level_one[always(Id Nat a b), Nil] }
+qed
+
+theorem applying_the_test_for_numbers :
+  forall s x a b. holdsAtHigh(testsForNumbers(s, a, b), x) ->
+    node(s, x) type at 0 -> a = b in node(s, x) at 0 -> standsHigh(numberClaim(a, b))
+proof
+  intro s x a b test formed member
+  cases test as [p ran result]
+  rewrite (a_program_returns_one_value ran making_the_test_for_numbers[s, x, a, b]) in result
+  cases formation_and_membership_give_a_node_claim formed member as [q made present]
+  rewrite (a_program_returns_one_value made making_a_node_claim[s, a, b, x]) in present
+  exact (a_high_implication_passes_on result)[Refl, Refl]
+    holding_low_is_a_type_at_level_one[always(Id node(s, x) a b), Nil] present
+qed
+
+theorem equal_numbers_pass_the_test :
+  forall a b. a = b in Nat at 0 -> standsHigh(numberClaim(a, b))
+proof
+  intro a b numbers
+  have valid : Id Nat a b type at 0 {
+    constructor id { constructor nat } { right reflexivity } { right reflexivity }
+  }
+  have member : Refl in Id Nat a b at 0 { constructor id }
+  have ran : applies(always(Id Nat a b), Nil, Id Nat a b) { evaluate }
+  exact what_holds_low_stands_high ran valid member
+qed
+
+theorem passing_the_test_gives_equal_numbers :
+  forall a b. standsHigh(numberClaim(a, b)) -> a = b in Nat at 0
+proof
+  intro a b pass
+  cases what_stands_high_holds_low[always(Id Nat a b), Nil] pass as [t w ran valid member]
+  have computed : applies(always(Id Nat a b), Nil, Id Nat a b) { evaluate }
+  rewrite (a_program_returns_one_value ran computed) in member
+  exact the_ends_of_an_identity_with_a_member_are_equal_at_level_zero[Nat, a, b, w, w] member
+qed
+
+theorem the_tests_for_numbers_are_progressive :
+  forall s r a b. (forall y x. enumerated(s, y, x) -> child(r, y, x)) ->
+    closedHigh(r, testsForNumbers(s, a, b))
+proof
+  intro s r a b sound x below
+  exists onlyNumbers(s, x, a, b)
+  split { exact making_the_test_for_numbers[s, x, a, b] }
+  { cases holding_low_is_a_proposition_at_level_one[always(Id node(s, x) a b), Nil] as [valid canon]
+    apply a_high_implication_stands valid holding_low_is_a_type_at_level_one[always(Id Nat a b), Nil]
+    intro u v evidence
+    have claim : holdsAtHigh(memberClaims(s, a, b), x) {
+      exists memberClaim(s, x, a, b)
+      split { exact making_a_node_claim[s, a, b, x] } { exact canon[u, v] evidence }
+    }
+    cases a_node_claim_gives_formation_and_membership[s, x, a, b] claim as [formed member]
+    cases (formation_requires_all_answers formed)[Nil] as [reply call]
+    cases a_tree_is_a_pair_or_not[reply] as [y t pair]
+    { rewrite pair in call
+      have edge : enumerated(s, y, x) { exists Nil t exact call }
+      exact applying_the_test_for_numbers[s, y, a, b] (below[y] (sound[y, x] edge))
+        (formation_descends formed edge) (node_membership_descends member edge) }
+    { exact equal_numbers_pass_the_test (an_exit_requires_equal_numbers member call h) }
+  }
+qed
+
+theorem accessible_nodes_contain_only_numbers :
+  forall s r x a b. (forall y v. enumerated(s, y, v) -> child(r, y, v)) ->
+    accessibleHigh(r, x) -> a = b in node(s, x) at 0 -> a = b in Nat at 0
+proof
+  intro s r x a b sound acc member
+  have progress := the_tests_for_numbers_are_progressive[s, r, a, b] sound
+  have test := acc[testsForNumbers(s, a, b)] the_tests_for_numbers_are_propositions[s, a, b] progress
+  have formed : node(s, x) type at 0 { invert member exact member1 }
+  exact passing_the_test_gives_equal_numbers (applying_the_test_for_numbers test formed member)
+qed
+
+theorem accessible_nodes_have_exactly_the_members_of_Nat :
+  forall s r x. enumeratesWithin(s, r) -> accessibleHigh(r, x) ->
+    node(s, x) type at 0 /\
+    (forall a b. (a = b in node(s, x) at 0 -> a = b in Nat at 0) /\
+                 (a = b in Nat at 0 -> a = b in node(s, x) at 0))
+proof
+  intro s r x enumerates acc
+  cases enumerates as [total sound]
+  split { exact accessible_nodes_form_types[s, r, x] enumerates acc }
+  { intro a b
+    split { exact accessible_nodes_contain_only_numbers[s, r, x, a, b] sound acc }
+    { intro numbers
+      cases accessible_nodes_contain_the_numbers[s, r, x, a, b] enumerates acc numbers as [formed member]
+      exact member }
+  }
+qed

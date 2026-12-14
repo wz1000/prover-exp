@@ -334,6 +334,7 @@ tests =
         , rests theories "theories/Shared/Accessibility/descent.px" "no_infinite_descent_from_an_accessible_node"
         , rests theories "theories/Shared/Accessibility/intersection.px" "forming_a_node_with_equal_numbers"
         , rests theories "theories/Shared/Accessibility/intersectionhigh.px" "high_accessibility_implies_accessibility"
+        , rests theories "theories/Shared/Accessibility/exact.px" "accessible_nodes_have_exactly_the_members_of_Nat"
         , rests theories "examples/Shared/Accessibility/nodes.px" "the_constant_path_rules_out_accessibility"
         ]
     , sharing "higher beavers" $ \theories ->
