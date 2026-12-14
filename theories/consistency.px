@@ -11,6 +11,7 @@ import ../self/truth
 import determinism
 import equations
 import held
+import markovtable
 import replacing
 
 -- What the proof proves holds, if its hypotheses do.
@@ -370,10 +371,17 @@ proof
   exact what_is_false_is_not_held botHeld
 qed
 
--- So of the checker as it is called: with whatever proofs to cite, which
--- a plain proof does not.
+-- Plain proofs never cite the initial table.
+theorem plain_proofs_are_consistent_with_markov :
+  forall proofs d. returns1(plain, d, True) -> not returns1(checkMarkov, [proofs, d], Proved Nil Bot)
+proof
+  intro proofs d isPlain proving
+  cases the_markov_checker_builds_on_its_table proving as [table built ran]
+  exact no_plain_proof_proves_what_is_false isPlain ran
+qed
+
 theorem the_plain_rules_are_consistent :
-  forall proofs d. returns1(plain, d, True) -> not returns1(check, [proofs, d], Proved Nil Bot)
+  forall proofs d. returns1(plain, d, True) -> not returns1(checkBase, [proofs, d], Proved Nil Bot)
 proof
   intro proofs d isPlain proving
   cases proving as [level running]

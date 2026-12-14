@@ -11,7 +11,7 @@ import interpreter
 define proves(proofs, d, p) :=
   returns1(areWithEvaluation, proofs, True)
   /\ returns1(withEvaluation, d, True)
-  /\ returns1(check, [proofs, d], Proved Nil p)
+  /\ returns1(checkBase, [proofs, d], Proved Nil p)
 
 -- The code has the value in the environment at some depth.
 notation evaluatesSomewhere(env, c, v) :=

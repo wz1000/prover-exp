@@ -174,7 +174,24 @@ tests :: TestTree
 tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pure ())) $ \self ->
   testGroup
     "the checker written in the language"
-    [ testGroup
+    [ testCase "MarkovNil is a fixed entry disjoint from theorem names" $ do
+        base <- function self "checkBase"
+        extended <- function self "checkMarkov"
+        let leaf = Proof MarkovNil
+            named = Proof (Cited "MarkovNil" (refl "A"))
+            nested = Proof (AndI named (Proof (Cited "mp" leaf)))
+            agreesWith checker logic p =
+              recheck budget checker p @?= Right (Encode.verdict (checkWith logic p))
+        agreesWith base Base named
+        agreesWith extended WithMarkov leaf
+        agreesWith extended WithMarkov nested
+        agreesWith extended WithMarkov (assume markovNil)
+        recheck budget base nested @?= Right (list ["Refused", "Cite"])
+        quoted <- either (assertFailure . show) pure (Encode.standalone nested)
+        answer budget extended (list [Nil, quoted]) @?= Right (Encode.verdict (checkWith WithMarkov nested))
+        answer budget base (list [Nil, quoted]) @?= Right (list ["Refused", "Cite"])
+        answer budget extended (list [Nil, list ["MarkovNil", "Bot"]]) @?= Right (list ["Refused", "Proof"])
+    , testGroup
         "accepts what the kernel accepts"
         [ accepted self "Assume" (assume aIsB)
         , accepted self "ImpI" (assume aIsB |> ImpI aIsB)

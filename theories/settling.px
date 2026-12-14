@@ -118,11 +118,11 @@ proof
       rewrite isT
       cases result3 as [g p isProved gShaped pShaped]
       { rewrite isProved in ran3
-        evaluate_by_cases closed settling areWithEvaluation withEvaluation check
+        evaluate_by_cases closed settling areWithEvaluation withEvaluation checkBase
       }
       { find w3 = Refused why as isRefused
         rewrite isRefused in ran3
-        evaluate_by_cases closed settling areWithEvaluation withEvaluation check
+        evaluate_by_cases closed settling areWithEvaluation withEvaluation checkBase
       }
     }
     { rewrite isT
@@ -142,7 +142,7 @@ theorem what_settling_finds_is_a_proof :
 proof
   intro c t a ran
   cases ran as [level running]
-  symex running depth 8 opaque areWithEvaluation withEvaluation check
+  symex running depth 8 opaque areWithEvaluation withEvaluation checkBase
   { have isT : t = t { reflexivity }
     find [proofs1, d1] = whole as parts
     exists proofs1 d1

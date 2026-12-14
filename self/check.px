@@ -215,8 +215,18 @@ def rec checkAll = fun cited proofs ->
     }
 
 -- A proof, after the proofs it cites.
-def check = fun given ->
+def checkFrom = fun initial given ->
   case given of
-    { [proofs, proof] -> checkGiven (checkAll [] proofs) [] proof
+    { [proofs, proof] -> checkGiven (checkAll initial proofs) [] proof
     ; _ -> Refused Proof
     }
+
+def markovStatement =
+  let success = Ex (evaluates (Bound 0) (Const Nil) (Bound 1) (Const Nil)) in
+  All (Imp (Imp (Imp success Bot) Bot) success)
+
+def markovTable = [[MarkovNil] :: Proved [] markovStatement]
+
+def checkBase = checkFrom []
+def checkMarkov = checkFrom markovTable
+def check = checkBase

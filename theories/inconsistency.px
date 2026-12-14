@@ -14,7 +14,7 @@ theorem what_contradicting_finds_is_a_proof_of_what_is_false :
 proof
   intro t b ran
   cases ran as [level running]
-  symex running depth 8 opaque areWithEvaluation withEvaluation check
+  symex running depth 8 opaque areWithEvaluation withEvaluation checkBase
   have isT : t = t { reflexivity }
   find [proofs1, d1] = whole as parts
   exists proofs1 d1

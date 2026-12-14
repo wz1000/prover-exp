@@ -1,7 +1,7 @@
 module TheorySpec (tests, heaviest) where
 
 import Control.Concurrent.MVar (modifyMVar, newMVar, swapMVar)
-import Control.Monad (void)
+import Control.Monad (forM_, void)
 import Data.Map qualified as Map
 import Data.Maybe (listToMaybe)
 import Data.Text (Text)
@@ -57,10 +57,15 @@ theory file = (.proved) <$> checked file
 
 -- | The file's theorems are proved, down to its last, on no hypotheses.
 rests :: (FilePath -> IO Loaded) -> FilePath -> Text -> TestTree
-rests theories file lastOne = testCase file $ do
+rests = restsWith Base
+
+restsWith :: Logic -> (FilePath -> IO Loaded) -> FilePath -> Text -> TestTree
+restsWith required theories file lastOne = testCase file $ do
   theorems <- (.proved) <$> theories file
   fmap fst (listToMaybe theorems) @?= Just lastOne
-  mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
+  forM_ theorems $ \(_, thm) -> do
+    thm.hyps @?= mempty
+    thm.requires @?= required
 
 -- | The same of a file written for a level, at another.
 restsAt :: Int -> FilePath -> Text -> TestTree
@@ -376,7 +381,7 @@ tests =
             let global name =
                   maybe (assertFailure "a function is missing") pure $
                     Map.lookup name loaded.context.globals
-            check <- global "check"
+            baseChecker <- global "checkBase"
             areShaped <- global "areShaped"
             isShaped <- global "isShaped"
             let proved =
@@ -387,7 +392,7 @@ tests =
             fmap (.concl) (lookup "the_checker_always_returns" loaded.proved)
               @?= Just
                 ( All "given" . Ex "w" $
-                    returns check (bound I1) (bound IZ) `And` (proved `Or` refused)
+                    returns baseChecker (bound I1) (bound IZ) `And` (proved `Or` refused)
                 )
         , testCase "accepts no proof of what is false by the rules of the connectives and of equality" $ do
             loaded <- checked "theories/consistency.px"
@@ -395,13 +400,13 @@ tests =
             let global name =
                   maybe (assertFailure "a function is missing") pure $
                     Map.lookup name loaded.context.globals
-            check <- global "check"
+            baseChecker <- global "checkBase"
             plain <- global "plain"
             fmap (.concl) (lookup "the_plain_rules_are_consistent" loaded.proved)
               @?= Just
                 ( All "proofs" . All "d" $
                     returns plain (bound IZ) "True"
-                      `Imp` ( returns check (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
+                      `Imp` ( returns baseChecker (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
                                 `Imp` Bot
                             )
                 )
@@ -411,10 +416,10 @@ tests =
             let global name =
                   maybe (assertFailure "a function is missing") pure $
                     Map.lookup name loaded.context.globals
-            check <- global "check"
+            baseChecker <- global "checkBase"
             firstOrder <- global "firstOrder"
             areFirstOrder <- global "areFirstOrder"
-            let refuted = returns check (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
+            let refuted = returns baseChecker (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
             fmap (.concl) (lookup "the_logic_of_trees_is_consistent" loaded.proved)
               @?= Just
                 ( All "proofs" . All "d" $
@@ -535,10 +540,10 @@ tests =
             let global name =
                   maybe (assertFailure "a function is missing") pure $
                     Map.lookup name loaded.context.globals
-            check <- global "check"
+            baseChecker <- global "checkBase"
             withEvaluation <- global "withEvaluation"
             areWithEvaluation <- global "areWithEvaluation"
-            let refuted = returns check (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
+            let refuted = returns baseChecker (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
             fmap (.concl) (lookup "the_logic_of_trees_with_evaluation_is_consistent" loaded.proved)
               @?= Just
                 ( All "proofs" . All "d" $
@@ -575,10 +580,10 @@ tests =
             let global name =
                   maybe (assertFailure "a function is missing") pure $
                     Map.lookup name loaded.context.globals
-            check <- global "check"
+            baseChecker <- global "checkBase"
             atLevelZero <- global "atLevelZero"
             areAtLevelZero <- global "areAtLevelZero"
-            let refuted = returns check (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
+            let refuted = returns baseChecker (list [bound I1, bound IZ]) (list ["Proved", Nil, "Bot"])
             fmap (.concl) (lookup "the_language_at_level_zero_is_consistent" loaded.proved)
               @?= Just
                 ( All "proofs" . All "d" $

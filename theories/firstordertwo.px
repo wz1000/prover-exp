@@ -14,7 +14,7 @@ import typingtwo
 theorem what_the_language_at_level_one_proves_is_true_at_level_two :
   forall proofs d p fs.
     returns2(areAtLevel, U 2, proofs, True) -> returns2(atLevel, U 2, d, True)
-    -> returns1(check, [proofs, d], Proved Nil p)
+    -> returns1(checkBase, [proofs, d], Proved Nil p)
     -> trueHigh@2(Nil, fs, p)
 proof
   intro proofs d p fs allOk isAtLevel proving
@@ -27,7 +27,7 @@ qed
 theorem the_language_at_level_one_is_consistent :
   forall proofs d.
     returns2(areAtLevel, U 2, proofs, True) -> returns2(atLevel, U 2, d, True)
-    -> not returns1(check, [proofs, d], Proved Nil Bot)
+    -> not returns1(checkBase, [proofs, d], Proved Nil Bot)
 proof
   intro proofs d allOk isAtLevel proving
   have botTrue :=

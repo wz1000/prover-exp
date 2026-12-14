@@ -596,7 +596,7 @@ qed
 theorem what_the_language_below_proves_is_true_at_level_one :
   forall proofs d p fs.
     unfoldsTrulyHigh() -> returns2(areAtLevel, U 1, proofs, True) -> returns2(atLevel, U 1, d, True)
-    -> returns1(check, [proofs, d], Proved Nil p)
+    -> returns1(checkBase, [proofs, d], Proved Nil p)
     -> trueHigh(Nil, fs, p)
 proof
   intro proofs d p fs unfoldsTruly allOk isAtLevel proving
@@ -622,7 +622,7 @@ qed
 theorem the_language_below_is_consistent_at_level_one :
   forall proofs d.
     unfoldsTrulyHigh() -> returns2(areAtLevel, U 1, proofs, True) -> returns2(atLevel, U 1, d, True)
-    -> not returns1(check, [proofs, d], Proved Nil Bot)
+    -> not returns1(checkBase, [proofs, d], Proved Nil Bot)
 proof
   intro proofs d unfoldsTruly allOk isAtLevel proving
   have botTrue :=

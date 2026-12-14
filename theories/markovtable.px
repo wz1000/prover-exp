@@ -1,0 +1,15 @@
+import ../self/check
+import evaluation
+
+theorem the_markov_checker_builds_on_its_table :
+  forall proofs d g p. returns1(checkMarkov, [proofs, d], Proved g p)
+    -> exists table. returns2(checkAll, markovTable, proofs, table)
+       /\ returns3(checkGiven, table, Nil, d, Proved g p)
+proof
+  intro proofs d g p proving
+  cases proving as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [d, checkGiven, table, Nil] bodyA (Proved g p) as lastRun
+  exists table
+  split { evaluate } { evaluate }
+qed

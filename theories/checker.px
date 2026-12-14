@@ -683,7 +683,7 @@ qed
 
 -- So the checker returns, whatever it is given.
 theorem the_checker_always_returns :
-  forall given. exists w. returns1(check, given, w) /\ checked(w)
+  forall given. exists w. returns1(checkBase, given, w) /\ checked(w)
 proof
   intro given
   evaluate_by_cases closed checkAll checkGiven

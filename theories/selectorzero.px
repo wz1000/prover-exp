@@ -60,7 +60,7 @@ qed
 
 theorem every_checked_proof_has_a_level_and_at_zero_proves_what_is_true :
   forall proofs d p.
-    returns1(check, [proofs, d], Proved Nil p)
+    returns1(checkBase, [proofs, d], Proved Nil p)
     -> exists m.
          returns1(selectLevel, [proofs, d], Some m)
          /\ (levelWithin(m, 0) -> forall fs. trueIn(Nil, fs, p))
@@ -97,7 +97,7 @@ qed
 
 theorem a_proof_selected_at_level_zero_proves_what_is_true_at_level_zero :
   forall proofs d p fs m.
-    returns1(check, [proofs, d], Proved Nil p) -> returns1(selectLevel, [proofs, d], Some m)
+    returns1(checkBase, [proofs, d], Proved Nil p) -> returns1(selectLevel, [proofs, d], Some m)
     -> levelWithin(m, 0) -> trueIn(Nil, fs, p)
 proof
   intro proofs d p fs m proving selecting within

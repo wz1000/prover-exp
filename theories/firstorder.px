@@ -812,7 +812,7 @@ qed
 theorem what_the_logic_of_trees_with_evaluation_proves_is_true :
   forall proofs d p fs.
     returns1(areWithEvaluation, proofs, True) -> returns1(withEvaluation, d, True)
-    -> returns1(check, [proofs, d], Proved Nil p)
+    -> returns1(checkBase, [proofs, d], Proved Nil p)
     -> trueIn(Nil, fs, p)
 proof
   intro proofs d p fs allOk isWithEvaluation proving
@@ -837,7 +837,7 @@ qed
 theorem what_the_logic_of_trees_proves_is_true :
   forall proofs d p fs.
     returns1(areFirstOrder, proofs, True) -> returns1(firstOrder, d, True)
-    -> returns1(check, [proofs, d], Proved Nil p)
+    -> returns1(checkBase, [proofs, d], Proved Nil p)
     -> trueIn(Nil, fs, p)
 proof
   intro proofs d p fs allOk isFirstOrder proving
@@ -852,7 +852,7 @@ qed
 theorem the_logic_of_trees_is_consistent :
   forall proofs d.
     returns1(areFirstOrder, proofs, True) -> returns1(firstOrder, d, True)
-    -> not returns1(check, [proofs, d], Proved Nil Bot)
+    -> not returns1(checkBase, [proofs, d], Proved Nil Bot)
 proof
   intro proofs d allOk isFirstOrder proving
   have botTrue :=
@@ -863,7 +863,7 @@ qed
 theorem the_logic_of_trees_with_evaluation_is_consistent :
   forall proofs d.
     returns1(areWithEvaluation, proofs, True) -> returns1(withEvaluation, d, True)
-    -> not returns1(check, [proofs, d], Proved Nil Bot)
+    -> not returns1(checkBase, [proofs, d], Proved Nil Bot)
 proof
   intro proofs d allOk isWithEvaluation proving
   have botTrue :=

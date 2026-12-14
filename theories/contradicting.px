@@ -20,11 +20,11 @@ proof
       rewrite isT
       cases result3 as [g p isProved gShaped pShaped]
       { rewrite isProved in ran3
-        evaluate_by_cases closed contradicting areWithEvaluation withEvaluation check
+        evaluate_by_cases closed contradicting areWithEvaluation withEvaluation checkBase
       }
       { find w3 = Refused why as isRefused
         rewrite isRefused in ran3
-        evaluate_by_cases closed contradicting areWithEvaluation withEvaluation check
+        evaluate_by_cases closed contradicting areWithEvaluation withEvaluation checkBase
       }
     }
     { rewrite isT

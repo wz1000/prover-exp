@@ -12,7 +12,7 @@ def contradicting = fun t ->
     { [proofs, d] ->
         if both (areWithEvaluation proofs) (withEvaluation d)
           then
-            (case check t of
+            (case checkBase t of
               { Proved g p -> if g == [] then (if p == Bot then Some True else None) else None
               ; _ -> None
               })

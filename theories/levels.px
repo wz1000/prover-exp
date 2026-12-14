@@ -1590,7 +1590,7 @@ qed
 -- The selector selects a level for every proof the checker accepts.
 theorem a_level_is_selected_for_every_proof_the_checker_accepts :
   forall proofs d g p.
-    returns1(check, [proofs, d], Proved g p) -> exists m. returns1(selectLevel, [proofs, d], Some m)
+    returns1(checkBase, [proofs, d], Proved g p) -> exists m. returns1(selectLevel, [proofs, d], Some m)
 proof
   intro proofs d g p proving
   cases proving as [level running]

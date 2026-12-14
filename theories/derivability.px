@@ -19,7 +19,7 @@ notation provesBody(proofs, d, p) :=
     (And (Ex (Atomic Evaluates [Bound 0, Const Nil, callOf(withEvaluation, d), Const True]))
       (Ex
         (Atomic Evaluates
-          [Bound 0, Const Nil, callOf(check, Pair proofs (Pair d (Const Nil))), Const (Proved Nil p)])))
+          [Bound 0, Const Nil, callOf(checkBase, Pair proofs (Pair d (Const Nil))), Const (Proved Nil p)])))
 
 -- Some proof proves p, from no hypotheses, citing proofs of the logic of
 -- trees with evaluation: proves(proofs, d, p) of some proofs and some d.
@@ -33,7 +33,7 @@ notation provedCiting(proofs, p) :=
     (And (Ex (Atomic Evaluates [Bound 0, Const Nil, callOf(withEvaluation, Bound 1), Const True]))
       (Ex
         (Atomic Evaluates
-          [Bound 0, Const Nil, callOf(check, Pair (Const proofs) (Pair (Bound 1) (Const Nil))),
+          [Bound 0, Const Nil, callOf(checkBase, Pair (Const proofs) (Pair (Bound 1) (Const Nil))),
            Const (Proved Nil p)])))
 
 -- The proof that code has a value somewhere, by running it.
@@ -46,7 +46,7 @@ notation provedProof(proofs, d, p, depth1, count1, depth2, count2, depth3, count
     (ExI provedCiting(proofs, p) (Const d)
       (AndI ranProof(App (Quote areWithEvaluation) (Quote proofs), True, depth1, count1)
         (AndI ranProof(App (Quote withEvaluation) (Quote d), True, depth2, count2)
-          ranProof(App (Quote check) (Quote [proofs, d]), Proved Nil p, depth3, count3))))
+          ranProof(App (Quote checkBase) (Quote [proofs, d]), Proved Nil p, depth3, count3))))
 
 -- A proof of the logic with evaluation that proves p whatever the proofs
 -- it may cite were found to prove.
@@ -174,7 +174,7 @@ notation provedFromProof(u, proofs, d, p, depth0, count0, depth1, count1, depth2
       (AndI ranProof(App (App (Quote madeOf) (Quote u)) (Quote [proofs, d]), True, depth0, count0)
         (AndI ranProof(App (Quote areWithEvaluation) (Quote proofs), True, depth1, count1)
           (AndI ranProof(App (Quote withEvaluation) (Quote d), True, depth2, count2)
-            ranProof(App (Quote check) (Quote [proofs, d]), Proved Nil p, depth3, count3)))))
+            ranProof(App (Quote checkBase) (Quote [proofs, d]), Proved Nil p, depth3, count3)))))
 
 theorem what_is_proved_from_some_atoms_is_proved_to_be :
   forall u proofs d p.
@@ -316,7 +316,7 @@ notation theTags() :=
   [ImpE, ImpI, Imp, Bot, Assume, And, All, Ex, ExI, EvalRun, Atomic, Evaluates, Bound, S, Z, I, O,
    Const, Pair, App, Quote, Proved, True, False, Nil]
 
-notation formulaClosures() := [madeOf, areWithEvaluation, withEvaluation, check, checkGiven]
+notation formulaClosures() := [madeOf, areWithEvaluation, withEvaluation, checkBase, checkGiven]
 
 theorem what_composing_makes_is_made_of_the_atoms_of_its_parts :
   forall u c h x y.

@@ -65,7 +65,7 @@ qed
 
 theorem a_proof_selected_at_level_two_or_below_proves_what_is_true_at_level_two :
   forall proofs d p fs m.
-    returns1(check, [proofs, d], Proved Nil p) -> returns1(selectLevel, [proofs, d], Some m)
+    returns1(checkBase, [proofs, d], Proved Nil p) -> returns1(selectLevel, [proofs, d], Some m)
     -> levelWithin(m, 2) -> trueHigh@2(Nil, fs, p)
 proof
   intro proofs d p fs m proving selecting within
@@ -99,7 +99,7 @@ qed
 -- is at most 2, what the proof proves is true at level 2.
 theorem every_checked_proof_has_a_level_and_up_to_two_proves_what_is_true_at_level_two :
   forall proofs d p.
-    returns1(check, [proofs, d], Proved Nil p)
+    returns1(checkBase, [proofs, d], Proved Nil p)
     -> exists m.
          returns1(selectLevel, [proofs, d], Some m)
          /\ (levelWithin(m, 2) -> forall fs. trueHigh@2(Nil, fs, p))
@@ -119,7 +119,7 @@ qed
 theorem no_proof_checked_at_a_level_selected_up_to_two_proves_what_is_false :
   forall proofs d m.
     returns1(selectLevel, [proofs, d], Some m) -> levelWithin(m, 2)
-    -> not returns1(check, [proofs, d], Proved Nil Bot)
+    -> not returns1(checkBase, [proofs, d], Proved Nil Bot)
 proof
   intro proofs d m selecting within proving
   have botTrue :=
