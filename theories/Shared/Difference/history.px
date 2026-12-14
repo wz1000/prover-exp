@@ -1,0 +1,81 @@
+import switching
+
+def rec history = fun e s ->
+  case s of { S :: i -> joined (e i) (history e i) ; _ -> [] }
+
+theorem history_contains_exactly_the_earlier_observations :
+  forall s e. tick(s) -> totalStages(e) ->
+    exists xs. returns2(history, e, s, xs)
+      /\ (forall i x. tick(i) -> before(i, s) -> listsAt(e, i, x) -> oneOf(x, xs))
+      /\ (forall x. oneOf(x, xs) -> exists i. tick(i) /\ before(i, s) /\ listsAt(e, i, x))
+proof
+  intro s
+  induction s as tag rest ihTag ih
+  { intro e isS total
+    cases isS as [d run]
+    symex run depth 5 opaque isNumber
+    exists Nil split { evaluate }
+    { split
+      { intro index datum number less seen exfalso exact none_before_zero less }
+      { intro datum found exfalso exact nothing_is_among_none found }
+    }
+  }
+  { intro e isS total
+    cases isS as [d run]
+    symex run depth 5 opaque isNumber
+    have number : tick(rest) { evaluate }
+    cases ih[e] number total as [past listing includes only]
+    cases total number as [now call]
+    cases joined_returns[now, past] as [xs join]
+    exists xs split { cases call as [limit use] symex use depth 1 evaluate }
+    { split
+      { intro index datum isI less seen
+        cases before_a_successor isI number less as [limit test]
+        { rewrite h in seen
+          cases seen as [items also found]
+          have same := evaluates_one_value also call
+          rewrite same in found
+          exact what_is_in_the_first_is_joined join found
+        }
+        { have prior : before(index, rest) { exists limit exact test }
+          exact what_is_in_the_second_is_joined join (includes isI prior seen)
+        }
+      }
+      { intro datum found
+        cases joined_uses_only_its_inputs join found as [limit test]
+        { exists rest split { exact number }
+          { split { exact before_next number }
+            { exists now split { exact call } { exists limit exact test } }
+          }
+        }
+        { have old : oneOf(datum, past) { exists limit exact test }
+          cases only old as [index isI prior seen]
+          exists index split { exact isI }
+          { split
+            { exact ticks_chain (next_tick number) isI number prior (before_next number) }
+            { exact seen }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem compatibility_is_a_finite_positive_test :
+  forall s e d. tick(s) -> totalStages(e) ->
+    exists xs. returns2(history, e, s, xs)
+      /\ (covers(d, xs) -> safeUntil(d, e, s))
+      /\ (safeUntil(d, e, s) -> covers(d, xs))
+proof
+  intro s e d number total
+  cases history_contains_exactly_the_earlier_observations[s, e] number total
+    as [xs listing includes only]
+  exists xs split { exact listing }
+  { split
+    { intro allIn i x isI less seen exact allIn (includes isI less seen) }
+    { intro safe x found
+      cases only found as [i isI less seen]
+      exact safe isI less seen
+    }
+  }
+qed
