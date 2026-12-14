@@ -1,0 +1,153 @@
+import ordinal
+
+define boundedChain(g, b, t) :=
+  forall i. tick(i) -> exists n. tick(n) /\ before(n, t) /\ applies(g, i, b :: n) /\
+    (forall m. applies(g, S :: i, b :: m) -> before(n, m))
+
+theorem a_chain_reaches_its_index :
+  forall i g b t m. tick(i) -> boundedChain(g, b, t) -> tick(m) -> applies(g, i, b :: m) ->
+    not before(m, i)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro g b t m number chain isM run
+    cases number as [limit call] symex call depth 5 opaque isNumber
+    exact none_before_zero[m]
+  }
+  { intro g b t m number chain isM run less
+    cases number as [limit call] symex call depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases chain[rest] prior as [n isN bounded read step]
+    have lower := step run
+    apply ih[g, b, t, n] prior chain isN read
+    cases before_a_successor isM prior less as [fuel test]
+    { rewrite <- h exact lower }
+    { have smaller : before(m, rest) { exists fuel exact test }
+      exact ticks_chain prior isN isM lower smaller }
+  }
+qed
+
+theorem no_bounded_chain :
+  forall g b t. tick(t) -> not boundedChain(g, b, t)
+proof
+  intro g b t number chain
+  cases chain[t] number as [n isN bounded run step]
+  exact a_chain_reaches_its_index[t, g, b, t, n] number chain isN run bounded
+qed
+
+define inRange(i, m) := (i = 0 \/ i = 1) /\ tick(m)
+
+define strictGate(f) :=
+  (forall i m a b. inRange(i, m) -> inRange(a, b) ->
+    exists u v. inRange(u, v) /\ combines(f, i, m, a, b, u, v))
+  /\ (forall i m j n a b. inRange(i, m) -> inRange(j, n) -> inRange(a, b) ->
+        lex(i, m, j, n) -> improvesLeft(f, i, m, j, n, a, b) /\ improvesRight(f, i, m, j, n, a, b))
+
+theorem finite_input : forall i. tick(i) -> inRange(0, i)
+proof
+  intro i number split { left reflexivity } { exact number }
+qed
+
+theorem first_infinite_input : inRange(1, 0)
+proof
+  split { right reflexivity } { exact first_tick }
+qed
+
+theorem below_the_limit : forall i. lex(0, i, 1, 0)
+proof
+  intro i left evaluate
+qed
+
+theorem below_the_next : forall i. tick(i) -> lex(0, i, 0, S :: i)
+proof
+  intro i number right split { reflexivity } { exact before_next number }
+qed
+
+theorem strict_in_one_block :
+  forall b m n. tick(b) -> lex(b, m, b, n) -> before(m, n)
+proof
+  intro b m n number lower
+  cases lower as [same less]
+  { exfalso apply no_tick_precedes_itself number exists same exact less }
+  { exact less }
+qed
+
+notation column(f, j) := Clo [f, j] code[i, f, j](f (0 :: i) (0 :: j))
+notation lastRow(f) := Clo [f] code[i, f](f (1 :: 0) (0 :: i))
+
+theorem a_column_cannot_end_in_the_lower_block :
+  forall f j t. strictGate(f) -> tick(j) -> tick(t) -> not combines(f, 1, 0, 0, j, 0, t)
+proof
+  intro f j t gate isJ isT top
+  cases gate as [total strict]
+  apply no_bounded_chain[column(f, j), 0, t] isT
+  intro i number
+  have valid := finite_input number
+  have fixed := finite_input isJ
+  cases total valid fixed as [u n [range isN] read]
+  cases strict valid first_infinite_input fixed (below_the_limit[i]) as [improve other]
+  cases improve read top as [same less]
+  { exfalso apply none_before_zero[u] exists same exact less }
+  { rewrite same in read
+    exists n split { exact isN } { split { exact less }
+      { split
+        { cases read as [depth1 run] symex run depth 2 evaluate }
+        { intro m next
+          cases next as [depth2 call] symex call depth 5
+          have later : combines(f, 0, S :: i, 0, j, 0, m) { evaluate }
+          cases strict valid (finite_input (next_tick number)) fixed (below_the_next number)
+            as [step unused]
+          exact strict_in_one_block first_tick (step read later)
+        }
+      }
+    }
+  }
+qed
+
+theorem every_column_reaches_the_upper_block :
+  forall f j. strictGate(f) -> tick(j) ->
+    exists n. tick(n) /\ combines(f, 1, 0, 0, j, 1, n)
+proof
+  intro f j gate number
+  cases gate as [total strict]
+  cases total first_infinite_input (finite_input number) as [u n [range isN] read]
+  cases range
+  { rewrite range1 in read
+    exfalso exact a_column_cannot_end_in_the_lower_block[f, j, n] gate number isN read
+  }
+  { rewrite range1 in read exists n split { exact isN } { exact read } }
+qed
+
+theorem no_strict_gate_at_omega_twice : forall f. not strictGate(f)
+proof
+  intro f gate
+  cases gate as [total strict]
+  cases total first_infinite_input first_infinite_input as [u t [range isT] top]
+  apply no_bounded_chain[lastRow(f), 1, t] isT
+  intro i number
+  cases every_column_reaches_the_upper_block[f, i] gate number as [n isN read]
+  have valid := finite_input number
+  cases strict valid first_infinite_input first_infinite_input (below_the_limit[i])
+    as [other improve]
+  have below := improve read top
+  have less : before(n, t) {
+    cases range
+    { rewrite range1 in below cases below as [same earlier]
+      { exfalso apply none_before_zero[1] exists same exact earlier }
+      { contradiction }
+    }
+    { rewrite range1 in below exact strict_in_one_block (next_tick first_tick) below }
+  }
+  exists n split { exact isN } { split { exact less }
+    { split
+      { cases read as [depth1 run] symex run depth 2 evaluate }
+      { intro m next
+        cases next as [depth2 call] symex call depth 5
+        have later : combines(f, 1, 0, 0, S :: i, 1, m) { evaluate }
+        cases strict valid (finite_input (next_tick number)) first_infinite_input (below_the_next number)
+          as [unused step]
+        exact strict_in_one_block (next_tick first_tick) (step read later)
+      }
+    }
+  }
+qed
