@@ -599,6 +599,9 @@ tests =
         ]
     , sharing "incompleteness" $ \theories ->
         [ rests theories "theories/search.px" "the_search_finds_a_tree_made_of_the_atoms"
+        , rests theories "theories/orbits.px" "recoding_preserves_the_proof_test"
+        , rests theories "theories/orbitproof.px" "recoding_preserves_both_proof_tests"
+        , rests theories "theories/orbitdiagonal.px" "running_the_orbit_diagonal_runs_its_search"
         , rests theories "theories/proving.px" "every_halting_program_is_proved_to_halt"
         , rests theories "theories/settling.px" "no_program_finds_proofs_that_settle_halting"
         , rests theories "theories/unprovable.px" "the_program_is_not_settled_by_its_atoms"

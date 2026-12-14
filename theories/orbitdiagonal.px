@@ -1,0 +1,21 @@
+import ../self/orbits
+import proving
+
+theorem running_the_orbit_diagonal_runs_its_search :
+  forall checker g. returns1(orbitGoedel, checker, g) -> forall v.
+    (evaluates(Nil, g, v) -> returns2(proofOrbit, checker, itLoops(g), v))
+    /\ (returns2(proofOrbit, checker, itLoops(g), v) -> evaluates(Nil, g, v))
+proof
+  intro checker g made v
+  cases made as [k build]
+  symex build depth 5
+  split
+  { intro ran
+    cases ran as [j run]
+    symex run depth 2
+    symex run1 depth 2
+    symex run2 depth 12
+    evaluate
+  }
+  { intro found evaluate }
+qed
