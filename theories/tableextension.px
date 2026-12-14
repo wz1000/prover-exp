@@ -1,0 +1,90 @@
+import citing
+
+theorem adding_the_same_entry_preserves_extension :
+  forall cited more name entry result result2.
+    tableExtends(cited, more) -> returns1(withEvaluation, entry, True)
+    -> returns3(checkGiven, cited, Nil, entry, result)
+    -> returns3(checkGiven, more, Nil, entry, result2)
+    -> tableExtends((name :: result) :: cited, (name :: result2) :: more)
+proof
+  intro cited more name entry result result2 extends allowed ran ran2 key g p found
+  by_cases name = key as same
+  { rewrite <- same in found
+    rewrite <- same
+    cases found as [level looking]
+    symex looking depth 8 opaque pairedWith
+    have kept := a_proof_is_checked_alike_under_a_larger_table allowed ran extends
+    rewrite (evaluates_one_value ran2 kept)
+    evaluate
+  }
+  { cases found as [level looking]
+    symex looking depth 8 opaque pairedWith
+    have earlier : returns2(pairedWith, key, cited, Some (Proved g p)) { evaluate }
+    have later := extends[key, g, p] earlier
+    evaluate
+  }
+qed
+
+theorem checking_the_same_entries_preserves_extension :
+  forall proofs cited more table larger.
+    returns1(areWithEvaluation, proofs, True) -> tableExtends(cited, more)
+    -> returns2(checkAll, cited, proofs, table) -> returns2(checkAll, more, proofs, larger)
+    -> tableExtends(table, larger)
+proof
+  intro proofs
+  induction proofs as head tail forHead forTail
+  { intro cited more table larger allOk extends built built2
+    cases built as [level running]
+    symex running depth 8 opaque checkAll
+    cases built2 as [level2 running2]
+    symex running2 depth 8 opaque checkAll
+    exact extends
+  }
+  { intro cited more table larger allOk extends built built2
+    cases a_tree_is_a_pair_or_not[head] as [name entry isHead]
+    { rewrite isHead in allOk
+      rewrite isHead in built
+      rewrite isHead in built2
+      cases allOk as [level testing]
+      symex testing depth 10 opaque areWithEvaluation closed withEvaluation
+      have entryOk : returns1(withEvaluation, entry, True) { evaluate }
+      have restOk : returns1(areWithEvaluation, tail, True) { evaluate }
+      cases built as [level1 running]
+      symex running depth 10 opaque checkAll closed checkGiven
+      find Eval levelA [entry, checkGiven, cited, Nil] bodyA result as entryRun
+      have ran : returns3(checkGiven, cited, Nil, entry, result) { evaluate }
+      have rest : returns2(checkAll, (name :: result) :: cited, tail, table) { evaluate }
+      cases built2 as [level2 running2]
+      symex running2 depth 10 opaque checkAll closed checkGiven
+      find Eval levelB [entry, checkGiven, more, Nil] bodyB result2 as entryRun2
+      have ran2 : returns3(checkGiven, more, Nil, entry, result2) { evaluate }
+      have rest2 : returns2(checkAll, (name :: result2) :: more, tail, larger) { evaluate }
+      have extended := adding_the_same_entry_preserves_extension[cited, more, name, entry, result, result2]
+        extends entryOk ran ran2
+      exact forTail restOk extended rest rest2
+    }
+    { cases built as [level running]
+      symex running depth 8 opaque checkAll
+      cases built2 as [level2 running2]
+      symex running2 depth 8 opaque checkAll
+      exact extends
+    }
+  }
+qed
+
+theorem a_base_proof_survives_an_initial_table :
+  forall proofs d p initial table.
+    proves(proofs, d, p) -> returns2(checkAll, initial, proofs, table)
+    -> returns3(checkGiven, table, Nil, d, Proved Nil p)
+proof
+  intro proofs d p initial table accepted built2
+  cases accepted as [allOk allowed checked1]
+  cases checked1 as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [d, checkGiven, old, Nil] bodyA (Proved Nil p) as lastRun
+  have ran : returns3(checkGiven, old, Nil, d, Proved Nil p) { evaluate }
+  have built : returns2(checkAll, Nil, proofs, old) { evaluate }
+  have extended := checking_the_same_entries_preserves_extension allOk
+    every_table_extends_the_empty_one[initial] built built2
+  exact a_proof_is_checked_alike_under_a_larger_table allowed ran extended
+qed

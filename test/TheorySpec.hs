@@ -632,6 +632,7 @@ tests =
             "the_logic_of_trees_with_evaluation_does_not_prove_itself_inconsistent"
         , rests theories "theories/atoms.px" "a_tree_is_made_of_its_atoms"
         , rests theories "theories/citing.px" "every_table_extends_the_empty_one"
+        , rests theories "theories/tableextension.px" "a_base_proof_survives_an_initial_table"
         , rests
             theories
             "theories/derivability.px"
