@@ -1,0 +1,114 @@
+import join
+
+define wins(mode, c, l, h, d, t) :=
+  forall k v. relevant(mode, c, l, h, d, k, v) -> agrees(mode, t, v)
+
+theorem splitting_a_relevant_product :
+  forall mode c l op key f g d k v. costLaws(c, l, op) ->
+    relevant(mode, c, l, productOf(c, op, key, f, g), d, k, v) ->
+    exists i j x y. relevant(mode, c, l, f, d, i, x) /\ relevant(mode, c, l, g, d, j, y)
+      /\ returns3(chooseBit, key, x, y, v)
+proof
+  intro mode c l op key f g d k v costs best
+  cases best as [seen whenPower]
+  by_cases mode = Power as power
+  { cases a_minimal_product_uses_two_minimal_tickets[c, l, op, key, f, g, d, k, v] costs (whenPower power)
+      as [i j x y first second choice]
+    cases first as [one minF] cases second as [two minG]
+    exists i j x y
+    split { split { exact one } { intro eq exact first } }
+    { split { split { exact two } { intro eq exact second } } { exact choice } }
+  }
+  { cases a_product_uses_two_tickets[c, op, key, f, g, d, k, v] seen as [i j x y first second sum choice]
+    exists i j x y
+    split { split { exact first } { intro eq contradiction } }
+    { split { split { exact second } { intro eq contradiction } } { exact choice } }
+  }
+qed
+
+theorem a_winning_key_forces_the_product :
+  forall mode c l op key f g d. costLaws(c, l, op) ->
+    wins(mode, c, l, f, d, key) \/ wins(mode, c, l, g, d, key) ->
+    wins(mode, c, l, productOf(c, op, key, f, g), d, key)
+proof
+  intro mode c l op key f g d costs either k v best
+  cases splitting_a_relevant_product costs best as [i j x y first second choice]
+  cases either
+  { cases either1 first as [power fixed]
+    split { intro p apply a_vote_for_the_key_wins choice left exact power p } { exact fixed } }
+  { cases either1 second as [power fixed]
+    split { intro p apply a_vote_for_the_key_wins choice right exact power p } { exact fixed } }
+qed
+
+theorem winning_inputs_agree :
+  forall mode c l op key f g d t. costLaws(c, l, op) ->
+    wins(mode, c, l, f, d, t) -> wins(mode, c, l, g, d, t) ->
+    wins(mode, c, l, productOf(c, op, key, f, g), d, t)
+proof
+  intro mode c l op key f g d t costs winF winG k v best
+  cases splitting_a_relevant_product costs best as [i j x y first second choice]
+  cases winF first as [powerF fixedF] cases winG second as [powerG fixedG]
+  split { intro p exact identical_votes_agree choice (powerF p) (powerG p) } { exact fixedF }
+qed
+
+theorem guarded_boards_combine :
+  forall mode c l op f g y w z d t. costLaws(c, l, op) -> boundary(z) -> t = Odd \/ t = Even ->
+    guards(mode, c, l, f, y, z, d, t) -> guards(mode, c, l, g, w, z, d, t) ->
+    guards(mode, c, l, productOf(c, op, Odd, f, g), combined(y, w), z, d, t)
+proof
+  intro mode c l op f g y w z d t costs valid bit leftF rightG k v best
+  cases splitting_a_relevant_product costs best as [i j x u first second choice]
+  cases leftF first as [evenF otherF] cases rightG second as [evenG otherG]
+  have even : mode = Power -> t = Even -> v = Even {
+    intro power no exact identical_votes_agree choice (evenF power no) (evenG power no) }
+  split { exact even }
+  { intro silent split
+    { intro power cases bit
+      { rewrite bit1
+        by_cases v = Odd as yes
+        { exact yes }
+        { exfalso
+          have noLeft : not shines(y, z, d) {
+            intro leftHit
+            have noRight : not shines(w, z, d) {
+              intro rightHit exact silent (boards_combine_evidence valid leftHit rightHit) }
+            cases otherG noRight as [vote fixed]
+            apply yes apply a_vote_for_the_key_wins choice right rewrite <- bit1 exact vote power
+          }
+          cases otherF noLeft as [vote fixed]
+          apply yes apply a_vote_for_the_key_wins choice left rewrite <- bit1 exact vote power
+        }
+      }
+      { rewrite bit1 exact even power bit1 }
+    }
+    { intro single
+      by_cases mode = t as good
+      { exact good }
+      { have noLeft : not shines(y, z, d) {
+          intro leftHit
+          have noRight : not shines(w, z, d) {
+            intro rightHit exact silent (boards_combine_evidence valid leftHit rightHit) }
+          cases otherG noRight as [vote fixed] exact good (fixed single) }
+        cases otherF noLeft as [vote fixed] exfalso exact good (fixed single)
+      }
+    }
+  }
+qed
+
+theorem protection_survives_a_join :
+  forall y w b z mode lt paint f d t. totalBoard(y) -> totalBoard(w) -> t = Odd \/ t = Even ->
+    protects(y, b, z, mode, lt, paint, f, d, t) ->
+    protects(w, b, z, mode, lt, paint, f, d, t) ->
+    protects(combined(y, w), b, z, mode, lt, paint, f, d, t)
+proof
+  intro y w b z mode lt paint f d t totalY totalW bit leftY rightW a c l op h shape laws target made
+  cases laws as [valid lower rest]
+  have live : boundary(b) { exists a c l op split { exact shape } { exact valid } }
+  cases totalY live as [u first] cases totalW live as [v second]
+  have firstGuard := leftY[a, c, l, op, u] shape laws target first
+  have secondGuard := rightW[a, c, l, op, v] shape laws target second
+  rewrite shape in first rewrite shape in second rewrite shape in made
+  rewrite (evaluates_one_value made (querying_a_join first second))
+  cases valid as [costs rule]
+  exact guarded_boards_combine costs lower bit firstGuard secondGuard
+qed

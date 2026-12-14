@@ -1,0 +1,85 @@
+import tickets
+
+def joinBoards = fun args -> case args of
+  { y :: w -> fun b -> case b of
+      { a :: c :: l :: op -> productGate (c :: op :: Odd :: y b :: w b) } }
+
+notation combined(y, w) :=
+  Clo [y, w] code[b, y, w](case b of
+      { a :: c :: l :: op -> productGate (c :: op :: Odd :: y b :: w b) })
+
+theorem joining_two_boards :
+  forall y w. applies(joinBoards, y :: w, combined(y, w))
+proof
+  intro y w evaluate
+qed
+
+theorem querying_a_join :
+  forall y w a c l op h v. applies(y, a :: c :: l :: op, h) -> applies(w, a :: c :: l :: op, v) ->
+    applies(combined(y, w), a :: c :: l :: op, productOf(c, op, Odd, h, v))
+proof
+  intro y w a c l op h v first second
+  have product := making_a_product[c, op, Odd, h, v]
+  cases first as [k run] cases second as [j call]
+  symex run depth 1 symex call depth 1 evaluate
+qed
+
+theorem total_boards_combine :
+  forall y w. totalBoard(y) -> totalBoard(w) -> totalBoard(combined(y, w))
+proof
+  intro y w leftY rightW b valid
+  cases leftY valid as [h first]
+  cases rightW valid as [v second]
+  cases valid as [a c l op shape laws]
+  rewrite shape rewrite shape in first rewrite shape in second
+  exists productOf(c, op, Odd, h, v) exact querying_a_join first second
+qed
+
+theorem two_lit_inputs_light_a_product :
+  forall c l op key h v d. costLaws(c, l, op) -> lit(c, h, d) -> lit(c, v, d) ->
+    lit(c, productOf(c, op, key, h, v), d)
+proof
+  intro c l op key h v d costs leftH rightV
+  cases costs as [total rest]
+  cases leftH as [i x first] cases rightV as [j y second]
+  cases total (an_offer_has_an_eligible_cost first) (an_offer_has_an_eligible_cost second)
+    as [k sum valid]
+  cases two_tickets_give_a_product[c, op, key, h, v, d, i, j, x, y, k] first second sum valid
+    as [b seen]
+  exists k b exact seen
+qed
+
+theorem a_lit_product_has_two_lit_inputs :
+  forall c op key h v d. lit(c, productOf(c, op, key, h, v), d) ->
+    lit(c, h, d) /\ lit(c, v, d)
+proof
+  intro c op key h v d some
+  cases some as [k b hit]
+  cases a_product_uses_two_tickets[c, op, key, h, v, d, k, b] hit
+    as [i j x y first second rest]
+  split { exists i x exact first } { exists j y exact second }
+qed
+
+theorem reading_board_evidence :
+  forall y a c l op h d. applies(y, a :: c :: l :: op, h) ->
+    shines(y, a :: c :: l :: op, d) -> lit(c, h, d)
+proof
+  intro y a c l op h d ask some
+  cases some as [az cz lz oz g [same eq sameL sameOp] built seen]
+  rewrite (evaluates_one_value ask built) rewrite eq exact seen
+qed
+
+theorem boards_combine_evidence :
+  forall y w b d. boundary(b) -> shines(y, b, d) -> shines(w, b, d) -> shines(combined(y, w), b, d)
+proof
+  intro y w b d valid leftY rightW
+  cases valid as [a c l op shape [costs total]]
+  rewrite shape rewrite shape in leftY rewrite shape in rightW
+  cases leftY as [ay cy ly oy h form first seen]
+  cases rightW as [aw cw lw ow v other second offered]
+  exists a c l op productOf(c, op, Odd, h, v)
+  split { reflexivity }
+  { split { exact querying_a_join first second }
+    { exact two_lit_inputs_light_a_product[c, l, op, Odd, h, v, d] costs
+        (reading_board_evidence first leftY) (reading_board_evidence second rightW) } }
+qed
