@@ -534,7 +534,7 @@ tests =
         , restsWith WithMarkov theories "examples/markovevaluation.px" "reflection_with_markov_for_evaluation"
         , restsWith WithMarkov theories "examples/markovincomplete.px" "conditional_second_incompleteness_with_markov"
         , restsWith WithMarkov theories "examples/unrestricted.px" "the_markov_diagonal_sentence_is_true_and_undecided"
-        , restsWith WithMarkov theories "examples/packetresult.px" "a_fixed_diagonal_for_evaluation_with_markov"
+        , restsWith WithMarkov theories "examples/packetresult.px" "one_fixed_diagonal_for_both_fragments"
         , rests
             theories
             "theories/levels.px"

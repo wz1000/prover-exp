@@ -2,7 +2,7 @@
 
 [Language and implementation](../README.md) · [How the results fit together](METATHEORY.md) · [Design experiments and proposals](BOOTSTRAP.md) · [External proof details](../agda/README.md)
 
-The `theories/` library spans 143 files, 1,896 theorem declarations and about 56,000 lines. This is a map by mathematical dependency. Counts are source declarations, including helper lemmas, before instantiating any file at another level. Use `cabal run -v0 prover-exp -- --statements theories/FILE.px` for the exact statements in a group.
+The `theories/` library spans 145 files, 1,901 theorem declarations and about 56,000 lines. This is a map by mathematical dependency. Counts are source declarations, including helper lemmas, before instantiating any file at another level. Use `cabal run -v0 prover-exp -- --statements theories/FILE.px` for the exact statements in a group.
 
 The [two kernel modes](MARKOV-KERNEL.md) share the ordinary rules. The original results below are about base PX and the raw checker `checkBase`. New proofs for `checkMarkov` cover [termination and selection](../theories/markovtermination.px), [evaluation soundness](../theories/markovchecker.px), [the higher levels](../theories/markovhigh.px) and [their selector bounds](../theories/markovselection.px). [Reflection](../examples/markovreflection.px) supplies the Markov premise and the predicate equations through level two. [Incompleteness](../examples/markovincomplete.px) uses the extended checker for both searches.
 
@@ -122,6 +122,7 @@ Use `proves(table,d,p)` as defined in [proving](../theories/proving.px). It requ
 * [orbits](../theories/orbits.px) and [orbitproof](../theories/orbitproof.px) prove that recoding names as slots preserves and reflects success for both proof tests. [orbitdiagonal](../theories/orbitdiagonal.px) verifies self-application for the canonical enumerator.
 * [dovetail](../theories/dovetail.px), [packets](../theories/packets.px) and [packetsearch](../theories/packetsearch.px) verify a second enumeration allowing gaps and repeated numberings. It reaches every successful proof. [packetdiagonal](../theories/packetdiagonal.px) uses this direction to exclude proofs of nonhalting for one fixed program per sound checker, with no stock bound.
 * [realize](../theories/realize.px) assigns distinct names to slots given `spareAtoms()`. [packetcorrect](../theories/packetcorrect.px) proves that a hit then implies an actual proof. [packetresult](../theories/packetresult.px) and [the Markov instance](../examples/packetresult.px) give the full statement for the two evaluation fragments. [Agda](../agda/SpareAtoms.agda) proves the premise for the compiled occurrence test. See [how the assumptions split](RENAMING.md#two-directions-with-different-assumptions).
+* [tableextension](../theories/tableextension.px) and [markovextension](../theories/markovextension.px) show in base PX that every accepted evaluation proof still works in the extended checker. [One program for both fragments](../examples/packetresult.px) follows in PX with Markov. The same atom premise suffices to prove that the program has no result and both fragments lack proofs of its halting.
 
 ### What is still conditional
 

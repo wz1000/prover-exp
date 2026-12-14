@@ -2,7 +2,9 @@
 
 The spelling of an auxiliary name matters only through the equality tests the prover can make. A search program can enumerate the possible answers to those tests by numbering names as it encounters them. It never has to manufacture a fresh string.
 
-[PX now constructs one closed program per evaluation fragment](#one-program-in-the-empty-environment). No proof in that fragment, using **any** names, proves that its program has no result. That part needs no assumption about fresh atoms. Proving that the program really has no result, and hence that the fragment cannot prove it halts either, uses one explicit premise about unused atoms. [Safe Agda](../agda/SpareAgreement.agda) verifies the exact premise in the string model. The program itself never calls a name generator.
+[One closed program](#one-program-in-the-empty-environment) escapes **both** evaluation fragments. Neither the base fragment nor its Markov extension can prove that this program has no result, even with arbitrary names in the proof. This common example uses Markov in the reflecting logic. There is also a base-only construction for the base fragment. Both proofs of unprovability are independent of any assumption about fresh atoms.
+
+Proving that the program really has no result, and hence that the fragments cannot prove it halts either, uses one explicit premise about unused atoms. [Safe Agda](../agda/SpareAgreement.agda) verifies the exact premise in the string model. The program itself never calls a name generator.
 
 ## Which names can move?
 
@@ -119,7 +121,7 @@ cabal run -v0 prover-exp -- --no-markov theories/packetresult.px
 cabal run -v0 prover-exp -- examples/packetresult.px
 ```
 
-These commands check proofs. Trying to run the diagonal to completion would defeat the purpose.
+Both commands check the derivations without running the diagonal.
 
 ### Two directions with different assumptions
 
@@ -127,6 +129,14 @@ These commands check proofs. Trying to run the diagonal to completion would defe
 2. Suppose `g` halts. [Inverting its search](../theories/packetcorrect.px) gives a successful symbolic test. To turn this into a concrete bundle we now need names for the slots. Given `spareAtoms`, [realization](../theories/realize.px) and the converse simulation supply an accepted proof of `itLoops g`. Part 1 rules this out. Hence `¬H(g)`, and soundness excludes every proof of `itHalts g`.
 
 The distinction matters. An unprovable assertion of nonhalting alone could be false. Part 2 establishes its truth in the intended model. The implication from a proof to a run in part 1 would still work if the search also had spurious successes.
+
+### Why one program works for both fragments
+
+Choose the program that searches for a Markov proof. [The joint theorem](../examples/packetresult.px) takes `C = checkMarkov` and excludes `Pr_base(P) ∨ Pr_M(P)` in both places where the displayed formula excludes `Pr_C(P)`. The same `g` occurs in both claims. We do not need to run two searches.
+
+[Base PX proves](../theories/markovextension.px) that any accepted base evaluation proof stays accepted with Markov enabled, using the **same table, proof and conclusion**. This takes more than comparing the final checkers because each cited proof is checked in the presence of earlier ones.
+
+[The invariant](../theories/tableextension.px) says that every lookup yielding `Proved hyps p` still yields that exact sequent in the second table. It holds initially because the base table is empty. When both runs add a user entry, two cases suffice. A different key keeps its earlier answer. For the new key, if the base entry proved a sequent, [preservation for a single proof](../theories/citing.px) keeps that sequent in the extended run. The new entry shadows older ones in both tables, even when it uses the built-in key `[MarkovNil]`. A refused entry may become accepted. Only successful lookups matter.
 
 ### What the search actually enumerates
 
@@ -139,7 +149,7 @@ outerDepth :: width :: innerDepth :: encodedTable :: encodedProof
 * [Coverage](../theories/packets.px) builds one list of extra names for the entire proof bundle. Each leaf is already protected, already in the list, or can be added. A bound on positions in this finite list supplies the width. The original test needs only literal escaping because its own names are protected. All the resulting data can be built using the fixed alphabet.
 * [The packet check](../self/packets.px) accepts only slots below the declared width, escaped markers, ordinary literal leaves and pairs of valid encodings. For instance, a proof can introduce slot 2 and then slot 0 at width 3. Slot 1 need never occur. The candidate needs no evidence that 2 was the next available number.
 * `innerDepth` bounds the simulated proof test. [Dovetailing](../theories/dovetail.px) bounds the execution of the entire candidate check by `outerDepth` using `evalAt`. Both depths are enumerated along with the data. Even a candidate that would diverge cannot prevent an eventual success. A proof of totality for every operation on arbitrary malformed packets is unnecessary. The converse simulation still uses termination of the **concrete** checkers and fragment tests.
-* A hit supplies two fitting packets. Choose names outside the test **and both packets** so that literal leaves stay literal. The same list realizes both packets. A citation key introduced in the table must denote the same atom when used in the proof. Induction on the packet shows that recoding the resulting concrete tree recovers the packet exactly.
+* A hit supplies two fitting packets. Choose names outside the test **and both packets** so that literal leaves stay literal. The same list realizes both packets. The atoms in a citation key must keep their identities when the proof uses the key. Induction on the packet shows that recoding the resulting concrete tree recovers the packet exactly.
 
 ### Where the supply comes from
 
@@ -149,7 +159,7 @@ The hypothesis is a sentence of the existing logic.
 spareAtoms() = ∀u. ∃x. atomic(x) ∧ ¬returns2(occurs, x, u, True)
 ```
 
-Repeatedly include each chosen name in the next tree to avoid. [PX proves](../theories/realize.px) this gives as many distinct positions as a packet can address. The argument never extracts a PX function choosing a name. For example, a tree containing every atom of a proposed chooser, its environment and `Clo` would defeat the chooser by [support preservation](../agda/Boundaries.lagda.md).
+Repeatedly include each chosen name in the next tree to avoid. [PX proves](../theories/realize.px) this gives as many distinct positions as a packet can address. The argument never extracts a PX function choosing a name. To see why a pure PX chooser is impossible, take a tree containing all the names in its code, its environment and the application wrapper, including `Clo`. [Support preservation](../agda/Boundaries.lagda.md) forces any output atom to occur in that tree.
 
 [Safe Agda](../agda/SpareAtoms.agda) takes an actual string outside the leaves of `u` and constructs an evaluation of the compiled `occurs` closure returning `False`. At a pair, raise the two child runs to a common depth. Determinism then rules out `True` at any depth. [The Haskell test](../test/TheorySpec.hs) extracts the premise from `two_fitting_packets_share_one_supply`. [The generated Agda module](../agda/SpareAgreement.agda) embeds that formula, including the closure, and checks its validity at every assignment by applying the Agda proof.
 
