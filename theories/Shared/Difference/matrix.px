@@ -1,0 +1,48 @@
+import ../Evaluation/evaluation
+import ../Mathematics/lists
+
+-- k chooses a completion. A record below the block supplies no colour.
+define offers(m, b, i, j, r) := exists k. applies(m, [b, i, j, k], Inside r)
+
+define wins(l, m, b) :=
+  exists i. among(i, l) /\ (forall j. among(j, l) -> offers(m, b, i, j, b))
+
+define present(l, m, b) :=
+  forall i j. among(i, l) -> among(j, l) -> exists r. offers(m, b, i, j, r)
+
+-- d names the point. Copy j on a match and i on a mismatch.
+define forced(l, m, b, d, t) :=
+  forall i j r. among(i, l) -> among(j, l) -> offers(m, b, i, j, r)
+    -> (r = b -> j = d -> r = t) /\ (not (r = b) -> i = d -> r = t)
+
+theorem a_colour_wins_exactly_when_it_is_the_answer :
+  forall l m b d t.
+    among(d, l) -> present(l, m, b) -> forced(l, m, b, d, t)
+    -> (wins(l, m, b) -> b = t) /\ (b = t -> wins(l, m, b))
+proof
+  intro l m b d t actual inside correct
+  split
+  { intro win
+    cases win as [i listed row]
+    cases correct[i, d, b] listed actual (row[d] actual) as [match other]
+    apply match { reflexivity } { reflexivity }
+  }
+  { intro truth
+    exists d
+    split { exact actual }
+    { intro j listed
+      cases inside[d, j] actual listed as [r seen]
+      by_cases r = b as same
+      { rewrite same in seen
+        exact seen
+      }
+      { cases correct[d, j, r] actual listed seen as [match other]
+        have isTrue : r = t { apply other same reflexivity }
+        exfalso
+        apply same
+        rewrite truth
+        exact isTrue
+      }
+    }
+  }
+qed

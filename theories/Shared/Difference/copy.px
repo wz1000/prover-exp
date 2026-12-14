@@ -1,0 +1,106 @@
+import ../Computability/recursion
+
+-- next [e, s] selects the program whose stage s is copied.
+notation copier(next) :=
+  Clo [next] code[e, next](fun s -> (next [e, s]) s)
+
+notation copying(next, e) :=
+  Clo [next, e] code[s, next, e]((next [e, s]) s)
+
+define follows(e, next) :=
+  forall s v.
+    (applies(e, s, v) -> exists b. applies(next, [e, s], b) /\ applies(b, s, v))
+    /\ ((exists b. applies(next, [e, s], b) /\ applies(b, s, v)) -> applies(e, s, v))
+
+theorem a_program_can_copy_a_source_selected_using_its_own_index :
+  forall next. exists e. follows(e, next)
+proof
+  intro next
+  cases every_program_has_a_fixed_point[copier(next)] as [e fixes]
+  have given : applies(copier(next), e, copying(next, e)) { evaluate }
+  exists e
+  intro s v
+  cases fixes[s, v] as [unfold fold]
+  split
+  { intro call
+    cases unfold call as [g made run]
+    have same := a_program_returns_one_value[copier(next), e, g, copying(next, e)] made given
+    rewrite same in run
+    cases run as [k step]
+    symex step depth 6
+    find Eval level ([e, s] :: saved) body source as first
+    exists source
+    split { evaluate } { evaluate }
+  }
+  { intro some
+    cases some as [b choice result]
+    apply fold
+    exists copying(next, e)
+    split { exact given }
+    { cases choice as [k1 choose]
+      cases result as [k2 copied]
+      symex choose depth 1
+      symex copied depth 1
+      evaluate
+    }
+  }
+qed
+
+define copies(e, s, b) :=
+  forall v. (applies(e, s, v) -> applies(b, s, v)) /\ (applies(b, s, v) -> applies(e, s, v))
+
+theorem the_selected_source_is_copied_exactly :
+  forall e next s b. follows(e, next) -> applies(next, [e, s], b) -> copies(e, s, b)
+proof
+  intro e next s b followsNext selected v
+  cases followsNext[s, v] as [unfold fold]
+  split
+  { intro returned
+    cases unfold returned as [other choice call]
+    have same := a_program_returns_one_value[next, [e, s], other, b] choice selected
+    rewrite same in call
+    exact call
+  }
+  { intro call
+    apply fold
+    exists b
+    split { exact selected } { exact call }
+  }
+qed
+
+notation atOmega(p, a, i, j) :=
+  Clo [p, a, i, j] code[z, p, a, i, j](case p z of { Default -> a ; Even -> i ; Odd -> j })
+
+theorem one_triple_suffices_for_all_stages_at_omega :
+  forall p a i j. exists e. forall s.
+    (applies(p, [e, s], Default) -> copies(e, s, a))
+    /\ (applies(p, [e, s], Even) -> copies(e, s, i))
+    /\ (applies(p, [e, s], Odd) -> copies(e, s, j))
+proof
+  intro p a i j
+  let next := atOmega(p, a, i, j)
+  cases a_program_can_copy_a_source_selected_using_its_own_index[next] as [e tracks]
+  exists e
+  intro s
+  split
+  { intro initial
+    apply the_selected_source_is_copied_exactly[e, next, s, a] tracks
+    cases initial as [k step]
+    symex step depth 1
+    evaluate
+  }
+  { split
+    { intro even
+      apply the_selected_source_is_copied_exactly[e, next, s, i] tracks
+      cases even as [k step]
+      symex step depth 1
+      evaluate
+    }
+    { intro odd
+      apply the_selected_source_is_copied_exactly[e, next, s, j] tracks
+      cases odd as [k step]
+      symex step depth 1
+      evaluate
+    }
+  }
+qed

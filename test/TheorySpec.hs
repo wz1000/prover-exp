@@ -319,6 +319,11 @@ tests =
                   (applies (bound I2) (bound I1) "True" `Imp` applies (bound I2) (bound IZ) "True")
         ]
     , testGroup
+        "difference hierarchy"
+        [ rests checked "theories/Shared/Difference/copy.px" "one_triple_suffices_for_all_stages_at_omega"
+        , rests checked "theories/Shared/Difference/matrix.px" "a_colour_wins_exactly_when_it_is_the_answer"
+        ]
+    , testGroup
         "interpreter"
         [ testCase "it returns a value for code just when the code has it" $ do
             loaded <- checked "theories/Shared/Evaluation/interpreter.px"
