@@ -3,6 +3,7 @@
 -- All of it: checking this checks every module.
 module Everything where
 
+import Base.Accessibility.Independence
 import Base.Consistency.Consistency
 import Base.Consistency.Examples
 import Base.Consistency.Signed
@@ -33,6 +34,7 @@ import Conditional.Continuity.Continuity
 import Markov.Kernel.Results
 import Markov.Kernel.Signed
 import Markov.Ordinals.MarkovBounds
+import Shared.Accessibility.Countermodels
 import Shared.Accessibility.Encoding
 import Shared.Accessibility.Loop
 import Shared.Accessibility.Presentation
