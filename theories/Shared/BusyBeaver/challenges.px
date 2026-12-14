@@ -1,0 +1,258 @@
+import beeps
+
+def rec challenge = fun r args -> case r of
+  { 0 -> case args of { p :: t -> S :: t }
+  ; S :: i -> let j = challenge i args in if advances i args j then S :: j else j }
+
+define pendingAt(p, t, r, j) := returns2(challenge, r, p :: t, j)
+define winAt(p, t, r) := exists j. pendingAt(p, t, r, j) /\ advance(p, t, r, j)
+define winsAfter(p, t, b) := exists r. tick(r) /\ byTick(b, r) /\ winAt(p, t, r)
+define keepsWinning(p, t) := forall b. tick(b) -> winsAfter(p, t, b)
+
+define progressAt(p, t, r, j) :=
+  tick(j) /\ before(t, j) /\ pendingAt(p, t, r, j) /\
+  (forall z. tick(z) -> before(t, z) -> before(z, j) -> exists s. tick(s) /\ echoAt(p, z, s)) /\
+  (forall b h. tick(b) -> tick(h) -> pendingAt(p, t, b, h) -> before(b, r) ->
+    h = j \/ (before(h, j) /\ winsAfter(p, t, b)))
+
+theorem comparing_challenges :
+  forall p t r j b h. progressAt(p, t, r, j) -> tick(b) -> tick(h) ->
+    pendingAt(p, t, b, h) -> byTick(b, r) -> h = j \/ (before(h, j) /\ winsAfter(p, t, b))
+proof
+  intro p t r j b h now isB isH thenPending level
+  cases now as [isJ later current bound prior]
+  cases level as [d run]
+  { rewrite level1 in thenPending left exact evaluates_one_value thenPending current }
+  { apply prior isB isH thenPending exists d exact run }
+qed
+
+theorem stepping_under_a_strict_bound :
+  forall j z. tick(j) -> tick(z) -> before(j, z) -> byTick(S :: j, z)
+proof
+  intro j z isJ isZ small
+  cases tick_comparison (next_tick isJ) isZ as [limit call]
+  { left exact h }
+  { right exists limit exact call }
+  { have low : before(z, S :: j) { exists limit exact call }
+    cases before_a_successor isZ isJ low as [fuel back]
+    { rewrite h in small exfalso exact no_tick_precedes_itself isJ small }
+    { exfalso apply no_tick_precedes_itself isZ
+      have down : before(z, j) { exists fuel exact back }
+      exact ticks_chain isZ isZ isJ down small } }
+qed
+
+theorem a_successor_bound_is_strict :
+  forall i r. tick(i) -> tick(r) -> byTick(S :: i, r) -> before(i, r)
+proof
+  intro i r isI isR high
+  cases high as [d run]
+  { rewrite <- high1 exact before_next isI }
+  { have step : before(S :: i, r) { exists d exact run }
+    exact ticks_chain isR isI (next_tick isI) (before_next isI) step }
+qed
+
+theorem the_initial_lower_bound :
+  forall j. tick(j) -> byTick(0, j)
+proof
+  intro j isJ
+  cases tick_comparison first_tick isJ as [fuel call]
+  { left exact h } { right exists fuel exact call }
+  { exfalso apply none_before_zero[j] exists fuel exact call }
+qed
+
+theorem passing_advances_the_challenge :
+  forall p t r j. tick(t) -> tick(r) -> progressAt(p, t, r, j) -> advance(p, t, r, j) ->
+    canAdvance(p, t, r, j) -> progressAt(p, t, S :: r, S :: j)
+proof
+  intro p t r j isT isR now pass allowed
+  cases now as [isJ later current bound prior]
+  split { exact next_tick isJ }
+  { split { exact ticks_chain (next_tick isJ) isT isJ later (before_next isJ) }
+    { split { evaluate }
+      { split
+        { intro z isZ after below
+          cases before_a_successor isZ isJ below as [fuel call]
+          { cases allowed as [alive s cell repeated]
+            cases cell as [number valid isS read write]
+            rewrite h exists s split { exact isS } { exact repeated } }
+          { apply bound isZ after exists fuel exact call } }
+        { intro b old isB isOld thenPending earlier
+          have level := before_a_successor isB isR earlier
+          cases comparing_challenges now isB isOld thenPending level as [less won]
+          { rewrite h right split { exact before_next isJ }
+            { exists r split { exact isR }
+              { split { exact level } { exists j split { exact current } { exact pass } } } } }
+          { right split { exact ticks_chain (next_tick isJ) isOld isJ less (before_next isJ) }
+            { exact won } } } } } }
+qed
+
+theorem challenges_progress :
+  forall r p t. tick(r) -> feeds(p) -> tick(t) -> exists j. progressAt(p, t, r, j)
+proof
+  intro r
+  induction r as tag rest forTag ih
+  { intro p t number total isT
+    cases number as [d run] symex run depth 5 opaque isNumber
+    exists (S :: t) split { exact next_tick isT }
+    { split { exact before_next isT }
+      { split { evaluate }
+        { split
+          { intro z isZ after below
+            cases before_a_successor isZ isT below as [fuel call]
+            { rewrite h in after exfalso exact no_tick_precedes_itself isT after }
+            { have low : before(z, t) { exists fuel exact call }
+              exfalso exact no_tick_precedes_itself isT (ticks_chain isT isT isZ after low) } }
+          { intro start old isB isOld thenPending earlier exfalso exact none_before_zero earlier } } } } }
+  { intro p t number total isT
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have isR : tick(rest) { evaluate }
+    cases ih isR total isT as [j now]
+    cases now as [isJ later current bound prior]
+    cases testing_a_challenge total isT isR isJ as [tested allowed]
+    { exists (S :: j) exact passing_advances_the_challenge isT isR now tested allowed }
+    { exists j split { exact isJ }
+      { split { exact later }
+        { split { evaluate }
+          { split { exact bound }
+            { intro start old isB isOld thenPending earlier
+              exact comparing_challenges now isB isOld thenPending (before_a_successor isB isR earlier) } } } } } }
+qed
+
+theorem a_repeating_guest_can_meet_any_deadline :
+  forall p j x b. tick(j) -> applies(p, j, x) -> recurs(p, x) -> tick(b) ->
+    exists s. tick(s) /\ byTick(b, s) /\ echoAt(p, j, s)
+proof
+  intro p j x b isJ event often isB
+  cases ticks_meet isJ isB as [m isM afterJ afterB]
+  cases often (next_tick isM) as [s seen level]
+  cases seen as [isS later]
+  have earlier : before(j, s) {
+    have prior := through_then_before isJ isM afterJ
+    cases level as [d run]
+    { rewrite <- level1 exact prior }
+    { have step : before(S :: m, s) { exists d exact run }
+      exact ticks_chain isS isJ (next_tick isM) prior step } }
+  exists s split { exact isS }
+  { split
+    { have high : byTick(b, S :: m) { right exact through_then_before isB isM afterB }
+      exact ticks_compose isB (next_tick isM) isS high level }
+    { split { exact earlier } { exists x split { exact event } { exact later } } } }
+qed
+
+theorem the_latest_final_beep_keeps_winning :
+  forall p t. feeds(p) -> latestFinal(p, t) -> keepsWinning(p, t)
+proof
+  intro p t total best b isB
+  cases best as [last repeats] cases last as [isT never]
+  cases challenges_progress isB total isT as [j start]
+  cases start as [isJ later pending cap prior]
+  cases repeats isJ later as [x event often]
+  cases a_repeating_guest_can_meet_any_deadline isJ event often isB as [s isS level echo]
+  cases every_pair_has_a_code isT isS as [r cell]
+  cases cell as [isR first second read write]
+  cases a_grid_address_bounds_both_coordinates cell as [leftBound rightBound]
+  have after := ticks_compose isB isS isR level rightBound
+  cases challenges_progress isR total isT as [m now]
+  cases comparing_challenges now isB isJ pending after as [smaller won]
+  { cases now as [isM newer current bound previous]
+    rewrite <- h in current
+    have allowed : canAdvance(p, t, r, j) {
+      split { intro i isI earlier exact never isI }
+      { exists s split { exact cell } { exact echo } } }
+    exists r split { exact isR }
+    { split { exact after } { exists j split { exact current }
+      { exact passing_a_challenge total isT isR isJ allowed } } } }
+  { exact won }
+qed
+
+theorem repeated_wins_require_unbounded_progress :
+  forall n p t. tick(n) -> feeds(p) -> tick(t) -> keepsWinning(p, t) ->
+    exists b j. tick(b) /\ progressAt(p, t, b, j) /\ byTick(n, j)
+proof
+  intro n
+  induction n as tag rest forTag ih
+  { intro p t number total isT wins
+    cases number as [d run] symex run depth 5 opaque isNumber
+    cases challenges_progress first_tick total isT as [j now]
+    cases now as [isJ later current cap prior]
+    exists 0 j split { exact first_tick }
+    { split { exact now }
+      { exact the_initial_lower_bound isJ } } }
+  { intro p t number total isT wins
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have previous : tick(rest) { evaluate }
+    cases ih previous total isT wins as [start old isB past low]
+    cases past as [isOld later pending cap prior]
+    cases wins isB as [stage isR after j current passed]
+    cases challenges_progress isR total isT as [m now]
+    cases now as [isM new actual bound earlier]
+    rewrite (evaluates_one_value current actual) in passed
+    have high : byTick(old, m) {
+      cases comparing_challenges now isB isOld pending after as [less won]
+      { left exact h } { right exact less } }
+    cases testing_a_challenge total isT isR isM as [result allowed]
+    { exists (S :: stage) (S :: m) split { exact next_tick isR }
+      { split { exact passing_advances_the_challenge isT isR now passed allowed }
+        { exact lifting_a_bound previous isM (ticks_compose previous isOld isM low high) } } }
+    { have absurd := evaluates_one_value passed result contradiction } }
+qed
+
+theorem each_later_beep_has_an_echo :
+  forall p t j. feeds(p) -> tick(t) -> keepsWinning(p, t) -> tick(j) -> before(t, j) ->
+    exists s. tick(s) /\ echoAt(p, j, s)
+proof
+  intro p t j total isT wins isJ after
+  cases repeated_wins_require_unbounded_progress (next_tick isJ) total isT wins
+    as [r m isR now high]
+  cases now as [isM later current passed prior]
+  exact passed isJ after (a_successor_bound_is_strict isJ isM high)
+qed
+
+theorem following_echoes :
+  forall n p t j x. tick(n) -> feeds(p) -> tick(t) -> keepsWinning(p, t) ->
+    tick(j) -> before(t, j) -> applies(p, j, x) ->
+    exists i. emits(p, i, x) /\ before(t, i) /\ byTick(n, i)
+proof
+  intro n
+  induction n as tag rest forTag ih
+  { intro p t j x number total isT wins isJ after event
+    cases number as [d run] symex run depth 5 opaque isNumber
+    exists j split { split { exact isJ } { exact event } }
+    { split { exact after }
+      { exact the_initial_lower_bound isJ } } }
+  { intro p t j x number total isT wins isJ after event
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have previous : tick(rest) { evaluate }
+    cases ih previous total isT wins isJ after event as [i seen prior level]
+    cases seen as [isI hit]
+    cases each_later_beep_has_an_echo total isT wins isI prior as [stage isS later same]
+    cases same as [value first second]
+    rewrite (evaluates_one_value first hit) in second
+    exists stage split { split { exact isS } { exact second } }
+    { split { exact ticks_chain isS isT isI prior later }
+      { exact ticks_compose (next_tick previous) (next_tick isI) isS
+          (lifting_a_bound previous isI level) (stepping_under_a_strict_bound isI isS later) } } }
+qed
+
+theorem a_repeated_winner_is_the_latest_final_beep :
+  forall p t. feeds(p) -> tick(t) -> keepsWinning(p, t) -> latestFinal(p, t)
+proof
+  intro p t total isT wins
+  split
+  { split { exact isT }
+    { intro i isI repeated
+      cases wins (next_tick isI) as [r isR high j current pass]
+      cases challenges_progress isR total isT as [m now]
+      cases now as [isM later actual bound earlier]
+      rewrite (evaluates_one_value current actual) in pass
+      cases testing_a_challenge total isT isR isM as [result allowed]
+      { cases allowed as [clear rest]
+        exact clear isI (a_successor_bound_is_strict isI isR high) repeated }
+      { have absurd := evaluates_one_value pass result contradiction } } }
+  { intro j isJ after
+    cases total isJ as [x event]
+    exists x split { exact event }
+    { intro n number
+      cases following_echoes number total isT wins isJ after event as [i seen later level]
+      exists i split { exact seen } { exact level } } }
+qed
