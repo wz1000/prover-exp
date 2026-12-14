@@ -41,7 +41,15 @@ extra principle needed to choose a least hit or report its absence.
 at [level ω](Shared/Difference/Omega/Levels.agda) for every numbering with the interface
 [Numbering](Shared/Difference/Omega/Numbering.agda); the steps to the standard numbering are listed there.
 [Uniform](Shared/Difference/Omega/Uniform.agda) gives the [numerical ω construction](../astra-notes/OMEGA.md)
-for finite tree programs, which [Trees](Shared/Difference/Omega/Trees.agda) shows satisfy the interface. [Histories](Shared/Difference/Histories.agda) and
+for finite tree programs, which [Trees](Shared/Difference/Omega/Trees.agda) shows satisfy the interface.
+[PX/Numbering](Shared/Difference/Omega/PX/Numbering.agda) shows that PX programs under the evaluation
+relation satisfy it too, through a PX self-interpreter proved to agree with a depth-bounded
+evaluator; [PX/Backward](Shared/Difference/Omega/PX/Backward.agda) gives the reverse translation as
+a PX program and [PX/Classes](Shared/Difference/Omega/PX/Classes.agda) the classes it yields
+([Effective](Shared/Difference/Omega/Effective.agda)); [PX/Complexity](Shared/Difference/Omega/PX/Complexity.agda)
+bounds Kolmogorov complexity with PX as the machine and the length of names by each other, and
+[PX/Names](Shared/Difference/Omega/PX/Names.agda) carries Markov tests between the two kinds of names.
+[Histories](Shared/Difference/Histories.agda) and
 [Budget](Shared/Difference/Budget.agda) check parts of the [presentation arguments](../astra-notes/PRESENTATIONS.md).
 
 ## Checking it
