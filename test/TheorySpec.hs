@@ -331,6 +331,8 @@ tests =
     , sharing "accessibility" $ \theories ->
         [ rests theories "theories/Shared/Accessibility/accessibility.px" "children_of_accessible_nodes_are_accessible"
         , rests theories "theories/Shared/Accessibility/traps.px" "a_self_loop_is_inaccessible"
+        , rests theories "theories/Shared/Accessibility/descent.px" "no_infinite_descent_from_an_accessible_node"
+        , rests theories "examples/Shared/Accessibility/nodes.px" "the_constant_path_rules_out_accessibility"
         ]
     , sharing "higher beavers" $ \theories ->
         [ rests theories "theories/Shared/BusyBeaver/visits.px" "a_recurring_answer_receives_every_visit"

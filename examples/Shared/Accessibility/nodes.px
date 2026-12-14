@@ -1,0 +1,39 @@
+import ../../../theories/Shared/Accessibility/descent
+
+def emptyEdges = fun y x -> False
+def loopEdges = fun y x -> if x == Root then y == Root else False
+def stayAtRoot = fun n -> Root
+
+theorem the_leaf_is_accessible : accessible(emptyEdges, Root)
+proof
+  apply accessible_from_children[emptyEdges, Root]
+  intro y edge
+  cases edge as [k ran]
+  symex ran depth 3
+qed
+
+theorem the_root_has_a_self_loop : child(loopEdges, Root, Root)
+proof
+  evaluate
+qed
+
+theorem the_loop_is_inaccessible : not accessible(loopEdges, Root)
+proof
+  exact a_self_loop_is_inaccessible the_root_has_a_self_loop
+qed
+
+theorem the_constant_path_descends : descends(loopEdges, stayAtRoot)
+proof
+  intro n number
+  exists Root Root
+  split { evaluate } { split { evaluate } { exact the_root_has_a_self_loop } }
+qed
+
+theorem the_constant_path_rules_out_accessibility : not accessible(loopEdges, Root)
+proof
+  have start : applies(stayAtRoot, 0, Root) { evaluate }
+  exact (an_infinite_descent_avoids_accessible_nodes the_constant_path_descends)[0, Root]
+    first_tick start
+qed
+
+def main = [emptyEdges Root Root, loopEdges Root Root, stayAtRoot 0, stayAtRoot 1]

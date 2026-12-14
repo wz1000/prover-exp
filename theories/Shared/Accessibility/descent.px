@@ -1,0 +1,135 @@
+import traps
+import ../Checking/termination
+import ../Difference/clock
+
+-- Enumerations may be partial and need not answer on non-numerals.
+define visited(path, x) := exists n. tick(n) /\ applies(path, n, x)
+
+def visitAt = fun path x t -> case t of
+  { n :: k ->
+      let result = evalAt k Nil (App (Quote path) (Quote n)) in
+      Id Tree (isNumber n :: result) (True :: Some x)
+  ; _ -> Id Tree A B }
+
+notation visitCode(path, n) := App (Quote path) (Quote n)
+notation visitsAt(path, x) := Clo [path, x] code[t, path, x](visitAt path x t)
+notation visitClaim(flag, result, x) := Id Tree (flag :: result) (True :: Some x)
+
+theorem checking_a_visit :
+  forall path x n k flag result.
+    returns1(isNumber, n, flag) -> returns3(evalAt, k, Nil, visitCode(path, n), result) ->
+    applies(visitsAt(path, x), n :: k, visitClaim(flag, result, x))
+proof
+  intro path x n k flag result checked ran evaluate
+qed
+
+theorem an_atom_is_not_a_visit :
+  forall path x t. atomic(t) -> applies(visitsAt(path, x), t, never())
+proof
+  intro path x t atom evaluate
+qed
+
+theorem visits_form_a_family : forall path x. family(visitsAt(path, x))
+proof
+  intro path x t
+  cases a_tree_is_a_pair_or_not[t] as [n k pair]
+  { rewrite pair
+    cases isNumber_always_returns[n] as [flag checked]
+    cases evalAt_returns[k, Nil, visitCode(path, n)] as [result ran]
+    exists visitClaim(flag, result, x)
+    split { exact checking_a_visit[path, x, n, k, flag, result] checked ran }
+    { exact an_identity_of_trees_is_a_type[flag :: result, True :: Some x] } }
+  { exists never()
+    split { exact an_atom_is_not_a_visit[path, x, t] h }
+    { exact an_identity_of_trees_is_a_type[A, B] } }
+qed
+
+def visitedAt = fun path x ->
+  let test = Clo [path, x] (App (App (App (Quote visitAt) (Var 1)) (Var 2)) (Var 0)) in
+  Set (Id Tree Nil Nil) (regardless (Sigma Tree test))
+
+notation visitedNodes(path) := Clo [path] code[x, path](visitedAt path x)
+
+theorem what_the_visited_family_makes :
+  forall path x. applies(visitedNodes(path), x, some(visitsAt(path, x)))
+proof
+  intro path x evaluate
+qed
+
+theorem visited_nodes_are_represented : forall path. propositions(visitedNodes(path))
+proof
+  intro path x
+  exists some(visitsAt(path, x))
+  split { exact what_the_visited_family_makes[path, x] }
+  { split { exact some_is_a_type visits_form_a_family[path, x] }
+    { intro a b member exact what_is_inhabited_stands member } }
+qed
+
+theorem a_visit_is_in_the_family :
+  forall path x. visited(path, x) -> holdsAt(visitedNodes(path), x)
+proof
+  intro path x visit
+  cases visit as [n number k run]
+  have found := the_evaluator_finds_each_evaluation run
+  have claim := checking_a_visit[path, x, n, k, True, Some x] number found
+  exists some(visitsAt(path, x))
+  split { exact what_the_visited_family_makes[path, x] }
+  { exact some_stands visits_form_a_family[path, x] claim an_equation_stands[True :: Some x] }
+qed
+
+theorem the_family_supplies_a_visit :
+  forall path x. holdsAt(visitedNodes(path), x) -> visited(path, x)
+proof
+  intro path x holds
+  cases holds as [p ran here]
+  rewrite (a_program_returns_one_value ran what_the_visited_family_makes[path, x]) in here
+  cases some_has_one here as [t q w made member]
+  cases a_tree_is_a_pair_or_not[t] as [n k pair]
+  { rewrite pair in made
+    cases isNumber_always_returns[n] as [flag checked]
+    cases evalAt_returns[k, Nil, visitCode(path, n)] as [result computed]
+    have claim := checking_a_visit[path, x, n, k, flag, result] checked computed
+    rewrite (a_program_returns_one_value made claim) in member
+    cases a_test_that_stands_passed (an_identity_with_a_member_stands member) as [number found]
+    rewrite number in checked
+    rewrite found in computed
+    exists n split { exact checked }
+    { exists k exact what_the_evaluator_finds_is_an_evaluation computed } }
+  { rewrite (a_program_returns_one_value made (an_atom_is_not_a_visit[path, x, t] h)) in member
+    have clash := a_test_that_stands_passed (an_identity_with_a_member_stands member)
+    contradiction }
+qed
+
+define descends(r, path) :=
+  forall n. tick(n) -> exists x y.
+    applies(path, n, x) /\ applies(path, S :: n, y) /\ child(r, y, x)
+
+theorem an_infinite_descent_forms_a_trap :
+  forall r path. descends(r, path) -> trap(r, visitedNodes(path))
+proof
+  intro r path descent x here
+  cases the_family_supplies_a_visit here as [n number reached]
+  cases descent[n] number as [a y from next edge]
+  rewrite (a_program_returns_one_value from reached) in edge
+  exists y split { exact edge }
+  { apply a_visit_is_in_the_family
+    exists (S :: n) split { exact next_tick number } { exact next } }
+qed
+
+theorem an_infinite_descent_avoids_accessible_nodes :
+  forall r path. descends(r, path) -> forall n x. tick(n) -> applies(path, n, x) ->
+    not accessible(r, x)
+proof
+  intro r path descent n x number reached acc
+  have visit : visited(path, x) { exists n split { exact number } { exact reached } }
+  have next := an_infinite_descent_forms_a_trap[r, path] descent
+  exact (accessible_nodes_avoid_traps[r, visitedNodes(path)] visited_nodes_are_represented[path] next)[x]
+    acc (a_visit_is_in_the_family visit)
+qed
+
+theorem no_infinite_descent_from_an_accessible_node :
+  forall r x. accessible(r, x) -> forall path. applies(path, 0, x) -> not descends(r, path)
+proof
+  intro r x acc path start descent
+  exact (an_infinite_descent_avoids_accessible_nodes[r, path] descent)[0, x] first_tick start acc
+qed
