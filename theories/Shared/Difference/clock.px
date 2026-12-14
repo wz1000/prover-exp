@@ -35,20 +35,14 @@ proof
   }
 qed
 
-def rec earlier = fun i k ->
-  case k of
-    { S :: j -> case i of { 0 -> True ; S :: h -> earlier h j ; _ -> False }
-    ; _ -> False
-    }
-
-define before(i, k) := returns2(earlier, i, k, True)
+define before(i, k) := returns2(less, i, k, True)
 define byTick(i, k) := i = k \/ before(i, k)
 
 theorem none_before_zero : forall i. not before(i, 0)
 proof
   intro i earlierYet
   cases earlierYet as [k run]
-  symex run depth 5 opaque earlier
+  symex run depth 5 opaque less
 qed
 
 theorem before_successors : forall i j. before(i, j) -> before(S :: i, S :: j)
@@ -61,7 +55,7 @@ theorem before_predecessors : forall i j. before(S :: i, S :: j) -> before(i, j)
 proof
   intro i j less
   cases less as [k run]
-  symex run depth 7 opaque earlier
+  symex run depth 7 opaque less
   evaluate
 qed
 
