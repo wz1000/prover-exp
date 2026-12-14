@@ -342,6 +342,23 @@ tests =
         , rests theories "theories/Shared/Difference/observations.px" "bounded_simulation_preserves_the_name"
         , rests theories "theories/Shared/Difference/catalog.px" "each_program_supplies_its_own_slice"
         , rests theories "theories/Shared/Difference/clock.px" "a_tick_bounds_every_depth"
+        , testCase "observations, rank changes and finite tickets" $ do
+            example <- theories "examples/Shared/Difference/omega.px"
+            Map.lookup "main" example.context.globals
+              @?= Just
+                ( list
+                    [ list ["Found", "Found"]
+                    , "Default"
+                    , "Odd" :. numeral 3
+                    , "Even" :. numeral 2
+                    , "Odd" :. numeral 1
+                    , list [numeral 3]
+                    , list [numeral 4, "Necessary", "Necessary"]
+                    , "True"
+                    , "False"
+                    , "True"
+                    ]
+                )
         ]
     , testGroup
         "interpreter"

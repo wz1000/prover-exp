@@ -1,0 +1,28 @@
+import ../../../theories/Shared/Difference/forward
+import ../../../theories/Shared/Difference/pullback
+
+def partialName = fun i ->
+  if i == 0 then (fun x -> x x) (fun x -> x x) else [Found]
+
+def reports = fun z -> case z of
+  { [e, i] -> case i of { 0 -> 3 ; 1 -> 2 ; _ -> 1 } }
+
+def constantOdd = fun z -> 1
+def oneCell = forward constantOdd A 0
+
+def oneSource = fun s -> [Necessary]
+def changing = rankEvents (slice (tracker reports :: [oneSource]))
+def secondTicket = 0 :: (2 :: 0) :: 0
+
+def main =
+  [ snapshot partialName 2
+  , tracker reports [A, 0]
+  , tracker reports [A, 1]
+  , tracker reports [A, 2]
+  , tracker reports [A, 3]
+  , oneCell (0 :: (1 :: 0) :: 0)
+  , changing secondTicket
+  , probe (changing :: oneSource :: 4) (secondTicket :: 1)
+  , probe (changing :: oneSource :: 3) (secondTicket :: 1)
+  , probe (oneCell :: A :: 3) ((0 :: (1 :: 0) :: 0) :: 0)
+  ]
