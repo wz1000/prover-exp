@@ -1,0 +1,137 @@
+import scan
+import ../trace
+
+define reads(lt, p, e, s, v) := returns2(orderedScan, s, lt :: p :: e :: s, v)
+define improvesReading(lt, n, r) :=
+  r = None \/ (exists m. r = Some m /\ precedes(lt, n, m))
+
+define picks(lt, p, e, r, d) :=
+  forall i. tick(i) -> reads(lt, p, e, i, r) -> copies(e, i, view(d))
+
+define undercutFree(lt, p, d, e, r) :=
+  forall j n. tick(j) -> safeUntil(d, e, j) -> tick(n) -> reads(lt, p, e, j, Some n) ->
+    not improvesReading(lt, n, r)
+
+theorem an_ordered_reading_can_only_fall :
+  forall lt p e s r. linear(lt) -> tick(s) -> reads(lt, p, e, s, r) ->
+    reads(lt, p, e, S :: s, r) \/
+    (exists n. tick(n) /\ reads(lt, p, e, S :: s, Some n) /\ improvesReading(lt, n, r))
+proof
+  intro lt p e s r order number current
+  cases scanning_with_a_supplied_order[s, lt, p, e, s] order number as [x also real bounded]
+  cases scanning_with_a_supplied_order[S :: s, lt, p, e, S :: s] order (next_tick number)
+    as [y next genuine least]
+  rewrite (evaluates_one_value also current) in real
+  cases a_real_report_is_an_option real as [m shape valid]
+  { rewrite h
+    cases a_real_report_is_an_option genuine as [n found isN]
+    { rewrite h1 in next left exact next }
+    { rewrite found in next right exists n
+      split { exact isN } { split { exact next } { left reflexivity } } }
+  }
+  { rewrite shape in current rewrite shape
+    cases later_ordered_scans_respect_previous_bounds order number current next as [n eq isN prior]
+    rewrite eq in next
+    cases prior as [d run]
+    { rewrite prior1 in next left exact next }
+    { right exists n split { exact isN }
+      { split { exact next }
+        { right exists m split { reflexivity } { exists d exact run } } } }
+  }
+qed
+
+theorem the_ordered_copy_stays_safe :
+  forall j lt p d e s r. tick(j) -> linear(lt) -> tick(s) ->
+    safeUntil(d, e, s) -> reads(lt, p, e, s, r) -> picks(lt, p, e, r, d) ->
+    undercutFree(lt, p, d, e, r) -> byTick(s, j) ->
+    safeUntil(d, e, j) /\ reads(lt, p, e, j, r)
+proof
+  intro j
+  induction j as tag rest ihTag ih
+  { intro lt p d e s rank isJ test isS safe chosen copiesD best later
+    cases isJ as [fuelN run]
+    symex run depth 5 opaque isNumber
+    cases later as [limit check]
+    { rewrite later1 in safe rewrite later1 in chosen split { exact safe } { exact chosen } }
+    { have earlierS : before(s, 0) { exists limit exact check }
+      exfalso exact none_before_zero earlierS
+    }
+  }
+  { intro lt p d e s rank isJ test isS safe chosen copiesD best later
+    cases isJ as [fuelN run]
+    symex run depth 5 opaque isNumber
+    have number : tick(rest) { evaluate }
+    cases later as [limit check]
+    { rewrite later1 in safe rewrite later1 in chosen split { exact safe } { exact chosen } }
+    { have earlierS : before(s, S :: rest) { exists limit exact check }
+      cases ih[lt, p, d, e, s, rank] number test isS safe chosen copiesD best
+        (before_a_successor isS number earlierS) as [ok here]
+      have extended := a_safe_copy_extends_the_prefix[d, e, rest] number ok (copiesD number here)
+      split { exact extended }
+      { cases an_ordered_reading_can_only_fall[lt, p, e, rest, rank] test number here
+          as [m isM read less]
+        { exists m exact h }
+        { exfalso exact best (next_tick number) extended isM read less }
+      }
+    }
+  }
+qed
+
+theorem the_ordered_copy_names_the_point :
+  forall lt p d e s r. linear(lt) -> tick(s) -> safeUntil(d, e, s) ->
+    reads(lt, p, e, s, r) -> picks(lt, p, e, r, d) -> undercutFree(lt, p, d, e, r) ->
+    sameName(e, d)
+proof
+  intro lt p d e s r test isS safe chosen copiesD best x
+  split
+  { intro observed
+    cases observed as [i isI appeared]
+    cases ticks_meet isS isI as [j isJ afterS afterI]
+    cases the_ordered_copy_stays_safe[j, lt, p, d, e, s, r] isJ test isS safe chosen copiesD best afterS
+      as [allowed here]
+    have extended := a_safe_copy_extends_the_prefix[d, e, j] isJ allowed (copiesD isJ here)
+    exact extended isI (through_then_before isI isJ afterI) appeared
+  }
+  { intro observed
+    cases each_observation_eventually_persists observed as [q isQ persists]
+    cases ticks_meet isS isQ as [j isJ afterS afterQ]
+    cases the_ordered_copy_stays_safe[j, lt, p, d, e, s, r] isJ test isS safe chosen copiesD best afterS
+      as [allowed here]
+    cases persists isJ afterQ as [xs call found]
+    cases (copiesD isJ here)[xs] as [forward backward]
+    exists j split { exact isJ }
+    { exists xs split { exact backward call } { exact found } }
+  }
+qed
+
+theorem stable_rank_is_forced :
+  forall lt paint base p d t e s r. linear(lt) -> presentedIndex(lt, paint, base, p, d, t) ->
+    tick(s) -> safeUntil(d, e, s) -> reads(lt, p, e, s, r) -> picks(lt, p, e, r, d) ->
+    undercutFree(lt, p, d, e, r) ->
+    (r = None -> t = base) /\ (forall n. r = Some n -> applies(paint, n, t))
+proof
+  intro lt paint base p d t e s r order correct number safe got selected best
+  have names := the_ordered_copy_names_the_point[lt, p, d, e, s, r] order number safe got selected best
+  cases correct[e] names as [least missing]
+  have bound : forall m. indexHit(p, e, m) -> rankBound(lt, r, m) {
+    intro m seen
+    cases every_report_eventually_bounds_the_ordered_scan order seen as [q isQ later]
+    cases ticks_meet number isQ as [j isJ afterS afterQ]
+    cases the_ordered_copy_stays_safe[j, lt, p, d, e, s, r] isJ order number safe got selected best afterS
+      as [allowed here]
+    exact later isJ afterQ here
+  }
+  split
+  { intro no apply missing intro some cases some as [m seen]
+    cases bound seen as [n shape rest] rewrite no in shape contradiction }
+  { intro n shape rewrite shape in got
+    have seen := the_ordered_scan_reports_real_hits order number got
+    apply least seen
+    intro m other
+    cases bound other as [j eq valid lower]
+    rewrite shape in eq cases eq as [same rest]
+    rewrite <- same in valid rewrite <- same in lower
+    cases other as [i isI isM call]
+    exact a_rank_bound_excludes_an_improvement order valid isM lower
+  }
+qed
