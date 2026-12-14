@@ -254,6 +254,14 @@ orbits = withResource ((.context.globals) <$> loaded "examples/orbits.px") (cons
             let bundle = Encode.bundle (Proof MarkovNil)
             simulated "checkBase" Nil bundle
             simulated "checkMarkov" Nil bundle
+        , testCase "a repeated user key shadows the Markov entry in both modes" $ do
+            let key = list ["MarkovNil"]
+                entry value = key :. list ["Refl", list ["Const", value]]
+                bundle = list [list [entry "A", entry "B"], list ["Cite", key]]
+                b = list ["Const", "B"]
+                expected = list ["Proved", Nil, list ["Equal", b, b]]
+            call "checkBase" [bundle] >>= (@?= expected)
+            call "checkMarkov" [bundle] >>= (@?= expected)
         ]
 
 tests :: TestTree

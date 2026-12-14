@@ -1,0 +1,27 @@
+import markovincomplete
+import tableextension
+
+theorem the_markov_checker_accepts_every_base_evaluation_proof :
+  forall proofs d p. proves(proofs, d, p) -> provesWithMarkov(proofs, d, p)
+proof
+  intro proofs d p accepted
+  cases checkAll_returns[proofs, markovTable] markov_table_is_checked as [table built good]
+  have ran := a_base_proof_survives_an_initial_table accepted built
+  cases accepted as [allOk allowed checked1]
+  split { exact allOk } { split { exact allowed } { evaluate } }
+qed
+
+define provesInEither(proofs, d, p) := proves(proofs, d, p) \/ provesWithMarkov(proofs, d, p)
+
+theorem what_neither_fragment_can_prove :
+  forall p. (forall proofs d. not provesWithMarkov(proofs, d, p))
+    -> forall proofs d. not provesInEither(proofs, d, p)
+proof
+  intro p never proofs d accepted
+  apply never[proofs, d]
+  cases accepted as [allOk allowed checked1]
+  { apply the_markov_checker_accepts_every_base_evaluation_proof[proofs, d, p]
+    split { exact allOk } { split { exact allowed } { exact checked1 } }
+  }
+  { split { exact allOk } { split { exact allowed } { exact checked1 } } }
+qed

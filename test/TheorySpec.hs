@@ -638,6 +638,7 @@ tests =
             "theories/derivability.px"
             "a_refutation_and_a_proof_made_of_some_atoms_make_a_contradiction_made_of_them"
         , rests theories "theories/markovincomplete.px" "no_program_finds_markov_proofs_settling_halting"
+        , rests theories "theories/markovextension.px" "what_neither_fragment_can_prove"
         , rests theories "theories/markovstock.px" "a_true_sentence_has_no_markov_refutation"
         , rests theories "theories/markovsecond.px" "the_markov_consistency_sentence_is_not_proved_if_the_step_is"
         , rests theories "theories/finding.px" "what_the_search_finds_is_made_of_the_atoms"
