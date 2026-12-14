@@ -188,11 +188,13 @@ heaviest =
             "a_proof_selected_at_a_level_is_of_the_language_below_the_next"
         , rests
             theories
-            "theories/Shared/Reflection/typingtwo.px"
+            "theories/Shared/Reflection/typingsuccessor.px"
             "what_a_predicate_unfolds_to_is_true_at_level_two_exactly_when_it_is"
         , rests theories "theories/Base/Reflection/firstordertwo.px" "the_language_at_level_one_is_consistent"
         , restsWith WithMarkov theories "examples/WithMarkov/Reflection/markovreflection.px" "consistency_with_markov_at_two"
         ]
+    , sharing "truth at level three" $ \theories ->
+        [rests theories "theories/Base/Reflection/firstorderthree.px" "the_language_at_level_two_is_consistent"]
     ]
 
 tests :: TestTree
@@ -876,6 +878,10 @@ tests =
             theories
             "theories/Shared/Reflection/typingone.px"
             "what_a_predicate_unfolds_to_is_true_at_level_one_exactly_when_it_is"
+        , rests
+            theories
+            "theories/Shared/Reflection/universeclauses.px"
+            "a_clause_of_members_past_those_built_alike_is_for_a_universe_or_from_below"
         , testCase "accepts no proof of what is false by the language at level 0" $ do
             loaded <- theories "theories/Base/Reflection/firstorderhigh.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved

@@ -4,12 +4,12 @@
 -- A proof that uses the rules of the logic of trees with evaluation,
 -- folds from their clauses only evaluation and equality of types and of
 -- members at levels 0 and 1, and cites only such proofs, proves what is
--- true at level 2. That is soundhigh.px at level 2, with ../../Shared/Reflection/typingtwo.px
+-- true at level 2. That is soundhigh.px at level 2, with ../../Shared/Reflection/typingsuccessor.px
 -- for the tables of level 1 (S. Artemov, "Provability of Consistency",
 -- arXiv:2611.31591).
 
 import soundhigh at 2
-import ../../Shared/Reflection/typingtwo
+import ../../Shared/Reflection/typingsuccessor
 
 theorem what_the_language_at_level_one_proves_is_true_at_level_two :
   forall proofs d p fs.

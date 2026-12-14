@@ -1,0 +1,260 @@
+-- The tables of equality of types and of members at a level: the clauses
+-- for types built alike, the same at every level, then one for the
+-- universe of each level below it, least first, and one from the level
+-- below. Of a clause past those built alike, which universe it is for or
+-- which level it comes from.
+
+import ../../../self/meaning
+import ../Checking/unfoldedclauses
+import levelsbelow
+
+-- What is among the first of a list or among the rest.
+
+theorem what_is_among_seven_and_more_is_one_of_them_or_among_the_more :
+  forall h x0 x1 x2 x3 x4 x5 x6 rest.
+    oneOf(h, x0 :: x1 :: x2 :: x3 :: x4 :: x5 :: x6 :: rest)
+    -> h = x0 \/ h = x1 \/ h = x2 \/ h = x3 \/ h = x4 \/ h = x5 \/ h = x6 \/ oneOf(h, rest)
+proof
+  intro h x0 x1 x2 x3 x4 x5 x6 rest in0
+  by_cases h = x0 as is0
+  { left exact is0 }
+  { right
+    have in1 := what_is_among_is_the_first_or_among_the_rest in0 is0
+    by_cases h = x1 as is1
+    { left exact is1 }
+    { right
+      have in2 := what_is_among_is_the_first_or_among_the_rest in1 is1
+      by_cases h = x2 as is2
+      { left exact is2 }
+      { right
+        have in3 := what_is_among_is_the_first_or_among_the_rest in2 is2
+        by_cases h = x3 as is3
+        { left exact is3 }
+        { right
+          have in4 := what_is_among_is_the_first_or_among_the_rest in3 is3
+          by_cases h = x4 as is4
+          { left exact is4 }
+          { right
+            have in5 := what_is_among_is_the_first_or_among_the_rest in4 is4
+            by_cases h = x5 as is5
+            { left exact is5 }
+            { right
+              have in6 := what_is_among_is_the_first_or_among_the_rest in5 is5
+              by_cases h = x6 as is6
+              { left exact is6 }
+              { right exact what_is_among_is_the_first_or_among_the_rest in6 is6 }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem what_is_among_eight_and_more_is_one_of_them_or_among_the_more :
+  forall h x0 x1 x2 x3 x4 x5 x6 x7 rest.
+    oneOf(h, x0 :: x1 :: x2 :: x3 :: x4 :: x5 :: x6 :: x7 :: rest)
+    -> h = x0 \/ h = x1 \/ h = x2 \/ h = x3 \/ h = x4 \/ h = x5 \/ h = x6 \/ h = x7 \/ oneOf(h, rest)
+proof
+  intro h x0 x1 x2 x3 x4 x5 x6 x7 rest in0
+  have choice :=
+    what_is_among_seven_and_more_is_one_of_them_or_among_the_more[h, x0, x1, x2, x3, x4, x5, x6, x7 :: rest] in0
+  cases choice
+  { left exact choice1 }
+  { right left exact choice1 }
+  { right right left exact choice1 }
+  { right right right left exact choice1 }
+  { right right right right left exact choice1 }
+  { right right right right right left exact choice1 }
+  { right right right right right right left exact choice1 }
+  { right right right right right right right
+    have in7 : oneOf(h, x7 :: rest) { evaluate }
+    by_cases h = x7 as is7
+    { left exact is7 }
+    { right exact what_is_among_is_the_first_or_among_the_rest in7 is7 }
+  }
+qed
+
+-- The universe of a level is folded at every level above it.
+
+theorem a_level_is_within_itself : forall k. levelUpTo(k, k)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { evaluate_by_cases closed levelAtMost }
+  { by_cases head = S as isS
+    { rewrite isS
+      have within := forTail
+      evaluate
+    }
+    { evaluate_by_cases closed levelAtMost }
+  }
+qed
+
+theorem the_types_of_a_level_are_folded_at_the_next :
+  forall k. returns1(isNumber, k, True) -> returns2(foldedAt, U (S :: k), SameType k, True)
+proof
+  intro k number
+  have within := a_level_is_within_itself[k]
+  evaluate
+qed
+
+-- A universe clause of either table below a level is for a level below
+-- it.
+
+theorem a_universe_clause_of_types_is_for_a_level_below :
+  forall m us h.
+    returns1(isNumber, m, True) -> returns1(universeTypes, m, us) -> oneOf(h, us)
+    -> exists k. returns2(foldedAt, U m, SameType k, True) /\ returns1(universeType, k, h)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro us h number made isIn
+    cases made as [level running]
+    symex running depth 6 opaque universeTypes
+    exfalso
+    exact nothing_is_among_none[h] isIn
+  }
+  { intro us h number made isIn
+    cases number as [level0 testing]
+    symex testing depth 4 opaque isNumber
+    have tailNumber : returns1(isNumber, tail, True) { evaluate }
+    cases made as [level running]
+    symex running depth 8 opaque universeTypes append universeType
+    find Eval levelA [tail, selfA] bodyA earlier as ranEarlier
+    find Eval levelB [tail] bodyB newest as ranNewest
+    find Eval levelC [[newest], earlier, selfC] bodyC us as ranAppend
+    have madeEarlier : returns1(universeTypes, tail, earlier) { evaluate }
+    have madeNewest : returns1(universeType, tail, newest) { evaluate }
+    have appended : returns2(append, earlier, [newest], us) { evaluate }
+    cases what_is_in_an_append_is_in_one appended isIn
+    { have inEarlier : oneOf(h, earlier) { evaluate }
+      cases forTail[earlier, h] tailNumber madeEarlier inEarlier as [earlierLevel folded made]
+      exists earlierLevel
+      split
+      { exact what_is_folded_at_a_level_is_folded_at_the_next folded }
+      { exact made }
+    }
+    { have inNewest : oneOf(h, [newest]) { evaluate }
+      cases inNewest as [level2 looking]
+      symex looking depth 6
+      exists tail
+      split
+      { exact the_types_of_a_level_are_folded_at_the_next tailNumber }
+      { exact madeNewest }
+    }
+  }
+qed
+
+theorem a_universe_clause_of_members_is_for_a_level_below :
+  forall m us h.
+    returns1(isNumber, m, True) -> returns1(universeMembers, m, us) -> oneOf(h, us)
+    -> exists k. returns2(foldedAt, U m, SameType k, True) /\ returns1(universeMember, k, h)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro us h number made isIn
+    cases made as [level running]
+    symex running depth 6 opaque universeMembers
+    exfalso
+    exact nothing_is_among_none[h] isIn
+  }
+  { intro us h number made isIn
+    cases number as [level0 testing]
+    symex testing depth 4 opaque isNumber
+    have tailNumber : returns1(isNumber, tail, True) { evaluate }
+    cases made as [level running]
+    symex running depth 8 opaque universeMembers append universeMember
+    find Eval levelA [tail, selfA] bodyA earlier as ranEarlier
+    find Eval levelB [tail] bodyB newest as ranNewest
+    find Eval levelC [[newest], earlier, selfC] bodyC us as ranAppend
+    have madeEarlier : returns1(universeMembers, tail, earlier) { evaluate }
+    have madeNewest : returns1(universeMember, tail, newest) { evaluate }
+    have appended : returns2(append, earlier, [newest], us) { evaluate }
+    cases what_is_in_an_append_is_in_one appended isIn
+    { have inEarlier : oneOf(h, earlier) { evaluate }
+      cases forTail[earlier, h] tailNumber madeEarlier inEarlier as [earlierLevel folded made]
+      exists earlierLevel
+      split
+      { exact what_is_folded_at_a_level_is_folded_at_the_next folded }
+      { exact made }
+    }
+    { have inNewest : oneOf(h, [newest]) { evaluate }
+      cases inNewest as [level2 looking]
+      symex looking depth 6
+      exists tail
+      split
+      { exact the_types_of_a_level_are_folded_at_the_next tailNumber }
+      { exact madeNewest }
+    }
+  }
+qed
+
+-- So a clause of either table past those built alike is for a universe
+-- below the level, or from the level below.
+
+theorem a_clause_of_types_past_those_built_alike_is_for_a_universe_or_from_below :
+  forall m universes lowers rest h.
+    returns1(isNumber, m, True) -> returns1(universeTypes, m, universes) -> returns1(lowerTypes, m, lowers)
+    -> returns2(append, universes, lowers, rest) -> oneOf(h, rest)
+    -> (exists k. returns2(foldedAt, U m, SameType k, True) /\ returns1(universeType, k, h))
+       \/ (exists j. returns1(typesBelow, U m, SameType j) /\ returns1(lowerType, j, h))
+proof
+  intro m universes lowers rest h number madeUniverses madeLowers appended isIn
+  cases what_is_in_an_append_is_in_one appended isIn
+  { have inUniverses : oneOf(h, universes) { evaluate }
+    left
+    exact a_universe_clause_of_types_is_for_a_level_below number madeUniverses inUniverses
+  }
+  { have inLowers : oneOf(h, lowers) { evaluate }
+    right
+    have some : not (lowers = Nil) {
+      intro none
+      rewrite none in inLowers
+      exact nothing_is_among_none[h] inLowers
+    }
+    cases madeLowers as [level2 making]
+    symex making depth 6
+    cases inLowers as [level3 looking]
+    symex looking depth 6
+    have isM : m = m { reflexivity }
+    find (S :: below) = wholeM as mParts
+    exists below
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+theorem a_clause_of_members_past_those_built_alike_is_for_a_universe_or_from_below :
+  forall m universes lowers rest h.
+    returns1(isNumber, m, True) -> returns1(universeMembers, m, universes)
+    -> returns1(lowerMembers, m, lowers) -> returns2(append, universes, lowers, rest) -> oneOf(h, rest)
+    -> (exists k. returns2(foldedAt, U m, SameType k, True) /\ returns1(universeMember, k, h))
+       \/ (exists j. returns1(membersBelow, U m, SameMember j) /\ returns1(lowerMember, j, h))
+proof
+  intro m universes lowers rest h number madeUniverses madeLowers appended isIn
+  cases what_is_in_an_append_is_in_one appended isIn
+  { have inUniverses : oneOf(h, universes) { evaluate }
+    left
+    exact a_universe_clause_of_members_is_for_a_level_below number madeUniverses inUniverses
+  }
+  { have inLowers : oneOf(h, lowers) { evaluate }
+    right
+    have some : not (lowers = Nil) {
+      intro none
+      rewrite none in inLowers
+      exact nothing_is_among_none[h] inLowers
+    }
+    cases madeLowers as [level2 making]
+    symex making depth 6
+    cases inLowers as [level3 looking]
+    symex looking depth 6
+    have isM : m = m { reflexivity }
+    find (S :: below) = wholeM as mParts
+    exists below
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed

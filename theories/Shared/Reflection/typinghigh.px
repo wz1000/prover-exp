@@ -10,7 +10,8 @@
 -- the trees are such when one holds, is had by going through the whole
 -- table, and that a type with members is one by inverting the clauses of
 -- members: the tables have a clause for each universe below, so these
--- are proved at each level (typingone.px, typingtwo.px) and are premises
+-- are proved for level 0 (typingone.px) and, from what holds one level
+-- down, for each level above it (typingsuccessor.px), and are premises
 -- here. The predicates of the levels further below are true at level 1
 -- exactly when at level 0 (lowering.px), so what they unfold to is true
 -- exactly when they are if it is so at level 0: a premise too.

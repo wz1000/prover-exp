@@ -1,0 +1,32 @@
+-- The language at level 2 is sound, by the checker's own account of it,
+-- with truth at level 3: soundhigh.px and ../../Shared/Reflection/typingsuccessor.px,
+-- each imported at level 3 (S. Artemov, "Provability of Consistency",
+-- arXiv:2611.31591).
+
+import soundhigh at 3
+import ../../Shared/Reflection/typingsuccessor at 3
+
+theorem what_the_language_at_level_two_proves_is_true_at_level_three :
+  forall proofs d p fs.
+    returns2(areAtLevel, U 3, proofs, True) -> returns2(atLevel, U 3, d, True)
+    -> returns1(checkBase, [proofs, d], Proved Nil p)
+    -> trueHigh@3(Nil, fs, p)
+proof
+  intro proofs d p fs allOk isAtLevel proving
+  exact
+    what_the_language_below_proves_is_true_at_level_one@3[proofs, d, p, fs]
+      what_a_predicate_unfolds_to_is_true_at_level_two_exactly_when_it_is@3 allOk isAtLevel proving
+qed
+
+-- And what is false is not true.
+theorem the_language_at_level_two_is_consistent :
+  forall proofs d.
+    returns2(areAtLevel, U 3, proofs, True) -> returns2(atLevel, U 3, d, True)
+    -> not returns1(checkBase, [proofs, d], Proved Nil Bot)
+proof
+  intro proofs d allOk isAtLevel proving
+  have botTrue :=
+    what_the_language_at_level_two_proves_is_true_at_level_three[proofs, d, Bot, Nil]
+      allOk isAtLevel proving
+  exact what_is_false_is_not_true_at_level_one@3[Nil, Nil] botTrue
+qed
