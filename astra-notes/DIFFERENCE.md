@@ -6,7 +6,7 @@ A test receives a program naming a point. Can we instead give it an arbitrary na
 
 The construction below works for finite sequences of singleton and infinite Cantor blocks. It also handles any fixed finite number of answers. Its main simplification is to **improve a single entry of one covering witness**. The proof never selects a minimum for each simulated program, computes a maximum over completions, or decides that the simulations have stopped changing.
 
-A *Markov description* here supplies an index. [Markov's principle](MARKOV.md) is a separate axiom about double negation. All the Agda results here check in safe mode. Both PX scripts check in base mode.
+A *Markov description* here supplies an index. [Markov's principle](MARKOV.md) is a separate axiom about double negation. All the Agda results here check in safe mode. The [internal PX proofs](PX-OMEGA.md) check in base mode.
 
 ## Statement and scope
 
@@ -21,7 +21,7 @@ Under those assumptions, for the rank presentations described below, the two des
 
 The corresponding finite-colour claim assigns an answer to each singleton, colours an infinite block by the finite tail of its residual modulo $m>0$, and specifies a default answer. Compute the colour of the first hit, or use the default. For $m=2$, every infinite Cantor block starts at an even ordinal. Use the actual parities of the singletons and default, then compare the resulting bit with the default for acceptance.
 
-**What is checked.** [The uniform numerical ω translation](OMEGA.md) builds and verifies finite batches of ranked observations and a reverse compiler in a concrete tree numbering. For general blocks Agda proves correctness for supplied traces, positive observations and both outcome cases. PX proves the operational switching law and the local matrix argument. Transport between numberings and the interpretation of an arbitrary block presentation as an ordinal remain mathematical arguments. [Rank presentations](PRESENTATIONS.md) compares three ways of choosing the order and gives a proposed separation when the order must stay fixed.
+**What is checked.** [The uniform numerical ω translation](OMEGA.md) builds and verifies finite batches of ranked observations and a reverse compiler in a concrete tree numbering. For general blocks Agda proves correctness for supplied traces, positive observations and both outcome cases. [PX proves both directions at numerical ω](PX-OMEGA.md) with executable compilers for partial PX programs. Transport between numberings and the interpretation of an arbitrary block presentation as an ordinal remain mathematical arguments. [Rank presentations](PRESENTATIONS.md) compares three ways of choosing the order and gives a proposed separation when the order must stay fixed.
 
 ## Why the switch works
 
@@ -126,7 +126,7 @@ The formal construction accepts an explicit finite sequence of blocks. For ordin
 
 Two implementation boundaries matter.
 
-* The [PX copier](../theories/Shared/Difference/copy.px) proves a statement about successful applications in both directions. The selector gets the program itself and a stage. Its selected source is applied to that stage. Instantiating it with `Default`, `Even` and `Odd` gives the triple. The [PX matrix lemma](../theories/Shared/Difference/matrix.px) assumes presence and the local implication for a valid index. The passage from stage traces to those conditions is in Agda.
+* [PX](PX-OMEGA.md) computes a fixed point, dovetails partial names, proves the switching implication and compiles the binary table into a program on finite tickets. Its [general finite-colour matrix lemma](../theories/Shared/Difference/matrix.px) takes the local hypotheses separately. The Agda translation for general blocks works with supplied traces.
 * The size of a literal PX tree over unbounded atom names need not give finitely many programs of bounded size. Use an actual finite-alphabet description length, or supply the finite candidate list explicitly. [Proof search up to renaming](RENAMING.md) preserves the observations of a fixed checker under suitable renamings. That does not establish that two renamed enumerators name the same point.
 
 ## Exactly where a decision principle enters
@@ -146,6 +146,8 @@ From the repository root, with the checkout-local Agda library list if present,
 
 ```sh
 (cd agda && agda --library-file=../vendor/libraries Everything.agda)
+cabal run -v0 prover-exp -- --no-markov theories/Shared/Difference/reverse.px
+cabal run -v0 prover-exp -- --no-markov examples/Shared/Difference/omega.px
 cabal run -v0 prover-exp -- --no-markov --recheck self/check.px theories/Shared/Difference/copy.px
 cabal run -v0 prover-exp -- --no-markov --recheck self/check.px theories/Shared/Difference/matrix.px
 ```

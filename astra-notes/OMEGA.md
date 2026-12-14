@@ -1,6 +1,6 @@
 # Uniform translation at the numerical difference level ω
 
-[Agda entry point](../agda/Shared/Difference/Omega/Uniform.agda) · [Worked computations](../agda/Shared/Difference/Omega/Examples.agda) · [Proof idea](DIFFERENCE.md#the-calculation-at-ω) · [Other rank presentations](PRESENTATIONS.md)
+[Internal PX translation](PX-OMEGA.md) · [Agda entry point](../agda/Shared/Difference/Omega/Uniform.agda) · [Worked computations](../agda/Shared/Difference/Omega/Examples.agda) · [Proof idea](DIFFERENCE.md#the-calculation-at-ω) · [Other rank presentations](PRESENTATIONS.md)
 
 The input test may change its answer arbitrarily many times before settling. Its first finite rank can arrive arbitrarily late. The output is a single effective family of positive tests for all description bounds. The translation never asks for a settling time or a genuine short index.
 
