@@ -46,6 +46,8 @@ import Shared.Difference.Blocks
 import Shared.Difference.Copy
 import Shared.Difference.Finite
 import Shared.Difference.Matrix
+import Shared.Difference.Opens
+import Shared.Difference.Patterns
 import Shared.Difference.PowerBlock
 import Shared.Difference.Score
 import Shared.Difference.Translation
