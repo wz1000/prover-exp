@@ -43,6 +43,7 @@ import Shared.Denotation.DenoteSums
 import Shared.Denotation.DenoteTowers
 import Shared.Denotation.DenoteVeblen
 import Shared.Difference.Blocks
+import Shared.Difference.Budget
 import Shared.Difference.Copy
 import Shared.Difference.Examples
 import Shared.Difference.Finite
