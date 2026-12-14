@@ -1,6 +1,6 @@
 # Two blocks of the difference hierarchy inside PX
 
-[Catalogue](RESULTS.md) · [One block in PX](PX-OMEGA.md) · [The general argument](DIFFERENCE.md) · [Rank presentations](PRESENTATIONS.md)
+[Catalogue](RESULTS.md) · [One block in PX](PX-OMEGA.md) · [Arbitrary finite stacks](PX-GENERAL.md) · [The general argument](DIFFERENCE.md) · [Rank presentations](PRESENTATIONS.md)
 
 At $D_{\omega\cdot2}$ a test can report a finite rank $n$ or an upper rank $\omega+n$. **One finite report outranks every upper report**, even if the finite one comes much later. Both blocks use the parity of $n$. The answer for complete silence is `Even`.
 
@@ -39,7 +39,7 @@ $$
 (\omega i+m)\mathbin{\#}(\omega j+n)=\omega(i+j)+(m+n).
 $$
 
-[Scoring](../theories/Shared/Difference/Costs/ordinal.px) leaves the leading coefficient alone and doubles the finite tail before adding the vote. A smaller cost beats either vote. These are verified operations and gate laws. A complete forward compiler at $\omega^2$ would also need traces, switching and a proof of their interaction with this order.
+[Scoring](../theories/Shared/Difference/Costs/ordinal.px) leaves the leading coefficient alone and doubles the finite tail before adding the vote. A smaller cost beats either vote. The [general compiler](PX-GENERAL.md) now supplies the traces, switching and the proof for this order. The [square instance](../theories/Shared/Difference/General/square.px) needs only the presentation and its laws.
 
 ### Exactly when one cost suffices for a product
 
@@ -105,16 +105,11 @@ Bounded scans turn a partial reporter into a total detection stream. LPO settles
 
 The equivalences are object-language implications. The diagonal theorem rules out a **program** realizing a uniform decision. It does not by itself prove independence of the logical disjunction. PX quantifies over program codes. The separate [Agda selection theorem](../agda/Shared/Difference/Selection.agda) quantifies over streams in Agda and works for inhabited well-founded orders with decidable comparison. Markov's principle starts with double-negated existence, which a selector is not given.
 
-## What could generalize next
+## From two blocks to a finite list
 
-The natural endpoint is one PX compiler and one correctness theorem parameterized by a finite list of blocks. Each infinite block supplies comparison, colour, cost combination and scoring programs with their laws. The presentation also supplies block boundaries and conversion between global and local ranks. Singletons have their own rule. The compiler should construct the traces and open tests from raw reporters, as it does here. [Agda already proves the general argument given traces](../agda/Shared/Difference/Translation.agda). A useful completion test is whether a new Cantor expression needs just presentation data and proofs of the laws, with no changes to the compiler or its proof.
+[The general compiler](PX-GENERAL.md) handles an arbitrary finite list with one induction. Its key invariant retains compatible evidence for every completion of the remaining source choices. Two completions can supply evidence in different lower blocks. The proof uses the same cut to bound both reports, even when the reports themselves disagree. Singletons have a separate rule for a fixed colour.
 
-The ordinal labelling a difference test measures the ranks available to the test. The [proof-theoretic strength of PX](METATHEORY.md) concerns which induction and soundness principles PX can justify. A proof that translates tests conditional on least hits or silence need never prove that every input order is well-founded. A larger instance alone therefore gives no new lower bound on the strength of PX.
-
-Two extensions would test different parts of that generalization. Both remain proposals.
-
-* For $\omega^2$, try a single table with pair costs. Parameterize the scanner by a valid-rank test, a total comparison on valid ranks and a total binary colour. The needed invariant says that a finite minimum is genuine and every report eventually bounds the scanner. In the switching proof a later change would give a cheaper compatible record. This uses only finite-stage induction. The gate and parity calculations are already available. The missing PX proofs must connect the new scanner to the copier, record compatibility and scoring. Well-foundedness enters when interpreting the outcome alternatives for arbitrary nonempty hit sets.
-* For $\omega\cdot k$ with finite $k$, try recursive block elimination. At each cut, a whole tuple of lower tests would take the place of a single lower test. The crucial induction step would turn the failure of an upper odd vote into a compatible hit somewhere below the cut. One must show how the lower tuples combine even when different completions supply hits in different blocks. The two-block proof only pairs witnesses in one lower block. Adding two more sources without proving that step would leave a gap.
+The ordinal labelling a difference test measures the ranks available to the test. The [proof-theoretic strength of PX](METATHEORY.md) concerns which induction and soundness principles PX can justify. The [reflection examples](RANK-REFLECTION.md) separate these questions even for comparisons that agree with ordinary numerical order.
 
 ## Examples and verification
 
@@ -151,4 +146,4 @@ Both entry files passed with Markov disabled. The measurements include loading t
 | `Blocks/forward.px` | 1 | 1,241 MiB | 5 min 59 s |
 | `Blocks/backward.px` | 5 | 823 MiB | 9 min 52 s |
 
-Self-replay checks each concrete proof and its citations against the Haskell kernel's sequent. The other PX results in this note were checked by the Haskell kernel. The regression group passed all 61 tests covering 57 modules and four example programs. A complete interpretation of PX in the independent Agda tree numbering would be a separate theorem.
+Self-replay checks each concrete proof and its citations against the Haskell kernel's sequent. The other PX results in this note were checked by the Haskell kernel. The [regression group](../test/TheorySpec.hs) also covers the general compiler and its instances. A complete interpretation of PX in the independent Agda tree numbering would be a separate theorem.
