@@ -344,12 +344,21 @@ tests =
         , testCase "the accessibility converse agrees with Agda" $ do
             loaded <- theories "theories/Shared/Accessibility/loop.px"
             rule <- theories "theories/Shared/Accessibility/induction.px"
+            recursionRule <- theories "theories/Shared/Accessibility/termination.px"
+            linear <- theories "theories/Shared/Accessibility/linear.px"
             let obstruction = (.concl) <$> lookup "a_converse_would_rule_out_the_loop" loaded.proved
                 stronger = (.concl) <$> lookup "graph_induction_implies_the_converse" rule.proved
             case (obstruction, stronger) of
               (Just (Imp premise consequence), Just (Imp induction conclusion)) -> do
                 conclusion @?= premise
-                AgdaSpec.accessibility premise consequence induction
+                let corollary name file = case (.concl) <$> lookup name file.proved of
+                      Just (Imp hypothesis result) -> do
+                        hypothesis @?= induction
+                        pure result
+                      _ -> assertFailure "expected a consequence of graph induction"
+                termination <- corollary "graph_induction_justifies_recursion" recursionRule
+                walk <- corollary "graph_induction_gives_linear_termination" linear
+                AgdaSpec.accessibility premise consequence induction termination walk
               _ -> assertFailure "expected implications to and from the converse"
         , rests theories "examples/Shared/Accessibility/nodes.px" "the_constant_path_rules_out_accessibility"
         ]

@@ -35,6 +35,7 @@ import Conditional.Continuity.Continuity
 import Markov.Accessibility.Converse
 import Markov.Accessibility.Independence
 import Markov.Accessibility.Induction
+import Markov.Accessibility.Termination
 import Markov.Kernel.Results
 import Markov.Kernel.Signed
 import Markov.Ordinals.MarkovBounds
@@ -44,6 +45,7 @@ import Shared.Accessibility.Encoding
 import Shared.Accessibility.Loop
 import Shared.Accessibility.Presentation
 import Shared.Accessibility.Signed
+import Shared.Accessibility.Walk
 import Shared.Agreement.Accessibility
 import Shared.Agreement.Agreement
 import Shared.Agreement.SpareAgreement
