@@ -1,0 +1,186 @@
+import scan
+import score
+import cell
+
+define hasParity(n) := exists b. returns1(parity, n, b) /\ (b = Odd \/ b = Even)
+
+theorem every_numeral_has_a_parity :
+  forall n. tick(n) -> hasParity(n) /\ hasParity(S :: n)
+proof
+  intro n
+  induction n as tag rest ihTag ih
+  { intro number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    split
+    { exists Even split { evaluate } { right reflexivity } }
+    { exists Odd split { evaluate } { left reflexivity } }
+  }
+  { intro number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have smaller : tick(rest) { evaluate }
+    cases ih smaller as [[bit computed valid] next]
+    split { exact next }
+    { exists bit split { evaluate } { exact valid } }
+  }
+qed
+
+def tracker = fun p -> fun z -> case z of
+  { [e, s] -> case scan s (p :: e :: s) of
+      { Some n -> parity n :: n ; _ -> Default } }
+
+notation tracking(p) := Clo [p] code[z, p](case z of
+  { [e, s] -> case scan s (p :: e :: s) of
+      { Some n -> parity n :: n ; _ -> Default } })
+
+theorem compiling_the_tracker : forall p. applies(tracker, p, tracking(p))
+proof
+  intro p evaluate
+qed
+
+theorem reading_the_tracker :
+  forall p e s. tick(s) ->
+    (returns2(scan, s, p :: e :: s, None) /\ applies(tracking(p), [e, s], Default))
+    \/ (exists n b. returns2(scan, s, p :: e :: s, Some n) /\ tick(n)
+        /\ returns1(parity, n, b) /\ (b = Odd \/ b = Even) /\ applies(tracking(p), [e, s], b :: n))
+proof
+  intro p e s number
+  cases the_scan_finds_the_least_bounded_report[s, p, e, s] number as [x computed real bounded]
+  cases a_real_report_is_an_option real as [n shape valid]
+  { rewrite h in computed left split { exact computed } { evaluate } }
+  { rewrite shape in computed
+    cases every_numeral_has_a_parity valid as [[b colour bit] next]
+    right exists n b
+    split { exact computed }
+    { split { exact valid }
+      { split { exact colour } { split { exact bit } { evaluate } } }
+    }
+  }
+qed
+
+theorem tracking_is_binary : forall p. binary(tracking(p))
+proof
+  intro p e s b n number read
+  cases reading_the_tracker[p, e, s] number as [cost info]
+  { have clash := evaluates_one_value read info contradiction }
+  { cases info as [c computed valid colour bit given]
+    cases evaluates_one_value read given as [same rest]
+    rewrite same exact bit
+  }
+qed
+
+theorem tracking_counts_down : forall p. countdown(tracking(p))
+proof
+  intro p
+  split
+  { intro e evaluate }
+  { split
+    { intro e s number
+      cases reading_the_tracker[p, e, s] number as [n info]
+      { exists Default exact info }
+      { cases info as [b computed valid colour bit given]
+        exists (b :: n) exact given
+      }
+    }
+    { intro e s r q number first second
+      cases reading_the_tracker[p, e, s] number as [n info]
+      { rewrite (evaluates_one_value first info)
+        cases reading_the_tracker[p, e, S :: s] (next_tick number) as [m next]
+        { left exact evaluates_one_value second next }
+        { cases next as [c computed valid colour bit given]
+          right exists c m split { exact evaluates_one_value second given }
+          { split { exact valid } { left reflexivity } }
+        }
+      }
+      { cases info as [b current isN colourB bitB read]
+        rewrite (evaluates_one_value first read)
+        cases reading_the_tracker[p, e, S :: s] (next_tick number) as [m next]
+        { cases each_new_scan_respects_the_previous_minimum number current m
+            as [i impossible valid lower] contradiction
+        }
+        { cases next as [c later isM colourC bitC given]
+          rewrite (evaluates_one_value second given)
+          cases each_new_scan_respects_the_previous_minimum number current later
+            as [i [same rest] valid lower]
+          rewrite <- same in lower
+          cases lower as [limit test]
+          { rewrite lower1 in colourC
+            rewrite (evaluates_one_value colourC colourB)
+            rewrite lower1 left reflexivity
+          }
+          { right exists c m split { reflexivity }
+            { split { exact isM }
+              { right exists b n split { reflexivity } { exists limit exact test } }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+define indexCorrect(p, d, t) :=
+  forall e. sameName(e, d) ->
+    (forall n. indexHit(p, e, n) -> (forall m. indexHit(p, e, m) -> not before(m, n)) ->
+       returns1(parity, n, t))
+    /\ (not (exists n. indexHit(p, e, n)) -> t = Even)
+
+define stays(p, e, s, r) :=
+  forall j. tick(j) -> byTick(s, j) -> applies(tracking(p), [e, j], r)
+
+theorem a_stable_default_excludes_every_index_hit :
+  forall p e s. tick(s) -> stays(p, e, s, Default) -> not (exists n. indexHit(p, e, n))
+proof
+  intro p e s number stable some
+  cases some as [n seen]
+  cases every_index_hit_eventually_bounds_the_scan seen as [q isQ bound]
+  cases ticks_meet number isQ as [j isJ afterS afterQ]
+  have fixed := stable isJ afterS
+  cases reading_the_tracker[p, e, j] isJ as [m info]
+  { cases bound isJ afterQ m as [i impossible valid lower] contradiction }
+  { cases info as [c current valid colour bit read]
+    have clash := evaluates_one_value fixed read contradiction
+  }
+qed
+
+theorem a_stable_finite_reading_is_minimal :
+  forall p e s b n. tick(s) -> stays(p, e, s, b :: n) ->
+    forall m. indexHit(p, e, m) -> not before(m, n)
+proof
+  intro p e s b n number stable m seen
+  cases every_index_hit_eventually_bounds_the_scan seen as [q isQ bound]
+  cases ticks_meet number isQ as [j isJ afterS afterQ]
+  have fixed := stable isJ afterS
+  cases reading_the_tracker[p, e, j] isJ as [rank info]
+  { have clash := evaluates_one_value fixed info contradiction }
+  { cases info as [c current valid colour bit read]
+    cases evaluates_one_value fixed read as [same equal]
+    cases seen as [i isI isM report]
+    rewrite equal
+    exact a_bound_rules_out_a_lower_report isM (bound isJ afterQ current)
+  }
+qed
+
+theorem tracking_preserves_index_correctness :
+  forall p d t. indexCorrect(p, d, t) -> correctOn(tracking(p), d, t)
+proof
+  intro p d t correct e s r names number stable
+  cases correct[e] names as [least silent]
+  split
+  { intro initial rewrite initial in stable
+    exact silent (a_stable_default_excludes_every_index_hit[p, e, s] number stable)
+  }
+  { intro b n finite rewrite finite in stable
+    have now : byTick(s, s) { left reflexivity }
+    have fixed := stable number now
+    cases reading_the_tracker[p, e, s] number as [rank info]
+    { have clash := evaluates_one_value fixed info contradiction }
+    { cases info as [c current valid colour bit read]
+      cases evaluates_one_value fixed read as [same equal]
+      rewrite <- equal in current
+      rewrite <- equal in colour
+      have seen := each_finite_scan_result_is_a_hit number current
+      have best := a_stable_finite_reading_is_minimal[p, e, s, b, n] number stable
+      rewrite same exact evaluates_one_value colour (least seen best)
+    }
+  }
+qed
