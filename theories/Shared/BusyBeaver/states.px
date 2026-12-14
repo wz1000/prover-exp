@@ -1,6 +1,6 @@
--- Non-halting by a closed set of states: from a configuration in one of
--- them, every slot of every state of the set holds an action that does
--- not halt and goes to a state of the set.
+-- Non-halting by a closed set of states: the configuration is in one of
+-- them, and every slot of every state of the set holds an action that
+-- does not halt and goes to a state of the set.
 
 import languages
 

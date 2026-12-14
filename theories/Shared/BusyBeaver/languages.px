@@ -1,7 +1,7 @@
 -- Non-halting by a closed tape language: two automata read the cells left
 -- and right of the head from the far end inwards, and a finite set of
 -- (state, left automaton state, scanned bit, right automaton state) holds
--- the start and is closed under a step. A certificate is
+-- a configuration and is closed under a step. A certificate is
 -- [dl, il, sl, dr, ir, sr, set]: for each side an automaton (a table read
 -- through tmSlot), its initial state and a list of its states.
 

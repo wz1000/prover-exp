@@ -76,7 +76,8 @@ def rec everyChild = fun go acts -> case acts of
   { a :: more -> if go a then everyChild go more else False
   ; _ -> True }
 
--- One step of the run at a node, with self to explore what follows.
+-- One step of the run at a node, with self to explore what follows. A
+-- new table is first asked for a closed set of states.
 def exploreNode = fun self ctx g node -> case ctx of
   { [n, bound, sigma, acts, trusted, pairs] -> (case node of { [j, c, es] ->
       (case tmStep (Table :: es) c of
@@ -84,7 +85,10 @@ def exploreNode = fun self ctx g node -> case ctx of
         ; Stops d -> less (tmOnes d) (S :: sigma)
         ; Stuck -> (case c of { Conf q l s r ->
             if less q n
-            then (let key = q :: bitOf s in everyChild (fun a -> self ctx g [j, c, (key :: a) :: es]) acts)
+            then (let key = q :: bitOf s in everyChild (fun a ->
+              (let child = (key :: a) :: es in
+               if statesCheck (Table :: child) (statesFind (Table :: child) c) c then True
+               else self ctx g [j, c, child])) acts)
             else False })
         ; _ -> False }) }) }
 
@@ -92,7 +96,6 @@ def exploreNode = fun self ctx g node -> case ctx of
 def rec explore = fun ctx f node -> case f of
   { S :: g -> (case ctx of { [n, bound, sigma, acts, trusted, pairs] -> (case node of { [j, c, es] ->
       if member node trusted then True
-      else if statesCheck (Table :: es) (statesFind (Table :: es) c) c then True
       else if j == bound then ctlCheck (Table :: es) (ctlFind (Table :: es) pairs c) c
       else exploreNode explore ctx g node }) })
   ; _ -> False }
@@ -198,6 +201,24 @@ define soundExplorer(self, n, bound, sigma, acts, trusted, pairs, g) :=
   forall j c es. returns3(self, [n, bound, sigma, acts, trusted, pairs], g, [j, c, es], True) ->
     runs(Table :: es, j, startConf, c) -> tick(j) -> byTick(j, bound) -> coveredBy(n, bound, sigma, es)
 
+-- A node from whose configuration the table runs for ever covers every
+-- extension: none of them halts.
+theorem running_on_from_the_node_covers_it :
+  forall n bound sigma j c es. runs(Table :: es, j, startConf, c) ->
+    (forall k. tick(k) -> exists d. runs(Table :: es, k, c, d)) -> coveredBy(n, bound, sigma, es)
+proof
+  intro n bound sigma j c es running forever m2 wider isMachine haltTime haltConf halting
+  have forever2 : forall k. tick(k) -> exists d. runs(m2, k, c, d)
+    { intro k isK
+      cases forever isK as [d going]
+      exists d
+      exact a_run_is_a_run_of_an_extension wider going
+    }
+  exfalso
+  exact running_on_for_ever_rules_out_an_ending (a_run_is_a_run_of_an_extension wider running)
+    forever2 halting
+qed
+
 theorem exploring_a_node :
   forall self n bound sigma acts trusted pairs g j c es.
     tick(bound) -> tick(sigma) -> listsActions(n, acts) ->
@@ -251,33 +272,21 @@ proof
     intro m2 wider isMachine
     cases isMachine smaller (a_bit_is_zero_or_one bit) as [chosen isAction slot]
     have own := a_slot_reads_a_bit slot (a_bit_is_its_own_bit bit) bit
-    cases every_child_passes children (listed isAction) as [kk calling]
-    symex calling depth 4 opaque bitOf
-    have childRun : returns3(self, [n, bound, sigma, acts, trusted, pairs], g,
-      [j, Conf cq cl cs cr, ((cq :: keyBit) :: chosen) :: es], True) { evaluate }
     have fill := filling_a_slot_extends_the_table[cq, cs, keyBit, chosen, es] bit undefined
     have childRuns := a_run_is_a_run_of_an_extension fill running
     have outer := a_machine_extends_the_filled_table wider own bit
-    exact (sound childRun childRuns isJ within) outer isMachine
-  }
-qed
-
--- A node from whose configuration the table runs for ever covers every
--- extension: none of them halts.
-theorem running_on_from_the_node_covers_it :
-  forall n bound sigma j c es. runs(Table :: es, j, startConf, c) ->
-    (forall k. tick(k) -> exists d. runs(Table :: es, k, c, d)) -> coveredBy(n, bound, sigma, es)
-proof
-  intro n bound sigma j c es running forever m2 wider isMachine haltTime haltConf halting
-  have forever2 : forall k. tick(k) -> exists d. runs(m2, k, c, d)
-    { intro k isK
-      cases forever isK as [d going]
-      exists d
-      exact a_run_is_a_run_of_an_extension wider going
+    cases every_child_passes children (listed isAction) as [kk calling]
+    symex calling depth 4 opaque bitOf statesCheck statesFind
+    { find Eval checkDepth [whole, chosenSet, childTable] checkCode True as checkBody
+      have checked : returns3(statesCheck, childTable, chosenSet, whole, True) { evaluate }
+      exact (running_on_from_the_node_covers_it[n, bound, sigma] childRuns
+        (a_checked_state_set_keeps_the_machine_running checked)) outer isMachine
     }
-  exfalso
-  exact running_on_for_ever_rules_out_an_ending (a_run_is_a_run_of_an_extension wider running)
-    forever2 halting
+    { have childRun : returns3(self, [n, bound, sigma, acts, trusted, pairs], g,
+        [j, Conf cq cl cs cr, ((cq :: keyBit) :: chosen) :: es], True) { evaluate }
+      exact (sound childRun childRuns isJ within) outer isMachine
+    }
+  }
 qed
 
 -- The tree is sound: when it accepts a node, every classical machine
@@ -310,14 +319,9 @@ proof
       rewrite <- isRest in isG
       cases passing as [k testing]
       rewrite isS in testing
-      symex testing depth 6 opaque exploreNode member ctlCheck ctlFind statesCheck statesFind
+      symex testing depth 6 opaque exploreNode member ctlCheck ctlFind
       { have isTrusted : oneOf([j, c, es], trusted) { evaluate }
         exact trust isTrusted
-      }
-      { find Eval checkDepth [c, chosen, Table :: es] checkCode True as checkBody
-        have checked : returns3(statesCheck, Table :: es, chosen, c, True) { evaluate }
-        exact running_on_from_the_node_covers_it[n, bound, sigma] running
-          (a_checked_state_set_keeps_the_machine_running checked)
       }
       { find Eval checkDepth [c, cert, Table :: es] checkCode True as checkBody
         have checked : returns3(ctlCheck, Table :: es, cert, c, True) { evaluate }
