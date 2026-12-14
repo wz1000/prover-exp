@@ -1,0 +1,59 @@
+import ../interface
+
+define leastIndex(p, e, t) :=
+  forall n. indexHit(p, e, n) -> (forall m. indexHit(p, e, m) -> not before(m, n)) ->
+    returns1(parity, n, t)
+
+define missesIndex(p, e) := not (exists n. indexHit(p, e, n))
+
+define twoIndex(p, q, d, t) :=
+  forall e. sameName(e, d) ->
+    leastIndex(p, e, t) /\ (missesIndex(p, e) ->
+      leastIndex(q, e, t) /\ (missesIndex(q, e) -> t = Even))
+
+define leastOpen(g, d, t) :=
+  forall n. openHit(g, d, n) -> (forall m. openHit(g, d, m) -> not before(m, n)) ->
+    returns1(parity, n, t)
+
+define missesOpen(g, d) := not (exists n. openHit(g, d, n))
+
+define twoOpen(g, h, d, t) :=
+  leastOpen(g, d, t) /\ (missesOpen(g, d) -> classifies(h, d, t))
+
+define twoFamily(f, d, t) :=
+  forall u k. boundedName(u, k, d) ->
+    exists g h. returns2(f, u, k, g :: h) /\ twoOpen(g, h, d, t)
+
+theorem same_name_transitive :
+  forall a b c. sameName(a, b) -> sameName(b, c) -> sameName(a, c)
+proof
+  intro a b c first second x
+  cases first[x] as [toB fromB]
+  cases second[x] as [toC fromC]
+  split
+  { intro seen exact toC (toB seen) }
+  { intro seen exact fromB (fromC seen) }
+qed
+
+theorem two_blocks_depend_only_on_observations :
+  forall g h d e t. sameName(d, e) -> twoOpen(g, h, d, t) -> twoOpen(g, h, e, t)
+proof
+  intro g h d e t equal result
+  cases result as [least higher]
+  split
+  { intro r seen best
+    cases open_hits_depend_only_on_observations[g, d, e, r] equal as [toE toD]
+    apply least (toD seen)
+    intro s offered
+    cases open_hits_depend_only_on_observations[g, d, e, s] equal as [forward backward]
+    exact best (forward offered)
+  }
+  { intro none
+    have silent : missesOpen(g, d) {
+      intro some cases some as [r seen]
+      cases open_hits_depend_only_on_observations[g, d, e, r] equal as [toE toD]
+      apply none exists r exact toE seen
+    }
+    exact a_classification_depends_only_on_observations[h, d, e, t] equal (higher silent)
+  }
+qed

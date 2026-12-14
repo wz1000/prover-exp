@@ -1,0 +1,75 @@
+import priority
+import ../reverse
+
+def separate = fun side f -> fun u k -> case f u k of
+  { g :: h -> if side == Low then g else h }
+
+notation part(side, f) := Clo [f, side] code[u, f, side](fun k -> case f u k of
+  { g :: h -> if side == Low then g else h })
+
+def twoBackward = fun f ->
+  backward (separate Low f) :: backward (separate High f)
+
+theorem separating_two_blocks :
+  forall f side. returns2(separate, side, f, part(side, f))
+proof
+  intro f side evaluate
+qed
+
+theorem compilation_of_two_projections :
+  forall f. applies(twoBackward, f, pulled(part(Low, f)) :: pulled(part(High, f)))
+proof
+  intro f
+  have first := separating_two_blocks[f, Low]
+  have second := separating_two_blocks[f, High]
+  have low := compiling_the_index_test[part(Low, f)]
+  have high := compiling_the_index_test[part(High, f)]
+  evaluate
+qed
+
+theorem projecting_a_slice :
+  forall f e k g h. returns2(f, e, k, g :: h) ->
+    returns2(part(Low, f), e, k, g) /\ returns2(part(High, f), e, k, h)
+proof
+  intro f e k g h both
+  cases both as [limit run] symex run depth 2
+  split { evaluate } { evaluate }
+qed
+
+theorem pulling_back_a_least_hit :
+  forall f e k g t. returns2(budget, e, 0, k) -> returns2(f, e, k, g) -> leastOpen(g, e, t) ->
+    leastIndex(pulled(f), e, t)
+proof
+  intro f e k g t count family least n seen best
+  have covered := every_reported_rank_is_covered[f, e, k, g, n] count family seen
+  apply least[n] covered
+  intro m other
+  exact best (every_covered_rank_is_reported[f, e, k, g, m] count family other)
+qed
+
+theorem uniform_reverse_at_omega_twice :
+  forall f. exists p q. applies(twoBackward, f, p :: q) /\
+    (forall d t. twoFamily(f, d, t) -> twoIndex(p, q, d, t))
+proof
+  intro f
+  exists pulled(part(Low, f)) pulled(part(High, f))
+  split { exact compilation_of_two_projections[f] }
+  { intro d t correct e names
+    cases each_program_supplies_its_own_slice[e] as [k count valid short]
+    have bounded : boundedName(e, k, d) { exists e split { exact short } { exact names } }
+    cases correct[e, k] bounded as [g h family result]
+    have reverseNames : sameName(d, e) {
+      intro x cases names[x] as [toD toE] split { exact toE } { exact toD }
+    }
+    cases two_blocks_depend_only_on_observations[g, h, d, e, t] reverseNames result as [least higher]
+    cases projecting_a_slice family as [low high]
+    split { exact pulling_back_a_least_hit[part(Low, f), e, k, g, t] count low least }
+    { intro silent
+      have none : missesOpen(g, e) {
+        intro some cases some as [n seen]
+        apply silent exists n exact every_covered_rank_is_reported[part(Low, f), e, k, g, n] count low seen
+      }
+      exact pulling_back_preserves_classification[part(High, f), e, k, h, t] count high (higher none)
+    }
+  }
+qed
