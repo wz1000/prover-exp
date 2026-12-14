@@ -45,6 +45,7 @@ import Shared.Denotation.DenoteVeblen
 import Shared.Difference.Copy
 import Shared.Difference.Finite
 import Shared.Difference.Score
+import Shared.Difference.Matrix
 import Shared.Evaluation.Decision
 import Shared.Ordinals.Cantor
 import Shared.Ordinals.GammaZero
