@@ -1,0 +1,118 @@
+import challenges
+
+def lastBeep = fun p r -> case readPair r of
+  { t :: s -> if advances r (p :: t) (challenge r (p :: t)) then t else r }
+
+notation beeper(p) :=
+  Clo [p] code[r, p](case readPair r of
+    { t :: s -> if advances r (p :: t) (challenge r (p :: t)) then t else r })
+
+theorem building_the_beeper :
+  forall p. applies(lastBeep, p, beeper(p))
+proof
+  intro p evaluate
+qed
+
+theorem each_round_reports_a_win_or_its_own_number :
+  forall p r. feeds(p) -> tick(r) ->
+    applies(beeper(p), r, r) \/ (exists t. tick(t) /\ winAt(p, t, r) /\ applies(beeper(p), r, t))
+proof
+  intro p r total isR
+  cases every_number_reads_a_pair isR as [t s cell]
+  cases cell as [number isT isS read write]
+  cases challenges_progress isR total isT as [j now]
+  cases now as [isJ later current bound earlier]
+  cases testing_a_challenge total isT isR isJ as [tested allowed]
+  { right exists t split { exact isT }
+    { split { exists j split { exact current } { exact tested } } { evaluate } } }
+  { left evaluate }
+qed
+
+theorem the_beeper_is_a_numerical_stream :
+  forall p. feeds(p) -> digitsOnly(beeper(p))
+proof
+  intro p total split
+  { intro r isR
+    cases each_round_reports_a_win_or_its_own_number total isR as [t isT won printed]
+    { exists r t exact h }
+    { exists t exact printed } }
+  { intro r x event cases event as [isR seen]
+    cases each_round_reports_a_win_or_its_own_number total isR as [t isT won printed]
+    { have result : applies(beeper(p), r, r) { exists t exact h }
+      rewrite (evaluates_one_value seen result) exact isR }
+    { rewrite (evaluates_one_value seen printed) exact isT } }
+qed
+
+theorem printing_a_win :
+  forall p t r j s. address(r, t, s) -> pendingAt(p, t, r, j) -> advance(p, t, r, j) ->
+    applies(beeper(p), r, t)
+proof
+  intro p t r j s cell current pass
+  cases cell as [number first second read write] evaluate
+qed
+
+theorem every_win_is_reported :
+  forall p t r. feeds(p) -> tick(t) -> tick(r) -> winAt(p, t, r) -> applies(beeper(p), r, t)
+proof
+  intro p t r total isT isR won
+  cases won as [j pending pass]
+  cases challenges_progress isR total isT as [m now]
+  cases now as [isM later current bound earlier]
+  rewrite (evaluates_one_value pending current) in pass
+  cases testing_a_challenge total isT isR isM as [tested allowed]
+  { cases allowed as [alive s cell echo]
+    exact printing_a_win cell current pass }
+  { have absurd := evaluates_one_value pass tested contradiction }
+qed
+
+theorem a_recurring_output_is_the_latest_final_beep :
+  forall p t. feeds(p) -> recurs(beeper(p), t) -> latestFinal(p, t)
+proof
+  intro p t total often
+  have isT := recurring_digits_are_numerals (the_beeper_is_a_numerical_stream total) often
+  apply a_repeated_winner_is_the_latest_final_beep total isT
+  intro b isB
+  cases ticks_meet isB (next_tick isT) as [m isM after later]
+  cases often isM as [r event high]
+  cases event as [isR seen]
+  cases each_round_reports_a_win_or_its_own_number total isR as [a isA won printed]
+  { have result : applies(beeper(p), r, r) { exists a exact h }
+    have strict := a_successor_bound_is_strict isT isR
+      (ticks_compose (next_tick isT) isM isR later high)
+    rewrite (evaluates_one_value seen result) in strict
+    exfalso exact no_tick_precedes_itself isR strict }
+  { rewrite (evaluates_one_value seen printed)
+    exists r split { exact isR }
+    { split { exact ticks_compose isB isM isR after high } { exact won } } }
+qed
+
+theorem a_final_beep_cannot_follow_the_latest :
+  forall p t u. latestFinal(p, t) -> finalAt(p, u) -> not before(t, u)
+proof
+  intro p t u best last later
+  cases best as [valid guests] cases last as [isU never]
+  cases guests isU later as [x event often]
+  cases a_repeating_guest_can_meet_any_deadline isU event often isU as [s isS high echo]
+  exact never isS echo
+qed
+
+theorem the_latest_final_beep_is_the_sole_recurring_output :
+  forall p t. feeds(p) -> latestFinal(p, t) -> soleAnswer(beeper(p), t)
+proof
+  intro p t total best
+  cases best as [last guests] cases last as [isT never]
+  cases the_beeper_is_a_numerical_stream total as [stream numbers]
+  split { exact stream }
+  { split
+    { intro b isB
+      cases the_latest_final_beep_keeps_winning total best isB as [r isR level won]
+      exists r split { split { exact isR } { exact every_win_is_reported total isT isR won } }
+      { exact level } }
+    { intro u often
+      have other := a_recurring_output_is_the_latest_final_beep total often
+      cases other as [final rest] cases final as [isU stopped]
+      cases tick_comparison isU isT as [d run]
+      { exact h }
+      { exfalso apply a_final_beep_cannot_follow_the_latest other last exists d exact run }
+      { exfalso apply a_final_beep_cannot_follow_the_latest best final exists d exact run } } }
+qed
