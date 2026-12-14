@@ -1,0 +1,281 @@
+import ../../../self/formula
+import ../Evaluation/evaluation
+
+define tick(k) := returns1(isNumber, k, True)
+
+theorem first_tick : tick(0)
+proof
+  evaluate
+qed
+
+theorem next_tick : forall k. tick(k) -> tick(S :: k)
+proof
+  intro k ok
+  evaluate
+qed
+
+theorem previous_tick : forall k. tick(S :: k) -> tick(k)
+proof
+  intro k ok
+  cases ok as [level run]
+  symex run depth 5 opaque isNumber
+  evaluate
+qed
+
+theorem tick_cases : forall k. tick(k) -> k = 0 \/ (exists j. k = S :: j /\ tick(j))
+proof
+  intro k ok
+  cases ok as [level run]
+  symex run depth 6 opaque isNumber
+  { left reflexivity }
+  { right
+    find Eval fuel (rest :: env) body True as recurse
+    exists rest
+    split { reflexivity } { evaluate }
+  }
+qed
+
+def rec earlier = fun i k ->
+  case k of
+    { S :: j -> case i of { 0 -> True ; S :: h -> earlier h j ; _ -> False }
+    ; _ -> False
+    }
+
+define before(i, k) := returns2(earlier, i, k, True)
+define byTick(i, k) := i = k \/ before(i, k)
+
+theorem none_before_zero : forall i. not before(i, 0)
+proof
+  intro i earlierYet
+  cases earlierYet as [k run]
+  symex run depth 5 opaque earlier
+qed
+
+theorem before_successors : forall i j. before(i, j) -> before(S :: i, S :: j)
+proof
+  intro i j less
+  evaluate
+qed
+
+theorem before_predecessors : forall i j. before(S :: i, S :: j) -> before(i, j)
+proof
+  intro i j less
+  cases less as [k run]
+  symex run depth 7 opaque earlier
+  evaluate
+qed
+
+theorem tick_comparison :
+  forall i j. tick(i) -> tick(j) -> byTick(i, j) \/ before(j, i)
+proof
+  intro i
+  induction i as tag rest ihTag ih
+  { intro j isI isJ
+    cases isI as [d run]
+    symex run depth 5 opaque isNumber
+    left
+    cases tick_cases isJ as [step shape number]
+    { left symmetry assumption }
+    { right rewrite shape evaluate }
+  }
+  { intro j isI isJ
+    cases isI as [d run]
+    symex run depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases tick_cases isJ as [step shape number]
+    { right rewrite h evaluate }
+    { rewrite shape
+      cases ih[step] isRest number as [clockDepth comparison]
+      { left left rewrite h reflexivity }
+      { left right evaluate }
+      { right evaluate }
+    }
+  }
+qed
+
+theorem no_tick_precedes_itself : forall i. tick(i) -> not before(i, i)
+proof
+  intro i
+  induction i as tag rest ihTag ih
+  { intro number less
+    cases number as [d run]
+    symex run depth 5 opaque isNumber
+    exact none_before_zero less
+  }
+  { intro number less
+    cases number as [d run]
+    symex run depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    exact ih isRest (before_predecessors less)
+  }
+qed
+
+theorem ticks_chain :
+  forall k i j. tick(k) -> tick(i) -> tick(j) ->
+    before(i, j) -> before(j, k) -> before(i, k)
+proof
+  intro k
+  induction k as tag rest ihTag ih
+  { intro i j isK isI isJ first second
+    cases isK as [d run]
+    symex run depth 5 opaque isNumber
+    exfalso exact none_before_zero second
+  }
+  { intro i j isK isI isJ first second
+    cases isK as [d run]
+    symex run depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases tick_cases isI as [predI shapeA natA]
+    { rewrite h evaluate }
+    { cases tick_cases isJ as [predJ shapeB natB]
+      { rewrite h in first exfalso exact none_before_zero first }
+      { rewrite shapeA in first
+        rewrite shapeB in first
+        rewrite shapeB in second
+        rewrite shapeA
+        exact before_successors (ih[predI, predJ] isRest natA natB
+          (before_predecessors first) (before_predecessors second))
+      }
+    }
+  }
+qed
+
+theorem before_next : forall k. tick(k) -> before(k, S :: k)
+proof
+  intro k
+  induction k as tag rest ihTag ih
+  { intro number
+    cases number as [d run]
+    symex run depth 5 opaque isNumber
+    evaluate
+  }
+  { intro number
+    cases number as [d run]
+    symex run depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    exact before_successors (ih isRest)
+  }
+qed
+
+theorem ticks_compose :
+  forall i j k. tick(i) -> tick(j) -> tick(k) -> byTick(i, j) -> byTick(j, k) -> byTick(i, k)
+proof
+  intro i j k isI isJ isK first second
+  cases first as [d run]
+  { rewrite first1 exact second }
+  { cases second as [d2 run2]
+    { rewrite <- second1 exact first }
+    { right
+      have less : before(i, j) { exists d exact run }
+      have more : before(j, k) { exists d2 exact run2 }
+      exact ticks_chain isK isI isJ less more
+    }
+  }
+qed
+
+theorem before_a_successor :
+  forall i j. tick(i) -> tick(j) -> before(i, S :: j) -> byTick(i, j)
+proof
+  intro i
+  induction i as tag rest ihTag ih
+  { intro j isI isJ less
+    cases isI as [d run]
+    symex run depth 5 opaque isNumber
+    cases tick_cases isJ as [step shape number]
+    { left symmetry assumption }
+    { right rewrite shape evaluate }
+  }
+  { intro j isI isJ less
+    cases isI as [d run]
+    symex run depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    have below := before_predecessors less
+    cases tick_cases isJ as [step shape number]
+    { rewrite h in below exfalso exact none_before_zero below }
+    { rewrite shape in below
+      rewrite shape
+      cases ih[step] isRest number below as [clockDepth comparison]
+      { left rewrite h reflexivity }
+      { right evaluate }
+    }
+  }
+qed
+
+theorem through_then_before :
+  forall i j. tick(i) -> tick(j) -> byTick(i, j) -> before(i, S :: j)
+proof
+  intro i j isI isJ level
+  cases level as [d run]
+  { rewrite level1 exact before_next isJ }
+  { have less : before(i, j) { exists d exact run }
+    exact ticks_chain (next_tick isJ) isI isJ less (before_next isJ)
+  }
+qed
+
+theorem ticks_meet :
+  forall i j. tick(i) -> tick(j) -> exists k. tick(k) /\ byTick(i, k) /\ byTick(j, k)
+proof
+  intro i j isI isJ
+  cases tick_comparison isI isJ as [d run]
+  { exists j split { exact isJ } { split { left assumption } { left reflexivity } } }
+  { exists j split { exact isJ } { split { right exists d exact run } { left reflexivity } } }
+  { exists i split { exact isI } { split { left reflexivity } { right exists d exact run } } }
+qed
+
+theorem later_ticks_lift_depth :
+  forall i j. tick(i) -> tick(j) -> byTick(i, j) -> within(i, j)
+proof
+  intro i
+  induction i as tag rest ihTag ih
+  { intro j isI isJ level
+    apply within_any_depth
+    intro n same
+    exact atom[S, n] same
+  }
+  { intro j isI isJ level
+    cases isI as [d run]
+    symex run depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases level as [limit test]
+    { rewrite level1 intro code1 rho value1 call exact call }
+    { have less : before(S :: rest, j) { exists limit exact test }
+      cases tick_cases isJ as [step shape number]
+      { rewrite h in less exfalso exact none_before_zero less }
+      { rewrite shape in less
+        rewrite shape
+        apply within_under_successors
+        apply ih[step] isRest number
+        right exact before_predecessors less
+      }
+    }
+  }
+qed
+
+theorem a_tick_bounds_every_depth :
+  forall k. exists n. tick(n) /\ within(k, n)
+proof
+  intro k
+  induction k as tag rest forTag forRest
+  { exists 0
+    split { exact first_tick }
+    { apply within_any_depth
+      intro j equal
+      exact atom[S, j] equal
+    }
+  }
+  { by_cases tag = S as step
+    { cases forRest as [m number lifts]
+      exists (S :: m)
+      split { exact next_tick number }
+      { rewrite step exact within_under_successors[rest, m] lifts }
+    }
+    { exists 0
+      split { exact first_tick }
+      { apply within_any_depth
+        intro j equal
+        cases equal as [same restEqual]
+        exact step same
+      }
+    }
+  }
+qed
