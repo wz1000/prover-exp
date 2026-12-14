@@ -337,6 +337,8 @@ tests =
         , rests theories "theories/Shared/Accessibility/exact.px" "accessible_nodes_have_exactly_the_members_of_Nat"
         , rests theories "theories/Shared/Accessibility/loop.px" "a_converse_would_rule_out_the_loop"
         , rests theories "theories/Shared/Accessibility/induction.px" "graph_induction_excludes_the_loop"
+        , rests theories "theories/Shared/Accessibility/termination.px" "graph_induction_justifies_recursion"
+        , rests theories "theories/Shared/Accessibility/walk.px" "walk_termination_would_rule_out_the_loop"
         , testCase "the accessibility converse agrees with Agda" $ do
             loaded <- theories "theories/Shared/Accessibility/loop.px"
             rule <- theories "theories/Shared/Accessibility/induction.px"

@@ -1,0 +1,80 @@
+import induction
+
+define terminatesAt(p, x) := exists v. applies(p, x, v)
+
+notation onReturn(p) := Clo [p] code[x, p](let v = p x in Id Tree v v)
+notation terminationClaims(p) := saidLow(onReturn(p))
+
+theorem a_return_makes_a_true_test :
+  forall p x v. applies(p, x, v) -> applies(onReturn(p), x, Id Tree v v)
+proof
+  intro p x v call
+  cases call as [k ran] symex ran depth 1
+  evaluate
+qed
+
+theorem a_test_requires_a_return :
+  forall p x t. applies(onReturn(p), x, t) -> terminatesAt(p, x)
+proof
+  intro p x t call
+  cases call as [k ran]
+  symex ran depth 2
+  find Eval fuel (arg :: saved) body value as inner
+  exists value evaluate
+qed
+
+theorem termination_is_a_family_of_propositions :
+  forall p. propositionsHigh(terminationClaims(p))
+proof
+  intro p x
+  exists holdsLow(onReturn(p), x)
+  split { exact what_saidLow_makes[onReturn(p), x] }
+  { exact holding_low_is_a_proposition_at_level_one[onReturn(p), x] }
+qed
+
+theorem a_return_establishes_termination :
+  forall p x. terminatesAt(p, x) -> holdsAtHigh(terminationClaims(p), x)
+proof
+  intro p x result
+  cases result as [v call]
+  exists holdsLow(onReturn(p), x)
+  split { exact what_saidLow_makes[onReturn(p), x] }
+  { exact what_holds_low_stands_high (a_return_makes_a_true_test call)
+      an_identity_of_trees_is_a_type[v, v] an_equation_stands[v] }
+qed
+
+theorem termination_supplies_a_return :
+  forall p x. holdsAtHigh(terminationClaims(p), x) -> terminatesAt(p, x)
+proof
+  intro p x claim
+  cases claim as [made ran standing]
+  rewrite (a_program_returns_one_value ran what_saidLow_makes[onReturn(p), x]) in standing
+  cases what_stands_high_holds_low[onReturn(p), x] standing as [t w call valid member]
+  exact a_test_requires_a_return[p, x, t] call
+qed
+
+define terminationStep(s, p) :=
+  forall x. answers(s, x) -> (forall y. enumerated(s, y, x) -> terminatesAt(p, y)) -> terminatesAt(p, x)
+
+theorem graph_accessibility_justifies_recursion :
+  forall s p. terminationStep(s, p) -> forall x. graphAccessible(s, x) -> terminatesAt(p, x)
+proof
+  intro s p step x acc
+  apply termination_supplies_a_return[p, x]
+  apply acc[terminationClaims(p)] termination_is_a_family_of_propositions[p]
+  intro v total below
+  apply a_return_establishes_termination[p, v]
+  apply step[v] total
+  intro y edge
+  exact termination_supplies_a_return[p, y] (below[y] edge)
+qed
+
+define terminationInduction() :=
+  forall s p. terminationStep(s, p) -> forall x. node(s, x) type at 0 -> terminatesAt(p, x)
+
+theorem graph_induction_justifies_recursion :
+  graphInduction() -> terminationInduction()
+proof
+  intro rule s p step x formed
+  exact (graph_accessibility_justifies_recursion[s, p] step)[x] (rule[s, x] formed)
+qed

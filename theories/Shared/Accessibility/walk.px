@@ -1,0 +1,69 @@
+import termination
+
+notation walkCall() :=
+  App tripleCode(Quote Clo, Pair (Var 3) (Pair (Var 4) (Quote Nil)), Var 4) (Var 0)
+
+notation walkBody() :=
+  Split (App (Var 1) (Pair (Var 0) (Quote Nil))) walkCall() (Quote Nil)
+
+notation walk(s) := Clo [s, walkBody()] walkBody()
+
+theorem walking_stops_at_an_atom :
+  forall s x v. applies(s, x :: Nil, v) -> atomic(v) -> applies(walk(s), x, Nil)
+proof
+  intro s x v step atom
+  cases step as [k ran] symex ran depth 1
+  evaluate
+qed
+
+theorem walking_continues_at_a_successor :
+  forall s x y t v. applies(s, x :: Nil, y :: t) -> applies(walk(s), y, v) ->
+    applies(walk(s), x, v)
+proof
+  intro s x y t v step next
+  cases step as [k ran] symex ran depth 1
+  cases next as [j recursed] symex recursed depth 1
+  evaluate
+qed
+
+theorem walking_is_progressive : forall s. terminationStep(s, walk(s))
+proof
+  intro s x total below
+  cases total[Nil] as [v ran]
+  cases a_tree_is_a_pair_or_not[v] as [y t pair]
+  { rewrite pair in ran
+    have edge : enumerated(s, y, x) { exists Nil t exact ran }
+    cases below[y] edge as [w next]
+    exists w exact walking_continues_at_a_successor ran next }
+  { exists Nil exact walking_stops_at_an_atom ran h }
+qed
+
+define walksTerminate() := forall s x. node(s, x) type at 0 -> terminatesAt(walk(s), x)
+
+theorem walking_terminates_on_formed_nodes :
+  terminationInduction() -> walksTerminate()
+proof
+  intro rule s x formed
+  exact (rule[s, walk(s)] walking_is_progressive[s])[x] formed
+qed
+
+theorem walking_the_loop_never_returns :
+  forall k x v. not (Eval k [x, Nil, x, repeatStep(), walkBody()] walkCall() v)
+proof
+  intro k
+  induction k
+  { intro x v ran symex ran depth 1 }
+  { intro x v ran symex ran depth 1
+    { symex ran1 depth 1 apply ih1 }
+    { symex ran1 depth 1 } }
+qed
+
+theorem walk_termination_would_rule_out_the_loop :
+  walksTerminate() -> not (loopType() type at 0)
+proof
+  intro stops formed
+  cases stops[repeatStep(), Nil] formed as [v k ran]
+  symex ran depth 1
+  { symex ran1 depth 1 apply walking_the_loop_never_returns }
+  { symex ran1 depth 1 }
+qed
