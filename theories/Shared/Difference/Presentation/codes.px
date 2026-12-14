@@ -1,0 +1,168 @@
+import coordinates
+import ../tracker
+
+def rec readRank = fun r -> case r of
+  { 0 -> Low :: 0
+  ; 1 -> High :: 0
+  ; S :: S :: i -> case readRank i of { j :: n -> j :: S :: n } }
+
+def writeRank = fun pos -> case pos of
+  { j :: n -> if j == Low then score n Even else score n Odd }
+
+def rankOrder = fun r s -> case readRank r of
+  { i :: m -> case readRank s of
+      { j :: n -> if i == j then less m n else if i == Low then True else False } }
+
+def rankParity = fun r -> case readRank r of { j :: n -> parity n }
+
+theorem reading_even_and_odd_codes :
+  forall r. tick(r) ->
+    (exists j n. coordinate(readRank, r, j, n))
+    /\ (exists j n. coordinate(readRank, S :: r, j, n))
+proof
+  intro r
+  induction r as tag rest forTag ih
+  { intro number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    split
+    { exists Low 0 split { exact first_tick }
+      { split { evaluate }
+        { split { left reflexivity } { exact first_tick } } } }
+    { exists High 0 split { exact next_tick first_tick }
+      { split { evaluate }
+        { split { right reflexivity } { exact first_tick } } } }
+  }
+  { intro number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have prev : tick(rest) { evaluate }
+    cases ih prev as [[j n valid read sideJ isN] next]
+    split { exact next }
+    { exists j (S :: n) split { exact next_tick (next_tick prev) }
+      { split { evaluate }
+        { split { exact sideJ } { exact next_tick isN } } } }
+  }
+qed
+
+theorem reading_a_written_rank :
+  forall n j. tick(n) -> side(j) -> exists r. applies(writeRank, j :: n, r)
+    /\ coordinate(readRank, r, j, n)
+proof
+  intro n
+  induction n as tag rest forTag ih
+  { intro j number sideJ
+    cases number as [d run] symex run depth 5 opaque isNumber
+    cases sideJ
+    { rewrite sideJ1 exists 0 split { evaluate }
+      { split { exact first_tick }
+        { split { evaluate } { split { left reflexivity } { exact first_tick } } } } }
+    { rewrite sideJ1 exists 1 split { evaluate }
+      { split { exact next_tick first_tick }
+        { split { evaluate } { split { right reflexivity } { exact first_tick } } } } }
+  }
+  { intro j number sideJ
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have prev : tick(rest) { evaluate }
+    cases ih[j] prev sideJ as [oldCode computed valid read sideCode isN]
+    exists (S :: S :: oldCode) split
+    { cases computed as [limit call] symex call depth 5 opaque score
+      { evaluate } { evaluate } }
+    { split { exact next_tick (next_tick valid) }
+      { split { evaluate } { split { exact sideJ } { exact next_tick prev } } } }
+  }
+qed
+
+theorem comparing_ticks_returns :
+  forall m n. tick(m) -> tick(n) -> exists w. returns2(less, m, n, w)
+proof
+  intro m
+  induction m as tag rest forTag ih
+  { intro n isM isN
+    cases isM as [d run] symex run depth 5 opaque isNumber
+    cases tick_cases isN as [small shape valid]
+    { rewrite h evaluate_by_cases }
+    { rewrite shape evaluate_by_cases }
+  }
+  { intro n isM isN
+    cases isM as [d run] symex run depth 5 opaque isNumber
+    have prev : tick(rest) { evaluate }
+    cases tick_cases isN as [small shape valid]
+    { rewrite h evaluate_by_cases }
+    { rewrite shape cases ih[small] prev valid as [result computed]
+      exists result evaluate }
+  }
+qed
+
+theorem comparing_in_one_block :
+  forall r s j m n v. applies(readRank, r, j :: m) -> applies(readRank, s, j :: n) ->
+    returns2(less, m, n, v) -> returns2(rankOrder, r, s, v)
+proof
+  intro r s j m n v first second computed evaluate
+qed
+
+theorem comparing_across_the_boundary :
+  forall r s j m n. applies(readRank, r, High :: m) -> applies(readRank, s, j :: n) ->
+    not (High = j) -> returns2(rankOrder, r, s, False)
+proof
+  intro r s j m n first second different evaluate
+qed
+
+theorem the_code_order_compares_coordinates : respectsOrder(readRank, rankOrder)
+proof
+  intro r s i m j n first second
+  cases first as [isR readR tagI isM]
+  cases second as [isS readS tagJ isN]
+  split
+  { intro prior
+    by_cases i = j as same
+    { rewrite same in readR
+      cases comparing_ticks_returns isM isN as [v computed]
+      have result := comparing_in_one_block readR readS computed
+      rewrite (evaluates_one_value result prior) in computed
+      right split { exact same } { exact computed }
+    }
+    { cases tagI
+      { cases tagJ
+        { rewrite tagI1 in same rewrite tagJ1 in same exfalso apply same reflexivity }
+        { left split { exact tagI1 } { exact tagJ1 } }
+      }
+      { rewrite tagI1 in readR rewrite tagI1 in same
+        have other := comparing_across_the_boundary readR readS same
+        have clash := evaluates_one_value prior other contradiction }
+    }
+  }
+  { intro earlier
+    cases earlier as [same less]
+    { rewrite same in readR rewrite less in readS evaluate }
+    { rewrite same in readR evaluate }
+  }
+qed
+
+theorem returning_the_rank_parity :
+  forall r j n b. applies(readRank, r, j :: n) -> returns1(parity, n, b) -> applies(rankParity, r, b)
+proof
+  intro r j n b read bit evaluate
+qed
+
+theorem the_code_parity_reads_the_finite_tail : respectsParity(readRank, rankParity)
+proof
+  intro r j n t coord
+  cases coord as [valid read tag number]
+  split
+  { intro given
+    cases every_numeral_has_a_parity number as [[b colour bit] next]
+    have result := returning_the_rank_parity read colour
+    rewrite (evaluates_one_value given result) exact colour
+  }
+  { intro bit evaluate }
+qed
+
+theorem interleaved_codes_present_omega_twice :
+  blockPresentation(readRank, writeRank, rankOrder, rankParity)
+proof
+  split
+  { intro r number cases reading_even_and_odd_codes number as [result next] exact result }
+  { split { intro j n tag number exact reading_a_written_rank number tag }
+    { split { exact the_code_order_compares_coordinates }
+      { exact the_code_parity_reads_the_finite_tail } }
+  }
+qed
