@@ -8,7 +8,7 @@
 -- @Pair@ has a variable somewhere in it. A bound variable is the number
 -- of binders between it and its own. A proof is a rule of "Kernel.Thm"
 -- with its arguments in order, hints left out, and for a proof that has
--- a name the name alone.
+-- a name the name alone. MarkovNil cites the checker's fixed list key.
 module Encode
   ( term
   , formula
@@ -99,6 +99,7 @@ citing aTerm closedFormula body cite = go
       Fold p args d -> node "Fold" <$> sequence [pure (predicate p), list <$> traverse aTerm args, go d]
       Unfold d -> node "Unfold" <$> traverse go [d]
       EvalRun budget env code -> pure (node "EvalRun" [count budget, env, code])
+      MarkovNil -> pure (node "Cite" [list ["MarkovNil"]])
       Cited name _ -> pure (cite name)
 
 -- | The proofs a proof cites, directly or not, each once under its name
@@ -119,7 +120,7 @@ citations = reverse . snd . visit (mempty, [])
 bundle :: Proof -> Tree
 bundle p = list [list [Atom name :. proof sub | (name, sub) <- citations p], proof p]
 
--- | A proof that cites nothing, for a checker given no proofs to cite.
+-- | A proof needing no user citations. MarkovNil still needs the built-in entry.
 -- Each proof it cites comes once, as in 'bundle', as the proof of a
 -- hypothesis that is discharged around all that comes after it, and is
 -- assumed where it was cited. What each proves is found by checking it
@@ -129,7 +130,10 @@ bundle p = list [list [Atom name :. proof sub | (name, sub) <- citations p], pro
 --
 -- > ImpE (ImpI p1 (ImpE (ImpI p2 (.. d ..)) d2)) d1
 standalone :: Proof -> Either Error Tree
-standalone whole = do
+standalone = standaloneWith defaultLogic
+
+standaloneWith :: Logic -> Proof -> Either Error Tree
+standaloneWith logic whole = do
   proved <- foldM (\done (name, sub) -> (\s -> Map.insert name s done) <$> found done sub) mempty cited
   let statements = Map.map (formula . (.concl)) proved
       assumed = Map.map (\p -> node "Assume" [p]) statements
@@ -147,7 +151,7 @@ standalone whole = do
         if null s.hyps then Right s else Left (Error "Cite: a cited proof rests on hypotheses" (Set.toList s.hyps))
     replay done (Proof rule) = case rule of
       Cited name _ -> Right (done Map.! name)
-      _ -> traverse (replay done) rule >>= step
+      _ -> traverse (replay done) rule >>= stepWith logic
 
 -- | The terms and formulas made so far, closed and under a binder.
 data Seen = Seen
@@ -183,7 +187,7 @@ data Theorem = Theorem
 
 -- | The trees are made when they are first asked for.
 theorem :: Thm -> Theorem
-theorem thm = Theorem (first (\(Error rule _) -> rule) (standalone thm.proof)) (formula thm.concl)
+theorem thm = Theorem (first (\(Error rule _) -> rule) (standaloneWith thm.requires thm.proof)) (formula thm.concl)
 
 -- | What checking a proof came to: @Proved hyps concl@ with the
 -- hypotheses sorted as trees, or @Refused rule@.

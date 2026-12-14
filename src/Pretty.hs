@@ -106,5 +106,6 @@ sequent :: Sequent -> Doc ann
 sequent s = vsep (map formula (toList s.hyps) <> ["⊢" <+> formula s.concl])
 
 kernelError :: Error -> Doc ann
+kernelError (Error "MarkovNil: disabled" _) = "MarkovNil is disabled in base PX"
 kernelError (Error rule formulas) =
   vsep (("rule" <+> pretty rule <+> "does not apply") : map (indent 2 . formula) formulas)

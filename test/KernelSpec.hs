@@ -1,10 +1,13 @@
 module KernelSpec (tests) where
 
+import Control.Monad (forM_)
+import Data.Either (isLeft)
 import Data.List (sort)
+import Data.Set qualified as Set
 import Data.Void (absurd)
 import DeBruijn (pattern IZ)
 import Test.Tasty (TestTree, testGroup)
-import Test.Tasty.HUnit (Assertion, assertFailure, testCase, (@?=))
+import Test.Tasty.HUnit (Assertion, assertBool, assertFailure, testCase, (@?=))
 
 import Kernel.Code
 import Kernel.Definition (arity)
@@ -70,7 +73,38 @@ tests :: TestTree
 tests =
   testGroup
     "kernel"
-    [ testGroup
+    [ testGroup "MarkovNil"
+        [ testCase "enabled only in Markov mode" $ do
+            rejects (byWith Base MarkovNil)
+            rejects (by MarkovNil)
+            byWith WithMarkov MarkovNil `proves` markovNil
+            let actual = Proof (AllE x (Proof (Cited "mp" (Proof MarkovNil))))
+            assertBool "accepted a nested axiom" (isLeft (checkWith Base actual))
+        , testCase "a theorem carries the requirements of all its premises" $ do
+            mp <- either (assertFailure . show) pure (byWith WithMarkov MarkovNil)
+            rejects (byWith Base (Cited "mp" mp))
+            rejects (byWith Base (AllE x mp))
+            ordinary <- either (assertFailure . show) pure (byWith WithMarkov (Refl x))
+            byWith Base (Cited "mp" ordinary) `proves` Equal x x
+        , testCase "only double negation of the required evaluation is eliminated" $ do
+            let run env result = Ex "k" (Eval (bound IZ) env (free "x") result)
+                success = run Nil Nil
+                no p = Imp p Bot
+                use p = do
+                  mp <- byWith WithMarkov MarkovNil >>= byWith WithMarkov . AllE x
+                  h <- byWith Base (Assume p)
+                  byWith WithMarkov (ImpE mp h)
+            forM_ [no success, no (no aIsB), no (no (run "A" Nil)), no (no (run Nil "A"))] (rejects . use)
+            let possible = no (no success)
+            result <- either (assertFailure . show) pure (use possible)
+            result.hyps @?= Set.singleton possible
+            result.concl @?= success
+            result.requires @?= WithMarkov
+            assumption <- either (assertFailure . show) pure (byWith WithMarkov (Assume markovNil))
+            assumption.hyps @?= Set.singleton markovNil
+            assumption.requires @?= Base
+        ]
+    , testGroup
         "a tree is the same however its closed parts are held"
         [ testCase "whole or open" $ do
             open @?= held

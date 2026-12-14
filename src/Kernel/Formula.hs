@@ -25,6 +25,7 @@ module Kernel.Formula
   , mentions
   , notPair
   , applies
+  , markovNil
   ) where
 
 import Data.Set (Set)
@@ -189,3 +190,9 @@ notPair = All "x" (All "y" (Imp (Equal (bound I2) (bound I1 :. bound IZ)) Bot))
 applies :: Tm ctx -> Tm ctx -> Tm ctx -> Fm ctx
 applies f a result =
   Ex "k" (Eval (bound IZ) Nil (CApp (CQuote (weaken f)) (CQuote (weaken a))) (weaken result))
+
+markovNil :: Fm0
+markovNil = All "c" (Imp (Imp (Imp success Bot) Bot) success)
+  where
+    success :: Fm1
+    success = Ex "k" (Eval (bound IZ) Nil (bound I1) Nil)

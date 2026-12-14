@@ -1,19 +1,25 @@
 -- | The inference rules.
 --
--- 'step' is the whole logic: one rule applied to the sequents of its
--- premises. A 'Thm' can only be made by 'by', which calls 'step', so every
--- 'Thm' is a theorem. It carries its 'Proof', which 'check' can replay.
+-- 'stepWith' applies one rule to the sequents of its premises.
+-- 'byWith' builds a 'Thm' and records the least logic it needs.
+-- 'checkWith' replays its 'Proof' in the selected logic.
 module Kernel.Thm
-  ( Rule (..)
+  ( Logic (..)
+  , defaultLogic
+  , Rule (..)
   , Sequent (..)
   , Error (..)
   , step
+  , stepWith
   , Proof (..)
   , check
+  , checkWith
   , Thm
   , by
+  , byWith
   ) where
 
+import Control.Monad (when)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -24,6 +30,12 @@ import Kernel.Definition (arity, unfold)
 import Kernel.Eval (eval)
 import Kernel.Formula
 import Kernel.Tree
+
+data Logic = Base | WithMarkov
+  deriving stock (Eq, Ord, Show)
+
+defaultLogic :: Logic
+defaultLogic = Base
 
 -- | Intuitionistic first-order logic with equality, over trees.
 --
@@ -63,6 +75,7 @@ data Rule r
   | Unfold r
   | -- | Run closed code in a closed environment within a step budget.
     EvalRun Int Tree Tree
+  | MarkovNil
   | -- | What was proved, with a name for the proof. The rule asks
     -- nothing; a checker of proofs can go through a named one once.
     Cited Name r
@@ -79,7 +92,10 @@ data Error = Error Text [Fm0]
   deriving stock (Show)
 
 step :: Rule Sequent -> Either Error Sequent
-step = \case
+step = stepWith defaultLogic
+
+stepWith :: Logic -> Rule Sequent -> Either Error Sequent
+stepWith logic = \case
   Assume p -> ok (Set.singleton p) p
   ImpI p (Sequent g q) -> ok (Set.delete p g) (Imp p q)
   ImpE (Sequent g pq) (Sequent d p) -> case pq of
@@ -149,6 +165,9 @@ step = \case
   EvalRun budget env code -> case eval budget env code of
     Right (v, depth) -> ok mempty (Eval (numeral depth) (embed env) (embed code) (embed v))
     Left _ -> bad "EvalRun: no value within budget" []
+  MarkovNil -> case logic of
+    WithMarkov -> ok mempty markovNil
+    Base -> bad "MarkovNil: disabled" []
   Cited _ s -> Right s
   where
     ok g p = Right (Sequent g p)
@@ -163,23 +182,36 @@ clash _ _ = False
 newtype Proof = Proof (Rule Proof)
 
 check :: Proof -> Either Error Sequent
-check (Proof rule) = traverse check rule >>= step
+check = checkWith defaultLogic
 
-data Thm = Thm Sequent Proof
+checkWith :: Logic -> Proof -> Either Error Sequent
+checkWith logic (Proof rule) = traverse (checkWith logic) rule >>= stepWith logic
+
+data Thm = Thm !Logic Sequent Proof
+
+instance HasField "requires" Thm Logic where
+  getField (Thm logic _ _) = logic
 
 instance HasField "hyps" Thm (Set Fm0) where
-  getField (Thm s _) = s.hyps
+  getField (Thm _ s _) = s.hyps
 
 instance HasField "concl" Thm Fm0 where
-  getField (Thm s _) = s.concl
+  getField (Thm _ s _) = s.concl
 
 instance HasField "proof" Thm Proof where
-  getField (Thm _ p) = p
+  getField (Thm _ _ p) = p
 
 by :: Rule Thm -> Either Error Thm
-by rule = do
-  s <- step (fmap (\(Thm s _) -> s) rule)
+by = byWith defaultLogic
+
+byWith :: Logic -> Rule Thm -> Either Error Thm
+byWith logic rule = do
+  s <- stepWith logic (fmap (\(Thm _ s _) -> s) rule)
+  let needed = case rule of
+        MarkovNil -> WithMarkov
+        _ -> foldl' (\l thm -> max l thm.requires) Base rule
+  when (needed > logic) (Left (Error "MarkovNil: disabled" []))
   -- The proofs of the premises are taken out of them now, or the proof
   -- would hold on to the premises themselves.
-  let premises = fmap (\(Thm _ p) -> p) rule
-  pure (foldr seq (Thm s (Proof premises)) premises)
+  let premises = fmap (.proof) rule
+  pure (foldr seq (Thm needed s (Proof premises)) premises)

@@ -277,6 +277,7 @@ given = \case
   Fold p args a -> ("Fold", [Said (predicate p), Said (listed (map term args)), Premise a])
   Unfold a -> ("Unfold", [Premise a])
   EvalRun budget env code -> ("EvalRun", [Said (shown budget), Said (tree env), Said (tree code)])
+  MarkovNil -> ("MarkovNil", [])
   Cited v a -> ("Cited", [Said (shown v), Premise a])
   where
     fm :: Fm ctx -> Part
