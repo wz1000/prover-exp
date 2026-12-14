@@ -1,0 +1,106 @@
+import trace
+
+def sources = fun params -> case params of
+  { p :: a :: i :: j -> fun z ->
+      let source = case p z of
+        { Default -> a ; b :: n -> if b == Odd then j else i }
+      in fun s -> collect source s (S :: s)
+  }
+
+notation selector(p, a, i, j) :=
+  Clo [p, j, i, a] code[z, p, j, i, a](
+    let source = case p z of { Default -> a ; b :: n -> if b == Odd then j else i }
+    in fun s -> collect source s (S :: s))
+
+def machine = fun params -> copySource (sources params)
+
+theorem computing_an_omega_machine :
+  forall p a i j. exists e. applies(machine, p :: a :: i :: j, e) /\ follows(e, selector(p, a, i, j))
+proof
+  intro p a i j
+  have picks : applies(sources, p :: a :: i :: j, selector(p, a, i, j)) { evaluate }
+  cases computing_the_copier[selector(p, a, i, j)] as [e made tracks]
+  exists e split { evaluate } { exact tracks }
+qed
+
+theorem the_machine_copies_the_initial_source :
+  forall p a i j e. follows(e, selector(p, a, i, j)) -> selects(p, e, Default, a)
+proof
+  intro p a i j e tracks s isS choice
+  apply the_selected_source_is_copied_exactly[e, selector(p, a, i, j), s, view(a)] tracks
+  cases choice as [k run] symex run depth 1 evaluate
+qed
+
+theorem the_machine_copies_the_odd_source :
+  forall p a i j e n. follows(e, selector(p, a, i, j)) -> selects(p, e, Odd :: n, j)
+proof
+  intro p a i j e n tracks s isS choice
+  apply the_selected_source_is_copied_exactly[e, selector(p, a, i, j), s, view(j)] tracks
+  cases choice as [k run] symex run depth 1 evaluate
+qed
+
+theorem the_machine_copies_the_other_source :
+  forall p a i j e b n. follows(e, selector(p, a, i, j)) -> not (b = Odd) -> selects(p, e, b :: n, i)
+proof
+  intro p a i j e b n tracks differs s isS choice
+  apply the_selected_source_is_copied_exactly[e, selector(p, a, i, j), s, view(i)] tracks
+  cases choice as [k run] symex run depth 1 evaluate
+qed
+
+theorem every_countdown_reading_is_well_formed :
+  forall s e p r. tick(s) -> countdown(p) -> applies(p, [e, s], r) ->
+    r = Default \/ (exists b n. r = b :: n /\ tick(n))
+proof
+  intro s
+  induction s as tag rest ihTag ih
+  { intro e p report isS test given
+    cases isS as [d run]
+    symex run depth 5 opaque isNumber
+    cases test as [initial total drop]
+    left exact evaluates_one_value given (initial[e])
+  }
+  { intro e p report isS test given
+    cases isS as [d run]
+    symex run depth 5 opaque isNumber
+    have number : tick(rest) { evaluate }
+    cases test as [initial total drop]
+    cases total[e, rest] number as [previous read]
+    cases drop number read given as [colour cost shape valid lower]
+    { rewrite h exact ih[e, p, previous] number test read }
+    { right exists colour cost split { exact shape } { exact valid } }
+  }
+qed
+
+define totalStages(e) := forall s. tick(s) -> exists xs. applies(e, s, xs)
+
+theorem copying_a_view_returns :
+  forall s e d. tick(s) -> copies(e, s, view(d)) -> exists xs. applies(e, s, xs)
+proof
+  intro s e d number copied
+  cases a_view_always_returns[d, s] number as [xs call safe]
+  cases copied[xs] as [forward backward]
+  exists xs exact backward call
+qed
+
+theorem the_machine_always_returns :
+  forall p a i j e. countdown(p) -> follows(e, selector(p, a, i, j)) -> totalStages(e)
+proof
+  intro p a i j e test tracks s number
+  cases test as [initial total drop]
+  cases total[e, s] number as [report read]
+  cases every_countdown_reading_is_well_formed number test read as [b n shape valid]
+  { rewrite h in read
+    exact copying_a_view_returns[s, e, a] number
+      (the_machine_copies_the_initial_source[p, a, i, j, e] tracks number read)
+  }
+  { rewrite shape in read
+    by_cases b = Odd as odd
+    { rewrite odd in read
+      exact copying_a_view_returns[s, e, j] number
+        (the_machine_copies_the_odd_source[p, a, i, j, e, n] tracks number read)
+    }
+    { exact copying_a_view_returns[s, e, i] number
+        (the_machine_copies_the_other_source[p, a, i, j, e, b, n] tracks odd number read)
+    }
+  }
+qed
