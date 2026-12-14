@@ -1,0 +1,40 @@
+import induction
+import ../voting
+
+define numericalPower(lt) :=
+  exists a op emit. presentation([(a :: isNumber :: less :: op) :: Power :: emit], lt, parity)
+
+notation countingStack() := [(ownCost(parity) :: isNumber :: less :: add) :: Power :: score]
+
+theorem every_numerical_power_supports_induction :
+  forall lt. numericalPower(lt) -> programInduction(lt)
+proof
+  intro lt given cases given as [a op emit laws]
+  cases reading_single_power_data laws as [costs pricing outputs]
+  exact a_numerical_charge_justifies_induction pricing
+qed
+
+theorem looping_certifies_the_ordinary_stack :
+  forall c. not halts(c) -> presentation(countingStack(), switched(c), parity)
+proof
+  intro c never
+  apply presenting_one_power the_switched_order_is_linear[c] parity_is_binary
+    numerical_cost_laws (a_loop_has_numerical_charges never)
+  split
+  { intro i v number cases every_cost_has_a_score[i, v] number as [r call valid]
+    exists r split { exact call } { split { exact valid }
+      { intro bit exact the_parity_of_a_score_is_its_vote number bit call } } }
+  { intro i j v w r s isI isJ prior first second
+    cases looping_preserves_the_natural_order[c, r, s] never as [read write]
+    exact write (lower_cost_beats_either_vote isJ isI prior first second) }
+qed
+
+theorem a_numerical_power_is_exactly_nonhalting :
+  forall c. (numericalPower(switched(c)) -> not halts(c)) /\
+    (not halts(c) -> numericalPower(switched(c)))
+proof
+  intro c cases induction_on_the_switched_order_is_exactly_nonhalting[c] as [loops rule]
+  split
+  { intro given exact loops (every_numerical_power_supports_induction given) }
+  { intro never exists ownCost(parity) add score exact looping_certifies_the_ordinary_stack never }
+qed

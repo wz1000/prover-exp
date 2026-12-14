@@ -40,13 +40,13 @@ proof
   intro b mode emit split { evaluate } { evaluate }
 qed
 
-theorem reading_one_power :
-  forall lt paint. onePower(lt, paint) ->
-    exists a c l op emit. costLaws(c, l, op) /\ charges(a, c, l, lt, paint) /\
-      prices(c, l, lt, paint, emit)
+theorem reading_single_power_data :
+  forall a c l op emit lt paint.
+    presentation([(a :: c :: l :: op) :: Power :: emit], lt, paint) ->
+    costLaws(c, l, op) /\ charges(a, c, l, lt, paint) /\ prices(c, l, lt, paint, emit)
 proof
-  intro lt paint given
-  cases given as [a c l op emit order colours layers root read all]
+  intro a c l op emit lt paint given
+  cases given as [order colours layers root read all]
   cases the_first_layer layers as [aa cc ll oo mode output z [ea ec el eo em es] top rules score]
   cases identifying_the_boundaries[a :: c :: l :: op, Power, emit] as [atRoot bottom]
   rewrite (evaluates_one_value read atRoot) in all
@@ -57,7 +57,8 @@ proof
   cases rules as [valid lower nested conditions]
   cases valid as [costs total]
   have power : Power = Power { reflexivity }
-  exists aa cc ll oo output split { exact costs }
+  rewrite ea rewrite ec rewrite el rewrite eo rewrite es
+  split { exact costs }
   { split
     { split
       { intro r number
@@ -80,4 +81,13 @@ proof
         exists r split { exact made } { split { exact number } { exact colour power } } }
       { intro i j v w r s exact strict[i, j, v, w, r, s] power } }
   }
+qed
+
+theorem reading_one_power :
+  forall lt paint. onePower(lt, paint) ->
+    exists a c l op emit. costLaws(c, l, op) /\ charges(a, c, l, lt, paint) /\
+      prices(c, l, lt, paint, emit)
+proof
+  intro lt paint given cases given as [a c l op emit laws]
+  exists a c l op emit exact reading_single_power_data laws
 qed
