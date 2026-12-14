@@ -1,0 +1,57 @@
+import switch
+
+define rankStep(lt, p) :=
+  forall i. tick(i) ->
+    (forall j. tick(j) -> precedes(lt, j, i) -> applies(p, j, True)) -> applies(p, i, True)
+
+define programInduction(lt) :=
+  forall p. rankStep(lt, p) -> forall i. tick(i) -> applies(p, i, True)
+
+define upToCost(a, p, k) :=
+  forall i n v. tick(i) -> applies(a, i, n :: v) -> tick(n) -> byTick(n, k) -> applies(p, i, True)
+
+theorem induction_bounded_by_a_charge :
+  forall a lt paint p k. charges(a, isNumber, less, lt, paint) ->
+    rankStep(lt, p) -> tick(k) -> upToCost(a, p, k)
+proof
+  intro a lt paint p k
+  induction k as tag rest forTag ih
+  { intro pricing step number i n v isI charge isN bound
+    cases number as [d run] symex run depth 5 opaque isNumber
+    apply step isI intro j isJ prior
+    cases pricing as [read improve] cases read isJ as [m w cost isM colour]
+    have cheaper := improve isJ isI cost charge prior
+    cases bound as [fuel test]
+    { rewrite bound1 in cheaper exfalso exact none_before_zero cheaper }
+    { exfalso apply none_before_zero[n] exists fuel exact test } }
+  { intro pricing step number i n v isI charge isN bound
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have valid : tick(rest) { evaluate }
+    apply step isI intro j isJ prior
+    cases pricing as [read improve] cases read isJ as [m w cost isM colour]
+    have cheaper := improve isJ isI cost charge prior
+    apply ih pricing step valid isJ cost isM
+    apply before_a_successor isM valid
+    cases bound as [fuel test]
+    { rewrite <- bound1 exact cheaper }
+    { apply ticks_chain (next_tick valid) isM isN cheaper exists fuel exact test } }
+qed
+
+theorem a_numerical_charge_justifies_induction :
+  forall a lt paint. charges(a, isNumber, less, lt, paint) -> programInduction(lt)
+proof
+  intro a lt paint pricing p step i isI
+  cases pricing as [read improve] cases read isI as [n v charge isN colour]
+  apply induction_bounded_by_a_charge pricing step isN isI charge isN left reflexivity
+qed
+
+theorem a_loop_has_numerical_charges :
+  forall c. not halts(c) -> charges(ownCost(parity), isNumber, less, switched(c), parity)
+proof
+  intro c never
+  cases a_rank_can_be_its_own_cost[switched(c), parity] parity_is_binary as [read improve]
+  split { exact read }
+  { intro r s i j v w isR isS first second prior
+    cases looping_preserves_the_natural_order[c, i, j] never as [usual back]
+    exact usual (improve isR isS first second prior) }
+qed

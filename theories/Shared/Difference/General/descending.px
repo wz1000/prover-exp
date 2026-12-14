@@ -61,16 +61,18 @@ proof
     exact reversing_ticks (lower_cost_beats_either_vote isI isJ (reading_reversed_ticks prior) second first) }
 qed
 
+theorem parity_is_binary : binaryColours(parity)
+proof
+  intro i number cases every_numeral_has_a_parity number as [[v computed bit] next]
+  cases bit
+  { left rewrite bit1 in computed exact computed }
+  { right rewrite bit1 in computed exact computed }
+qed
+
 notation descendingStack() := [(ownCost(parity) :: isNumber :: down :: add) :: Power :: score]
 
 theorem presenting_the_reverse_naturals : presentation(descendingStack(), down, parity)
 proof
-  have colours : binaryColours(parity) {
-    intro i number cases every_numeral_has_a_parity number as [[v computed bit] next]
-    cases bit
-    { left rewrite bit1 in computed exact computed }
-    { right rewrite bit1 in computed exact computed }
-  }
-  exact presenting_one_power the_reverse_order_is_linear colours reversing_costs
-    (a_rank_can_be_its_own_cost[down, parity] colours) reversing_scores
+  exact presenting_one_power the_reverse_order_is_linear parity_is_binary reversing_costs
+    (a_rank_can_be_its_own_cost[down, parity] parity_is_binary) reversing_scores
 qed

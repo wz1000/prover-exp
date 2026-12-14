@@ -1,44 +1,9 @@
-import switch
-
-define rankStep(lt, p) :=
-  forall i. tick(i) ->
-    (forall j. tick(j) -> precedes(lt, j, i) -> applies(p, j, True)) -> applies(p, i, True)
-
-define programInduction(lt) :=
-  forall p. rankStep(lt, p) -> forall i. tick(i) -> applies(p, i, True)
-
-theorem induction_through_a_numeral :
-  forall p i. rankStep(less, p) -> tick(i) ->
-    forall j. tick(j) -> byTick(j, i) -> applies(p, j, True)
-proof
-  intro p i
-  induction i as tag rest forTag ih
-  { intro step isI j isJ bound
-    cases isI as [d run] symex run depth 5 opaque isNumber
-    cases bound as [limit call]
-    { rewrite bound1 apply step first_tick
-      intro m isK less exfalso exact none_before_zero less }
-    { exfalso apply none_before_zero[j] exists limit exact call } }
-  { intro step isI j isJ bound
-    cases isI as [d run] symex run depth 5 opaque isNumber
-    have valid : tick(rest) { evaluate }
-    have upto := ih step valid
-    cases bound as [limit call]
-    { rewrite bound1 apply step (next_tick valid)
-      intro m isK less exact upto isK (before_a_successor isK valid less) }
-    { apply upto isJ apply before_a_successor isJ valid exists limit exact call } }
-qed
+import measure
 
 theorem looping_gives_program_induction :
   forall c. not halts(c) -> programInduction(switched(c))
 proof
-  intro c never p step i isI
-  have ordinary : rankStep(less, p) {
-    intro j isJ prior apply step isJ
-    intro k isK below
-    cases looping_preserves_the_natural_order[c, k, j] never as [read write]
-    exact prior isK (read below) }
-  apply induction_through_a_numeral ordinary isI isI left reflexivity
+  intro c never exact a_numerical_charge_justifies_induction (a_loop_has_numerical_charges never)
 qed
 
 def rejects = fun i -> False
