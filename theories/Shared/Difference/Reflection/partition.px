@@ -1,0 +1,126 @@
+import ../General/descending
+import ../Selection/streams
+
+notation partitioned(s) := Clo [s] code[i, s](fun j ->
+  if s i == True then (if s j == True then less j i else True)
+  else (if s j == True then False else less i j))
+
+theorem both_marked :
+  forall s i j w. applies(s, i, True) -> applies(s, j, True) -> returns2(less, j, i, w) ->
+    returns2(partitioned(s), i, j, w)
+proof
+  intro s i j w a b call
+  cases a as [d read] cases b as [k test]
+  symex read depth 1 symex test depth 1 evaluate
+qed
+
+theorem both_unmarked :
+  forall s i j w. applies(s, i, False) -> applies(s, j, False) -> returns2(less, i, j, w) ->
+    returns2(partitioned(s), i, j, w)
+proof
+  intro s i j w a b call
+  cases a as [d read] cases b as [k test]
+  symex read depth 1 symex test depth 1 evaluate
+qed
+
+theorem marked_before_unmarked :
+  forall s i j. applies(s, i, True) -> applies(s, j, False) ->
+    precedes(partitioned(s), i, j) /\ returns2(partitioned(s), j, i, False)
+proof
+  intro s i j a b
+  cases a as [d read] cases b as [k test]
+  symex read depth 1 symex test depth 1 split { evaluate } { evaluate }
+qed
+
+theorem marked_descend :
+  forall s i j. applies(s, i, True) -> applies(s, j, True) -> precedes(partitioned(s), i, j) ->
+    before(j, i)
+proof
+  intro s i j a b less
+  cases less_always_returns[i, j] as [w call]
+  rewrite (evaluates_one_value (both_marked a b call) less) in call exact call
+qed
+
+theorem unmarked_ascend :
+  forall s i j. applies(s, i, False) -> applies(s, j, False) -> precedes(partitioned(s), i, j) ->
+    before(i, j)
+proof
+  intro s i j a b less
+  cases less_always_returns[j, i] as [w call]
+  rewrite (evaluates_one_value (both_unmarked a b call) less) in call exact call
+qed
+
+theorem crossing_the_partition :
+  forall s i j. applies(s, i, True) -> applies(s, j, False) ->
+    precedes(partitioned(s), i, j) /\ not precedes(partitioned(s), j, i)
+proof
+  intro s i j a b cases marked_before_unmarked a b as [ok no]
+  split { exact ok } { intro less have bad := evaluates_one_value no less contradiction }
+qed
+
+theorem the_partition_order_is_transitive :
+  forall s i j k. totalBits(s) -> tick(i) -> tick(j) -> tick(k) ->
+    precedes(partitioned(s), i, j) -> precedes(partitioned(s), j, k) -> precedes(partitioned(s), i, k)
+proof
+  intro s i j k bits isI isJ isK first second
+  cases bits isJ
+  { have b : applies(s, j, True) { evaluate }
+    cases bits isI
+    { have a : applies(s, i, True) { evaluate }
+      cases bits isK
+      { have c : applies(s, k, True) { evaluate }
+        exact both_marked a c (ticks_chain isI isK isJ (marked_descend b c second)
+          (marked_descend a b first)) }
+      { have c : applies(s, k, False) { evaluate } cases crossing_the_partition a c as [ok no] exact ok } }
+    { have a : applies(s, i, False) { evaluate } cases crossing_the_partition b a as [ok no] exfalso exact no first } }
+  { have b : applies(s, j, False) { evaluate }
+    cases bits isK
+    { have c : applies(s, k, True) { evaluate } cases crossing_the_partition c b as [ok no] exfalso exact no second }
+    { have c : applies(s, k, False) { evaluate }
+      cases bits isI
+      { have a : applies(s, i, True) { evaluate } cases crossing_the_partition a c as [ok no] exact ok }
+      { have a : applies(s, i, False) { evaluate }
+        exact both_unmarked a c (ticks_chain isK isI isJ (unmarked_ascend a b first)
+          (unmarked_ascend b c second)) } }
+  }
+qed
+
+theorem the_partition_order_is_linear :
+  forall s. totalBits(s) -> linear(partitioned(s))
+proof
+  intro s bits
+  split
+  { intro i isI earlier cases bits isI
+    { have a : applies(s, i, True) { evaluate } exact no_tick_precedes_itself isI (marked_descend a a earlier) }
+    { have a : applies(s, i, False) { evaluate } exact no_tick_precedes_itself isI (unmarked_ascend a a earlier) } }
+  { split
+    { intro i j k exact the_partition_order_is_transitive[s, i, j, k] bits }
+    { intro i j isI isJ cases bits isI
+      { have a : applies(s, i, True) { evaluate }
+        cases bits isJ
+        { have b : applies(s, j, True) { evaluate }
+          cases less_always_returns[i, j] as [w call]
+          exists w split { exact both_marked a b call }
+          { intro bad
+            have never : not before(j, i) { intro prior exact bad (evaluates_one_value call prior) }
+            cases a_failed_comparison_reverses_the_bound isJ isI never as [d run]
+            { left symmetry assumption }
+            { right apply both_marked b a exists d exact run } } }
+        { have b : applies(s, j, False) { evaluate } cases marked_before_unmarked a b as [ok no]
+          exists True split { exact ok } { intro failed exfalso apply failed reflexivity } } }
+      { have a : applies(s, i, False) { evaluate }
+        cases bits isJ
+        { have b : applies(s, j, True) { evaluate } cases marked_before_unmarked b a as [ok no]
+          exists False split { exact no } { intro failed right exact ok } }
+        { have b : applies(s, j, False) { evaluate }
+          cases less_always_returns[j, i] as [w call]
+          exists w split { exact both_unmarked a b call }
+          { intro bad
+            have never : not before(i, j) { intro prior exact bad (evaluates_one_value call prior) }
+            cases a_failed_comparison_reverses_the_bound isI isJ never as [d run]
+            { left assumption }
+            { right apply both_unmarked b a exists d exact run } } }
+      }
+    }
+  }
+qed
