@@ -64,6 +64,7 @@ From nothing this takes about two minutes and 6 GB; most of both go to
 | `Semantics` | What a formula means, given a relation for each predicate; what substitution means. |
 | `Soundness` | One lemma for each rule: it takes sequents that hold to one that holds. Those of a predicate and of running a program ask that each predicate be a fixed point of its clauses and that the evaluator return evaluations; the others ask nothing of the predicates. |
 | `Evaluation`, `Evaluates` | Evaluation as the least relation closed under its clauses; it is deterministic, the evaluator is sound for it, and it is a fixed point. |
+| [Completeness](Shared/Evaluation/Completeness.agda), [Certificate](Shared/Evaluation/Certificate.agda) | An inductive evaluation supplies a budget for the evaluator and a proof of the halting claim accepted by the base checker. |
 | [AtomRenaming](Shared/Search/AtomRenaming.agda) | An injective renaming fixing instruction tags preserves runs. Fixing the checker and verdict lets a proof bundle be renamed without changing the verdict. |
 | [AtomSearch](Shared/Search/AtomSearch.agda) | Canonical representatives under renaming and a decidable finite search round. A fixed checker has a successful input exactly when some round succeeds. [Comparison with PX](../astra-notes/RENAMING.md) |
 | [SpareAtoms](Shared/Search/SpareAtoms.agda), [SpareAgreement](Shared/Agreement/SpareAgreement.agda) | Every tree omits an atom. The model validates the premise extracted from [packet realization](../theories/Shared/Search/realize.px), including the compiled `occurs` closure. |
@@ -72,6 +73,8 @@ From nothing this takes about two minutes and 6 GB; most of both go to
 | [Signed membership](../astra-notes/SIGNED-MEMBERSHIP.md#checked-part-of-the-argument) | Two positive definitions per level. Their agreement with the ordinary interpretation and the two checker theorems take excluded middle explicitly. |
 | [Accessibility](Shared/Accessibility/Encoding.agda), [converse](Shared/Accessibility/Converse.agda) | A computed intersection presents inductive accessibility in the standard model. The [formula exported from PX](Shared/Agreement/Accessibility.agda) holds there. |
 | [Countermodels](Shared/Accessibility/Countermodels.agda), [independence](Markov/Accessibility/Converse.agda) | A self-returning intersection may instead be assigned any partial equivalence relation. Neither checker proves or refutes the converse. [Proof guide](../astra-notes/ACCESSIBILITY.md) |
+| [Base graph induction](Base/Accessibility/Induction.agda), [Markov graph induction](Markov/Accessibility/Induction.agda) | Discharge an explicit graph induction premise in both interpretations. Even [termination on linear graphs](Markov/Accessibility/Termination.agda) is independent. |
+| [Conservation](Markov/Accessibility/Conservation.agda) | Extract base certificates from closed formation proofs and from closed halting proofs using both Markov and graph induction. [Scope and examples](../astra-notes/GRAPH-INDUCTION.md) |
 | `Consistency` | The theorems. |
 | `Agreement` | The definitions held to the kernel's, by computing. |
 | `Examples` | A few of the kernel's own test derivations, made with these rules. |

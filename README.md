@@ -21,6 +21,7 @@ Two results give a sense of the scope.
 | Which results hold, with which quantifiers? | [Catalogue of PX and Agda results](astra-notes/RESULTS.md) |
 | Can one program iterate a Busy Beaver score it cannot compute directly? | [Higher Busy Beaver in PX](astra-notes/HIGHER-BUSY-BEAVER.md), [binary-machine experiments](astra-notes/BUSY-BEAVER.md) |
 | Can a type that refers to itself justify induction? | [A recursive intersection and a sentence independent of both checkers](astra-notes/ACCESSIBILITY.md) |
+| Can a formation proof be turned into a termination proof? | [Graph induction and base certificates for closed computations](astra-notes/GRAPH-INDUCTION.md) |
 | What can we prove about higher-order programs? | [Continuity](astra-notes/CONTINUITY.md), [Markov’s principle](astra-notes/MARKOV.md), [kernel modes and their proofs](astra-notes/MARKOV-KERNEL.md), [the explicit diagonal](astra-notes/DIAGONAL.md) |
 | Why were the proofs hard? Can the next level inherit the last one? | [Bootstrapping and the limits of reflection](astra-notes/BOOTSTRAP.md) |
 | Could a smaller truth language support both reflection and ordinal induction? | [The proposed operation and its limits](astra-notes/REFLECTION.md) |

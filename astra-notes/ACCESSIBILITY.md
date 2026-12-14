@@ -1,6 +1,6 @@
 # What a recursive intersection can prove about termination
 
-[Results](RESULTS.md) · [Signed membership](SIGNED-MEMBERSHIP.md) · [Proof strength and Busy Beaver](BUSY-BEAVER-THRESHOLDS.md)
+[Graph induction and termination](GRAPH-INDUCTION.md) · [Results](RESULTS.md) · [Signed membership](SIGNED-MEMBERSHIP.md) · [Proof strength and Busy Beaver](BUSY-BEAVER-THRESHOLDS.md)
 
 Let a program describe the children of each tree. There are two ways to say that a starting tree is safe for induction. One quantifies over progressive families of propositions. The other builds a recursive intersection and asks whether PX recognizes the resulting tree as a type.
 
@@ -129,9 +129,9 @@ A positive test must meet every key. A negative test chooses one. Totality lets 
 
 A type code can describe an inductively generated class in the standard model even when the logic cannot use the corresponding induction principle. So obtaining an external interpretation of well-foundedness is insufficient for a lower bound on the arithmetic strength of PX. The independence sentence uses type predicates. It yields no separation of PA and PX on halting questions and no strict inequality of Busy Beaver thresholds.
 
-One small experiment would give the particular graph builder an elimination rule. Under the hypotheses of $C$, allow induction on a formed node against a represented progressive family. At level zero this is exactly the missing implication. Permitting level-one motives would also recover the opposite direction of the internal theorem for exact enumerations. The standard model validates such induction by `Ready`. A general rule for arbitrary computed types would need to account for the dependence of family formation on the members of the domain. The two [positive inductive definitions](SIGNED-MEMBERSHIP.md) suggest separating those induction principles.
+The [graph induction experiment](GRAPH-INDUCTION.md) takes a single premise about the particular graph builder and proves the earlier converse from it. It also tests weaker forms down to termination of a single walker on linear graphs. The uniform termination principle is independent, yet Agda turns each closed formation proof into a certificate of that walk accepted by the base checker. [Ordinary intersections](../theories/Shared/Accessibility/observations.px) already express halting, nonhalting and totality in base PX.
 
-A useful next test is to formalize one arithmetic consequence of that proposed rule and ask whether base PX can already derive it by a different route. The self-loop is a regression case for the proposed semantics. It gives no reason by itself to increase the trusted kernel.
+Generalizing the rule to arbitrary computed types would require accounting for the dependence of family formation on members of the domain. The two [positive inductive definitions](SIGNED-MEMBERSHIP.md) suggest separating those induction principles. The graph experiment leaves that generalization open.
 
 ## Reproducing the comparison
 

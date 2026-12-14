@@ -60,6 +60,8 @@ The fresh-predicate $\varepsilon_0$ result does not identify $Y$ with $X$. The [
 
 Agda now checks [agreement with signed membership](SIGNED-MEMBERSHIP.md#checked-part-of-the-argument) assuming excluded middle. The arithmetic transfer above remains a paper argument. In the other direction there is a concrete obstruction to reading a lower bound off this model. [A recursive intersection](ACCESSIBILITY.md) captures accessibility in the standard semantics, yet its induction principle for represented families is independent of both checkers. That sentence involves type predicates. Separating the Busy Beaver thresholds would require a difference on specific arithmetic statements.
 
+[Graph induction](GRAPH-INDUCTION.md#exactly-what-is-conserved) gives a checked comparison on one side of the problem. Agda converts any proof in the transcribed rules with both Markov and graph induction that particular closed PX code halts into a base certificate of the same fact. Nonhalting proofs are sound under both extensions. Whether the base checker can prove the same nonhalting statements remains open. This is the direction relevant to a numerical upper bound.
+
 ## Bounds and the status of the evidence
 
 As of 15 December 2026, taking the cited mathematical arguments and the usual consistency assumptions gives
