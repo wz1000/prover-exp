@@ -321,6 +321,7 @@ tests =
     , sharing "difference hierarchy" $ \theories ->
         [ rests theories "theories/Shared/Difference/copy.px" "one_triple_suffices_for_all_stages_at_omega"
         , rests theories "theories/Shared/Difference/matrix.px" "a_colour_wins_exactly_when_it_is_the_answer"
+        , rests theories "theories/Shared/Difference/pullback.px" "rank_search_returns_only_on_a_hit"
         , rests theories "theories/Shared/Difference/demands.px" "coverage_has_a_finite_witness"
         , rests theories "theories/Shared/Difference/forward.px" "uniform_forward"
         , rests theories "theories/Shared/Difference/tracker.px" "tracking_preserves_index_correctness"

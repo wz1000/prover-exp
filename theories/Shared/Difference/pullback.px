@@ -1,0 +1,110 @@
+import demands
+import ranked
+import ../Search/dovetail
+
+def snapshot = fun e s -> collect e s (S :: s)
+
+theorem snapshot_agrees_with_the_view :
+  forall e s ys. tick(s) -> applies(view(e), s, ys) -> returns2(snapshot, e, s, ys)
+proof
+  intro e s ys number listed
+  cases collecting_bounded_observations[S :: s, s, e] (next_tick number) as [xs ran safe complete]
+  have also : applies(view(e), s, xs) { evaluate }
+  rewrite (evaluates_one_value listed also) evaluate
+qed
+
+theorem snapshots_are_sound :
+  forall e s ys. tick(s) -> returns2(snapshot, e, s, ys) -> covers(e, ys)
+proof
+  intro e s ys number taken
+  cases a_view_always_returns[e, s] number as [xs listed safe]
+  have also := snapshot_agrees_with_the_view[e, s, xs] number listed
+  rewrite (evaluates_one_value taken also) exact safe
+qed
+
+def probe = fun params -> case params of
+  { h :: e :: r -> fun arg -> case arg of
+    { seed :: s -> case madeOf (S :: Z) seed of
+        { True -> case isNumber s of
+            { True -> case h seed of
+                { rank :: xs -> if rank == r then included xs (snapshot e s) else False }
+            }
+        }
+    } }
+
+notation checkDemand(h, e, r) :=
+  Clo [h, r, e] code[arg, h, r, e](case arg of
+    { seed :: s -> case madeOf (S :: Z) seed of
+        { True -> case isNumber s of
+            { True -> case h seed of
+                { rank :: xs -> if rank == r then included xs (snapshot e s) else False }
+            }
+        }
+    })
+
+def seekRank = fun h e r -> dovetail (S :: Z) (probe (h :: e :: r))
+
+theorem making_a_probe :
+  forall h e r. applies(probe, h :: e :: r, checkDemand(h, e, r))
+proof
+  intro h e r evaluate
+qed
+
+theorem every_open_hit_has_a_successful_probe :
+  forall h e r. openHit(h, e, r) -> exists arg. ticket(arg) /\ applies(checkDemand(h, e, r), arg, True)
+proof
+  intro h e r seen
+  cases seen as [seed xs codeSeed call valid covered]
+  cases coverage_has_a_finite_witness[xs, e] covered as [s ys number listed includedAll]
+  have codeS := unary_stages_are_tickets number
+  exists (seed :: s) split { evaluate }
+  { cases call as [d run] symex run depth 1
+    have taken := snapshot_agrees_with_the_view[e, s, ys] number listed
+    evaluate
+  }
+qed
+
+theorem a_successful_probe_gives_an_open_hit :
+  forall h e r arg. tick(r) -> applies(checkDemand(h, e, r), arg, True) -> openHit(h, e, r)
+proof
+  intro h e r arg valid call
+  cases call as [k run]
+  symex run depth 14 opaque madeOf isNumber included snapshot
+  have shape : arg = arg { reflexivity }
+  find (seed :: stage) = whole as parts
+  find Eval limit (seed :: env) body (r :: demands) as used
+  find Eval levelC [stage, e] bodyC batch as collected
+  have number : tick(stage) { evaluate }
+  have listed : returns2(snapshot, e, stage, batch) { evaluate }
+  have allIn : returns2(included, demands, batch, True) { evaluate }
+  exists seed demands split { evaluate }
+  { split { evaluate }
+    { split { exact valid }
+      { exact inclusion_preserves_coverage allIn (snapshots_are_sound[e, stage, batch] number listed) }
+    }
+  }
+qed
+
+theorem rank_search_finds_every_open_hit :
+  forall h e r. openHit(h, e, r) -> returns3(seekRank, h, e, r, True)
+proof
+  intro h e r seen
+  cases every_open_hit_has_a_successful_probe[h, e, r] seen as [arg codeArg accepted]
+  have made := making_a_probe[h, e, r]
+  have success := dovetail_finds_every_success_over_its_stock codeArg accepted
+  evaluate
+qed
+
+theorem rank_search_returns_only_on_a_hit :
+  forall h e r b. tick(r) -> returns3(seekRank, h, e, r, b) -> openHit(h, e, r)
+proof
+  intro h e r b valid succeeded
+  cases succeeded as [k run]
+  symex run depth 5 opaque findInput probe
+  find Eval limit [testProgram, 1] body result as used
+  have made : applies(probe, h :: e :: r, testProgram) { evaluate }
+  have searched : returns2(findInput, 1, testProgram, result) { evaluate }
+  have accepted := the_input_found_succeeds searched
+  rewrite (evaluates_one_value made (making_a_probe[h, e, r])) in accepted
+  exact a_successful_probe_gives_an_open_hit[h, e, r, result] valid accepted
+qed
