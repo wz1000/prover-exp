@@ -1,0 +1,162 @@
+import guests
+
+def ring = fun stock n pair -> case pair of
+  { 0 :: s -> if s == (S :: n) then Seed else Clock
+  ; (S :: i) :: s -> case guest n (stock :: i) of
+      { Some c -> if evalAt s [s] c == (Some True) then Bell :: i else Clock
+      ; _ -> Clock } }
+
+def schedule = fun stock n r -> ring stock n (readPair r)
+notation diary(stock, n) := Clo [stock, n] code[r, stock, n](ring stock n (readPair r))
+
+define rings(stock, n, i, s) :=
+  exists c. slot(n, stock, i, Some c) /\ Eval s [s] c True
+
+theorem making_the_schedule :
+  forall stock n. returns2(schedule, stock, n, diary(stock, n))
+proof
+  intro stock n evaluate
+qed
+
+theorem testing_a_slot_at_a_depth :
+  forall stock n i s. tick(n) -> tick(i) ->
+    (returns3(ring, stock, n, (S :: i) :: s, Bell :: i) /\ rings(stock, n, i, s)) \/
+    returns3(ring, stock, n, (S :: i) :: s, Clock)
+proof
+  intro stock n i s isN isI
+  cases each_guest_slot_is_decided[n, stock, i] isN isI as [c entry]
+  { have absent : slot(n, stock, i, None) { exists c exact entry }
+    right evaluate }
+  { cases evalAt_returns[s, [s], c] as [v result]
+    by_cases v = Some True as beep
+    { rewrite beep in result
+      left split { evaluate }
+      { exists c split { exact entry } { exact what_the_evaluator_finds_is_an_evaluation result } } }
+    { right evaluate } }
+qed
+
+theorem observing_a_scheduled_guest :
+  forall stock n r i s. tick(n) -> address(r, S :: i, s) ->
+    (applies(diary(stock, n), r, Bell :: i) /\ rings(stock, n, i, s)) \/
+    applies(diary(stock, n), r, Clock)
+proof
+  intro stock n r i s isN cell
+  cases cell as [isR next isS read write]
+  cases testing_a_slot_at_a_depth[stock, n, i, s] isN (previous_tick next) as [call found]
+  { left split { evaluate } { exact found } }
+  { have silent : returns3(ring, stock, n, (S :: i) :: s, Clock) { exists call exact found }
+    right evaluate }
+qed
+
+theorem schedules_are_total :
+  forall stock n. tick(n) -> feeds(diary(stock, n))
+proof
+  intro stock n isN r isR
+  cases every_number_reads_a_pair isR as [a s cell]
+  cases cell as [number isA isS read write]
+  cases tick_cases isA as [i shape isI]
+  { rewrite h in read
+    by_cases s = S :: n as same
+    { rewrite same in read exists Seed evaluate }
+    { exists Clock evaluate } }
+  { rewrite shape in cell
+    cases observing_a_scheduled_guest[stock, n, r, i, s] isN cell as [call found]
+    { exists (Bell :: i) exact call }
+    { exists Clock call exact found } }
+qed
+
+theorem observing_the_clock :
+  forall stock n r s. address(r, 0, s) ->
+    (applies(diary(stock, n), r, Seed) /\ s = S :: n) \/ applies(diary(stock, n), r, Clock)
+proof
+  intro stock n r s cell
+  cases cell as [isR first isS read write]
+  by_cases s = S :: n as same
+  { rewrite same in read left split { evaluate } { exact same } }
+  { right evaluate }
+qed
+
+theorem reading_a_bell :
+  forall stock n r i. tick(n) -> tick(r) -> applies(diary(stock, n), r, Bell :: i) ->
+    exists s. address(r, S :: i, s) /\ rings(stock, n, i, s)
+proof
+  intro stock n r i isN isR seen
+  cases every_number_reads_a_pair isR as [a s cell]
+  cases cell as [number isA isS read write]
+  cases tick_cases isA as [j shape isJ]
+  { rewrite h in cell
+    cases observing_the_clock[stock, n, r, s] cell as [call found]
+    { have absurd := evaluates_one_value seen call contradiction }
+    { have silent : applies(diary(stock, n), r, Clock) { exists call exact found }
+      have absurd := evaluates_one_value seen silent contradiction } }
+  { rewrite shape in cell
+    cases observing_a_scheduled_guest[stock, n, r, j, s] isN cell as [call found]
+    { cases (evaluates_one_value seen call) as [same spare]
+      rewrite same exists s split { exact cell } { exact found } }
+    { have silent : applies(diary(stock, n), r, Clock) { exists call exact found }
+      have absurd := evaluates_one_value seen silent contradiction } }
+qed
+
+theorem a_true_evaluation_rings :
+  forall stock n r i s c. address(r, S :: i, s) -> slot(n, stock, i, Some c) ->
+    Eval s [s] c True -> applies(diary(stock, n), r, Bell :: i)
+proof
+  intro stock n r i s c cell entry event
+  cases cell as [number isA isS read write]
+  have report := the_evaluator_finds_each_evaluation event
+  evaluate
+qed
+
+theorem reading_the_seed :
+  forall stock n r. tick(n) -> tick(r) -> applies(diary(stock, n), r, Seed) -> address(r, 0, S :: n)
+proof
+  intro stock n r isN isR seen
+  cases every_number_reads_a_pair isR as [a s cell]
+  cases cell as [number isA isS read write]
+  cases tick_cases isA as [i shape isI]
+  { rewrite h in cell
+    cases observing_the_clock[stock, n, r, s] cell as [call found]
+    { rewrite found in cell exact cell }
+    { have silent : applies(diary(stock, n), r, Clock) { exists call exact found }
+      have absurd := evaluates_one_value seen silent contradiction } }
+  { rewrite shape in cell
+    cases observing_a_scheduled_guest[stock, n, r, i, s] isN cell as [call found]
+    { have absurd := evaluates_one_value seen call contradiction }
+    { have silent : applies(diary(stock, n), r, Clock) { exists call exact found }
+      have absurd := evaluates_one_value seen silent contradiction } }
+qed
+
+theorem a_seed_past_the_budget :
+  forall stock n. tick(n) ->
+    exists r. finalAt(diary(stock, n), r) /\ before(n, r)
+proof
+  intro stock n isN
+  cases every_pair_has_a_code first_tick (next_tick isN) as [r cell]
+  cases cell as [isR zero next read write]
+  cases a_grid_address_bounds_both_coordinates cell as [small high]
+  have seed : applies(diary(stock, n), r, Seed) { evaluate }
+  exists r split
+  { split { exact isR }
+    { intro i isI repeated
+      cases repeated as [prior x first second]
+      rewrite (evaluates_one_value first seed) in second
+      cases reading_the_seed isN isI second as [valid start stage actual output]
+      rewrite (evaluates_one_value output write) in prior exact no_tick_precedes_itself isR prior } }
+  { exact a_successor_bound_is_strict isN isR high }
+qed
+
+define beepingScore(stock, n, t) := latestFinal(diary(stock, n), t)
+
+theorem the_beeping_score_exceeds_the_budget :
+  forall stock n t. tick(n) -> beepingScore(stock, n, t) -> before(n, t)
+proof
+  intro stock n t isN best
+  cases best as [last guests] cases last as [isT stopped]
+  cases a_seed_past_the_budget[stock, n] isN as [r seed high]
+  cases seed as [isR never]
+  cases tick_comparison isR isT as [d run]
+  { rewrite <- h exact high }
+  { have later : before(r, t) { exists d exact run }
+    exact ticks_chain isT isN isR high later }
+  { exfalso apply a_final_beep_cannot_follow_the_latest best seed exists d exact run }
+qed
