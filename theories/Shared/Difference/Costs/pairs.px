@@ -1,0 +1,114 @@
+import algebra
+import ordinal
+
+def pairCost = fun x -> case x of
+  { i :: m -> case isNumber i of { True -> isNumber m } }
+
+def pairOrder = fun x y -> case x of
+  { i :: m -> case y of { j :: n -> if i == j then less m n else less i j } }
+
+theorem valid_pair_cost :
+  forall i m. tick(i) -> tick(m) -> eligible(pairCost, i :: m)
+proof
+  intro i m isI isM evaluate
+qed
+
+theorem reading_a_pair_cost :
+  forall x. eligible(pairCost, x) -> exists i m. x = i :: m /\ tick(i) /\ tick(m)
+proof
+  intro x valid
+  cases valid as [limit run] symex run depth 8 opaque isNumber
+  have same : x = x { reflexivity }
+  find (i :: m) = whole as parts
+  exists i m split { reflexivity } { split { evaluate } { evaluate } }
+qed
+
+theorem comparing_the_two_coefficients :
+  forall i m j n. tick(i) ->
+    (lowerCost(pairOrder, i :: m, j :: n) -> lex(i, m, j, n))
+    /\ (lex(i, m, j, n) -> lowerCost(pairOrder, i :: m, j :: n))
+proof
+  intro i m j n isI
+  split
+  { intro lower
+    cases lower as [limit run] symex run depth 8 opaque less
+    { right split { reflexivity } { evaluate } }
+    { left evaluate }
+  }
+  { intro lower
+    by_cases i = j as same
+    { rewrite <- same in lower rewrite <- same
+      cases lower as [eq below]
+      { exfalso apply no_tick_precedes_itself isI exists eq exact below }
+      { evaluate }
+    }
+    { cases lower as [eq below]
+      { have improved : before(i, j) { exists eq exact below } evaluate }
+      { contradiction }
+    }
+  }
+qed
+
+theorem a_natural_sum_has_valid_coefficients :
+  forall i m j n z. tick(i) -> tick(m) -> tick(j) -> tick(n) ->
+    returns2(naturalSum, i :: m, j :: n, z) ->
+    exists u v. z = u :: v /\ tick(u) /\ tick(v)
+proof
+  intro i m j n z isI isM isJ isN call
+  cases total_natural_sum isI isM isJ isN as [u v isU isV sum]
+  exists u v split { exact evaluates_one_value call sum }
+  { split { exact isU } { exact isV } }
+qed
+
+theorem ordinal_cost_laws : costLaws(pairCost, pairOrder, naturalSum)
+proof
+  split
+  { intro x y first second
+    cases reading_a_pair_cost first as [i m shapeX isI isM]
+    cases reading_a_pair_cost second as [j n shapeY isJ isN]
+    rewrite shapeX rewrite shapeY
+    cases total_natural_sum isI isM isJ isN as [u v isU isV sum]
+    exists (u :: v) split { exact sum } { exact valid_pair_cost isU isV }
+  }
+  { split
+    { intro z x y r s fixed first second low high less
+      cases reading_a_pair_cost fixed as [a b shapeZ isA isB]
+      cases reading_a_pair_cost first as [i m shapeX isI isM]
+      cases reading_a_pair_cost second as [j n shapeY isJ isN]
+      rewrite shapeX in low rewrite shapeZ in low
+      rewrite shapeY in high rewrite shapeZ in high
+      rewrite shapeX in less rewrite shapeY in less
+      cases a_natural_sum_has_valid_coefficients isI isM isA isB low as [u v fst isU isV]
+      cases a_natural_sum_has_valid_coefficients isJ isN isA isB high as [w t snd isW isT]
+      rewrite fst rewrite snd rewrite fst in low rewrite snd in high
+      cases comparing_the_two_coefficients[i, m, j, n] isI as [decode encode]
+      cases comparing_the_two_coefficients[u, v, w, t] isU as [read write]
+      exact write (natural_sum_is_strict_on_the_left isI isM isJ isN isA isB (decode less) low high)
+    }
+    { intro z x y r s fixed first second low high less
+      cases reading_a_pair_cost fixed as [a b shapeZ isA isB]
+      cases reading_a_pair_cost first as [i m shapeX isI isM]
+      cases reading_a_pair_cost second as [j n shapeY isJ isN]
+      rewrite shapeX in low rewrite shapeZ in low
+      rewrite shapeY in high rewrite shapeZ in high
+      rewrite shapeX in less rewrite shapeY in less
+      cases a_natural_sum_has_valid_coefficients isA isB isI isM low as [u v fst isU isV]
+      cases a_natural_sum_has_valid_coefficients isA isB isJ isN high as [w t snd isW isT]
+      rewrite fst rewrite snd rewrite fst in low rewrite snd in high
+      cases comparing_the_two_coefficients[i, m, j, n] isI as [decode encode]
+      cases comparing_the_two_coefficients[u, v, w, t] isU as [read write]
+      exact write (natural_sum_is_strict_on_the_right isI isM isJ isN isA isB (decode less) low high)
+    }
+  }
+qed
+
+theorem a_minimal_ordinal_gate_uses_two_minimal_tickets :
+  forall key f g d k v.
+    minimal(pairCost, pairOrder, productOf(pairCost, naturalSum, key, f, g), d, k, v) ->
+    exists m n b c. minimal(pairCost, pairOrder, f, d, m, b)
+      /\ minimal(pairCost, pairOrder, g, d, n, c) /\ returns3(chooseBit, key, b, c, v)
+proof
+  intro key f g d k v
+  exact a_minimal_product_uses_two_minimal_tickets[pairCost, pairOrder, naturalSum, key, f, g, d, k, v]
+    ordinal_cost_laws
+qed
