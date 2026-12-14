@@ -1,0 +1,59 @@
+import clock
+import ../Mathematics/arithmetic
+
+theorem total_cost :
+  forall m n. tick(m) -> tick(n) -> exists subtotal. returns2(add, m, n, subtotal) /\ tick(subtotal)
+proof
+  intro m
+  induction m as tag rest ihTag ih
+  { intro n isM isN
+    cases isM as [d run] symex run depth 5 opaque isNumber
+    exists n split { evaluate } { exact isN }
+  }
+  { intro n isM isN
+    cases isM as [d run] symex run depth 5 opaque isNumber
+    have smaller : tick(rest) { evaluate }
+    cases ih[n] smaller isN as [subtotal sum number]
+    exists (S :: subtotal) split { evaluate } { exact next_tick number }
+  }
+qed
+
+theorem cost_successor :
+  forall m n k. returns2(add, m, n, k) -> returns2(add, S :: m, n, S :: k)
+proof
+  intro m n k sum evaluate
+qed
+
+theorem an_improvement_on_the_right_lowers_the_cost :
+  forall m i j totalI totalJ. tick(m) -> tick(i) -> tick(j) ->
+    returns2(add, m, i, totalI) -> returns2(add, m, j, totalJ) -> before(i, j) -> before(totalI, totalJ)
+proof
+  intro m
+  induction m as tag rest ihTag ih
+  { intro i j totalI totalJ isM isI isJ first second less
+    cases isM as [d run] symex run depth 5 opaque isNumber
+    cases first as [d1 call] symex call depth 6 opaque add
+    cases second as [d2 again] symex again depth 6 opaque add
+    exact less
+  }
+  { intro i j totalI totalJ isM isI isJ first second less
+    cases isM as [d run] symex run depth 5 opaque isNumber
+    have smaller : tick(rest) { evaluate }
+    cases total_cost smaller isI as [partI addI numI]
+    cases total_cost smaller isJ as [partJ addJ numJ]
+    have a1 := cost_successor addI
+    have a2 := cost_successor addJ
+    rewrite (evaluates_one_value first a1)
+    rewrite (evaluates_one_value second a2)
+    exact before_successors (ih smaller isI isJ addI addJ less)
+  }
+qed
+
+theorem an_improvement_on_the_left_lowers_the_cost :
+  forall m i j totalI totalJ. tick(m) -> tick(i) -> tick(j) ->
+    returns2(add, i, m, totalI) -> returns2(add, j, m, totalJ) -> before(i, j) -> before(totalI, totalJ)
+proof
+  intro m i j totalI totalJ isM isI isJ first second less
+  exact an_improvement_on_the_right_lowers_the_cost isM isI isJ
+    (addition_commutes isI isM first) (addition_commutes isJ isM second) less
+qed
