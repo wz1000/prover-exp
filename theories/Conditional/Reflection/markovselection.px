@@ -1,0 +1,52 @@
+import markovhigh at 2
+import ../../Base/Reflection/selector
+import ../../Base/Reflection/selectortwo
+
+theorem a_markov_proof_selected_at_level_one_or_below_proves_what_is_true_at_level_one :
+  forall proofs d p fs m.
+    markovNil() -> returns1(checkMarkov, [proofs, d], Proved Nil p)
+    -> returns1(selectLevel, [proofs, d], Some m) -> levelWithin(m, 1) -> trueHigh(Nil, fs, p)
+proof
+  intro proofs d p fs m mp proving selecting within
+  cases the_markov_checker_builds_on_its_table proving as [table built ran]
+  cases the_level_selected_is_of_the_proof_and_those_it_cites selecting within
+    as [citedSelected proofSelected]
+  cases citedSelected as [citedLevel citedLevelled citedWithin]
+  cases proofSelected as [proofLevel proofLevelled proofWithin]
+  cases the_level_selected_bounds_the_rules proofLevelled as [toZero toOne]
+  have tableGood :=
+    the_table_of_proofs_selected_below_two_is_sound_at_level_one
+      citedLevelled citedWithin (markov_table_is_sound_at_level_one mp) built
+  cases proofs_at_level_zero_are_sound_at_level_one (toOne proofWithin) ran tableGood none_are_good
+    as [pGood noneGood pFollows]
+  apply pFollows[fs]
+  intro one isIn
+  have never := nothing_is_among_none[one] isIn
+  contradiction
+qed
+
+theorem a_markov_proof_selected_at_level_two_or_below_proves_what_is_true_at_level_two :
+  forall proofs d p fs m.
+    markovNil() -> returns1(checkMarkov, [proofs, d], Proved Nil p)
+    -> returns1(selectLevel, [proofs, d], Some m) -> levelWithin(m, 2) -> trueHigh@2(Nil, fs, p)
+proof
+  intro proofs d p fs m mp proving selecting within
+  cases the_markov_checker_builds_on_its_table proving as [table built ran]
+  cases the_level_selected_is_of_the_proof_and_those_it_cites selecting within
+    as [citedSelected proofSelected]
+  cases citedSelected as [citedLevel citedLevelled citedWithin]
+  cases proofSelected as [proofLevel proofLevelled proofWithin]
+  have tableGood :=
+    the_table_of_proofs_selected_up_to_two_is_sound_at_level_two
+      citedLevelled citedWithin (markov_table_is_sound_at_level_one@2 mp) built
+  cases
+      proofs_of_the_language_below_are_sound_at_level_one@2
+        what_a_predicate_unfolds_to_is_true_at_level_two_exactly_when_it_is
+        (a_proof_selected_at_a_level_is_of_the_language_below_the_next proofLevelled proofWithin)
+        ran tableGood none_are_good
+    as [pGood noneGood pFollows]
+  apply pFollows[fs]
+  intro one isIn
+  have never := nothing_is_among_none[one] isIn
+  contradiction
+qed

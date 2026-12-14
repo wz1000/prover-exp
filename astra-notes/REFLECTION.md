@@ -29,7 +29,7 @@ Standsₙ₊₁(HoldsBelowₙ(C)) ↔
     Tₙ(C,C) ∧ ∃ w. Mₙ(C,w,w)
 ```
 
-Keep the typehood conjunct until the library supplies the lemma that membership entails formation at the relevant level. At the first successor, use the [existing theorem for `holdsLow(f,a)`](../theories/lifted.px) with a constant function returning `C`. For the general form, let the lower program be partial. The upper proposition still has to be formed on an input on which the lower program diverges. Its truth then requires evidence of a successful run. A constructor that evaluates `f a` eagerly before building the proposition would lose this property.
+Keep the typehood conjunct until the library supplies the lemma that membership entails formation at the relevant level. At the first successor, use the [existing theorem for `holdsLow(f,a)`](../theories/Shared/Reflection/lifted.px) with a constant function returning `C`. For the general form, let the lower program be partial. The upper proposition still has to be formed on an input on which the lower program diverges. Its truth then requires evidence of a successful run. A constructor that evaluates `f a` eagerly before building the proposition would lose this property.
 
 The following public operations could use that implementation internally.
 
@@ -38,7 +38,7 @@ Reflectₙ(TypeEquals A B)      = Id (U n) A B
 Reflectₙ(MemberEquals T x y)  = HoldsBelowₙ(Id T x y)
 ```
 
-Prove formation, the two directions of truth, and compatibility with the environment used to evaluate argument terms. Use these laws at the two call sites, [`atomTypeAt`](../self/meaning.px) and the [higher jump proof](../theories/phihigh.px). The key check is whether the clients ever have to invert the representation to get stronger facts. Each such use reveals a missing law.
+Prove formation, the two directions of truth, and compatibility with the environment used to evaluate argument terms. Use these laws at the two call sites, [`atomTypeAt`](../self/meaning.px) and the [higher jump proof](../theories/Shared/Ordinals/phihigh.px). The key check is whether the clients ever have to invert the representation to get stronger facts. Each such use reveals a missing law.
 
 There are three different implementations of this interface worth distinguishing.
 
@@ -102,14 +102,14 @@ and try to form a proposition for an index `a` asserting
      → Familyₙ(Jₐ f) ∧ Progressiveₙ(Jₐ f)
 ```
 
-This is the role of the assertions about all jumps in [`phiinduction`](../theories/phiinduction.px) and [`phihigher`](../theories/phihigher.px). Application to a computed argument can be expressed by quantifying over the output of an `Eval` relation, since computations are already first-order objects.
+This is the role of the assertions about all jumps in [`phiinduction`](../theories/Shared/Ordinals/phiinduction.px) and [`phihigher`](../theories/Shared/Ordinals/phihigher.px). Application to a computed argument can be expressed by quantifying over the output of an `Eval` relation, since computations are already first-order objects.
 
 **There is a possible obstruction.** Expressing the last statement a level up is only half the job. The transformed family `Jₐ f` has to keep returning propositions **at the original level**. Compare these two situations.
 
 * If the family is a single open formula `p(x)`, a program can often build “`p` holds below `b`” by embedding a renamed copy of `p` under a quantifier. The body is finite syntax and its truth proof uses substitution.
 * If `f` is an arbitrary code producer, the body must run `f(y)` for an unknown `y` and use the truth of the resulting formula. The naive encoding calls `Satₙ` inside an `Lₙ` formula. A lift fixes the stratification but spends a level. Iterating the jump may spend one on every iteration.
 
-The [actual Veblen jump](../theories/phijumps.px) is especially informative. It quantifies over **lists of smaller indices** and builds the corresponding iterated family with `jumpsAlong`. The length of this list is unknown when constructing the outer formula. Specializing a fixed finite sequence of jumps by hand does not cover that quantifier.
+The [actual Veblen jump](../theories/Shared/Ordinals/phijumps.px) is especially informative. It quantifies over **lists of smaller indices** and builds the corresponding iterated family with `jumpsAlong`. The length of this list is unknown when constructing the outer formula. Specializing a fixed finite sequence of jumps by hand does not cover that quantifier.
 
 This gives a sharp experiment. First port the finite syntax version. Then attempt the arbitrary program version with the original level of the output fixed in the statement. A need for extra levels, or for evidence that generated families are well founded, would identify a real service provided by the type system. Failure of one translation would leave open whether another encoding could supply that service.
 
@@ -121,7 +121,7 @@ It is tempting to replace a syntactic binder by an arbitrary closure and assert,
 Holds(All f) ↔ ∀ x. ∃ p. applies(f,x,p) ∧ Holds(p)
 ```
 
-Assume implication and falsity give the usual negation law and that the equation applies without any formation check. A transformer can take a code `e` and return the constant function producing `Not (All e)`. The [operational fixed point theorem](../theories/recursion.px) supplies a program `e` whose behaviour is precisely that. No infinite tree is needed.
+Assume implication and falsity give the usual negation law and that the equation applies without any formation check. A transformer can take a code `e` and return the constant function producing `Not (All e)`. The [operational fixed point theorem](../theories/Shared/Computability/recursion.px) supplies a program `e` whose behaviour is precisely that. No infinite tree is needed.
 
 For `P = All e` the forward implication gives `Holds(Not P)` by choosing one argument and using determinism. Conversely, if `Holds(Not P)`, the fixed point supplies the required result on every argument. Thus `Holds(P) ↔ ¬Holds(P)`. Assuming the left side gives a contradiction, which proves its negation, and the reverse direction then gives another contradiction. This argument works intuitionistically.
 

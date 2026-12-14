@@ -9,7 +9,7 @@
 -- comparing trees. So for the proofs that use only those rules the
 -- argument can be made with nothing but a program for truth, by
 -- induction on the proof; and it is the argument that the language
--- makes about its own checker in `theories/consistency.px`.
+-- makes about its own checker in `theories/Base/Reflection/consistency.px`.
 module Shared.ProofTheory.Plain where
 
 open import Data.Bool using (Bool; true; false; _∧_; _∨_; not)

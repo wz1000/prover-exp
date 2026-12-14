@@ -1,0 +1,352 @@
+-- What the members of each type are, and when equality in a type can be
+-- turned round and chained.
+
+import types
+import ../Evaluation/determinism
+
+-- The members of each type.
+
+theorem equal_trees_are_identical : forall a b. a = b in Tree at 0 -> a = b
+proof
+  intro a b equal
+  invert equal
+  reflexivity
+qed
+
+theorem a_number_is_zero_or_a_successor :
+  forall a b.
+    a = b in Nat at 0
+    -> (a = 0 /\ b = 0) \/ (exists m n. a = S :: m /\ b = S :: n /\ m = n in Nat at 0)
+proof
+  intro a b equal
+  invert equal
+  { left split { reflexivity } { reflexivity } }
+  { right
+    find before = other in Nat at 0 as below
+    exists before other
+    split { reflexivity } { split { reflexivity } { exact below } }
+  }
+qed
+
+theorem members_of_a_sum_are_pairs :
+  forall d f p q.
+    p = q in Sigma d f at 0
+    -> exists a x b y t.
+         p = a :: x
+         /\ q = b :: y
+         /\ a = b in d at 0
+         /\ applies(f, a, t)
+         /\ x = y in t at 0
+proof
+  intro d f p q equal
+  invert equal
+  find one = other in d at 0 as heads
+  find applies(f, one, family) as typed
+  find first = second in family at 0 as tails
+  exists one first other second family
+  split
+  { reflexivity }
+  { split
+    { reflexivity }
+    { split { exact heads } { split { exact typed } { exact tails } } }
+  }
+qed
+
+theorem a_member_of_an_identity_is_refl :
+  forall t a b p q. p = q in Id t a b at 0 -> p = Refl /\ q = Refl /\ a = b in t at 0
+proof
+  intro t a b p q equal
+  invert equal
+  split
+  { reflexivity }
+  { split { reflexivity } { exact equal2 } }
+qed
+
+theorem members_of_a_subset_are_members :
+  forall d f p q. p = q in Set d f at 0 -> p = q in d at 0
+proof
+  intro d f p q equal
+  invert equal
+  exact equal2
+qed
+
+-- A function takes equal members of its domain to equal members of the
+-- family there. In particular it returns for each.
+theorem a_function_takes_members_to_members :
+  forall d f g h a b.
+    g = h in Pi d f at 0
+    -> a = b in d at 0
+    -> exists t u v. applies(f, a, t) /\ applies(g, a, u) /\ applies(h, b, v) /\ u = v in t at 0
+proof
+  intro d f g h a b equal same
+  invert equal
+  exact equal2[a, b] same
+qed
+
+-- Functions are equal when they agree: nothing else is asked of them.
+theorem functions_that_agree_are_equal :
+  forall d f g h.
+    Pi d f type at 0
+    -> (forall a b.
+          a = b in d at 0
+          -> exists t u v.
+               applies(f, a, t) /\ applies(g, a, u) /\ applies(h, b, v) /\ u = v in t at 0)
+    -> g = h in Pi d f at 0
+proof
+  intro d f g h isType agree
+  constructor pi
+qed
+
+-- That two trees are the same tree is a type, with a member only when
+-- they are. So nothing is a member of the type that says two different
+-- atoms are the same.
+theorem an_identity_of_trees_is_a_type : forall a b. Id Tree a b type at 0
+proof
+  intro a b
+  constructor id
+  { constructor tree }
+  { right reflexivity }
+  { right reflexivity }
+qed
+
+theorem an_identity_of_trees_has_a_member_only_if_they_are_identical :
+  forall a b p q. p = q in Id Tree a b at 0 -> a = b
+proof
+  intro a b p q equal
+  invert equal
+  exact equal_trees_are_identical[a, b] equal2
+qed
+
+theorem the_identity_of_two_atoms_is_empty : forall p q. not (p = q in Id Tree A B at 0)
+proof
+  intro p q equal
+  have same := an_identity_of_trees_has_a_member_only_if_they_are_identical[A, B, p, q] equal
+  contradiction
+qed
+
+-- Turning equality round, and chaining it.
+
+define symmetric(t) := forall a b. a = b in t at 0 -> b = a in t at 0
+
+define transitive(t) := forall a b c. a = b in t at 0 -> b = c in t at 0 -> a = c in t at 0
+
+-- Equal members of the first type are equal members of the second.
+define includes(s, t) := forall a b. a = b in s at 0 -> a = b in t at 0
+
+-- The family gives equal members of the domain types with the same
+-- equal members. That it gives them equal types does not yield this.
+define steady(d, f) :=
+  forall a b s t.
+    a = b in d at 0 -> applies(f, a, s) -> applies(f, b, t) -> includes(s, t) /\ includes(t, s)
+
+theorem numbers_are_symmetric : symmetric(Nat)
+proof
+  intro a b equal
+  have same := equal_numbers_are_identical[a, b] equal
+  rewrite <- same in equal
+  rewrite <- same
+  exact equal
+qed
+
+theorem numbers_are_transitive : transitive(Nat)
+proof
+  intro a b c first second
+  have same := equal_numbers_are_identical[b, c] second
+  rewrite <- same
+  exact first
+qed
+
+theorem trees_are_symmetric : symmetric(Tree)
+proof
+  intro a b equal
+  have same := equal_trees_are_identical[a, b] equal
+  rewrite <- same in equal
+  rewrite <- same
+  exact equal
+qed
+
+theorem trees_are_transitive : transitive(Tree)
+proof
+  intro a b c first second
+  have same := equal_trees_are_identical[b, c] second
+  rewrite <- same
+  exact first
+qed
+
+theorem identities_are_symmetric : forall t a b. symmetric(Id t a b)
+proof
+  intro t a b p q equal
+  invert equal
+  exact equal
+qed
+
+theorem identities_are_transitive : forall t a b. transitive(Id t a b)
+proof
+  intro t a b p q r first second
+  invert first
+  invert second
+  exact first
+qed
+
+theorem functions_are_symmetric :
+  forall d f.
+    symmetric(d)
+    -> steady(d, f)
+    -> (forall a b t. a = b in d at 0 -> applies(f, a, t) -> symmetric(t))
+    -> symmetric(Pi d f)
+proof
+  intro d f turnDomain steadyFamily turnFamily g h equal
+  invert equal
+  constructor pi
+  intro x y same
+  have back := turnDomain[x, y] same
+  cases equal2[x, y] same as [t1 u1 v1 typed1 gx hy related1]
+  cases equal2[y, x] back as [t2 u2 v2 typed2 gy hx related2]
+  exists t1 v2 u2
+  split
+  { exact typed1 }
+  { split
+    { exact hx }
+    { split
+      { exact gy }
+      { have turned := turnFamily back typed2 related2
+        cases steadyFamily same typed1 typed2 as [there backAgain]
+        exact backAgain[v2, u2] turned
+      }
+    }
+  }
+qed
+
+theorem functions_are_transitive :
+  forall d f.
+    symmetric(d)
+    -> transitive(d)
+    -> steady(d, f)
+    -> (forall a b t. a = b in d at 0 -> applies(f, a, t) -> transitive(t))
+    -> transitive(Pi d f)
+proof
+  intro d f turnDomain chainDomain steadyFamily chainFamily g h i first second
+  invert first
+  invert second
+  constructor pi
+  intro x y same
+  have back := turnDomain[x, y] same
+  have atY := chainDomain[y, x, y] back same
+  cases first2[x, y] same as [t1 u1 v1 typed1 gx hy related1]
+  cases second2[y, y] atY as [t2 u2 v2 typed2 hyAgain iy related2]
+  have sameValue := a_program_returns_one_value[h, y, v1, u2] hy hyAgain
+  exists t1 u1 v2
+  split
+  { exact typed1 }
+  { split
+    { exact gx }
+    { split
+      { exact iy }
+      { cases steadyFamily same typed1 typed2 as [there backAgain]
+        have moved := backAgain[u2, v2] related2
+        rewrite <- sameValue in moved
+        exact chainFamily same typed1 related1 moved
+      }
+    }
+  }
+qed
+
+theorem sums_are_symmetric :
+  forall d f.
+    symmetric(d)
+    -> steady(d, f)
+    -> (forall a b t. a = b in d at 0 -> applies(f, a, t) -> symmetric(t))
+    -> symmetric(Sigma d f)
+proof
+  intro d f turnDomain steadyFamily turnFamily p q equal
+  invert equal
+  find Sigma d f type at 0 as isType
+  invert isType
+  have back := turnDomain equal2
+  cases isType2 equal2 as [t1 t2 typedOne typedOther sameTypes]
+  cases steadyFamily equal2 equal3 typedOther as [there backAgain]
+  have turned := turnFamily equal2 equal3 equal4
+  have moved := there turned
+  constructor sigma
+qed
+
+theorem sums_are_transitive :
+  forall d f.
+    transitive(d)
+    -> steady(d, f)
+    -> (forall a b t. a = b in d at 0 -> applies(f, a, t) -> transitive(t))
+    -> transitive(Sigma d f)
+proof
+  intro d f chainDomain steadyFamily chainFamily p q r first second
+  invert first
+  invert second
+  have chained := chainDomain first2 second2
+  cases steadyFamily first2 first3 second3 as [there back]
+  have moved := back second4
+  have joined := chainFamily first2 first3 first4 moved
+  constructor sigma
+qed
+
+theorem subsets_are_symmetric :
+  forall d f. symmetric(d) -> steady(d, f) -> symmetric(Set d f)
+proof
+  intro d f turnDomain steadyFamily p q equal
+  invert equal
+  find Set d f type at 0 as isType
+  invert isType
+  have back := turnDomain equal2
+  cases isType2 equal2 as [t1 t2 typedOne typedOther sameTypes]
+  cases steadyFamily equal2 equal3 typedOther as [there backAgain]
+  have moved := there equal4
+  constructor set
+qed
+
+theorem subsets_are_transitive : forall d f. transitive(d) -> transitive(Set d f)
+proof
+  intro d f chainDomain p q r first second
+  invert first
+  invert second
+  have chained := chainDomain first2 second2
+  constructor set
+qed
+
+-- A family that gives every member the same type is steady, so for
+-- functions between two types that are symmetric and transitive the
+-- conditions above hold. Those on numbers, for one.
+
+theorem a_constant_family_is_steady : forall d t. steady(d, Clo [t] (Var 1))
+proof
+  intro d t a b s u same typedA typedB
+  cases typedA as [k run]
+  cases typedB as [j again]
+  symex run depth 1
+  symex again depth 1
+  split
+  { intro x y equal exact equal }
+  { intro x y equal exact equal }
+qed
+
+theorem functions_on_numbers_are_symmetric : symmetric(natToNat)
+proof
+  have family : forall a b t. a = b in Nat at 0 -> applies(Clo [Nat] (Var 1), a, t) -> symmetric(t) {
+    intro a b t same typed
+    cases typed as [k run]
+    symex run depth 1
+    exact numbers_are_symmetric
+  }
+  exact functions_are_symmetric[Nat, Clo [Nat] (Var 1)]
+    numbers_are_symmetric (a_constant_family_is_steady[Nat, Nat]) family
+qed
+
+theorem functions_on_numbers_are_transitive : transitive(natToNat)
+proof
+  have family :
+    forall a b t. a = b in Nat at 0 -> applies(Clo [Nat] (Var 1), a, t) -> transitive(t) {
+    intro a b t same typed
+    cases typed as [k run]
+    symex run depth 1
+    exact numbers_are_transitive
+  }
+  exact functions_are_transitive[Nat, Clo [Nat] (Var 1)]
+    numbers_are_symmetric numbers_are_transitive (a_constant_family_is_steady[Nat, Nat]) family
+qed

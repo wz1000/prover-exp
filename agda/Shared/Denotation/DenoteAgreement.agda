@@ -12,7 +12,7 @@
 --   , phiTowerOf [isOrdinal, precedes] [S, S]
 --   , epsilonLadder [S], sumIn epsilonLadder, sumBelow epsilonLadder ]
 --
--- in a file that imports theories/towers.px and theories/sums.px:
+-- in a file that imports theories/Shared/Ordinals/towers.px and theories/Shared/Ordinals/sums.px:
 -- prover-exp prints it when a file defines it as main. Among them are the
 -- orders of transfinite_induction_up_to_phi_epsilon_zero_zero
 -- (phihigh.px), transfinite_induction_up_to_phi_omega_zero

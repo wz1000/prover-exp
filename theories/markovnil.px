@@ -1,4 +1,0 @@
-import evaluation
-
-define markovNil() :=
-  forall c. not (not evaluates(Nil, c, Nil)) -> evaluates(Nil, c, Nil)

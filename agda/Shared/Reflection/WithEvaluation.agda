@@ -2,7 +2,7 @@
 
 -- The logic of trees with evaluation: what cut elimination says of it.
 --
--- The fragment is that of `theories/firstorder.px` with evaluation:
+-- The fragment is that of `theories/Base/Reflection/firstorder.px` with evaluation:
 -- every rule, with a predicate folded only when it is evaluation. An atom
 -- with as many arguments as its predicate is decided: one of evaluation
 -- by evaluating, and one of the type predicates is false; the others are

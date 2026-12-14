@@ -1,0 +1,271 @@
+import ../../../theories/Shared/Types/propositions
+
+define stable(p) := p type at 0 -> forall x y. x = y in p at 1 -> x = y in p at 0
+
+theorem tree_is_stable : stable(Tree)
+proof
+  intro low x y high
+  invert high
+  { constructor tree }
+  { assumption }
+qed
+
+theorem newest_universe_is_stable : stable(U 0)
+proof
+  intro low
+  invert low
+qed
+
+theorem stable_identity :
+  forall t a b. stable(t) -> stable(Id t a b)
+proof
+  intro t a b down low x y high
+  invert high
+  { invert low
+    have same := (down low1)[a, b] high2
+    constructor id
+  }
+  { assumption }
+qed
+
+theorem unguarded_elimination :
+  forall p q w v. stable(p) -> w = v in gives(p, q) at 1
+    -> forall x y. x = y in p at 1 -> w = v in q at 1
+proof
+  intro p q w v down arrow x y same
+  invert arrow
+  { cases arrow2[x, y] same as [c typed inC]
+    cases typed as [k run]
+    symex run depth 2
+    exact inC
+  }
+  { invert arrow1
+    invert the(gives(p, q) type at 0)
+    have arg := (down the(p type at 0))[x, y] same
+    have result := (gives_passes_on arrow1)[x, y] arg
+    constructor lower
+  }
+qed
+
+theorem stable_implication :
+  forall p q. stable(q) -> stable(gives(p, q))
+proof
+  intro p q down low w v high
+  invert high
+  { invert low
+    constructor isect
+    intro x y same
+    have raised : x = y in p at 1 { constructor lower }
+    cases high2[x, y] raised as [c typed inC]
+    cases low2[x, y] same as [l r first second related]
+    cases typed as [k run]
+    symex run depth 2
+    cases first as [i runA]
+    symex runA depth 2
+    cases second as [j runB]
+    symex runB depth 2
+    exists q
+    split
+    { evaluate }
+    { exact (down related)[w, v] inC }
+  }
+  { assumption }
+qed
+
+theorem stable_universal :
+  forall f. (forall x t. applies(f, x, t) -> stable(t)) -> stable(every(f))
+proof
+  intro f down low w v high
+  invert high
+  { invert low
+    constructor isect
+    intro x y same
+    invert same
+    have raised : x in Tree at 1 { constructor tree }
+    cases high2[x, x] raised as [t ran inT]
+    cases low2[x, x] same as [l r first second related]
+    have isL := a_program_returns_one_value first ran
+    have isR := a_program_returns_one_value second ran
+    rewrite isL in related
+    rewrite isR in related
+    exists t
+    split
+    { exact ran }
+    { exact (down[x, t] ran related)[w, v] inT }
+  }
+  { assumption }
+qed
+
+theorem stable_occupied :
+  forall c. stable(c) -> stable(inhabited(c))
+proof
+  intro c down low x y high
+  invert high
+  { invert low
+    cases low2[Refl, Refl] the_trivial_stands as [l r first second related]
+    cases first as [i runA]
+    symex runA depth 2
+    cases second as [j runB]
+    symex runB depth 2
+    cases high3 as [n run]
+    symex run depth 2
+    have trivialDown := stable_identity[Tree, Nil, Nil] tree_is_stable
+    have members := (trivialDown low1)[x, y] high2
+    have holds := (down related)[w, w] high4
+    constructor set with c := c, w := w
+  }
+  { assumption }
+qed
+
+theorem stable_pair :
+  forall p q. stable(p) -> stable(q) -> stable(Sigma p always(q))
+proof
+  intro p q down rightDown low x y high
+  invert high
+  { invert low
+    have members := (down low1)[a, b] high2
+    cases low2[a, b] members as [l r first second related]
+    cases first as [i runA]
+    symex runA depth 2
+    cases second as [j runB]
+    symex runB depth 2
+    cases high3 as [n run]
+    symex run depth 2
+    have holds := (rightDown related)[a', b'] high4
+    constructor sigma with c := q
+  }
+  { assumption }
+qed
+
+theorem stable_conjunction :
+  forall p q. stable(p) -> stable(q) -> stable(both(p, q))
+proof
+  intro p q dp dq
+  exact stable_occupied (stable_pair dp dq)
+qed
+
+theorem stable_existential :
+  forall f. (forall x t. applies(f, x, t) -> stable(t)) -> stable(some(f))
+proof
+  intro f down
+  apply stable_occupied
+  intro low x y high
+  invert high
+  { invert low
+    have members := (tree_is_stable low1)[a, b] high2
+    have same := equal_trees_are_identical members
+    have diagonal := members
+    rewrite <- same in diagonal
+    cases low2[a, a] diagonal as [l r first second related]
+    have isL := a_program_returns_one_value first high3
+    have isR := a_program_returns_one_value second high3
+    rewrite isL in related
+    rewrite isR in related
+    have holds := (down[a, c] high3 related)[a', b'] high4
+    constructor sigma with c := c
+  }
+  { assumption }
+qed
+
+theorem stable_disjunction :
+  forall p q. stable(p) -> stable(q) -> stable(either(p, q))
+proof
+  intro p q dp dq
+  apply stable_existential
+  intro x t ran
+  cases ran as [k run]
+  symex run depth 3
+  { exact dp }
+  { exact dq }
+qed
+
+notation boxed(p) := gives(U 0, p)
+
+theorem stable_box : forall p. stable(boxed(p))
+proof
+  intro p low
+  invert low
+  invert low1
+qed
+
+theorem implication_formation :
+  forall p q. p type at 1 -> q type at 1 -> gives(p, q) type at 1
+proof
+  intro p q pt qt
+  constructor isect
+  intro x y same
+  exists q q
+  split { evaluate } { split { evaluate } { exact qt } }
+qed
+
+theorem implication_introduction :
+  forall p q w v. p type at 1 -> q type at 1
+    -> (forall x y. x = y in p at 1 -> w = v in q at 1)
+    -> w = v in gives(p, q) at 1
+proof
+  intro p q w v pt qt use
+  have formed := implication_formation pt qt
+  constructor isect
+  intro x y same
+  exists q
+  split { evaluate } { exact use[x, y] same }
+qed
+
+theorem box_formation : forall p. p type at 1 -> boxed(p) type at 1
+proof
+  intro p pt
+  have universe : U 0 type at 1 { constructor universe-0 }
+  exact implication_formation universe pt
+qed
+
+theorem box_members :
+  forall p x y. p type at 1 -> x = y in p at 1 -> x = y in boxed(p) at 1
+proof
+  intro p x y pt same
+  have universe : U 0 type at 1 { constructor universe-0 }
+  apply implication_introduction
+  intro a b related
+  exact same
+qed
+
+theorem unbox_members :
+  forall p x y. x = y in boxed(p) at 1 -> x = y in p at 1
+proof
+  intro p x y same
+  have member : Tree in U 0 at 1 { constructor universe-0 constructor tree }
+  exact (unguarded_elimination newest_universe_is_stable same)[Tree, Tree] member
+qed
+
+theorem boxed_implication :
+  forall p q w v. p type at 1 -> q type at 1 ->
+    ((w = v in gives(boxed(p), q) at 1 ->
+       forall x y. x = y in p at 1 -> w = v in q at 1)
+    /\ ((forall x y. x = y in p at 1 -> w = v in q at 1) ->
+       w = v in gives(boxed(p), q) at 1))
+proof
+  intro p q w v pt qt
+  split
+  { intro arrow x y same
+    exact (unguarded_elimination (stable_box[p]) arrow)[x, y] (box_members pt same)
+  }
+  { intro pass
+    have boxedType := box_formation pt
+    apply implication_introduction
+    intro x y same
+    exact pass[x, y] (unbox_members same)
+  }
+qed
+
+theorem an_older_universe_is_inherited : U 0 type at 2
+proof
+  constructor lower
+  constructor universe-0
+qed
+
+theorem members_of_an_older_universe_are_inherited :
+  forall a b. a = b type at 0 -> a = b in U 0 at 2
+proof
+  intro a b same
+  constructor lower
+  constructor universe-0
+qed

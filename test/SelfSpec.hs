@@ -284,7 +284,7 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
         answer budget base (list [Nil, quoted]) @?= Right (list ["Refused", "Cite"])
         answer budget extended (list [Nil, list ["MarkovNil", "Bot"]]) @?= Right (list ["Refused", "Proof"])
     , orbits
-    , theory self "examples/markovrule.px"
+    , theory self "examples/WithMarkov/Continuity/markovrule.px"
     , testGroup
         "accepts what the kernel accepts"
         [ accepted self "Assume" (assume aIsB)
@@ -334,7 +334,7 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
         , testCase "but none that cites one with a hypothesis" $
             assertBool "made to cite nothing" . isLeft . Encode.standalone $
               Proof (AndI (Proof (Cited "lemma" (assume xIsA))) (assume yIsB)) |> ImpI xIsA
-        , theoryAlone self "theories/computability.px"
+        , theoryAlone self "theories/Shared/Computability/computability.px"
         , testCase "and proves by running it that it accepts the proof of a theorem" $ do
             let file = "self/accepting.px"
                 textOf path
@@ -437,15 +437,15 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
         ]
     , testGroup
         "proves what the theories prove"
-        [ theory self "theories/types.px"
-        , theory self "theories/computability.px"
-        , theory self "theories/parametricity.px"
-        , theory self "theories/pigeonhole.px"
-        , theory self "theories/depth.px"
-        , theory self "theories/determinism.px"
-        , theory self "theories/evaluation.px"
-        , theory self "theories/bounded.px"
-        , theory self "theories/members.px"
-        , theory self "theories/recursion.px"
+        [ theory self "theories/Shared/Types/types.px"
+        , theory self "theories/Shared/Computability/computability.px"
+        , theory self "theories/Shared/Types/parametricity.px"
+        , theory self "theories/Shared/Mathematics/pigeonhole.px"
+        , theory self "theories/Shared/Evaluation/depth.px"
+        , theory self "theories/Shared/Evaluation/determinism.px"
+        , theory self "theories/Shared/Evaluation/evaluation.px"
+        , theory self "theories/Shared/Evaluation/bounded.px"
+        , theory self "theories/Shared/Types/members.px"
+        , theory self "theories/Shared/Computability/recursion.px"
         ]
     ]

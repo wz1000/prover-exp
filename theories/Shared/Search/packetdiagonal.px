@@ -1,0 +1,52 @@
+import packetsearch
+import ../../Base/Incompleteness/proving
+
+theorem running_the_packet_diagonal_runs_its_search :
+  forall checker g. returns1(packetGoedel, checker, g) -> forall v.
+    (evaluates(Nil, g, v) -> returns2(searchProofs, checker, itLoops(g), v))
+    /\ (returns2(searchProofs, checker, itLoops(g), v) -> evaluates(Nil, g, v))
+proof
+  intro checker g made v
+  cases made as [k build]
+  symex build depth 5
+  split
+  { intro ran
+    cases ran as [j run]
+    symex run depth 2
+    symex run1 depth 2
+    symex run2 depth 12
+    evaluate
+  }
+  { intro found evaluate }
+qed
+
+define rightOnHalting(checker) :=
+  forall proofs d c.
+    (acceptedBy(checker, proofs, d, itHalts(c)) -> halts(c))
+    /\ (acceptedBy(checker, proofs, d, itLoops(c)) -> not halts(c))
+
+theorem the_packet_diagonal_is_fixed :
+  forall checker. exists g. returns1(packetGoedel, checker, g)
+proof
+  intro checker
+  evaluate
+qed
+
+theorem a_proof_of_nonhalting_starts_the_packet_diagonal :
+  forall checker g proofs d. returns1(packetGoedel, checker, g)
+    -> acceptedBy(checker, proofs, d, itLoops(g)) -> halts(g)
+proof
+  intro checker g proofs d made accepted
+  cases (running_the_packet_diagonal_runs_its_search made)[True] as [forth back]
+  cases back (the_search_finds_every_proof accepted) as [k run]
+  exists k True exact run
+qed
+
+theorem no_proof_over_any_names_proves_the_packet_diagonal_loops :
+  forall checker g. rightOnHalting(checker) -> returns1(packetGoedel, checker, g)
+    -> forall proofs d. not acceptedBy(checker, proofs, d, itLoops(g))
+proof
+  intro checker g sound made proofs d accepted
+  cases sound[proofs, d, g] as [positive negative]
+  exact negative accepted (a_proof_of_nonhalting_starts_the_packet_diagonal made accepted)
+qed

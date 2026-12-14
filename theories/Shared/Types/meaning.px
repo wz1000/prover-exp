@@ -1,0 +1,384 @@
+-- What the program that makes a type of a formula makes of each form of
+-- formula, and that it is a type.
+
+import ../../../self/meaning
+import propositions
+import ../Checking/shapes
+import ../Evaluation/deciding
+
+-- The universe of the level k, and equality of types there, whatever
+-- level a theory is written for.
+notation universeOf(k) := U k
+
+notation sameTypeAt(k) := SameType k
+
+notation sameMemberAt(k) := SameMember k
+
+-- What the program of the level given by its universe makes of a formula.
+define meansAt(here, bs, fs, p, t) :=
+  evaluates(Nil, App (App (App (App (Quote meaningAt) (Quote here)) (Quote bs)) (Quote fs)) (Quote p), t)
+
+-- The type made of the body of a quantifier at each tree.
+notation under(bs, fs, a) := Clo [bs, fs, a] code[v, bs, fs, a](meaning (v :: bs) fs a)
+
+theorem the_meaning_of_a_universal :
+  forall bs fs a. returns3(meaning, bs, fs, All a, every(under(bs, fs, a)))
+proof
+  intro bs fs a
+  evaluate
+qed
+
+theorem the_meaning_of_an_existential :
+  forall bs fs a. returns3(meaning, bs, fs, Ex a, some(under(bs, fs, a)))
+proof
+  intro bs fs a
+  evaluate
+qed
+
+theorem the_meaning_of_what_is_false : forall bs fs. returns3(meaning, bs, fs, Bot, never())
+proof
+  intro bs fs
+  evaluate
+qed
+
+-- The value of a term, whatever tree is given as one.
+
+theorem nth_returns : forall xs i. exists v. returns2(nth, i, xs, v)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro i evaluate_by_cases closed nth }
+  { intro i
+    cases a_tree_is_a_pair_or_not[i] as [first rest isI]
+    { cases forTail[rest] as [v1 ran1]
+      rewrite isI
+      evaluate_by_cases closed nth
+    }
+    { evaluate_by_cases closed nth }
+  }
+qed
+
+theorem assigned_returns : forall x pairs. exists v. returns2(assigned, x, pairs, v)
+proof
+  intro x pairs
+  cases pairedWith_returns[pairs, x] as [w ran either]
+  cases either
+  { find w = None as isNone
+    rewrite isNone in ran
+    evaluate
+  }
+  { find w = Some found as isSome
+    rewrite isSome in ran
+    evaluate
+  }
+qed
+
+define valuedIn(t) := forall bs fs. exists v. returns3(valueIn, bs, fs, t, v)
+
+define valuedInWithin(t) :=
+  valuedIn(t)
+  /\ (forall a r. t = a :: r -> valuedIn(a))
+  /\ (forall a b r. t = a :: b :: r -> valuedIn(b))
+
+theorem valueIn_returns_within : forall t. valuedInWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro bs fs evaluate_by_cases closed valueIn nth assigned }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headValued headFirst headSecond]
+    cases forTail as [tailValued tailFirst tailSecond]
+    split
+    { intro bs fs
+      cases a_tree_is_a_pair_or_not[tail] as [first rest isTail]
+      { cases (tailFirst isTail)[bs, fs] as [v1 ran1]
+        cases nth_returns[bs, first] as [v2 ran2]
+        cases assigned_returns[first, fs] as [v3 ran3]
+        cases a_tree_is_a_pair_or_not[rest] as [second more isRest]
+        { have isBoth : tail = first :: second :: more {
+            rewrite isTail rewrite isRest reflexivity
+          }
+          cases (tailSecond isBoth)[bs, fs] as [v4 ran4]
+          rewrite isBoth
+          evaluate_by_cases closed valueIn nth assigned
+        }
+        { rewrite isTail evaluate_by_cases closed valueIn nth assigned }
+      }
+      { evaluate_by_cases closed valueIn nth assigned }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headValued
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem valueIn_returns : forall t bs fs. exists v. returns3(valueIn, bs, fs, t, v)
+proof
+  intro t
+  cases valueIn_returns_within[t] as [whole first second]
+  exact whole
+qed
+
+theorem valuesIn_returns : forall ts bs fs. exists vs. returns3(valuesIn, bs, fs, ts, vs)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro bs fs evaluate_by_cases closed valuesIn }
+  { intro bs fs
+    cases forTail[bs, fs] as [values1 valued1]
+    cases valueIn_returns[head, bs, fs] as [value2 valued2]
+    evaluate
+  }
+qed
+
+-- What a predicate is made to say of trees is an identity of trees.
+theorem an_atom_means_an_identity :
+  forall q vs. exists a b. returns2(atomType, q, vs, Id Tree a b)
+proof
+  intro q vs
+  by_cases q = Evaluates as isEvaluates
+  { rewrite isEvaluates
+    cases a_tree_is_a_pair_or_not[vs] as [k rest1 isVs]
+    { rewrite isVs
+      cases a_tree_is_a_pair_or_not[rest1] as [r rest2 isRest1]
+      { rewrite isRest1
+        cases a_tree_is_a_pair_or_not[rest2] as [c rest3 isRest2]
+        { rewrite isRest2
+          cases a_tree_is_a_pair_or_not[rest3] as [v rest4 isRest3]
+          { rewrite isRest3
+            by_cases rest4 = Nil as isEnd
+            { rewrite isEnd
+              cases evalAt_returns[k, r, c] as [w ran]
+              exists w (Some v)
+              evaluate
+            }
+            { exists A B evaluate_by_cases closed evalAt }
+          }
+          { exists A B evaluate_by_cases closed evalAt }
+        }
+        { exists A B evaluate_by_cases closed evalAt }
+      }
+      { exists A B evaluate_by_cases closed evalAt }
+    }
+    { exists A B evaluate_by_cases closed evalAt }
+  }
+  { exists A B evaluate_by_cases closed evalAt }
+qed
+
+-- What is made of a formula is a type, and one that has Refl for a
+-- member if it has a member at all.
+
+define meant(p) :=
+  forall bs fs.
+    shaped(p)
+    -> exists t.
+         returns3(meaning, bs, fs, p, t)
+         /\ t type at 0
+         /\ (forall w u. w = u in t at 0 -> stands(t))
+
+define meantWithin(p) :=
+  meant(p)
+  /\ (forall a r. p = a :: r -> meant(a))
+  /\ (forall a b r. p = a :: b :: r -> meant(b))
+
+theorem a_meaning_is_a_proposition_within : forall p. meantWithin(p)
+proof
+  intro p
+  induction p as head tail forHead forTail
+  { split
+    { intro bs fs hasShape
+      cases hasShape as [level testing]
+      symex testing depth 12 opaque isShaped closed isPredicate isList
+      exists never()
+      split
+      { evaluate }
+      { split
+        { exact an_identity_of_trees_is_a_type[A, B] }
+        { intro one1 one2 member exact an_identity_with_a_member_stands member }
+      }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headMeant headFirst headSecond]
+    cases forTail as [tailMeant tailFirst tailSecond]
+    split
+    { intro bs fs hasShape
+      cases hasShape as [level testing]
+      symex testing depth 10 opaque isShaped closed isPredicate isList
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases valueIn_returns[one, bs, fs] as [value1 valued1]
+        cases valueIn_returns[two, bs, fs] as [value2 valued2]
+        exists (Id Tree value1 value2)
+        split
+        { evaluate }
+        { split
+          { exact an_identity_of_trees_is_a_type[value1, value2] }
+          { intro one1 one2 member exact an_identity_with_a_member_stands member }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases valuesIn_returns[two, bs, fs] as [values valued]
+        cases an_atom_means_an_identity[one, values] as [value1 value2 made]
+        exists (Id Tree value1 value2)
+        split
+        { evaluate }
+        { split
+          { exact an_identity_of_trees_is_a_type[value1, value2] }
+          { intro one1 one2 member exact an_identity_with_a_member_stands member }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[bs, fs] shapedOne as [type1 ran1 isType1 canon1]
+        cases (tailSecond isTail)[bs, fs] shapedTwo as [type2 ran2 isType2 canon2]
+        exists gives(type1, type2)
+        split
+        { evaluate }
+        { split
+          { exact gives_is_a_type isType1 isType2 }
+          { intro one1 one2 member
+            have passing : forall x y. x = y in type1 at 0 -> stands(type2) {
+              intro former latter same
+              have inTwo := gives_passes_on member same
+              exact canon2[one1, one2] inTwo
+            }
+            exact gives_stands isType1 isType2 passing
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[bs, fs] shapedOne as [type1 ran1 isType1 canon1]
+        cases (tailSecond isTail)[bs, fs] shapedTwo as [type2 ran2 isType2 canon2]
+        exists both(type1, type2)
+        split
+        { evaluate }
+        { split
+          { exact both_is_a_type isType1 isType2 }
+          { intro one1 one2 member exact what_is_inhabited_stands member }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[bs, fs] shapedOne as [type1 ran1 isType1 canon1]
+        cases (tailSecond isTail)[bs, fs] shapedTwo as [type2 ran2 isType2 canon2]
+        exists either(type1, type2)
+        split
+        { evaluate }
+        { split
+          { exact either_is_a_type isType1 isType2 }
+          { intro one1 one2 member exact what_is_inhabited_stands member }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have isFamily : family(under(bs, fs, one)) {
+          intro any
+          cases (tailFirst isTail)[any :: bs, fs] shapedOne as [type1 ran1 isType1 canon1]
+          exists type1
+          split
+          { evaluate }
+          { exact isType1 }
+        }
+        exists every(under(bs, fs, one))
+        split
+        { evaluate }
+        { split
+          { exact every_is_a_type isFamily }
+          { intro one1 one2 member
+            have each : forall any made. applies(under(bs, fs, one), any, made) -> stands(made) {
+              intro any made applying
+              have inMade := every_holds_of_each member applying
+              cases (tailFirst isTail)[any :: bs, fs] shapedOne as [type1 ran1 isType1 canon1]
+              have computed : applies(under(bs, fs, one), any, type1) { evaluate }
+              have same := a_program_returns_one_value applying computed
+              rewrite same in inMade
+              rewrite same
+              exact canon1[one1, one2] inMade
+            }
+            exact every_stands isFamily each
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have isFamily : family(under(bs, fs, one)) {
+          intro any
+          cases (tailFirst isTail)[any :: bs, fs] shapedOne as [type1 ran1 isType1 canon1]
+          exists type1
+          split
+          { evaluate }
+          { exact isType1 }
+        }
+        exists some(under(bs, fs, one))
+        split
+        { evaluate }
+        { split
+          { exact some_is_a_type isFamily }
+          { intro one1 one2 member exact what_is_inhabited_stands member }
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headMeant
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem a_meaning_is_a_proposition :
+  forall p bs fs.
+    shaped(p)
+    -> exists t.
+         returns3(meaning, bs, fs, p, t)
+         /\ t type at 0
+         /\ (forall w u. w = u in t at 0 -> stands(t))
+proof
+  intro p
+  cases a_meaning_is_a_proposition_within[p] as [whole first second]
+  exact whole
+qed
+
+-- So the body of a quantifier makes a type of each tree.
+theorem a_body_makes_a_family : forall a bs fs. shaped(a) -> family(under(bs, fs, a))
+proof
+  intro a bs fs hasShape any
+  cases a_meaning_is_a_proposition[a, any :: bs, fs] hasShape as [made ran isType canon]
+  exists made
+  split
+  { evaluate }
+  { exact isType }
+qed

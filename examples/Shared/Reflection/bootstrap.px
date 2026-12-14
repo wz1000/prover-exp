@@ -1,0 +1,143 @@
+import ../../../theories/Base/Incompleteness/proving
+import ../../../theories/Shared/Mathematics/among
+
+def seed = fun d -> if withEvaluation d then checkGiven [] [] d else Refused Fragment
+
+define witness(d, p) :=
+  returns1(withEvaluation, d, True) /\ returns3(checkGiven, Nil, Nil, d, Proved Nil p)
+
+define refines(c) :=
+  forall d p. applies(c, d, Proved Nil p) -> exists a. witness(a, p)
+
+define extension(e) := forall c next. refines(c) -> applies(e, c, next) -> refines(next)
+
+theorem the_seed_refines_the_checker : refines(seed)
+proof
+  intro d p accepted
+  cases accepted as [k running]
+  symex running depth 12 opaque withEvaluation checkGiven
+  exists d
+  split { evaluate } { evaluate }
+qed
+
+theorem a_witness_checks :
+  forall d p. witness(d, p) -> proves(Nil, d, p)
+proof
+  intro d p h
+  cases h as [allowed checked]
+  split
+  { exact nothing_is_cited }
+  { split { exact allowed } { evaluate } }
+qed
+
+def rec install = fun es c ->
+  case es of { e :: rest -> install rest (e c) ; _ -> c }
+
+define certified(es) := forall e. oneOf(e, es) -> extension(e)
+
+theorem installing_extensions_preserves_refinement :
+  forall es. certified(es) ->
+    forall c next. refines(c) -> returns2(install, es, c, next) -> refines(next)
+proof
+  intro es
+  induction es as e rest forE forRest
+  { intro valid c next old made
+    cases made as [k running]
+    symex running depth 8 opaque install
+    exact old
+  }
+  { intro valid c next old made
+    have step := valid[e] the_first_is_among[e, rest]
+    have others : certified(rest) {
+      intro f used
+      exact valid[f] (what_is_among_the_rest_is_among[f, e, rest] used)
+    }
+    cases made as [k running]
+    symex running depth 8 opaque install
+    find Eval levelA [mid, rest, install] bodyA next as remaining
+    have installed : applies(e, c, mid) { evaluate }
+    have more : returns2(install, rest, mid, next) { evaluate }
+    exact (forRest others)[mid, next] (step[c, mid] old installed) more
+  }
+qed
+
+theorem every_accepted_conclusion_has_a_base_proof :
+  forall es c d p.
+    certified(es) -> returns2(install, es, seed, c) -> applies(c, d, Proved Nil p)
+    -> exists a. proves(Nil, a, p)
+proof
+  intro es c d p valid made accepted
+  have sound := (installing_extensions_preserves_refinement[es] valid)[seed, c]
+    the_seed_refines_the_checker made
+  cases sound[d, p] accepted as [a h]
+  exists a
+  exact a_witness_checks h
+qed
+
+def duplicate = fun prev d ->
+  case d of
+    { Twice sub ->
+        case prev sub of { Proved [] p -> Proved [] (And p p) ; _ -> Refused Twice }
+    ; Old sub -> prev sub
+    ; _ -> Refused Proof
+    }
+
+theorem duplication_is_an_extension : extension(duplicate)
+proof
+  intro c next old made
+  cases made as [k running]
+  symex running depth 1
+  intro d p accepted
+  cases accepted as [i checking]
+  symex checking depth 15
+  { find Eval j (sub :: saved) body (Proved Nil q) as previous
+    have before : applies(c, sub, Proved Nil q) { evaluate }
+    cases old[sub, q] before as [orig allowed checked]
+    exists (AndI orig orig)
+    split { evaluate } { evaluate }
+  }
+  { find Eval j (sub :: saved) body (Proved Nil p) as previous
+    have before : applies(c, sub, Proved Nil p) { evaluate }
+    exact old[sub, p] before
+  }
+qed
+
+def exchange = fun prev d ->
+  case d of
+    { Swap sub ->
+        case prev sub of { Proved [] (And p q) -> Proved [] (And q p) ; _ -> Refused Swap }
+    ; Old sub -> prev sub
+    ; _ -> Refused Proof
+    }
+
+theorem exchange_is_an_extension : extension(exchange)
+proof
+  intro c next old made
+  cases made as [k running]
+  symex running depth 1
+  intro d p accepted
+  cases accepted as [i checking]
+  symex checking depth 15
+  { find Eval j (sub :: saved) body (Proved Nil (And lhs rhs)) as previous
+    have before : applies(c, sub, Proved Nil (And lhs rhs)) { evaluate }
+    cases old[sub, And lhs rhs] before as [orig allowed checked]
+    exists (AndI (AndE2 orig) (AndE1 orig))
+    split { evaluate } { evaluate }
+  }
+  { find Eval j (sub :: saved) body (Proved Nil p) as previous
+    have before : applies(c, sub, Proved Nil p) { evaluate }
+    exact old[sub, p] before
+  }
+qed
+
+theorem both_extensions_are_certified : certified([exchange, duplicate])
+proof
+  intro e used
+  cases used as [k running]
+  symex running depth 12
+  { exact exchange_is_an_extension }
+  { exact duplication_is_an_extension }
+qed
+
+def main = install [exchange, duplicate] seed
+  (Twice (Swap (AndI (Refl (Const A)) (Refl (Const B)))))

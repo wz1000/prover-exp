@@ -1,0 +1,146 @@
+import ../../../self/dovetail
+import ../Evaluation/deciding
+import search
+import atoms
+
+define builtFrom(u, x) := returns2(madeOf, u, x, True)
+
+theorem a_depth_can_be_built_from_the_digits :
+  forall k u. builtFrom(u, S) -> builtFrom(u, Z) -> exists n. builtFrom(u, n) /\ within(k, n)
+proof
+  intro k u succMade zeroMade
+  induction k as tag rest forTag forRest
+  { exists 0
+    split { exact zeroMade }
+    { apply within_any_depth
+      intro j equal
+      exact atom[S, j] equal
+    }
+  }
+  { by_cases tag = S as step
+    { cases forRest as [m mMade covers]
+      exists (S :: m)
+      split { evaluate }
+      { rewrite step
+        exact within_under_successors[rest, m] covers
+      }
+    }
+    { exists 0
+      split { exact zeroMade }
+      { apply within_any_depth
+        intro j equal
+        cases equal as [isS isRest]
+        exact step isS
+      }
+    }
+  }
+qed
+
+theorem each_trial_terminates :
+  forall f t. exists a. returns2(trial, f, t, a)
+proof
+  intro f t
+  cases a_tree_is_a_pair_or_not[t] as [k x shape]
+  { rewrite shape
+    cases evalAt_returns[k, Nil, App (Quote f) (Quote x)] as [w ran]
+    evaluate_by_cases closed trial evalAt
+  }
+  { evaluate_by_cases closed trial }
+qed
+
+theorem what_passes_a_trial_returns_true :
+  forall f t b. returns2(trial, f, t, Some b)
+    -> exists k x. t = k :: x /\ b = True /\ Eval k Nil (App (Quote f) (Quote x)) True
+proof
+  intro f t b passed
+  cases passed as [level running]
+  symex running depth 6 opaque evalAt
+  find Eval level1 [App (Quote f) (Quote input1), evalAt, bound1, Nil] bodyR (Some True) as computed
+  exists bound1 input1
+  split { reflexivity } { split { reflexivity }
+    { apply what_the_evaluator_finds_is_an_evaluation evaluate }
+  }
+qed
+
+theorem a_trial_can_use_a_stocked_depth :
+  forall f u x. builtFrom(u, x) -> returns1(f, x, True)
+    -> exists n. builtFrom(u :: S :: Z, n :: x) /\ returns2(trial, f, n :: x, Some True)
+proof
+  intro f u x made ran
+  cases ran as [k run]
+  cases a_pair_is_made_of_the_atoms_of_its_parts[u, S :: Z] as [inStock digits]
+  cases the_parts_are_made_of_the_atoms_the_pair_is digits as [succMade zeroMade]
+  cases a_depth_can_be_built_from_the_digits[k, u :: S :: Z] succMade zeroMade as [n nMade covers]
+  have lifted := covers run
+  have found := the_evaluator_finds_each_evaluation lifted
+  have xMade : builtFrom(u :: S :: Z, x) {
+    apply what_is_made_of_some_atoms_is_made_of_more made
+    intro a inU
+    exact what_occurs_in_the_first_occurs_in_the_pair[a, u, S :: Z] inU
+  }
+  exists n
+  split { evaluate } { evaluate }
+qed
+
+theorem a_successful_input_is_found :
+  forall u f x. builtFrom(u, x) -> returns1(f, x, True) -> exists y. returns2(findInput, u, f, y)
+proof
+  intro u f x made success
+  cases a_trial_can_use_a_stocked_depth made success as [n candidate passed]
+  have partial : exists test. returns1(trial, f, test) { evaluate }
+  cases partial as [test applied]
+  have related := a_function_given_its_first_argument applied
+  have total : answers(test) {
+    intro t
+    cases each_trial_terminates[f, t] as [a ran]
+    cases related[t, a] as [forth back]
+    exists a
+    exact forth ran
+  }
+  cases related[n :: x, Some True] as [toTest fromTest]
+  cases the_search_finds_a_tree_made_of_the_atoms total candidate (toTest passed)
+    as [t b searching tested]
+  cases related[t, Some b] as [toTrial fromTrial]
+  have checked := fromTrial tested
+  cases what_passes_a_trial_returns_true checked as [bound input shape yes accepted]
+  rewrite yes in checked
+  rewrite shape in checked
+  rewrite shape in searching
+  exists input
+  cases applied as [level run]
+  symex run depth 2
+  evaluate
+qed
+
+theorem the_input_found_succeeds :
+  forall u f x. returns2(findInput, u, f, x) -> returns1(f, x, True)
+proof
+  intro u f x succeeded
+  cases succeeded as [k run]
+  symex run depth 6 opaque search trial
+  find Eval levelR [depth1 :: x, f] bodyR (Some True) as passed
+  have checked : returns2(trial, f, depth1 :: x, Some True) { evaluate }
+  cases what_passes_a_trial_returns_true checked as [bound input shape yes accepted]
+  cases shape as [sameDepth sameInput]
+  rewrite sameInput
+  exists bound exact accepted
+qed
+
+theorem dovetail_finds_every_success_over_its_stock :
+  forall u f x. builtFrom(u, x) -> returns1(f, x, True) -> returns2(dovetail, u, f, True)
+proof
+  intro u f x made ran
+  cases a_successful_input_is_found made ran as [y found]
+  evaluate
+qed
+
+theorem dovetail_only_returns_on_success :
+  forall u f b. returns2(dovetail, u, f, b) -> exists x. returns1(f, x, True)
+proof
+  intro u f b succeeded
+  cases succeeded as [k run]
+  symex run depth 3 opaque findInput
+  find Eval levelR [f, u] bodyR input as passed
+  have found : returns2(findInput, u, f, input) { evaluate }
+  exists input exact the_input_found_succeeds found
+qed

@@ -1,0 +1,24 @@
+import orbits
+import ../../Base/Incompleteness/settling
+import ../../Markov/Checking/markovtermination
+
+theorem recoding_preserves_both_proof_tests :
+  forall names checker proofs d goal. keepsTags(names) -> codes(names, True, True)
+    -> (checker = checkBase \/ checker = checkMarkov)
+    -> recognizes(names, checker, proofs, d, goal)
+proof
+  intro names checker proofs d goal tags verdict mode
+  apply recoding_preserves_the_proof_test tags verdict
+    areWithEvaluation_returns[proofs] withEvaluation_returns[d]
+  cases mode
+  { find checker = checkBase as which
+    rewrite which
+    cases the_checker_always_returns[[proofs, d]] as [w ran shapedW]
+    exists w exact ran
+  }
+  { find checker = checkMarkov as which
+    rewrite which
+    cases the_markov_checker_always_returns[[proofs, d]] as [w ran shapedW]
+    exists w exact ran
+  }
+qed

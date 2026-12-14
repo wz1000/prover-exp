@@ -25,19 +25,19 @@ AllE t MarkovNil             ⊢ ¬¬S(t) → S(t)
 ImpE (AllE t MarkovNil) d    Γ ⊢ S(t)
 ```
 
-Ordinary substitution and implication elimination check the whole instance, including the environment, the result and both negations. The kernel never receives a proposed axiom formula. In a [script](../examples/markovrule.px) write `exact MarkovNil` for the whole principle, or `exact MarkovNil[c] possible` for the last two steps. The evaluator, `EvalRun`, predicate clauses and witness rules are unchanged.
+Ordinary substitution and implication elimination check the whole instance, including the environment, the result and both negations. The kernel never receives a proposed axiom formula. In a [script](../examples/WithMarkov/Continuity/markovrule.px) write `exact MarkovNil` for the whole principle, or `exact MarkovNil[c] possible` for the last two steps. The evaluator, `EvalRun`, predicate clauses and witness rules are unchanged.
 
 ## Why this particular leaf
 
-The [diagonal example](../examples/diagonal.px) already proves `raw_from_nil` and `nil_from_raw`. The wrapper `Let c (Quote Nil)` tests halting. A second wrapper tests a chosen answer by looping on mismatch. The [reductions](../examples/markov.px) then give numeric depth and zero search for total sequences. Keeping them in PX lets us audit the entire cost of the stronger-looking principles.
+The [diagonal example](../examples/Conditional/Continuity/diagonal.px) already proves `raw_from_nil` and `nil_from_raw`. The wrapper `Let c (Quote Nil)` tests halting. A second wrapper tests a chosen answer by looping on mismatch. The [reductions](../examples/Conditional/Continuity/markov.px) then give numeric depth and zero search for total sequences. Keeping them in PX lets us audit the entire cost of the stronger-looking principles.
 
-For example, given a theorem `mp : markovNil()` the following proof gives a modulus at every input and output coordinate. The [working example](../examples/markovkernel.px) also gives a single input bound for a whole output prefix.
+For example, given a theorem `mp : markovNil()` the following proof gives a modulus at every input and output coordinate. The [working example](../examples/WithMarkov/Continuity/markovkernel.px) also gives a single input bound for a whole output prefix.
 
 ```px
 exact continuity_with_markov (any_depth_gives_numeric_markov (raw_from_nil mp))
 ```
 
-This leaves [the conditional theorem](../examples/continuity.px) available to the base logic. The axiom asserts existence. Its proof contains no depth, computation trace or procedure for deciding failure.
+This leaves [the conditional theorem](../examples/Conditional/Continuity/continuity.px) available to the base logic. The axiom asserts existence. Its proof contains no depth, computation trace or procedure for deciding failure.
 
 ## Where the flag matters
 
@@ -53,27 +53,27 @@ The [loader](../src/Script/Load.hs) shares parsed source across modes and caches
 
 [The self-checker](../self/check.px) has two starting tables. `checkBase` starts empty. `checkMarkov` starts with just `[MarkovNil] ↦ Proved [] M`, constructed in PX, before checking any user citations. A raw input can shadow the key only with the verdict the checker computes for a submitted proof. The trusted entry has no user-supplied formula. The driver selects the matching checker for `--recheck`. The raw `check` definition is the enabled entry point.
 
-A fragment test accepts citations on the understanding that the table will be justified separately. The original theorems explicitly use `checkBase`. The [table lemma](../theories/markovtable.px) exposes how `checkMarkov` checks the cited proofs before the final one. Four steps connect this fact to reflection.
+A fragment test accepts citations on the understanding that the table will be justified separately. The original theorems explicitly use `checkBase`. The [table lemma](../theories/Markov/Checking/markovtable.px) exposes how `checkMarkov` checks the cited proofs before the final one. Four steps connect this fact to reflection.
 
-1. [Termination and level selection](../theories/markovtermination.px) need only a shaped verdict in the starting table. Both results hold in base PX.
-2. [Truth at zero](../theories/markovtruth.px) assumes M. Tarski's laws identify truth of the coded existential with an actual run. The negative half turns a purported impossibility of a run into the internal negation of the existential. M then gives a run. The positive half puts its depth back under the encoded existential.
-3. [The evaluation fragment](../theories/markovchecker.px) can now use the old proof that checking each subsequent citation preserves a sound table. [At higher levels](../theories/markovhigh.px), truth of M transfers from the preceding level because its only predicate is evaluation.
-4. [Evaluation reflection](../examples/markovevaluation.px) and [reflection at levels one and two](../examples/markovreflection.px) use the kernel leaf in the reflecting theory to supply M. The proofs retain their original restrictions on the rules in the input and its cited proofs. The same proof works when the [selector](../theories/markovselection.px) supplies the bound. A [plain proof](../theories/consistency.px) never consults the new entry, so its consistency requires no Markov assumption.
+1. [Termination and level selection](../theories/Markov/Checking/markovtermination.px) need only a shaped verdict in the starting table. Both results hold in base PX.
+2. [Truth at zero](../theories/Conditional/Reflection/markovtruth.px) assumes M. Tarski's laws identify truth of the coded existential with an actual run. The negative half turns a purported impossibility of a run into the internal negation of the existential. M then gives a run. The positive half puts its depth back under the encoded existential.
+3. [The evaluation fragment](../theories/Conditional/Reflection/markovchecker.px) can now use the old proof that checking each subsequent citation preserves a sound table. [At higher levels](../theories/Conditional/Reflection/markovhigh.px), truth of M transfers from the preceding level because its only predicate is evaluation.
+4. [Evaluation reflection](../examples/WithMarkov/Reflection/markovevaluation.px) and [reflection at levels one and two](../examples/WithMarkov/Reflection/markovreflection.px) use the kernel leaf in the reflecting theory to supply M. The proofs retain their original restrictions on the rules in the input and its cited proofs. The same proof works when the [selector](../theories/Conditional/Reflection/markovselection.px) supplies the bound. A [plain proof](../theories/Base/Reflection/consistency.px) never consults the new entry, so its consistency requires no Markov assumption.
 
 ## What the new checker cannot prove
 
-Take the fragment with evaluation and Markov. In [the search proof](../theories/markovincomplete.px), `searchMarkov u p` enumerates trees made from the atoms of `u`. It returns only upon finding a bundle that passes the fragment tests and makes `checkMarkov` report `Proved Nil p`. The opposite implication needs termination of the test even on malformed trees. Otherwise one bad candidate could hide a good proof later in the enumeration.
+Take the fragment with evaluation and Markov. In [the search proof](../theories/Conditional/Incompleteness/markovincomplete.px), `searchMarkov u p` enumerates trees made from the atoms of `u`. It returns only upon finding a bundle that passes the fragment tests and makes `checkMarkov` report `Proved Nil p`. The opposite implication needs termination of the test even on malformed trees. Otherwise one bad candidate could hide a good proof later in the enumeration.
 
-For each stock `w`, the program `g = markovGoedel(w)` searches for a proof of `itLoops(g)` with stock `u = w :: g`. If it halted, its own search would refute that run by soundness. A stocked proof that it loops would make it halt. The [result](../examples/markovincomplete.px) rules out both answers over that stock. A separate theorem excludes any PX function finding proofs settling halting for every program, with unrestricted output atoms.
+For each stock `w`, the program `g = markovGoedel(w)` searches for a proof of `itLoops(g)` with stock `u = w :: g`. If it halted, its own search would refute that run by soundness. A stocked proof that it loops would make it halt. The [result](../examples/WithMarkov/Incompleteness/markovincomplete.px) rules out both answers over that stock. A separate theorem excludes any PX function finding proofs settling halting for every program, with unrestricted output atoms.
 
-The stock limits names alone. Proof size is unbounded. [One fixed sentence](../examples/unrestricted.px) escapes all proofs and refutations in this fragment. It says that for every stock the corresponding Markov diagonal does not halt. Instantiate a purported proof at a stock containing that very proof and the two tags needed to instantiate it. This would contradict the result for that stock. For [a single closed program](../examples/packetresult.px), M rules out every proof of nonhalting in either evaluation fragment. [Base proofs remain accepted](../theories/markovextension.px) when the Markov entry is supplied. [The proof of nonhalting itself](RENAMING.md#two-directions-with-different-assumptions) and the exclusion of halting proofs use the unused atom premise verified separately in Agda.
+The stock limits names alone. Proof size is unbounded. [One fixed sentence](../examples/WithMarkov/Incompleteness/unrestricted.px) escapes all proofs and refutations in this fragment. It says that for every stock the corresponding Markov diagonal does not halt. Instantiate a purported proof at a stock containing that very proof and the two tags needed to instantiate it. This would contradict the result for that stock. For [a single closed program](../examples/WithMarkov/Incompleteness/packetresult.px), M rules out every proof of nonhalting in either evaluation fragment. [Base proofs remain accepted](../theories/Markov/Checking/markovextension.px) when the Markov entry is supplied. [The proof of nonhalting itself](RENAMING.md#two-directions-with-different-assumptions) and the exclusion of halting proofs use the unused atom premise verified separately in Agda.
 
-Now let `b` search for a proof of `Bot` with the same stock. The [second-incompleteness proof](../theories/markovsecond.px) distinguishes two claims.
+Now let `b` search for a proof of `Bot` with the same stock. The [second-incompleteness proof](../theories/Conditional/Incompleteness/markovsecond.px) distinguishes two claims.
 
-* **The implication.** Base PX proves that if `g` halts, so does `b`, given the stock of rule tags. A run of `g` supplies a stocked refutation of halting and returns `True`. [The same run](../theories/stockedrun.px) also supplies a proof of halting accepted under any citation table. Combine them to get a stocked proof of `Bot`. The search for `b` finds it.
+* **The implication.** Base PX proves that if `g` halts, so does `b`, given the stock of rule tags. A run of `g` supplies a stocked refutation of halting and returns `True`. [The same run](../theories/Base/Incompleteness/stockedrun.px) also supplies a proof of halting accepted under any citation table. Combine them to get a stocked proof of `Bot`. The search for `b` finds it.
 * **A proof tree for the implication.** To rule out a stocked proof of `itLoops(b)`, the theorem asks for a stocked proof tree of `itHalts(g) → itHalts(b)` that `checkBase` accepts with no citations. This ensures that it works in the table of any purported refutation. An empty user list for `checkMarkov` alone would still allow the built-in citation. The theorem also requires the tags and `b` itself to use only atoms of `u`.
 
-The consistency sentence is true under M independently of the second premise. The unprovability conclusion remains conditional. The [original quoted proof](../theories/stockedproof.px) is about the base programs. It does not supply the required tree for these new programs.
+The consistency sentence is true under M independently of the second premise. The unprovability conclusion remains conditional. The [original quoted proof](../theories/Base/Incompleteness/stockedproof.px) is about the base programs. It does not supply the required tree for these new programs.
 
 ## What Agda checks
 
@@ -90,14 +90,14 @@ These results concern the Agda transcription. [Agreement tests](../test/AgdaSpec
 ## Running the examples
 
 ```sh
-cabal run -v0 prover-exp -- --no-markov examples/diagonal.px
-cabal run -v0 prover-exp -- --recheck self/check.px examples/markovrule.px
-cabal run -v0 prover-exp -- --statements examples/markovkernel.px
-cabal run -v0 prover-exp -- --no-markov theories/markovtermination.px
-cabal run -v0 prover-exp -- examples/markovevaluation.px
-cabal run -v0 prover-exp -- examples/markovreflection.px
-cabal run -v0 prover-exp -- --no-markov theories/markovsecond.px
-cabal run -v0 prover-exp -- examples/markovincomplete.px
+cabal run -v0 prover-exp -- --no-markov examples/Conditional/Continuity/diagonal.px
+cabal run -v0 prover-exp -- --recheck self/check.px examples/WithMarkov/Continuity/markovrule.px
+cabal run -v0 prover-exp -- --statements examples/WithMarkov/Continuity/markovkernel.px
+cabal run -v0 prover-exp -- --no-markov theories/Markov/Checking/markovtermination.px
+cabal run -v0 prover-exp -- examples/WithMarkov/Reflection/markovevaluation.px
+cabal run -v0 prover-exp -- examples/WithMarkov/Reflection/markovreflection.px
+cabal run -v0 prover-exp -- --no-markov theories/Conditional/Incompleteness/markovsecond.px
+cabal run -v0 prover-exp -- examples/WithMarkov/Incompleteness/markovincomplete.px
 ```
 
 The last four checks load the larger theories. For a small rejection test, run the second command with `--no-markov`. It fails at the explicit leaf.

@@ -1,6 +1,6 @@
 {-# OPTIONS --safe #-}
 
--- The notations of theories/veblen.px over an order, read as ordinals.
+-- The notations of theories/Shared/Ordinals/veblen.px over an order, read as ordinals.
 --
 -- Over an order (m, l), an exponent is a member b of the order, tagged
 -- Eps, which stands for ε_b, or a notation, and a notation is a list of
@@ -39,7 +39,7 @@ open import Shared.Ordinals.Veblen as Veblen
 import Shared.Ordinals.Veblen as V
 open import Shared.Ordinals.VeblenArithmetic as VeblenArithmetic using (φᵛ; φᵛ-normal; φᵛ-mono₂; φᵛ-fixed)
 
--- theories/veblen.px
+-- theories/Shared/Ordinals/veblen.px
 
 -- def isEps = fun x -> case x of { Eps :: u -> True ; _ -> False }
 isEps : Tree → Bool

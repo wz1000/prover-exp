@@ -12,7 +12,7 @@ The [kernel extension](MARKOV-KERNEL.md) supplies the fixed-result axiom by defa
 
 ## How much search is covered?
 
-Let `B = Nat → Nat` at level 0, and write `W(c,v)` for `∃n ∈ Nat. Eval n Nil c v`. The following four principles imply one another by the [fifteen checked PX theorems](../examples/markov.px).
+Let `B = Nat → Nat` at level 0, and write `W(c,v)` for `∃n ∈ Nat. Eval n Nil c v`. The following four principles imply one another by the [fifteen checked PX theorems](../examples/Conditional/Continuity/markov.px).
 
 | Name | Instance to which double-negation elimination applies |
 | --- | --- |
@@ -31,7 +31,7 @@ For the sequence reduction, take the total program
 test(n) = if evalAt n [] c == Some v then 0 else 1.
 ```
 
-A zero gives a successful run by correctness of the [bounded self-interpreter](../theories/deciding.px). For the reverse reduction, enumerate trees made from `S` and `Z`. Interpret the length of the right spine of each candidate as a natural. Every trial terminates, and each numeral occurs as a candidate encoding itself. If some zero exists, the [search theorem](../theories/search.px) supplies a successful candidate. The code `verifiedSearch(f)` tests that candidate again. Consequently even the reverse implication, from an evaluation of the search to a genuine zero, needs no assumption that the enumerator is infallible.
+A zero gives a successful run by correctness of the [bounded self-interpreter](../theories/Shared/Evaluation/deciding.px). For the reverse reduction, enumerate trees made from `S` and `Z`. Interpret the length of the right spine of each candidate as a natural. Every trial terminates, and each numeral occurs as a candidate encoding itself. If some zero exists, the [search theorem](../theories/Shared/Search/search.px) supplies a successful candidate. The code `verifiedSearch(f)` tests that candidate again. Consequently even the reverse implication, from an evaluation of the search to a genuine zero, needs no assumption that the enumerator is infallible.
 
 This is Markov's principle for **program-represented tests**. It applies to any decidable predicate for which we supply a total PX characteristic program and prove the specification. The stronger Agda parameter `Continuity.Markov` ranges over arbitrary decidable predicates on Agda naturals. There is no identification of the two domains here.
 
@@ -144,9 +144,9 @@ The positive coordinate theorem quantifies over `F ∈ B → B` and asks for one
 1. To import an arbitrary ordinary F one would have to show it acts correctly on **all** sequences in the model for a fixed R. A sequence there may request answers on individual calls. The conversion to an ordinary total sequence uses interpretations for **every** R.
 2. For the proposed bound n, the statement that n works for all g is a universal inside the witness. Extracting a bound separately after being handed each g would allow n to depend on g. That would be a different theorem.
 
-The [worked example](DIAGONAL.md) names the particular search program and fixed point in the [diagonal construction](../examples/continuitycore.px) by explicit tree terms. In the original theorem the diagonal d is existentially hidden together with its specification. Merely projecting a depth for **some** d from one interpretation gives no guarantee it is the d whose specification was obtained in another.
+The [worked example](DIAGONAL.md) names the particular search program and fixed point in the [diagonal construction](../examples/Conditional/Continuity/continuitycore.px) by explicit tree terms. In the original theorem the diagonal d is existentially hidden together with its specification. Merely projecting a depth for **some** d from one interpretation gives no guarantee it is the d whose specification was obtained in another.
 
-With d fixed by code, [the new PX proof](../examples/diagonal.px) splits the argument into two statements.
+With d fixed by code, [the new PX proof](../examples/Conditional/Continuity/diagonal.px) splits the argument into two statements.
 
 1. From the membership proof for F, a sequence f and a coordinate j, prove under MP that the actual answer a and a successful depth n for this specific diagonal exist. After inlining the code, the witness part uses evaluation, natural membership and existence. This fits `Goal` with a sequence premise. Determinism identifies a across interpretations.
 2. Without MP prove that **any** such run on that d gives a modulus. Use ordinary soundness on this implication. Apply it to the extracted run.
@@ -156,8 +156,8 @@ The Haskell kernel checks both PX statements and a specialization of the first t
 ## Rechecking
 
 ```sh
-cabal run -v0 prover-exp -- --statements examples/markov.px
-cabal run -v0 prover-exp -- examples/diagonal.px
+cabal run -v0 prover-exp -- --statements examples/Conditional/Continuity/markov.px
+cabal run -v0 prover-exp -- examples/Conditional/Continuity/diagonal.px
 cd agda
 agda --library-file=../vendor/libraries Everything.agda
 ```

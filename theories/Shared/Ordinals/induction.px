@@ -1,0 +1,608 @@
+-- Transfinite induction up to ε₀, for what the types of level 0 can
+-- say.
+--
+-- What is said of a notation is a family of types: a function that
+-- makes of each tree a type, with Refl for a member if it has a member
+-- at all. That it holds of every notation below a given one is again
+-- such a type, made by a program; so a statement about all families can
+-- be proved by induction and then used of a family made from another,
+-- which is how the induction climbs.
+
+import ordinals
+import ../Types/propositions
+import ../Evaluation/determinism
+
+-- The function that returns c whatever it is given.
+def regardless = fun c -> Clo [c] (Var 1)
+
+-- The type that says: if p then q.
+def implies = fun p q -> Isect p (regardless q)
+
+-- Of g: if it is a notation below d, the family holds of it.
+def belowAt = fun family d g ->
+  implies (Id Tree (both (isOrdinal g) (precedes g d)) True) (family g)
+
+-- The family holds of every notation below d.
+def allBelow = fun family d ->
+  Isect Tree (Clo [family, d] (App (App (App (Quote belowAt) (Var 1)) (Var 2)) (Var 0)))
+
+-- A type with Refl for a member if it has a member at all.
+define proposition(t) := t type at 0 /\ (forall w u. w = u in t at 0 -> stands(t))
+
+-- A function that makes such a type of every tree.
+define propositions(f) := forall v. exists t. applies(f, v, t) /\ proposition(t)
+
+-- What the family makes of a tree stands.
+define holdsAt(f, v) := exists t. applies(f, v, t) /\ stands(t)
+
+notation belowFamily(f, d) := Clo [f, d] code[g, f, d](belowAt f d g)
+
+notation holdsBelow(f, d) := every(belowFamily(f, d))
+
+theorem allBelow_returns : forall f d. returns2(allBelow, f, d, holdsBelow(f, d))
+proof
+  intro f d
+  evaluate
+qed
+
+-- The tests always answer.
+
+theorem both_returns : forall a b. exists w. returns2(both, a, b, w)
+proof
+  intro a b
+  evaluate_by_cases closed both
+qed
+
+theorem bounds_returns : forall x rest. exists w. returns2(bounds, x, rest, w)
+proof
+  intro x rest
+  cases a_tree_is_a_pair_or_not[rest] as [next later isRest]
+  { cases precedes_returns[x, next] as [w1 ran1]
+    rewrite isRest
+    evaluate_by_cases closed precedes
+  }
+  { evaluate_by_cases closed precedes }
+qed
+
+theorem isOrdinal_returns : forall a. exists w. returns1(isOrdinal, a, w)
+proof
+  intro a
+  induction a as head tail forHead forTail
+  { evaluate_by_cases closed isOrdinal }
+  { cases forHead as [w1 ran1]
+    cases forTail as [w2 ran2]
+    cases bounds_returns[head, tail] as [w3 ran3]
+    evaluate_by_cases closed isOrdinal bounds
+  }
+qed
+
+-- Propositions made from propositions.
+
+theorem a_test_is_a_proposition : forall a b. proposition(Id Tree a b)
+proof
+  intro a b
+  split
+  { exact an_identity_of_trees_is_a_type[a, b] }
+  { intro w u member
+    exact an_identity_with_a_member_stands member
+  }
+qed
+
+theorem a_test_that_stands_passed : forall a b. stands(Id Tree a b) -> a = b
+proof
+  intro a b standing
+  exact an_identity_of_trees_has_a_member_only_if_they_are_identical[a, b, Refl, Refl] standing
+qed
+
+theorem an_implication_is_a_proposition :
+  forall p q. p type at 0 -> proposition(q) -> proposition(gives(p, q))
+proof
+  intro p q pType qProp
+  cases qProp as [qType qCanon]
+  split
+  { exact gives_is_a_type pType qType }
+  { intro w u member
+    have passing : forall former latter. former = latter in p at 0 -> stands(q) {
+      intro former latter same
+      exact qCanon[w, u] (gives_passes_on member same)
+    }
+    exact gives_stands pType qType passing
+  }
+qed
+
+theorem a_universal_is_a_proposition :
+  forall f.
+    family(f) -> (forall v t. applies(f, v, t) -> proposition(t)) -> proposition(every(f))
+proof
+  intro f isFamily eachProp
+  split
+  { exact every_is_a_type isFamily }
+  { intro w u member
+    have each : forall any made. applies(f, any, made) -> stands(made) {
+      intro any made applying
+      cases eachProp[any, made] applying as [madeType madeCanon]
+      exact madeCanon[w, u] (every_holds_of_each member applying)
+    }
+    exact every_stands isFamily each
+  }
+qed
+
+-- What is made of a tree for holding below d: that the family holds of
+-- it, if the test that it is a notation below d passes.
+theorem what_holding_below_makes :
+  forall f d any.
+    propositions(f)
+    -> exists answer made.
+         applies(belowFamily(f, d), any, gives(Id Tree answer True, made))
+         /\ applies(f, any, made)
+         /\ proposition(made)
+         /\ (answer = True -> ordinal(any) /\ below(any, d))
+         /\ (ordinal(any) -> below(any, d) -> answer = True)
+proof
+  intro f d any allProps
+  cases isOrdinal_returns[any] as [w1 ran1]
+  cases precedes_returns[d, any] as [w2 ran2]
+  cases both_returns[w1, w2] as [w3 ran3]
+  cases allProps[any] as [made ranMade madeProp]
+  exists w3 made
+  split
+  { cases ranMade as [levelF calling]
+    symex calling depth 1
+    evaluate
+  }
+  { split
+    { exact ranMade }
+    { split
+      { exact madeProp }
+      { split
+        { intro isTrue
+          rewrite isTrue in ran3
+          cases ran3 as [level3 joining]
+          symex joining depth 6
+          split
+          { exact ran1 }
+          { exact ran2 }
+        }
+        { intro isOrd isUnder
+          have is1 := a_program_returns_one_value ran1 isOrd
+          cases ran2 as [level2 run2]
+          cases isUnder as [level4 run4]
+          have is2 := evaluation_has_one_value run2 run4
+          rewrite is1 in ran3
+          rewrite is2 in ran3
+          cases ran3 as [level3 joining]
+          symex joining depth 6
+          reflexivity
+        }
+      }
+    }
+  }
+qed
+
+theorem holding_below_is_a_family : forall f d. propositions(f) -> family(belowFamily(f, d))
+proof
+  intro f d allProps any
+  cases what_holding_below_makes[f, d, any] allProps
+    as [answer made applying ranMade madeProp whenTrue whenBoth]
+  cases madeProp as [madeType madeCanon]
+  exists gives(Id Tree answer True, made)
+  split
+  { exact applying }
+  { exact gives_is_a_type an_identity_of_trees_is_a_type[answer, True] madeType }
+qed
+
+theorem holding_below_is_a_proposition :
+  forall f d. propositions(f) -> proposition(holdsBelow(f, d))
+proof
+  intro f d allProps
+  have isFamily := holding_below_is_a_family[f, d] allProps
+  have each : forall any made. applies(belowFamily(f, d), any, made) -> proposition(made) {
+    intro any made applying
+    cases what_holding_below_makes[f, d, any] allProps
+      as [answer madeAt computed ranMade madeProp whenTrue whenBoth]
+    have same := a_program_returns_one_value applying computed
+    rewrite same
+    exact an_implication_is_a_proposition an_identity_of_trees_is_a_type[answer, True] madeProp
+  }
+  exact a_universal_is_a_proposition isFamily each
+qed
+
+-- It stands when the family holds of every notation below d.
+
+theorem what_holds_below_holds_of_each :
+  forall f d.
+    propositions(f) -> stands(holdsBelow(f, d))
+    -> forall g. ordinal(g) -> below(g, d) -> holdsAt(f, g)
+proof
+  intro f d allProps standing g isOrd isUnder
+  cases what_holding_below_makes[f, d, g] allProps
+    as [answer made applying ranMade madeProp whenTrue whenBoth]
+  have passed := whenBoth isOrd isUnder
+  rewrite passed in applying
+  have inImplication := every_holds_of_each standing applying
+  have inMade := gives_passes_on inImplication an_equation_stands[True]
+  exists made
+  split
+  { exact ranMade }
+  { exact inMade }
+qed
+
+theorem what_holds_of_each_holds_below :
+  forall f d.
+    propositions(f) -> (forall g. ordinal(g) -> below(g, d) -> holdsAt(f, g))
+    -> stands(holdsBelow(f, d))
+proof
+  intro f d allProps allHold
+  have isFamily := holding_below_is_a_family[f, d] allProps
+  have each : forall any made. applies(belowFamily(f, d), any, made) -> stands(made) {
+    intro any made applying
+    cases what_holding_below_makes[f, d, any] allProps
+      as [answer madeAt computed ranMade madeProp whenTrue whenBoth]
+    have same := a_program_returns_one_value applying computed
+    rewrite same
+    cases madeProp as [madeType madeCanon]
+    have passing :
+      forall former latter. former = latter in Id Tree answer True at 0 -> stands(madeAt) {
+      intro former latter member
+      have answerStands := an_identity_with_a_member_stands member
+      have isTrue := a_test_that_stands_passed[answer, True] answerStands
+      cases whenTrue isTrue as [isOrd isUnder]
+      cases allHold[any] isOrd isUnder as [other ranOther otherStands]
+      have sameMade := a_program_returns_one_value ranOther ranMade
+      rewrite sameMade in otherStands
+      exact otherStands
+    }
+    exact gives_stands an_identity_of_trees_is_a_type[answer, True] madeType passing
+  }
+  exact every_stands isFamily each
+qed
+
+-- The jump: what a family holds below, with one more exponent.
+
+-- Of b: if b with a after it is a notation, and the family holds below
+-- b, then it holds below b with a after it.
+def jumpAt = fun family a b ->
+  if isOrdinal b
+    then implies (Id Tree (isOrdinal (append b [a])) True)
+           (implies (allBelow family b) (allBelow family (append b [a])))
+    else Id Tree [] []
+
+-- That, of every b.
+def jump = fun family a ->
+  Isect Tree (Clo [family, a] (App (App (App (Quote jumpAt) (Var 1)) (Var 2)) (Var 0)))
+
+notation jumpFamily(f, a) := Clo [f, a] code[b, f, a](jumpAt f a b)
+
+notation jumped(f) := Clo [f] code[a, f](jump f a)
+
+theorem the_jump_returns : forall f a. applies(jumped(f), a, every(jumpFamily(f, a)))
+proof
+  intro f a
+  evaluate
+qed
+
+theorem what_the_jump_makes_of_an_ordinal :
+  forall f a b w answer.
+    ordinal(b) -> returns2(append, b, [a], w) -> returns1(isOrdinal, w, answer)
+    -> applies(
+         jumpFamily(f, a), b,
+         gives(Id Tree answer True, gives(holdsBelow(f, b), holdsBelow(f, w))))
+proof
+  intro f a b w answer isOrd appended tested
+  evaluate
+qed
+
+theorem what_the_jump_makes_of_another :
+  forall f a b w. returns1(isOrdinal, b, w) -> not (w = True) -> applies(jumpFamily(f, a), b, trivial())
+proof
+  intro f a b w tested isNot
+  evaluate
+qed
+
+theorem the_jump_is_a_family : forall f a. propositions(f) -> family(jumpFamily(f, a))
+proof
+  intro f a allProps any
+  cases isOrdinal_returns[any] as [w1 ran1]
+  by_cases w1 = True as isTrue
+  { rewrite isTrue in ran1
+    cases appending_to_an_ordinal_returns[any, [a]] ran1 as [longer appended]
+    cases isOrdinal_returns[longer] as [answer tested]
+    cases holding_below_is_a_proposition[f, any] allProps as [lowerType lowerCanon]
+    cases holding_below_is_a_proposition[f, longer] allProps as [upperType upperCanon]
+    exists gives(Id Tree answer True, gives(holdsBelow(f, any), holdsBelow(f, longer)))
+    split
+    { exact what_the_jump_makes_of_an_ordinal[f, a, any, longer, answer] ran1 appended tested }
+    { exact gives_is_a_type
+        an_identity_of_trees_is_a_type[answer, True]
+        (gives_is_a_type lowerType upperType)
+    }
+  }
+  { exists trivial()
+    split
+    { exact what_the_jump_makes_of_another[f, a, any, w1] ran1 isTrue }
+    { exact the_trivial_is_a_type }
+  }
+qed
+
+theorem the_jump_makes_propositions : forall f. propositions(f) -> propositions(jumped(f))
+proof
+  intro f allProps a
+  exists every(jumpFamily(f, a))
+  split
+  { exact the_jump_returns[f, a] }
+  { have isFamily := the_jump_is_a_family[f, a] allProps
+    have each : forall any made. applies(jumpFamily(f, a), any, made) -> proposition(made) {
+      intro any made applying
+      cases isOrdinal_returns[any] as [w1 ran1]
+      by_cases w1 = True as isTrue
+      { rewrite isTrue in ran1
+        cases appending_to_an_ordinal_returns[any, [a]] ran1 as [longer appended]
+        cases isOrdinal_returns[longer] as [answer tested]
+        have computed :=
+          what_the_jump_makes_of_an_ordinal[f, a, any, longer, answer] ran1 appended tested
+        have same := a_program_returns_one_value applying computed
+        rewrite same
+        have lower := holding_below_is_a_proposition[f, any] allProps
+        have upper := holding_below_is_a_proposition[f, longer] allProps
+        cases lower as [lowerType lowerCanon]
+        have inner := an_implication_is_a_proposition lowerType upper
+        exact an_implication_is_a_proposition an_identity_of_trees_is_a_type[answer, True] inner
+      }
+      { have computed := what_the_jump_makes_of_another[f, a, any, w1] ran1 isTrue
+        have same := a_program_returns_one_value applying computed
+        rewrite same
+        exact a_test_is_a_proposition[Nil, Nil]
+      }
+    }
+    exact a_universal_is_a_proposition isFamily each
+  }
+qed
+
+-- What the jump says of a: of every b, that holding below b passes on
+-- to b with a after it.
+
+theorem the_jump_passes_on :
+  forall f a.
+    propositions(f) -> holdsAt(jumped(f), a)
+    -> forall b w.
+         ordinal(w) -> returns2(append, b, [a], w) -> stands(holdsBelow(f, b))
+         -> stands(holdsBelow(f, w))
+proof
+  intro f a allProps holding b w isOrd appended lower
+  cases holding as [made ranMade standing]
+  have same := a_program_returns_one_value ranMade the_jump_returns[f, a]
+  rewrite same in standing
+  have shorter := what_an_ordinal_continues_is_an_ordinal[b, [a], w] isOrd appended
+  have applying := what_the_jump_makes_of_an_ordinal[f, a, b, w, True] shorter appended isOrd
+  have inOuter := every_holds_of_each standing applying
+  have inInner := gives_passes_on inOuter an_equation_stands[True]
+  exact gives_passes_on inInner lower
+qed
+
+theorem what_passes_on_is_the_jump :
+  forall f a.
+    propositions(f)
+    -> (forall b w.
+          ordinal(w) -> returns2(append, b, [a], w) -> stands(holdsBelow(f, b))
+          -> stands(holdsBelow(f, w)))
+    -> holdsAt(jumped(f), a)
+proof
+  intro f a allProps passing
+  have isFamily := the_jump_is_a_family[f, a] allProps
+  have each : forall any made. applies(jumpFamily(f, a), any, made) -> stands(made) {
+    intro any made applying
+    cases isOrdinal_returns[any] as [w1 ran1]
+    by_cases w1 = True as isTrue
+    { rewrite isTrue in ran1
+      cases appending_to_an_ordinal_returns[any, [a]] ran1 as [longer appended]
+      cases isOrdinal_returns[longer] as [answer tested]
+      have computed :=
+        what_the_jump_makes_of_an_ordinal[f, a, any, longer, answer] ran1 appended tested
+      have same := a_program_returns_one_value applying computed
+      rewrite same
+      cases holding_below_is_a_proposition[f, any] allProps as [lowerType lowerCanon]
+      cases holding_below_is_a_proposition[f, longer] allProps as [upperType upperCanon]
+      have whenTested :
+        forall former latter.
+          former = latter in Id Tree answer True at 0
+          -> stands(gives(holdsBelow(f, any), holdsBelow(f, longer))) {
+        intro former latter member
+        have answerStands := an_identity_with_a_member_stands member
+        have passed := a_test_that_stands_passed[answer, True] answerStands
+        rewrite passed in tested
+        have whenLower :
+          forall first second.
+            first = second in holdsBelow(f, any) at 0 -> stands(holdsBelow(f, longer)) {
+          intro first second inLower
+          exact passing[any, longer] tested appended (lowerCanon[first, second] inLower)
+        }
+        exact gives_stands lowerType upperType whenLower
+      }
+      exact gives_stands
+        an_identity_of_trees_is_a_type[answer, True]
+        (gives_is_a_type lowerType upperType)
+        whenTested
+    }
+    { have computed := what_the_jump_makes_of_another[f, a, any, w1] ran1 isTrue
+      have same := a_program_returns_one_value applying computed
+      rewrite same
+      exact the_trivial_stands
+    }
+  }
+  exists every(jumpFamily(f, a))
+  split
+  { exact the_jump_returns[f, a] }
+  { exact every_stands isFamily each }
+qed
+
+-- A family is progressive when it holds of a notation if it holds of
+-- every notation below it.
+define progressive(f) := forall a. ordinal(a) -> stands(holdsBelow(f, a)) -> holdsAt(f, a)
+
+-- From holding below b to holding of b with exponents after it, if the
+-- jump holds of every notation no greater than the first of them.
+theorem holding_goes_on_through_lesser_exponents :
+  forall rest f b c g.
+    propositions(f) -> progressive(f)
+    -> ordinal(g) -> returns2(append, b, c :: rest, g)
+    -> (forall lesser. ordinal(lesser) -> notAbove(lesser, c) -> holdsAt(jumped(f), lesser))
+    -> stands(holdsBelow(f, b))
+    -> holdsAt(f, g)
+proof
+  intro rest
+  induction rest as head tail forHead forTail
+  { intro f b c g allProps isProg isOrd appended jumps lower
+    have suffixOk := what_continues_an_ordinal_is_an_ordinal[b, c :: rest, g] isOrd appended
+    cases the_parts_of_an_ordinal suffixOk as [cOk restOk bounded]
+    cases restOk as [level testing]
+    symex testing depth 6 opaque isOrdinal
+    have same : returns2(atMost, c, c, True) { evaluate }
+    have jumpAtC := jumps[c] cOk same
+    have upper := (the_jump_passes_on[f, c] allProps jumpAtC)[b, g] isOrd appended lower
+    exact isProg[g] isOrd upper
+  }
+  { intro f b c g allProps isProg isOrd appended jumps lower
+    cases appending_one_then_more[b, c, head :: tail, g] appended as [longer first second]
+    have longerOk :=
+      what_an_ordinal_continues_is_an_ordinal[longer, head :: tail, g] isOrd second
+    have cOk := an_exponent_is_an_ordinal[b, c, head :: tail, g] isOrd appended
+    have same : returns2(atMost, c, c, True) { evaluate }
+    have jumpAtC := jumps[c] cOk same
+    have upper := (the_jump_passes_on[f, c] allProps jumpAtC)[b, longer] longerOk first lower
+    have noGreater := exponents_do_not_grow[b, c, head, tail, g] isOrd appended
+    have lesserJumps :
+      forall lesser. ordinal(lesser) -> notAbove(lesser, head) -> holdsAt(jumped(f), lesser) {
+      intro lesser lesserOk isNotAbove
+      exact jumps[lesser] lesserOk (not_above_is_transitive isNotAbove noGreater)
+    }
+    exact forTail[f, longer, head, g] allProps isProg isOrd second lesserJumps upper
+  }
+qed
+
+-- The jump of a progressive family is progressive.
+theorem the_jump_of_a_progressive_family_is_progressive :
+  forall f. propositions(f) -> progressive(f) -> progressive(jumped(f))
+proof
+  intro f allProps isProg a aOk belowA
+  have jumpProps := the_jump_makes_propositions[f] allProps
+  have passing :
+    forall b w.
+      ordinal(w) -> returns2(append, b, [a], w) -> stands(holdsBelow(f, b))
+      -> stands(holdsBelow(f, w)) {
+    intro b w wOk appended lower
+    have bOk := what_an_ordinal_continues_is_an_ordinal[b, [a], w] wOk appended
+    have each : forall g. ordinal(g) -> below(g, w) -> holdsAt(f, g) {
+      intro g gOk isUnder
+      by_cases g = b as same
+      { rewrite same
+        exact isProg[b] bOk lower
+      }
+      { cases precedes_returns[b, g] as [answer compared]
+        by_cases answer = True as isBelow
+        { rewrite isBelow in compared
+          exact (what_holds_below_holds_of_each[f, b] allProps lower)[g] gOk compared
+        }
+        { have notBelow : not below(g, b) {
+            intro claimed
+            cases compared as [level1 run1]
+            cases claimed as [level2 run2]
+            have isIt := evaluation_has_one_value run1 run2
+            exact isBelow isIt
+          }
+          cases what_is_below_one_more_exponent[b, a, g, w] gOk appended isUnder same notBelow
+            as [c rest goesOn cBelow]
+          have lesserJumps :
+            forall lesser. ordinal(lesser) -> notAbove(lesser, c) -> holdsAt(jumped(f), lesser) {
+            intro lesser lesserOk isNotAbove
+            have lesserBelow := below_what_is_not_above isNotAbove cBelow
+            exact (what_holds_below_holds_of_each[jumped(f), a] jumpProps belowA)[lesser]
+              lesserOk lesserBelow
+          }
+          exact holding_goes_on_through_lesser_exponents[rest, f, b, c, g]
+            allProps isProg gOk goesOn lesserJumps lower
+        }
+      }
+    }
+    exact what_holds_of_each_holds_below[f, w] allProps each
+  }
+  exact what_passes_on_is_the_jump[f, a] allProps passing
+qed
+
+-- Induction along the notations below a tower of ω: a progressive
+-- family holds below it. By induction on the height of the tower, for
+-- all families at once: the tower one higher is reached with the jump
+-- of the family.
+
+define climbs(n) :=
+  forall f.
+    propositions(f) -> progressive(f)
+    -> forall t. returns1(tower, n, t) -> stands(holdsBelow(f, t))
+
+theorem nothing_is_needed_below_zero : forall f. propositions(f) -> stands(holdsBelow(f, Nil))
+proof
+  intro f allProps
+  have each : forall g. ordinal(g) -> below(g, Nil) -> holdsAt(f, g) {
+    intro g gOk isUnder
+    have never := nothing_is_below_zero[g] isUnder
+    contradiction
+  }
+  exact what_holds_of_each_holds_below[f, Nil] allProps each
+qed
+
+theorem induction_reaches_every_tower : forall n. climbs(n)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro f allProps isProg
+    have computed : returns1(tower, n, Nil) { evaluate }
+    intro t ran
+    have same := a_program_returns_one_value ran computed
+    rewrite same
+    exact nothing_is_needed_below_zero[f] allProps
+  }
+  { intro f allProps isProg
+    by_cases head = S as isS
+    { cases a_tower_is_an_ordinal[tail] as [lower ranLower lowerOk]
+      have computed : returns1(tower, head :: tail, [lower]) { rewrite isS evaluate }
+      intro t ran
+      have same := a_program_returns_one_value ran computed
+      rewrite same
+      have jumpProps := the_jump_makes_propositions[f] allProps
+      have jumpProg := the_jump_of_a_progressive_family_is_progressive[f] allProps isProg
+      have belowLower := (forTail[jumped(f)] jumpProps jumpProg)[lower] ranLower
+      have atLower := jumpProg[lower] lowerOk belowLower
+      have oneOk : ordinal([lower]) { evaluate }
+      have appended : returns2(append, Nil, [lower], [lower]) { evaluate }
+      have none := nothing_is_needed_below_zero[f] allProps
+      exact (the_jump_passes_on[f, lower] allProps atLower)[Nil, [lower]] oneOk appended none
+    }
+    { have computed : returns1(tower, head :: tail, Nil) { evaluate }
+      intro t ran
+      have same := a_program_returns_one_value ran computed
+      rewrite same
+      exact nothing_is_needed_below_zero[f] allProps
+    }
+  }
+qed
+
+-- Transfinite induction up to ε₀: a progressive family holds of every
+-- notation below a tower of ω.
+theorem transfinite_induction_below_every_tower :
+  forall f n t g.
+    propositions(f) -> progressive(f) -> returns1(tower, n, t) -> ordinal(g) -> below(g, t)
+    -> holdsAt(f, g)
+proof
+  intro f n t g allProps isProg ran gOk isUnder
+  have reached := induction_reaches_every_tower[n]
+  have standing := (reached[f] allProps isProg)[t] ran
+  exact (what_holds_below_holds_of_each[f, t] allProps standing)[g] gOk isUnder
+qed
+
+-- So it holds of every notation there is.
+theorem transfinite_induction_up_to_epsilon_zero :
+  forall f g. propositions(f) -> progressive(f) -> ordinal(g) -> holdsAt(f, g)
+proof
+  intro f g allProps isProg gOk
+  cases every_ordinal_is_below_a_tower[g] gOk as [height bound ran isUnder]
+  exact transfinite_induction_below_every_tower[f, height, bound, g] allProps isProg ran gOk isUnder
+qed

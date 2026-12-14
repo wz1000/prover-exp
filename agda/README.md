@@ -57,7 +57,7 @@ From nothing this takes about two minutes and 6 GB; most of both go to
 | `Evaluation`, `Evaluates` | Evaluation as the least relation closed under its clauses; it is deterministic, the evaluator is sound for it, and it is a fixed point. |
 | [AtomRenaming](Shared/Search/AtomRenaming.agda) | An injective renaming fixing instruction tags preserves runs. Fixing the checker and verdict lets a proof bundle be renamed without changing the verdict. |
 | [AtomSearch](Shared/Search/AtomSearch.agda) | Canonical representatives under renaming and a decidable finite search round. A fixed checker has a successful input exactly when some round succeeds. [Comparison with PX](../astra-notes/RENAMING.md) |
-| [SpareAtoms](Shared/Search/SpareAtoms.agda), [SpareAgreement](Shared/Agreement/SpareAgreement.agda) | Every tree omits an atom. The model validates the premise extracted from [packet realization](../theories/realize.px), including the compiled `occurs` closure. |
+| [SpareAtoms](Shared/Search/SpareAtoms.agda), [SpareAgreement](Shared/Agreement/SpareAgreement.agda) | Every tree omits an atom. The model validates the premise extracted from [packet realization](../theories/Shared/Search/realize.px), including the compiled `occurs` closure. |
 | `Types` | The model of the type predicates, and that it is made of partial equivalence relations. |
 | `Model`, `Typing` | The two type predicates are fixed points of their clauses in the model. |
 | `Consistency` | The theorems. |
@@ -107,7 +107,7 @@ only on the type; proving that is most of `Types`.
 connectives and of equality, whether a formula holds can be computed,
 and consistency is by induction on the proof with nothing stronger than
 that. It is the argument the language makes about its own checker in
-`theories/consistency.px`, here made about this one, and it is the
+`theories/Base/Reflection/consistency.px`, here made about this one, and it is the
 first step of proving consistency fragment by fragment, each with a
 definition of truth for its formulas (S. Artemov, "Provability of
 Consistency", arXiv:2611.31591). `Step.Using` is the induction it goes
@@ -115,7 +115,7 @@ by: over the proofs the checker accepts that are made with some of the
 rules only.
 
 `FirstOrder` is the next step, and the counterpart of
-`theories/firstorder.px`: all the rules but those of a predicate and of
+`theories/Base/Reflection/firstorder.px`: all the rules but those of a predicate and of
 running a program. With quantifiers truth is no longer a program, but
 it is still a recursion on the formula, with every predicate read as
 holding of nothing; so this fragment too is sound without the model of
@@ -262,7 +262,7 @@ truth of `FirstOrder`, where no predicate holds, every predicate but
 The fragment has no recursion on trees but induction, and no function
 symbols, so it cannot define the order on notations; the order comes in
 as predicate atoms, with the equations that define it as a hypothesis
-(`Notations`). The notations are those of `theories/ordinals.px`: the
+(`Notations`). The notations are those of `theories/Shared/Ordinals/ordinals.px`: the
 list of the exponents of a Cantor normal form, from the greatest down,
 each again a notation; of two, the lesser has the lesser exponent where
 they first differ, or is continued by the other. One thing differs: the
@@ -281,7 +281,7 @@ p and what continues it with one more exponent. They fix the three
 relations on all trees, by recursion on the last argument. `Below k` is
 the order of the notations below ω_k: `N x ∧ N y ∧ L x y ∧ L y ω_k`.
 
-Gentzen's proof (`Gentzen`) is that of `theories/induction.px`, made of
+Gentzen's proof (`Gentzen`) is that of `theories/Shared/Ordinals/induction.px`, made of
 formulas instead of types. From the equations, by induction on trees,
 the order is transitive. The jump of a formula X of one variable says
 of a: for every b, if X holds below b, it holds below b ∙ a. If X is
@@ -354,7 +354,7 @@ What this does not say:
 
 ### With evaluation
 
-The fragment of `theories/firstorder.px` with evaluation has every rule,
+The fragment of `theories/Base/Reflection/firstorder.px` with evaluation has every rule,
 a predicate folded only when it is evaluation (`with-evaluation`, as
 `withEvaluation` in `self/firstorder.px`). Its theory of atoms
 (`WithEvaluation`) decides an atom when it has as many arguments as its
@@ -528,7 +528,7 @@ speak of `p₀`, so they add nothing to what can be said of it. Measured
 by induction for an uninterpreted atom, the whole logic is where the
 logic with evaluation was. What the levels add in the language itself,
 induction for families of types along longer orders
-(`theories/phiinduction.px`, `theories/phihigh.px`) and the consistency
+(`theories/Shared/Ordinals/phiinduction.px`, `theories/Shared/Ordinals/phihigh.px`) and the consistency
 of the level below, this measure does not see.
 
 Excluded middle is needed for this: whether a tree is a type cannot be
@@ -651,7 +651,7 @@ calculus with stages. So it is for the fixed points of an operator with
 no induction over them, whose elements are proved at stages below ε₀
 while the theory's ordinal is φ(ε₀, 0). The levels' own theorems are
 not measured by either bound: induction for families of types along
-φ(ω, 0) at level 0 (`theories/phiinduction.px`) has for its predicate a
+φ(ω, 0) at level 0 (`theories/Shared/Ordinals/phiinduction.px`) has for its predicate a
 complex atom, which the boundedness theorem does not read; a bound for
 it would read such atoms as false of the trees out of reach, and then
 folding them asks that what they unfold to not be derived, a reading of

@@ -1,0 +1,924 @@
+-- What a predicate unfolds to at closed arguments is made of one formula
+-- for each of its clauses, and it is in scope, as its clauses are.
+--
+-- ../Reflection/clauses.px proves these too, with truth at level 0; the theories of
+-- truth at level 1 take them from here, without it.
+
+import unfolding
+import ../Truth/scopes
+import ../Mathematics/among
+
+-- The trees for the variables of a clause, the outermost first, put in
+-- front of those for the bound variables already there.
+def rec pushAll = fun vs bs -> case vs of { v :: rest -> pushAll rest (v :: bs) ; _ -> bs }
+
+-- Lists put one after the other.
+
+theorem what_is_in_an_append_is_in_one :
+  forall xs ys zs h. returns2(append, xs, ys, zs) -> oneOf(h, zs) -> oneOf(h, xs) \/ oneOf(h, ys)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro ys zs h appending isIn
+    cases appending as [level running]
+    symex running depth 6 opaque append
+    right
+    exact isIn
+  }
+  { intro ys zs h appending isIn
+    cases appending as [level running]
+    symex running depth 6 opaque append
+    have isZs : zs = zs { reflexivity }
+    find (first :: others) = whole as parts
+    have tailAppended : returns2(append, tail, ys, others) { evaluate }
+    cases isIn as [level2 looking]
+    symex looking depth 6 opaque member
+    { left evaluate }
+    { have inOthers : oneOf(h, others) { evaluate }
+      cases forTail tailAppended inOthers
+      { have inTail : oneOf(h, tail) { evaluate }
+        left
+        evaluate_by_cases closed member
+      }
+      { have inSecond : oneOf(h, ys) { evaluate }
+        right
+        exact inSecond
+      }
+    }
+  }
+qed
+
+theorem the_first_is_in_an_append :
+  forall xs ys zs h. returns2(append, xs, ys, zs) -> oneOf(h, xs) -> oneOf(h, zs)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro ys zs h appending isIn
+    cases isIn as [level looking]
+    symex looking depth 6 opaque member
+  }
+  { intro ys zs h appending isIn
+    cases appending as [level running]
+    symex running depth 6 opaque append
+    have isZs : zs = zs { reflexivity }
+    find (first :: others) = whole as parts
+    have tailAppended : returns2(append, tail, ys, others) { evaluate }
+    cases isIn as [level2 looking]
+    symex looking depth 6 opaque member
+    { evaluate }
+    { have inTail : oneOf(h, tail) { evaluate }
+      have inOthers := forTail tailAppended inTail
+      evaluate_by_cases closed member
+    }
+  }
+qed
+
+theorem the_second_is_in_an_append :
+  forall xs ys zs h. returns2(append, xs, ys, zs) -> oneOf(h, ys) -> oneOf(h, zs)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro ys zs h appending isIn
+    cases appending as [level running]
+    symex running depth 6 opaque append
+    exact isIn
+  }
+  { intro ys zs h appending isIn
+    cases appending as [level running]
+    symex running depth 6 opaque append
+    have isZs : zs = zs { reflexivity }
+    find (first :: others) = whole as parts
+    have tailAppended : returns2(append, tail, ys, others) { evaluate }
+    have inOthers := forTail tailAppended isIn
+    evaluate_by_cases closed member
+  }
+qed
+
+-- What a clause is at the arguments, for each clause in a list.
+
+theorem what_is_held_is_a_clause_held :
+  forall cs actual ws h.
+    evaluates(Nil, mapOver(App (Quote holds) (Quote actual), cs), ws) -> oneOf(h, ws)
+    -> exists c. oneOf(c, cs) /\ returns2(holds, actual, c, h)
+proof
+  intro cs
+  induction cs as head tail forHead forTail
+  { intro actual ws h mapped isIn
+    cases mapped as [level running]
+    symex running depth 6 opaque map
+    have never := nothing_is_among_none[h] isIn
+    contradiction
+  }
+  { intro actual ws h mapped isIn
+    cases mapped as [level running]
+    symex running depth 8 opaque map closed holds
+    have isWs : ws = ws { reflexivity }
+    find (first :: others) = whole as parts
+    have headHeld : returns2(holds, actual, head, first) { evaluate }
+    have tailMapped : evaluates(Nil, mapOver(App (Quote holds) (Quote actual), tail), others) {
+      evaluate
+    }
+    by_cases h = first as same
+    { exists head
+      split
+      { exact the_first_is_among[head, tail] }
+      { rewrite same exact headHeld }
+    }
+    { have inOthers := what_is_among_is_the_first_or_among_the_rest isIn same
+      cases forTail[actual, others, h] tailMapped inOthers as [c inTail held]
+      exists c
+      split
+      { exact what_is_among_the_rest_is_among[c, head, tail] inTail }
+      { exact held }
+    }
+  }
+qed
+
+theorem a_clause_held_is_held :
+  forall cs actual ws c h.
+    evaluates(Nil, mapOver(App (Quote holds) (Quote actual), cs), ws) -> oneOf(c, cs)
+    -> returns2(holds, actual, c, h) -> oneOf(h, ws)
+proof
+  intro cs
+  induction cs as head tail forHead forTail
+  { intro actual ws c h mapped isIn held
+    cases isIn as [level looking]
+    symex looking depth 6 opaque member
+  }
+  { intro actual ws c h mapped isIn held
+    cases mapped as [level running]
+    symex running depth 8 opaque map closed holds
+    have isWs : ws = ws { reflexivity }
+    find (first :: others) = whole as parts
+    have headHeld : returns2(holds, actual, head, first) { evaluate }
+    have tailMapped : evaluates(Nil, mapOver(App (Quote holds) (Quote actual), tail), others) {
+      evaluate
+    }
+    by_cases c = head as same
+    { rewrite same in held
+      have isFirst := evaluates_one_value held headHeld
+      rewrite isFirst
+      exact the_first_is_among[first, others]
+    }
+    { have inTail := what_is_among_is_the_first_or_among_the_rest isIn same
+      have inOthers := forTail[actual, others, c, h] tailMapped inTail held
+      exact what_is_among_the_rest_is_among[h, first, others] inOthers
+    }
+  }
+qed
+
+theorem a_clause_among_clauses :
+  forall cs a c. clausesFor(a, cs) -> oneOf(c, cs) -> clauseFor(a, c)
+proof
+  intro cs
+  induction cs as head tail forHead forTail
+  { intro a c are isIn
+    cases isIn as [level looking]
+    symex looking depth 6 opaque member
+  }
+  { intro a c are isIn
+    cases the_first_of_clauses_is_a_clause are as [headClause tailClauses]
+    by_cases c = head as same
+    { rewrite same exact headClause }
+    { exact forTail[a, c] tailClauses (what_is_among_is_the_first_or_among_the_rest isIn same) }
+  }
+qed
+
+-- What a predicate unfolds to at closed arguments has its variables in
+-- scope, as its clauses have theirs.
+
+define scopedFurther(t) := forall k. termScoped(k, t) -> termScoped(S :: k, t)
+
+define scopedFurtherWithin(t) :=
+  scopedFurther(t)
+  /\ (forall a r. t = a :: r -> scopedFurther(a))
+  /\ (forall a b r. t = a :: b :: r -> scopedFurther(b))
+
+theorem a_term_in_scope_is_in_a_wider_one_within : forall t. scopedFurtherWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro k scopedT
+      cases scopedT as [level testing]
+      symex testing depth 10 opaque scopedTerm
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headFurther headFirst headSecond]
+    cases forTail as [tailFurther tailFirst tailSecond]
+    split
+    { intro k scopedT
+      cases a_tree_is_a_pair_or_not[tail] as [first rest isTail]
+      { cases a_tree_is_a_pair_or_not[rest] as [second more isRest]
+        { have isBoth : tail = first :: second :: more {
+            rewrite isTail rewrite isRest reflexivity
+          }
+          rewrite isBoth in scopedT
+          rewrite isBoth
+          cases scopedT as [level testing]
+          symex testing depth 10 opaque scopedTerm closed less
+          have firstScoped : termScoped(k, first) { evaluate }
+          have secondScoped : termScoped(k, second) { evaluate }
+          have firstFurther := (tailFirst isTail)[k] firstScoped
+          have secondFurther := (tailSecond isBoth)[k] secondScoped
+          evaluate
+        }
+        { rewrite isTail in scopedT
+          rewrite isTail
+          cases scopedT as [level testing]
+          symex testing depth 10 opaque scopedTerm closed less
+          { evaluate }
+          { have isLess : returns2(less, first, k, True) { evaluate }
+            have deeper := what_is_less_is_less_than_the_next isLess
+            evaluate
+          }
+          { evaluate }
+        }
+      }
+      { cases scopedT as [level testing]
+        symex testing depth 10 opaque scopedTerm closed less
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headFurther
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem a_term_in_scope_is_in_a_wider_one : forall t k. termScoped(k, t) -> termScoped(S :: k, t)
+proof
+  intro t
+  cases a_term_in_scope_is_in_a_wider_one_within[t] as [whole first second]
+  exact whole
+qed
+
+theorem terms_in_scope_are_in_a_wider_one :
+  forall ts k. termsScoped(k, ts) -> termsScoped(S :: k, ts)
+proof
+  intro ts
+  induction ts as head tail forHead forTail
+  { intro k scopedTs
+    cases scopedTs as [level testing]
+    symex testing depth 6
+    evaluate
+  }
+  { intro k scopedTs
+    cases scopedTs as [level testing]
+    symex testing depth 8 opaque scopedTerms closed scopedTerm
+    have headScoped : termScoped(k, head) { evaluate }
+    have tailScoped : termsScoped(k, tail) { evaluate }
+    have headFurther := a_term_in_scope_is_in_a_wider_one headScoped
+    have tailFurther := forTail[k] tailScoped
+    evaluate
+  }
+qed
+
+theorem closed_terms_are_in_every_scope :
+  forall n ts. numeral(n) -> termsScoped(0, ts) -> termsScoped(n, ts)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro ts isNumeral closedTs
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    exact closedTs
+  }
+  { intro ts isNumeral closedTs
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have lower : numeral(tail) { evaluate }
+    exact terms_in_scope_are_in_a_wider_one (forTail[ts] lower closedTs)
+  }
+qed
+
+define allScoped(k, ps) := forall h. oneOf(h, ps) -> scoped(k, h)
+
+theorem equations_in_scope :
+  forall actual patterns es k.
+    termsScoped(k, actual) -> termsScoped(k, patterns) -> returns2(equations, actual, patterns, es)
+    -> allScoped(k, es)
+proof
+  intro actual
+  induction actual as head tail forHead forTail
+  { intro patterns es k scopedActual scopedPatterns made
+    cases made as [level making]
+    symex making depth 6 opaque equations
+    intro h isIn
+    have never := nothing_is_among_none[h] isIn
+    contradiction
+  }
+  { intro patterns es k scopedActual scopedPatterns made
+    cases scopedActual as [level1 testing1]
+    symex testing1 depth 8 opaque scopedTerms closed scopedTerm
+    have headScoped : termScoped(k, head) { evaluate }
+    have tailScoped : termsScoped(k, tail) { evaluate }
+    cases made as [level2 making]
+    symex making depth 6 opaque equations
+    have isPatterns : patterns = patterns { reflexivity }
+    find (pattern1 :: others) = wholePatterns as patternParts
+    have isEs : es = es { reflexivity }
+    find (equation1 :: rest) = wholeEs as esParts
+    have restMade : returns2(equations, tail, others, rest) { evaluate }
+    cases scopedPatterns as [level3 testing3]
+    symex testing3 depth 8 opaque scopedTerms closed scopedTerm
+    have patternScoped : termScoped(k, pattern1) { evaluate }
+    have othersScoped : termsScoped(k, others) { evaluate }
+    have restScoped := forTail[others, rest, k] tailScoped othersScoped restMade
+    intro h isIn
+    by_cases h = equation1 as isFirst
+    { rewrite isFirst evaluate }
+    { exact restScoped[h] (what_is_among_is_the_first_or_among_the_rest isIn isFirst) }
+  }
+qed
+
+theorem an_append_in_scope :
+  forall xs ys zs k.
+    returns2(append, xs, ys, zs) -> allScoped(k, xs) -> allScoped(k, ys) -> allScoped(k, zs)
+proof
+  intro xs ys zs k appended xsScoped ysScoped h isIn
+  cases what_is_in_an_append_is_in_one appended isIn
+  { have inXs : oneOf(h, xs) { evaluate }
+    exact xsScoped[h] inXs
+  }
+  { have inYs : oneOf(h, ys) { evaluate }
+    exact ysScoped[h] inYs
+  }
+qed
+
+theorem a_conjunction_in_scope :
+  forall ps k p. someShaped(ps) -> allScoped(k, ps) -> returns1(conj, ps, p) -> scoped(k, p)
+proof
+  intro ps
+  induction ps as head tail forHead forTail
+  { intro k p some allIn made
+    cases some as [are first rest isPair]
+    have never := atom isPair
+    contradiction
+  }
+  { intro k p some allIn made
+    cases some as [are first rest isPair]
+    cases the_first_of_shaped_ones_is_shaped are as [headShaped tailShaped]
+    cases made as [level making]
+    symex making depth 6 opaque conj
+    { exact allIn[p] the_first_is_among[p, Nil] }
+    { have isP : p = p { reflexivity }
+      find (And one inner) = wholeP as pParts
+      have innerMade : returns1(conj, tail, inner) { evaluate }
+      cases a_tree_is_a_pair_or_not[tail] as [second others isTail]
+      { have tailSome : someShaped(tail) {
+          split
+          { exact tailShaped }
+          { exists second others exact isTail }
+        }
+        have tailIn : allScoped(k, tail) {
+          intro h isIn
+          exact allIn[h] (what_is_among_the_rest_is_among[h, head, tail] isIn)
+        }
+        have innerScoped := forTail[k, inner] tailSome tailIn innerMade
+        have headScoped := allIn[head] the_first_is_among[head, tail]
+        evaluate
+      }
+      { cases tailShaped as [level3 testing]
+        symex testing depth 4
+      }
+    }
+  }
+qed
+
+theorem a_disjunction_in_scope :
+  forall ps k p. someShaped(ps) -> allScoped(k, ps) -> returns1(disj, ps, p) -> scoped(k, p)
+proof
+  intro ps
+  induction ps as head tail forHead forTail
+  { intro k p some allIn made
+    cases some as [are first rest isPair]
+    have never := atom isPair
+    contradiction
+  }
+  { intro k p some allIn made
+    cases some as [are first rest isPair]
+    cases the_first_of_shaped_ones_is_shaped are as [headShaped tailShaped]
+    cases made as [level making]
+    symex making depth 6 opaque disj
+    { exact allIn[p] the_first_is_among[p, Nil] }
+    { have isP : p = p { reflexivity }
+      find (Or one inner) = wholeP as pParts
+      have innerMade : returns1(disj, tail, inner) { evaluate }
+      cases a_tree_is_a_pair_or_not[tail] as [second others isTail]
+      { have tailSome : someShaped(tail) {
+          split
+          { exact tailShaped }
+          { exists second others exact isTail }
+        }
+        have tailIn : allScoped(k, tail) {
+          intro h isIn
+          exact allIn[h] (what_is_among_the_rest_is_among[h, head, tail] isIn)
+        }
+        have innerScoped := forTail[k, inner] tailSome tailIn innerMade
+        have headScoped := allIn[head] the_first_is_among[head, tail]
+        evaluate
+      }
+      { cases tailShaped as [level3 testing]
+        symex testing depth 4
+      }
+    }
+  }
+qed
+
+theorem adding_one_more :
+  forall j m w. numeral(j) -> returns2(add, j, m, w) -> returns2(add, j, S :: m, S :: w)
+proof
+  intro j
+  induction j as head tail forHead forTail
+  { intro m w isNumeral added
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    cases added as [level2 adding]
+    symex adding depth 6 opaque add
+    evaluate
+  }
+  { intro m w isNumeral added
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have lower : numeral(tail) { evaluate }
+    cases added as [level2 adding]
+    symex adding depth 6 opaque add
+    have isW : w = w { reflexivity }
+    find (S :: inner) = wholeW as wParts
+    have innerAdded : returns2(add, tail, m, inner) { evaluate }
+    have deeper := forTail[m, inner] lower innerAdded
+    evaluate
+  }
+qed
+
+theorem adding_nothing : forall n. numeral(n) -> returns2(add, n, 0, n)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    evaluate
+  }
+  { intro isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have lower : numeral(tail) { evaluate }
+    have inner := forTail lower
+    evaluate
+  }
+qed
+
+theorem existentials_in_scope :
+  forall j m p w s.
+    numeral(j) -> returns2(add, j, m, s) -> scoped(s, p) -> returns2(forSome, j, p, w)
+    -> scoped(m, w)
+proof
+  intro j
+  induction j as head tail forHead forTail
+  { intro m p w s isNumeral added scopedP made
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    cases added as [level2 adding]
+    symex adding depth 6 opaque add
+    cases made as [level3 making]
+    symex making depth 6 opaque forSome
+    exact scopedP
+  }
+  { intro m p w s isNumeral added scopedP made
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have lower : numeral(tail) { evaluate }
+    cases added as [level2 adding]
+    symex adding depth 6 opaque add
+    have isS : s = s { reflexivity }
+    find (S :: inner) = wholeS as sParts
+    have innerAdded : returns2(add, tail, m, inner) { evaluate }
+    have moreAdded := adding_one_more lower innerAdded
+    cases made as [level3 making]
+    symex making depth 6 opaque forSome
+    have isW : w = w { reflexivity }
+    find (Ex body) = wholeW as wParts
+    have bodyMade : returns2(forSome, tail, p, body) { evaluate }
+    have bodyScoped := forTail[S :: m, p, body, S :: inner] lower moreAdded scopedP bodyMade
+    evaluate
+  }
+qed
+
+theorem all_scoped_what_the_test_passes :
+  forall ps k. evaluates(Nil, allOver(App (Quote isScoped) (Quote k), ps), True) -> allScoped(k, ps)
+proof
+  intro ps
+  induction ps as head tail forHead forTail
+  { intro k tested h isIn
+    cases isIn as [level looking]
+    symex looking depth 6 opaque member
+  }
+  { intro k tested h isIn
+    cases tested as [level testing]
+    symex testing depth 12 opaque all isScoped
+    have headScoped : scoped(k, head) { evaluate }
+    have tailTested : evaluates(Nil, allOver(App (Quote isScoped) (Quote k), tail), True) {
+      evaluate
+    }
+    have others := forTail[k] tailTested
+    by_cases h = head as same
+    { rewrite same exact headScoped }
+    { exact others[h] (what_is_among_is_the_first_or_among_the_rest isIn same) }
+  }
+qed
+
+-- A clause whose patterns and premises are in the scope of its variables.
+def isScopedClause = fun c ->
+  case c of
+    { Clause n patterns premises -> both (scopedTerms n patterns) (all (isScoped n) premises)
+    ; _ -> False
+    }
+
+def rec areScopedClauses = fun cs ->
+  case cs of
+    { [] -> True ; c :: rest -> both (isScopedClause c) (areScopedClauses rest) ; _ -> False }
+
+define scopedClause(c) := returns1(isScopedClause, c, True)
+
+define scopedClauses(cs) := returns1(areScopedClauses, cs, True)
+
+theorem a_scoped_clause_among : forall cs c. scopedClauses(cs) -> oneOf(c, cs) -> scopedClause(c)
+proof
+  intro cs
+  induction cs as head tail forHead forTail
+  { intro c are isIn
+    cases isIn as [level looking]
+    symex looking depth 6 opaque member
+  }
+  { intro c are isIn
+    cases are as [level testing]
+    symex testing depth 8 opaque areScopedClauses closed isScopedClause
+    have headScoped : scopedClause(head) { evaluate }
+    have tailScoped : scopedClauses(tail) { evaluate }
+    by_cases c = head as same
+    { rewrite same exact headScoped }
+    { exact forTail[c] tailScoped (what_is_among_is_the_first_or_among_the_rest isIn same) }
+  }
+qed
+
+theorem a_clause_in_scope_holds_in_scope :
+  forall actual c b h.
+    clauseFor(S :: b, c) -> scopedClause(c) -> returns1(length, actual, S :: b)
+    -> termsScoped(0, actual) -> returns2(holds, actual, c, h) -> scoped(0, h)
+proof
+  intro actual c b h good inScope counted closedArgs
+  cases good as [level testing]
+  symex testing depth 8 closed isNumber length areShaped
+  have isC : c = c { reflexivity }
+  find (Clause vars patterns premises) = clause0 as clauseParts
+  have varsNumeral : numeral(vars) { evaluate }
+  have patternsCounted : returns1(length, patterns, S :: b) { evaluate }
+  have premisesShaped : allShaped(premises) { evaluate }
+  cases inScope as [level2 testing2]
+  symex testing2 depth 8 closed scopedTerms all
+  have patternsScoped : termsScoped(vars, patterns) { evaluate }
+  have premisesTested :
+    evaluates(Nil, allOver(App (Quote isScoped) (Quote vars), premises), True) {
+    evaluate
+  }
+  have premisesScoped := all_scoped_what_the_test_passes premisesTested
+  have actualScoped := closed_terms_are_in_every_scope varsNumeral closedArgs
+  cases equations_returns_some_shaped counted patternsCounted as [es ranEqs someEqs]
+  cases append_onto_some_shaped someEqs premisesShaped as [all1 ranAll someAll]
+  cases conj_returns_shaped someAll as [body ranBody bodyShaped]
+  cases forSome_returns_shaped varsNumeral bodyShaped as [w ranW shapedW]
+  have heldAgain : returns2(holds, actual, c, w) { evaluate }
+  intro held
+  have same := evaluates_one_value heldAgain held
+  rewrite same in ranW
+  have eqsScoped := equations_in_scope actualScoped patternsScoped ranEqs
+  have allIn := an_append_in_scope ranAll eqsScoped premisesScoped
+  have bodyScoped := a_conjunction_in_scope someAll allIn ranBody
+  exact existentials_in_scope varsNumeral (adding_nothing varsNumeral) bodyScoped ranW
+qed
+
+theorem every_clause_held_is_in_scope :
+  forall cs actual b ws.
+    clausesFor(S :: b, cs) -> scopedClauses(cs) -> returns1(length, actual, S :: b)
+    -> termsScoped(0, actual) -> evaluates(Nil, mapOver(App (Quote holds) (Quote actual), cs), ws)
+    -> allScoped(0, ws)
+proof
+  intro cs actual b ws allClauses allInScope counted closedArgs mapped h isIn
+  cases what_is_held_is_a_clause_held mapped isIn as [c inCs held]
+  have isClause := a_clause_among_clauses allClauses inCs
+  have isScopedC := a_scoped_clause_among allInScope inCs
+  exact a_clause_in_scope_holds_in_scope isClause isScopedC counted closedArgs held
+qed
+
+theorem what_a_predicate_unfolds_to_is_in_scope :
+  forall q args cs b h.
+    returns1(clauses, q, cs) -> clausesFor(S :: b, cs) -> scopedClauses(cs)
+    -> (exists c rest. cs = c :: rest) -> returns1(length, args, S :: b) -> termsScoped(0, args)
+    -> returns2(unfold, q, args, h) -> scoped(0, h)
+proof
+  intro q args cs b h listed1 allClauses allInScope some counted closedArgs
+  cases some as [c0 rest0 isPair]
+  cases holding_each_clause_returns allClauses counted as [ws ranMap shapedWs someWs]
+  have wsSome : someShaped(ws) {
+    split
+    { exact shapedWs }
+    { exact someWs isPair }
+  }
+  cases disj_returns_shaped wsSome as [w ranDisj shapedW]
+  have unfolded : returns2(unfold, q, args, w) { evaluate }
+  intro unfoldedToo
+  have same := evaluates_one_value unfolded unfoldedToo
+  rewrite same in ranDisj
+  have allIn := every_clause_held_is_in_scope allClauses allInScope counted closedArgs ranMap
+  exact a_disjunction_in_scope wsSome allIn ranDisj
+qed
+
+-- The clauses of each predicate are in scope.
+
+theorem the_clauses_of_evaluation_are_in_scope : scopedClauses(evaluation)
+proof
+  evaluate
+qed
+
+theorem the_clauses_of_types_are_in_scope : scopedClauses(types0) /\ scopedClauses(types1)
+proof
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem the_clauses_of_members_are_in_scope : scopedClauses(members0) /\ scopedClauses(members1)
+proof
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem clauses_in_scope_appended :
+  forall xs ys.
+    scopedClauses(xs) -> scopedClauses(ys)
+    -> exists w. returns2(append, xs, ys, w) /\ scopedClauses(w)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro ys are others
+    cases are as [level testing]
+    symex testing depth 6 closed isScopedClause
+    evaluate
+  }
+  { intro ys are others
+    cases are as [level testing]
+    symex testing depth 8 opaque areScopedClauses closed isScopedClause
+    have headScoped : scopedClause(head) { evaluate }
+    have tailScoped : scopedClauses(tail) { evaluate }
+    cases forTail[ys] tailScoped others as [w1 ran1 scoped1]
+    evaluate
+    evaluate
+  }
+qed
+
+theorem universeType_is_in_scope :
+  forall k. exists c. returns1(universeType, k, c) /\ scopedClauses([c])
+proof
+  intro k
+  evaluate
+  evaluate
+qed
+
+theorem lowerType_is_in_scope : forall m. exists c. returns1(lowerType, m, c) /\ scopedClauses([c])
+proof
+  intro m
+  evaluate
+  evaluate
+qed
+
+theorem universeMember_is_in_scope :
+  forall k. exists c. returns1(universeMember, k, c) /\ scopedClauses([c])
+proof
+  intro k
+  evaluate
+  evaluate
+qed
+
+theorem lowerMember_is_in_scope :
+  forall m. exists c. returns1(lowerMember, m, c) /\ scopedClauses([c])
+proof
+  intro m
+  evaluate
+  evaluate
+qed
+
+theorem universeTypes_are_in_scope :
+  forall n. numeral(n) -> exists w. returns1(universeTypes, n, w) /\ scopedClauses(w)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    evaluate
+    evaluate
+  }
+  { intro isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have lower : numeral(tail) { evaluate }
+    cases forTail lower as [w1 ran1 scoped1]
+    cases universeType_is_in_scope[tail] as [c ran2 single]
+    cases clauses_in_scope_appended scoped1 single as [w3 ran3 scoped3]
+    evaluate
+  }
+qed
+
+theorem lowerTypes_are_in_scope :
+  forall n. numeral(n) -> exists w. returns1(lowerTypes, n, w) /\ scopedClauses(w)
+proof
+  intro n isNumeral
+  cases isNumeral as [level testing]
+  symex testing depth 6 opaque isNumber
+  { evaluate evaluate }
+  { have isN : n = n { reflexivity }
+    find (S :: lesser) = wholeN as nParts
+    have lower : numeral(lesser) { evaluate }
+    cases lowerType_is_in_scope[lesser] as [c ran1 single]
+    evaluate
+  }
+qed
+
+theorem typeClauses_are_in_scope :
+  forall n. numeral(n) -> exists w. returns1(typeClauses, n, w) /\ scopedClauses(w)
+proof
+  intro n isNumeral
+  cases universeTypes_are_in_scope isNumeral as [w1 ran1 scoped1]
+  cases lowerTypes_are_in_scope isNumeral as [w2 ran2 scoped2]
+  cases clauses_in_scope_appended scoped1 scoped2 as [w3 ran3 scoped3]
+  evaluate
+  evaluate
+qed
+
+theorem universeMembers_are_in_scope :
+  forall n. numeral(n) -> exists w. returns1(universeMembers, n, w) /\ scopedClauses(w)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    evaluate
+    evaluate
+  }
+  { intro isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have lower : numeral(tail) { evaluate }
+    cases forTail lower as [w1 ran1 scoped1]
+    cases universeMember_is_in_scope[tail] as [c ran2 single]
+    cases clauses_in_scope_appended scoped1 single as [w3 ran3 scoped3]
+    evaluate
+  }
+qed
+
+theorem lowerMembers_are_in_scope :
+  forall n. numeral(n) -> exists w. returns1(lowerMembers, n, w) /\ scopedClauses(w)
+proof
+  intro n isNumeral
+  cases isNumeral as [level testing]
+  symex testing depth 6 opaque isNumber
+  { evaluate evaluate }
+  { have isN : n = n { reflexivity }
+    find (S :: lesser) = wholeN as nParts
+    have lower : numeral(lesser) { evaluate }
+    cases lowerMember_is_in_scope[lesser] as [c ran1 single]
+    evaluate
+  }
+qed
+
+theorem memberClauses_are_in_scope :
+  forall n. numeral(n) -> exists w. returns1(memberClauses, n, w) /\ scopedClauses(w)
+proof
+  intro n isNumeral
+  cases universeMembers_are_in_scope isNumeral as [w1 ran1 scoped1]
+  cases lowerMembers_are_in_scope isNumeral as [w2 ran2 scoped2]
+  cases clauses_in_scope_appended scoped1 scoped2 as [w3 ran3 scoped3]
+  evaluate
+  evaluate
+qed
+
+-- What a predicate that the checker accepts unfolds to, at as many
+-- closed arguments as it takes, is in scope.
+theorem unfold_returns_scoped :
+  forall q args a h.
+    returns1(isPredicate, q, True) -> returns1(arity, q, a) -> returns1(length, args, a)
+    -> termsScoped(0, args) -> returns2(unfold, q, args, h) -> scoped(0, h)
+proof
+  intro q args a h accepted takes counted closedArgs unfolded
+  cases accepted as [level testing]
+  symex testing depth 6 closed isNumber
+  { cases takes as [level2 taking]
+    symex taking depth 4
+    have isTable : evaluation = evaluation { reflexivity }
+    find (clause1 :: others) = table as tableParts
+    have some : exists c rest. evaluation = c :: rest { exists clause1 others reflexivity }
+    have listed1 : returns1(clauses, Evaluates, evaluation) { evaluate }
+    exact what_a_predicate_unfolds_to_is_in_scope
+      listed1 the_clauses_of_evaluation_are_clauses the_clauses_of_evaluation_are_in_scope
+      some counted closedArgs unfolded
+  }
+  { cases takes as [level2 taking]
+    symex taking depth 4
+    have isQ : q = q { reflexivity }
+    find (SameType universe) = predicate as qParts
+    have isNumeral : numeral(universe) { evaluate }
+    cases isNumeral as [level3 numbering]
+    symex numbering depth 6 opaque isNumber
+    { cases the_clauses_of_types_are_clauses as [forZero forOne]
+      cases the_clauses_of_types_are_in_scope as [zeroIn oneIn]
+      have isTable : types0 = types0 { reflexivity }
+      find (clause1 :: others) = table as tableParts
+      have some : exists c rest. types0 = c :: rest { exists clause1 others reflexivity }
+      have listed1 : returns1(clauses, SameType 0, types0) { evaluate }
+      exact what_a_predicate_unfolds_to_is_in_scope
+        listed1 forZero zeroIn some counted closedArgs unfolded
+    }
+    { have isUniverse : universe = universe { reflexivity }
+      find (S :: lesser) = wholeUniverse as universeParts
+      by_cases lesser = 0 as isZero
+      { rewrite isZero in unfolded
+        cases the_clauses_of_types_are_clauses as [forZero forOne]
+        cases the_clauses_of_types_are_in_scope as [zeroIn oneIn]
+        have isTable : types1 = types1 { reflexivity }
+        find (clause1 :: others) = table as tableParts
+        have some : exists c rest. types1 = c :: rest { exists clause1 others reflexivity }
+        have listed1 : returns1(clauses, SameType 1, types1) { evaluate }
+        exact what_a_predicate_unfolds_to_is_in_scope
+          listed1 forOne oneIn some counted closedArgs unfolded
+      }
+      { have higher : numeral(universe) { evaluate }
+        cases typeClauses_are_clauses higher as [cs ranTable tableClauses some]
+        cases typeClauses_are_in_scope higher as [cs2 ranTable2 tableInScope]
+        have same := evaluates_one_value ranTable2 ranTable
+        rewrite same in tableInScope
+        have listed1 : returns1(clauses, SameType universe, cs) {
+          evaluate_by_cases closed typeClauses
+        }
+        exact what_a_predicate_unfolds_to_is_in_scope
+          listed1 tableClauses tableInScope some counted closedArgs unfolded
+      }
+    }
+  }
+  { cases takes as [level2 taking]
+    symex taking depth 4
+    have isQ : q = q { reflexivity }
+    find (SameMember universe) = predicate as qParts
+    have isNumeral : numeral(universe) { evaluate }
+    cases isNumeral as [level3 numbering]
+    symex numbering depth 6 opaque isNumber
+    { cases the_clauses_of_members_are_clauses as [forZero forOne]
+      cases the_clauses_of_members_are_in_scope as [zeroIn oneIn]
+      have isTable : members0 = members0 { reflexivity }
+      find (clause1 :: others) = table as tableParts
+      have some : exists c rest. members0 = c :: rest { exists clause1 others reflexivity }
+      have listed1 : returns1(clauses, SameMember 0, members0) { evaluate }
+      exact what_a_predicate_unfolds_to_is_in_scope
+        listed1 forZero zeroIn some counted closedArgs unfolded
+    }
+    { have isUniverse : universe = universe { reflexivity }
+      find (S :: lesser) = wholeUniverse as universeParts
+      by_cases lesser = 0 as isZero
+      { rewrite isZero in unfolded
+        cases the_clauses_of_members_are_clauses as [forZero forOne]
+        cases the_clauses_of_members_are_in_scope as [zeroIn oneIn]
+        have isTable : members1 = members1 { reflexivity }
+        find (clause1 :: others) = table as tableParts
+        have some : exists c rest. members1 = c :: rest { exists clause1 others reflexivity }
+        have listed1 : returns1(clauses, SameMember 1, members1) { evaluate }
+        exact what_a_predicate_unfolds_to_is_in_scope
+          listed1 forOne oneIn some counted closedArgs unfolded
+      }
+      { have higher : numeral(universe) { evaluate }
+        cases memberClauses_are_clauses higher as [cs ranTable tableClauses some]
+        cases memberClauses_are_in_scope higher as [cs2 ranTable2 tableInScope]
+        have same := evaluates_one_value ranTable2 ranTable
+        rewrite same in tableInScope
+        have listed1 : returns1(clauses, SameMember universe, cs) {
+          evaluate_by_cases closed memberClauses
+        }
+        exact what_a_predicate_unfolds_to_is_in_scope
+          listed1 tableClauses tableInScope some counted closedArgs unfolded
+      }
+    }
+  }
+qed

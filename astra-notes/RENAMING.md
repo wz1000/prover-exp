@@ -72,11 +72,11 @@ For proof search take `F = acceptsProof checker P` and `V = True`. The theorem i
 | Any other literal atom | Itself |
 | Pair | Pair of the two representations |
 
-No encoded subtree is the bare marker `Slot`. Thus a real pair cannot be confused with a coded atom. The [simulation proof](../theories/orbits.px) establishes a left inverse on concrete inputs even if a table contains duplicates. Consequently distinct trees have distinct codes. Arbitrary malformed packets have no such guarantee.
+No encoded subtree is the bare marker `Slot`. Thus a real pair cannot be confused with a coded atom. The [simulation proof](../theories/Shared/Search/orbits.px) establishes a left inverse on concrete inputs even if a table contains duplicates. Consequently distinct trees have distinct codes. Arbitrary malformed packets have no such guarantee.
 
 `slotEval` executes the encoded checker. Two operations require special treatment. `Split` must take the atom branch for a slot. Variable lookup must stop when it reaches a slot in an environment, even if a malicious input supplied that environment as the captured part of a closure. Equality uses ordinary equality of encoded trees. The simulated checker itself runs the original `EvalRun` implementation, so the user's step budget still counts a coded atom as one leaf.
 
-The main invariant is [`agreesAt`](../theories/orbits.px). Suppose a concrete evaluation gives `v` at depth `k` and the table leaves the twelve instruction tags unchanged. Write brackets for recoding with that table.
+The main invariant is [`agreesAt`](../theories/Shared/Search/orbits.px). Suppose a concrete evaluation gives `v` at depth `k` and the table leaves the twelve instruction tags unchanged. Write brackets for recoding with that table.
 
 ```text
 slotEval k [env] [code] = Some [v]
@@ -85,7 +85,7 @@ slotEval k [env] [code] = Some [v]
 
 The second line matters. The search can report success at a different depth from the one used to establish that the concrete test returns. Determinism at a single depth would leave a gap. The proof inducts first on application depth, then on code and its list entries. An application spends one level. At any other instruction, recursive evaluations are on parts of the code. The proof also tracks the untaken branches, since their code is part of the input being recoded.
 
-[`recoding_preserves_both_proof_tests`](../theories/orbitproof.px) discharges the termination premises for the two checkers and the fragment filters. In base PX, for either checker, a table fixing the instruction tags and `True`, and the recodings of the entire test and bundle, we have
+[`recoding_preserves_both_proof_tests`](../theories/Shared/Search/orbitproof.px) discharges the termination premises for the two checkers and the fragment filters. In base PX, for either checker, a table fixing the instruction tags and `True`, and the recodings of the entire test and bundle, we have
 
 ```text
 the concrete bundle proves P in the selected fragment
@@ -104,9 +104,9 @@ f = packetRefuter C
 g = App (Quote f) (Quote f)
 ```
 
-[PX proves](../theories/packetdiagonal.px) that for **every** value `v`, evaluating `g` in `Nil` gives `v` exactly when `searchProofs C (itLoops g)` gives `v`. The self-application supplies the code to be mentioned in the goal. There is no input for a name stock, proof or environment.
+[PX proves](../theories/Shared/Search/packetdiagonal.px) that for **every** value `v`, evaluating `g` in `Nil` gives `v` exactly when `searchProofs C (itLoops g)` gives `v`. The self-application supplies the code to be mentioned in the goal. There is no input for a name stock, proof or environment.
 
-Write `Pr_C(P)` for existence of a table and proof accepted by `C` for `P`, with the evaluation filters on **both**. Write `H(g)` for `∃k v. Eval k Nil g v`. Here is the scope of [the checked result](../theories/packetresult.px), using `itHalts` and `itLoops` for the corresponding formula trees.
+Write `Pr_C(P)` for existence of a table and proof accepted by `C` for `P`, with the evaluation filters on **both**. Write `H(g)` for `∃k v. Eval k Nil g v`. Here is the scope of [the checked result](../theories/Conditional/Incompleteness/packetresult.px), using `itHalts` and `itLoops` for the corresponding formula trees.
 
 ```text
 ∃g. packetGoedel C returns g
@@ -114,29 +114,29 @@ Write `Pr_C(P)` for existence of a table and proof accepted by `C` for `P`, with
     ∧ (spareAtoms → ¬H(g) ∧ ¬Pr_C(itHalts g))
 ```
 
-Base PX proves this for `checkBase`. It also proves the implication from `markovNil()` to this result for `checkMarkov`. [The extended PX proof](../examples/packetresult.px) supplies that premise using the kernel axiom. These are proofs **about** two restricted proof relations. Neither result rules out a proof using the stronger reflection principles of the surrounding PX development.
+Base PX proves this for `checkBase`. It also proves the implication from `markovNil()` to this result for `checkMarkov`. [The extended PX proof](../examples/WithMarkov/Incompleteness/packetresult.px) supplies that premise using the kernel axiom. These are proofs **about** two restricted proof relations. Neither result rules out a proof using the stronger reflection principles of the surrounding PX development.
 
 ```sh
-cabal run -v0 prover-exp -- --no-markov theories/packetresult.px
-cabal run -v0 prover-exp -- examples/packetresult.px
+cabal run -v0 prover-exp -- --no-markov theories/Conditional/Incompleteness/packetresult.px
+cabal run -v0 prover-exp -- examples/WithMarkov/Incompleteness/packetresult.px
 ```
 
 Both commands check the derivations without running the diagonal.
 
 ### Two directions with different assumptions
 
-1. Suppose a concrete bundle proves `itLoops g`. [Coverage](../theories/packetsearch.px) makes the search return, so `g` halts. Soundness applied to **that very bundle** gives `¬H(g)`. This contradiction rules out every proof of nonhalting immediately. The names we need for the simulation are already present in the proposed proof.
-2. Suppose `g` halts. [Inverting its search](../theories/packetcorrect.px) gives a successful symbolic test. To turn this into a concrete bundle we now need names for the slots. Given `spareAtoms`, [realization](../theories/realize.px) and the converse simulation supply an accepted proof of `itLoops g`. Part 1 rules this out. Hence `¬H(g)`, and soundness excludes every proof of `itHalts g`.
+1. Suppose a concrete bundle proves `itLoops g`. [Coverage](../theories/Shared/Search/packetsearch.px) makes the search return, so `g` halts. Soundness applied to **that very bundle** gives `¬H(g)`. This contradiction rules out every proof of nonhalting immediately. The names we need for the simulation are already present in the proposed proof.
+2. Suppose `g` halts. [Inverting its search](../theories/Shared/Search/packetcorrect.px) gives a successful symbolic test. To turn this into a concrete bundle we now need names for the slots. Given `spareAtoms`, [realization](../theories/Shared/Search/realize.px) and the converse simulation supply an accepted proof of `itLoops g`. Part 1 rules this out. Hence `¬H(g)`, and soundness excludes every proof of `itHalts g`.
 
 The distinction matters. An unprovable assertion of nonhalting alone could be false. Part 2 establishes its truth in the intended model. The implication from a proof to a run in part 1 would still work if the search also had spurious successes.
 
 ### Why one program works for both fragments
 
-Choose the program that searches for a Markov proof. [The joint theorem](../examples/packetresult.px) takes `C = checkMarkov` and excludes `Pr_base(P) ∨ Pr_M(P)` in both places where the displayed formula excludes `Pr_C(P)`. The same `g` occurs in both claims. We do not need to run two searches.
+Choose the program that searches for a Markov proof. [The joint theorem](../examples/WithMarkov/Incompleteness/packetresult.px) takes `C = checkMarkov` and excludes `Pr_base(P) ∨ Pr_M(P)` in both places where the displayed formula excludes `Pr_C(P)`. The same `g` occurs in both claims. We do not need to run two searches.
 
-[Base PX proves](../theories/markovextension.px) that any accepted base evaluation proof stays accepted with Markov enabled, using the **same table, proof and conclusion**. This takes more than comparing the final checkers because each cited proof is checked in the presence of earlier ones.
+[Base PX proves](../theories/Markov/Checking/markovextension.px) that any accepted base evaluation proof stays accepted with Markov enabled, using the **same table, proof and conclusion**. This takes more than comparing the final checkers because each cited proof is checked in the presence of earlier ones.
 
-[The invariant](../theories/tableextension.px) says that every lookup yielding `Proved hyps p` still yields that exact sequent in the second table. It holds initially because the base table is empty. When both runs add a user entry, two cases suffice. A different key keeps its earlier answer. For the new key, if the base entry proved a sequent, [preservation for a single proof](../theories/citing.px) keeps that sequent in the extended run. The new entry shadows older ones in both tables, even when it uses the built-in key `[MarkovNil]`. A refused entry may become accepted. Only successful lookups matter.
+[The invariant](../theories/Base/Incompleteness/tableextension.px) says that every lookup yielding `Proved hyps p` still yields that exact sequent in the second table. It holds initially because the base table is empty. When both runs add a user entry, two cases suffice. A different key keeps its earlier answer. For the new key, if the base entry proved a sequent, [preservation for a single proof](../theories/Base/Incompleteness/citing.px) keeps that sequent in the extended run. The new entry shadows older ones in both tables, even when it uses the built-in key `[MarkovNil]`. A refused entry may become accepted. Only successful lookups matter.
 
 ### What the search actually enumerates
 
@@ -146,9 +146,9 @@ The simplification is to allow **redundant numberings**. The search needs at lea
 outerDepth :: width :: innerDepth :: encodedTable :: encodedProof
 ```
 
-* [Coverage](../theories/packets.px) builds one list of extra names for the entire proof bundle. Each leaf is already protected, already in the list, or can be added. A bound on positions in this finite list supplies the width. The original test needs only literal escaping because its own names are protected. All the resulting data can be built using the fixed alphabet.
+* [Coverage](../theories/Shared/Search/packets.px) builds one list of extra names for the entire proof bundle. Each leaf is already protected, already in the list, or can be added. A bound on positions in this finite list supplies the width. The original test needs only literal escaping because its own names are protected. All the resulting data can be built using the fixed alphabet.
 * [The packet check](../self/packets.px) accepts only slots below the declared width, escaped markers, ordinary literal leaves and pairs of valid encodings. For instance, a proof can introduce slot 2 and then slot 0 at width 3. Slot 1 need never occur. The candidate needs no evidence that 2 was the next available number.
-* `innerDepth` bounds the simulated proof test. [Dovetailing](../theories/dovetail.px) bounds the execution of the entire candidate check by `outerDepth` using `evalAt`. Both depths are enumerated along with the data. Even a candidate that would diverge cannot prevent an eventual success. A proof of totality for every operation on arbitrary malformed packets is unnecessary. The converse simulation still uses termination of the **concrete** checkers and fragment tests.
+* `innerDepth` bounds the simulated proof test. [Dovetailing](../theories/Shared/Search/dovetail.px) bounds the execution of the entire candidate check by `outerDepth` using `evalAt`. Both depths are enumerated along with the data. Even a candidate that would diverge cannot prevent an eventual success. A proof of totality for every operation on arbitrary malformed packets is unnecessary. The converse simulation still uses termination of the **concrete** checkers and fragment tests.
 * A hit supplies two fitting packets. Choose names outside the test **and both packets** so that literal leaves stay literal. The same list realizes both packets. The atoms in a citation key must keep their identities when the proof uses the key. Induction on the packet shows that recoding the resulting concrete tree recovers the packet exactly.
 
 ### Where the supply comes from
@@ -159,7 +159,7 @@ The hypothesis is a sentence of the existing logic.
 spareAtoms() = ∀u. ∃x. atomic(x) ∧ ¬returns2(occurs, x, u, True)
 ```
 
-Repeatedly include each chosen name in the next tree to avoid. [PX proves](../theories/realize.px) this gives as many distinct positions as a packet can address. The argument never extracts a PX function choosing a name. To see why a pure PX chooser is impossible, take a tree containing all the names in its code, its environment and the application wrapper, including `Clo`. [Support preservation](../agda/Shared/Semantics/Boundaries.lagda.md) forces any output atom to occur in that tree.
+Repeatedly include each chosen name in the next tree to avoid. [PX proves](../theories/Shared/Search/realize.px) this gives as many distinct positions as a packet can address. The argument never extracts a PX function choosing a name. To see why a pure PX chooser is impossible, take a tree containing all the names in its code, its environment and the application wrapper, including `Clo`. [Support preservation](../agda/Shared/Semantics/Boundaries.lagda.md) forces any output atom to occur in that tree.
 
 [Safe Agda](../agda/Shared/Search/SpareAtoms.agda) takes an actual string outside the leaves of `u` and constructs an evaluation of the compiled `occurs` closure returning `False`. At a pair, raise the two child runs to a common depth. Determinism then rules out `True` at any depth. [The Haskell test](../test/TheorySpec.hs) extracts the premise from `two_fitting_packets_share_one_supply`. [The generated Agda module](../agda/Shared/Agreement/SpareAgreement.agda) embeds that formula, including the closure, and checks its validity at every assignment by applying the Agda proof.
 
@@ -167,7 +167,7 @@ This verifies the premise for the string model. PX still displays it as an impli
 
 ## Returning a witness
 
-[`findInput`](../self/dovetail.px) returns a successful input of a partial test. [PX proves](../theories/dovetail.px) both that the returned input passes and that any success over the stock suffices for the search to return. [`findPacket`](../self/packetsearch.px) uses this loop for both interfaces. The diagonal needs only `True`. [`proofOrbit`](../self/orbits.px) drops the width and depth and returns the encoded table and proof. [Its self-application equation](../theories/orbitdiagonal.px) still holds.
+[`findInput`](../self/dovetail.px) returns a successful input of a partial test. [PX proves](../theories/Shared/Search/dovetail.px) both that the returned input passes and that any success over the stock suffices for the search to return. [`findPacket`](../self/packetsearch.px) uses this loop for both interfaces. The diagonal needs only `True`. [`proofOrbit`](../self/orbits.px) drops the width and depth and returns the encoded table and proof. [Its self-application equation](../theories/Shared/Search/orbitdiagonal.px) still holds.
 
 The [tests](../test/SelfSpec.hs) round-trip all 404 trees of height at most two over four names using two opposite numberings. Both give the same set of packets. Other cases exercise citation keys, capture, escaped markers, depth limits, gaps in the numbering, a diverging test, `EvalRun` and both checker modes. Agda's canonical enumeration remains a separate result about eliminating redundant candidates.
 
@@ -181,7 +181,7 @@ A different argument already removes the restriction on proofs for **one fixed u
 G = ∀w. ¬halts(g(w)).
 ```
 
-Use the [base proof](../theories/unrestricted.px) or the [Markov proof](../examples/unrestricted.px). Both use `statementOf` to obtain the exact closed sentence. The stronger reflecting logic proves the universal and proves that its code is true under every assignment. The searched fragment cannot prove it or its negation.
+Use the [base proof](../theories/Base/Incompleteness/unrestricted.px) or the [Markov proof](../examples/WithMarkov/Incompleteness/unrestricted.px). Both use `statementOf` to obtain the exact closed sentence. The stronger reflecting logic proves the universal and proves that its code is true under every assignment. The searched fragment cannot prove it or its negation.
 
 Suppose a bundle `[proofs,d]` proved `G`. Choose
 
@@ -190,6 +190,6 @@ w  = [proofs,d] :: [AllE,Const]
 d′ = AllE (Const w) d.
 ```
 
-The [stock lemma](../theories/diagonalstock.px) proves that every atom of `[proofs,d′]` occurs in `w :: g(w)`. The extra rule and term tags are explicitly present, and inserting `w` as a constant adds no names outside `w`. The citation table is unchanged. Universal elimination would therefore supply precisely the stocked proof of `¬halts(g(w))` excluded by the earlier theorem. Soundness and truth exclude a proof of `G → Bot`. The [Markov version](../theories/markovstock.px) uses the corresponding table and the Markov premise for soundness.
+The [stock lemma](../theories/Base/Incompleteness/diagonalstock.px) proves that every atom of `[proofs,d′]` occurs in `w :: g(w)`. The extra rule and term tags are explicitly present, and inserting `w` as a constant adds no names outside `w`. The citation table is unchanged. Universal elimination would therefore supply precisely the stocked proof of `¬halts(g(w))` excluded by the earlier theorem. Soundness and truth exclude a proof of `G → Bot`. The [Markov version](../theories/Conditional/Incompleteness/markovstock.px) uses the corresponding table and the Markov premise for soundness.
 
 The quantifier over `w` is doing essential work in this argument. The proof can choose `w` **after seeing the alleged proof**. A single program has to be fixed before seeing it. The separate [consistency proof obligation](MARKOV-KERNEL.md#what-the-new-checker-cannot-prove) also remains.

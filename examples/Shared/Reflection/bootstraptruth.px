@@ -1,0 +1,23 @@
+import bootstrap
+import ../../../theories/Base/Reflection/firstorder
+
+theorem all_certified_chains_prove_truths :
+  forall es c d p fs.
+    certified(es) -> returns2(install, es, seed, c) -> applies(c, d, Proved Nil p)
+    -> trueIn(Nil, fs, p)
+proof
+  intro es c d p fs valid made accepted
+  cases every_accepted_conclusion_has_a_base_proof[es, c, d, p] valid made accepted
+    as [orig tableOk allowed checked]
+  exact what_the_logic_of_trees_with_evaluation_proves_is_true[Nil, orig, p, fs]
+    tableOk allowed checked
+qed
+
+theorem no_certified_chain_proves_falsity :
+  forall es c d.
+    certified(es) -> returns2(install, es, seed, c) -> not applies(c, d, Proved Nil Bot)
+proof
+  intro es c d valid made accepted
+  have claimed := all_certified_chains_prove_truths[es, c, d, Bot, Nil] valid made accepted
+  exact what_is_false_is_not_true[Nil, Nil] claimed
+qed

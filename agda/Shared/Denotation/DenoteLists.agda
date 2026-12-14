@@ -32,7 +32,7 @@ both a b = if a then b else false
 _==_ : Tree → Tree → Bool
 s == t = does (s ≟ᵗʳᵉᵉ t)
 
--- theories/exponentiation.px
+-- theories/Shared/Ordinals/exponentiation.px
 --
 -- def rec lexBelow = fun l a b ->
 --   case b of

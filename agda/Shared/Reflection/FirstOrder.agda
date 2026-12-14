@@ -10,7 +10,7 @@
 -- so for the proofs that use only those a formula may be read with
 -- every predicate holding of nothing: truth as Tarski defined it, by
 -- recursion on the formula. It is the argument that the language makes
--- about its own checker in `theories/firstorder.px`.
+-- about its own checker in `theories/Base/Reflection/firstorder.px`.
 module Shared.Reflection.FirstOrder where
 
 open import Data.Bool using (Bool; true; false; _∧_; _∨_)

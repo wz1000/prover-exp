@@ -6,8 +6,8 @@ PX has three uses for the same tree. It can be a value, the code that computes a
 
 Two results give a sense of the scope.
 
-* [The halting theorem](theories/computability.px) constructs the code for self-application **inside the proof**. It refutes a decider for PX programs with no arithmetization of machines.
-* [Soundness at level 2](theories/firstordertwo.px) quantifies over proof trees, their tables of cited proofs and assignments to free variables. It proves that if the PX checker accepts a conclusion from no hypotheses, with type and membership folds through level 1, the conclusion is true at level 2. The restriction applies to the cited proofs too. This is much stronger than replaying a collection of examples. Extending it to arbitrary levels is still work.
+* [The halting theorem](theories/Shared/Computability/computability.px) constructs the code for self-application **inside the proof**. It refutes a decider for PX programs with no arithmetization of machines.
+* [Soundness at level 2](theories/Base/Reflection/firstordertwo.px) quantifies over proof trees, their tables of cited proofs and assignments to free variables. It proves that if the PX checker accepts a conclusion from no hypotheses, with type and membership folds through level 1, the conclusion is true at level 2. The restriction applies to the cited proofs too. This is much stronger than replaying a collection of examples. Extending it to arbitrary levels is still work.
 
 ## Reading guide
 
@@ -23,12 +23,26 @@ Two results give a sense of the scope.
 | Could a smaller truth language support both reflection and ordinal induction? | [The proposed operation and its limits](astra-notes/REFLECTION.md) |
 | What should we try next, and how would we tell whether it worked? | [Research directions](astra-notes/DIRECTIONS.md) |
 | How does the external proof work? | [Agda development and its hypotheses](agda/README.md), [simplifying the universe tables](agda/Shared/Semantics/Successor.lagda.md) |
-| Can I try a small extension? | [Two new proof rules](examples/bootstrap.px), [truth for any certified chain](examples/bootstraptruth.px), [implication and stability](examples/stability.px), [induction over fields](examples/fields.px) |
+| Can I try a small extension? | [Two new proof rules](examples/Shared/Reflection/bootstrap.px), [truth for any certified chain](examples/Shared/Reflection/bootstraptruth.px), [implication and stability](examples/Shared/Types/stability.px), [induction over fields](examples/Shared/Reflection/fields.px) |
 
 [Consistency](agda/Base/Consistency/Consistency.agda) covers base PX. [Markov.Results](agda/Markov/Kernel/Results.agda) covers the Markov-enabled Agda transcription of the [Haskell checker](src/Kernel/Thm.hs). Two further notes are executable Agda modules and live with that development.
 
 * [Boundaries](agda/Shared/Semantics/Boundaries.lagda.md) proves preservation of atom support, downward membership for a lower type in the model, and inheritance of earlier universe introductions.
 * [Successor](agda/Shared/Semantics/Successor.lagda.md) uses folding at the preceding level to show that each successor table needs only the newest universe clause alongside the common clauses and `lower`. The shorter equations hold in the model.
+
+## Finding proofs
+
+Under `theories/`, `examples/` and `agda/`, look first for the role of Markov's principle and then for the topic. The executable PX checker and search programs live in `self/`.
+
+| Directory | What the proofs cover |
+| --- | --- |
+| `Shared` | Common machinery and mathematics independent of Markov |
+| `Base` | Results about the original proof system |
+| `Markov` | The extended checker and its interpretation, including constructive results about it |
+| `Conditional` | Developments that take Markov as an explicit hypothesis where needed |
+| `WithMarkov` | PX instances that use the kernel axiom |
+
+The directories group related results. For the exact dependencies of an individual theorem, inspect its assumptions and the `[MarkovNil]` flag from `--statements`. The [catalogue](astra-notes/RESULTS.md) links the corresponding internal and external results.
 
 ## Running it
 
@@ -36,14 +50,14 @@ From the repository root, with GHC and Cabal, try these in order.
 
 ```sh
 cabal run -v0 prover-exp -- examples/code.px
-cabal run -v0 prover-exp -- --no-markov examples/diagonal.px
-cabal run -v0 prover-exp -- --recheck self/check.px examples/markovrule.px
-cabal run -v0 prover-exp -- --statements examples/markovkernel.px
-cabal run -v0 prover-exp -- --statements theories/computability.px
-cabal run -v0 prover-exp -- examples/fields.px
-cabal run -v0 prover-exp -- --recheck self/check.px examples/stability.px
-cabal run -v0 prover-exp -- examples/bootstrap.px
-cabal run -v0 prover-exp -- examples/bootstraptruth.px
+cabal run -v0 prover-exp -- --no-markov examples/Conditional/Continuity/diagonal.px
+cabal run -v0 prover-exp -- --recheck self/check.px examples/WithMarkov/Continuity/markovrule.px
+cabal run -v0 prover-exp -- --statements examples/WithMarkov/Continuity/markovkernel.px
+cabal run -v0 prover-exp -- --statements theories/Shared/Computability/computability.px
+cabal run -v0 prover-exp -- examples/Shared/Reflection/fields.px
+cabal run -v0 prover-exp -- --recheck self/check.px examples/Shared/Types/stability.px
+cabal run -v0 prover-exp -- examples/Shared/Reflection/bootstrap.px
+cabal run -v0 prover-exp -- examples/Shared/Reflection/bootstraptruth.px
 cabal test
 ```
 
@@ -51,7 +65,7 @@ The default kernel adds the fixed [`MarkovNil` axiom](astra-notes/MARKOV-KERNEL.
 
 The [driver](app/Main.hs) loads imports, checks declarations, displays the file's own theorem names and prints `main` if in scope. `--statements` expands the names into their statements, abbreviating large trees. `--recheck` also runs the specified PX checker on each of those theorems with its dependencies and compares the resulting sequents. The larger theories can take minutes even without replay.
 
-For [a theory written relative to a level](theories/phihigher.px), try `cabal run -v0 prover-exp -- --at 3 theories/phihigher.px`. The [loader](src/Script/Load.hs) and [level translation](src/Surface/Level.hs) adjust judgments, explicit universe and predicate codes, patterns and tactics, then check the result again. This gives a family of separate derivations. A program can manipulate a numeral naming a level, but the kernel predicate in a particular formula has a static index.
+For [a theory written relative to a level](theories/Shared/Ordinals/phihigher.px), try `cabal run -v0 prover-exp -- --at 3 theories/Shared/Ordinals/phihigher.px`. The [loader](src/Script/Load.hs) and [level translation](src/Surface/Level.hs) adjust judgments, explicit universe and predicate codes, patterns and tactics, then check the result again. This gives a family of separate derivations. A program can manipulate a numeral naming a level, but the kernel predicate in a particular formula has a static index.
 
 Agda 2.8.0 with standard library 2.4 checks the external results separately.
 
@@ -91,7 +105,7 @@ There are three different kinds of question here.
 
 * `Eval k r c v` asks for evaluation within an application depth. [`evalAt`](self/meaning.px) decides the bounded question.
 * The evaluator uses an expendable **step budget**, charging instruction visits and recursive comparisons in `Eq`. It distinguishes a stuck computation from exhaustion. [The self-interpreter](self/eval.px) threads a binary count and reports the remaining count and depth on success.
-* [`halts(c)`](theories/programs.px) means `∃ k v. Eval k Nil c v`. Both stuck code and an infinite loop can fail to halt in this sense. A budget failure alone proves neither. `applies(f,a,v)` runs `App (Quote f) (Quote a)` in the empty environment at some depth.
+* [`halts(c)`](theories/Shared/Evaluation/programs.px) means `∃ k v. Eval k Nil c v`. Both stuck code and an infinite loop can fail to halt in this sense. A budget failure alone proves neither. `applies(f,a,v)` runs `App (Quote f) (Quote a)` in the empty environment at some depth.
 
 Use `def` for a computed value, `def rec` for a recursive program, `code(...)` to obtain compiled syntax and `code[x,h](...)` to spell out environment slots. `notation` abbreviates a term and `define` abbreviates a formula. The latter introduces no new kernel axiom. See [functions as data](examples/code.px) and [factorial](examples/numbers.px).
 
@@ -109,7 +123,7 @@ The arities are 4 for `Eval`, 2 for `SameType n` and 3 for `SameMember n`. Evalu
 
 ### The Markov rule
 
-Write `S(c) = ∃k. Eval k Nil c Nil`. The proof leaf `MarkovNil` supplies exactly `∀c. ¬¬S(c) → S(c)`. Under a hypothesis `possible` of type `¬¬S(c)`, use `exact MarkovNil[c] possible`. The leaf has no arguments and runs no code. [Reductions in PX](examples/diagonal.px) connect it to other search principles. [Coordinate and prefix continuity](examples/markovkernel.px) use those reductions.
+Write `S(c) = ∃k. Eval k Nil c Nil`. The proof leaf `MarkovNil` supplies exactly `∀c. ¬¬S(c) → S(c)`. Under a hypothesis `possible` of type `¬¬S(c)`, use `exact MarkovNil[c] possible`. The leaf has no arguments and runs no code. [Reductions in PX](examples/Conditional/Continuity/diagonal.px) connect it to other search principles. [Coordinate and prefix continuity](examples/WithMarkov/Continuity/markovkernel.px) use those reductions.
 
 ### Types as data
 

@@ -4,14 +4,14 @@
 
 **Yes, there is a useful chain.** Keep a small set of equations that explains how to check a proof, then pass a theorem about the checker to the next extension. Be precise about which theorem gets passed.
 
-* If a new rule is a shortcut, pass **every accepted conclusion has an old proof**. The successor only has to show how to eliminate its own new step. We can iterate this construction inside PX over an arbitrary finite list. [The implementation](../examples/bootstrap.px) and [the truth corollary](../examples/bootstraptruth.px) do this now.
+* If a new rule is a shortcut, pass **every accepted conclusion has an old proof**. The successor only has to show how to eliminate its own new step. We can iterate this construction inside PX over an arbitrary finite list. [The implementation](../examples/Shared/Reflection/bootstrap.px) and [the truth corollary](../examples/Shared/Reflection/bootstraptruth.px) do this now.
 * If a new rule lets us state truth for the previous language, pass **every old step preserves an interpretation satisfying these laws**. Extend the interpretation, prove agreement where the vocabularies overlap, and justify the new cases. This may increase logical strength. PX already has two substantial instances with types and universes. A design for making the iteration cheaper follows below.
 
 These solve different problems. A smaller proof checker can make using a large theory pleasant. It takes additional mathematical strength to justify a new reflection principle.
 
 ## A working chain in PX
 
-[`bootstrap.px`](../examples/bootstrap.px) uses the existing evaluation fragment as its reference checker. A witness for `P` is a proof tree that passes `withEvaluation` and for which `checkGiven [] []` returns `Proved [] P`. Take the following as abbreviations for statements about successful runs.
+[`bootstrap.px`](../examples/Shared/Reflection/bootstrap.px) uses the existing evaluation fragment as its reference checker. A witness for `P` is a proof tree that passes `withEvaluation` and for which `checkGiven [] []` returns `Proved [] P`. Take the following as abbreviations for statements about successful runs.
 
 ```text
 Refines(c)   ≡ ∀ d P. c(d) ⇓ Proved [] P  →  ∃ a. Witness(a,P)
@@ -31,7 +31,7 @@ For the example, `P` is `A = A` and `Q` is `B = B`.
 
 Both extensions also have `Old sub` to delegate unchanged. The new checker inspects the previous **verdict**. The existence proof constructs a witness only in the reasoning about that run. The new checker never has to expand the whole old proof. In particular `duplicate` knows nothing about `Swap`.
 
-The concrete product is a PX program that checks proofs in a growing language of rules. The general result is [`every_accepted_conclusion_has_a_base_proof`](../examples/bootstrap.px). With [first-order soundness](../theories/firstorder.px) it gives two further kernel-checked theorems in [`bootstraptruth.px`](../examples/bootstraptruth.px).
+The concrete product is a PX program that checks proofs in a growing language of rules. The general result is [`every_accepted_conclusion_has_a_base_proof`](../examples/Shared/Reflection/bootstrap.px). With [first-order soundness](../theories/Base/Reflection/firstorder.px) it gives two further kernel-checked theorems in [`bootstraptruth.px`](../examples/Shared/Reflection/bootstraptruth.px).
 
 ```text
 Certified(es) ∧ install(es,seed) ⇓ c ∧ c(d) ⇓ Proved [] P
@@ -110,9 +110,9 @@ Local(S,R) ≡ every successful step of R on S-valid premises produces an S-vali
 Local(S,R) ∧ Check(R,d) = ok(s)  →  Valid(S,s)
 ```
 
-The second lemma is induction on the verifier's traversal. It talks only about premise access and successful steps. For the first lemma split the proof by **laws of the interpretation**, with parameters for equality, compositionality, instantiation, freshness, the atom table and its equations. This is very close to the organization of [Agda soundness](../agda/Base/Consistency/Soundness.agda) and the hypothesis of [PX higher soundness](../theories/soundhigh.px).
+The second lemma is induction on the verifier's traversal. It talks only about premise access and successful steps. For the first lemma split the proof by **laws of the interpretation**, with parameters for equality, compositionality, instantiation, freshness, the atom table and its equations. This is very close to the organization of [Agda soundness](../agda/Base/Consistency/Soundness.agda) and the hypothesis of [PX higher soundness](../theories/Base/Reflection/soundhigh.px).
 
-PX already has a particularly good example of choosing the weakest useful interface. [`sound_whatever_it_is_handed`](../theories/soundness.px) reasons about [`runWith`](../self/eval.px) with a parameter for the function that spends fuel. It assumes **nothing** about that function. On a successful run it only needs upper bounds from `max`, correctness of successful lookups and correct comparison answers. Fuel discipline matters to termination and completeness. Soundness of returned values is independent of how the fuel was managed. [`interpreter.px`](../theories/interpreter.px) instantiates the three laws. The same factoring would let the proof traversal ignore how a predecessor obtained a valid premise sequent.
+PX already has a particularly good example of choosing the weakest useful interface. [`sound_whatever_it_is_handed`](../theories/Shared/Evaluation/soundness.px) reasons about [`runWith`](../self/eval.px) with a parameter for the function that spends fuel. It assumes **nothing** about that function. On a successful run it only needs upper bounds from `max`, correctness of successful lookups and correct comparison answers. Fuel discipline matters to termination and completeness. Soundness of returned values is independent of how the fuel was managed. [`interpreter.px`](../theories/Shared/Evaluation/interpreter.px) instantiates the three laws. The same factoring would let the proof traversal ignore how a predecessor obtained a valid premise sequent.
 
 Take the move from `T₁` to `T₂` as a test.
 
@@ -130,10 +130,10 @@ PX already pays for a more general semantic vocabulary than a tower of `Sat` pre
 
 Use the bound computed by the [selector](../self/firstorder.px) from folds in a proof and its supplied table. The untyped evaluation fragment is the base. The next semantic increment interprets `SameType 0` and `SameMember 0`. The next adds the two level-1 predicates. Here is a plausible successor construction.
 
-* Package [`unfoldsTrulyHigh`](../theories/typinghigh.px) at the previous level and [agreement](../theories/lowering.px) for formulas whose atoms all lie below the new threshold.
+* Package [`unfoldsTrulyHigh`](../theories/Shared/Reflection/typinghigh.px) at the previous level and [agreement](../theories/Shared/Reflection/lowering.px) for formulas whose atoms all lie below the new threshold.
 * For an older predicate with a fixed table, prove by syntax that its unfolding also uses only older atoms. Move its old equivalence across agreement in both directions. This requires the stronger **vocabulary** bound, not just a proof filter.
-* For the newest pair, instantiate one proof for the common binder, identity and ground clauses, then handle the newest universe and `lower` as the two changing cases. Apply [`soundhigh`](../theories/soundhigh.px) unchanged.
-* Emit an actual checked instance at the next numeral. A good acceptance test would be a `typingthree` and corresponding selector result generated without copying [`typingtwo`](../theories/typingtwo.px) by hand. The present library closes the tables through truth 2.
+* For the newest pair, instantiate one proof for the common binder, identity and ground clauses, then handle the newest universe and `lower` as the two changing cases. Apply [`soundhigh`](../theories/Base/Reflection/soundhigh.px) unchanged.
+* Emit an actual checked instance at the next numeral. A good acceptance test would be a `typingthree` and corresponding selector result generated without copying [`typingtwo`](../theories/Shared/Reflection/typingtwo.px) by hand. The present library closes the tables through truth 2.
 
 Two complications deserve early tests. Raw table generation changes the disjunction with level. And agreement about lower atoms in a *formula* cannot be inferred merely from a bound on folds in a *proof*. Keeping these obligations explicit avoids a plausible but circular appeal to yesterday's soundness.
 
@@ -146,7 +146,7 @@ At level `n+1` both type and member tables enumerate **every** universe `i ≤ n
 
 For example `M₂(U 0,a,b)` now follows from `T₀(a,b)` by introducing `M₁(U 0,a,b)` and lifting it once. In general induct on the distance from `i+1` up to the target. Every old universe introduction is recovered. In the other direction, when unfolding an old judgment, a deleted disjunct for `i < n` gives the judgment at `n` by that same induction, hence supplies the shorter `lower` disjunct. This reasoning applies to type equality as well as membership. No lowering of arbitrary members is required.
 
-**Checked here.** [`Universes.inherited`](../agda/Shared/Semantics/Boundaries.lagda.md) proves the arbitrary-distance introduction lemma parametrically in Agda. [Two PX derivations](../examples/stability.px) use just those introductions for `U 0` at level 2.
+**Checked here.** [`Universes.inherited`](../agda/Shared/Semantics/Boundaries.lagda.md) proves the arbitrary-distance introduction lemma parametrically in Agda. [Two PX derivations](../examples/Shared/Types/stability.px) use just those introductions for `U 0` at level 2.
 
 [`Successor`](../agda/Shared/Semantics/Successor.lagda.md) proves a stronger result about the **actual generated formulas**. For either predicate, at any natural `n` and any assignment and arguments of the right arity, it proves
 
@@ -163,7 +163,7 @@ This is my first choice for simplifying the higher **tables**. It turns a growin
 
 ### 2. Remove the premise guard locally, or shrink it for arbitrary inputs
 
-[`stability.px`](../examples/stability.px) checks the following ideas in the existing logic. Write `G(P,Q) = Isect P (const Q)` and define
+[`stability.px`](../examples/Shared/Types/stability.px) checks the following ideas in the existing logic. Write `G(P,Q) = Isect P (const Q)` and define
 
 ```text
 Stable(P) ≡ T₀(P,P) → ∀ x y. M₁(P,x,y) → M₀(P,x,y)
@@ -188,7 +188,7 @@ The [Agda lemma `stable`](../agda/Shared/Semantics/Boundaries.lagda.md) proves g
 
 ### 3. Induct on what the checker actually sees
 
-[`fields.px`](../examples/fields.px) gives a small, checked change of proof structure. A constructor is a list. PX already has a notion of list lookup in [`entry`](../theories/lists.px), so use it directly. For a program `f` of an extra argument `k` and a tree `t` write
+[`fields.px`](../examples/Shared/Reflection/fields.px) gives a small, checked change of proof structure. A constructor is a list. PX already has a notion of list lookup in [`entry`](../theories/Shared/Mathematics/lists.px), so use it directly. For a program `f` of an extra argument `k` and a tree `t` write
 
 ```text
 P(t)      = ∀ k. ∃ w. f(k,t) ⇓ w
@@ -207,7 +207,7 @@ size (Proof (Cited _ _)) = 1
 size (Proof rule) = 1 + sum (fmap size rule)
 ```
 
-| Local proof bodies | [Current validator proofs](../theories/termination.px) | [Using fields](../examples/fields.px) |
+| Local proof bodies | [Current validator proofs](../theories/Shared/Checking/termination.px) | [Using fields](../examples/Shared/Reflection/fields.px) |
 | --- | ---: | ---: |
 | Shared field induction lemma | — | 540 |
 | Term validation | 71,193 + 6 | 71,154 |
@@ -235,7 +235,7 @@ There is no single threshold measured in primitive instructions. Consider five d
 
 **1. Code can be very small.** A single leaf and binary pairing suffice to encode a finite signature by distinct tree shapes. One can compile branches on tags to destructors and tests. That says little about proof convenience. Replacing the `App` clause with a long recognition computation would move the same distinctions into every simulation proof. Conversely, adding primitive syntax eliminators with certified expansions can leave logical strength unchanged. The useful unit to minimize is a trusted **law** together with its adequacy argument.
 
-**2. Quotation and evaluation can coexist.** The present partial language exhibits this. A *total* sublanguage with at least two distinct Boolean results cannot have a same-language total universal evaluator correct on all its own unary Boolean programs, including the diagonal one. If `U` were such an evaluator, `d(x) = flip(U(x,x))` at its own code would give a Boolean equal to its complement. This uses representable codes, closure under diagonal application and a fixed-point-free result operation. Bounded evaluators, partial evaluators, or evaluation of a smaller language escape the argument. The [PX halting proof](../theories/computability.px) makes the partial case concrete.
+**2. Quotation and evaluation can coexist.** The present partial language exhibits this. A *total* sublanguage with at least two distinct Boolean results cannot have a same-language total universal evaluator correct on all its own unary Boolean programs, including the diagonal one. If `U` were such an evaluator, `d(x) = flip(U(x,x))` at its own code would give a Boolean equal to its complement. This uses representable codes, closure under diagonal application and a fixed-point-free result operation. Bounded evaluators, partial evaluators, or evaluation of a smaller language escape the argument. The [PX halting proof](../theories/Shared/Computability/computability.px) makes the partial case concrete.
 
 **3. Code equality and extensional equality serve different clients.** If two programs have different trees but are related as functions, the program testing equality with the first tree distinguishes them. It cannot respect that function PER as a map into Booleans with discrete equality. Keep the intensional representation available and prove extensionality where needed. Reduction under `Lam` or changing capture order can change an observable output. Indiscriminate normalization of quoted code would invalidate genuine PX statements.
 
@@ -252,7 +252,7 @@ Taking `P = ⊥` rules out that self-consistency proof for consistent `T`. The e
 In particular distinguish the following.
 
 * For every fixed numeral there is a separately checked proof at a higher level.
-* A program gives a bound for each supplied proof, and the theory proves soundness for several bounded fragments. This is where [the selector](../theories/selectortwo.px) stands.
+* A program gives a bound for each supplied proof, and the theory proves soundness for several bounded fragments. This is where [the selector](../theories/Base/Reflection/selectortwo.px) stands.
 * A program produces a **proof** for every instance of a family, with one verification of that producer. Compare [Artemov, Definition 4.4](https://arxiv.org/html/2611.31591v2), where a primitive recursive selector for a family of derivations is paired with a proof verifying it.
 * One theory proves the universal assertion that its own checker never accepts falsity.
 

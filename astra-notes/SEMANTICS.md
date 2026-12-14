@@ -32,9 +32,9 @@ Eval k (u :: saved) body v
 Eval (S :: k) t (App f a) v
 ```
 
-The lambda constructs a closure with no saved variables. The argument gives `A`. Now `Var 0` runs in `[A]` and gives `A`. Each premise works at depth zero. The conclusion therefore works at one, and [depth weakening](../theories/depth.px) gives it at any larger numeral too. The implementation uses a separate expendable step budget. One depth unit can cover a lot of work.
+The lambda constructs a closure with no saved variables. The argument gives `A`. Now `Var 0` runs in `[A]` and gives `A`. Each premise works at depth zero. The conclusion therefore works at one, and [depth weakening](../theories/Shared/Evaluation/depth.px) gives it at any larger numeral too. The implementation uses a separate expendable step budget. One depth unit can cover a lot of work.
 
-Why put a depth in the logic? The body of the function being applied comes from a value. It can be larger than the original application, or send us back to the same computation. A recursive equation for an unbounded relation might reduce in a looping case to `R ↔ R`. That equation alone cannot exclude a spurious successful evaluation. The actual [eleven clauses](../src/Kernel/Definition.hs) force each application to spend a leading `S`. Structural induction on the bound, code and variable index supplies a way to reason about runs even though the kernel offers no general induction principle for defined predicates. [Self-application](../theories/computability.px) is the smallest example.
+Why put a depth in the logic? The body of the function being applied comes from a value. It can be larger than the original application, or send us back to the same computation. A recursive equation for an unbounded relation might reduce in a looping case to `R ↔ R`. That equation alone cannot exclude a spurious successful evaluation. The actual [eleven clauses](../src/Kernel/Definition.hs) force each application to spend a leading `S`. Structural induction on the bound, code and variable index supplies a way to reason about runs even though the kernel offers no general induction principle for defined predicates. [Self-application](../theories/Shared/Computability/computability.px) is the smallest example.
 
 We recover ordinary unbounded questions by hiding the bound.
 
@@ -44,7 +44,7 @@ halts(c)          ≡ ∃ k v. Eval k Nil c v
 applies(f,x,y)    ≡ ∃ k.   Eval k Nil (App (Quote f) (Quote x)) y
 ```
 
-The quotes matter because `f` and `x` are already values. A stuck term and an infinite computation both fail to produce a value. An exhausted budget tells us only about that attempt. [The depth decision procedure](../theories/deciding.px) and [the counted self-interpreter](../theories/interpreter.px) answer different questions.
+The quotes matter because `f` and `x` are already values. A stuck term and an infinite computation both fail to produce a value. An exhausted budget tells us only about that attempt. [The depth decision procedure](../theories/Shared/Evaluation/deciding.px) and [the counted self-interpreter](../theories/Shared/Evaluation/interpreter.px) answer different questions.
 
 ## How a relation can be a type
 
@@ -76,7 +76,7 @@ Mₙ(A → B, f, g)  ↔
 
 Here the arrow abbreviates `Pi A (const B)`. For a dependent function space, compute the output type by applying the family to `x`. Even when `f = g` literally, the right hand side asks for totality on the domain and preservation of the input relation. A program that loops at zero cannot be a member of `Nat → Nat`.
 
-The [actual example](../theories/types.px) is
+The [actual example](../theories/Shared/Types/types.px) is
 
 ```text
 def identity = fun x -> x
@@ -91,7 +91,7 @@ Now consider the observer `fun h -> h == identity`. It separates the two closure
 
 [`Types.agda`](../agda/Shared/Semantics/Types.agda) constructs type evidence and its member relation together. To see why, try defining `Pi D F` by recursion on its syntax. The computed fibre `F(x)` need not be a subtree. And the member relation of `D` occurs in the antecedent of an implication. A definition by ordinary positive inductive clauses runs into this negative occurrence. The model uses induction-recursion, then supplies the evidence changes needed when different derivations establish typehood of the same code.
 
-[`members.px`](../theories/members.px) proves specific PER laws and closure results under explicit hypotheses. For example, `steady` supplies a way to move membership between fibres at related arguments. Agda proves the general semantic transport. A kernel proof using that transport still needs its own derivation or an explicit premise. This distinction also matters for [the proposed stability rule](BOOTSTRAP.md#2-remove-the-premise-guard-locally-or-shrink-it-for-arbitrary-inputs).
+[`members.px`](../theories/Shared/Types/members.px) proves specific PER laws and closure results under explicit hypotheses. For example, `steady` supplies a way to move membership between fibres at related arguments. Agda proves the general semantic transport. A kernel proof using that transport still needs its own derivation or an explicit premise. This distinction also matters for [the proposed stability rule](BOOTSTRAP.md#2-remove-the-premise-guard-locally-or-shrink-it-for-arbitrary-inputs).
 
 ## How a type can be a proposition
 
@@ -103,9 +103,9 @@ Take `Isect P (const Q)`. The same pair of values must lie in the result fibre a
 Stands₀(Isect P (const Q)) ↔ (Stands₀(P) → Stands₀(Q))
 ```
 
-In the forward direction instantiate the intersection at `Refl, Refl` in `P`. In the reverse direction every related input pair in `P` yields `Stands₀(P)` by canonicity, so the implication supplies `Refl` in `Q`. At higher levels the `lower` branch complicates this proof. [`stability.px`](../examples/stability.px) checks two ways to handle it at the first successor.
+In the forward direction instantiate the intersection at `Refl, Refl` in `P`. In the reverse direction every related input pair in `P` yields `Stands₀(P)` by canonicity, so the implication supplies `Refl` in `Q`. At higher levels the `lower` branch complicates this proof. [`stability.px`](../examples/Shared/Types/stability.px) checks two ways to handle it at the first successor.
 
-A pair in `Sigma Tree F` exposes a particular witness. A surrounding `Set trivial (const (Sigma Tree F))` keeps only the fact that a witness exists. This is the translation of existential quantification. The other connectives follow the same strategy of returning a type with a canonical assertion. See [propositions](../theories/propositions.px) and [the truth laws](../theories/tarski.px).
+A pair in `Sigma Tree F` exposes a particular witness. A surrounding `Set trivial (const (Sigma Tree F))` keeps only the fact that a witness exists. This is the translation of existential quantification. The other connectives follow the same strategy of returning a type with a canonical assertion. See [propositions](../theories/Shared/Types/propositions.px) and [the truth laws](../theories/Shared/Truth/tarski.px).
 
 A program can construct this code without finding the witness, deciding the quantified formula or determining whether the type has a member. That separation is the central point of the truth construction.
 
@@ -128,7 +128,7 @@ P  = Id (U n) L R
 3. When comparing the two inner identities, the kernel permits corresponding endpoints to be related in the ambient type or literally equal. The first endpoints `A,B` are distinct. Their comparison forces membership in `D`, and the second endpoints `A,A` match literally.
 4. The outer identity is a type because `U n` is a type at `n+1` and each endpoint can be compared with itself literally. Membership of `Refl` in it requires equality of `L,R` as types at `n`. This recovers the assertion from step 3.
 
-The [general checked version](../theories/lifted.px) uses a program and an argument. At the first successor its two directions say
+The [general checked version](../theories/Shared/Reflection/lifted.px) uses a program and an argument. At the first successor its two directions say
 
 ```text
 Stands₁(holdsLow(f,a)) ↔

@@ -17,7 +17,7 @@ fresh() == fresh()
 let a = fresh() in a == a
 ```
 
-An allocator that never repeats a name makes the first false and the second true. An ordinary deterministic PX function applied twice to the same input has the same result whenever both calls finish. [PX](../theories/determinism.px) and [Agda](../agda/Shared/Evaluation/Evaluation.agda) prove this even at different successful depths. With ordinary equality of atoms, a function on a one-element domain cannot give two observably different answers.
+An allocator that never repeats a name makes the first false and the second true. An ordinary deterministic PX function applied twice to the same input has the same result whenever both calls finish. [PX](../theories/Shared/Evaluation/determinism.px) and [Agda](../agda/Shared/Evaluation/Evaluation.agda) prove this even at different successful depths. With ordinary equality of atoms, a function on a one-element domain cannot give two observably different answers.
 
 If allocation is the goal, pass a supply explicitly or extend the evaluation judgment to thread it.
 
@@ -38,9 +38,9 @@ Uₙ₊₁   = Uₙ extended by freshOutside(Uₙ)
 round n tests all bundles of height at most n over Uₙ
 ```
 
-Every concrete name eventually occurs because it has a finite index. For any fixed proof take a round past both its height and the indices of all its atoms. [Termination of each candidate test](../theories/markovincomplete.px) ensures the enumeration reaches it unless it has succeeded already. A single pure `atomAt : Nat → Atom` with a proved surjectivity law would also suffice. Extending the evaluator and internalizing this law are real proof obligations. Mere freshness allows a generator to skip, for example, every name starting with `Q`.
+Every concrete name eventually occurs because it has a finite index. For any fixed proof take a round past both its height and the indices of all its atoms. [Termination of each candidate test](../theories/Conditional/Incompleteness/markovincomplete.px) ensures the enumeration reaches it unless it has succeeded already. A single pure `atomAt : Nat → Atom` with a proved surjectivity law would also suffice. Extending the evaluator and internalizing this law are real proof obligations. Mere freshness allows a generator to skip, for example, every name starting with `Q`.
 
-The [fixed diagonal](RENAMING.md#one-program-in-the-empty-environment) now gets coverage using the original evaluator. It searches for equality patterns. A primitive capable of printing new names would be useful if we needed to return a concrete named proof. The separate [proof-tree premise](../theories/markovsecond.px) for second incompleteness remains.
+The [fixed diagonal](RENAMING.md#one-program-in-the-empty-environment) now gets coverage using the original evaluator. It searches for equality patterns. A primitive capable of printing new names would be useful if we needed to return a concrete named proof. The separate [proof-tree premise](../theories/Conditional/Incompleteness/markovsecond.px) for second incompleteness remains.
 
 ## When names may be changed
 
@@ -54,6 +54,6 @@ Suppose a bundle proves a fixed statement using two extra atom names. Map them t
 
 The third fact explains a constraint on extensions. Suppose a deterministic operation chose a name `a` outside a finite set of names containing the instruction tags and all names of the operation. Swap `a` with another unused name. The swap fixes the input and the operation but moves the result. Thus a deterministic choice of this kind cannot respect all such renamings. Choosing the least unused string introduces an observable ordering. In particular, a proof using `EvalRun` on such a choice might cease to check after renaming its claimed answer.
 
-[Proof search up to renaming](RENAMING.md) develops this idea. [Agda](../agda/Shared/Search/AtomSearch.agda) proves that finite rounds over canonical representatives suffice. [PX](../theories/packetresult.px) allows redundant numberings and proves that every proof leads to a hit. To go from a hit to a proof it assumes `∀u. ∃x. atomic(x) ∧ ¬occursIn(x,u)`. [Agda verifies this formula](../agda/Shared/Agreement/SpareAgreement.agda) for string atoms. The assumption occurs only in the reasoning about hits. The executable search has no allocator.
+[Proof search up to renaming](RENAMING.md) develops this idea. [Agda](../agda/Shared/Search/AtomSearch.agda) proves that finite rounds over canonical representatives suffice. [PX](../theories/Conditional/Incompleteness/packetresult.px) allows redundant numberings and proves that every proof leads to a hit. To go from a hit to a proof it assumes `∀u. ∃x. atomic(x) ∧ ¬occursIn(x,u)`. [Agda verifies this formula](../agda/Shared/Agreement/SpareAgreement.agda) for string atoms. The assumption occurs only in the reasoning about hits. The executable search has no allocator.
 
 Markov's principle leaves all these algorithmic questions intact. It can turn a proof that search cannot fail to terminate into an existence theorem for a successful run. It supplies no choice of names and no test for whether a search will run forever.

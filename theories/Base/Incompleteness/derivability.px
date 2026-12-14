@@ -1,0 +1,404 @@
+-- What the logic of trees with evaluation proves of its own proofs.
+
+import ../../Shared/Search/atoms
+import citing
+
+-- The term for the code that applies the function to the value of a
+-- term with a variable; and to a tree and then to that value.
+notation callOf(f, x) :=
+  Pair (Const App) (Pair (Const (Quote f)) (Pair (Pair (Const Quote) (Pair x (Const Nil))) (Const Nil)))
+
+notation call2Of(f, a, x) :=
+  Pair (Const App)
+    (Pair (Const (App (Quote f) (Quote a))) (Pair (Pair (Const Quote) (Pair x (Const Nil))) (Const Nil)))
+
+-- proves(proofs, d, p) said inside the logic, of the terms for proofs and
+-- d under a binder for the depth.
+notation provesBody(proofs, d, p) :=
+  And (Ex (Atomic Evaluates [Bound 0, Const Nil, callOf(areWithEvaluation, proofs), Const True]))
+    (And (Ex (Atomic Evaluates [Bound 0, Const Nil, callOf(withEvaluation, d), Const True]))
+      (Ex
+        (Atomic Evaluates
+          [Bound 0, Const Nil, callOf(checkBase, Pair proofs (Pair d (Const Nil))), Const (Proved Nil p)])))
+
+-- Some proof proves p, from no hypotheses, citing proofs of the logic of
+-- trees with evaluation: proves(proofs, d, p) of some proofs and some d.
+notation provedBody(p) := Ex provesBody(Bound 2, Bound 1, p)
+
+notation provedInside(p) := Ex provedBody(p)
+
+-- The body of provedBody(p), the proofs cited given.
+notation provedCiting(proofs, p) :=
+  And (Ex (Atomic Evaluates [Bound 0, Const Nil, Const (App (Quote areWithEvaluation) (Quote proofs)), Const True]))
+    (And (Ex (Atomic Evaluates [Bound 0, Const Nil, callOf(withEvaluation, Bound 1), Const True]))
+      (Ex
+        (Atomic Evaluates
+          [Bound 0, Const Nil, callOf(checkBase, Pair (Const proofs) (Pair (Bound 1) (Const Nil))),
+           Const (Proved Nil p)])))
+
+-- The proof that code has a value somewhere, by running it.
+notation ranProof(c, v, height, count) :=
+  ExI (Atomic Evaluates [Bound 0, Const Nil, Const c, Const v]) (Const height) (EvalRun count Nil c)
+
+-- The proof that proofs and d prove p, by running the checker.
+notation provedProof(proofs, d, p, depth1, count1, depth2, count2, depth3, count3) :=
+  ExI provedBody(p) (Const proofs)
+    (ExI provedCiting(proofs, p) (Const d)
+      (AndI ranProof(App (Quote areWithEvaluation) (Quote proofs), True, depth1, count1)
+        (AndI ranProof(App (Quote withEvaluation) (Quote d), True, depth2, count2)
+          ranProof(App (Quote checkBase) (Quote [proofs, d]), Proved Nil p, depth3, count3))))
+
+-- A proof of the logic with evaluation that proves p whatever the proofs
+-- it may cite were found to prove.
+define provesWhateverIsCited(d, p) :=
+  returns1(withEvaluation, d, True)
+  /\ (forall table. returns3(checkGiven, table, Nil, d, Proved Nil p))
+
+theorem what_is_proved_whatever_is_cited_is_proved :
+  forall d p. provesWhateverIsCited(d, p) -> proves(Nil, d, p)
+proof
+  intro d p proving
+  cases proving as [isWith checking]
+  have ran := checking[Nil]
+  split
+  { exact nothing_is_cited }
+  { split
+    { exact isWith }
+    { evaluate }
+  }
+qed
+
+-- And a proof that cites nothing proves the same whatever is cited.
+theorem what_is_proved_citing_nothing_is_proved_whatever_is_cited :
+  forall d p. proves(Nil, d, p) -> provesWhateverIsCited(d, p)
+proof
+  intro d p proving
+  cases proving as [allOk isWith checking]
+  cases checking as [level running]
+  symex running depth 12 opaque checkGiven
+  find Eval levelA [d, checkGiven, Nil, Nil] bodyA (Proved Nil p) as lastRun
+  have ran : returns3(checkGiven, Nil, Nil, d, Proved Nil p) { evaluate }
+  split
+  { exact isWith }
+  { intro table
+    exact a_proof_is_checked_alike_under_a_larger_table isWith ran (every_table_extends_the_empty_one[table])
+  }
+qed
+
+-- What the logic proves, it proves it proves: the checker runs on the
+-- proof, and running is a rule.
+theorem what_is_proved_is_proved_to_be_proved :
+  forall proofs d p. proves(proofs, d, p) -> exists e. provesWhateverIsCited(e, provedInside(p))
+proof
+  intro proofs d p proving
+  cases proving as [allOk isWith checking]
+  cases allOk as [k1 run1]
+  cases the_interpreter_finds_every_value run1 as [count1 depth1 rest1 ran1]
+  cases isWith as [k2 run2]
+  cases the_interpreter_finds_every_value run2 as [count2 depth2 rest2 ran2]
+  cases checking as [k3 run3]
+  cases the_interpreter_finds_every_value run3 as [count3 depth3 rest3 ran3]
+  exists provedProof(proofs, d, p, depth1, count1, depth2, count2, depth3, count3)
+  split
+  { evaluate }
+  { intro table
+    evaluate
+  }
+qed
+
+-- So a program that halts is proved to be proved to halt.
+theorem a_halting_program_is_proved_to_be_proved_to_halt :
+  forall c. halts(c) -> exists e. provesWhateverIsCited(e, provedInside(itHalts(c)))
+proof
+  intro c halting1
+  cases halting1 as [k v run]
+  cases every_halting_program_is_proved_to_halt run as [height count proving]
+  exact what_is_proved_is_proved_to_be_proved proving
+qed
+
+-- From proofs of b -> Bot and of a -> b, one of a -> Bot.
+notation composing(c, h, a, b) :=
+  ImpE
+    (ImpE
+      (ImpI (Imp b Bot)
+        (ImpI (Imp a b) (ImpI a (ImpE (Assume (Imp b Bot)) (ImpE (Assume (Imp a b)) (Assume a))))))
+      c)
+    h
+
+theorem a_refutation_is_carried_back_along_a_proved_implication :
+  forall proofs c h x y.
+    proves(proofs, c, itLoops(y)) -> provesWhateverIsCited(h, Imp itHalts(x) itHalts(y))
+    -> proves(proofs, composing(c, h, itHalts(x), itHalts(y)), itLoops(x))
+proof
+  intro proofs c h x y refuting leading
+  cases refuting as [allOk isWith checking]
+  cases leading as [hWith hChecks]
+  cases checking as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [c, checkGiven, table, Nil] bodyA (Proved Nil itLoops(y)) as lastRun
+  have ran : returns3(checkGiven, table, Nil, c, Proved Nil itLoops(y)) { evaluate }
+  have built : returns2(checkAll, Nil, proofs, table) { evaluate }
+  have hRan := hChecks[table]
+  split
+  { exact allOk }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+-- Some proof made of the atoms of u proves p, citing proofs of the logic
+-- of trees with evaluation.
+notation provedFromBody(u, p) :=
+  Ex
+    (And
+      (Ex
+        (Atomic Evaluates
+          [Bound 0, Const Nil, call2Of(madeOf, u, Pair (Bound 2) (Pair (Bound 1) (Const Nil))),
+           Const True]))
+      provesBody(Bound 2, Bound 1, p))
+
+notation provedFrom(u, p) := Ex provedFromBody(u, p)
+
+notation provedFromCiting(u, proofs, p) :=
+  And
+    (Ex
+      (Atomic Evaluates
+        [Bound 0, Const Nil, call2Of(madeOf, u, Pair (Const proofs) (Pair (Bound 1) (Const Nil))),
+         Const True]))
+    provedCiting(proofs, p)
+
+notation provedFromProof(u, proofs, d, p, depth0, count0, depth1, count1, depth2, count2, depth3, count3) :=
+  ExI provedFromBody(u, p) (Const proofs)
+    (ExI provedFromCiting(u, proofs, p) (Const d)
+      (AndI ranProof(App (App (Quote madeOf) (Quote u)) (Quote [proofs, d]), True, depth0, count0)
+        (AndI ranProof(App (Quote areWithEvaluation) (Quote proofs), True, depth1, count1)
+          (AndI ranProof(App (Quote withEvaluation) (Quote d), True, depth2, count2)
+            ranProof(App (Quote checkBase) (Quote [proofs, d]), Proved Nil p, depth3, count3)))))
+
+theorem what_is_proved_from_some_atoms_is_proved_to_be :
+  forall u proofs d p.
+    returns2(madeOf, u, [proofs, d], True) -> proves(proofs, d, p)
+    -> exists e. provesWhateverIsCited(e, provedFrom(u, p))
+proof
+  intro u proofs d p made proving
+  cases made as [k0 run0]
+  cases the_interpreter_finds_every_value run0 as [count0 depth0 rest0 ran0]
+  cases proving as [allOk isWith checking]
+  cases allOk as [k1 run1]
+  cases the_interpreter_finds_every_value run1 as [count1 depth1 rest1 ran1]
+  cases isWith as [k2 run2]
+  cases the_interpreter_finds_every_value run2 as [count2 depth2 rest2 ran2]
+  cases checking as [k3 run3]
+  cases the_interpreter_finds_every_value run3 as [count3 depth3 rest3 ran3]
+  exists
+    provedFromProof(u, proofs, d, p, depth0, count0, depth1, count1, depth2, count2, depth3, count3)
+  split
+  { evaluate }
+  { intro table
+    evaluate
+  }
+qed
+
+-- The term for the code that checks d, given what the proofs cited were
+-- found to prove.
+notation checkCallOf(table, d) :=
+  Pair (Const App)
+    (Pair (Pair (Const App) (Pair callOf(checkGiven, table) (Const [Quote Nil])))
+      (Pair (Pair (Const Quote) (Pair d (Const Nil))) (Const Nil)))
+
+-- Some proof made of the atoms of u proves p whatever the proofs it may
+-- cite were found to prove.
+notation provedWhateverIsCitedBody(u, p) :=
+  And (Ex (Atomic Evaluates [Bound 0, Const Nil, call2Of(madeOf, u, Bound 1), Const True]))
+    (And (Ex (Atomic Evaluates [Bound 0, Const Nil, callOf(withEvaluation, Bound 1), Const True]))
+      (All (Ex (Atomic Evaluates [Bound 0, Const Nil, checkCallOf(Bound 1, Bound 2), Const (Proved Nil p)]))))
+
+notation provedWhateverIsCitedFrom(u, p) := Ex provedWhateverIsCitedBody(u, p)
+
+-- At a proof and a table, the formula says what provesWhateverIsCited
+-- does of them.
+theorem the_body_at_a_proof :
+  forall u p d.
+    returns2(
+      instantiate,
+      Const d,
+      provedWhateverIsCitedBody(u, p),
+      And (Ex (Atomic Evaluates [Bound 0, Const Nil, Const (App (App (Quote madeOf) (Quote u)) (Quote d)), Const True]))
+        (And (Ex (Atomic Evaluates [Bound 0, Const Nil, Const (App (Quote withEvaluation) (Quote d)), Const True]))
+          (All
+            (Ex
+              (Atomic Evaluates
+                [Bound 0, Const Nil,
+                 Pair (Const App)
+                   (Pair (Pair (Const App) (Pair callOf(checkGiven, Bound 1) (Const [Quote Nil])))
+                     (Const [Quote d])),
+                 Const (Proved Nil p)])))))
+proof
+  intro u p d
+  evaluate
+qed
+
+theorem the_body_at_a_proof_and_a_table :
+  forall p d table.
+    returns2(
+      instantiate,
+      Const table,
+      Ex
+        (Atomic Evaluates
+          [Bound 0, Const Nil,
+           Pair (Const App)
+             (Pair (Pair (Const App) (Pair callOf(checkGiven, Bound 1) (Const [Quote Nil])))
+               (Const [Quote d])),
+           Const (Proved Nil p)]),
+      Ex
+        (Atomic Evaluates
+          [Bound 0, Const Nil, Const (App (App (App (Quote checkGiven) (Quote table)) (Quote Nil)) (Quote d)),
+           Const (Proved Nil p)]))
+proof
+  intro p d table
+  evaluate
+qed
+
+-- From proofs of a -> r, a -> q, r -> q -> b and b -> c, one of a -> c.
+notation composingFour(d1, d2, d3, d4, a, r, q, b, c) :=
+  ImpE
+    (ImpE
+      (ImpE
+        (ImpE
+          (ImpI (Imp a r)
+            (ImpI (Imp a q)
+              (ImpI (Imp r (Imp q b))
+                (ImpI (Imp b c)
+                  (ImpI a
+                    (ImpE (Assume (Imp b c))
+                      (ImpE
+                        (ImpE (Assume (Imp r (Imp q b))) (ImpE (Assume (Imp a r)) (Assume a)))
+                        (ImpE (Assume (Imp a q)) (Assume a)))))))))
+          d1)
+        d2)
+      d3)
+    d4
+
+theorem the_steps_to_a_contradiction_compose :
+  forall d1 d2 d3 d4 x y u.
+    provesWhateverIsCited(d1, Imp itHalts(x) provedFrom(u, itLoops(x)))
+    -> provesWhateverIsCited(d2, Imp itHalts(x) provedWhateverIsCitedFrom(u, itHalts(x)))
+    -> provesWhateverIsCited(
+         d3,
+         Imp provedFrom(u, itLoops(x)) (Imp provedWhateverIsCitedFrom(u, itHalts(x)) provedFrom(u, Bot)))
+    -> provesWhateverIsCited(d4, Imp provedFrom(u, Bot) itHalts(y))
+    -> provesWhateverIsCited(
+         composingFour(
+           d1, d2, d3, d4, itHalts(x), provedFrom(u, itLoops(x)),
+           provedWhateverIsCitedFrom(u, itHalts(x)), provedFrom(u, Bot), itHalts(y)),
+         Imp itHalts(x) itHalts(y))
+proof
+  intro d1 d2 d3 d4 x y u first second third fourth
+  cases first as [with1 checks1]
+  cases second as [with2 checks2]
+  cases third as [with3 checks3]
+  cases fourth as [with4 checks4]
+  split
+  { evaluate }
+  { intro table
+    have ran1 := checks1[table]
+    have ran2 := checks2[table]
+    have ran3 := checks3[table]
+    have ran4 := checks4[table]
+    evaluate
+  }
+qed
+
+-- The atoms of the rules and formulas above, and the functions their
+-- formulas run.
+notation theTags() :=
+  [ImpE, ImpI, Imp, Bot, Assume, And, All, Ex, ExI, EvalRun, Atomic, Evaluates, Bound, S, Z, I, O,
+   Const, Pair, App, Quote, Proved, True, False, Nil]
+
+notation formulaClosures() := [madeOf, areWithEvaluation, withEvaluation, checkBase, checkGiven]
+
+theorem what_composing_makes_is_made_of_the_atoms_of_its_parts :
+  forall u c h x y.
+    returns2(madeOf, u, theTags(), True) -> returns2(madeOf, u, c, True)
+    -> returns2(madeOf, u, h, True) -> returns2(madeOf, u, x, True) -> returns2(madeOf, u, y, True)
+    -> returns2(madeOf, u, composing(c, h, itHalts(x), itHalts(y)), True)
+proof
+  intro u c h x y tagged cMade hMade xMade yMade
+  cases tagged as [level running]
+  symex running depth 100 opaque occurs
+  evaluate
+qed
+
+theorem what_composing_four_makes_is_made_of_the_atoms_of_its_parts :
+  forall u d1 d2 d3 d4 x y.
+    returns2(madeOf, u, theTags(), True) -> returns2(madeOf, u, formulaClosures(), True)
+    -> returns2(madeOf, u, d1, True) -> returns2(madeOf, u, d2, True)
+    -> returns2(madeOf, u, d3, True) -> returns2(madeOf, u, d4, True)
+    -> returns2(madeOf, u, x, True) -> returns2(madeOf, u, y, True)
+    -> returns2(
+         madeOf,
+         u,
+         composingFour(
+           d1, d2, d3, d4, itHalts(x), provedFrom(u, itLoops(x)),
+           provedWhateverIsCitedFrom(u, itHalts(x)), provedFrom(u, Bot), itHalts(y)),
+         True)
+proof
+  intro u d1 d2 d3 d4 x y tagged closured made1 made2 made3 made4 xMade yMade
+  cases the_parts_are_made_of_the_atoms_the_pair_is closured as [closure1 rest1]
+  cases the_parts_are_made_of_the_atoms_the_pair_is rest1 as [closure2 rest2]
+  cases the_parts_are_made_of_the_atoms_the_pair_is rest2 as [closure3 rest3]
+  cases the_parts_are_made_of_the_atoms_the_pair_is rest3 as [closure4 rest4]
+  cases the_parts_are_made_of_the_atoms_the_pair_is rest4 as [closure5 rest5]
+  have itself := a_tree_is_made_of_its_atoms[u]
+  cases tagged as [level running]
+  symex running depth 100 opaque occurs
+  evaluate
+qed
+
+-- A proof that a leads to what is false, with one of a whatever is
+-- cited, makes one of what is false.
+theorem a_refutation_and_a_proof_make_a_contradiction :
+  forall proofs d e a.
+    proves(proofs, d, Imp a Bot) -> provesWhateverIsCited(e, a) -> proves(proofs, ImpE d e, Bot)
+proof
+  intro proofs d e a refuting proving
+  cases refuting as [allOk isWith checking]
+  cases proving as [eWith eChecks]
+  cases checking as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [d, checkGiven, table, Nil] bodyA (Proved Nil (Imp a Bot)) as lastRun
+  have ran : returns3(checkGiven, table, Nil, d, Proved Nil (Imp a Bot)) { evaluate }
+  have built : returns2(checkAll, Nil, proofs, table) { evaluate }
+  have eRan := eChecks[table]
+  split
+  { exact allOk }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+-- So, for proofs made of the atoms of u: modus ponens, as the third step
+-- of secondincompleteness.px says it inside the logic.
+theorem a_refutation_and_a_proof_made_of_some_atoms_make_a_contradiction_made_of_them :
+  forall u a.
+    returns2(madeOf, u, theTags(), True)
+    -> (exists proofs d. returns2(madeOf, u, [proofs, d], True) /\ proves(proofs, d, Imp a Bot))
+    -> (exists e. returns2(madeOf, u, e, True) /\ provesWhateverIsCited(e, a))
+    -> exists proofs d. returns2(madeOf, u, [proofs, d], True) /\ proves(proofs, d, Bot)
+proof
+  intro u a tagged refuted proved
+  cases refuted as [proofs d made refuting]
+  cases proved as [e eMade proving]
+  exists proofs (ImpE d e)
+  split
+  { cases the_parts_are_made_of_the_atoms_the_pair_is made as [proofsMade restMade]
+    cases the_parts_are_made_of_the_atoms_the_pair_is restMade as [dMade nilMade]
+    cases tagged as [level running]
+    symex running depth 100 opaque occurs
+    evaluate
+  }
+  { exact a_refutation_and_a_proof_make_a_contradiction refuting proving }
+qed
+

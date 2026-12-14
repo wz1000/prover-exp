@@ -1,0 +1,81 @@
+-- Transfinite induction up to ε₀ for the formulas of the logic of
+-- trees.
+--
+-- Whether a formula is true of a tree is a family of propositions, so
+-- the induction that holds of every such family holds of the truth of
+-- every formula: one theorem for all of them, where the logic of trees
+-- itself has a proof for each ordinal below ε₀ and each formula
+-- separately.
+
+import ../Truth/tarski
+import induction
+
+-- The type made of a formula with a tree for its one bound variable.
+notation truthOf(fs, p) := Clo [fs, p] code[v, fs, p](meaning [v] fs p)
+
+theorem the_truth_of_a_formula_is_a_family_of_propositions :
+  forall p fs. shaped(p) -> propositions(truthOf(fs, p))
+proof
+  intro p fs hasShape any
+  cases a_meaning_is_a_proposition[p, [any], fs] hasShape as [made ran madeType madeCanon]
+  exists made
+  split
+  { evaluate }
+  { split
+    { exact madeType }
+    { exact madeCanon }
+  }
+qed
+
+theorem what_holds_of_a_tree_is_true_of_it :
+  forall p fs any. shaped(p) -> holdsAt(truthOf(fs, p), any) -> trueIn([any], fs, p)
+proof
+  intro p fs any hasShape
+  cases a_meaning_is_a_proposition[p, [any], fs] hasShape as [made ran madeType madeCanon]
+  have computed : applies(truthOf(fs, p), any, made) { evaluate }
+  intro holding
+  cases holding as [other applying standing]
+  have same := a_program_returns_one_value applying computed
+  rewrite same in standing
+  exists made
+  split
+  { exact ran }
+  { exact standing }
+qed
+
+theorem what_is_true_of_a_tree_holds_of_it :
+  forall p fs any. shaped(p) -> trueIn([any], fs, p) -> holdsAt(truthOf(fs, p), any)
+proof
+  intro p fs any hasShape isTrue
+  cases isTrue as [made ran standing]
+  exists made
+  split
+  { evaluate }
+  { exact standing }
+qed
+
+-- If a formula is true of a notation whenever it is true of every
+-- notation below it, it is true of every notation.
+theorem transfinite_induction_for_a_formula :
+  forall p fs.
+    shaped(p)
+    -> (forall a.
+          ordinal(a) -> (forall g. ordinal(g) -> below(g, a) -> trueIn([g], fs, p))
+          -> trueIn([a], fs, p))
+    -> forall g. ordinal(g) -> trueIn([g], fs, p)
+proof
+  intro p fs hasShape step g gOk
+  have allProps := the_truth_of_a_formula_is_a_family_of_propositions[p, fs] hasShape
+  have isProg : progressive(truthOf(fs, p)) {
+    intro a aOk lower
+    have trueBelow : forall lesser. ordinal(lesser) -> below(lesser, a) -> trueIn([lesser], fs, p) {
+      intro lesser lesserOk isUnder
+      have holding :=
+        (what_holds_below_holds_of_each[truthOf(fs, p), a] allProps lower)[lesser] lesserOk isUnder
+      exact what_holds_of_a_tree_is_true_of_it[p, fs, lesser] hasShape holding
+    }
+    exact what_is_true_of_a_tree_holds_of_it[p, fs, a] hasShape (step[a] aOk trueBelow)
+  }
+  have holding := transfinite_induction_up_to_epsilon_zero[truthOf(fs, p), g] allProps isProg gOk
+  exact what_holds_of_a_tree_is_true_of_it[p, fs, g] hasShape holding
+qed

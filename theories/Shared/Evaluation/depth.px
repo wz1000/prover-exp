@@ -1,0 +1,254 @@
+-- The depth of an evaluation is how deeply it nests applications. What
+-- evaluates at one depth evaluates at any greater, and any two
+-- evaluations can be had at one depth.
+
+import ../Computability/computability
+import ../Mathematics/lists
+
+-- What the code evaluates to at depth k it evaluates to at depth m.
+define carries(k, m, c) := forall r v. Eval k r c v -> Eval m r c v
+
+-- Every evaluation at depth k is one at depth m.
+define within(k, m) := forall c. carries(k, m, c)
+
+-- Only an application looks at the depth, and it looks one below. So k is
+-- within m as soon as, should k be a successor, m is one too and what is
+-- below k is within what is below m.
+--
+-- By induction on the code. Its parts are entries of the list it is, not
+-- halves of the tree, so the induction is carried for the entries too.
+theorem within_by_the_depth_below :
+  forall k m.
+    (forall j. k = S :: j -> exists i. m = S :: i /\ within(j, i))
+    -> within(k, m)
+proof
+  intro k m below
+  have both : forall c. carries(k, m, c) /\ (forall i x. entry(c, i, x) -> carries(k, m, x)) {
+    intro c
+    induction c as head tail forHead forTail
+    { split
+      { intro r v run invert run }
+      { intro i x found invert found }
+    }
+    { cases forHead as [headCarries headParts]
+      cases forTail as [tailCarries parts]
+      split
+      { intro r v run
+        invert run
+        { constructor var-here }
+        { find Eval k (top :: env) (Var (S :: index)) v as whole
+          have deeper := variable_at_any_depth[index, k, m, env, v] (the (Eval k env (Var index) v))
+          constructor var-there
+        }
+        { constructor quote }
+        { find Eval k r (Pair first second) (one :: two) as whole
+          have firstPart : entry(tail, 0, first) { evaluate }
+          have secondPart : entry(tail, 1, second) { evaluate }
+          have deeperFirst := parts firstPart (the (Eval k r first one))
+          have deeperSecond := parts secondPart (the (Eval k r second two))
+          constructor pair
+        }
+        { find Eval k r (Lam captured body) (Clo saved body) as whole
+          have capturedPart : entry(tail, 0, captured) { evaluate }
+          have deeper := parts capturedPart (the (Eval k r captured saved))
+          constructor lam
+        }
+        { find Eval (S :: level) r (App fn arg) v as whole
+          find Eval level r fn (Clo saved body) as fnRun
+          find Eval level r arg input as argRun
+          have same : S :: level = S :: level { reflexivity }
+          cases below[level] same as [upper isUpper lifts]
+          rewrite isUpper
+          have deeperFn := lifts fnRun
+          have deeperArg := lifts argRun
+          have deeperBody := lifts (the (Eval level (input :: saved) body v))
+          constructor app
+        }
+        { find Eval k r (Let bound body) v as whole
+          find Eval k r bound input as boundRun
+          have boundPart : entry(tail, 0, bound) { evaluate }
+          have bodyPart : entry(tail, 1, body) { evaluate }
+          have deeperBound := parts boundPart boundRun
+          have deeperBody := parts bodyPart (the (Eval k (input :: r) body v))
+          constructor let
+        }
+        { find Eval k r (Split scrutinee onPair onAtom) v as whole
+          find Eval k r scrutinee (one :: two) as taken
+          have scrutineePart : entry(tail, 0, scrutinee) { evaluate }
+          have branchPart : entry(tail, 1, onPair) { evaluate }
+          have deeperScrutinee := parts scrutineePart taken
+          have deeperBranch := parts branchPart (the (Eval k (one :: two :: r) onPair v))
+          constructor split-pair
+        }
+        { find Eval k r (Split scrutinee onPair onAtom) v as whole
+          find Eval k r scrutinee result as taken
+          have scrutineePart : entry(tail, 0, scrutinee) { evaluate }
+          have branchPart : entry(tail, 2, onAtom) { evaluate }
+          have deeperScrutinee := parts scrutineePart taken
+          have deeperBranch := parts branchPart (the (Eval k r onAtom v))
+          constructor split-atom
+        }
+        { find Eval k r (Eq first second same different) v as whole
+          find Eval k r first result as firstRun
+          have firstPart : entry(tail, 0, first) { evaluate }
+          have secondPart : entry(tail, 1, second) { evaluate }
+          have branchPart : entry(tail, 2, same) { evaluate }
+          have deeperFirst := parts firstPart firstRun
+          have deeperSecond := parts secondPart (the (Eval k r second result))
+          have deeperBranch := parts branchPart (the (Eval k r same v))
+          constructor eq-same
+        }
+        { find Eval k r (Eq first second same different) v as whole
+          find Eval k r first one as firstRun
+          find Eval k r second two as secondRun
+          have firstPart : entry(tail, 0, first) { evaluate }
+          have secondPart : entry(tail, 1, second) { evaluate }
+          have branchPart : entry(tail, 3, different) { evaluate }
+          have deeperFirst := parts firstPart firstRun
+          have deeperSecond := parts secondPart secondRun
+          have deeperBranch := parts branchPart (the (Eval k r different v))
+          constructor eq-different
+        }
+      }
+      { intro i x found
+        invert found
+        { exact headCarries }
+        { find entry(tail, place, x) as spot
+          exact parts[place, x] spot
+        }
+      }
+    }
+  }
+  intro c
+  cases both[c] as [whole parts]
+  exact whole
+qed
+
+-- An evaluation at one depth is an evaluation at the next.
+theorem evaluation_goes_deeper : forall k c r v. Eval k r c v -> Eval (S :: k) r c v
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { have none : forall j. k = S :: j -> exists i. S :: k = S :: i /\ within(j, i) {
+      intro j same
+      cases atom[S, j] same
+    }
+    exact within_by_the_depth_below[k, S :: k] none
+  }
+  { have step :
+      forall j. head :: tail = S :: j -> exists i. S :: head :: tail = S :: i /\ within(j, i) {
+      intro j same
+      cases same as [isS isTail]
+      exists (head :: tail)
+      split
+      { reflexivity }
+      { rewrite <- isTail
+        rewrite isS
+        exact forTail
+      }
+    }
+    exact within_by_the_depth_below[head :: tail, S :: head :: tail] step
+  }
+qed
+
+-- A depth that is no successor is within every depth: an evaluation at
+-- it applies nothing.
+theorem within_any_depth : forall k m. (forall j. not (k = S :: j)) -> within(k, m)
+proof
+  intro k m none
+  have never : forall j. k = S :: j -> exists i. m = S :: i /\ within(j, i) {
+    intro j same
+    cases none[j] same
+  }
+  exact within_by_the_depth_below[k, m] never
+qed
+
+-- Successors keep one depth within another.
+theorem within_under_successors : forall k m. within(k, m) -> within(S :: k, S :: m)
+proof
+  intro k m lifts
+  have step : forall j. S :: k = S :: j -> exists i. S :: m = S :: i /\ within(j, i) {
+    intro j same
+    cases same
+    exists m
+    split
+    { reflexivity }
+    { rewrite <- the (k = j) exact lifts }
+  }
+  exact within_by_the_depth_below[S :: k, S :: m] step
+qed
+
+-- Any two depths are within a third.
+theorem depths_meet : forall k j. exists m. within(k, m) /\ within(j, m)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro j
+    exists j
+    split
+    { have none : forall i. not (k = S :: i) { intro i same cases atom[S, i] same }
+      exact within_any_depth[k, j] none
+    }
+    { intro c r v run exact run }
+  }
+  { intro j
+    by_cases head = S as isS
+    { induction j as other rest forOther forRest
+      { exists (head :: tail)
+        split
+        { intro c r v run exact run }
+        { have none : forall i. not (j = S :: i) { intro i same cases atom[S, i] same }
+          exact within_any_depth[j, head :: tail] none
+        }
+      }
+      { by_cases other = S as otherIsS
+        { cases forTail[rest] as [m fromTail fromRest]
+          exists (S :: m)
+          split
+          { rewrite isS
+            exact within_under_successors[tail, m] fromTail
+          }
+          { rewrite otherIsS
+            exact within_under_successors[rest, m] fromRest
+          }
+        }
+        { exists (head :: tail)
+          split
+          { intro c r v run exact run }
+          { have none : forall i. not (other :: rest = S :: i) {
+              intro i same
+              cases same
+              contradiction
+            }
+            exact within_any_depth[other :: rest, head :: tail] none
+          }
+        }
+      }
+    }
+    { exists j
+      split
+      { have none : forall i. not (head :: tail = S :: i) {
+          intro i same
+          cases same
+          contradiction
+        }
+        exact within_any_depth[head :: tail, j] none
+      }
+      { intro c r v run exact run }
+    }
+  }
+qed
+
+-- So two evaluations can always be had at one depth, as a rule that
+-- has both for premises needs them.
+theorem two_evaluations_at_one_depth :
+  forall k r c v j s d w.
+    Eval k r c v -> Eval j s d w -> exists m. Eval m r c v /\ Eval m s d w
+proof
+  intro k r c v j s d w first second
+  cases depths_meet[k, j] as [m fromK fromJ]
+  exists m
+  split
+  { exact fromK[c, r, v] first }
+  { exact fromJ[d, s, w] second }
+qed

@@ -4,7 +4,7 @@
 -- the order on notations, transfinite induction below each ω_k, for a
 -- predicate atom.
 --
--- It is the proof of `theories/induction.px`, made of formulas instead
+-- It is the proof of `theories/Shared/Ordinals/induction.px`, made of formulas instead
 -- of types. The jump of a formula X of one variable says of a: for every
 -- b, if X holds below b then it holds below b ∙ a, which is b + ω^a. If X
 -- is progressive, so is its jump; and if every progressive formula holds

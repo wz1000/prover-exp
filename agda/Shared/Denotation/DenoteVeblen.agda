@@ -1,6 +1,6 @@
 {-# OPTIONS --safe #-}
 
--- The terms of theories/phi.px over an order of indices, read as ordinals.
+-- The terms of theories/Shared/Ordinals/phi.px over an order of indices, read as ordinals.
 --
 -- phiBelow, unfixed and phiIn are transcribed in the way of DenoteLists,
 -- over the membership test m and the comparison l of the indices. A

@@ -1,0 +1,646 @@
+-- Truth at level 1 and at level 0 agree on the formulas that say nothing
+-- of the predicates of level 0 beyond evaluation.
+--
+-- A predicate other than evaluation and those of the level below is said
+-- at level 1 by what holds low of what says it at level 0, which is a
+-- proposition there: so it is true at level 1 exactly when it is at
+-- level 0. Evaluation is said alike at both. So, by Tarski's clauses at
+-- both levels, a formula is true at level 1 exactly when it is at level 0
+-- if every predicate it says something of is folded at level 0.
+--
+-- Written for level 1, it holds as written at every level from 1 up: at
+-- level n + 1 it says the same of levels n + 1 and n, and takes what it
+-- needs of level n by statement, of level 0 from ../Truth/truthzero.px.
+
+level 1 above ../Truth/truthzero
+
+import ../../../self/firstorder
+import ../../../self/check
+import ../Truth/tarskihigh
+import levelsbelow
+import ../Checking/unfolding
+
+define trueBelow(bs, fs, p) := exists t. meansAt(U 0, bs, fs, p, t) /\ Refl in t at 0
+
+-- What says evaluation at level 1 says it at level 0 too.
+theorem evaluation_means_one_test_at_both_levels :
+  forall vs.
+    exists a b.
+      returns3(atomTypeAt, U 1, Evaluates, vs, Id Tree a b)
+      /\ returns3(atomTypeAt, U 0, Evaluates, vs, Id Tree a b)
+proof
+  intro vs
+  cases a_tree_is_a_pair_or_not[vs] as [k rest1 isVs]
+  { rewrite isVs
+    cases a_tree_is_a_pair_or_not[rest1] as [r rest2 isRest1]
+    { rewrite isRest1
+      cases a_tree_is_a_pair_or_not[rest2] as [c rest3 isRest2]
+      { rewrite isRest2
+        cases a_tree_is_a_pair_or_not[rest3] as [v rest4 isRest3]
+        { rewrite isRest3
+          by_cases rest4 = Nil as isEnd
+          { rewrite isEnd
+            cases evalAt_returns[k, r, c] as [w ran]
+            exists w (Some v)
+            split { evaluate } { evaluate }
+          }
+          { exists A B
+            split { evaluate_by_cases closed evalAt } { evaluate_by_cases closed evalAt }
+          }
+        }
+        { exists A B
+          split { evaluate_by_cases closed evalAt } { evaluate_by_cases closed evalAt }
+        }
+      }
+      { exists A B
+        split { evaluate_by_cases closed evalAt } { evaluate_by_cases closed evalAt }
+      }
+    }
+    { exists A B
+      split { evaluate_by_cases closed evalAt } { evaluate_by_cases closed evalAt }
+    }
+  }
+  { exists A B
+    split { evaluate_by_cases closed evalAt } { evaluate_by_cases closed evalAt }
+  }
+qed
+
+theorem an_evaluation_is_true_at_level_one_when_it_is_below :
+  forall bs fs ts.
+    (trueHigh(bs, fs, Atomic Evaluates ts) -> trueBelow(bs, fs, Atomic Evaluates ts))
+    /\ (trueBelow(bs, fs, Atomic Evaluates ts) -> trueHigh(bs, fs, Atomic Evaluates ts))
+proof
+  intro bs fs ts
+  cases valuesIn_returns[ts, bs, fs] as [vs valued]
+  cases evaluation_means_one_test_at_both_levels[vs] as [a b madeHigh madeLow]
+  cases the_truth_of_an_atom_at_level_one valued madeHigh as [highForth highBack]
+  cases
+      the(forall bs fs q ts vs t.
+          returns3(valuesIn, bs, fs, ts, vs) -> returns3(atomTypeAt, U 0, q, vs, t)
+          -> (trueBelow(bs, fs, Atomic q ts) -> Refl in t at 0)
+             /\ (Refl in t at 0 -> trueBelow(bs, fs, Atomic q ts)))
+        valued madeLow
+    as [lowForth lowBack]
+  split
+  { intro claimed
+    have equal := a_test_that_stands_high_passed[a, b] (highForth claimed)
+    apply lowBack
+    rewrite equal
+    exact the(forall a. Refl in Id Tree a a at 0)[b]
+  }
+  { intro claimed
+    cases
+        the(forall a b w u. w = u in Id Tree a b at 0 -> a = b /\ w = Refl /\ u = Refl)[a, b, Refl, Refl]
+          (lowForth claimed)
+      as [equal isW isU]
+    apply highBack
+    rewrite equal
+    exact an_equation_stands_at_level_one[b]
+  }
+qed
+
+-- A predicate folded at level 0 is none of those of level 0.
+theorem a_predicate_folded_below_is_none_of_the_level_below :
+  forall q. returns2(foldedAt, U 0, q, True) -> not (q = SameType 0) /\ not (q = SameMember 0)
+proof
+  intro q folded
+  split
+  { intro same
+    rewrite same in folded
+    cases folded as [level running]
+    symex running depth 30
+  }
+  { intro same
+    rewrite same in folded
+    cases folded as [level running]
+    symex running depth 30
+  }
+qed
+
+-- Any other predicate is true at level 1 exactly when it is at level 0.
+theorem another_predicate_is_true_at_level_one_when_it_is_below :
+  forall bs fs q ts.
+    not (q = Evaluates) -> not (q = SameType 0) -> not (q = SameMember 0)
+    -> (trueHigh(bs, fs, Atomic q ts) -> trueBelow(bs, fs, Atomic q ts))
+       /\ (trueBelow(bs, fs, Atomic q ts) -> trueHigh(bs, fs, Atomic q ts))
+proof
+  intro bs fs q ts notEvaluates notType notMember
+  cases valuesIn_returns[ts, bs, fs] as [vs valued]
+  cases
+      the(forall q vs.
+          exists t.
+            returns3(atomTypeAt, U 0, q, vs, t)
+            /\ t type at 0
+            /\ (forall w u. w = u in t at 0 -> Refl in t at 0))[q, vs]
+    as [low lowMade lowType lowCanon]
+  cases
+      another_predicate_is_true_when_what_says_it_below_holds_low[bs, fs, q, ts, vs, low]
+        notEvaluates notType notMember valued lowMade
+    as [highForth highBack]
+  cases
+      the(forall bs fs q ts vs t.
+          returns3(valuesIn, bs, fs, ts, vs) -> returns3(atomTypeAt, U 0, q, vs, t)
+          -> (trueBelow(bs, fs, Atomic q ts) -> Refl in t at 0)
+             /\ (Refl in t at 0 -> trueBelow(bs, fs, Atomic q ts)))
+        valued lowMade
+    as [lowForth lowBack]
+  have applying : applies(always(low), Nil, low) { evaluate }
+  split
+  { intro claimed
+    cases what_stands_high_holds_low (highForth claimed) as [made w ran madeType member]
+    have same := a_program_returns_one_value ran applying
+    rewrite same in member
+    exact lowBack (lowCanon[w, w] member)
+  }
+  { intro claimed
+    exact highBack (what_holds_low_stands_high applying lowType (lowForth claimed))
+  }
+qed
+
+theorem a_predicate_folded_below_is_true_at_level_one_when_it_is_below :
+  forall bs fs q ts.
+    returns2(foldedAt, U 0, q, True)
+    -> (trueHigh(bs, fs, Atomic q ts) -> trueBelow(bs, fs, Atomic q ts))
+       /\ (trueBelow(bs, fs, Atomic q ts) -> trueHigh(bs, fs, Atomic q ts))
+proof
+  intro bs fs q ts folded
+  by_cases q = Evaluates as isEvaluates
+  { rewrite isEvaluates
+    exact an_evaluation_is_true_at_level_one_when_it_is_below[bs, fs, ts]
+  }
+  { cases a_predicate_folded_below_is_none_of_the_level_below folded as [notType notMember]
+    exact another_predicate_is_true_at_level_one_when_it_is_below[bs, fs, q, ts]
+      isEvaluates notType notMember
+  }
+qed
+
+-- So a formula that says something only of predicates folded at level 0
+-- is true at level 1 exactly when it is at level 0.
+
+define lowersHigh(p) :=
+  forall bs fs.
+    shaped(p) -> returns2(atomsFoldedAt, U 0, p, True)
+    -> (trueHigh(bs, fs, p) -> trueBelow(bs, fs, p)) /\ (trueBelow(bs, fs, p) -> trueHigh(bs, fs, p))
+
+define lowersHighWithin(p) :=
+  lowersHigh(p)
+  /\ (forall a r. p = a :: r -> lowersHigh(a))
+  /\ (forall a b r. p = a :: b :: r -> lowersHigh(b))
+
+theorem truth_at_level_one_is_truth_below_within : forall p. lowersHighWithin(p)
+proof
+  intro p
+  induction p as head tail forHead forTail
+  { split
+    { intro bs fs hasShape folded
+      cases hasShape as [level testing]
+      symex testing depth 12 opaque isShaped closed isPredicate isList
+      split
+      { intro claimed
+        have never := what_is_false_is_not_true_at_level_one[bs, fs]
+        contradiction
+      }
+      { intro claimed
+        have never := the(forall bs fs. not trueBelow(bs, fs, Bot))[bs, fs]
+        contradiction
+      }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headLowers headFirst headSecond]
+    cases forTail as [tailLowers tailFirst tailSecond]
+    split
+    { intro bs fs hasShape folded
+      cases hasShape as [level testing]
+      symex testing depth 10 opaque isShaped closed isPredicate isList
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        split
+        { intro claimed
+          cases a_true_equation_has_equal_sides_at_level_one[bs, fs, one, two] claimed
+            as [value valued1 valued2]
+          exact
+            the(forall bs fs s t v.
+                returns3(valueIn, bs, fs, s, v) -> returns3(valueIn, bs, fs, t, v)
+                -> trueBelow(bs, fs, Equal s t))
+              valued1 valued2
+        }
+        { intro claimed
+          cases
+              the(forall bs fs s t.
+                  trueBelow(bs, fs, Equal s t)
+                  -> exists v. returns3(valueIn, bs, fs, s, v) /\ returns3(valueIn, bs, fs, t, v))[
+                bs, fs, one, two] claimed
+            as [value valued1 valued2]
+          exact an_equation_with_equal_sides_is_true_at_level_one valued1 valued2
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases folded as [levelF foldedRun]
+        symex foldedRun depth 10 opaque atomsFoldedAt foldedAt
+        have isFolded : returns2(foldedAt, U 0, one, True) { evaluate }
+        exact a_predicate_folded_below_is_true_at_level_one_when_it_is_below[bs, fs, one, two] isFolded
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases folded as [levelF foldedRun]
+        symex foldedRun depth 10 opaque atomsFoldedAt foldedAt
+        have foldedOne : returns2(atomsFoldedAt, U 0, one, True) { evaluate }
+        have foldedTwo : returns2(atomsFoldedAt, U 0, two, True) { evaluate }
+        cases (tailFirst isTail)[bs, fs] shapedOne foldedOne as [oneForth oneBack]
+        cases (tailSecond isTail)[bs, fs] shapedTwo foldedTwo as [twoForth twoBack]
+        split
+        { intro claimed
+          apply
+            the(forall bs fs a b.
+                shaped(a) -> shaped(b) -> (trueBelow(bs, fs, a) -> trueBelow(bs, fs, b))
+                -> trueBelow(bs, fs, Imp a b))
+          intro first
+          exact twoForth (a_true_implication_passes_on_at_level_one shapedOne shapedTwo claimed (oneBack first))
+        }
+        { intro claimed
+          apply what_passes_on_is_a_true_implication_at_level_one
+          intro first
+          exact
+            twoBack
+              (the(forall bs fs a b.
+                   shaped(a) -> shaped(b) -> trueBelow(bs, fs, Imp a b) -> trueBelow(bs, fs, a)
+                   -> trueBelow(bs, fs, b))
+                 shapedOne shapedTwo claimed (oneForth first))
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases folded as [levelF foldedRun]
+        symex foldedRun depth 10 opaque atomsFoldedAt foldedAt
+        have foldedOne : returns2(atomsFoldedAt, U 0, one, True) { evaluate }
+        have foldedTwo : returns2(atomsFoldedAt, U 0, two, True) { evaluate }
+        cases (tailFirst isTail)[bs, fs] shapedOne foldedOne as [oneForth oneBack]
+        cases (tailSecond isTail)[bs, fs] shapedTwo foldedTwo as [twoForth twoBack]
+        split
+        { intro claimed
+          cases a_true_conjunction_has_both_at_level_one shapedOne shapedTwo claimed as [first second]
+          exact
+            the(forall bs fs a b.
+                shaped(a) -> shaped(b) -> trueBelow(bs, fs, a) -> trueBelow(bs, fs, b)
+                -> trueBelow(bs, fs, And a b))
+              shapedOne shapedTwo (oneForth first) (twoForth second)
+        }
+        { intro claimed
+          cases
+              the(forall bs fs a b.
+                  shaped(a) -> shaped(b) -> trueBelow(bs, fs, And a b)
+                  -> trueBelow(bs, fs, a) /\ trueBelow(bs, fs, b))
+                shapedOne shapedTwo claimed
+            as [first second]
+          exact both_true_make_a_true_conjunction_at_level_one shapedOne shapedTwo (oneBack first) (twoBack second)
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases folded as [levelF foldedRun]
+        symex foldedRun depth 10 opaque atomsFoldedAt foldedAt
+        have foldedOne : returns2(atomsFoldedAt, U 0, one, True) { evaluate }
+        have foldedTwo : returns2(atomsFoldedAt, U 0, two, True) { evaluate }
+        cases (tailFirst isTail)[bs, fs] shapedOne foldedOne as [oneForth oneBack]
+        cases (tailSecond isTail)[bs, fs] shapedTwo foldedTwo as [twoForth twoBack]
+        split
+        { intro claimed
+          cases a_true_disjunction_has_one_at_level_one shapedOne shapedTwo claimed as [ty made standing]
+          { have chosen : trueHigh(bs, fs, one) { exists ty split { exact made } { exact standing } }
+            exact
+              the(forall bs fs a b.
+                  shaped(a) -> shaped(b) -> trueBelow(bs, fs, a) -> trueBelow(bs, fs, Or a b))
+                shapedOne shapedTwo (oneForth chosen)
+          }
+          { have chosen : trueHigh(bs, fs, two) { exists ty split { exact made } { exact standing } }
+            exact
+              the(forall bs fs a b.
+                  shaped(a) -> shaped(b) -> trueBelow(bs, fs, b) -> trueBelow(bs, fs, Or a b))
+                shapedOne shapedTwo (twoForth chosen)
+          }
+        }
+        { intro claimed
+          cases
+              the(forall bs fs a b.
+                  shaped(a) -> shaped(b) -> trueBelow(bs, fs, Or a b)
+                  -> trueBelow(bs, fs, a) \/ trueBelow(bs, fs, b))
+                shapedOne shapedTwo claimed
+            as [ty made standing]
+          { have chosen : trueBelow(bs, fs, one) { exists ty split { exact made } { exact standing } }
+            exact the_first_true_makes_a_true_disjunction_at_level_one shapedOne shapedTwo (oneBack chosen)
+          }
+          { have chosen : trueBelow(bs, fs, two) { exists ty split { exact made } { exact standing } }
+            exact the_second_true_makes_a_true_disjunction_at_level_one shapedOne shapedTwo (twoBack chosen)
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases folded as [levelF foldedRun]
+        symex foldedRun depth 10 opaque atomsFoldedAt foldedAt
+        have foldedOne : returns2(atomsFoldedAt, U 0, one, True) { evaluate }
+        split
+        { intro claimed
+          apply
+            the(forall bs fs a.
+                shaped(a) -> (forall v. trueBelow(v :: bs, fs, a)) -> trueBelow(bs, fs, All a))
+          intro any
+          cases (tailFirst isTail)[any :: bs, fs] shapedOne foldedOne as [oneForth oneBack]
+          exact oneForth ((a_true_universal_is_true_of_each_at_level_one shapedOne claimed)[any])
+        }
+        { intro claimed
+          apply what_is_true_of_each_is_a_true_universal_at_level_one
+          intro any
+          cases (tailFirst isTail)[any :: bs, fs] shapedOne foldedOne as [oneForth oneBack]
+          exact
+            oneBack
+              ((the(forall bs fs a.
+                    shaped(a) -> trueBelow(bs, fs, All a) -> forall v. trueBelow(v :: bs, fs, a))
+                  shapedOne claimed)[any])
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases folded as [levelF foldedRun]
+        symex foldedRun depth 10 opaque atomsFoldedAt foldedAt
+        have foldedOne : returns2(atomsFoldedAt, U 0, one, True) { evaluate }
+        split
+        { intro claimed
+          cases a_true_existential_is_true_of_one_at_level_one shapedOne claimed as [any oneTrue]
+          cases (tailFirst isTail)[any :: bs, fs] shapedOne foldedOne as [oneForth oneBack]
+          exact
+            the(forall bs fs a v. shaped(a) -> trueBelow(v :: bs, fs, a) -> trueBelow(bs, fs, Ex a))
+              shapedOne (oneForth oneTrue)
+        }
+        { intro claimed
+          cases
+              the(forall bs fs a. shaped(a) -> trueBelow(bs, fs, Ex a) -> exists v. trueBelow(v :: bs, fs, a))
+                shapedOne claimed
+            as [any oneTrue]
+          cases (tailFirst isTail)[any :: bs, fs] shapedOne foldedOne as [oneForth oneBack]
+          exact what_is_true_of_one_is_a_true_existential_at_level_one shapedOne (oneBack oneTrue)
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headLowers
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem truth_at_level_one_is_truth_below :
+  forall p bs fs.
+    shaped(p) -> returns2(atomsFoldedAt, U 0, p, True)
+    -> (trueHigh(bs, fs, p) -> trueBelow(bs, fs, p)) /\ (trueBelow(bs, fs, p) -> trueHigh(bs, fs, p))
+proof
+  intro p
+  cases truth_at_level_one_is_truth_below_within[p] as [whole first second]
+  exact whole
+qed
+
+-- What holds at level 1 of every level below it, each fact taken one
+-- level down by statement.
+
+-- The universes of the levels below level 1 are types there.
+theorem the_universes_below_are_types_at_level_one :
+  forall k. returns2(foldedAt, U 1, sameTypeAt(k), True) -> universeOf(k) type at 1
+proof
+  intro k folded
+  have topFolded : returns2(foldedAt, U 1, SameType 0, True) { evaluate }
+  cases what_is_folded_at_the_next_level_is_of_it_or_folded_there topFolded folded
+  { contradiction }
+  { find k = top as isK
+    rewrite isK
+    constructor universe-0
+  }
+  { have lower : returns2(foldedAt, U 0, sameTypeAt(k), True) { evaluate }
+    constructor lower
+    exact the(forall k. returns2(foldedAt, U 0, sameTypeAt(k), True) -> universeOf(k) type at 0) lower
+  }
+qed
+
+-- The predicates of the level below level 1 are folded at level 1.
+
+theorem the_types_of_the_level_below_are_folded_at_level_one :
+  forall m. returns1(typesBelow, U 1, sameTypeAt(m)) -> returns2(foldedAt, U 1, sameTypeAt(m), True)
+proof
+  intro m named
+  cases named as [level running]
+  symex running depth 6
+  evaluate
+qed
+
+theorem the_members_of_the_level_below_are_folded_at_level_one :
+  forall m. returns1(membersBelow, U 1, sameMemberAt(m)) -> returns2(foldedAt, U 1, sameMemberAt(m), True)
+proof
+  intro m named
+  cases named as [level running]
+  symex running depth 6
+  evaluate
+qed
+
+-- Types of a level below level 1 that are equal there by what is true at
+-- level 1 are equal members of the universe of their level.
+theorem types_equal_below_are_equal_in_their_universe_at_level_one :
+  forall k bs fs ts a b.
+    returns2(foldedAt, U 1, sameTypeAt(k), True) -> returns3(valuesIn, bs, fs, ts, [a, b])
+    -> trueHigh(bs, fs, Atomic sameTypeAt(k) ts) -> a = b in universeOf(k) at 1
+proof
+  intro k bs fs ts a b folded valued claimed
+  have topFolded : returns2(foldedAt, U 1, SameType 0, True) { evaluate }
+  cases what_is_folded_at_the_next_level_is_of_it_or_folded_there topFolded folded
+  { contradiction }
+  { find k = top as isK
+    rewrite isK in claimed
+    rewrite isK
+    cases an_equality_of_types_is_true_when_it_holds valued as [forth back]
+    have same := forth claimed
+    constructor universe-0
+  }
+  { have lower : returns2(foldedAt, U 0, sameTypeAt(k), True) { evaluate }
+    cases a_predicate_folded_below_is_true_at_level_one_when_it_is_below[bs, fs, sameTypeAt(k), ts] lower
+      as [forth back]
+    have below :=
+      the(forall k bs fs ts a b.
+          returns2(foldedAt, U 0, sameTypeAt(k), True) -> returns3(valuesIn, bs, fs, ts, [a, b])
+          -> trueBelow(bs, fs, Atomic sameTypeAt(k) ts) -> a = b in universeOf(k) at 0)
+        lower valued (forth claimed)
+    constructor lower
+  }
+qed
+
+-- A true atom says something of a predicate folded at level 1.
+theorem a_true_atom_is_of_a_predicate_folded_at_level_one :
+  forall bs fs q ts. trueHigh(bs, fs, Atomic q ts) -> q = Evaluates \/ returns2(foldedAt, U 1, q, True)
+proof
+  intro bs fs q ts claimed
+  by_cases q = Evaluates as isEvaluates
+  { left exact isEvaluates }
+  { right
+    by_cases q = SameType 0 as isType
+    { rewrite isType evaluate }
+    { by_cases q = SameMember 0 as isMember
+      { rewrite isMember evaluate }
+      { cases another_predicate_is_true_at_level_one_when_it_is_below[bs, fs, q, ts]
+          isEvaluates isType isMember
+          as [forth back]
+        cases
+            the(forall bs fs q ts.
+                trueBelow(bs, fs, Atomic q ts) -> q = Evaluates \/ returns2(foldedAt, U 0, q, True))
+              (forth claimed)
+        { contradiction }
+        { have lower : returns2(foldedAt, U 0, q, True) { evaluate }
+          exact what_is_folded_at_a_level_is_folded_at_the_next lower
+        }
+      }
+    }
+  }
+qed
+
+-- What a predicate folded at level 1 unfolds to says something only of
+-- predicates folded there.
+
+theorem what_evaluation_unfolds_to_is_folded_at_level_one :
+  forall args.
+    returns1(length, args, 4)
+    -> exists w. returns2(unfold, Evaluates, args, w) /\ returns2(atomsFoldedAt, U 1, w, True)
+proof
+  intro args counted
+  cases counted as [level counting]
+  symex counting depth 12
+  evaluate
+  evaluate
+qed
+
+theorem what_equality_of_types_below_unfolds_to_is_folded_at_level_one :
+  forall args.
+    returns1(length, args, 2)
+    -> exists w. returns2(unfold, SameType 0, args, w) /\ returns2(atomsFoldedAt, U 1, w, True)
+proof
+  intro args counted
+  cases counted as [level counting]
+  symex counting depth 8
+  evaluate
+  evaluate
+qed
+
+theorem what_equality_of_members_below_unfolds_to_is_folded_at_level_one :
+  forall args.
+    returns1(length, args, 3)
+    -> exists w. returns2(unfold, SameMember 0, args, w) /\ returns2(atomsFoldedAt, U 1, w, True)
+proof
+  intro args counted
+  cases counted as [level counting]
+  symex counting depth 10
+  evaluate
+  evaluate
+qed
+
+theorem what_a_predicate_folded_at_level_one_unfolds_to_is_folded_there :
+  forall q args n h.
+    returns1(isPredicate, q, True) -> returns2(foldedAt, U 1, q, True) -> returns1(arity, q, n)
+    -> returns1(length, args, n) -> returns2(unfold, q, args, h) -> returns2(atomsFoldedAt, U 1, h, True)
+proof
+  intro q args n h accepted folded takes counted unfolded
+  have topFolded : returns2(foldedAt, U 1, SameType 0, True) { evaluate }
+  cases what_is_folded_at_the_next_level_is_of_it_or_folded_there topFolded folded
+  { find q = Evaluates as isEvaluates
+    rewrite isEvaluates in takes
+    rewrite isEvaluates in unfolded
+    have four : returns1(arity, Evaluates, 4) { evaluate }
+    have sameArity := evaluates_one_value takes four
+    rewrite sameArity in counted
+    cases what_evaluation_unfolds_to_is_folded_at_level_one[args] counted as [w ranUnfold ranFolded]
+    have same := evaluates_one_value unfolded ranUnfold
+    rewrite same
+    exact ranFolded
+  }
+  { find q = SameType top as isType
+    rewrite isType in takes
+    rewrite isType in unfolded
+    have two : returns1(arity, SameType 0, 2) { evaluate }
+    have sameArity := evaluates_one_value takes two
+    rewrite sameArity in counted
+    cases what_equality_of_types_below_unfolds_to_is_folded_at_level_one[args] counted
+      as [w ranUnfold ranFolded]
+    have same := evaluates_one_value unfolded ranUnfold
+    rewrite same
+    exact ranFolded
+  }
+  { find q = SameMember top as isMember
+    rewrite isMember in takes
+    rewrite isMember in unfolded
+    have three : returns1(arity, SameMember 0, 3) { evaluate }
+    have sameArity := evaluates_one_value takes three
+    rewrite sameArity in counted
+    cases what_equality_of_members_below_unfolds_to_is_folded_at_level_one[args] counted
+      as [w ranUnfold ranFolded]
+    have same := evaluates_one_value unfolded ranUnfold
+    rewrite same
+    exact ranFolded
+  }
+  { have lower : returns2(foldedAt, U 0, q, True) { evaluate }
+    have below :=
+      the(forall q args n h.
+          returns1(isPredicate, q, True) -> returns2(foldedAt, U 0, q, True) -> returns1(arity, q, n)
+          -> returns1(length, args, n) -> returns2(unfold, q, args, h)
+          -> returns2(atomsFoldedAt, U 0, h, True))
+        accepted lower takes counted unfolded
+    cases unfold_returns_shaped accepted takes counted as [w ranUnfold shapedW]
+    have same := evaluates_one_value ranUnfold unfolded
+    rewrite same in shapedW
+    exact what_says_only_what_is_folded_does_so_at_the_next_level shapedW below
+  }
+qed
+
+-- What is true of the predicates of the level below at level 1 holds
+-- there.
+
+theorem a_true_equality_of_types_of_the_level_below_holds_at_level_one :
+  forall bs fs q ts a b.
+    returns1(typesBelow, U 1, q) -> returns3(valuesIn, bs, fs, ts, [a, b]) -> trueHigh(bs, fs, Atomic q ts)
+    -> a = b type at 1
+proof
+  intro bs fs q ts a b named valued claimed
+  have isType : returns1(typesBelow, U 1, SameType 0) { evaluate }
+  have same := evaluates_one_value named isType
+  rewrite same in claimed
+  cases an_equality_of_types_is_true_when_it_holds valued as [forth back]
+  have low := forth claimed
+  constructor lower
+qed
+
+theorem a_true_equality_of_members_of_the_level_below_holds_at_level_one :
+  forall bs fs q ts t a b.
+    returns1(membersBelow, U 1, q) -> returns3(valuesIn, bs, fs, ts, [t, a, b])
+    -> trueHigh(bs, fs, Atomic q ts) -> a = b in t at 1
+proof
+  intro bs fs q ts t a b named valued claimed
+  have isMember : returns1(membersBelow, U 1, SameMember 0) { evaluate }
+  have same := evaluates_one_value named isMember
+  rewrite same in claimed
+  cases an_equality_of_members_is_true_when_it_holds valued as [forth back]
+  have low := forth claimed
+  constructor lower
+qed

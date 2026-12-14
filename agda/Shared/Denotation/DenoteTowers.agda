@@ -126,7 +126,7 @@ isNumber : Tree → Bool
 isNumber (atom s) = atom s == Zero
 isNumber (s ∙ k) = if s == atom "S" then isNumber k else false
 
--- theories/sums.px
+-- theories/Shared/Ordinals/sums.px
 --
 -- def rec numberBelow = fun a b ->
 --   case b of { S :: k -> (if a == k then True else numberBelow a k) ; _ -> False }
@@ -134,7 +134,7 @@ numberBelow : Tree → Tree → Bool
 numberBelow a (atom _) = false
 numberBelow a (s ∙ k) = if s == atom "S" then (if a == k then true else numberBelow a k) else false
 
--- theories/phiinduction.px
+-- theories/Shared/Ordinals/phiinduction.px
 --
 -- notation numbersBelow(k) := Clo [k] code[g, k](both (isNumber g) (numberBelow g k))
 numbersBelow : Tree → Tree → Bool
@@ -294,7 +294,7 @@ numbers-below-exactly k = record
 
 -- The towers.
 
--- theories/towers.px
+-- theories/Shared/Ordinals/towers.px
 --
 -- def rec phiTowerOf = fun o n ->
 --   case n of

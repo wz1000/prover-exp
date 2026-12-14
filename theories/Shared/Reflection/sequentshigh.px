@@ -1,0 +1,781 @@
+-- Sound sequents at level 1: the hypotheses and the conclusion are
+-- formulas a proof may prove, and under every assignment to the free
+-- variables the conclusion is true at level 1 if the hypotheses are.
+-- Each rule of the logic of trees takes sound sequents to a sound one.
+-- Written for level 1, it holds as written at every level from 1 up.
+
+level 1
+
+import ../Truth/hypotheses
+import ../Truth/fillinghigh
+import ../Truth/independencehigh
+
+theorem the_halves_of_a_true_equation_are_true_at_level_one :
+  forall e a b bs fs.
+    returns1(apart, e, Some (a :: b)) -> trueHigh(bs, fs, e)
+    -> trueHigh(bs, fs, a) /\ trueHigh(bs, fs, b)
+proof
+  intro e a b bs fs parting eTrue
+  cases parting as [level running]
+  symex running depth 16
+  have isE : e = e { reflexivity }
+  find (Equal lhs rhs) = whole as eParts
+  cases a_true_equation_has_equal_sides_at_level_one eTrue as [value0 leftValued rightValued]
+  cases leftValued as [level2 leftValue]
+  symex leftValue depth 8 opaque valueIn
+  cases rightValued as [level3 rightValue]
+  symex rightValue depth 8 opaque valueIn
+  split
+  { evaluate
+    apply an_equation_stands_at_level_one
+  }
+  { evaluate
+    apply an_equation_stands_at_level_one
+  }
+qed
+
+-- An atom and a different atom, or an atom and a pair.
+theorem clashing_terms_are_not_equal_in_at_level_one :
+  forall s t bs fs. returns2(clash, s, t, True) -> not trueHigh(bs, fs, Equal s t)
+proof
+  intro s t bs fs clashing eTrue
+  cases clashing as [level running]
+  symex running depth 16
+  cases a_true_equation_has_equal_sides_at_level_one eTrue as [value0 leftValued rightValued]
+  cases leftValued as [level2 leftValue]
+  symex leftValue depth 8 opaque valueIn
+  cases rightValued as [level3 rightValue]
+  symex rightValue depth 8 opaque valueIn
+qed
+
+-- What the checker's substitutions make of good formulas.
+
+theorem an_instance_of_a_shaped_formula_is_shaped :
+  forall t q m. shaped(q) -> returns2(instantiate, t, q, m) -> shaped(m)
+proof
+  intro t q m hasShape instantiated
+  cases instantiate_returns_shaped[t, q] hasShape as [made ran madeShaped]
+  have same := evaluates_one_value ran instantiated
+  rewrite same in madeShaped
+  exact madeShaped
+qed
+
+theorem an_abstraction_of_a_shaped_formula_is_shaped :
+  forall x p m. shaped(p) -> returns2(abstract, x, p, m) -> shaped(m)
+proof
+  intro x p m hasShape abstracted
+  cases abstract_returns_shaped[x, p] hasShape as [made ran madeShaped]
+  have same := evaluates_one_value ran abstracted
+  rewrite same in madeShaped
+  exact madeShaped
+qed
+
+theorem an_instance_of_a_scoped_body_is_a_good_formula :
+  forall t q m.
+    termScoped(0, t) -> shaped(q) -> scoped(S :: 0, q) -> returns2(instantiate, t, q, m)
+    -> good(m)
+proof
+  intro t q m closedT hasShape inScope instantiated
+  split
+  { exact an_instance_of_a_shaped_formula_is_shaped hasShape instantiated }
+  { exact an_instance_is_scoped closedT hasShape inScope instantiated }
+qed
+
+define allTrueHigh(fs, g) := forall h. oneOf(h, g) -> trueHigh(Nil, fs, h)
+
+define followsHigh(g, p) := forall fs. allTrueHigh(fs, g) -> trueHigh(Nil, fs, p)
+
+define soundHigh(g, p) := good(p) /\ allGood(g) /\ followsHigh(g, p)
+
+-- Lists of hypotheses.
+
+theorem both_lists_are_true_at_level_one :
+  forall g h u
+      fs. returns2(union, g, h, u) -> allTrueHigh(fs, u) -> allTrueHigh(fs, g) /\ allTrueHigh(fs, h)
+proof
+  intro g h u fs joined trueAll
+  split
+  { intro one isIn
+    exact trueAll[one] (the_first_is_in_the_union joined isIn)
+  }
+  { intro one isIn
+    exact trueAll[one] (the_second_is_in_the_union joined isIn)
+  }
+qed
+
+-- With the one left out true as well, all are.
+theorem all_are_true_with_the_one_left_out_at_level_one :
+  forall p h g fs.
+    returns2(remove, p, h, g) -> trueHigh(Nil, fs, p) -> allTrueHigh(fs, g) -> allTrueHigh(fs, h)
+proof
+  intro p h g fs removed pTrue trueRest one isIn
+  by_cases one = p as same
+  { rewrite same exact pTrue }
+  { exact trueRest[one] (what_was_there_is_left removed isIn same) }
+qed
+
+-- The rules of the connectives.
+
+theorem assuming_is_sound_at_level_one : forall p. good(p) -> soundHigh([p], p)
+proof
+  intro p pGood
+  split
+  { exact pGood }
+  { split
+    { exact one_more_good pGood none_are_good }
+    { intro fs trueAll
+      exact trueAll[p] the_first_is_among[p, Nil]
+    }
+  }
+qed
+
+theorem discharging_is_sound_at_level_one :
+  forall p q h g. good(p) -> soundHigh(h, q) -> returns2(remove, p, h, g) -> soundHigh(g, Imp p q)
+proof
+  intro p q h g pGood premise removed
+  cases premise as [qGood hGood hFollows]
+  cases pGood as [pShaped pScoped]
+  cases qGood as [qShaped qScoped]
+  split
+  { split
+    { evaluate }
+    { evaluate }
+  }
+  { split
+    { exact what_is_left_is_good removed hGood }
+    { intro fs trueAll
+      have passing : trueHigh(Nil, fs, p) -> trueHigh(Nil, fs, q) {
+        intro pTrue
+        exact hFollows[fs] (all_are_true_with_the_one_left_out_at_level_one removed pTrue trueAll)
+      }
+      exact what_passes_on_is_a_true_implication_at_level_one pShaped qShaped passing
+    }
+  }
+qed
+
+theorem detaching_is_sound_at_level_one :
+  forall p q
+      g h u. soundHigh(g, Imp p q) -> soundHigh(h, p) -> returns2(union, g, h, u) -> soundHigh(u, q)
+proof
+  intro p q g h u major minor joined
+  cases major as [impGood gGood gFollows]
+  cases minor as [pGood hGood hFollows]
+  cases the_parts_of_a_good_implication impGood as [pGoodToo qGood]
+  cases pGood as [pShaped pScoped]
+  cases qGood as [qShaped qScoped]
+  split
+  { exact qGood }
+  { split
+    { exact two_good_lists_make_one joined gGood hGood }
+    { intro fs trueAll
+      cases both_lists_are_true_at_level_one joined trueAll as [allG allH]
+      exact a_true_implication_passes_on_at_level_one
+          pShaped qShaped (gFollows[fs] allG) (hFollows[fs] allH)
+    }
+  }
+qed
+
+theorem joining_is_sound_at_level_one :
+  forall p q
+      g h u. soundHigh(g, p) -> soundHigh(h, q) -> returns2(union, g, h, u) -> soundHigh(u, And p q)
+proof
+  intro p q g h u first second joined
+  cases first as [pGood gGood gFollows]
+  cases second as [qGood hGood hFollows]
+  cases pGood as [pShaped pScoped]
+  cases qGood as [qShaped qScoped]
+  split
+  { split
+    { evaluate }
+    { evaluate }
+  }
+  { split
+    { exact two_good_lists_make_one joined gGood hGood }
+    { intro fs trueAll
+      cases both_lists_are_true_at_level_one joined trueAll as [allG allH]
+      have pTrue := gFollows[fs] allG
+      have qTrue := hFollows[fs] allH
+      exact both_true_make_a_true_conjunction_at_level_one pShaped qShaped pTrue qTrue
+    }
+  }
+qed
+
+theorem taking_the_first_is_sound_at_level_one :
+  forall p q g. soundHigh(g, And p q) -> soundHigh(g, p)
+proof
+  intro p q g premise
+  cases premise as [andGood gGood gFollows]
+  cases the_parts_of_a_good_conjunction andGood as [pGood qGood]
+  cases pGood as [pShaped pScoped]
+  cases qGood as [qShaped qScoped]
+  split
+  { exact pGood }
+  { split
+    { exact gGood }
+    { intro fs trueAll
+      cases a_true_conjunction_has_both_at_level_one
+          pShaped qShaped (gFollows[fs] trueAll) as [pTrue qTrue]
+      exact pTrue
+    }
+  }
+qed
+
+theorem taking_the_second_is_sound_at_level_one :
+  forall p q g. soundHigh(g, And p q) -> soundHigh(g, q)
+proof
+  intro p q g premise
+  cases premise as [andGood gGood gFollows]
+  cases the_parts_of_a_good_conjunction andGood as [pGood qGood]
+  cases pGood as [pShaped pScoped]
+  cases qGood as [qShaped qScoped]
+  split
+  { exact qGood }
+  { split
+    { exact gGood }
+    { intro fs trueAll
+      cases a_true_conjunction_has_both_at_level_one
+          pShaped qShaped (gFollows[fs] trueAll) as [pTrue qTrue]
+      exact qTrue
+    }
+  }
+qed
+
+theorem weakening_to_the_first_is_sound_at_level_one :
+  forall p q g. soundHigh(g, p) -> good(q) -> soundHigh(g, Or p q)
+proof
+  intro p q g premise qGood
+  cases premise as [pGood gGood gFollows]
+  cases pGood as [pShaped pScoped]
+  cases qGood as [qShaped qScoped]
+  split
+  { split
+    { evaluate }
+    { evaluate }
+  }
+  { split
+    { exact gGood }
+    { intro fs trueAll
+      exact the_first_true_makes_a_true_disjunction_at_level_one
+          pShaped qShaped (gFollows[fs] trueAll)
+    }
+  }
+qed
+
+theorem weakening_to_the_second_is_sound_at_level_one :
+  forall p q g. soundHigh(g, q) -> good(p) -> soundHigh(g, Or p q)
+proof
+  intro p q g premise pGood
+  cases premise as [qGood gGood gFollows]
+  cases pGood as [pShaped pScoped]
+  cases qGood as [qShaped qScoped]
+  split
+  { split
+    { evaluate }
+    { evaluate }
+  }
+  { split
+    { exact gGood }
+    { intro fs trueAll
+      exact the_second_true_makes_a_true_disjunction_at_level_one
+          pShaped qShaped (gFollows[fs] trueAll)
+    }
+  }
+qed
+
+theorem taking_cases_is_sound_at_level_one :
+  forall p q r g h1 h2 k1 k2 u1 u.
+    soundHigh(g, Or p q) -> soundHigh(h1, r) -> soundHigh(h2, r)
+    -> returns2(remove, p, h1, k1) -> returns2(remove, q, h2, k2)
+    -> returns2(union, k1, k2, u1) -> returns2(union, g, u1, u)
+    -> soundHigh(u, r)
+proof
+  intro p q r g h1 h2 k1 k2 u1 u major first second removed1 removed2 joined1 joined
+  cases major as [orGood gGood gFollows]
+  cases first as [rGood h1Good h1Follows]
+  cases second as [rGoodToo h2Good h2Follows]
+  cases the_parts_of_a_good_disjunction orGood as [pGood qGood]
+  cases pGood as [pShaped pScoped]
+  cases qGood as [qShaped qScoped]
+  split
+  { exact rGood }
+  { split
+    { have k1Good := what_is_left_is_good removed1 h1Good
+      have k2Good := what_is_left_is_good removed2 h2Good
+      have u1Good := two_good_lists_make_one joined1 k1Good k2Good
+      exact two_good_lists_make_one joined gGood u1Good
+    }
+    { intro fs trueAll
+      cases both_lists_are_true_at_level_one joined trueAll as [allG allU1]
+      cases both_lists_are_true_at_level_one joined1 allU1 as [allK1 allK2]
+      cases a_true_disjunction_has_one_at_level_one pShaped qShaped (gFollows[fs] allG)
+      { find Refl in made at 1 as standing
+        have pTrue : trueHigh(Nil, fs, p) { exists made split { evaluate } { exact standing } }
+        exact h1Follows[fs] (all_are_true_with_the_one_left_out_at_level_one removed1 pTrue allK1)
+      }
+      { find Refl in made at 1 as standing
+        have qTrue : trueHigh(Nil, fs, q) { exists made split { evaluate } { exact standing } }
+        exact h2Follows[fs] (all_are_true_with_the_one_left_out_at_level_one removed2 qTrue allK2)
+      }
+    }
+  }
+qed
+
+theorem anything_from_what_is_false_is_sound_at_level_one :
+  forall p g. soundHigh(g, Bot) -> good(p) -> soundHigh(g, p)
+proof
+  intro p g premise pGood
+  cases premise as [botGood gGood gFollows]
+  split
+  { exact pGood }
+  { split
+    { exact gGood }
+    { intro fs trueAll
+      have never := what_is_false_is_not_true_at_level_one[Nil, fs] (gFollows[fs] trueAll)
+      contradiction
+    }
+  }
+qed
+
+-- The rules of equality.
+
+theorem a_term_equals_itself_soundly_at_level_one :
+  forall t. returns2(isTerm, 0, t, True) -> soundHigh(Nil, Equal t t)
+proof
+  intro t isATerm
+  have accepted : returns2(isFormula, 0, Equal t t, True) { evaluate }
+  split
+  { exact a_formula_is_good accepted }
+  { split
+    { exact none_are_good }
+    { intro fs trueAll
+      cases valueIn_returns[t, Nil, fs] as [value0 valued]
+      exact an_equation_with_equal_sides_is_true_at_level_one valued valued
+    }
+  }
+qed
+
+theorem deciding_an_equation_is_sound_at_level_one :
+  forall s t.
+    returns2(isTerm, 0, s, True) -> returns2(isTerm, 0, t, True)
+    -> soundHigh(Nil, Or (Equal s t) (Imp (Equal s t) Bot))
+proof
+  intro s t sTerm tTerm
+  have accepted : returns2(isFormula, 0, Or (Equal s t) (Imp (Equal s t) Bot), True) { evaluate }
+  have equationAccepted : returns2(isFormula, 0, Equal s t, True) { evaluate }
+  have denialAccepted : returns2(isFormula, 0, Imp (Equal s t) Bot, True) { evaluate }
+  have equationShaped := a_formula_is_shaped equationAccepted
+  have denialShaped := a_formula_is_shaped denialAccepted
+  have botShaped : shaped(Bot) { evaluate }
+  split
+  { exact a_formula_is_good accepted }
+  { split
+    { exact none_are_good }
+    { intro fs trueAll
+      cases valueIn_returns[s, Nil, fs] as [value1 valued1]
+      cases valueIn_returns[t, Nil, fs] as [value2 valued2]
+      by_cases value1 = value2 as same
+      { rewrite <- same in valued2
+        have equal := an_equation_with_equal_sides_is_true_at_level_one valued1 valued2
+        exact the_first_true_makes_a_true_disjunction_at_level_one equationShaped denialShaped equal
+      }
+      { have refuting : trueHigh(Nil, fs, Equal s t) -> trueHigh(Nil, fs, Bot) {
+          intro equal
+          cases a_true_equation_has_equal_sides_at_level_one equal as [value0 again1 again2]
+          have is1 := a_term_stands_for_one_tree again1 valued1
+          have is2 := a_term_stands_for_one_tree again2 valued2
+          rewrite is1 in is2
+          have never := same is2
+          contradiction
+        }
+        have denial := what_passes_on_is_a_true_implication_at_level_one
+            equationShaped botShaped refuting
+        exact the_second_true_makes_a_true_disjunction_at_level_one
+            equationShaped denialShaped denial
+      }
+    }
+  }
+qed
+
+theorem a_clash_is_sound_at_level_one :
+  forall s t g. soundHigh(g, Equal s t) -> returns2(clash, s, t, True) -> soundHigh(g, Bot)
+proof
+  intro s t g premise clashing
+  cases premise as [eGood gGood gFollows]
+  split
+  { split
+    { evaluate }
+    { evaluate }
+  }
+  { split
+    { exact gGood }
+    { intro fs trueAll
+      have never := clashing_terms_are_not_equal_in_at_level_one[s, t, Nil, fs]
+          clashing (gFollows[fs] trueAll)
+      contradiction
+    }
+  }
+qed
+
+theorem the_first_halves_are_equal_soundly_at_level_one :
+  forall e a b g. soundHigh(g, e) -> returns1(apart, e, Some (a :: b)) -> soundHigh(g, a)
+proof
+  intro e a b g premise parting
+  cases premise as [eGood gGood gFollows]
+  cases the_halves_of_a_good_equation_are_good parting eGood as [aGood bGood]
+  split
+  { exact aGood }
+  { split
+    { exact gGood }
+    { intro fs trueAll
+      cases the_halves_of_a_true_equation_are_true_at_level_one
+          parting (gFollows[fs] trueAll) as [aTrue bTrue]
+      exact aTrue
+    }
+  }
+qed
+
+theorem the_second_halves_are_equal_soundly_at_level_one :
+  forall e a b g. soundHigh(g, e) -> returns1(apart, e, Some (a :: b)) -> soundHigh(g, b)
+proof
+  intro e a b g premise parting
+  cases premise as [eGood gGood gFollows]
+  cases the_halves_of_a_good_equation_are_good parting eGood as [aGood bGood]
+  split
+  { exact bGood }
+  { split
+    { exact gGood }
+    { intro fs trueAll
+      cases the_halves_of_a_true_equation_are_true_at_level_one
+          parting (gFollows[fs] trueAll) as [aTrue bTrue]
+      exact bTrue
+    }
+  }
+qed
+
+theorem replacing_equals_is_sound_at_level_one :
+  forall s t motive m1 m2 g h u.
+    soundHigh(g, Equal s t) -> soundHigh(h, m1) -> returns2(isFormula, 1, motive, True)
+    -> returns2(instantiate, s, motive, m1) -> returns2(instantiate, t, motive, m2)
+    -> returns2(union, g, h, u)
+    -> soundHigh(u, m2)
+proof
+  intro s t motive m1 m2 g h u major minor accepted first second joined
+  cases major as [eGood gGood gFollows]
+  cases minor as [m1Good hGood hFollows]
+  cases eGood as [eShaped eScoped]
+  cases the_sides_of_a_scoped_equation eScoped as [sScoped tScoped]
+  have motiveShaped := a_formula_is_shaped accepted
+  have motiveScoped := a_formula_is_scoped[motive, 1] accepted
+  split
+  { exact an_instance_of_a_scoped_body_is_a_good_formula tScoped motiveShaped motiveScoped second }
+  { split
+    { exact two_good_lists_make_one joined gGood hGood }
+    { intro fs trueAll
+      cases both_lists_are_true_at_level_one joined trueAll as [allG allH]
+      cases a_true_equation_has_equal_sides_at_level_one
+          (gFollows[fs] allG) as [value0 sValued tValued]
+      have nthZero : returns2(nth, 0, [value0], value0) { evaluate }
+      have agreeing := one_more_agrees_but_at_the_first[value0]
+      cases an_instance_is_true_alike_at_level_one[s, motive, m1, Nil, [value0], fs, value0]
+          motiveShaped first agreeing sValued nthZero
+        as [m1Shaped alike1]
+      cases an_instance_is_true_alike_at_level_one[t, motive, m2, Nil, [value0], fs, value0]
+          motiveShaped second agreeing tValued nthZero
+        as [m2Shaped alike2]
+      cases alike1 as [forth1 back1]
+      cases alike2 as [forth2 back2]
+      exact back2 (forth1 (hFollows[fs] allH))
+    }
+  }
+qed
+
+-- The rules of the quantifiers.
+
+theorem generalising_is_sound_at_level_one :
+  forall x
+      p m g. soundHigh(g, p) -> returns2(abstract, x, p, m) -> allAvoid(x, g) -> soundHigh(g, All m)
+proof
+  intro x p m g premise abstracted noneHas
+  cases premise as [pGood gGood gFollows]
+  cases pGood as [pShaped pScoped]
+  have mShaped := an_abstraction_of_a_shaped_formula_is_shaped pShaped abstracted
+  have mScoped := an_abstraction_is_scoped pShaped pScoped abstracted
+  split
+  { split
+    { evaluate }
+    { evaluate }
+  }
+  { split
+    { exact gGood }
+    { intro fs trueAll
+      have each : forall any. trueHigh([any], fs, m) {
+        intro any
+        have movedAll : allTrueHigh((x :: any) :: fs, g) {
+          intro one isIn
+          cases gGood[one] isIn as [oneShaped oneScoped]
+          cases a_formula_without_a_variable_is_unmoved_at_level_one[one, 0, x, any, Nil, fs]
+              oneShaped oneScoped (noneHas[one] isIn)
+            as [forth1 back1]
+          exact forth1 (trueAll[one] isIn)
+        }
+        have pTrue := gFollows[(x :: any) :: fs] movedAll
+        cases a_scoped_formula_coincides_at_level_one[p, 0, Nil, [any], (x :: any) :: fs]
+            pShaped pScoped any_two_agree_below_none[Nil, [any]]
+          as [forth2 back2]
+        have nthZero : returns2(nth, 0, [any], any) { evaluate }
+        cases an_abstraction_is_true_alike_at_level_one[x, p, m, [any], fs, any]
+            pShaped abstracted nthZero
+          as [mShapedToo alike]
+        cases alike as [forth3 back3]
+        exact back3 (forth2 pTrue)
+      }
+      exact what_is_true_of_each_is_a_true_universal_at_level_one mShaped each
+    }
+  }
+qed
+
+theorem instantiating_is_sound_at_level_one :
+  forall t q m g.
+    soundHigh(g, All q) -> returns2(isTerm, 0, t, True) -> returns2(instantiate, t, q, m)
+    -> soundHigh(g, m)
+proof
+  intro t q m g premise isATerm instantiated
+  cases premise as [wholeGood gGood gFollows]
+  cases wholeGood as [wholeShaped wholeScoped]
+  have qShaped := the_body_of_a_universal_is_shaped wholeShaped
+  have qScoped := the_body_of_a_scoped_universal wholeScoped
+  have tScoped := a_term_is_scoped isATerm
+  split
+  { exact an_instance_of_a_scoped_body_is_a_good_formula tScoped qShaped qScoped instantiated }
+  { split
+    { exact gGood }
+    { intro fs trueAll
+      cases valueIn_returns[t, Nil, fs] as [value0 valued]
+      have nthZero : returns2(nth, 0, [value0], value0) { evaluate }
+      have ofEach :=
+        (a_true_universal_is_true_of_each_at_level_one qShaped (gFollows[fs] trueAll))[value0]
+      cases an_instance_is_true_alike_at_level_one[t, q, m, Nil, [value0], fs, value0]
+          qShaped instantiated one_more_agrees_but_at_the_first[value0] valued nthZero
+        as [mShaped alike]
+      cases alike as [forth1 back1]
+      exact back1 ofEach
+    }
+  }
+qed
+
+theorem witnessing_is_sound_at_level_one :
+  forall q t m g.
+    soundHigh(g, m) -> returns2(isFormula, 1, q, True) -> returns2(isTerm, 0, t, True)
+    -> returns2(instantiate, t, q, m)
+    -> soundHigh(g, Ex q)
+proof
+  intro q t m g premise accepted isATerm instantiated
+  cases premise as [mGood gGood gFollows]
+  have qShaped := a_formula_is_shaped accepted
+  have wholeAccepted : returns2(isFormula, 0, Ex q, True) { evaluate }
+  split
+  { exact a_formula_is_good wholeAccepted }
+  { split
+    { exact gGood }
+    { intro fs trueAll
+      cases valueIn_returns[t, Nil, fs] as [value0 valued]
+      have nthZero : returns2(nth, 0, [value0], value0) { evaluate }
+      cases an_instance_is_true_alike_at_level_one[t, q, m, Nil, [value0], fs, value0]
+          qShaped instantiated one_more_agrees_but_at_the_first[value0] valued nthZero
+        as [mShaped alike]
+      cases alike as [forth1 back1]
+      exact what_is_true_of_one_is_a_true_existential_at_level_one
+          qShaped (forth1 (gFollows[fs] trueAll))
+    }
+  }
+qed
+
+theorem using_a_witness_is_sound_at_level_one :
+  forall x q r body g h rest u.
+    soundHigh(g, Ex q) -> soundHigh(h, r)
+    -> returns2(instantiate, Free x, q, body) -> returns2(remove, body, h, rest)
+    -> returns2(avoids, x, q, True) -> returns2(avoids, x, r, True) -> allAvoid(x, rest)
+    -> returns2(union, g, rest, u)
+    -> soundHigh(u, r)
+proof
+  intro x q r body g h rest u major minor instantiated removed qAvoids rAvoids noneHas joined
+  cases major as [wholeGood gGood gFollows]
+  cases minor as [rGood hGood hFollows]
+  cases wholeGood as [wholeShaped wholeScoped]
+  have qShaped := the_body_of_an_existential_is_shaped wholeShaped
+  have qScoped := the_body_of_a_scoped_existential wholeScoped
+  cases rGood as [rShaped rScoped]
+  split
+  { exact rGood }
+  { split
+    { exact two_good_lists_make_one joined gGood (what_is_left_is_good removed hGood) }
+    { intro fs trueAll
+      cases both_lists_are_true_at_level_one joined trueAll as [allG allRest]
+      cases a_true_existential_is_true_of_one_at_level_one
+          qShaped (gFollows[fs] allG) as [any qTrue]
+      cases a_formula_without_a_variable_is_unmoved_at_level_one[q, S :: 0, x, any, [any], fs]
+          qShaped qScoped qAvoids
+        as [forth1 back1]
+      have valued : returns3(valueIn, Nil, (x :: any) :: fs, Free x, any) { evaluate }
+      have nthZero : returns2(nth, 0, [any], any) { evaluate }
+      cases
+          an_instance_is_true_alike_at_level_one
+            [Free x, q, body, Nil, [any], (x :: any) :: fs, any]
+          qShaped instantiated one_more_agrees_but_at_the_first[any] valued nthZero
+        as [bodyShaped alike]
+      cases alike as [forth2 back2]
+      have bodyTrue := back2 (forth1 qTrue)
+      have movedRest : allTrueHigh((x :: any) :: fs, rest) {
+        intro one isIn
+        have inAll := what_is_left_was_there removed isIn
+        cases hGood[one] inAll as [oneShaped oneScoped]
+        cases a_formula_without_a_variable_is_unmoved_at_level_one[one, 0, x, any, Nil, fs]
+            oneShaped oneScoped (noneHas[one] isIn)
+          as [forth3 back3]
+        exact forth3 (allRest[one] isIn)
+      }
+      have movedAll := all_are_true_with_the_one_left_out_at_level_one removed bodyTrue movedRest
+      have rMoved := hFollows[(x :: any) :: fs] movedAll
+      cases a_formula_without_a_variable_is_unmoved_at_level_one[r, 0, x, any, Nil, fs]
+          rShaped rScoped rAvoids
+        as [forth4 back4]
+      exact back4 rMoved
+    }
+  }
+qed
+
+-- Induction over trees.
+
+theorem an_atom_is_no_pair_at_level_one :
+  forall leaf fs. (forall a b. not (leaf = a :: b)) -> trueHigh([leaf], fs, notAPair())
+proof
+  intro leaf fs isLeaf
+  have equationShaped : shaped(isThePair()) { evaluate }
+  have botShaped : shaped(Bot) { evaluate }
+  have innerShaped : shaped(Imp isThePair() Bot) { evaluate }
+  have middleShaped : shaped(All (Imp isThePair() Bot)) { evaluate }
+  have outer : forall former. trueHigh([former, leaf], fs, All (Imp isThePair() Bot)) {
+    intro former
+    have inner : forall latter. trueHigh([latter, former, leaf], fs, Imp isThePair() Bot) {
+      intro latter
+      have left1 : returns3(valueIn, [latter, former, leaf], fs, Bound 2, leaf) { evaluate }
+      have right1 :
+        returns3(valueIn, [latter, former, leaf], fs, Pair (Bound 1) (Bound 0), former :: latter) {
+        evaluate
+      }
+      have refuting :
+        trueHigh([latter, former, leaf], fs, isThePair())
+            -> trueHigh([latter, former, leaf], fs, Bot) {
+        intro equal
+        cases a_true_equation_has_equal_sides_at_level_one equal as [value0 again1 again2]
+        have is1 := a_term_stands_for_one_tree again1 left1
+        have is2 := a_term_stands_for_one_tree again2 right1
+        rewrite is1 in is2
+        have never := isLeaf[former, latter] is2
+        contradiction
+      }
+      exact what_passes_on_is_a_true_implication_at_level_one equationShaped botShaped refuting
+    }
+    exact what_is_true_of_each_is_a_true_universal_at_level_one innerShaped inner
+  }
+  exact what_is_true_of_each_is_a_true_universal_at_level_one middleShaped outer
+qed
+
+theorem induction_is_sound_at_level_one :
+  forall motive m1 m0 m10 g h u.
+    returns2(isFormula, 1, motive, True)
+    -> returns2(instantiate, Bound 1, motive, m1)
+    -> returns2(instantiate, Bound 0, motive, m0)
+    -> returns2(instantiate, Pair (Bound 1) (Bound 0), motive, m10)
+    -> soundHigh(g, All (Imp notAPair() motive))
+    -> soundHigh(h, All (All (Imp m1 (Imp m0 m10))))
+    -> returns2(union, g, h, u)
+    -> soundHigh(u, All motive)
+proof
+  intro motive m1 m0 m10 g h u accepted first second third forAtoms forPairs joined
+  cases forAtoms as [atomsGood gGood gFollows]
+  cases forPairs as [pairsGood hGood hFollows]
+  have motiveShaped := a_formula_is_shaped accepted
+  have motiveScoped := a_formula_is_scoped[motive, 1] accepted
+  have wholeAccepted : returns2(isFormula, 0, All motive, True) { evaluate }
+  have m1Shaped := an_instance_of_a_shaped_formula_is_shaped motiveShaped first
+  have m0Shaped := an_instance_of_a_shaped_formula_is_shaped motiveShaped second
+  have m10Shaped := an_instance_of_a_shaped_formula_is_shaped motiveShaped third
+  have innerShaped : shaped(Imp m0 m10) { evaluate }
+  have stepShaped : shaped(Imp m1 (Imp m0 m10)) { evaluate }
+  have middleShaped : shaped(All (Imp m1 (Imp m0 m10))) { evaluate }
+  have notAPairShaped : shaped(notAPair()) { evaluate }
+  have atomStepShaped : shaped(Imp notAPair() motive) { evaluate }
+  split
+  { exact a_formula_is_good wholeAccepted }
+  { split
+    { exact two_good_lists_make_one joined gGood hGood }
+    { intro fs trueAll
+      cases both_lists_are_true_at_level_one joined trueAll as [allG allH]
+      have atomsTrue := gFollows[fs] allG
+      have pairsTrue := hFollows[fs] allH
+      have each : forall tree1. trueHigh([tree1], fs, motive) {
+        intro tree1
+        induction tree1 as former latter forFormer forLatter
+        { have
+            step := (a_true_universal_is_true_of_each_at_level_one atomStepShaped atomsTrue)[tree1]
+          have isNoPair := an_atom_is_no_pair_at_level_one[tree1, fs] atom
+          exact a_true_implication_passes_on_at_level_one notAPairShaped motiveShaped step isNoPair
+        }
+        { have
+            outer := (a_true_universal_is_true_of_each_at_level_one middleShaped pairsTrue)[former]
+          have step := (a_true_universal_is_true_of_each_at_level_one stepShaped outer)[latter]
+          have seesFormer := one_binder_sees_the_first[former, Nil, [former]]
+          cases a_scoped_formula_coincides_at_level_one[motive, 1, [former], [former, former], fs]
+              motiveShaped motiveScoped seesFormer
+            as [widen1 narrow1]
+          have valued1 : returns3(valueIn, [latter, former], fs, Bound 1, former) { evaluate }
+          have nth1 : returns2(nth, 0, [former, former], former) { evaluate }
+          cases an_instance_is_true_alike_at_level_one
+              [Bound 1, motive, m1, [latter, former], [former, former], fs, former]
+              motiveShaped first the_first_may_differ[latter, former, [former]] valued1 nth1
+            as [again1 alike1]
+          cases alike1 as [forth1 back1]
+          have m1True := back1 (widen1 forFormer)
+          have seesLatter := one_binder_sees_the_first[latter, Nil, [former]]
+          cases a_scoped_formula_coincides_at_level_one[motive, 1, [latter], [latter, former], fs]
+              motiveShaped motiveScoped seesLatter
+            as [widen0 narrow0]
+          have valued0 : returns3(valueIn, [latter, former], fs, Bound 0, latter) { evaluate }
+          have nth0 : returns2(nth, 0, [latter, former], latter) { evaluate }
+          cases an_instance_is_true_alike_at_level_one
+              [Bound 0, motive, m0, [latter, former], [latter, former], fs, latter]
+              motiveShaped second anything_agrees_with_itself[0, [latter, former]] valued0 nth0
+            as [again0 alike0]
+          cases alike0 as [forth0 back0]
+          have m0True := back0 (widen0 forLatter)
+          have afterFirst := a_true_implication_passes_on_at_level_one
+              m1Shaped innerShaped step m1True
+          have m10True := a_true_implication_passes_on_at_level_one
+              m0Shaped m10Shaped afterFirst m0True
+          have valued10 :
+            returns3(valueIn, [latter, former], fs, Pair (Bound 1) (Bound 0), former :: latter) {
+            evaluate
+          }
+          have nth10 : returns2(nth, 0, [former :: latter, former], former :: latter) {
+            evaluate
+          }
+          cases an_instance_is_true_alike_at_level_one
+              [Pair (Bound 1) (Bound 0), motive, m10, [latter, former],
+               [former :: latter, former], fs, former :: latter]
+              motiveShaped third the_first_may_differ[latter, former :: latter, [former]]
+              valued10 nth10
+            as [again10 alike10]
+          cases alike10 as [forth10 back10]
+          have seesWhole := one_binder_sees_the_first[former :: latter, Nil, [former]]
+          cases a_scoped_formula_coincides_at_level_one
+              [motive, 1, [former :: latter], [former :: latter, former], fs]
+              motiveShaped motiveScoped seesWhole
+            as [widenW narrowW]
+          exact narrowW (forth10 m10True)
+        }
+      }
+      exact what_is_true_of_each_is_a_true_universal_at_level_one motiveShaped each
+    }
+  }
+qed

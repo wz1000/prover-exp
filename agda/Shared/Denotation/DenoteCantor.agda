@@ -1,6 +1,6 @@
 {-# OPTIONS --safe #-}
 
--- The notations of theories/ordinals.px are the ordinals below ε₀.
+-- The notations of theories/Shared/Ordinals/ordinals.px are the ordinals below ε₀.
 --
 -- isOrdinal and precedes are transcribed as functions on trees, in the
 -- way of DenoteLists. A notation lists the exponents of a Cantor normal
@@ -24,7 +24,7 @@ import Shared.Ordinals.Cantor as C
 open import Shared.Denotation.DenoteLists as DenoteLists
 open import Shared.Kernel.Syntax as Syntax using (Tree; atom; _∙_; Nil)
 
--- theories/ordinals.px
+-- theories/Shared/Ordinals/ordinals.px
 --
 -- def rec precedes = fun a b ->
 --   case b of

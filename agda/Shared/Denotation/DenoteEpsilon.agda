@@ -1,6 +1,6 @@
 {-# OPTIONS --safe #-}
 
--- The notations of theories/epsilon.px over an order, read as ordinals,
+-- The notations of theories/Shared/Ordinals/epsilon.px over an order, read as ordinals,
 -- and the ladder ε₀, ε₁, ε₂, ... of ladder.px.
 --
 -- Over an order (m, l), an exponent is a member u of the order, tagged
@@ -44,7 +44,7 @@ import Shared.Ordinals.Veblen as V
 open import Shared.Ordinals.VeblenArithmetic as VeblenArithmetic using (_⊕ᵛ_; ⊕-𝟎; ⊕-mono; ≤⊕ᵛ; ⊕-normal; ⊕-below; tail-below; φᵛ; ≤φᵛ; φ; 𝟙)
 open import Shared.ProofTheory.VeblenElimination as VeblenElimination using (minus; ⊕-cancel)
 
--- theories/epsilon.px
+-- theories/Shared/Ordinals/epsilon.px
 
 -- def isBase = fun x -> case x of { Base :: u -> True ; _ -> False }
 isBase : Tree → Bool
@@ -451,7 +451,7 @@ module _ {m l} where
 
 -- The ladder.
 
--- theories/ladder.px
+-- theories/Shared/Ordinals/ladder.px
 --
 -- def nextEpsilon = fun order ->
 --   case order of

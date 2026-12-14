@@ -1,6 +1,6 @@
 {-# OPTIONS --safe #-}
 
--- The sum of theories/sums.px along the ladder, read as the ordinals
+-- The sum of theories/Shared/Ordinals/sums.px along the ladder, read as the ordinals
 -- below ε_ω.
 --
 -- sumIn and sumBelow are transcribed over a program that gives each
@@ -37,7 +37,7 @@ import Shared.Ordinals.Veblen as V
 open import Shared.Ordinals.VeblenArithmetic as VeblenArithmetic using (_⊕ᵛ_; ⊕-mono; ≤⊕ᵛ; ⊕-normal; ⊕-below; φ; 𝟙; ω)
 open import Shared.ProofTheory.VeblenElimination as VeblenElimination using (minus; ⊕-cancel)
 
--- theories/sums.px
+-- theories/Shared/Ordinals/sums.px
 --
 -- def sumIn = fun orders x ->
 --   case x of
@@ -68,7 +68,7 @@ sumBelow orders (a ∙ s) (atom _) = false
 sumBelow orders (a ∙ s) (b ∙ t) =
   if numberBelow a b then true else (if a == b then proj₂ (orders a) s t else false)
 
--- theories/ladder.px, on the trees.
+-- theories/Shared/Ordinals/ladder.px, on the trees.
 --
 -- def rec epsilonLadder = fun n ->
 --   case n of { S :: k -> nextEpsilon (epsilonLadder k) ; _ -> [isOrdinal, precedes] }

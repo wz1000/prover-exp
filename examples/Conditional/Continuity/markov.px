@@ -1,0 +1,283 @@
+import continuity
+import ../../../theories/Shared/Computability/computability
+
+define markovAtAnyDepth() :=
+  forall c v. not (not evaluates(Nil, c, v)) -> evaluates(Nil, c, v)
+
+define markovForHalting() :=
+  forall c. not (not halts(c)) -> halts(c)
+
+theorem a_successful_run_has_a_numeric_depth :
+  forall c v. evaluates(Nil, c, v) -> exists n. n in Nat at 0 /\ Eval n Nil c v
+proof
+  intro c v success
+  cases success as [k run]
+  cases every_depth_is_within_a_numeral[k] as [n number covers]
+  exists n
+  split { exact number } { exact covers run }
+qed
+
+theorem numeric_markov_gives_any_depth :
+  markovForEvaluation() -> markovAtAnyDepth()
+proof
+  intro markov c v possible
+  have numeric : not (not (exists n. n in Nat at 0 /\ Eval n Nil c v)) {
+    intro never
+    apply possible
+    intro run
+    exact never (a_successful_run_has_a_numeric_depth[c, v] run)
+  }
+  cases markov[c, v] numeric as [n number run]
+  exists n
+  exact run
+qed
+
+theorem any_depth_gives_numeric_markov :
+  markovAtAnyDepth() -> markovForEvaluation()
+proof
+  intro markov c v possible
+  apply a_successful_run_has_a_numeric_depth
+  apply markov
+  intro never
+  apply possible
+  intro success
+  cases success as [n number run]
+  apply never
+  exists n
+  exact run
+qed
+
+theorem evaluation_markov_gives_halting_markov :
+  markovAtAnyDepth() -> markovForHalting()
+proof
+  intro markov c possible
+  have runs : evaluates(Nil, Let c (Quote Nil), Nil) {
+    apply markov
+    intro never
+    apply possible
+    intro success
+    cases success as [k v run]
+    apply never
+    exists k
+    constructor let
+    constructor quote
+  }
+  cases evaluated_let runs as [v value result]
+  cases value as [k run]
+  exists k v
+  exact run
+qed
+
+notation acceptResult(c, v) :=
+  Let c (Eq (Var 0) (Quote v) (Quote Nil) code((fun x -> x x) (fun x -> x x)))
+
+theorem accepting_a_result_is_halting :
+  forall c v. evaluates(Nil, c, v) -> halts(acceptResult(c, v))
+proof
+  intro c v success
+  cases success as [k run]
+  exists k Nil
+  constructor let
+  have here : Eval k [v] (Var 0) v { constructor var-here }
+  constructor eq-same
+  { constructor quote }
+  { constructor quote }
+qed
+
+theorem halting_recovers_the_accepted_result :
+  forall c v. halts(acceptResult(c, v)) -> evaluates(Nil, c, v)
+proof
+  intro c v success
+  cases success as [k w run]
+  have wrapper : evaluates(Nil, acceptResult(c, v), w) { exists k exact run }
+  cases evaluated_let wrapper as [u value test]
+  cases evaluated_eq test as [x y leftRun rightRun choice]
+  cases choice
+  { find x = y as same
+    have first := evaluated_var_here leftRun
+    have second := evaluated_quote rightRun
+    rewrite first in same
+    rewrite second in same
+    rewrite same in value
+    exact value
+  }
+  { find Eval m [u] code((fun x -> x x) (fun x -> x x)) w as impossible
+    cases omega_diverges[m, [u], w] impossible
+  }
+qed
+
+theorem halting_markov_gives_evaluation_markov :
+  markovForHalting() -> markovAtAnyDepth()
+proof
+  intro markov c v possible
+  apply halting_recovers_the_accepted_result
+  apply markov
+  intro never
+  apply possible
+  intro run
+  exact never (accepting_a_result_is_halting[c, v] run)
+qed
+
+define hasZero(f) := exists n. n in Nat at 0 /\ applies(f, n, 0)
+
+define markovForSequences() :=
+  forall f. f in natToNat at 0 -> not (not hasZero(f)) -> hasZero(f)
+
+notation depthTest(c, v) :=
+  Clo [c, v] code[n, c, v](if evalAt n [] c == Some v then 0 else 1)
+
+theorem the_depth_test_is_a_sequence :
+  forall c v. depthTest(c, v) in natToNat at 0
+proof
+  intro c v
+  apply total_numeric_programs_are_sequences
+  intro n number
+  cases evalAt_returns[n, Nil, c] as [w ran]
+  by_cases w = Some v as hit
+  { rewrite hit in ran
+    exists 0
+    split { evaluate } { exact zero_is_a_number }
+  }
+  { exists 1
+    split { evaluate } { exact successor_is_a_number[0] zero_is_a_number }
+  }
+qed
+
+theorem a_zero_of_the_depth_test_is_a_run :
+  forall c v. hasZero(depthTest(c, v)) -> exists n. n in Nat at 0 /\ Eval n Nil c v
+proof
+  intro c v success
+  cases success as [n number zero]
+  cases evalAt_returns[n, Nil, c] as [w ran]
+  by_cases w = Some v as hit
+  { rewrite hit in ran
+    exists n
+    split { exact number } { exact what_the_evaluator_finds_is_an_evaluation ran }
+  }
+  { have one : applies(depthTest(c, v), n, 1) { evaluate }
+    have clash := evaluates_one_value zero one
+    contradiction
+  }
+qed
+
+theorem sequence_markov_gives_numeric_markov :
+  markovForSequences() -> markovForEvaluation()
+proof
+  intro markov c v possible
+  apply a_zero_of_the_depth_test_is_a_run
+  apply markov[depthTest(c, v)] (the_depth_test_is_a_sequence[c, v])
+  intro misses
+  apply possible
+  intro hit
+  cases hit as [n number seen]
+  have ran := the_evaluator_finds_each_evaluation seen
+  apply misses
+  exists n
+  split { exact number } { evaluate }
+qed
+
+notation zeroTest(f) :=
+  Clo [f] code[t, f](if f (unary t) == 0 then Some 0 else None)
+
+theorem zero_trials_always_finish :
+  forall f. f in natToNat at 0 -> answers(zeroTest(f))
+proof
+  intro f member t
+  cases unary_returns_a_number[t] as [n parsed number]
+  cases sequences_return_numbers[f, n] member number as [v call numeric]
+  by_cases v = 0 as zero
+  { rewrite zero in call
+    cases call as [k step]
+    symex step depth 1
+    exists (Some 0)
+    evaluate
+  }
+  { cases call as [k step]
+    symex step depth 1
+    exists None
+    evaluate
+  }
+qed
+
+theorem a_successful_trial_gives_a_zero :
+  forall f t b. f in natToNat at 0 -> applies(zeroTest(f), t, Some b) -> hasZero(f) /\ b = 0
+proof
+  intro f t b member hit
+  cases unary_returns_a_number[t] as [n parsed number]
+  cases sequences_return_numbers[f, n] member number as [v call numeric]
+  by_cases v = 0 as zero
+  { rewrite zero in call
+    split
+    { exists n
+      split { exact number } { exact call }
+    }
+    { have passed : applies(zeroTest(f), t, Some 0) {
+        cases call as [k step]
+        symex step depth 1
+        evaluate
+      }
+      have same := evaluates_one_value hit passed
+      cases same as [value spare]
+      exact value
+    }
+  }
+  { have missed : applies(zeroTest(f), t, None) {
+      cases call as [k step]
+      symex step depth 1
+      evaluate
+    }
+    have clash := evaluates_one_value hit missed
+    contradiction
+  }
+qed
+
+def zeroCandidate = fun test ->
+  case search test [S, Z] of { t :: b -> t ; _ -> 0 }
+
+notation verifiedSearch(f) :=
+  App (Quote zeroTest(f)) (App (Quote zeroCandidate) (Quote zeroTest(f)))
+
+theorem a_zero_makes_the_search_succeed :
+  forall f. f in natToNat at 0 -> hasZero(f) -> evaluates(Nil, verifiedSearch(f), Some 0)
+proof
+  intro f member hit
+  cases hit as [n number call]
+  cases a_number_is_its_own_unary_length[n] number as [parsed made]
+  have trial : applies(zeroTest(f), n, Some 0) {
+    cases call as [k step]
+    symex step depth 1
+    evaluate
+  }
+  cases the_search_finds_a_tree_made_of_the_atoms[zeroTest(f), [S, Z], n, 0]
+      (zero_trials_always_finish[f] member) made trial as [t b found passed]
+  cases a_successful_trial_gives_a_zero[f, t, b] member passed as [some same]
+  rewrite same in passed
+  have candidate : applies(zeroCandidate, zeroTest(f), t) { evaluate }
+  cases passed as [k step]
+  symex step depth 1
+  evaluate
+qed
+
+theorem verified_search_gives_a_zero :
+  forall f. f in natToNat at 0 -> evaluates(Nil, verifiedSearch(f), Some 0) -> hasZero(f)
+proof
+  intro f member success
+  cases evaluated_app success as [s b t function argument body]
+  have passed : applies(zeroTest(f), t, Some 0) {
+    exact evaluates_app function (evaluates_quote[Nil, t]) body
+  }
+  cases a_successful_trial_gives_a_zero[f, t, 0] member passed as [some same]
+  exact some
+qed
+
+theorem evaluation_markov_gives_sequence_markov :
+  markovAtAnyDepth() -> markovForSequences()
+proof
+  intro markov f member possible
+  apply verified_search_gives_a_zero[f] member
+  apply markov
+  intro never
+  apply possible
+  intro hit
+  exact never (a_zero_makes_the_search_succeed[f] member hit)
+qed

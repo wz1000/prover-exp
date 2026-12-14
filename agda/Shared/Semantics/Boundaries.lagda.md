@@ -70,7 +70,7 @@ stable n p (q , e) =
   p , Next.lift-el⁻ n p (OfLevel.uv (suc n) q (Next.lift n p) e)
 ```
 
-[The internal example](../../../examples/stability.px) uses the instance at zero
+[The internal example](../../../examples/Shared/Types/stability.px) uses the instance at zero
 as a *local condition on the premise* of an implication. Model validity
 does not produce a kernel derivation of the general principle. In
 particular this proof supplies no bounds on heights or cuts for the

@@ -8,7 +8,7 @@ Write `B` for `Nat → Nat`. A member of `B` is a program that produces a numera
 Mod(F,f,j,n) = ∀ g ∈ B.  f ≡ₙ g  →  F(f)(j) = F(g)(j).
 ```
 
-[The PX development](../examples/continuity.px) proves the following at level 0. These proofs check in base PX with `--no-markov`. The last two rows take Markov as an explicit premise. The [enabled example](../examples/markovkernel.px) discharges it.
+[The PX development](../examples/Conditional/Continuity/continuity.px) proves the following at level 0. These proofs check in base PX with `--no-markov`. The last two rows take Markov as an explicit premise. The [enabled example](../examples/WithMarkov/Continuity/markovkernel.px) discharges it.
 
 | Theorem | Conclusion for every `F ∈ B → B` and `f ∈ B` |
 | --- | --- |
@@ -24,7 +24,7 @@ All quantifiers over `B` range over total PX programs. The result concerns the c
 
 If the only operation on `f` were to ask for `f(i)`, we could list the finitely many indices queried during the computation of `F(f)(j)`. Replaying the run on another input giving the same replies would suffice.
 
-PX can also compare or split the tree for `f`. Consider a program that returns zero immediately on the exact tree for `identity` and otherwise returns `f(0)`. This computes the extensional operation `f ↦ f(0)`. Its execution on `identity` makes **no calls** to the argument. The empty set of queried indices fails to determine the answer. [Two extensionally equal programs with distinct trees](../theories/types.px) make this distinction concrete.
+PX can also compare or split the tree for `f`. Consider a program that returns zero immediately on the exact tree for `identity` and otherwise returns `f(0)`. This computes the extensional operation `f ↦ f(0)`. Its execution on `identity` makes **no calls** to the argument. The empty set of queried indices fails to determine the answer. [Two extensionally equal programs with distinct trees](../theories/Shared/Types/types.px) make this distinction concrete.
 
 The reasoning below adapts the Kreisel–Lacombe–Shoenfield theorem on effective operations. See [van Oosten, Computability Theory, Theorem 3.3.5](https://webspace.science.uu.nl/~ooste110/syllabi/compthmoeder.pdf#page=47). Here the program, search, depth and fixed point are all PX objects.
 
@@ -36,13 +36,13 @@ Fix `F, f, j` and the observed numeral `a = F(f)(j)`. Abbreviate `F(x)(j)` by `H
 Eval i Nil (App (App (Quote F) (Quote d)) (Quote j)) a
 ```
 
-The [bounded evaluator](../theories/deciding.px) decides this question even for an arbitrary tree `d`. The [fixed-point theorem](../theories/recursion.px) gives a program `d` behaving as follows, for any chosen search program `p`.
+The [bounded evaluator](../theories/Shared/Evaluation/deciding.px) decides this question even for an arbitrary tree `d`. The [fixed-point theorem](../theories/Shared/Computability/recursion.px) gives a program `d` behaving as follows, for any chosen search program `p`.
 
 ```text
 d(i) = if seen(d,i) then (p d)(i) else f(i)
 ```
 
-This is a bounded simulation inside `d`. Directly calling `H(d)` to decide the branch could loop. The [proof of the diagonal observation](../examples/continuitycore.px) establishes two facts.
+This is a bounded simulation inside `d`. Directly calling `H(d)` to decide the branch could loop. The [proof of the diagonal observation](../examples/Conditional/Continuity/continuitycore.px) establishes two facts.
 
 1. **`¬¬∃n. seen(d,n)`.** Suppose no numeral depth succeeds. Then `d` always copies `f` on numerals. This proves `d = f` in `B`, so `H(d) = a`. A successful evaluation has some tree depth. `every_depth_is_within_a_numeral` puts it within a numeral depth, contradicting the supposition.
 2. **A successful search cannot contradict the observation.** Suppose `seen(d,n)` and `p d` returns a total `g` agreeing with `f` below `n`. Wherever the test succeeds, `d` uses `g`. Wherever the test fails the input index is less than `n`, by depth monotonicity. There it uses `f`, which agrees with `g`. Thus `d = g` in `B` and `H(g) = a`.
@@ -51,7 +51,7 @@ These are conditional arguments establishing membership of `d` where needed. Ass
 
 ## What the search actually enumerates
 
-[The concrete implementation](../examples/continuity.px) uses [search over a finite stock of atoms](../theories/search.px). It never tries to enumerate all total programs. Each trial takes an arbitrary pair `b :: xs`, reads a natural `n` from the length of the right spine of `b`, and decodes `xs` as a table of naturals with zero beyond the end. Even malformed trees yield total tables. A non-pair is skipped.
+[The concrete implementation](../examples/Conditional/Continuity/continuity.px) uses [search over a finite stock of atoms](../theories/Shared/Search/search.px). It never tries to enumerate all total programs. Each trial takes an arbitrary pair `b :: xs`, reads a natural `n` from the length of the right spine of `b`, and decodes `xs` as a table of naturals with zero beyond the end. Even malformed trees yield total tables. A non-pair is skipped.
 
 ```text
 if seen(d,n):
@@ -92,7 +92,7 @@ For a decidable test `P` on naturals, Markov's principle allows the inference
 
 Think of an infinite sequence of test results. We can read any individual bit. We have a proof that an all-zero sequence leads to a contradiction. Markov's principle lets us conclude that some bit is one. The witness search tries successive positions until it sees a one. The logical issue is the justification that this search terminates. See the [Stanford Encyclopedia of Philosophy on constructive mathematics](https://plato.stanford.edu/entries/mathematics-constructive/).
 
-PX uses the test “at depth `n`, does this code return this particular value?” The bounded test always terminates. The principle gives no way to decide in general whether the premise holds. In particular it cannot be applied to arbitrary looping code to obtain a successful depth. Conversely, a search for any PX-computable decidable predicate can be programmed to return a fixed success value when it finds a witness. The [checked PX reductions](../examples/markov.px) prove the equivalence for searches for a zero of any total PX sequence.
+PX uses the test “at depth `n`, does this code return this particular value?” The bounded test always terminates. The principle gives no way to decide in general whether the premise holds. In particular it cannot be applied to arbitrary looping code to obtain a successful depth. Conversely, a search for any PX-computable decidable predicate can be programmed to return a fixed success value when it finds a witness. The [checked PX reductions](../examples/Conditional/Continuity/markov.px) prove the equivalence for searches for a zero of any total PX sequence.
 
 The extension has a precise relative soundness argument in [Continuity.agda](../agda/Conditional/Continuity/Continuity.agda).
 
@@ -106,7 +106,7 @@ For now keep `markovForEvaluation()` as a named hypothesis. A proof of `markovFo
 
 ## Termination and uniformity
 
-[`sequences_return_numbers`](../examples/continuity.px) and `total_numeric_programs_are_sequences` prove both directions of the level-0 characterization
+[`sequences_return_numbers`](../examples/Conditional/Continuity/continuity.px) and `total_numeric_programs_are_sequences` prove both directions of the level-0 characterization
 
 ```text
 f ∈ B    ↔    ∀ i ∈ Nat. ∃ v ∈ Nat. ∃ k. Eval k Nil (App (Quote f) (Quote i)) v.
@@ -122,13 +122,13 @@ This distinction also explains the diagonal argument. The hypothesis on `F` lets
 
 Let `Ω = (λx. x x)(λx. x x)`. The source language evaluates expressions and the logic classifies trees. It matters which question we ask.
 
-* **Running Ω** never yields a value. [`omega_diverges`](../theories/computability.px) excludes every depth, environment and result. A successful run of the body would require a successful run of that same body at smaller depth. There is no result to classify at any type.
+* **Running Ω** never yields a value. [`omega_diverges`](../theories/Shared/Computability/computability.px) excludes every depth, environment and result. A successful run of the body would require a successful run of that same body at smaller depth. There is no result to classify at any type.
 * **Quoting Ω** gives a finite syntax tree with outer tag `App`. It belongs to `Tree`. It is neither a numeral nor a closure that could take an argument from `Nat`.
 * **Vacuous functions** are a real corner case. Let `E = Id Tree A B` for the distinct atoms `A` and `B`. The domain `E` is empty. The `Pi` membership clause only asks about related domain inputs. Every tree, including the code of Ω, belongs to `E → Nat`. This says nothing about what happens if we execute Ω.
 
 ## Standard numerals and other models
 
-In the [Agda model](../agda/Conditional/Continuity/Continuity.agda), `canonical-numbers` takes evidence of `x = y in Nat` at any level and returns an Agda natural `i` together with proofs that `x` and `y` are literally its numeral. `numeral-member` proves the converse. Thus the intended `Nat` has precisely the finite trees `Z`, `S :: Z`, `S :: S :: Z` and so on. An arbitrary tree can serve as a depth bound without belonging to `Nat`. The [PX number inversion theorem](../theories/members.px) and tree induction support ordinary numeral induction internally.
+In the [Agda model](../agda/Conditional/Continuity/Continuity.agda), `canonical-numbers` takes evidence of `x = y in Nat` at any level and returns an Agda natural `i` together with proofs that `x` and `y` are literally its numeral. `numeral-member` proves the converse. Thus the intended `Nat` has precisely the finite trees `Z`, `S :: Z`, `S :: S :: Z` and so on. An arbitrary tree can serve as a depth bound without belonging to `Nat`. The [PX number inversion theorem](../theories/Shared/Types/members.px) and tree induction support ordinary numeral induction internally.
 
 At function types many distinct trees can implement the same function. The domain still matters. A member of `Nat → Nat` may diverge on nonnumerals. Unlike `Nat`, a function type identifies different representations by their behaviour.
 
@@ -149,7 +149,7 @@ The Haskell kernel has checked the PX scripts. The Agda theorem takes the corres
 From the project root, run the following with Cabal and Agda configured for the project.
 
 ```sh
-cabal run -v0 prover-exp -- --statements examples/continuity.px
+cabal run -v0 prover-exp -- --statements examples/Conditional/Continuity/continuity.px
 cd agda
 agda --library-file=../vendor/libraries Everything.agda
 ```

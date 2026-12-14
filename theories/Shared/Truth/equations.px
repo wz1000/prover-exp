@@ -1,0 +1,39 @@
+-- Equations that hold, through what the checker does with their terms.
+
+import ../../../self/check
+import held
+
+-- The halves of the two sides of an equation between pairs.
+theorem the_halves_of_a_held_equation_are_held :
+  forall e a b. returns1(apart, e, Some (a :: b)) -> held(e) -> held(a) /\ held(b)
+proof
+  intro e a b parting eHeld
+  cases parting as [level running]
+  symex running depth 16
+  have isE : e = e { reflexivity }
+  find (Equal lhs rhs) = whole as eParts
+  cases eHeld as [level2 holding]
+  symex holding depth 12 opaque truth value
+  find Eval levelA (lhs :: envA) bodyA result as leftValue
+  find Eval levelB (rhs :: envB) bodyB result as rightValue
+  symex leftValue depth 8 opaque value
+  symex rightValue depth 8 opaque value
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+-- An atom and a different atom, or an atom and a pair.
+theorem clashing_terms_are_not_equal :
+  forall s t. returns2(clash, s, t, True) -> not held(Equal s t)
+proof
+  intro s t clashing eHeld
+  cases clashing as [level running]
+  symex running depth 16
+  cases eHeld as [level2 holding]
+  symex holding depth 12 opaque truth value
+  find Eval levelA (s :: envA) bodyA result as leftValue
+  find Eval levelB (t :: envB) bodyB result as rightValue
+  symex leftValue depth 8 opaque value
+  symex rightValue depth 8 opaque value
+qed

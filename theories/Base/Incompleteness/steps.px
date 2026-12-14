@@ -1,0 +1,121 @@
+-- The steps of secondincompleteness.px proved by the language about the
+-- programs, at level 0, without the truth of what the logic proves. As a
+-- formula of the logic, each step theorem here is the step itself, for
+-- the g and u its equations name and, where it asks for one, a stocked w.
+
+import contradicting
+import ../../Shared/Search/finding
+import secondincompleteness
+import stockedrun
+
+-- The first step: g halts only when its search has found a proof, made
+-- of the atoms of u, that g does not halt.
+theorem goedel_halts_only_when_refuted_by_a_proof_made_of_its_atoms :
+  forall w g u.
+    g = goedel(w) -> u = w :: g -> halts(g)
+    -> exists proofs d. returns2(madeOf, u, [proofs, d], True) /\ proves(proofs, d, itLoops(g))
+proof
+  intro w g u isG isU halting1
+  rewrite isU
+  rewrite isG
+  rewrite isG in halting1
+  cases halting1 as [k v run]
+  symex run depth 6 opaque search refuting
+  find Eval levelR [tree1, program1] bodyR (Some v) as refuted
+  have refutedRan : returns2(refuting, program1, tree1, Some v) { evaluate }
+  find Eval levelS [stock1, test1] bodyS (tree1 :: answer1) as searched
+  have searching : returns2(search, test1, stock1, tree1 :: answer1) { evaluate }
+  have made := what_the_search_finds_is_made_of_the_atoms searching
+  have settled := what_refuting_finds_is_a_proof_that_it_loops refutedRan
+  cases what_settling_finds_is_a_proof settled as [proofs d isT either]
+  rewrite isT in made
+  cases either as [isTrue proving]
+  { contradiction }
+  { exists proofs d
+    split
+    { exact made }
+    { exact proving }
+  }
+qed
+
+theorem what_refuting_finds_says_False :
+  forall c t b. returns2(refuting, c, t, Some b) -> b = False
+proof
+  intro c t b ran
+  cases ran as [level running]
+  symex running depth 4 opaque settling
+  reflexivity
+qed
+
+-- The second step: if g halts, a proof made of the atoms of u, which
+-- cites nothing, says so: it runs g, with a count made of I and Nil, to
+-- the depth the interpreter gives, made of S and Z, and to the value
+-- False.
+theorem goedel_halting_is_proved_by_a_proof_made_of_its_atoms :
+  forall w g u.
+    g = goedel(w) -> u = w :: g -> stocked(w) -> halts(g)
+    -> exists e. returns2(madeOf, u, e, True) /\ provesWhateverIsCited(e, itHalts(g))
+proof
+  intro w g u isG isU isStocked halting1
+  cases halting1 as [k v haltRun]
+  have isFalse : v = False {
+    have again := haltRun
+    rewrite isG in again
+    symex again depth 6 opaque search refuting
+    find Eval levelR [tree1, program1] bodyR (Some v) as refuted
+    have refutedRan : returns2(refuting, program1, tree1, Some v) { evaluate }
+    exact what_refuting_finds_says_False refutedRan
+  }
+  rewrite isFalse in haltRun
+  cases the_stock_with_more_has_what_the_stock_has[w, g] isStocked
+    as [tagsU formulasMade searchMade]
+  cases a_pair_is_made_of_the_atoms_of_its_parts[w, g] as [wMade gMade]
+  rewrite <- isU in tagsU
+  rewrite <- isU in gMade
+  have valueMade : returns2(madeOf, u, False, True) {
+    cases tagsU as [level3 tagging]
+    symex tagging depth 100 opaque occurs
+    evaluate
+  }
+  exact a_run_within_the_stock_is_proved tagsU gMade valueMade haltRun
+qed
+
+-- The third step: modus ponens, for proofs made of the atoms of u.
+theorem a_refutation_of_goedel_and_a_proof_that_it_halts_make_a_contradiction :
+  forall w g u.
+    u = w :: g -> stocked(w)
+    -> (exists proofs d. returns2(madeOf, u, [proofs, d], True) /\ proves(proofs, d, itLoops(g)))
+    -> (exists e. returns2(madeOf, u, e, True) /\ provesWhateverIsCited(e, itHalts(g)))
+    -> exists proofs d. returns2(madeOf, u, [proofs, d], True) /\ proves(proofs, d, Bot)
+proof
+  intro w g u isU isStocked refuted proved
+  cases the_stock_with_more_has_what_the_stock_has[w, g] isStocked
+    as [tagsU formulasMade searchMade]
+  rewrite <- isU in tagsU
+  exact a_refutation_and_a_proof_made_of_some_atoms_make_a_contradiction_made_of_them tagsU refuted proved
+qed
+
+-- The fourth step: the search finds a proof of what is false made of
+-- the atoms of u.
+theorem the_search_finds_a_contradiction_made_of_its_atoms :
+  forall u.
+    (exists proofs d. returns2(madeOf, u, [proofs, d], True) /\ proves(proofs, d, Bot))
+    -> halts(contradictionSought(u))
+proof
+  exact a_proof_of_what_is_false_made_of_the_atoms_is_found
+qed
+
+-- So the step itself: if g halts, so does the search for a proof of what
+-- is false among the trees made of the atoms of u.
+theorem goedel_halting_makes_the_search_for_a_contradiction_halt :
+  forall w g u.
+    g = goedel(w) -> u = w :: g -> stocked(w) -> halts(g) -> halts(contradictionSought(u))
+proof
+  intro w g u isG isU isStocked halting1
+  have refuted := goedel_halts_only_when_refuted_by_a_proof_made_of_its_atoms[w, g, u] isG isU halting1
+  have proved := goedel_halting_is_proved_by_a_proof_made_of_its_atoms[w, g, u] isG isU isStocked halting1
+  have contradicted :=
+    a_refutation_of_goedel_and_a_proof_that_it_halts_make_a_contradiction[w, g, u]
+      isU isStocked refuted proved
+  exact the_search_finds_a_contradiction_made_of_its_atoms[u] contradicted
+qed

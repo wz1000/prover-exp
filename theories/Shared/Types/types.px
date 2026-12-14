@@ -1,0 +1,170 @@
+-- Types are trees, built by programs. What a type means is given by the
+-- judgements "A type at n" and "a = b in A at n"; the usual typing rules
+-- are theorems about them.
+
+import ../Evaluation/programs
+
+def arrow = fun a b -> Pi a (fun x -> b)
+
+def natToNat = arrow Nat Nat
+
+theorem nat_is_a_type : Nat type at 0
+proof
+  constructor nat
+qed
+
+theorem zero_is_a_number : 0 in Nat at 0
+proof
+  constructor zero
+qed
+
+theorem successor_is_a_number : forall n. n in Nat at 0 -> S :: n in Nat at 0
+proof
+  intro n h
+  constructor succ
+qed
+
+-- Equal numbers are the same tree.
+theorem equal_numbers_are_identical : forall a b. a = b in Nat at 0 -> a = b
+proof
+  intro a
+  induction a
+  { intro b h
+    invert h
+    reflexivity
+  }
+  { intro b h
+    invert h
+    rewrite ih1 h1
+    reflexivity
+  }
+qed
+
+theorem functions_on_numbers_form_a_type : natToNat type at 0
+proof
+  constructor pi
+  { constructor nat }
+  { intro x y h
+    exists Nat Nat
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { constructor nat }
+    }
+  }
+qed
+
+def identity = fun x -> x
+
+theorem identity_is_a_function_on_numbers : identity in natToNat at 0
+proof
+  constructor pi
+  { exact functions_on_numbers_form_a_type }
+  { intro x y h
+    exists Nat x y
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { split
+        { evaluate }
+        { exact h }
+      }
+    }
+  }
+qed
+
+-- Another program for the same function.
+def rebuild = fun x -> case x of { 0 -> 0 ; S :: k -> S :: k }
+
+-- As functions on numbers the two are equal, since they agree on every
+-- number; as trees they are different programs.
+theorem equal_functions_can_be_different_programs :
+  identity = rebuild in natToNat at 0 /\ not (identity = rebuild)
+proof
+  split
+  { constructor pi
+    { exact functions_on_numbers_form_a_type }
+    { intro x y h
+      invert h
+      { exists Nat 0 0
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { constructor zero }
+          }
+        }
+      }
+      { find a = b in Nat at 0 as below
+        exists Nat (S :: a) (S :: b)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { constructor succ }
+          }
+        }
+      }
+    }
+  }
+  { intro same
+    contradiction
+  }
+qed
+
+-- The programs for a type: the trees that are members of it, equal only
+-- when identical.
+define program_for(c, t) := c in Set Tree (Clo [t] code[c, t](Id t c c)) at 0
+
+-- Church's thesis, in the form that survives: every member of a type has
+-- a program, namely itself. That the program cannot be chosen by a
+-- function of the member is the theorem above: equal members can be
+-- different programs.
+theorem every_member_has_a_program :
+  forall t f. t type at 0 -> f in t at 0 -> exists c. program_for(c, t) /\ c = f in t at 0
+proof
+  intro t f isType member
+  have membership : Id t f f type at 0 {
+    constructor id
+    { right
+      reflexivity
+    }
+    { right
+      reflexivity
+    }
+  }
+  exists f
+  split
+  { constructor set with c := Id t f f, w := Refl
+    { constructor set
+      { constructor tree }
+      { intro x y same
+        invert same
+        exists (Id t x x) (Id t x x)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { constructor id
+            { right
+              reflexivity
+            }
+            { right
+              reflexivity
+            }
+          }
+        }
+      }
+    }
+    { constructor tree }
+    { evaluate }
+    { constructor id }
+  }
+  { exact member }
+qed

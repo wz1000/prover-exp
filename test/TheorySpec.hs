@@ -154,32 +154,32 @@ heaviest =
         "the step inside the logic"
         [ rests
             checked
-            "theories/stepinside.px"
+            "theories/Base/Incompleteness/stepinside.px"
             "the_step_is_proved_by_a_proof_made_of_the_atoms_of_the_stock"
         , rests
             checked
-            "theories/accepted.px"
+            "theories/Base/Incompleteness/accepted.px"
             "the_consistency_sentence_is_true_and_not_proved_if_a_proof_of_the_step_theorem_is_made_of_the_stock"
         , rests
             checked
-            "theories/stockedproof.px"
+            "theories/Base/Incompleteness/stockedproof.px"
             "the_step_is_proved_of_the_stock_if_the_checker_accepts_the_proof"
         ]
     , sharing "truth at level two" $ \theories ->
         [ rests
             theories
-            "theories/selectortwo.px"
+            "theories/Base/Reflection/selectortwo.px"
             "no_proof_checked_at_a_level_selected_up_to_two_proves_what_is_false"
         , rests
             theories
-            "theories/selectedbelow.px"
+            "theories/Base/Reflection/selectedbelow.px"
             "a_proof_selected_at_a_level_is_of_the_language_below_the_next"
         , rests
             theories
-            "theories/typingtwo.px"
+            "theories/Shared/Reflection/typingtwo.px"
             "what_a_predicate_unfolds_to_is_true_at_level_two_exactly_when_it_is"
-        , rests theories "theories/firstordertwo.px" "the_language_at_level_one_is_consistent"
-        , restsWith WithMarkov theories "examples/markovreflection.px" "consistency_with_markov_at_two"
+        , rests theories "theories/Base/Reflection/firstordertwo.px" "the_language_at_level_one_is_consistent"
+        , restsWith WithMarkov theories "examples/WithMarkov/Reflection/markovreflection.px" "consistency_with_markov_at_two"
         ]
     ]
 
@@ -201,7 +201,7 @@ tests =
             theorems <- theory computability
             mapM_ (\(_, thm) -> either (Left . show) (Right . (.concl)) (check thm.proof) @?= Right thm.concl) theorems
         ]
-    , restsWith WithMarkov checked "examples/markovkernel.px" "prefix_continuity"
+    , restsWith WithMarkov checked "examples/WithMarkov/Continuity/markovkernel.px" "prefix_continuity"
     , testGroup
         "types"
         [ proves types "nat_is_a_type" (EqType 0 TNat TNat)
@@ -321,7 +321,7 @@ tests =
     , testGroup
         "interpreter"
         [ testCase "it returns a value for code just when the code has it" $ do
-            loaded <- checked "theories/interpreter.px"
+            loaded <- checked "theories/Shared/Evaluation/interpreter.px"
             map fst (reverse loaded.proved)
               @?= [ "max_is_over_both"
                   , "lookup_finds_what_the_variable_is"
@@ -339,7 +339,7 @@ tests =
     , testGroup
         "completeness"
         [ testCase "the theorems of the file are proved without hypotheses" $ do
-            theorems <- theory "theories/completeness.px"
+            theorems <- theory "theories/Shared/Evaluation/completeness.px"
             map fst (reverse theorems)
               @?= [ "spending_one_more"
                   , "spending_one_fewer"
@@ -357,7 +357,7 @@ tests =
     , testGroup
         "termination"
         [ testCase "the theorems of the file are proved without hypotheses" $ do
-            theorems <- theory "theories/termination.px"
+            theorems <- theory "theories/Shared/Checking/termination.px"
             map fst (reverse theorems)
               @?= [ "isNumber_always_returns"
                   , "less_always_returns"
@@ -371,16 +371,16 @@ tests =
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) theorems
         ]
     , sharing "what the checker's functions return for" $ \theories ->
-        [ rests theories "theories/shapes.px" "pairedWith_returns"
-        , rests theories "theories/substitution.px" "avoiding_shaped_ones_returns"
-        , rests theories "theories/running.px" "run_always_returns"
-        , rests theories "theories/unfolding.px" "unfold_returns_shaped"
-        , rests theories "theories/markovtermination.px" "a_level_is_selected_for_every_proof_the_markov_checker_accepts"
+        [ rests theories "theories/Shared/Checking/shapes.px" "pairedWith_returns"
+        , rests theories "theories/Shared/Checking/substitution.px" "avoiding_shaped_ones_returns"
+        , rests theories "theories/Shared/Evaluation/running.px" "run_always_returns"
+        , rests theories "theories/Shared/Checking/unfolding.px" "unfold_returns_shaped"
+        , rests theories "theories/Markov/Checking/markovtermination.px" "a_level_is_selected_for_every_proof_the_markov_checker_accepts"
         ]
     , testGroup
         "the checker written in the language"
         [ testCase "returns a refusal or a shaped sequent, whatever it is given" $ do
-            loaded <- checked "theories/checker.px"
+            loaded <- checked "theories/Shared/Checking/checker.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
             let global name =
                   maybe (assertFailure "a function is missing") pure $
@@ -399,7 +399,7 @@ tests =
                     returns baseChecker (bound I1) (bound IZ) `And` (proved `Or` refused)
                 )
         , testCase "accepts no proof of what is false by the rules of the connectives and of equality" $ do
-            loaded <- checked "theories/consistency.px"
+            loaded <- checked "theories/Base/Reflection/consistency.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
             let global name =
                   maybe (assertFailure "a function is missing") pure $
@@ -415,7 +415,7 @@ tests =
                             )
                 )
         , testCase "accepts no proof of what is false by the rules of the logic of trees" $ do
-            loaded <- checked "theories/firstorder.px"
+            loaded <- checked "theories/Base/Reflection/firstorder.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
             let global name =
                   maybe (assertFailure "a function is missing") pure $
@@ -448,103 +448,103 @@ tests =
                       `Imp` (Ex "i" . Ex "j") (Imp (Equal (bound I1) (bound IZ)) Bot `And` together)
                   )
         ]
-    , testGroup "groups" [rests checked "theories/groups.px" "cayley"]
-    , testGroup "sets" [rests checked "theories/cantor.px" "cantor"]
-    , testGroup "numbers" [rests checked "theories/arithmetic.px" "addition_associates"]
+    , testGroup "groups" [rests checked "theories/Shared/Mathematics/groups.px" "cayley"]
+    , testGroup "sets" [rests checked "theories/Shared/Mathematics/cantor.px" "cantor"]
+    , testGroup "numbers" [rests checked "theories/Shared/Mathematics/arithmetic.px" "addition_associates"]
     , sharing "ordinals" $ \theories ->
-        [ rests theories "theories/ordinals.px" "of_two_ordinals_one_is_below_or_they_are_the_same"
-        , rests theories "theories/induction.px" "transfinite_induction_up_to_epsilon_zero"
-        , rests theories "theories/orders.px" "progressive_by_types"
-        , rests theories "theories/exponentiation.px" "lists_over_a_linear_order_are_linear"
-        , rests theories "theories/epsilon.px" "the_notations_over_a_linear_order_are_linear"
-        , rests theories "theories/ladder.px" "every_rung_of_the_ladder_is_linear"
-        , rests theories "theories/veblen.px" "notations_in_normal_form_are_connected"
-        , rests theories "theories/sums.px" "the_order_up_to_epsilon_omega_is_linear"
+        [ rests theories "theories/Shared/Ordinals/ordinals.px" "of_two_ordinals_one_is_below_or_they_are_the_same"
+        , rests theories "theories/Shared/Ordinals/induction.px" "transfinite_induction_up_to_epsilon_zero"
+        , rests theories "theories/Shared/Ordinals/orders.px" "progressive_by_types"
+        , rests theories "theories/Shared/Ordinals/exponentiation.px" "lists_over_a_linear_order_are_linear"
+        , rests theories "theories/Shared/Ordinals/epsilon.px" "the_notations_over_a_linear_order_are_linear"
+        , rests theories "theories/Shared/Ordinals/ladder.px" "every_rung_of_the_ladder_is_linear"
+        , rests theories "theories/Shared/Ordinals/veblen.px" "notations_in_normal_form_are_connected"
+        , rests theories "theories/Shared/Ordinals/sums.px" "the_order_up_to_epsilon_omega_is_linear"
         , rests
             theories
-            "theories/fixedpoints.px"
+            "theories/Shared/Ordinals/fixedpoints.px"
             "transfinite_induction_up_to_the_first_fixed_point_of_epsilon"
-        , rests theories "theories/wellordering.px" "transfinite_induction_for_a_formula"
+        , rests theories "theories/Shared/Ordinals/wellordering.px" "transfinite_induction_for_a_formula"
         , rests
             theories
-            "theories/liftedzero.px"
+            "theories/Shared/Reflection/liftedzero.px"
             "what_an_identity_of_low_lying_types_says_at_level_zero"
-        , rests theories "theories/lifted.px" "holdsLowAt_returns"
+        , rests theories "theories/Shared/Reflection/lifted.px" "holdsLowAt_returns"
         , rests
             theories
-            "theories/inductionhigh.px"
+            "theories/Shared/Ordinals/inductionhigh.px"
             "induction_along_the_notations_below_epsilon_zero_at_level_one"
         , rests
             theories
-            "theories/orderhigh.px"
+            "theories/Shared/Ordinals/orderhigh.px"
             "induction_at_level_one_gives_induction_at_level_zero"
         , rests
             theories
-            "theories/sumsalong.px"
+            "theories/Shared/Ordinals/sumsalong.px"
             "a_sum_along_a_linear_order_of_linear_orders_is_linear"
-        , rests theories "theories/towers.px" "the_tower_of_height_two_over_omega_is_inductive"
-        , rests theories "theories/typeshigh.px" "what_says_the_everywhere_type_at_level_one"
-        , rests theories "theories/phihigher.px" "induction_gives_induction_a_level_down"
-        , restsAt 3 "theories/phihigher.px" "induction_gives_induction_a_level_down@3"
-        , rests theories "theories/phitwo.px" "the_tower_of_height_three_over_omega_is_inductive"
-        , rests theories "theories/phithree.px" "the_tower_of_height_four_over_omega_is_inductive"
+        , rests theories "theories/Shared/Ordinals/towers.px" "the_tower_of_height_two_over_omega_is_inductive"
+        , rests theories "theories/Shared/Types/typeshigh.px" "what_says_the_everywhere_type_at_level_one"
+        , rests theories "theories/Shared/Ordinals/phihigher.px" "induction_gives_induction_a_level_down"
+        , restsAt 3 "theories/Shared/Ordinals/phihigher.px" "induction_gives_induction_a_level_down@3"
+        , rests theories "theories/Shared/Ordinals/phitwo.px" "the_tower_of_height_three_over_omega_is_inductive"
+        , rests theories "theories/Shared/Ordinals/phithree.px" "the_tower_of_height_four_over_omega_is_inductive"
         , rests
             theories
-            "theories/iterated.px"
+            "theories/Shared/Ordinals/iterated.px"
             "transfinite_induction_up_to_phi_two_of_epsilon_zero"
-        , rests theories "theories/phi.px" "the_terms_are_linearly_ordered"
+        , rests theories "theories/Shared/Ordinals/phi.px" "the_terms_are_linearly_ordered"
         , rests
             theories
-            "theories/phijumps.px"
+            "theories/Shared/Ordinals/phijumps.px"
             "induction_along_the_terms_if_every_jump_keeps_progress"
         , rests
             theories
-            "theories/phiinduction.px"
+            "theories/Shared/Ordinals/phiinduction.px"
             "transfinite_induction_up_to_phi_of_every_number"
-        , rests theories "theories/phihigh.px" "transfinite_induction_up_to_phi_epsilon_zero_zero"
+        , rests theories "theories/Shared/Ordinals/phihigh.px" "transfinite_induction_up_to_phi_epsilon_zero_zero"
         , rests
             theories
-            "theories/phibeyond.px"
+            "theories/Shared/Ordinals/phibeyond.px"
             "transfinite_induction_up_to_phi_of_epsilon_zero_times_two"
         , rests
             theories
-            "theories/jumpshigh.px"
+            "theories/Shared/Ordinals/jumpshigh.px"
             "holding_below_goes_on_through_its_members_at_level_one"
         , rests
             theories
-            "theories/phijumpshigh.px"
+            "theories/Shared/Ordinals/phijumpshigh.px"
             "induction_at_level_one_along_the_terms_over_numbers"
         ]
     , sharing "truth" $ \theories ->
-        [ rests theories "theories/propositions.px" "an_identity_with_a_member_stands"
-        , rests theories "theories/meaning.px" "a_body_makes_a_family"
-        , rests theories "theories/tarski.px" "what_is_true_of_one_is_a_true_existential"
-        , rests theories "theories/among.px" "what_is_in_a_union_is_in_one"
-        , rests theories "theories/environments.px" "binding_keeps_the_value_in"
-        , rests theories "theories/alike.px" "existentials_are_true_alike"
-        , rests theories "theories/filling.px" "an_abstraction_is_true_alike"
-        , rests theories "theories/scopes.px" "an_abstraction_is_scoped"
-        , rests theories "theories/independence.px" "a_formula_without_a_variable_is_unmoved"
-        , rests theories "theories/good.px" "clashing_terms_are_not_equal_in"
-        , rests theories "theories/sequents.px" "induction_is_sound"
-        , rests theories "theories/deciding.px" "what_the_evaluator_finds_is_an_evaluation"
-        , rests theories "theories/clauses.px" "unfold_returns_scoped"
-        , rests theories "theories/folding.px" "running_is_sound"
-        , rests theories "theories/markovchecker.px" "markov_checker_is_consistent_with_evaluation"
-        , restsWith WithMarkov theories "examples/markovevaluation.px" "reflection_with_markov_for_evaluation"
-        , restsWith WithMarkov theories "examples/markovincomplete.px" "conditional_second_incompleteness_with_markov"
-        , restsWith WithMarkov theories "examples/unrestricted.px" "the_markov_diagonal_sentence_is_true_and_undecided"
-        , restsWith WithMarkov theories "examples/packetresult.px" "one_fixed_diagonal_for_both_fragments"
+        [ rests theories "theories/Shared/Types/propositions.px" "an_identity_with_a_member_stands"
+        , rests theories "theories/Shared/Types/meaning.px" "a_body_makes_a_family"
+        , rests theories "theories/Shared/Truth/tarski.px" "what_is_true_of_one_is_a_true_existential"
+        , rests theories "theories/Shared/Mathematics/among.px" "what_is_in_a_union_is_in_one"
+        , rests theories "theories/Shared/Truth/environments.px" "binding_keeps_the_value_in"
+        , rests theories "theories/Shared/Truth/alike.px" "existentials_are_true_alike"
+        , rests theories "theories/Shared/Truth/filling.px" "an_abstraction_is_true_alike"
+        , rests theories "theories/Shared/Truth/scopes.px" "an_abstraction_is_scoped"
+        , rests theories "theories/Shared/Truth/independence.px" "a_formula_without_a_variable_is_unmoved"
+        , rests theories "theories/Shared/Truth/good.px" "clashing_terms_are_not_equal_in"
+        , rests theories "theories/Shared/Reflection/sequents.px" "induction_is_sound"
+        , rests theories "theories/Shared/Evaluation/deciding.px" "what_the_evaluator_finds_is_an_evaluation"
+        , rests theories "theories/Shared/Reflection/clauses.px" "unfold_returns_scoped"
+        , rests theories "theories/Shared/Reflection/folding.px" "running_is_sound"
+        , rests theories "theories/Conditional/Reflection/markovchecker.px" "markov_checker_is_consistent_with_evaluation"
+        , restsWith WithMarkov theories "examples/WithMarkov/Reflection/markovevaluation.px" "reflection_with_markov_for_evaluation"
+        , restsWith WithMarkov theories "examples/WithMarkov/Incompleteness/markovincomplete.px" "conditional_second_incompleteness_with_markov"
+        , restsWith WithMarkov theories "examples/WithMarkov/Incompleteness/unrestricted.px" "the_markov_diagonal_sentence_is_true_and_undecided"
+        , restsWith WithMarkov theories "examples/WithMarkov/Incompleteness/packetresult.px" "one_fixed_diagonal_for_both_fragments"
         , rests
             theories
-            "theories/levels.px"
+            "theories/Base/Reflection/levels.px"
             "a_level_is_selected_for_every_proof_the_checker_accepts"
         , rests
             theories
-            "theories/selectorzero.px"
+            "theories/Base/Reflection/selectorzero.px"
             "a_proof_selected_at_level_zero_proves_what_is_true_at_level_zero"
         , testCase "accepts no proof of what is false by the logic of trees with evaluation" $ do
-            loaded <- theories "theories/firstorder.px"
+            loaded <- theories "theories/Base/Reflection/firstorder.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
             let global name =
                   maybe (assertFailure "a function is missing") pure $
@@ -563,28 +563,28 @@ tests =
     , sharing "truth at level one" $ \theories ->
         [ rests
             theories
-            "theories/selector.px"
+            "theories/Base/Reflection/selector.px"
             "no_proof_checked_at_a_level_selected_below_two_proves_what_is_false"
         , rests
             theories
-            "theories/truthzero.px"
+            "theories/Shared/Truth/truthzero.px"
             "a_true_equality_of_members_of_the_level_below_holds_at_level_zero"
         , rests
             theories
-            "theories/levelsbelow.px"
+            "theories/Shared/Reflection/levelsbelow.px"
             "what_says_only_what_is_folded_does_so_at_the_next_level"
         , rests
             theories
-            "theories/lowering.px"
+            "theories/Shared/Reflection/lowering.px"
             "a_true_equality_of_members_of_the_level_below_holds_at_level_one"
-        , rests theories "theories/typinghigh.px" "unfolding_is_sound_at_level_one_when_it_is_true"
-        , rests theories "theories/soundhigh.px" "the_language_below_is_consistent_at_level_one"
+        , rests theories "theories/Shared/Reflection/typinghigh.px" "unfolding_is_sound_at_level_one_when_it_is_true"
+        , rests theories "theories/Base/Reflection/soundhigh.px" "the_language_below_is_consistent_at_level_one"
         , rests
             theories
-            "theories/typingone.px"
+            "theories/Shared/Reflection/typingone.px"
             "what_a_predicate_unfolds_to_is_true_at_level_one_exactly_when_it_is"
         , testCase "accepts no proof of what is false by the language at level 0" $ do
-            loaded <- theories "theories/firstorderhigh.px"
+            loaded <- theories "theories/Base/Reflection/firstorderhigh.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
             let global name =
                   maybe (assertFailure "a function is missing") pure $
@@ -601,77 +601,77 @@ tests =
                 )
         ]
     , sharing "incompleteness" $ \theories ->
-        [ rests theories "theories/search.px" "the_search_finds_a_tree_made_of_the_atoms"
-        , rests theories "theories/dovetail.px" "dovetail_only_returns_on_success"
-        , rests theories "theories/packets.px" "the_stock_includes_the_coding_symbols"
-        , rests theories "theories/packetsearch.px" "the_packet_search_returns_only_on_a_hit"
-        , rests theories "theories/packetdiagonal.px" "no_proof_over_any_names_proves_the_packet_diagonal_loops"
-        , rests theories "theories/realize.px" "two_fitting_packets_share_one_supply"
+        [ rests theories "theories/Shared/Search/search.px" "the_search_finds_a_tree_made_of_the_atoms"
+        , rests theories "theories/Shared/Search/dovetail.px" "dovetail_only_returns_on_success"
+        , rests theories "theories/Shared/Search/packets.px" "the_stock_includes_the_coding_symbols"
+        , rests theories "theories/Shared/Search/packetsearch.px" "the_packet_search_returns_only_on_a_hit"
+        , rests theories "theories/Shared/Search/packetdiagonal.px" "no_proof_over_any_names_proves_the_packet_diagonal_loops"
+        , rests theories "theories/Shared/Search/realize.px" "two_fitting_packets_share_one_supply"
         , testCase "the spare atom premise agrees with Agda" $ do
-            loaded <- theories "theories/realize.px"
+            loaded <- theories "theories/Shared/Search/realize.px"
             case (.concl) <$> lookup "two_fitting_packets_share_one_supply" loaded.proved of
               Just (Imp premise _) -> AgdaSpec.spareAtoms premise
               _ -> assertFailure "expected the realization theorem with its premise"
-        , rests theories "theories/packetcorrect.px" "the_fixed_diagonal"
-        , rests theories "theories/packetresult.px" "a_fixed_diagonal_under_markov"
-        , rests theories "theories/orbits.px" "recoding_preserves_the_proof_test"
-        , rests theories "theories/orbitproof.px" "recoding_preserves_both_proof_tests"
-        , rests theories "theories/orbitdiagonal.px" "running_the_orbit_diagonal_runs_its_search"
-        , rests theories "theories/proving.px" "every_halting_program_is_proved_to_halt"
-        , rests theories "theories/settling.px" "no_program_finds_proofs_that_settle_halting"
-        , rests theories "theories/unprovable.px" "the_program_is_not_settled_by_its_atoms"
+        , rests theories "theories/Shared/Search/packetcorrect.px" "the_fixed_diagonal"
+        , rests theories "theories/Conditional/Incompleteness/packetresult.px" "a_fixed_diagonal_under_markov"
+        , rests theories "theories/Shared/Search/orbits.px" "recoding_preserves_the_proof_test"
+        , rests theories "theories/Shared/Search/orbitproof.px" "recoding_preserves_both_proof_tests"
+        , rests theories "theories/Shared/Search/orbitdiagonal.px" "running_the_orbit_diagonal_runs_its_search"
+        , rests theories "theories/Base/Incompleteness/proving.px" "every_halting_program_is_proved_to_halt"
+        , rests theories "theories/Base/Incompleteness/settling.px" "no_program_finds_proofs_that_settle_halting"
+        , rests theories "theories/Base/Incompleteness/unprovable.px" "the_program_is_not_settled_by_its_atoms"
         , rests
             theories
-            "theories/reflecting.px"
+            "theories/Base/Incompleteness/reflecting.px"
             "no_program_finds_for_every_program_a_proof_of_whether_it_halts"
-        , rests theories "theories/sentence.px" "a_true_sentence_is_not_proved_by_its_atoms"
-        , rests theories "theories/unrestricted.px" "the_diagonal_sentence_is_true_and_undecided"
+        , rests theories "theories/Base/Incompleteness/sentence.px" "a_true_sentence_is_not_proved_by_its_atoms"
+        , rests theories "theories/Base/Incompleteness/unrestricted.px" "the_diagonal_sentence_is_true_and_undecided"
         , rests
             theories
-            "theories/inconsistency.px"
+            "theories/Base/Incompleteness/inconsistency.px"
             "the_logic_of_trees_with_evaluation_does_not_prove_itself_inconsistent"
-        , rests theories "theories/atoms.px" "a_tree_is_made_of_its_atoms"
-        , rests theories "theories/citing.px" "every_table_extends_the_empty_one"
-        , rests theories "theories/tableextension.px" "a_base_proof_survives_an_initial_table"
+        , rests theories "theories/Shared/Search/atoms.px" "a_tree_is_made_of_its_atoms"
+        , rests theories "theories/Base/Incompleteness/citing.px" "every_table_extends_the_empty_one"
+        , rests theories "theories/Base/Incompleteness/tableextension.px" "a_base_proof_survives_an_initial_table"
         , rests
             theories
-            "theories/derivability.px"
+            "theories/Base/Incompleteness/derivability.px"
             "a_refutation_and_a_proof_made_of_some_atoms_make_a_contradiction_made_of_them"
-        , rests theories "theories/markovincomplete.px" "no_program_finds_markov_proofs_settling_halting"
-        , rests theories "theories/markovextension.px" "what_neither_fragment_can_prove"
-        , rests theories "theories/markovstock.px" "a_true_sentence_has_no_markov_refutation"
-        , rests theories "theories/markovsecond.px" "the_markov_consistency_sentence_is_not_proved_if_the_step_is"
-        , rests theories "theories/finding.px" "what_the_search_finds_is_made_of_the_atoms"
+        , rests theories "theories/Conditional/Incompleteness/markovincomplete.px" "no_program_finds_markov_proofs_settling_halting"
+        , rests theories "theories/Markov/Checking/markovextension.px" "what_neither_fragment_can_prove"
+        , rests theories "theories/Conditional/Incompleteness/markovstock.px" "a_true_sentence_has_no_markov_refutation"
+        , rests theories "theories/Conditional/Incompleteness/markovsecond.px" "the_markov_consistency_sentence_is_not_proved_if_the_step_is"
+        , rests theories "theories/Shared/Search/finding.px" "what_the_search_finds_is_made_of_the_atoms"
         , rests
             theories
-            "theories/contradicting.px"
+            "theories/Base/Incompleteness/contradicting.px"
             "a_proof_of_what_is_false_made_of_the_atoms_is_found"
-        , rests theories "theories/counting.px" "some_count_of_ones_pays_for_any_number"
+        , rests theories "theories/Base/Incompleteness/counting.px" "some_count_of_ones_pays_for_any_number"
         , rests
             theories
-            "theories/secondincompleteness.px"
+            "theories/Base/Incompleteness/secondincompleteness.px"
             "the_search_is_not_proved_to_loop_if_the_steps_are_proved"
         , rests
             theories
-            "theories/steps.px"
+            "theories/Base/Incompleteness/steps.px"
             "goedel_halting_makes_the_search_for_a_contradiction_halt"
         , rests
             theories
-            "theories/unprovedconsistency.px"
+            "theories/Base/Incompleteness/unprovedconsistency.px"
             "the_consistency_sentence_is_true_and_not_proved_if_the_steps_are"
         ]
     ]
   where
-    computability = "theories/computability.px"
-    types = "theories/types.px"
-    parametricity = "theories/parametricity.px"
-    pigeonhole = "theories/pigeonhole.px"
-    depths = "theories/depth.px"
-    determinism = "theories/determinism.px"
-    evaluation = "theories/evaluation.px"
-    bounded = "theories/bounded.px"
-    members = "theories/members.px"
-    recursion = "theories/recursion.px"
+    computability = "theories/Shared/Computability/computability.px"
+    types = "theories/Shared/Types/types.px"
+    parametricity = "theories/Shared/Types/parametricity.px"
+    pigeonhole = "theories/Shared/Mathematics/pigeonhole.px"
+    depths = "theories/Shared/Evaluation/depth.px"
+    determinism = "theories/Shared/Evaluation/determinism.px"
+    evaluation = "theories/Shared/Evaluation/evaluation.px"
+    bounded = "theories/Shared/Evaluation/bounded.px"
+    members = "theories/Shared/Types/members.px"
+    recursion = "theories/Shared/Computability/recursion.px"
     identity = Clo Nil (CVar Zero)
     -- Isect (U 0) (fun x -> Pi x (fun y -> x))
     polymorphicIdentity = TIsect (TUniverse Zero) (Clo Nil (listOf [CQuote "Pi", CVar Zero, constant]))

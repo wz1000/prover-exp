@@ -7,7 +7,7 @@
 -- form, from the greatest to the least, each again a notation; of two,
 -- the lesser has the lesser exponent where they first differ, or is
 -- continued by the other. These are the notations of
--- `theories/ordinals.px`, with one difference: the list is built from
+-- `theories/Shared/Ordinals/ordinals.px`, with one difference: the list is built from
 -- its end, b ∙ a being b with the exponent a put after it, so that
 -- b ∙ a stands for b + ω^a.
 --

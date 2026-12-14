@@ -1,6 +1,6 @@
 # Naming the diagonal and choosing a Markov primitive
 
-The [worked example](../examples/diagonal.px) checks in base mode with `--no-markov`. It splits the continuity argument into two PX theorems that refer to the very same program. It also derives the evaluation form of Markov's principle from a version with one argument and one designated success value.
+The [worked example](../examples/Conditional/Continuity/diagonal.px) checks in base mode with `--no-markov`. It splits the continuity argument into two PX theorems that refer to the very same program. It also derives the evaluation form of Markov's principle from a version with one argument and one designated success value.
 
 ## A run that certifies a prefix
 
@@ -15,7 +15,7 @@ d(i) =
     else f(i)
 ```
 
-Here p is the particular [table search](../examples/continuity.px) called `selectTable(h,f,j,a)`. It tries to find a total g and a numeral m such that H(d) returns a within depth m, g agrees with f below m, and H(g) differs from a. Its trials use finite tables spliced onto prefixes of f. The test in d always finishes. The search can diverge.
+Here p is the particular [table search](../examples/Conditional/Continuity/continuity.px) called `selectTable(h,f,j,a)`. It tries to find a total g and a numeral m such that H(d) returns a within depth m, g agrees with f below m, and H(g) differs from a. Its trials use finite tables spliced onto prefixes of f. The test in d always finishes. The search can diverge.
 
 **Why does a successful depth mean anything?** Suppose the test succeeds at n. Then it succeeds at every `i ≥ n`. If p were to find a counterexample g at depth m, d would agree with g everywhere. Where the test succeeds, d uses g. Where it fails, the index must be below m, so f and g agree there. Thus d would be total in this case and extensionality would give `H(g) = H(d) = a`. That contradicts the search specification. Consequently no table counterexample exists at n. The [density argument](CONTINUITY.md#what-the-search-actually-enumerates) extends this to all total g. This reasoning requires no Markov axiom.
 
@@ -23,7 +23,7 @@ Here p is the particular [table search](../examples/continuity.px) called `selec
 
 ## What was hidden
 
-The [original theorem](../examples/continuitycore.px) constructs p and d within its proof. Its conclusion has the form
+The [original theorem](../examples/Conditional/Continuity/continuitycore.px) constructs p and d within its proof. Its conclusion has the form
 
 ```text
 ∃d. ¬¬∃n. Seen(d,n)  ∧  ∀n. Seen(d,n) → Mod(n).
@@ -31,7 +31,7 @@ The [original theorem](../examples/continuitycore.px) constructs p and d within 
 
 Within a single proof we can open the existential once and retain both facts about d. The difficulty arises when we want to use **two interpretations of the proof**. The witness extractor can read a positive existence statement. The ordinary model can read the universal correctness argument. If we simply keep `∃d n. Seen(d,n)` in the first, it could give us d equal to f. Nothing identifies that d with the one in the second argument.
 
-In [the new example](../examples/diagonal.px) the following notation expands to a finite tree determined by the four inputs.
+In [the new example](../examples/Conditional/Continuity/diagonal.px) the following notation expands to a finite tree determined by the four inputs.
 
 ```text
 diag(h,f,j,a) = fixCode(switchStep(h,f,j,a,selectTable(h,f,j,a)))
@@ -47,7 +47,7 @@ The resulting theorems share that exact tree.
 | `explicit_run` | With the Markov premise, an a, an n, a run giving `H(f) = a` and a run giving `H(diag(h,f,j,a)) = a` at depth n. |
 | `explicit_modulus` | Without Markov, those two runs and the typing premises imply that every competing sequence agreeing below n has the same answer. |
 
-For a fixed h with an ordinary PX proof of membership, use that proof to discharge the higher-order premise before extraction. [`identity_runs_the_diagonal`](../examples/diagonal.px) does this for the identity. Its conclusion under `markovAtAnyDepth()` now fits [`Goal`](../agda/Markov/Kernel/Results.agda). It has universal inputs, a sequence premise, a numeral premise and a positive existential conclusion. With the corresponding derivations available in Agda, `conditional` can extract the runs and ordinary soundness can interpret `explicit_modulus`. The same h, f, j and a determine the code in both.
+For a fixed h with an ordinary PX proof of membership, use that proof to discharge the higher-order premise before extraction. [`identity_runs_the_diagonal`](../examples/Conditional/Continuity/diagonal.px) does this for the identity. Its conclusion under `markovAtAnyDepth()` now fits [`Goal`](../agda/Markov/Kernel/Results.agda). It has universal inputs, a sequence premise, a numeral premise and a positive existential conclusion. With the corresponding derivations available in Agda, `conditional` can extract the runs and ordinary soundness can interpret `explicit_modulus`. The same h, f, j and a determine the code in both.
 
 The Haskell kernel checks this split. A checked import or reconstruction of those proofs in Agda is still needed for an end-to-end Agda result. The argument for a provably typed h does not automatically apply to every h that happens to be a member in the ordinary model.
 
@@ -75,7 +75,7 @@ define markovNil() :=
 
 This defines a formula. It introduces no proof. Its only nonlogical predicate is `Eval`. In particular no type predicate, universe, general truth predicate or quantification over predicates is required.
 
-Why is one result enough? The wrapper `Let c (Quote Nil)` returns `Nil` whenever c returns anything. To test for a particular v, the [acceptance wrapper](../examples/markov.px) runs c, compares its result with v, returns `Nil` on equality and loops on mismatch. Theorems `nil_from_raw` and `raw_from_nil` check both directions with the raw evaluation principle. The [other reductions](MARKOV.md#how-much-search-is-covered) connect this to numeric depths, halting and zero search for total sequences.
+Why is one result enough? The wrapper `Let c (Quote Nil)` returns `Nil` whenever c returns anything. To test for a particular v, the [acceptance wrapper](../examples/Conditional/Continuity/markov.px) runs c, compares its result with v, returns `Nil` on equality and loops on mismatch. Theorems `nil_from_raw` and `raw_from_nil` check both directions with the raw evaluation principle. The [other reductions](MARKOV.md#how-much-search-is-covered) connect this to numeric depths, halting and zero search for total sequences.
 
 ### Three places to put it
 
@@ -95,4 +95,4 @@ The [kernel extension](MARKOV-KERNEL.md) uses the fixed axiom. The inference is 
 
 The [self-checker](../self/check.px) gives the primitive a dedicated citation key. The internal proof shows that its verdict is sound given the axiom in the reflecting theory. [Agda](../agda/Markov/Kernel/Discharge.agda) proves the translation to a derivation from the fixed hypothesis followed by discharge.
 
-Run `cabal run -v0 prover-exp -- examples/diagonal.px` to check the example.
+Run `cabal run -v0 prover-exp -- examples/Conditional/Continuity/diagonal.px` to check the example.

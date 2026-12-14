@@ -1,0 +1,71 @@
+-- The search for a proof of what is false, among the trees made of the
+-- atoms of u, halts if there is such a proof: completeness of the search,
+-- proved about the programs alone.
+
+import ../../../self/contradicting
+import settling
+
+theorem contradicting_returns : forall t. exists a. returns1(contradicting, t, a)
+proof
+  intro t
+  have shape1 := a_tree_is_a_pair_or_not[t]
+  cases shape1 as [x1 rest1 isT]
+  { have shape2 := a_tree_is_a_pair_or_not[rest1]
+    cases shape2 as [x2 rest2 isRest1]
+    { cases areWithEvaluation_returns[x1] as [w1 ran1]
+      cases withEvaluation_returns[x2] as [w2 ran2]
+      cases the_checker_always_returns[t] as [w3 ran3 result3]
+      rewrite isRest1 in isT
+      rewrite isT in ran3
+      rewrite isT
+      cases result3 as [g p isProved gShaped pShaped]
+      { rewrite isProved in ran3
+        evaluate_by_cases closed contradicting areWithEvaluation withEvaluation checkBase
+      }
+      { find w3 = Refused why as isRefused
+        rewrite isRefused in ran3
+        evaluate_by_cases closed contradicting areWithEvaluation withEvaluation checkBase
+      }
+    }
+    { rewrite isT
+      evaluate_by_cases closed contradicting
+    }
+  }
+  { evaluate_by_cases closed contradicting }
+qed
+
+theorem a_proof_of_what_is_false_is_a_contradiction :
+  forall proofs d. proves(proofs, d, Bot) -> returns1(contradicting, [proofs, d], Some True)
+proof
+  intro proofs d proving
+  cases proving as [allOk isWith checking]
+  evaluate
+qed
+
+theorem haltsIfContradicted_returns_what_the_search_finds :
+  forall u t b.
+    returns2(search, contradicting, u, t :: b) -> returns1(contradicting, t, Some b)
+    -> returns1(haltsIfContradicted, u, b)
+proof
+  intro u t b searching found
+  evaluate
+qed
+
+theorem a_proof_of_what_is_false_made_of_the_atoms_is_found :
+  forall u.
+    (exists proofs d. returns2(madeOf, u, [proofs, d], True) /\ proves(proofs, d, Bot))
+    -> halts(App (Quote haltsIfContradicted) (Quote u))
+proof
+  intro u some
+  cases some as [proofs d made proving]
+  have found := a_proof_of_what_is_false_is_a_contradiction proving
+  have answering : answers(contradicting) {
+    intro t
+    exact contradicting_returns[t]
+  }
+  cases the_search_finds_a_tree_made_of_the_atoms answering made found as [t b searching tested]
+  have returned := haltsIfContradicted_returns_what_the_search_finds searching tested
+  cases returned as [k run]
+  exists k b
+  exact run
+qed

@@ -1,0 +1,173 @@
+-- Goedel's second incompleteness theorem for the logic of trees with
+-- evaluation, given what the logic must prove of itself for it.
+--
+-- The consistency of the logic is taken here as one sentence: that the
+-- search for a proof of what is false, among the trees made of the atoms
+-- of a stock u, does not halt. The theorem is about that sentence, not
+-- about the consistency the language proves of the logic, which is a
+-- scheme (S. Artemov, "Provability of Consistency", arXiv:2611.31591).
+--
+-- Let w have the atoms of the rules and formulas used, and of the
+-- functions those formulas run, let g be goedel(w) and u the stock w :: g.
+-- If the logic proves, by a proof made of the atoms of u, that if g halts
+-- then the search halts, then no proof made of the atoms of u proves that
+-- the search does not halt: with that step it would make one that g does
+-- not halt, which there is not. The step comes from four the logic would
+-- have to prove of itself: that g halts only when a proof made of the
+-- atoms of u says it does not; that if g halts, a proof made of them says
+-- so; that two such proofs make one of what is false; and that the search
+-- finds such a proof of what is false.
+--
+-- The statements name g and u by equations: written out, goedel(w)
+-- holds the whole of the checker.
+
+import ../../../self/contradicting
+import derivability
+import unprovable
+
+notation contradictionSought(u) := App (Quote haltsIfContradicted) (Quote u)
+
+-- The stock has the atoms of the rules and formulas, and of the search
+-- and of the functions the formulas run.
+define stocked(w) :=
+  returns2(madeOf, w, theTags(), True)
+  /\ returns2(madeOf, w, haltsIfContradicted :: formulaClosures(), True)
+
+-- d, made of the atoms of u, proves p whatever the proofs it cites.
+define provedOfStock(u, d, p) := returns2(madeOf, u, d, True) /\ provesWhateverIsCited(d, p)
+
+theorem what_is_made_of_a_stock_is_made_of_it_with_more :
+  forall w g t. returns2(madeOf, w, t, True) -> returns2(madeOf, w :: g, t, True)
+proof
+  intro w g t made
+  have widen : forall x. returns2(occurs, x, w, True) -> returns2(occurs, x, w :: g, True) {
+    intro x occurring
+    exact what_occurs_in_the_first_occurs_in_the_pair[x, w, g] occurring
+  }
+  exact what_is_made_of_some_atoms_is_made_of_more made widen
+qed
+
+theorem the_stock_with_more_has_what_the_stock_has :
+  forall w g.
+    stocked(w)
+    -> returns2(madeOf, w :: g, theTags(), True)
+       /\ returns2(madeOf, w :: g, formulaClosures(), True)
+       /\ returns2(madeOf, w :: g, contradictionSought(w :: g), True)
+proof
+  intro w g isStocked
+  cases isStocked as [tagged closured]
+  have tagsU := what_is_made_of_a_stock_is_made_of_it_with_more[w, g] tagged
+  have closuresU := what_is_made_of_a_stock_is_made_of_it_with_more[w, g] closured
+  cases the_parts_are_made_of_the_atoms_the_pair_is closuresU as [searchMade formulasMade]
+  have itself := a_tree_is_made_of_its_atoms[w :: g]
+  split
+  { exact tagsU }
+  { split
+    { exact formulasMade }
+    { cases tagsU as [level running]
+      symex running depth 100 opaque occurs
+      evaluate
+    }
+  }
+qed
+
+-- With a proof that g halting leads to the search halting, a proof that
+-- the search does not halt would make one that g does not; and none made
+-- of the atoms of u does.
+theorem the_search_is_not_proved_to_loop_if_the_step_is_proved :
+  rightAboutHalting()
+  -> forall w g u h.
+       g = goedel(w) -> u = w :: g -> stocked(w)
+       -> provedOfStock(u, h, Imp itHalts(g) itHalts(contradictionSought(u)))
+       -> forall proofs d.
+            returns2(madeOf, u, [proofs, d], True)
+            -> not proves(proofs, d, itLoops(contradictionSought(u)))
+proof
+  intro isRight w g u h isG isU isStocked step proofs d made proving
+  cases step as [hMade leading]
+  have composed := a_refutation_is_carried_back_along_a_proved_implication proving leading
+  cases the_stock_with_more_has_what_the_stock_has[w, g] isStocked
+    as [tagsU formulasMade searchMade]
+  cases a_pair_is_made_of_the_atoms_of_its_parts[w, g] as [wMade gMade]
+  rewrite <- isU in tagsU
+  rewrite <- isU in searchMade
+  rewrite <- isU in gMade
+  cases the_parts_are_made_of_the_atoms_the_pair_is made as [proofsMade restMade]
+  cases the_parts_are_made_of_the_atoms_the_pair_is restMade as [dMade nilMade]
+  have composedMade :=
+    what_composing_makes_is_made_of_the_atoms_of_its_parts tagsU dMade hMade gMade searchMade
+  have allMade :
+    returns2(
+      madeOf, u, [proofs, composing(d, h, itHalts(g), itHalts(contradictionSought(u)))], True) {
+    evaluate
+  }
+  rewrite isU in allMade
+  rewrite isG in allMade
+  rewrite isU in composed
+  rewrite isG in composed
+  exact (that_it_does_not_halt_is_not_proved_by_its_atoms isRight)[w] allMade composed
+qed
+
+-- The four steps, said inside the logic. g halts only when a proof made
+-- of the atoms of u says it does not; this is what g does.
+notation refutedIfItHalts(g, u) := Imp itHalts(g) provedFrom(u, itLoops(g))
+
+-- If g halts, a proof made of the atoms of u, whatever it cites, says so:
+-- completeness for its halting, inside the logic.
+notation provedToHaltIfItHalts(g, u) := Imp itHalts(g) provedWhateverIsCitedFrom(u, itHalts(g))
+
+-- A proof that g does not halt and one that it does make a proof of what
+-- is false, all made of the atoms of u: modus ponens, inside the logic.
+notation contradictedByBoth(g, u) :=
+  Imp provedFrom(u, itLoops(g)) (Imp provedWhateverIsCitedFrom(u, itHalts(g)) provedFrom(u, Bot))
+
+-- The search finds a proof of what is false made of the atoms of u, if
+-- there is one: completeness of the search, inside the logic.
+notation foundIfProved(u) := Imp provedFrom(u, Bot) itHalts(contradictionSought(u))
+
+notation theSteps(g, u, d1, d2, d3, d4) :=
+  composingFour(
+    d1, d2, d3, d4, itHalts(g), provedFrom(u, itLoops(g)), provedWhateverIsCitedFrom(u, itHalts(g)),
+    provedFrom(u, Bot), itHalts(contradictionSought(u)))
+
+-- So if the logic proves the four steps by proofs made of the atoms of
+-- u, no proof made of them proves that the search does not halt.
+theorem the_search_is_not_proved_to_loop_if_the_steps_are_proved :
+  rightAboutHalting()
+  -> forall w g u d1 d2 d3 d4.
+       g = goedel(w) -> u = w :: g -> stocked(w)
+       -> provedOfStock(u, d1, refutedIfItHalts(g, u))
+       -> provedOfStock(u, d2, provedToHaltIfItHalts(g, u))
+       -> provedOfStock(u, d3, contradictedByBoth(g, u))
+       -> provedOfStock(u, d4, foundIfProved(u))
+       -> forall proofs d.
+            returns2(madeOf, u, [proofs, d], True)
+            -> not proves(proofs, d, itLoops(contradictionSought(u)))
+proof
+  intro isRight w g u d1 d2 d3 d4 isG isU isStocked step1 step2 step3 step4
+  cases step1 as [made1 proving1]
+  cases step2 as [made2 proving2]
+  cases step3 as [made3 proving3]
+  cases step4 as [made4 proving4]
+  have composed := the_steps_to_a_contradiction_compose proving1 proving2 proving3 proving4
+  cases the_stock_with_more_has_what_the_stock_has[w, g] isStocked
+    as [tagsU formulasMade searchMade]
+  cases a_pair_is_made_of_the_atoms_of_its_parts[w, g] as [wMade gMade]
+  rewrite <- isU in tagsU
+  rewrite <- isU in formulasMade
+  rewrite <- isU in searchMade
+  rewrite <- isU in gMade
+  have composedMade :=
+    what_composing_four_makes_is_made_of_the_atoms_of_its_parts
+      tagsU formulasMade made1 made2 made3 made4 gMade searchMade
+  have step :
+    provedOfStock(
+      u, theSteps(g, u, d1, d2, d3, d4), Imp itHalts(g) itHalts(contradictionSought(u))) {
+    split
+    { exact composedMade }
+    { exact composed }
+  }
+  exact
+    (the_search_is_not_proved_to_loop_if_the_step_is_proved isRight)[w, g, u]
+      isG isU isStocked step
+qed
