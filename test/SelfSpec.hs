@@ -1,8 +1,10 @@
 module SelfSpec (tests) where
 
+import Control.Monad (foldM)
 import Data.Either (isLeft, isRight)
 import Data.List (find)
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.IO qualified as Text
@@ -170,6 +172,78 @@ identity, selfApply :: Tree
 identity = CLam (CQuote Nil) (CVar Zero)
 selfApply = CLam (CQuote Nil) (CApp (CVar Zero) (CVar Zero))
 
+orbits :: TestTree
+orbits = withResource ((.context.globals) <$> loaded "examples/orbits.px") (const (pure ())) $ \programs ->
+  let call name args = do
+        f <- function programs name
+        either (assertFailure . show) pure (foldM (answer 10000000) f args)
+      slot n = "Slot" :. numeral n
+      some t = list ["Some", t]
+      simulated checker names bundle = do
+        f <- function programs checker
+        packet <- call "recode" [names, bundle]
+        result <- call "slotCall" [numeral 80, f, packet]
+        ordinary <- either (assertFailure . show) pure (answer budget f bundle)
+        expected <- call "recode" [names, ordinary]
+        result @?= some expected
+   in testGroup
+        "proof search up to renaming"
+        [ testCase "height two has exactly the orbits of four available names" $ do
+            let atoms = ["p", "q", "r", "s"]
+                grow ts = atoms ++ [a :. b | a <- ts, b <- ts]
+            concrete <- mapM (\t -> call "representative" [Nil, t]) (grow (grow atoms))
+            result <- call "branches" [numeral 2, Nil, Zero]
+            branches <- maybe (assertFailure "expected branches") pure (unlist result)
+            let symbolic = [t | t :. _ <- branches]
+            length branches @?= 28
+            Set.size (Set.fromList symbolic) @?= 28
+            Set.fromList symbolic @?= Set.fromList concrete
+        , testCase "search advances past insufficient depth and repeated names" $ do
+            let distinct = CEq (CVar Zero) (CVar (Succ Zero)) (CQuote "False") (CQuote "True")
+                test = Clo Nil (CSplit (CVar Zero) distinct (CQuote "False"))
+            call "orbitRound" [Zero, Nil, test] >>= (@?= "None")
+            call "seekOrbit" [Zero, Nil, test] >>= (@?= slot 0 :. slot 1)
+        , testCase "fixed names and the literal marker survive quotation" $ do
+            let tree = CQuote (list ["Slot", "p", "q", "p"])
+                expected = CQuote (list ["Slot" :. "Slot", slot 0, slot 1, slot 0])
+                test = Clo (list ["Slot"]) (CQuote "target")
+            fixed <- call "basis" [test]
+            call "representative" [fixed, tree] >>= (@?= expected)
+            escaped <- call "literal" [test]
+            call "recode" [list ["p", "q"], test] >>= (@?= escaped)
+            call "representative" [fixed, list ["True", "target", "p"]]
+              >>= (@?= list ["True", "target", slot 0])
+            call "restore" [list ["p", "q"], expected] >>= (@?= tree)
+            let split = CSplit (CQuote (slot 0)) (CQuote "Pair") (CQuote "Atom")
+            call "slotEval" [Zero, Nil, split] >>= (@?= some "Atom")
+            call "slotEval" [Zero, slot 0, CVar Zero] >>= (@?= "None")
+        , testCase "two binders must be distinct to bind the outer variable" $ do
+            proofTree <- call "generalize" [slot 0, slot 1]
+            call "main" [] >>= (@?= proofTree)
+            test <- function programs "testTwo"
+            captured <- call "generalize" [slot 0, slot 0]
+            call "slotCall" [numeral 50, test, captured] >>= (@?= some "False")
+            call "slotCall" [Zero, test, proofTree] >>= (@?= "None")
+            call "slotCall" [numeral 50, test, proofTree] >>= (@?= some "True")
+            call "checkBase" [proofTree] >>= (@?= list ["Refused", "Refl"])
+        , testCase "a citation key is shared with its use" $ do
+            let entry = "p" :. list ["Refl", list ["Const", "A"]]
+                cite key = list [list [entry], list ["Cite", key]]
+            simulated "checkBase" (list ["p"]) (cite "p")
+            simulated "checkBase" (list ["p", "q"]) (cite "q")
+        , testCase "EvalRun sees an atom and charges the original steps" $ do
+            let code = CSplit (CQuote "p") (CQuote "wrong") (CQuote "p")
+                proof steps = Proof (EvalRun steps Nil code)
+            assertBool "three steps suffice" (isRight (check (proof 3)))
+            assertBool "two steps do not" (isLeft (check (proof 2)))
+            simulated "checkBase" (list ["p"]) (Encode.bundle (proof 3))
+            simulated "checkBase" (list ["p"]) (Encode.bundle (proof 2))
+        , testCase "the Markov citation retains its mode" $ do
+            let bundle = Encode.bundle (Proof MarkovNil)
+            simulated "checkBase" Nil bundle
+            simulated "checkMarkov" Nil bundle
+        ]
+
 tests :: TestTree
 tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pure ())) $ \self ->
   testGroup
@@ -191,6 +265,7 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
         answer budget extended (list [Nil, quoted]) @?= Right (Encode.verdict (checkWith WithMarkov nested))
         answer budget base (list [Nil, quoted]) @?= Right (list ["Refused", "Cite"])
         answer budget extended (list [Nil, list ["MarkovNil", "Bot"]]) @?= Right (list ["Refused", "Proof"])
+    , orbits
     , theory self "examples/markovrule.px"
     , testGroup
         "accepts what the kernel accepts"

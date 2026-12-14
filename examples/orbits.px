@@ -1,0 +1,18 @@
+import ../self/orbits
+
+def twoNames = All (All (Equal (Bound 1) (Bound 1)))
+
+def generalize = fun x y -> [[], AllI x (AllI y (Refl (Free x)))]
+
+def testTwo = acceptsProof checkBase twoNames
+
+def tryNames = fun branch ->
+  case branch of
+    { (Slot :: i) :: n -> None
+    ; (x :: y) :: n ->
+        case slotCall 50 testTwo (generalize x y) of
+          { Some True -> Some (generalize x y) ; _ -> None }
+    }
+
+def main = case firstAnswer tryNames (branches 1 [] 0) of
+  { Some (branch :: proofTree) -> proofTree ; _ -> None }

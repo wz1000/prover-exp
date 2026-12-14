@@ -1,0 +1,156 @@
+-- Proof search up to simultaneous renaming of atoms.
+
+import meaning
+import settling
+
+-- A literal Slot is escaped. No encoded tree is the bare marker.
+def rec literal = fun t ->
+  case t of { Slot -> Slot :: Slot ; l :: r -> literal l :: literal r ; _ -> t }
+
+-- The first index of a name in the table.
+def rec position = fun names a ->
+  case names of
+    { x :: rest ->
+        if a == x then Some 0
+        else case position rest a of { Some i -> Some (S :: i) ; _ -> None }
+    ; _ -> None
+    }
+
+def rec recode = fun names t ->
+  case t of
+    { x :: y -> recode names x :: recode names y
+    ; _ -> case position names t of { Some i -> Slot :: i ; _ -> literal t }
+    }
+
+def rec restore = fun names t ->
+  case t of
+    { Slot :: Slot -> Slot
+    ; Slot :: i -> nth i names
+    ; x :: y -> restore names x :: restore names y
+    ; _ -> t
+    }
+
+-- Number extra names once, in order of first occurrence across the bundle.
+def rec extras = fun fixed seen t ->
+  case t of
+    { x :: y -> extras fixed (extras fixed seen x) y
+    ; _ -> if member t fixed then seen else if member t seen then seen else joined seen [t]
+    }
+
+def representative = fun fixed t -> recode (extras fixed [] t) t
+
+-- As in evalAt, with slots treated as atoms at both pair eliminations.
+def rec slotFetch = fun env n ->
+  case env of
+    { Slot :: i -> None
+    ; u :: rest -> case n of { 0 -> Some u ; S :: m -> slotFetch rest m ; _ -> None }
+    ; _ -> None
+    }
+
+def rec slotEval = fun k env code ->
+  case code of
+    { Var n -> slotFetch env n
+    ; Quote v -> Some v
+    ; Pair a b ->
+        case slotEval k env a of
+          { Some x -> case slotEval k env b of { Some y -> Some (x :: y) ; _ -> None }
+          ; _ -> None
+          }
+    ; Lam e b -> case slotEval k env e of { Some s -> Some (Clo s b) ; _ -> None }
+    ; App f a ->
+        case k of
+          { S :: j ->
+              case slotEval j env f of
+                { Some g ->
+                    case closureParts g of
+                      { Some (s :: b) ->
+                          case slotEval j env a of { Some u -> slotEval j (u :: s) b ; _ -> None }
+                      ; _ -> None
+                      }
+                ; _ -> None
+                }
+          ; _ -> None
+          }
+    ; Let a b -> case slotEval k env a of { Some u -> slotEval k (u :: env) b ; _ -> None }
+    ; Split s a b ->
+        case slotEval k env s of
+          { Some w -> case w of
+              { Slot :: i -> slotEval k env b
+              ; x :: y -> slotEval k (x :: y :: env) a
+              ; _ -> slotEval k env b
+              }
+          ; _ -> None
+          }
+    ; Eq a b t e ->
+        case slotEval k env a of
+          { Some x ->
+              case slotEval k env b of
+                { Some y -> if x == y then slotEval k env t else slotEval k env e
+                ; _ -> None
+                }
+          ; _ -> None
+          }
+    ; _ -> None
+    }
+
+-- Each branch carries the next unused number after its tree.
+def rec earlier = fun n ->
+  case n of { S :: j -> (Slot :: j) :: earlier j ; _ -> [] }
+
+def choices = fun fixed n ->
+  joined (map (fun x -> x :: n) (joined (earlier n) fixed)) [(Slot :: n) :: (S :: n)]
+
+def rec extendLeft = fun rights lefts ->
+  case lefts of
+    { (x :: n) :: rest ->
+        joined (map (fun branch -> case branch of { y :: m -> (x :: y) :: m }) (rights n))
+          (extendLeft rights rest)
+    ; _ -> []
+    }
+
+def rec branches = fun height fixed n ->
+  let leaves = choices fixed n in
+  case height of
+    { S :: h ->
+        let shorter = branches h fixed in
+        joined leaves (extendLeft shorter (shorter n))
+    ; _ -> leaves
+    }
+
+def rec vocabulary = fun t ->
+  case t of { l :: r -> union (vocabulary l) (vocabulary r) ; _ -> [t] }
+
+def basis = fun test ->
+  vocabulary [Nil, Z, S, Clo, Var, Quote, Pair, Lam, App, Let, Split, Eq, True, test]
+
+def acceptsProof = fun checker goal t ->
+  case t of
+    { [proofs, d] ->
+        if both (areWithEvaluation proofs) (withEvaluation d)
+          then checker t == Proved [] goal
+          else False
+    ; _ -> False
+    }
+
+def slotCall = fun k test bundle -> slotEval k [] (App (Quote test) (Quote bundle))
+
+def orbitRound = fun k fixed test ->
+  let tryBranch = fun branch ->
+    case branch of { t :: n -> case slotCall k test t of { Some True -> Some t ; _ -> None } }
+  in case firstAnswer tryBranch (branches k fixed 0) of
+    { Some (branch :: t) -> Some t ; _ -> None }
+
+def rec seekOrbit = fun k fixed test ->
+  case orbitRound k fixed test of
+    { Some t -> t
+    ; _ -> seekOrbit (S :: k) fixed test
+    }
+
+def proofOrbit = fun checker goal ->
+  let test = acceptsProof checker goal in
+  seekOrbit 0 (map literal (basis test)) (literal test)
+
+def orbitRefuter = fun checker x -> proofOrbit checker (loopsFormula (App (Quote x) (Quote x)))
+
+def orbitGoedel = fun checker ->
+  let f = orbitRefuter checker in App (Quote f) (Quote f)
