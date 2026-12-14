@@ -1,0 +1,175 @@
+-- The Hardy hierarchy over another function, and a climb of diagonals
+-- from the Hardy function at ε₀, total by the same induction.
+--
+-- Over a step function g: H^g_0(n) = n, H^g_(a+1)(n) = H^g_a(g(n)) and
+-- H^g_λ(n) = H^g_(λ at n)(n), so that H is the hierarchy over n + 1. If g
+-- returns a numeral on every numeral, so does every H^g_a with a below
+-- ε₀. Starting from the Hardy function at ε₀ and taking, at each height,
+-- the diagonal n ↦ H^g_(tower n)(n) of the hierarchy over the function
+-- before gives one function at each height; their diagonal returns a
+-- numeral on every numeral too.
+
+import hardy
+
+def rec hardyOver = fun g a n ->
+  case a of
+    { x :: xs -> hardyOver g (lowered a n) (if isSuccessor a then g n else n)
+    ; _ -> n
+    }
+
+def oneMore = fun n -> S :: n
+
+theorem hardy_over_one_more_at_omega_doubles_three : returns3(hardyOver, oneMore, [[[]]], 3, 6)
+proof
+  evaluate
+qed
+
+-- The hierarchy over g, as a function of a notation and a numeral.
+notation over(g) := Clo [g] code[a, g](hardyOver g a)
+
+define totalOnNumerals(g) := forall n. numeral(n) -> exists m. returns1(g, n, m) /\ numeral(m)
+
+theorem the_hierarchy_over_runs_as_hardyOver :
+  forall g a n r. returns3(hardyOver, g, a, n, r) -> returns2(over(g), a, n, r)
+proof
+  intro g a n r ran
+  evaluate
+qed
+
+theorem hardyOver_runs_as_the_hierarchy_over :
+  forall g a n r. returns2(over(g), a, n, r) -> returns3(hardyOver, g, a, n, r)
+proof
+  intro g a n r ran
+  cases ran as [level running]
+  symex running depth 2 opaque hardyOver
+  symex running1 depth 3
+  evaluate
+qed
+
+-- H^g_a(n) is H^g_b(m) for the notation b that a steps down to at n,
+-- where m is g(n) or n.
+theorem the_hierarchy_over_a_total_function_steps_like_hardy :
+  forall g. totalOnNumerals(g) -> stepsLikeHardy(over(g), returnsNumeral)
+proof
+  intro g total
+  cases a_numeral_is_kept_by_hardy as [answering atZero atStep]
+  split { exact answering }
+  { split
+    { intro n isN
+      split { evaluate } { exact atZero[n] isN }
+    }
+    { intro x xs n b isN ranB
+      cases isSuccessor_returns[x :: xs] as [w ranW]
+      by_cases w = True as isSucc
+      { rewrite isSucc in ranW
+        cases total[n] isN as [m ranG isM]
+        exists m
+        split { exact isM }
+        { intro r ranR keptR
+          have lower := hardyOver_runs_as_the_hierarchy_over ranR
+          have whole : returns3(hardyOver, g, x :: xs, n, r) {
+            cases ranG as [level call]
+            symex call depth 1
+            evaluate
+          }
+          split { exact the_hierarchy_over_runs_as_hardyOver whole }
+          { cases keptR as [level call]
+            symex call depth 4 opaque isNumber
+            evaluate
+          }
+        }
+      }
+      { exists n
+        split { exact isN }
+        { intro r ranR keptR
+          have lower := hardyOver_runs_as_the_hierarchy_over ranR
+          have whole : returns3(hardyOver, g, x :: xs, n, r) { evaluate }
+          split { exact the_hierarchy_over_runs_as_hardyOver whole } { exact keptR }
+        }
+      }
+    }
+  }
+qed
+
+-- Over a function that returns a numeral on every numeral, H^g_a does
+-- for every a below ε₀.
+theorem the_hierarchy_over_a_total_function_returns_numerals :
+  forall g a n.
+    totalOnNumerals(g) -> ordinal(a) -> numeral(n)
+    -> exists r. returns3(hardyOver, g, a, n, r) /\ numeral(r)
+proof
+  intro g a n total aOk isN
+  cases what_steps_like_hardy_keeps_its_property_below_epsilon_zero[returnsNumeral, over(g), a, n]
+    (the_hierarchy_over_a_total_function_steps_like_hardy[g] total) aOk isN
+    as [r ran kept]
+  exists r
+  split { exact hardyOver_runs_as_the_hierarchy_over ran }
+  { cases kept as [level call]
+    symex call depth 4 opaque isNumber
+    evaluate
+  }
+qed
+
+-- The diagonal of the hierarchy over g: n ↦ H^g_(tower n)(n).
+def overDiagonal = fun g n -> hardyOver g (tower n) n
+
+notation diagonalOver(g) := Clo [g] code[n, g](overDiagonal g n)
+
+theorem the_diagonal_over_a_total_function_is_total :
+  forall g. totalOnNumerals(g) -> totalOnNumerals(diagonalOver(g))
+proof
+  intro g total n isN
+  cases a_tower_is_an_ordinal[n] as [t ranT tOk]
+  cases the_hierarchy_over_a_total_function_returns_numerals[g, t, n] total tOk isN
+    as [r ran isR]
+  exists r
+  split { evaluate } { exact isR }
+qed
+
+-- At height 0 the Hardy function at ε₀, and at height k + 1 the diagonal
+-- of the hierarchy over the function at height k.
+def rec climbing = fun k ->
+  case k of
+    { S :: j -> Clo [climbing j] (App (App (Quote overDiagonal) (Var 1)) (Var 0))
+    ; _ -> hardyAtEpsilonZero
+    }
+
+theorem every_height_is_total :
+  forall k. numeral(k) -> exists g. returns1(climbing, k, g) /\ totalOnNumerals(g)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro kOk
+    cases kOk as [level testing]
+    symex testing depth 4 opaque isNumber
+    exists hardyAtEpsilonZero
+    split { evaluate } { exact hardy_at_epsilon_zero_returns_a_numeral }
+  }
+  { intro kOk
+    cases kOk as [level testing]
+    symex testing depth 4 opaque isNumber
+    have tailOk : numeral(tail) { evaluate }
+    cases forTail tailOk as [g ranG totalG]
+    exists diagonalOver(g)
+    split { evaluate }
+    { exact the_diagonal_over_a_total_function_is_total[g] totalG }
+  }
+qed
+
+-- The function at height n, at n.
+def climbingDiagonal = fun n -> climbing n n
+
+theorem the_climbing_diagonal_returns_a_numeral :
+  forall n. numeral(n) -> exists r. returns1(climbingDiagonal, n, r) /\ numeral(r)
+proof
+  intro n isN
+  cases every_height_is_total[n] isN as [g ranG totalG]
+  cases totalG[n] isN as [r ran isR]
+  exists r
+  split
+  { cases ran as [level call]
+    symex call depth 1
+    evaluate
+  }
+  { exact isR }
+qed

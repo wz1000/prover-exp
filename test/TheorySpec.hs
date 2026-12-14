@@ -749,6 +749,7 @@ tests =
         , rests theories "theories/Shared/Ordinals/wellordering.px" "transfinite_induction_for_a_formula"
         , rests theories "theories/Shared/Ordinals/hardy.px" "hardy_at_epsilon_zero_returns_a_numeral"
         , rests theories "theories/Shared/Ordinals/hardyvalues.px" "hardy_at_omega_squared"
+        , rests theories "theories/Shared/Ordinals/hardyover.px" "the_climbing_diagonal_returns_a_numeral"
         , rests
             theories
             "theories/Shared/Reflection/liftedzero.px"
