@@ -18,7 +18,7 @@ qed
 
 theorem the_amplifier_competes :
   forall stock n a i. allBudgetsScore(stock) -> tick(n) -> beepingScore(stock, n, a) ->
-    tick(i) -> slot(n, stock, i, Some amplified(contest(stock))) ->
+    tick(i) -> slot(n, stock, i, Some amplified(beepingContest(stock))) ->
     exists xs y r. contends(stock, n, r) /\ scorePath(stock, a, n :: xs, y) /\
       tick(y) /\ before(y, r)
 proof
@@ -32,14 +32,14 @@ proof
   cases best as [last guests] cases last as [isA never]
   have isY := inputs_on_a_priced_path_are_numbers isN cost isA finish
   exists (a :: t) y r split
-  { exists i amplified(contest(stock)) g split { exact isI }
+  { exists i amplified(beepingContest(stock)) g split { exact isI }
     { split { exact present }
       { split { exact call } { split { exact digits } { exact answer } } } } }
   { split { exact way } { split { exact isY } { exact larger } } }
 qed
 
 theorem every_larger_champion_beats_the_self_selected_iterate :
-  forall stock. hasStock(stock, amplified(contest(stock))) ->
+  forall stock. hasStock(stock, amplified(beepingContest(stock))) ->
     exists b. tick(b) /\
       (forall n a w. allBudgetsScore(stock) -> tick(n) -> byTick(b, n) ->
         beepingScore(stock, n, a) -> champion(stock, n, w) ->

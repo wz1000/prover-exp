@@ -4,7 +4,7 @@ import scores
 def beeping = fun stock n -> lastBeep (schedule stock n)
 def higherBeaver = fun stock -> amplify (beeping stock)
 
-notation contest(stock) := Clo [stock] code[n, stock](lastBeep (schedule stock n))
+notation beepingContest(stock) := Clo [stock] code[n, stock](lastBeep (schedule stock n))
 
 define allBudgetsScore(stock) :=
   forall n. tick(n) -> exists t. beepingScore(stock, n, t)
@@ -15,19 +15,19 @@ define scorePath(stock, k, xs, y) :=
     exists a b rest. returns2(skipAnswers, i, xs, a :: b :: rest) /\ tick(a) /\ beepingScore(stock, a, b))
 
 theorem the_contest_program :
-  forall stock. applies(beeping, stock, contest(stock))
+  forall stock. applies(beeping, stock, beepingContest(stock))
 proof
   intro stock evaluate
 qed
 
 theorem the_contest_stream :
-  forall stock n. applies(contest(stock), n, beeper(diary(stock, n)))
+  forall stock n. applies(beepingContest(stock), n, beeper(diary(stock, n)))
 proof
   intro stock n evaluate
 qed
 
 theorem the_contest_is_numerical :
-  forall stock. contestant(contest(stock))
+  forall stock. contestant(beepingContest(stock))
 proof
   intro stock n isN
   exists beeper(diary(stock, n)) split { exact the_contest_stream[stock, n] }
@@ -43,7 +43,7 @@ proof
 qed
 
 theorem the_contest_is_decisive_if_all_budgets_score :
-  forall stock. allBudgetsScore(stock) -> decisive(contest(stock))
+  forall stock. allBudgetsScore(stock) -> decisive(beepingContest(stock))
 proof
   intro stock scores n isN
   cases scores isN as [t best]
@@ -52,12 +52,12 @@ proof
 qed
 
 theorem the_higher_beaver_always_produces_numbers :
-  forall stock. applies(higherBeaver, stock, amplified(contest(stock))) /\
-    contestant(amplified(contest(stock)))
+  forall stock. applies(higherBeaver, stock, amplified(beepingContest(stock))) /\
+    contestant(amplified(beepingContest(stock)))
 proof
   intro stock split
   { have first := the_contest_program[stock]
-    have next := the_amplified_program[contest(stock)]
+    have next := the_amplified_program[beepingContest(stock)]
     evaluate }
   { cases amplification_is_closed (the_contest_is_numerical[stock]) as [valid more]
     exact valid }
@@ -80,7 +80,7 @@ proof
 qed
 
 theorem every_step_is_a_beeping_score :
-  forall stock n xs k y r. tick(n) -> priced(xs, r) -> route(contest(stock), k, n :: xs, y) ->
+  forall stock n xs k y r. tick(n) -> priced(xs, r) -> route(beepingContest(stock), k, n :: xs, y) ->
     scorePath(stock, k, n :: xs, y)
 proof
   intro stock n xs k y r isN cost way
@@ -98,7 +98,7 @@ qed
 
 theorem the_higher_beaver_beats_the_self_selected_iterate :
   forall stock n a. allBudgetsScore(stock) -> tick(n) -> beepingScore(stock, n, a) ->
-    exists g t y r. applies(amplified(contest(stock)), n, g) /\ soleAnswer(g, r) /\
+    exists g t y r. applies(amplified(beepingContest(stock)), n, g) /\ soleAnswer(g, r) /\
       priced(a :: t, r) /\ scorePath(stock, a, n :: a :: t, y) /\ before(a, r) /\ before(y, r)
 proof
   intro stock n a scores isN best
