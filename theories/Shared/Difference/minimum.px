@@ -1,0 +1,105 @@
+import clock
+import ../Checking/termination
+
+def prefer = fun x y -> case x of
+  { Some i -> case y of { Some j -> if less i j then x else y ; _ -> x }
+  ; _ -> y
+  }
+
+define option(x) := x = None \/ (exists i. x = Some i /\ tick(i))
+define atMost(x, r) := exists i. x = Some i /\ tick(i) /\ byTick(i, r)
+define improves(x, y) := forall r. tick(r) -> atMost(y, r) -> atMost(x, r)
+
+theorem nothing_to_improve : forall x. improves(x, None)
+proof
+  intro x r number prior
+  cases prior as [i impossible valid lower] contradiction
+qed
+
+theorem keeps_its_own_bound : forall x. improves(x, x)
+proof
+  intro x r number prior exact prior
+qed
+
+theorem finite_bound :
+  forall i j. tick(i) -> tick(j) -> byTick(i, j) -> improves(Some i, Some j)
+proof
+  intro i j isI isJ lower r number prior
+  cases prior as [n [same rest] valid enough]
+  rewrite <- same in enough
+  exists i split { reflexivity }
+  { split { exact isI } { exact ticks_compose isI isJ number lower enough } }
+qed
+
+theorem a_failed_comparison_reverses_the_bound :
+  forall i j. tick(i) -> tick(j) -> not before(i, j) -> byTick(j, i)
+proof
+  intro i j isI isJ never
+  cases tick_comparison isI isJ as [limit read]
+  { left symmetry assumption }
+  { exfalso apply never exists limit exact read }
+  { right exists limit exact read }
+qed
+
+theorem taking_the_smaller_option :
+  forall x y. option(x) -> option(y) ->
+    exists z. returns2(prefer, x, y, z) /\ (z = x \/ z = y) /\ improves(z, x) /\ improves(z, y)
+proof
+  intro x y first second
+  cases first as [i shapeI isI]
+  { rewrite first1
+    exists y split { evaluate }
+    { split { right reflexivity }
+      { split { exact nothing_to_improve[y] } { exact keeps_its_own_bound[y] } }
+    }
+  }
+  { rewrite shapeI
+    cases second as [j shapeJ isJ]
+    { rewrite second1
+      exists (Some i) split { evaluate }
+      { split { left reflexivity }
+        { split { exact keeps_its_own_bound[Some i] } { exact nothing_to_improve[Some i] } }
+      }
+    }
+    { rewrite shapeJ
+      cases less_always_returns[j, i] as [answer read]
+      by_cases answer = True as yes
+      { rewrite yes in read
+        have below : byTick(i, j) { right exact read }
+        exists (Some i) split { evaluate }
+        { split { left reflexivity }
+          { split { exact keeps_its_own_bound[Some i] } { exact finite_bound isI isJ below } }
+        }
+      }
+      { have never : not before(i, j) {
+          intro below exact yes (evaluates_one_value read below)
+        }
+        have reversed := a_failed_comparison_reverses_the_bound isI isJ never
+        exists (Some j) split { evaluate }
+        { split { right reflexivity }
+          { split { exact finite_bound isJ isI reversed } { exact keeps_its_own_bound[Some j] } }
+        }
+      }
+    }
+  }
+qed
+
+theorem at_its_own_bound :
+  forall i. tick(i) -> atMost(Some i, i)
+proof
+  intro i number
+  exists i split { reflexivity } { split { exact number } { left reflexivity } }
+qed
+
+theorem a_bound_rules_out_a_lower_report :
+  forall n m. tick(m) -> atMost(Some n, m) -> not before(m, n)
+proof
+  intro n m isM lower prior
+  cases lower as [i [same rest] valid enough]
+  rewrite same in prior
+  cases enough as [limit read]
+  { rewrite enough1 in prior exact no_tick_precedes_itself isM prior }
+  { have lessI : before(i, m) { exists limit exact read }
+    exact no_tick_precedes_itself isM (ticks_chain isM isM valid prior lessI)
+  }
+qed
