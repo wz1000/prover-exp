@@ -1,0 +1,77 @@
+import packetdiagonal
+import realize
+
+define faithfulTests(checker) := forall names proofs d goal.
+  keepsTags(names) -> codes(names, True, True) -> recognizes(names, checker, proofs, d, goal)
+
+theorem a_hit_realizes_a_proof :
+  forall checker goal test b. spareAtoms() -> faithfulTests(checker)
+    -> returns2(acceptsProof, checker, goal, test) -> returns1(searchPackets, test, b)
+    -> exists proofs d. acceptedBy(checker, proofs, d, goal)
+proof
+  intro checker goal test b fresh faithful made ran
+  cases the_packet_search_returns_only_on_a_hit ran as [encoded width k p q literal1 fitsP fitsQ passed]
+  cases (two_fitting_packets_share_one_supply fresh)[fixedFor(test), width, p, q] fitsP fitsQ
+    as [names proofs d away codeP codeD]
+  cases names_outside_the_stock_preserve_the_test away as [tags verdict other literal2 testMap]
+  rewrite (evaluates_one_value literal1 literal2) in passed
+  cases tags as [nil rest]
+  have packet := pairing_codes codeP (pairing_codes codeD nil)
+  cases faithful[names, proofs, d, goal] tags verdict made testMap packet as [forth back]
+  exists proofs d exact back[k] passed
+qed
+
+theorem searching_for_proofs_runs_the_packet_search :
+  forall checker goal b. returns2(searchProofs, checker, goal, b)
+    -> exists test. returns2(acceptsProof, checker, goal, test) /\ returns1(searchPackets, test, b)
+proof
+  intro checker goal b ran
+  cases ran as [level run]
+  symex run depth 2
+  find Eval levelT [goal, checker] bodyT test as making
+  symex making depth 3
+  exists test split { evaluate } { evaluate }
+qed
+
+theorem the_search_returns_only_on_a_proof :
+  forall checker goal b. spareAtoms() -> faithfulTests(checker)
+    -> returns2(searchProofs, checker, goal, b)
+    -> exists proofs d. acceptedBy(checker, proofs, d, goal)
+proof
+  intro checker goal b fresh faithful ran
+  cases searching_for_proofs_runs_the_packet_search ran as [test made running]
+  exact a_hit_realizes_a_proof fresh faithful made running
+qed
+
+define diagonalConclusion(checker, g) :=
+  (forall proofs d. not acceptedBy(checker, proofs, d, itLoops(g)))
+  /\ (spareAtoms() -> not halts(g) /\ (forall proofs d. not acceptedBy(checker, proofs, d, itHalts(g))))
+
+theorem the_fixed_diagonal :
+  forall checker. rightOnHalting(checker) -> faithfulTests(checker)
+    -> exists g. returns1(packetGoedel, checker, g) /\ diagonalConclusion(checker, g)
+proof
+  intro checker sound faithful
+  cases the_packet_diagonal_is_fixed[checker] as [g made]
+  have neverProved := no_proof_over_any_names_proves_the_packet_diagonal_loops sound made
+  have loops : spareAtoms() -> not halts(g) {
+    intro fresh
+    intro halting
+    cases halting as [k v run]
+    have execution : evaluates(Nil, g, v) { exists k exact run }
+    cases (running_the_packet_diagonal_runs_its_search made)[v] as [forth back]
+    cases the_search_returns_only_on_a_proof fresh faithful (forth execution) as [proofs d accepted]
+    exact neverProved[proofs, d] accepted
+  }
+  exists g
+  split { exact made }
+  { split { exact neverProved }
+    { intro fresh
+      split { exact loops fresh }
+      { intro proofs d accepted
+        cases sound[proofs, d, g] as [positive negative]
+        exact loops fresh (positive accepted)
+      }
+    }
+  }
+qed
