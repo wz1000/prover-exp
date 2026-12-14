@@ -4,9 +4,11 @@ import Control.Concurrent.MVar (modifyMVar, newMVar, swapMVar)
 import Control.Monad (forM_, void)
 import Data.Map qualified as Map
 import Data.Maybe (listToMaybe)
+import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.IO qualified as Text
+import Data.Void (absurd)
 import DeBruijn
   ( pattern I1
   , pattern I2
@@ -33,6 +35,14 @@ textOf = fmap Just . Text.readFile
 
 budget :: Int
 budget = 10000000
+
+treeSize :: Tree -> (Int, Int, Set.Set Tree)
+treeSize (Atom a) = (0, 0, Set.singleton (Atom a))
+treeSize (l :. r) = (1 + max hl hr, 1 + fl + fr, al <> ar)
+  where
+    (hl, fl, al) = treeSize l
+    (hr, fr, ar) = treeSize r
+treeSize (Var v) = absurd v
 
 checked :: FilePath -> IO Loaded
 checked = checkedAt Nothing
@@ -331,6 +341,12 @@ tests =
         , rests theories "theories/Shared/BusyBeaver/schedule.px" "the_beeping_score_exceeds_the_budget"
         , rests theories "theories/Shared/BusyBeaver/bounds.px" "every_fixed_guest_is_eventually_bounded"
         , rests theories "theories/Shared/BusyBeaver/higher.px" "the_higher_beaver_beats_the_self_selected_iterate"
+        , rests theories "theories/Shared/BusyBeaver/champion.px" "every_larger_champion_beats_the_self_selected_iterate"
+        , testCase "the higher entrant fits its own alphabet at height 306" $ do
+            example <- theories "examples/Shared/BusyBeaver/entry.px"
+            let (height, forks, alphabet) = treeSize (example.context.globals Map.! "entryProgram")
+            (height, forks, Set.size alphabet) @?= (306, 25089, 20)
+            Map.lookup "entryStock" example.context.globals @?= Just (list (Set.toAscList alphabet))
         , testCase "a transient zero gives way to a two-step transcript" $ do
             example <- theories "examples/Shared/BusyBeaver/amplification.px"
             let word = list [numeral 2, numeral 0]

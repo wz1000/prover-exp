@@ -1,0 +1,7 @@
+import ../../../theories/Shared/BusyBeaver/higher
+
+def entryStock =
+  [ App, Bell, Clo, Clock, Eq, False, Lam, Let, Nil, NoMatch
+  , None, Pair, Quote, S, Seed, Some, Split, True, Var, Z ]
+
+def entryProgram = higherBeaver entryStock
