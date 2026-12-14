@@ -1,0 +1,122 @@
+import clock
+import ../Search/search
+import ../Search/atoms
+
+def shortPrograms = fun alphabet k -> iterate k (atomsOf alphabet)
+
+define shortAt(u, k, e) :=
+  exists xs. returns2(shortPrograms, u, k, xs) /\ oneOf(e, xs)
+
+theorem short_programs_return :
+  forall u k. exists xs. returns2(shortPrograms, u, k, xs)
+proof
+  intro u k
+  cases atomsOf_returns[u] as [ts listed]
+  cases iterate_returns[k, ts] as [xs grown]
+  exists xs evaluate
+qed
+
+def rec budget = fun t k ->
+  case t of { x :: y -> budget x (budget y (S :: k)) ; _ -> k }
+
+theorem budget_returns :
+  forall t k. tick(k) -> exists n. returns2(budget, t, k, n) /\ tick(n)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { intro k isK
+    exists k split { evaluate_by_cases closed budget } { exact isK }
+  }
+  { intro k isK
+    cases forTail (next_tick isK) as [m first isM]
+    cases forHead isM as [n second isN]
+    exists n split { evaluate } { exact isN }
+  }
+qed
+
+theorem a_budget_includes_the_tree :
+  forall t k u ts. tick(k) -> returns2(madeOf, u, t, True) ->
+    (forall x. returns2(occurs, x, u, True) -> oneOf(x, ts)) ->
+    exists n vs ws. returns2(budget, t, k, n) /\ tick(n)
+      /\ returns2(iterate, n, ts, ws) /\ returns2(iterate, k, vs, ws)
+      /\ (forall z. oneOf(z, ts) -> oneOf(z, vs)) /\ oneOf(t, vs)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { intro k u ts isK made enough
+    cases made as [level running]
+    symex running depth 4 opaque madeOf occurs
+    have occurring : returns2(occurs, t, u, True) { evaluate }
+    cases iterate_returns[k, ts] as [ws grown]
+    exists k ts ws
+    split { evaluate_by_cases closed budget }
+    { split { exact isK }
+      { split { exact grown }
+        { split { exact grown } { split { intro datum was exact was } { exact enough occurring } } }
+      }
+    }
+  }
+  { intro k u ts isK made enough
+    cases made as [level running]
+    symex running depth 6 opaque madeOf
+    have headMade : returns2(madeOf, u, head, True) { evaluate }
+    have tailMade : returns2(madeOf, u, tail, True) { evaluate }
+    cases budget_returns[tail, S :: k] (next_tick isK) as [m countTail isM]
+    cases forHead[m, u, ts] isM headMade enough
+      as [n xs ws countHead isN total further keepsHead inHead]
+    have enoughNow : forall x. returns2(occurs, x, u, True) -> oneOf(x, xs) {
+      intro datum found
+      exact keepsHead (enough found)
+    }
+    cases forTail[S :: k, u, xs] (next_tick isK) tailMade enoughNow
+      as [l ys end recount isL after final keepsTail inTail]
+    have sameCount := evaluates_one_value recount countTail
+    rewrite sameCount in after
+    have sameEnd := evaluates_one_value after further
+    rewrite sameEnd in final
+    cases grow_returns[ys] as [vs growing]
+    cases iterate_returns[k, vs] as [zs continued]
+    have same := evaluates_one_value (iterating_once_more growing continued) final
+    rewrite same in continued
+    exists n vs ws
+    split { evaluate }
+    { split { exact isN }
+      { split { exact total }
+        { split { exact continued }
+          { split
+            { intro datum was
+              exact growing_keeps_what_there_was growing (keepsTail (keepsHead was))
+            }
+            { exact growing_pairs_what_there_was growing (keepsTail inHead) inTail }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem every_description_has_a_computable_bound :
+  forall e u. returns2(madeOf, u, e, True) ->
+    exists n. returns2(budget, e, 0, n) /\ tick(n) /\ shortAt(u, n, e)
+proof
+  intro e u made
+  cases atomsOf_returns[u] as [ts listed]
+  have enough : forall x. returns2(occurs, x, u, True) -> oneOf(x, ts) {
+    intro x occurring
+    exact what_occurs_is_among_the_atoms listed occurring
+  }
+  cases a_budget_includes_the_tree[e, 0, u, ts] first_tick made enough
+    as [n vs ws count number grown final keeps found]
+  cases final as [d call]
+  symex call depth 4 opaque iterate
+  exists n
+  split { exact count }
+  { split { exact number } { exists vs split { evaluate } { exact found } } }
+qed
+
+theorem each_program_supplies_its_own_slice :
+  forall e. exists n. returns2(budget, e, 0, n) /\ tick(n) /\ shortAt(e, n, e)
+proof
+  intro e
+  exact every_description_has_a_computable_bound (a_tree_is_made_of_its_atoms[e])
+qed

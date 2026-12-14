@@ -322,6 +322,7 @@ tests =
         "difference hierarchy"
         [ rests checked "theories/Shared/Difference/copy.px" "one_triple_suffices_for_all_stages_at_omega"
         , rests checked "theories/Shared/Difference/matrix.px" "a_colour_wins_exactly_when_it_is_the_answer"
+        , rests checked "theories/Shared/Difference/catalog.px" "each_program_supplies_its_own_slice"
         , rests checked "theories/Shared/Difference/clock.px" "a_tick_bounds_every_depth"
         ]
     , testGroup
