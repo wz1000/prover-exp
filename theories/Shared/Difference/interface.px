@@ -4,11 +4,14 @@ import score
 
 define indexHit(p, e, n) := exists i. tick(i) /\ tick(n) /\ applies(p, [e, i], n)
 
+define leastIndex(p, e, t) :=
+  forall n. indexHit(p, e, n) -> (forall m. indexHit(p, e, m) -> not before(m, n)) ->
+    returns1(parity, n, t)
+
+define missesIndex(p, e) := not (exists n. indexHit(p, e, n))
+
 define indexCorrect(p, d, t) :=
-  forall e. sameName(e, d) ->
-    (forall n. indexHit(p, e, n) -> (forall m. indexHit(p, e, m) -> not before(m, n)) ->
-       returns1(parity, n, t))
-    /\ (not (exists n. indexHit(p, e, n)) -> t = Even)
+  forall e. sameName(e, d) -> leastIndex(p, e, t) /\ (missesIndex(p, e) -> t = Even)
 
 define ticket(seed) := returns2(madeOf, S :: Z, seed, True)
 
@@ -17,10 +20,13 @@ define boundedName(u, k, e) := exists d. shortAt(u, k, d) /\ sameName(d, e)
 define openHit(h, d, r) :=
   exists seed xs. ticket(seed) /\ applies(h, seed, r :: xs) /\ tick(r) /\ covers(d, xs)
 
-define classifies(h, d, t) :=
-  (forall r. openHit(h, d, r) -> (forall s. openHit(h, d, s) -> not before(s, r)) ->
-     returns1(parity, r, t))
-  /\ (not (exists r. openHit(h, d, r)) -> t = Even)
+define leastOpen(g, d, t) :=
+  forall n. openHit(g, d, n) -> (forall m. openHit(g, d, m) -> not before(m, n)) ->
+    returns1(parity, n, t)
+
+define missesOpen(g, d) := not (exists n. openHit(g, d, n))
+
+define classifies(h, d, t) := leastOpen(h, d, t) /\ (missesOpen(h, d) -> t = Even)
 
 define familyCorrect(g, d, t) :=
   forall u k. boundedName(u, k, d) ->

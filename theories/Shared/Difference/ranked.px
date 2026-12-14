@@ -41,32 +41,39 @@ proof
   { evaluate }
 qed
 
+theorem scoring_preserves_a_least_vote :
+  forall g d t. t = Odd \/ t = Even -> votesFor(g, d, t) -> leastOpen(ranked(g), d, t)
+proof
+  intro g d t bit vote r seen best
+  cases every_open_hit_has_a_vote[g, d, r] seen as [n b offered computed]
+  have least : leastCost(g, d, n, b) {
+    split { exact offered }
+    { intro m c improved lower
+      cases every_cost_has_a_score[m, c] (each_hit_has_a_cost improved) as [s cheaper isS]
+      exact best (scoring_a_hit improved cheaper)
+        (lower_cost_beats_either_vote (each_hit_has_a_cost offered) (each_hit_has_a_cost improved)
+          lower cheaper computed)
+    }
+  }
+  have answer := vote least
+  rewrite answer in computed
+  exact the_parity_of_a_score_is_its_vote (each_hit_has_a_cost offered) bit computed
+qed
+
+theorem missing_all_scores_excludes_every_vote :
+  forall g d. missesOpen(ranked(g), d) -> not active(g, d)
+proof
+  intro g d none some
+  cases some as [n b offered]
+  cases every_cost_has_a_score[n, b] (each_hit_has_a_cost offered) as [r computed isR]
+  apply none exists r exact scoring_a_hit offered computed
+qed
+
 theorem scoring_preserves_both_outcomes :
   forall g d t. t = Odd \/ t = Even -> votesFor(g, d, t) -> (not active(g, d) -> t = Even) ->
     classifies(ranked(g), d, t)
 proof
   intro g d t bit vote fallback
-  split
-  { intro r seen best
-    cases every_open_hit_has_a_vote[g, d, r] seen as [n b offered computed]
-    have least : leastCost(g, d, n, b) {
-      split { exact offered }
-      { intro m c improved lower
-        cases every_cost_has_a_score[m, c] (each_hit_has_a_cost improved) as [s cheaper isS]
-        exact best (scoring_a_hit improved cheaper)
-          (lower_cost_beats_either_vote (each_hit_has_a_cost offered) (each_hit_has_a_cost improved)
-            lower cheaper computed)
-      }
-    }
-    have answer := vote least
-    rewrite answer in computed
-    exact the_parity_of_a_score_is_its_vote (each_hit_has_a_cost offered) bit computed
-  }
-  { intro none
-    apply fallback
-    intro some
-    cases some as [n b offered]
-    cases every_cost_has_a_score[n, b] (each_hit_has_a_cost offered) as [r computed isR]
-    apply none exists r exact scoring_a_hit offered computed
-  }
+  split { exact scoring_preserves_a_least_vote[g, d, t] bit vote }
+  { intro none exact fallback (missing_all_scores_excludes_every_vote[g, d] none) }
 qed

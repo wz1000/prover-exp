@@ -1,21 +1,9 @@
 import ../interface
 
-define leastIndex(p, e, t) :=
-  forall n. indexHit(p, e, n) -> (forall m. indexHit(p, e, m) -> not before(m, n)) ->
-    returns1(parity, n, t)
-
-define missesIndex(p, e) := not (exists n. indexHit(p, e, n))
-
 define twoIndex(p, q, d, t) :=
   forall e. sameName(e, d) ->
     leastIndex(p, e, t) /\ (missesIndex(p, e) ->
       leastIndex(q, e, t) /\ (missesIndex(q, e) -> t = Even))
-
-define leastOpen(g, d, t) :=
-  forall n. openHit(g, d, n) -> (forall m. openHit(g, d, m) -> not before(m, n)) ->
-    returns1(parity, n, t)
-
-define missesOpen(g, d) := not (exists n. openHit(g, d, n))
 
 define twoOpen(g, h, d, t) :=
   leastOpen(g, d, t) /\ (missesOpen(g, d) -> classifies(h, d, t))
