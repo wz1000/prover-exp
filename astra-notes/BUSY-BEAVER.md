@@ -70,3 +70,26 @@ Apply this to the guest construction. On each $x>0$, advance a copy for $x$-stat
 One can let the first output $x$ request **$x-1$ more iterations**. For each branch, retain the complete sequence of intermediate answers as a tag. Give a zero appearing on a spurious path a fixed dummy continuation. On the genuine path, every argument is positive and the depth is finite. By induction on that depth, only the genuine transcript recurs infinitely often. Use a self-delimiting tuple encoding whose numerical value exceeds its last component. In the one-beep, one-boop model the unary output itself then takes more than $B^{B(n)}(n)$ steps, where superscripts denote iteration.
 
 This gives a construction in principle. A fixed binary machine can implement the algorithm, with an additional $O(\log n)$ states to write $n$. The unmeasured constant matters enormously for an actual record. A promising target is a compact guest system with an explicit translation from ordinary beepers, and a proof of how much the translation increases the description length. [Alon Yuval's Lean development](https://github.com/hollygerbil/BBB-lean/blob/main/SUMMARY.md) gives a useful comparison at the preceding level. It proves that state-based Beeping Busy Beaver beats ordinary Busy Beaver iterated $BB(n)$ times starting at $n$, for $n\ge84$. Its state budget does not carry over to this construction.
+
+## Two ways to use PX directly
+
+**An exact last-change experiment.** Fix a finite bit encoding of closed PX programs and a length limit $n$. For each program $c$ in the finite list, form the [switched order](../theories/Shared/Difference/Reflection/switch.px). At round $s\ge1$ compare $s$ with $s-1$. By the definition of the comparison, $s <_c s-1$ precisely when $c$ has returned by depth $s$. Beep on the first reversal for each program, counting each program once. Initial quotations can be handled by a separate depth-zero trial.
+
+The last discovery round is the maximum of the least successful evaluation depths for that finite family, taking zero for the empty maximum. This is a PX analogue of Busy Beaver for application depth. It uses [`evalAt`](../self/meaning.px), which spends depth only on application. A Turing-machine step count needs its own cost argument. In particular, re-encoding a program as a comparison does not increase the underlying discovery depth.
+
+**An ordinary halting candidate from reflection.** The search for a contradiction runs forever under consistency, so it cannot itself supply a halting lower bound. Use the other direction of reflection. Take the base evaluation fragment $E$ and a fixed bit encoding of proof bundles, including the citation table, all names and any program data.
+
+```text
+D(n):
+    best = n
+    for each bundle of at most n bits:
+        if the E checker accepts a closed proof that f is total from Nat to Nat:
+            best = max(best, run f on n)
+    return best + 1
+```
+
+Restrict the test to a fixed syntactic template asserting that the encoded program returns a numeral on each numeral. Checking must terminate on malformed bundles as well. [PX already proves soundness of the fragment](../theories/Base/Incompleteness/reflecting.px). An implementation would need to specialize the truth theorem to that template and connect the bit enumeration to the checker. Plain consistency without an appropriate soundness argument would not justify running every accepted program.
+
+For a fixed $E$-provably total $f$ with a proof bundle of length $k$, we have $D(n)>f(n)$ for every $n\ge k$. Once the driver is proved total, one can feed its answer back as the next proof budget a large finite number of times. Force the final answer into unary to obtain a physical runtime lower bound on a blank binary tape. For the budget of an actual machine we must still exhibit the proof that fits, lower-bound its output on that particular input, and count the states of the driver including decoding. Eventual dominance cannot supply that comparison by itself.
+
+There is close prior work. Maxilism's [358-state ZFC construction](https://github.com/maxilism/busy-beaver-research/blob/105a508ab3e6a1fd0402020d864da0129cb0f91c/support/verification/bb-x-2/zfc-358-cdag-milestone/PROOF.md) describes an iterated proof-based diagonal function under an arithmetic soundness assumption. The [320-state Calculus of Constructions machine](https://github.com/maxilism/busy-beaver-research/blob/c0396d03e473f79464be1397bb89949c06eae802/support/verification/bb-x-2/coc-320-milestone/README.md) uses 269 states to write the input and 51 to evaluate it. These are the authors' reported bounds. A useful first competition for PX would be to minimize the combined representation of a fragment, its evaluator and a proof generator while retaining a concrete verified lower bound. The existing checker is a reference specification and has no measured binary state count.

@@ -1,6 +1,6 @@
 # Research directions
 
-[Language guide](../README.md) · [Catalogue](RESULTS.md) · [Bootstrap construction](BOOTSTRAP.md) · [Smaller semantics](REFLECTION.md)
+[Language guide](../README.md) · [Catalogue](RESULTS.md) · [Bootstrap construction](BOOTSTRAP.md) · [Smaller semantics](REFLECTION.md) · [Busy Beaver experiments](BUSY-BEAVER.md)
 
 The most informative next experiment is to use **the same operation for forming an upper proposition about a lower judgment** in two places, the proof of soundness and the proof that jumps preserve progressiveness. Keep the present type system as a reference implementation. The result will tell us which laws those two clients actually consume before we choose new axioms.
 
