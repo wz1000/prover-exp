@@ -1,0 +1,132 @@
+import order
+
+theorem an_exact_ordered_report :
+  forall lt p e k i. exists x. returns3(reportAt, p, k, [e, i], x)
+    /\ (x = None \/ (exists r. x = Some r /\ rawAt(p, e, k, i, r)))
+    /\ (forall r. rawAt(p, e, k, i, r) -> rankBound(lt, x, r))
+proof
+  intro lt p e k i
+  cases a_bounded_report_is_exact[p, e, k, i] as [x call info bounded]
+  exists x split { exact call } { split { exact info }
+    { intro r raw
+      cases info as [n shape valid done]
+      { cases bounded raw as [m same rest] rewrite info1 in same contradiction }
+      { cases raw as [number run]
+        exists n split { exact shape }
+        { split { exact valid } { left exact evaluation_has_one_value done run } } }
+    }
+  }
+qed
+
+define orderedBounds(lt, p, e, k, s, x) :=
+  forall i r. tick(i) -> before(i, s) -> rawAt(p, e, k, i, r) -> rankBound(lt, x, r)
+
+def rec orderedScan = fun s params -> case s of
+  { S :: i -> case params of
+      { lt :: p :: e :: k -> earlierOf lt (reportAt p k [e, i]) (orderedScan i params) }
+  ; _ -> None }
+
+theorem scanning_with_a_supplied_order :
+  forall s lt p e k. linear(lt) -> tick(s) -> exists x. returns2(orderedScan, s, lt :: p :: e :: k, x)
+    /\ realReport(p, e, k, s, x) /\ orderedBounds(lt, p, e, k, s, x)
+proof
+  intro s
+  induction s as tag rest ihTag ih
+  { intro lt p e fuelS order number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    exists None split { evaluate }
+    { split { left reflexivity }
+      { intro position rank valid prior read exfalso exact none_before_zero prior }
+    }
+  }
+  { intro lt p e fuelS order number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have isI : tick(rest) { evaluate }
+    cases ih[lt, p, e, fuelS] order isI as [past listed genuine bounded]
+    cases an_exact_ordered_report[lt, p, e, fuelS, rest] as [now called latest exactNow]
+    have new : realReport(p, e, fuelS, S :: rest, now) {
+      cases latest as [rank shape read]
+      { left assumption }
+      { right exists rest rank split { exact shape }
+        { split { exact isI } { split { exact before_next isI } { exact read } } }
+      }
+    }
+    cases comparing_reports order (a_real_report_is_an_option new) (a_real_report_is_an_option genuine)
+      as [result compared which overNow overPast]
+    exists result split { evaluate }
+    { split
+      { cases which
+        { rewrite which1 exact new }
+        { rewrite which1 exact a_report_stays_real isI genuine }
+      }
+      { intro position rank isJ prior read
+        cases read as [valid call]
+        cases before_a_successor isJ isI prior as [limit test]
+        { rewrite h in read exact overNow valid (exactNow read) }
+        { have old : before(position, rest) { exists limit exact test }
+          exact overPast valid (bounded isJ old read)
+        }
+      }
+    }
+  }
+qed
+
+theorem the_ordered_scan_reports_real_hits :
+  forall lt p e s n. linear(lt) -> tick(s) -> returns2(orderedScan, s, lt :: p :: e :: s, Some n) -> indexHit(p, e, n)
+proof
+  intro lt p e s n order number computed
+  cases scanning_with_a_supplied_order[s, lt, p, e, s] order number as [x also genuine bounded]
+  rewrite (evaluates_one_value also computed) in genuine
+  cases genuine as [i r [same rest] isI prior valid read]
+  { contradiction }
+  { rewrite same
+    exists i split { exact isI } { split { exact valid } { exists s exact read } }
+  }
+qed
+
+theorem every_report_eventually_bounds_the_ordered_scan :
+  forall lt p e n. linear(lt) -> indexHit(p, e, n) ->
+    exists q. tick(q) /\ (forall s x. tick(s) -> byTick(q, s) ->
+      returns2(orderedScan, s, lt :: p :: e :: s, x) -> rankBound(lt, x, n))
+proof
+  intro lt p e n order seen
+  cases seen as [i isI valid [fuelN read]]
+  cases a_tick_bounds_every_depth[fuelN] as [k isK lifts]
+  cases ticks_meet (next_tick isI) isK as [q isQ afterI afterK]
+  exists q split { exact isQ }
+  { intro s x isS later computed
+    cases scanning_with_a_supplied_order[s, lt, p, e, s] order isS as [y also genuine bounded]
+    rewrite (evaluates_one_value also computed) in bounded
+    have enough := later_ticks_lift_depth isK isS (ticks_compose isK isQ isS afterK later)
+    have after := ticks_compose (next_tick isI) isQ isS afterI later
+    have prior : before(i, s) {
+      cases after as [limit test]
+      { rewrite <- after1 exact before_next isI }
+      { have more : before(S :: i, s) { exists limit exact test }
+        exact ticks_chain isS isI (next_tick isI) (before_next isI) more
+      }
+    }
+    apply bounded[i, n] isI prior
+    split { exact valid } { exact enough (lifts read) }
+  }
+qed
+
+theorem later_ordered_scans_respect_previous_bounds :
+  forall lt p e s n y. linear(lt) -> tick(s) -> returns2(orderedScan, s, lt :: p :: e :: s, Some n) ->
+    returns2(orderedScan, S :: s, lt :: p :: e :: (S :: s), y) -> rankBound(lt, y, n)
+proof
+  intro lt p e s n y order number current next
+  cases scanning_with_a_supplied_order[s, lt, p, e, s] order number as [x also genuine bounded]
+  rewrite (evaluates_one_value also current) in genuine
+  cases scanning_with_a_supplied_order[S :: s, lt, p, e, S :: s] order (next_tick number)
+    as [z again real least]
+  rewrite (evaluates_one_value again next) in least
+  cases genuine as [i r [same rest] isI prior valid read]
+  { contradiction }
+  { rewrite same
+    have later : byTick(s, S :: s) { right exact before_next number }
+    have lifts := later_ticks_lift_depth number (next_tick number) later
+    have below := ticks_chain (next_tick number) isI number prior (before_next number)
+    apply least[i, r] isI below split { exact valid } { exact lifts read }
+  }
+qed

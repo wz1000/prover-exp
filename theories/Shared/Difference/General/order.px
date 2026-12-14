@@ -1,0 +1,101 @@
+import ../scan
+import ../Presentation/interface
+
+define throughRank(lt, i, j) := i = j \/ precedes(lt, i, j)
+
+define linear(lt) :=
+  (forall i. tick(i) -> not precedes(lt, i, i)) /\
+  (forall i j k. tick(i) -> tick(j) -> tick(k) ->
+    precedes(lt, i, j) -> precedes(lt, j, k) -> precedes(lt, i, k)) /\
+  (forall i j. tick(i) -> tick(j) ->
+    exists w. returns2(lt, i, j, w) /\ (not (w = True) -> throughRank(lt, j, i)))
+
+define binaryColours(paint) :=
+  forall r. tick(r) -> applies(paint, r, Odd) \/ applies(paint, r, Even)
+
+theorem composing_rank_bounds :
+  forall lt i j k. linear(lt) -> tick(i) -> tick(j) -> tick(k) ->
+    throughRank(lt, i, j) -> throughRank(lt, j, k) -> throughRank(lt, i, k)
+proof
+  intro lt i j k order isI isJ isK first second
+  cases order as [irrefl trans compare]
+  cases first as [d run]
+  { rewrite first1 exact second }
+  { cases second as [fuel call]
+    { rewrite <- second1 exact first }
+    { right apply trans isI isJ isK { exists d exact run } { exists fuel exact call } }
+  }
+qed
+
+theorem a_rank_bound_excludes_an_improvement :
+  forall lt i j. linear(lt) -> tick(i) -> tick(j) ->
+    throughRank(lt, i, j) -> not precedes(lt, j, i)
+proof
+  intro lt i j order isI isJ bound better
+  cases order as [irrefl trans compare]
+  cases bound as [d run]
+  { rewrite bound1 in better exact irrefl isJ better }
+  { have first : precedes(lt, i, j) { exists d exact run }
+    exact irrefl isI (trans isI isJ isI first better) }
+qed
+
+def earlierOf = fun lt x y -> case x of
+  { Some i -> case y of { Some j -> if lt i j then x else y ; _ -> x }
+  ; _ -> y }
+
+define rankBound(lt, x, r) := exists i. x = Some i /\ tick(i) /\ throughRank(lt, i, r)
+define refines(lt, x, y) := forall r. tick(r) -> rankBound(lt, y, r) -> rankBound(lt, x, r)
+
+theorem any_rank_refines_none : forall lt x. refines(lt, x, None)
+proof
+  intro lt x r number old cases old as [i impossible rest] contradiction
+qed
+
+theorem preserving_a_rank : forall lt x. refines(lt, x, x)
+proof
+  intro lt x r number old exact old
+qed
+
+theorem refining_a_rank :
+  forall lt i j. linear(lt) -> tick(i) -> tick(j) -> throughRank(lt, i, j) ->
+    refines(lt, Some i, Some j)
+proof
+  intro lt i j order isI isJ lower r number prior
+  cases prior as [n [same rest] valid enough]
+  rewrite <- same in enough
+  exists i split { reflexivity }
+  { split { exact isI } { exact composing_rank_bounds order isI isJ number lower enough } }
+qed
+
+theorem comparing_reports :
+  forall lt x y. linear(lt) -> option(x) -> option(y) ->
+    exists z. returns3(earlierOf, lt, x, y, z) /\ (z = x \/ z = y)
+      /\ refines(lt, z, x) /\ refines(lt, z, y)
+proof
+  intro lt x y order first second
+  cases first as [i shapeI isI]
+  { rewrite first1 exists y split { evaluate }
+    { split { right reflexivity }
+      { split { exact any_rank_refines_none[lt, y] } { exact preserving_a_rank[lt, y] } } }
+  }
+  { rewrite shapeI cases second as [j shapeJ isJ]
+    { rewrite second1 exists (Some i) split { evaluate }
+      { split { left reflexivity }
+        { split { exact preserving_a_rank[lt, Some i] } { exact any_rank_refines_none[lt, Some i] } } }
+    }
+    { rewrite shapeJ cases order as [irrefl trans compare]
+      cases compare isI isJ as [w call other]
+      by_cases w = True as yes
+      { rewrite yes in call
+        have less : throughRank(lt, i, j) { right exact call }
+        exists (Some i) split { cases call as [k run] symex run depth 2 evaluate }
+        { split { left reflexivity }
+          { split { exact preserving_a_rank[lt, Some i] } { exact refining_a_rank order isI isJ less } } }
+      }
+      { exists (Some j) split { cases call as [k run] symex run depth 2 evaluate }
+        { split { right reflexivity }
+          { split { exact refining_a_rank order isJ isI (other yes) } { exact preserving_a_rank[lt, Some j] } } }
+      }
+    }
+  }
+qed
