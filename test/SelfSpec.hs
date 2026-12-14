@@ -231,6 +231,18 @@ orbits = withResource ((.context.globals) <$> loaded "examples/orbits.px") (cons
                 cite key = list [list [entry], list ["Cite", key]]
             simulated "checkBase" (list ["p"]) (cite "p")
             simulated "checkBase" (list ["p", "q"]) (cite "q")
+        , testCase "bounded packets allow gaps and reject undeclared slots" $ do
+            test <- function programs "testTwo"
+            let candidate n = numeral n :. numeral 50 :. Nil
+                      :. list ["AllI", slot 2, list ["AllI", slot 0, list ["Refl", list ["Free", slot 2]]]]
+            call "packetTest" [test, candidate 3] >>= (@?= "True")
+            call "packetTest" [test, candidate 2] >>= (@?= "False")
+            call "fits" [Zero, "Slot"] >>= (@?= "False")
+            call "fits" [Zero, "Slot" :. "Slot"] >>= (@?= "True")
+        , testCase "a partial test cannot block later candidates" $ do
+            let loop = CApp selfApply selfApply
+                onPair = Clo Nil (CSplit (CVar Zero) (CQuote "True") loop)
+            call "dovetail" ["p", onPair] >>= (@?= "True")
         , testCase "EvalRun sees an atom and charges the original steps" $ do
             let code = CSplit (CQuote "p") (CQuote "wrong") (CQuote "p")
                 proof steps = Proof (EvalRun steps Nil code)

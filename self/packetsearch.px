@@ -1,0 +1,21 @@
+import packets
+
+def packetTest = fun encoded candidate ->
+  case candidate of
+    { width :: k :: p :: d ->
+        if both (fits width p) (fits width d)
+          then slotCall k encoded [p, d] == Some True
+          else False
+    ; _ -> False
+    }
+
+def searchPackets = fun test ->
+  let fixed = test :: [Nil, Z, S, Clo, Var, Quote, Pair, Lam, App, Let, Split, Eq, True, Slot] in
+  dovetail fixed (packetTest (literal test))
+
+def searchProofs = fun checker goal -> searchPackets (acceptsProof checker goal)
+
+def packetRefuter = fun checker x -> searchProofs checker (loopsFormula (App (Quote x) (Quote x)))
+
+def packetGoedel = fun checker ->
+  let f = packetRefuter checker in App (Quote f) (Quote f)
