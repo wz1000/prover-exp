@@ -1,0 +1,78 @@
+import ../Incompleteness/found
+import ../Incompleteness/contradicting
+import ../../Shared/Difference/Reflection/certificate
+import ../../Shared/Difference/Reflection/selection
+
+notation consistencyOrder(w) := switched(contradictionSearch(w))
+
+theorem consistency_is_a_nonhalting_statement :
+  forall w. (not stockContradiction(w) -> not halts(contradictionSearch(w))) /\
+    (not halts(contradictionSearch(w)) -> not stockContradiction(w))
+proof
+  intro w split
+  { intro consistent halting exact consistent (halting_exhibits_a_stock_contradiction[w] halting) }
+  { intro loops proofFound exact loops (a_proof_of_what_is_false_made_of_the_atoms_is_found[w] proofFound) }
+qed
+
+theorem consistency_is_induction_on_a_rank_order :
+  forall w. (not stockContradiction(w) -> programInduction(consistencyOrder(w))) /\
+    (programInduction(consistencyOrder(w)) -> not stockContradiction(w))
+proof
+  intro w cases consistency_is_a_nonhalting_statement[w] as [loops consistent]
+  cases induction_on_the_switched_order_is_exactly_nonhalting[contradictionSearch(w)] as [never rule]
+  split
+  { intro ok exact rule (loops ok) }
+  { intro step exact consistent (never step) }
+qed
+
+theorem consistency_is_a_numerical_power_certificate :
+  forall w. (not stockContradiction(w) -> numericalPower(consistencyOrder(w))) /\
+    (numericalPower(consistencyOrder(w)) -> not stockContradiction(w))
+proof
+  intro w cases consistency_is_a_nonhalting_statement[w] as [loops consistent]
+  cases a_numerical_power_is_exactly_nonhalting[contradictionSearch(w)] as [never certificate]
+  split
+  { intro ok exact certificate (loops ok) }
+  { intro given exact consistent (never given) }
+qed
+
+theorem consistency_and_lpo_are_exactly_outcome_selection :
+  forall w. (not stockContradiction(w) /\ streamLPO() -> allOutcomes(consistencyOrder(w))) /\
+    (allOutcomes(consistencyOrder(w)) -> not stockContradiction(w) /\ streamLPO())
+proof
+  intro w cases consistency_is_induction_on_a_rank_order[w] as [rule consistent]
+  cases separating_induction_from_selection[contradictionSearch(w)] as [need enough]
+  split
+  { intro both cases both as [ok lpo] apply enough split { exact rule ok } { exact lpo } }
+  { intro decide cases need decide as [step lpo] split { exact consistent step } { exact lpo } }
+qed
+
+define evaluationConsistency() := forall proofs d. not proves(proofs, d, Bot)
+
+theorem removing_the_stock_bound :
+  (evaluationConsistency() -> forall w. numericalPower(consistencyOrder(w))) /\
+  ((forall w. numericalPower(consistencyOrder(w))) -> evaluationConsistency())
+proof
+  split
+  { intro all w cases consistency_is_a_numerical_power_certificate[w] as [certified consistent]
+    apply certified intro bad cases bad as [proofs d made proving] exact all[proofs, d] proving }
+  { intro certificates proofs d proving
+    cases consistency_is_a_numerical_power_certificate[[proofs, d]] as [certified consistent]
+    apply consistent certificates[[proofs, d]]
+    exists proofs d split { exact a_tree_is_made_of_its_atoms[[proofs, d]] } { exact proving } }
+qed
+
+theorem compiling_at_the_consistency_order :
+  forall w p. exists f.
+    applies(compileBlocks, countingStack() :: consistencyOrder(w) :: parity :: p, f) /\
+    (not stockContradiction(w) -> forall base d t. t = Odd \/ t = Even ->
+      presentedIndex(consistencyOrder(w), parity, base, p, d, t) ->
+      presentedFamily(consistencyOrder(w), parity, base, f, d, t))
+proof
+  intro w p
+  cases uniform_forward_for_finite_blocks[countingStack(), consistencyOrder(w), parity, p] as [f call ok]
+  exists f split { exact call }
+  { intro consistent base d t bit correct
+    cases consistency_is_a_nonhalting_statement[w] as [loops sound]
+    exact ok[base, d, t] (looping_certifies_the_ordinary_stack (loops consistent)) bit correct }
+qed

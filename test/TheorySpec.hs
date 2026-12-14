@@ -464,6 +464,7 @@ tests =
                 Map.lookup "main" example.context.globals
                   @?= Just (list [list [numeral 0], list [numeral 10], "True", "Even", "Odd"])
             ]
+        , rests checked "theories/Base/Difference/consistency.px" "compiling_at_the_consistency_order"
         , sharing "reverse" $ \theories ->
             [ rests theories "theories/Shared/Difference/reverse.px" "uniform_reverse"
             , rests theories "theories/Shared/Difference/Blocks/backward.px" "uniform_reverse_at_omega_twice"
