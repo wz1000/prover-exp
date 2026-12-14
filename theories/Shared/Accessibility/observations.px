@@ -1,0 +1,105 @@
+import halting
+
+notation afterCall(p) := Clo [p] code[x, p](let v = p x in Nat)
+notation totalType(p) := every(afterCall(p))
+
+theorem totality_forms_an_intersection :
+  forall p. (forall x. terminatesAt(p, x)) -> totalType(p) type at 0
+proof
+  intro p total
+  apply every_is_a_type
+  intro x
+  cases total[x] as [v k call]
+  symex call depth 1
+  exists Nat split { evaluate } { constructor nat }
+qed
+
+theorem the_intersection_requires_totality :
+  forall p. totalType(p) type at 0 -> forall x. terminatesAt(p, x)
+proof
+  intro p formed x
+  cases a_type_that_is_every_has_types_at_level_zero[afterCall(p), x] formed as [t result valid]
+  cases result as [k ran]
+  symex ran depth 2
+  find Eval fuel (arg :: saved) body value as inner
+  exists value evaluate
+qed
+
+notation waitType(c) := totalType(walk(searchStep(c)))
+
+theorem waiting_is_exactly_halting :
+  forall c. (halts(c) -> waitType(c) type at 0) /\ (waitType(c) type at 0 -> halts(c))
+proof
+  intro c
+  split
+  { intro halt
+    apply totality_forms_an_intersection
+    intro n exists Nil exact (halting_finishes_search halt)[n] }
+  { intro formed exact finishing_search_supplies_a_run[c, Nil]
+      ((the_intersection_requires_totality formed)[Nil]) }
+qed
+
+notation onHalt(c, b) := Clo [c, b] code[k, c, b](if evalAt k Nil c == None then Nat else b)
+notation ifHalts(c, b) := every(onHalt(c, b))
+
+theorem a_conditional_type_forms :
+  forall c b. (halts(c) -> b type at 0) -> ifHalts(c, b) type at 0
+proof
+  intro c b onExit
+  apply every_is_a_type
+  intro k
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[k, c, Nil]) as [v found ran]
+  { exists b split { evaluate } { apply onExit exists k v exact ran } }
+  { exists Nat split { evaluate } { constructor nat } }
+qed
+
+theorem an_exit_requires_the_conditional_type :
+  forall c b. ifHalts(c, b) type at 0 -> halts(c) -> b type at 0
+proof
+  intro c b formed halt
+  cases halt as [k v ran]
+  have found := the_evaluator_finds_each_evaluation ran
+  have branch : applies(onHalt(c, b), k, b) { evaluate }
+  cases a_type_that_is_every_has_types_at_level_zero[onHalt(c, b), k] formed as [t call valid]
+  rewrite (a_program_returns_one_value call branch) in valid
+  exact valid
+qed
+
+define excludesHalting(b) := forall c. ifHalts(c, b) type at 0 -> not halts(c)
+
+theorem an_impossible_branch_excludes_halting :
+  forall b. not (b type at 0) -> excludesHalting(b)
+proof
+  intro b bad c formed halt
+  exact bad (an_exit_requires_the_conditional_type[c, b] formed halt)
+qed
+
+theorem excluding_halting_requires_an_impossible_branch :
+  forall b. excludesHalting(b) -> not (b type at 0)
+proof
+  intro b excludes formed
+  have gate : ifHalts(Quote Nil, b) type at 0 {
+    apply a_conditional_type_forms
+    intro halt exact formed
+  }
+  apply excludes[Quote Nil] gate
+  exists 0 Nil evaluate
+qed
+
+theorem a_loop_branch_excludes_halting_under_graph_induction :
+  graphInduction() -> excludesHalting(loopType())
+proof
+  intro rule
+  exact an_impossible_branch_excludes_halting[loopType()] (graph_induction_excludes_the_loop rule)
+qed
+
+theorem excluding_a_universe_is_exactly_nonhalting :
+  forall c. (not halts(c) -> ifHalts(c, U 0) type at 0) /\ (ifHalts(c, U 0) type at 0 -> not halts(c))
+proof
+  intro c
+  split
+  { intro diverges
+    apply a_conditional_type_forms
+    intro halt cases diverges halt }
+  { exact (an_impossible_branch_excludes_halting (no_universe_is_a_type_at_level_zero[0]))[c] }
+qed

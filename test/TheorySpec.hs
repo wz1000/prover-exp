@@ -344,6 +344,7 @@ tests =
         , rests theories "theories/Shared/Accessibility/walk.px" "a_walk_requires_an_exit"
         , rests theories "theories/Shared/Accessibility/linear.px" "graph_induction_gives_linear_termination"
         , rests theories "theories/Shared/Accessibility/halting.px" "formation_and_halting_agree_under_graph_induction"
+        , rests theories "theories/Shared/Accessibility/observations.px" "excluding_a_universe_is_exactly_nonhalting"
         , testCase "graph checkers discharge only closed implications from the fixed rule" $ do
             wrappers <- (.context.globals) <$> theories "self/graph.px"
             file <- theories "theories/Shared/Accessibility/induction.px"
