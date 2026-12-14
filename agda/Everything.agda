@@ -47,6 +47,7 @@ import Shared.Difference.Copy
 import Shared.Difference.Examples
 import Shared.Difference.Finite
 import Shared.Difference.Matrix
+import Shared.Difference.Omega.Traces
 import Shared.Difference.Omega.Machine
 import Shared.Difference.Omega.Programs
 import Shared.Difference.Opens
