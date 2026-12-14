@@ -35,6 +35,12 @@ tests =
     , testCase "depth counts nesting, not the number of applications" $
         run (CPair (CApp identity (CQuote "A")) (CApp identity (CQuote "B")))
           @?= Right ("A" :. "B", 1)
+    , testCase "a comparison keeps the deeper operand's depth and charges both" $ do
+        let once = CApp identity (CQuote "A")
+            twice = CApp identity once
+            program = CEq once twice (CQuote "Same") (CQuote "Different")
+        eval 16 Nil program @?= Left Exhausted
+        eval 17 Nil program @?= Right ("Same", 2)
     , testCase "a function is a closure over what it captured" $
         eval 1000 ("A" :. "B" :. Nil) (CLam (CPair (var 1) (CQuote Nil)) (var 0))
           @?= Right (Clo ("B" :. Nil) (var 0), 0)

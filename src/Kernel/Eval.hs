@@ -34,43 +34,47 @@ tick = do
 stuck :: E a
 stuck = lift (Left Stuck)
 
+-- A lazy depth retains the entire computation until the outer call returns.
+result :: Tree -> Int -> E (Tree, Int)
+result v !depth = pure (v, depth)
+
 go :: Tree -> Tree -> E (Tree, Int)
 go env code =
   tick *> case code of
-    CVar n -> maybe stuck (\v -> pure (v, 0)) (lookupVar env n)
-    CQuote v -> pure (v, 0)
+    CVar n -> maybe stuck (\v -> result v 0) (lookupVar env n)
+    CQuote v -> result v 0
     CPair a b -> do
       (x, i) <- go env a
       (y, j) <- go env b
-      pure (x :. y, max i j)
+      result (x :. y) (max i j)
     CLam captured body -> do
       (r, i) <- go env captured
-      pure (Clo r body, i)
+      result (Clo r body) i
     CApp f a -> do
       (fun, i) <- go env f
       (arg, j) <- go env a
       case fun of
         Clo captured body -> do
           (v, d) <- go (arg :. captured) body
-          pure (v, 1 + maximum [i, j, d])
+          result v (1 + max i (max j d))
         _ -> stuck
     CLet a b -> do
       (x, i) <- go env a
       (v, j) <- go (x :. env) b
-      pure (v, max i j)
+      result v (max i j)
     CSplit scrutinee onPair onAtom -> do
       (s, i) <- go env scrutinee
       (v, j) <- case s of
         x :. y -> go (x :. y :. env) onPair
         Atom _ -> go env onAtom
         Var v -> absurd v
-      pure (v, max i j)
+      result v (max i j)
     CEq a b same different -> do
       (x, i) <- go env a
       (y, j) <- go env b
       eq <- equal x y
       (v, d) <- go env (if eq then same else different)
-      pure (v, maximum [i, j, d])
+      result v (max i (max j d))
     _ -> stuck
 
 lookupVar :: Tree -> Tree -> Maybe Tree
