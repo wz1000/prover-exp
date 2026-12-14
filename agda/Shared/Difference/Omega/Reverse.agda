@@ -8,32 +8,15 @@ open import Shared.Difference.Omega.Correctness
 open import Shared.Difference.Omega.Arrays using (Contains)
 open import Shared.Difference.Omega.Enumerate
 open import Data.List using (List; []; _∷_)
+open import Data.List.Membership.Propositional using (_∈_)
 open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; _⊔_)
 open import Data.Nat.Properties using (m≤m⊔n; m≤n⊔m; ≤-refl)
 open import Data.Product using (∃; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong)
-open import Relation.Nullary using (Dec; yes; no)
+open import Relation.Nullary using (yes; no)
 open import Data.Empty using (⊥-elim)
-
-_≟_ : (x y : Tree) → Dec (x ≡ y)
-ø ≟ ø = yes refl
-ø ≟ (_ · _) = no λ ()
-(_ · _) ≟ ø = no λ ()
-(x · y) ≟ (u · v) with x ≟ u | y ≟ v
-... | yes refl | yes refl = yes refl
-... | no ne | _ = no λ { refl → ne refl }
-... | _ | no ne = no λ { refl → ne refl }
-
-open import Data.List.Membership.DecPropositional _≟_ using (_∈?_; _∈_)
-
-included : ∀ F xs → Dec (Contains (_∈ xs) F)
-included [] xs = yes λ x ()
-included (x ∷ F) xs with x ∈? xs | included F xs
-... | yes h | yes t = yes λ { _ (here refl) → h ; y (there i) → t y i }
-... | no ne | _ = no λ all → ne (all x (here refl))
-... | _ | no ne = no λ all → ne (λ y i → all y (there i))
 
 bounded : ∀ e F → Contains (W e) F → ∃ λ k → Contains (Out e k) F
 bounded e [] seen = 0 , λ x ()

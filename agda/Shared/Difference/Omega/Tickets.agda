@@ -3,7 +3,7 @@
 module Shared.Difference.Omega.Tickets where
 
 open import Shared.Difference.Finite
-open import Shared.Difference.Omega.Programs
+open import Shared.Difference.Omega.Programs hiding (_≟_)
 open import Shared.Difference.Omega.Machine
 open import Shared.Difference.Omega.Traces using (module Simulation)
 open import Shared.Difference.Omega.Arrays

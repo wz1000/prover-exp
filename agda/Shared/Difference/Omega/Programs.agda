@@ -12,9 +12,9 @@ open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _≤?_; _<?_; s≤s)
 open import Data.Nat.DivMod using (_mod_)
 open import Data.Nat.Properties using (m≤m+n; m≤n+m; ≤-trans)
-open import Data.Product using (∃; _,_)
+open import Data.Product using (∃; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
-open import Relation.Nullary using (yes; no)
+open import Relation.Nullary using (Dec; yes; no)
 
 infixr 6 _·_
 data Tree : Set where
@@ -103,6 +103,42 @@ iterate : (Tree → Tree) → (Tree → Tree) → Tree → ℕ → Tree
 iterate base step x zero = base x
 iterate base step x (suc k) = step ((x · num k) · iterate base step x k)
 
+_≟_ : (x y : Tree) → Dec (x ≡ y)
+ø ≟ ø = yes refl
+ø ≟ (_ · _) = no λ ()
+(_ · _) ≟ ø = no λ ()
+(x · y) ≟ (u · v) with x ≟ u | y ≟ v
+... | yes refl | yes refl = yes refl
+... | no ne | _ = no λ { refl → ne refl }
+... | _ | no ne = no λ { refl → ne refl }
+
+open import Data.List.Membership.DecPropositional _≟_ using (_∈?_)
+
+included : (F xs : List Tree) → Dec (∀ x → x ∈ F → x ∈ xs)
+included [] xs = yes λ x ()
+included (x ∷ F) xs with x ∈? xs | included F xs
+... | yes h | yes t = yes λ { _ (here refl) → h ; y (there i) → t y i }
+... | no ne | _ = no λ all → ne (all x (here refl))
+... | _ | no ne = no λ all → ne (λ y i → all y (there i))
+
+fold : Tree → (Tree → Tree) → Tree → Tree
+fold z f ø = z
+fold z f (x · y) = f (fold z f x · fold z f y)
+
+diagonal : ℕ → ℕ × ℕ
+diagonal zero = 0 , 0
+diagonal (suc s) with diagonal s
+... | zero , j = suc j , 0
+... | suc i , j = i , suc j
+
+unpair : Tree → Tree
+unpair t = let i , j = diagonal (nat t) in num i · num j
+
+ifSubset : Tree → Tree → Tree → Tree
+ifSubset x a b with included (items (left x)) (items (right x))
+... | yes _ = a
+... | no _ = b
+
 -- An untyped primitive-recursive language. A program sees one tree.
 run : Tree → Tree → Tree
 run ø x = x
@@ -117,6 +153,9 @@ run (tag · f · g) x with nat tag
 ... | 6 = append (run f x) (run g x)
 ... | 7 = write (better (read (run f x)) (read (run g x)))
 ... | 8 = select (read (run f x)) (left (run g x)) (left (right (run g x))) (right (right (run g x)))
+... | 9 = fold (run f ø) (run g) x
+... | 10 = ifSubset x (run f x) (run g x)
+... | 11 = unpair x
 ... | _ = ø
 
 const : Tree → Tree
@@ -127,10 +166,15 @@ fst = num 1 · ø · ø
 snd = num 2 · ø · ø
 
 infixr 7 _∘_
-_∘_ pair loop join minRank branch : Tree → Tree → Tree
+_∘_ pair loop join minRank branch foldTree subset : Tree → Tree → Tree
 f ∘ g = num 3 · f · g
 pair f g = num 4 · f · g
 loop f g = num 5 · f · g
 join f g = num 6 · f · g
 minRank f g = num 7 · f · g
 branch f g = num 8 · f · g
+foldTree f g = num 9 · f · g
+subset f g = num 10 · f · g
+
+diagonalPair : Tree
+diagonalPair = num 11 · ø · ø
