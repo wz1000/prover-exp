@@ -19,6 +19,7 @@ Two results give a sense of the scope.
 | Can a program search for proofs using names it cannot generate? | [Proof search up to renaming and one program for both evaluation fragments](astra-notes/RENAMING.md#one-program-in-the-empty-environment) |
 | Can a short-description bound replace an index for a difference test? | [General PX compiler](astra-notes/PX-GENERAL.md), [induction and consistency](astra-notes/RANK-REFLECTION.md), [numerical ω](astra-notes/PX-OMEGA.md), [ω·2](astra-notes/PX-BLOCKS.md), [tree programs in Agda](astra-notes/OMEGA.md), [finite colours and Cantor blocks](astra-notes/DIFFERENCE.md), [changing the rank presentation](astra-notes/PRESENTATIONS.md) |
 | Which results hold, with which quantifiers? | [Catalogue of PX and Agda results](astra-notes/RESULTS.md) |
+| Can one program iterate a Busy Beaver score it cannot compute directly? | [Higher Busy Beaver in PX](astra-notes/HIGHER-BUSY-BEAVER.md), [binary-machine experiments](astra-notes/BUSY-BEAVER.md) |
 | What can we prove about higher-order programs? | [Continuity](astra-notes/CONTINUITY.md), [Markov’s principle](astra-notes/MARKOV.md), [kernel modes and their proofs](astra-notes/MARKOV-KERNEL.md), [the explicit diagonal](astra-notes/DIAGONAL.md) |
 | Why were the proofs hard? Can the next level inherit the last one? | [Bootstrapping and the limits of reflection](astra-notes/BOOTSTRAP.md) |
 | Could a smaller truth language support both reflection and ordinal induction? | [The proposed operation and its limits](astra-notes/REFLECTION.md) |

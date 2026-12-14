@@ -2,6 +2,8 @@
 
 [Research directions](DIRECTIONS.md) · [Induction and consistency](RANK-REFLECTION.md)
 
+The [higher PX contest](HIGHER-BUSY-BEAVER.md) now has executable programs and internal proofs of the recurrence and iteration arguments. Its beeping game counts serial rounds of a PX schedule. The binary games below use their own time and size conventions.
+
 ## A five-state example
 
 In [Beeping Booping Busy Beaver](https://wiki.bbchallenge.org/wiki/Beeping_Busy_Beaver#Beeping_Booping_Busy_Beavers), count the beeps strictly between successive boops. The score is the step completing the **first** interval whose count occurs infinitely often. I use [the one-beep, one-boop convention](https://github.com/calr3/bbbb/blob/main/lean/Bbbb/Defs.lean), counting the initial transition as step 1.
