@@ -1,0 +1,61 @@
+import outcome
+
+define openOutcome(lt, h, d) :=
+  (exists r. openHit(h, d, r) /\ (forall s. openHit(h, d, s) -> not precedes(lt, s, r)))
+  \/ missesOpen(h, d)
+
+theorem an_outcome_determines_the_colour :
+  forall lt paint base h d t u. presentedOpen(lt, paint, base, h, d, t) ->
+    presentedOpen(lt, paint, base, h, d, u) -> openOutcome(lt, h, d) -> t = u
+proof
+  intro lt paint base h d t u first second result
+  cases first as [bestT defaultT] cases second as [bestU defaultU]
+  cases result as [r hit least]
+  { exact evaluates_one_value (bestT hit least) (bestU hit least) }
+  { find missesOpen(h, d) as silent
+    rewrite (defaultT silent) symmetry exact defaultU silent }
+qed
+
+theorem triggered_tests_always_classify_even :
+  forall c d. presentedIndex(down, parity, Even, triggered(c), d, Even)
+proof
+  intro c d e same split
+  { intro r hit least
+    have best : bestIndex(down, triggered(c), e, r) { split { exact hit } { exact least } }
+    have never := a_least_report_rules_out_halting best
+    cases hit as [i isI isR call]
+    rewrite (evaluates_one_value call (a_loop_only_reports_zero[c, e, i] never)) evaluate }
+  { intro silent reflexivity }
+qed
+
+theorem halting_allows_any_colour :
+  forall c d t. halts(c) -> presentedIndex(down, parity, Even, triggered(c), d, t)
+proof
+  intro c d t halting e same split
+  { intro r hit least have best : bestIndex(down, triggered(c), e, r) { split { exact hit } { exact least } }
+    exfalso exact a_least_report_rules_out_halting best halting }
+  { intro silent exfalso apply silent exists 0 exact zero_is_always_reported[c, e] }
+qed
+
+theorem compiling_without_outcomes :
+  forall c. exists f. applies(compileBlocks, descendingStack() :: down :: parity :: triggered(c), f) /\
+    (forall d. presentedFamily(down, parity, Even, f, d, Even)) /\
+    (forall d u k h. boundedName(u, k, d) -> returns2(f, u, k, h) ->
+      openOutcome(down, h, d) -> not halts(c))
+proof
+  intro c
+  cases uniform_forward_for_finite_blocks[descendingStack(), down, parity, triggered(c)] as [f ran ok]
+  have always : forall d. presentedFamily(down, parity, Even, f, d, Even) {
+    intro d apply ok[Even, d, Even] presenting_the_reverse_naturals
+    { right reflexivity } { exact triggered_tests_always_classify_even[c, d] } }
+  exists f split { exact ran } { split { exact always }
+    { intro d u k h bounded call result halting
+      have odd : Odd = Odd \/ Odd = Even { left reflexivity }
+      have also := ok[Even, d, Odd] presenting_the_reverse_naturals odd (halting_allows_any_colour[c, d, Odd] halting)
+      cases always[d, u, k] bounded as [x read evenResult]
+      cases also[u, k] bounded as [y other oddResult]
+      rewrite (evaluates_one_value read call) in evenResult
+      rewrite (evaluates_one_value other call) in oddResult
+      have impossible := an_outcome_determines_the_colour evenResult oddResult result
+      contradiction } }
+qed
