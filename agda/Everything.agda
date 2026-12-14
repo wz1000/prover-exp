@@ -42,10 +42,12 @@ import Shared.Denotation.DenotePowers
 import Shared.Denotation.DenoteSums
 import Shared.Denotation.DenoteTowers
 import Shared.Denotation.DenoteVeblen
+import Shared.Difference.Blocks
 import Shared.Difference.Copy
 import Shared.Difference.Finite
-import Shared.Difference.Score
 import Shared.Difference.Matrix
+import Shared.Difference.PowerBlock
+import Shared.Difference.Score
 import Shared.Evaluation.Decision
 import Shared.Ordinals.Cantor
 import Shared.Ordinals.GammaZero
