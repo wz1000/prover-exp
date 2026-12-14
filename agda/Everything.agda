@@ -79,6 +79,9 @@ import Shared.Difference.Omega.General
 import Shared.Difference.Omega.Levels
 import Shared.Difference.Omega.Machine
 import Shared.Difference.Omega.Numbering
+import Shared.Difference.Omega.PX.Evaluator
+import Shared.Difference.Omega.PX.Interpreter
+import Shared.Difference.Omega.PX.Run
 import Shared.Difference.Omega.Programs
 import Shared.Difference.Omega.Reverse
 import Shared.Difference.Omega.Scott
