@@ -1,0 +1,180 @@
+import clock
+import ../Search/search
+import ../Evaluation/deciding
+
+define listsAt(e, i, x) := exists xs. applies(e, i, xs) /\ oneOf(x, xs)
+define enumerates(e, x) := exists i. tick(i) /\ listsAt(e, i, x)
+define sameName(e, f) :=
+  forall x. (enumerates(e, x) -> enumerates(f, x)) /\ (enumerates(f, x) -> enumerates(e, x))
+
+define covers(e, xs) := forall x. oneOf(x, xs) -> enumerates(e, x)
+
+theorem joined_uses_only_its_inputs :
+  forall xs ys zs x. returns2(joined, xs, ys, zs) -> oneOf(x, zs) -> oneOf(x, xs) \/ oneOf(x, ys)
+proof
+  intro xs
+  induction xs as head tail forHead forTail
+  { intro ys zs x joining isIn
+    cases joining as [level running]
+    symex running depth 6 opaque joined
+    right exact isIn
+  }
+  { intro ys zs x joining isIn
+    cases joining as [level running]
+    symex running depth 6 opaque joined
+    have isZs : zs = zs { reflexivity }
+    find (first :: others) = whole as parts
+    have tailJoined : returns2(joined, tail, ys, others) { evaluate }
+    by_cases x = head as same
+    { left rewrite same apply the_first_is_among }
+    { have later := what_is_among_is_the_first_or_among_the_rest isIn same
+      cases forTail tailJoined later
+      { left apply what_is_among_the_rest_is_among evaluate }
+      { right evaluate }
+    }
+  }
+qed
+
+theorem covering_a_join :
+  forall e xs ys zs. returns2(joined, xs, ys, zs) -> covers(e, xs) -> covers(e, ys) -> covers(e, zs)
+proof
+  intro e xs ys zs join first second x found
+  cases joined_uses_only_its_inputs join found
+  { apply first evaluate }
+  { apply second evaluate }
+qed
+
+theorem nothing_is_required : forall e. covers(e, Nil)
+proof
+  intro e x found
+  exfalso exact nothing_is_among_none found
+qed
+
+def sample = fun e k i ->
+  case evalAt k [] (App (Quote e) (Quote i)) of { Some xs -> xs ; _ -> [] }
+
+theorem sampling_one_stage :
+  forall e k i. tick(i) -> exists xs. returns3(sample, e, k, i, xs) /\ covers(e, xs)
+    /\ (forall vs. Eval k Nil (App (Quote e) (Quote i)) vs -> vs = xs)
+proof
+  intro e k i number
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[k, App (Quote e) (Quote i), Nil])
+    as [value ran again]
+  { exists value
+    split { evaluate }
+    { split
+      { intro x found
+        exists i split { exact number }
+        { exists value split { exists k exact again } { exact found } }
+      }
+      { intro vs run exact evaluation_has_one_value run again }
+    }
+  }
+  { find not (exists v. Eval k Nil (App (Quote e) (Quote i)) v) as never
+    exists Nil
+    split { evaluate }
+    { split { exact nothing_is_required[e] }
+      { intro vs run exfalso apply never exists vs exact run }
+    }
+  }
+qed
+
+def rec collect = fun e k n ->
+  case n of { S :: i -> joined (sample e k i) (collect e k i) ; _ -> [] }
+
+theorem collecting_bounded_observations :
+  forall n k e. tick(n) ->
+    exists xs. returns3(collect, e, k, n, xs) /\ covers(e, xs)
+      /\ (forall i vs x. tick(i) -> before(i, n) ->
+          Eval k Nil (App (Quote e) (Quote i)) vs -> oneOf(x, vs) -> oneOf(x, xs))
+proof
+  intro n
+  induction n as tag rest ihTag ih
+  { intro k e number
+    cases number as [d proofN]
+    symex proofN depth 5 opaque isNumber
+    exists Nil
+    split { evaluate }
+    { split { exact nothing_is_required[e] }
+      { intro index items datum isI less run found exfalso exact none_before_zero less }
+    }
+  }
+  { intro k e number
+    cases number as [d proofN]
+    symex proofN depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases ih[k, e] isRest as [past previous safe includes]
+    cases sampling_one_stage[e, k, rest] isRest as [now latest sound matches]
+    cases joined_returns[now, past] as [allSeen join]
+    exists allSeen
+    split { evaluate }
+    { split { exact covering_a_join join sound safe }
+      { intro index items datum isI less run found
+        cases before_a_successor isI isRest less as [limit test]
+        { rewrite h in run
+          have same := matches run
+          rewrite same in found
+          exact what_is_in_the_first_is_joined join found
+        }
+        { have earlierI : before(index, rest) { exists limit exact test }
+          exact what_is_in_the_second_is_joined join (includes isI earlierI run found)
+        }
+      }
+    }
+  }
+qed
+
+notation view(e) := Clo [e] code[s, e](collect e s (S :: s))
+
+theorem a_view_always_returns :
+  forall e s. tick(s) -> exists xs. applies(view(e), s, xs) /\ covers(e, xs)
+proof
+  intro e s number
+  cases collecting_bounded_observations[S :: s, s, e] (next_tick number)
+    as [xs call safe includes]
+  exists xs split { evaluate } { exact safe }
+qed
+
+theorem all_observations_are_genuine :
+  forall e s xs. tick(s) -> applies(view(e), s, xs) -> covers(e, xs)
+proof
+  intro e s xs number call
+  cases a_view_always_returns[e, s] number as [ys also safe]
+  have same := evaluates_one_value call also
+  rewrite same exact safe
+qed
+
+theorem each_observation_eventually_persists :
+  forall e x. enumerates(e, x) ->
+    exists q. tick(q) /\ (forall s. tick(s) -> byTick(q, s) -> listsAt(view(e), s, x))
+proof
+  intro e x observed
+  cases observed as [i isI xs [d run] found]
+  cases a_tick_bounds_every_depth[d] as [n isN lifts]
+  cases ticks_meet isI isN as [q isQ afterI afterN]
+  exists q split { exact isQ }
+  { intro s isS later
+    have included := through_then_before isI isS (ticks_compose isI isQ isS afterI later)
+    have bound := later_ticks_lift_depth isN isS (ticks_compose isN isQ isS afterN later)
+    have sampled := bound (lifts run)
+    cases collecting_bounded_observations[S :: s, s, e] (next_tick isS)
+      as [ys call safe complete]
+    exists ys split { evaluate } { exact complete isI included sampled found }
+  }
+qed
+
+theorem bounded_simulation_preserves_the_name :
+  forall e. sameName(e, view(e))
+proof
+  intro e x
+  split
+  { intro observed
+    cases each_observation_eventually_persists observed as [q isQ always]
+    exists q split { exact isQ }
+    { apply always[q] isQ left reflexivity }
+  }
+  { intro observed
+    cases observed as [s number xs call found]
+    exact (all_observations_are_genuine[e, s, xs] number call) found
+  }
+qed
