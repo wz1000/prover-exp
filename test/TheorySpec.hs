@@ -328,6 +328,9 @@ tests =
                 `Imp` (All "yes" . All "no")
                   (applies (bound I2) (bound I1) "True" `Imp` applies (bound I2) (bound IZ) "True")
         ]
+    , sharing "accessibility" $ \theories ->
+        [ rests theories "theories/Shared/Accessibility/accessibility.px" "children_of_accessible_nodes_are_accessible"
+        ]
     , sharing "higher beavers" $ \theories ->
         [ rests theories "theories/Shared/BusyBeaver/visits.px" "a_recurring_answer_receives_every_visit"
         , rests theories "theories/Shared/BusyBeaver/composition.px" "the_composite_has_one_recurring_transcript"

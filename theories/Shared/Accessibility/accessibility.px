@@ -1,0 +1,191 @@
+import ../Ordinals/induction
+import ../Evaluation/deciding
+
+define child(r, y, x) := returns2(r, y, x, True)
+
+define closedUnderChildren(r, f) :=
+  forall x. (forall y. child(r, y, x) -> holdsAt(f, y)) -> holdsAt(f, x)
+
+define accessible(r, x) :=
+  forall f. propositions(f) -> closedUnderChildren(r, f) -> holdsAt(f, x)
+
+theorem accessible_from_children :
+  forall r x. (forall y. child(r, y, x) -> accessible(r, y)) -> accessible(r, x)
+proof
+  intro r x all f props step
+  apply step[x]
+  intro y edge
+  exact all[y] edge props step
+qed
+
+theorem accessibility_induction :
+  forall r f. propositions(f) -> closedUnderChildren(r, f) ->
+    forall x. accessible(r, x) -> holdsAt(f, x)
+proof
+  intro r f props step x acc
+  exact acc[f] props step
+qed
+
+theorem accessibility_restricts :
+  forall r s. (forall y x. child(s, y, x) -> child(r, y, x)) ->
+    forall x. accessible(r, x) -> accessible(s, x)
+proof
+  intro r s sub x acc f props step
+  apply acc[f] props
+  intro a below
+  apply step[a]
+  intro b edge
+  exact below[b] (sub[b, a] edge)
+qed
+
+-- A pair gives a prospective child and the depth witnessing its edge.
+def childTest = fun r f x t -> case t of
+  { y :: k ->
+      let call = App (App (Quote r) (Quote y)) (Quote x) in
+      implies (Id Tree (evalAt k Nil call) (Some True)) (f y)
+  ; _ -> Id Tree Nil Nil }
+
+notation edgeCode(r, y, x) := App (App (Quote r) (Quote y)) (Quote x)
+notation childTests(r, f, x) := Clo [r, f, x] code[t, r, f, x](childTest r f x t)
+notation belowNode(r, f, x) := every(childTests(r, f, x))
+notation childClaim(answer, p) := gives(Id Tree answer (Some True), p)
+
+theorem testing_a_child :
+  forall r f x y k answer p.
+    returns3(evalAt, k, Nil, edgeCode(r, y, x), answer) -> applies(f, y, p) ->
+    applies(childTests(r, f, x), y :: k, childClaim(answer, p))
+proof
+  intro r f x y k answer p ran made
+  cases made as [d call] symex call depth 1
+  evaluate
+qed
+
+theorem testing_an_atom :
+  forall r f x t. atomic(t) -> applies(childTests(r, f, x), t, trivial())
+proof
+  intro r f x t atom
+  evaluate
+qed
+
+theorem child_tests_are_propositions :
+  forall r f x. propositions(f) -> propositions(childTests(r, f, x))
+proof
+  intro r f x props t
+  cases a_tree_is_a_pair_or_not[t] as [y k pair]
+  { rewrite pair
+    cases evalAt_returns[k, Nil, edgeCode(r, y, x)] as [w ran]
+    cases props[y] as [p made prop]
+    exists childClaim(w, p)
+    split { exact testing_a_child ran made }
+    { exact an_implication_is_a_proposition an_identity_of_trees_is_a_type[w, Some True] prop } }
+  { exists trivial()
+    split { exact testing_an_atom[r, f, x, t] h } { exact a_test_is_a_proposition[Nil, Nil] } }
+qed
+
+theorem child_tests_form_a_family :
+  forall r f x. propositions(f) -> family(childTests(r, f, x))
+proof
+  intro r f x props t
+  cases (child_tests_are_propositions[r, f, x] props)[t] as [p ran valid canonical]
+  exists p split { exact ran } { exact valid }
+qed
+
+theorem below_a_node_is_a_proposition :
+  forall r f x. propositions(f) -> proposition(belowNode(r, f, x))
+proof
+  intro r f x props
+  apply a_universal_is_a_proposition (child_tests_form_a_family[r, f, x] props)
+  intro t p ran
+  cases (child_tests_are_propositions[r, f, x] props)[t] as [q computed prop]
+  rewrite (a_program_returns_one_value ran computed)
+  exact prop
+qed
+
+theorem below_a_node_implies_each_child :
+  forall r f x. propositions(f) -> stands(belowNode(r, f, x)) ->
+    forall y. child(r, y, x) -> holdsAt(f, y)
+proof
+  intro r f x props below y edge
+  cases edge as [k found]
+  cases props[y] as [p made prop]
+  have test := testing_a_child (the_evaluator_finds_each_evaluation found) made
+  exists p split { exact made }
+  { exact gives_passes_on (every_holds_of_each below test) an_equation_stands[Some True] }
+qed
+
+theorem all_children_imply_below_a_node :
+  forall r f x. propositions(f) ->
+    (forall y. child(r, y, x) -> holdsAt(f, y)) -> stands(belowNode(r, f, x))
+proof
+  intro r f x props below
+  apply every_stands (child_tests_form_a_family[r, f, x] props)
+  intro t q ran
+  cases a_tree_is_a_pair_or_not[t] as [y k pair]
+  { rewrite pair in ran
+    cases evalAt_returns[k, Nil, edgeCode(r, y, x)] as [w tested]
+    cases props[y] as [p made valid canonical]
+    rewrite (a_program_returns_one_value ran (testing_a_child tested made))
+    apply gives_stands an_identity_of_trees_is_a_type[w, Some True] valid
+    intro a b member
+    have passed := a_test_that_stands_passed (an_identity_with_a_member_stands member)
+    rewrite passed in tested
+    have edge : child(r, y, x) {
+      exists k exact what_the_evaluator_finds_is_an_evaluation tested }
+    cases below[y] edge as [out computed standsHere]
+    rewrite (a_program_returns_one_value made computed)
+    exact standsHere }
+  { rewrite (a_program_returns_one_value ran (testing_an_atom[r, f, x, t] h))
+    exact the_trivial_stands }
+qed
+
+def atChildren = fun r f x ->
+  Isect Tree
+    (Clo [r, f, x] (App (App (App (App (Quote childTest) (Var 1)) (Var 2)) (Var 3)) (Var 0)))
+
+notation shiftToChildren(r, f) := Clo [r, f] code[x, r, f](atChildren r f x)
+
+theorem what_the_shift_makes :
+  forall r f x. applies(shiftToChildren(r, f), x, belowNode(r, f, x))
+proof
+  intro r f x evaluate
+qed
+
+theorem shifting_preserves_propositions :
+  forall r f. propositions(f) -> propositions(shiftToChildren(r, f))
+proof
+  intro r f props x
+  exists belowNode(r, f, x)
+  split { exact what_the_shift_makes[r, f, x] }
+  { exact below_a_node_is_a_proposition[r, f, x] props }
+qed
+
+theorem what_the_shift_says :
+  forall r f x. propositions(f) -> holdsAt(shiftToChildren(r, f), x) ->
+    forall y. child(r, y, x) -> holdsAt(f, y)
+proof
+  intro r f x props shiftedHere
+  cases shiftedHere as [p ran standing]
+  rewrite (a_program_returns_one_value ran what_the_shift_makes[r, f, x]) in standing
+  exact below_a_node_implies_each_child props standing
+qed
+
+theorem shifting_preserves_progress :
+  forall r f. propositions(f) -> closedUnderChildren(r, f) ->
+    closedUnderChildren(r, shiftToChildren(r, f))
+proof
+  intro r f props step x below
+  exists belowNode(r, f, x)
+  split { exact what_the_shift_makes[r, f, x] }
+  { apply all_children_imply_below_a_node[r, f, x] props
+    intro y edge
+    exact step[y] (what_the_shift_says[r, f, y] props (below[y] edge)) }
+qed
+
+theorem children_of_accessible_nodes_are_accessible :
+  forall r x. accessible(r, x) -> forall y. child(r, y, x) -> accessible(r, y)
+proof
+  intro r x acc y edge f props step
+  have shiftedHere := acc[shiftToChildren(r, f)] (shifting_preserves_propositions[r, f] props)
+    (shifting_preserves_progress[r, f] props step)
+  exact (what_the_shift_says[r, f, x] props shiftedHere)[y] edge
+qed
