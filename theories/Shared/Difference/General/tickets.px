@@ -1,0 +1,105 @@
+import boundary
+import machine
+
+define lit(c, h, d) := exists k v. offered(c, h, d, k, v)
+define shines(y, b, d) :=
+  exists a c l op h. b = a :: c :: l :: op /\ applies(y, b, h) /\ lit(c, h, d)
+define totalBoard(y) := forall b. boundary(b) -> exists h. applies(y, b, h)
+
+define relevant(mode, c, l, h, d, k, v) :=
+  offered(c, h, d, k, v) /\ (mode = Power -> minimal(c, l, h, d, k, v))
+
+define agrees(mode, t, v) := (mode = Power -> v = t) /\ (not (mode = Power) -> mode = t)
+
+define guards(mode, c, l, h, y, z, d, t) :=
+  forall k v. relevant(mode, c, l, h, d, k, v) ->
+    (mode = Power -> t = Even -> v = Even)
+    /\ (not shines(y, z, d) -> agrees(mode, t, v))
+
+define aimed(f, b, z, paint, d, t) :=
+  forall r. tick(r) -> interior(b, z, r) -> not applies(paint, r, t) -> applies(f, r, d)
+
+define protects(y, b, z, mode, lt, paint, f, d, t) :=
+  forall a c l op h. b = a :: c :: l :: op -> blockRules(a, c, l, op, z, mode, lt, paint) ->
+    aimed(f, b, z, paint, d, t) -> applies(y, b, h) -> guards(mode, c, l, h, y, z, d, t)
+
+def leafBoard = fun args -> case args of
+  { lt :: p :: e -> fun b -> case b of
+      { a :: rest -> fun s -> case isNumber s of { True ->
+          case orderedScan s (lt :: p :: e :: s) of { Some r ->
+            case a r of { k :: v -> k :: v :: history e s } } } } }
+
+notation recordAt(lt, p, e, a) := Clo [lt, p, e, a] code[s, lt, p, e, a](
+  case isNumber s of { True -> case orderedScan s (lt :: p :: e :: s) of { Some r ->
+    case a r of { k :: v -> k :: v :: history e s } } })
+
+notation records(lt, p, e) := Clo [lt, p, e] code[b, lt, p, e](
+  case b of { a :: rest -> fun s -> case isNumber s of { True ->
+    case orderedScan s (lt :: p :: e :: s) of { Some r ->
+      case a r of { k :: v -> k :: v :: history e s } } } })
+
+theorem compiling_a_board :
+  forall lt p e. applies(leafBoard, lt :: p :: e, records(lt, p, e))
+proof
+  intro lt p e evaluate
+qed
+
+theorem requesting_a_boundary :
+  forall lt p e a rest. applies(records(lt, p, e), a :: rest, recordAt(lt, p, e, a))
+proof
+  intro lt p e a rest evaluate
+qed
+
+theorem a_leaf_board_is_total :
+  forall lt p e. totalBoard(records(lt, p, e))
+proof
+  intro lt p e b valid cases valid as [a c l op shape laws] rewrite shape
+  exists recordAt(lt, p, e, a) exact requesting_a_boundary[lt, p, e, a, c :: l :: op]
+qed
+
+theorem offering_a_compatible_record :
+  forall lt p e a c l op d s r k v. forms(a, c, l, op) -> totalStages(e) ->
+    tick(s) -> safeUntil(d, e, s) -> tick(r) -> reads(lt, p, e, s, Some r) ->
+    applies(a, r, k :: v) -> offered(c, recordAt(lt, p, e, a), d, k, v)
+proof
+  intro lt p e a c l op d s r k v laws total isS safe isR current value
+  cases compatibility_is_a_finite_positive_test[s, e, d] isS total as [xs made sound complete]
+  exists s xs split { exact unary_stages_are_tickets isS }
+  { split { cases value as [limit run] symex run depth 1 evaluate }
+    { split { exact a_projected_cost_is_eligible laws isR value } { exact complete safe } } }
+qed
+
+theorem a_leaf_offer_is_a_compatible_record :
+  forall lt p e a c d k v. linear(lt) -> totalStages(e) ->
+    offered(c, recordAt(lt, p, e, a), d, k, v) ->
+    exists s r. tick(s) /\ safeUntil(d, e, s) /\ tick(r) /\ reads(lt, p, e, s, Some r)
+      /\ applies(a, r, k :: v)
+proof
+  intro lt p e a c d k v order total seen
+  cases seen as [s xs seed [limit run] valid safe]
+  symex run depth 12 opaque isNumber orderedScan history
+  find Eval fuel (params :: envA) bodyA (Some rawRank) as used
+  have number : tick(s) { evaluate }
+  have got : reads(lt, p, e, s, Some rawRank) { evaluate }
+  cases the_ordered_scan_reports_real_hits order number got as [i isI isRank call]
+  have past : returns2(history, e, s, xs) { evaluate }
+  cases compatibility_is_a_finite_positive_test[s, e, d] number total as [ys made sound complete]
+  rewrite (evaluates_one_value past made) in safe
+  exists s rawRank split { exact number }
+  { split { exact sound safe }
+    { split { exact isRank } { split { exact got } { evaluate } } } }
+qed
+
+theorem coverage_reaches_a_leaf_board :
+  forall lt p e b d s r. boundary(b) -> totalStages(e) ->
+    tick(s) -> safeUntil(d, e, s) -> tick(r) -> reads(lt, p, e, s, Some r) ->
+    memberRank(b, r) -> shines(records(lt, p, e), b, d)
+proof
+  intro lt p e b d s r valid total isS safe isR current seen
+  cases valid as [a c l op shape laws]
+  rewrite shape in seen rewrite shape
+  cases reading_a_member_rank seen as [k v read]
+  exists a c l op recordAt(lt, p, e, a) split { reflexivity }
+  { split { exact requesting_a_boundary[lt, p, e, a, c :: l :: op] }
+    { exists k v exact offering_a_compatible_record laws total isS safe isR current read } }
+qed

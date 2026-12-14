@@ -1,0 +1,135 @@
+import tickets
+
+theorem a_relevant_interior_record_wins :
+  forall lt paint base p d t i f e a c l op z mode s r k v.
+    linear(lt) -> presentedIndex(lt, paint, base, p, d, t) ->
+    follows(e, dispatching(lt, p, i, f)) -> totalStages(e) ->
+    blockRules(a, c, l, op, z, mode, lt, paint) ->
+    aimed(f, a :: c :: l :: op, z, paint, d, t) ->
+    tick(s) -> safeUntil(d, e, s) -> tick(r) -> reads(lt, p, e, s, Some r) ->
+    applies(a, r, k :: v) -> not memberRank(z, r) ->
+    relevant(mode, c, l, recordAt(lt, p, e, a), d, k, v) ->
+    (not (mode = Power) -> not shines(records(lt, p, e), z, d)) ->
+    applies(paint, r, t)
+proof
+  intro lt paint base p d t i f e a c l op z mode s r k v
+    order correct tracks total laws target isS safe isR current projected inside best absent
+  cases laws as [valid lower nested properties]
+  cases properties isR projected as [below here]
+  cases here inside as [coloured fixed decrease]
+  cases best as [seen minimality]
+  have unbeaten : undercutFree(lt, p, d, e, Some r) {
+    intro j m isJ allowed isM read better
+    cases better as [n [same rest] less]
+    { contradiction }
+    { rewrite <- same in less
+      cases decrease isM less as [cheaper outside]
+      by_cases mode = Power as power
+      { cases cheaper power as [q w price improves]
+        cases minimality power as [given least]
+        exact least (offering_a_compatible_record valid total isJ allowed isM read price) improves }
+      { exact absent power (coverage_reaches_a_leaf_board lower total isJ allowed isM read (outside power)) }
+    }
+  }
+  have pos : interior(a :: c :: l :: op, z, r) {
+    split { exact a_projected_rank_is_in_range[a, c :: l :: op, r, k, v] projected } { exact inside }
+  }
+  by_cases mode = Power as power
+  { by_cases v = t as good
+    { rewrite <- good exact coloured power }
+    { have wrong : not applies(paint, r, t) {
+        intro given exact good (evaluates_one_value (coloured power) given)
+      }
+      have selected := copying_the_assigned_source tracks (target isR pos wrong)
+      cases stable_rank_is_forced order correct isS safe current selected unbeaten as [none forced]
+      apply forced[r] reflexivity
+    }
+  }
+  { by_cases mode = t as good
+    { rewrite <- good exact fixed power }
+    { have wrong : not applies(paint, r, t) {
+        intro given exact good (evaluates_one_value (fixed power) given)
+      }
+      have selected := copying_the_assigned_source tracks (target isR pos wrong)
+      cases stable_rank_is_forced order correct isS safe current selected unbeaten as [none forced]
+      apply forced[r] reflexivity
+    }
+  }
+qed
+
+theorem a_leaf_protects_every_assigned_block :
+  forall lt paint base p d t i f e b z mode.
+    linear(lt) -> presentedIndex(lt, paint, base, p, d, t) ->
+    follows(e, dispatching(lt, p, i, f)) -> totalStages(e) ->
+    protects(records(lt, p, e), b, z, mode, lt, paint, f, d, t)
+proof
+  intro lt paint base p d t i f e b z mode order correct tracks total a c l op h shape laws target made
+  rewrite shape in target rewrite shape in made
+  rewrite (evaluates_one_value made (requesting_a_boundary[lt, p, e, a, c :: l :: op]))
+  intro k v best
+  cases best as [seen least]
+  cases a_leaf_offer_is_a_compatible_record[lt, p, e, a, c, d, k, v] order total seen
+    as [s r isS safe isR current value]
+  cases laws as [valid lower nested rules]
+  cases rules isR value as [below here]
+  have win := a_relevant_interior_record_wins[lt, paint, base, p, d, t, i, f, e, a, c, l, op, z, mode, s, r, k, v]
+    order correct tracks total laws target isS safe isR current value
+  cases lower as [az cz lz oz eq [other all]]
+  cases all isR as [j w read eligibleJ]
+  { have none : applies(az, r, None) { exists j exact h }
+    have inside : not memberRank(z, r) {
+      intro member rewrite eq in member
+      cases reading_a_member_rank member as [x y call]
+      have clash := evaluates_one_value none call contradiction
+    }
+    cases here inside as [colour fixed decrease]
+    split
+    { intro power even
+      have vacuous : not (mode = Power) -> not shines(records(lt, p, e), z, d) {
+        intro contra exfalso exact contra power }
+      rewrite <- even exact evaluates_one_value (colour power) (win inside best vacuous) }
+    { intro silent
+      have vacuous : not (mode = Power) -> not shines(records(lt, p, e), z, d) { intro otherMode exact silent }
+      have result := win inside best vacuous
+      split
+      { intro power exact evaluates_one_value (colour power) result }
+      { intro single exact evaluates_one_value (fixed single) result }
+    }
+  }
+  { have inside : memberRank(z, r) {
+      rewrite eq exact a_projected_rank_is_in_range[az, cz :: lz :: oz, r, j, w] read }
+    split { intro power even exact below inside }
+    { intro silent exfalso exact silent (coverage_reaches_a_leaf_board lower total isS safe isR current inside) }
+  }
+qed
+
+define universal(b) := forall r. tick(r) -> memberRank(b, r)
+define vacant(b) := forall r. tick(r) -> not memberRank(b, r)
+
+theorem initial_silence_forces_the_default :
+  forall lt paint base p d t f e b. linear(lt) -> presentedIndex(lt, paint, base, p, d, t) ->
+    follows(e, dispatching(lt, p, d, f)) -> totalStages(e) -> boundary(b) -> universal(b) ->
+    not shines(records(lt, p, e), b, d) -> t = base
+proof
+  intro lt paint base p d t f e b order correct tracks total valid all silent
+  have start : reads(lt, p, e, 0, None) { evaluate }
+  have best : undercutFree(lt, p, d, e, None) {
+    intro s n number safe isN read better
+    exact silent (coverage_reaches_a_leaf_board valid total number safe isN read (all isN))
+  }
+  cases stable_rank_is_forced order correct first_tick (the_empty_prefix_is_safe[d, e]) start
+    (copying_before_a_report[lt, p, d, f, e] tracks) best as [answer more]
+  apply answer reflexivity
+qed
+
+theorem no_leaf_ticket_below_the_bottom :
+  forall lt p d e b. linear(lt) -> totalStages(e) -> vacant(b) -> not shines(records(lt, p, e), b, d)
+proof
+  intro lt p d e b order total empty some
+  cases some as [a c l op h shape built k v seen]
+  rewrite shape in built
+  rewrite (evaluates_one_value built (requesting_a_boundary[lt, p, e, a, c :: l :: op])) in seen
+  cases a_leaf_offer_is_a_compatible_record[lt, p, e, a, c, d, k, v] order total seen
+    as [s r isS safe isR current value]
+  apply empty isR rewrite shape exact a_projected_rank_is_in_range[a, c :: l :: op, r, k, v] value
+qed
