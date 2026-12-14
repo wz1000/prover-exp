@@ -1,0 +1,76 @@
+import gate
+import score
+
+def rankEvents = fun g -> fun seed -> case g seed of
+  { n :: b :: xs -> case isNumber n of { True -> score n b :: xs } }
+
+notation ranked(g) := Clo [g] code[seed, g](case g seed of
+  { n :: b :: xs -> case isNumber n of { True -> score n b :: xs } })
+
+define openHit(h, d, r) :=
+  exists seed xs. ticket(seed) /\ applies(h, seed, r :: xs) /\ covers(d, xs)
+
+define classifies(h, d, t) :=
+  (forall r. openHit(h, d, r) -> (forall s. openHit(h, d, s) -> not before(s, r)) ->
+     returns1(parity, r, t))
+  /\ (not (exists r. openHit(h, d, r)) -> t = Even)
+
+theorem compiling_ranks : forall g. applies(rankEvents, g, ranked(g))
+proof
+  intro g evaluate
+qed
+
+theorem scoring_a_hit :
+  forall g d n b r. hit(g, d, n, b) -> returns2(score, n, b, r) -> openHit(ranked(g), d, r)
+proof
+  intro g d n b r seen computed
+  cases seen as [seed xs codeSeed call number safe]
+  exists seed xs split { exact codeSeed }
+  { split { cases call as [k run] symex run depth 1 evaluate } { exact safe } }
+qed
+
+theorem every_open_hit_has_a_vote :
+  forall g d r. openHit(ranked(g), d, r) ->
+    exists n b. hit(g, d, n, b) /\ returns2(score, n, b, r)
+proof
+  intro g d r seen
+  cases seen as [seed xs codeSeed [k run] safe]
+  symex run depth 8 opaque isNumber score
+  find Eval limit (seed :: env) body (costN :: bit :: xs) as used
+  exists costN bit
+  split
+  { exists seed xs split { exact codeSeed }
+    { split { evaluate } { split { evaluate } { exact safe } } }
+  }
+  { evaluate }
+qed
+
+theorem scoring_preserves_both_outcomes :
+  forall g d t. t = Odd \/ t = Even -> votesFor(g, d, t) -> (not active(g, d) -> t = Even) ->
+    classifies(ranked(g), d, t)
+proof
+  intro g d t bit vote fallback
+  split
+  { intro r seen best
+    cases every_open_hit_has_a_vote[g, d, r] seen as [n b offered computed]
+    have least : leastCost(g, d, n, b) {
+      split { exact offered }
+      { intro m c improved lower
+        cases every_cost_has_a_score[m, c] (each_hit_has_a_cost improved) as [s cheaper isS]
+        exact best (scoring_a_hit improved cheaper)
+          (lower_cost_beats_either_vote (each_hit_has_a_cost offered) (each_hit_has_a_cost improved)
+            lower cheaper computed)
+      }
+    }
+    have answer := vote least
+    rewrite answer in computed
+    exact the_parity_of_a_score_is_its_vote (each_hit_has_a_cost offered) bit computed
+  }
+  { intro none
+    apply fallback
+    intro some
+    cases some as [n b offered]
+    cases every_cost_has_a_score[n, b] (each_hit_has_a_cost offered) as [r computed isR]
+    apply none exists r exact scoring_a_hit offered computed
+  }
+qed
