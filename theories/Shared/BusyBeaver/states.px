@@ -1,0 +1,164 @@
+-- Non-halting by a closed set of states: from a configuration in one of
+-- them, every slot of every state of the set holds an action that does
+-- not halt and goes to a state of the set.
+
+import languages
+
+def rec properList = fun l -> case l of { x :: rest -> properList rest ; [] -> True ; _ -> False }
+
+def slotStays = fun m q b all -> case tmSlot m q b of
+  { Act w d t -> if t == H then False else member t all
+  ; _ -> False }
+
+def rec statesStay = fun m ss all -> case ss of
+  { q :: more -> if slotStays m q 0 all then (if slotStays m q 1 all then statesStay m more all else False) else False
+  ; _ -> True }
+
+def inStates = fun ss c -> case c of
+  { Conf q l s r -> if member q ss then (if properList l then properList r else False) else False }
+
+def statesCheck = fun m ss c -> if inStates ss c then statesStay m ss ss else False
+
+-- Finding the set: the states reachable from q through the table.
+def rec gatherStates = fun m fuel todo seen -> case fuel of
+  { S :: f -> (case todo of
+      { q :: more -> (case tmSlot m q 0 of
+          { Act w0 d0 t0 -> (case tmSlot m q 1 of
+              { Act w1 d1 t1 ->
+                  let one = (if member t0 seen then [more, seen] else [t0 :: more, t0 :: seen]) in
+                  (case one of { [todo1, seen1] ->
+                    (if member t1 seen1 then gatherStates m f todo1 seen1
+                     else gatherStates m f (t1 :: todo1) (t1 :: seen1)) })
+              ; _ -> [] })
+          ; _ -> [] })
+      ; _ -> seen })
+  ; _ -> [] }
+
+def statesFind = fun m c -> case c of { Conf q l s r -> gatherStates m 8 [q] [q] }
+
+define stays(m, q, b, all) :=
+  evaluates(Nil, App (App (App (App (Quote slotStays) (Quote m)) (Quote q)) (Quote b)) (Quote all), True)
+
+theorem a_proper_list_stays_proper :
+  forall x rest. returns1(properList, x :: rest, True) -> returns1(properList, rest, True)
+proof
+  intro x rest proper
+  cases proper as [n testing]
+  symex testing depth 5 opaque properList
+  evaluate
+qed
+
+theorem every_listed_state_stays :
+  forall ss m all q. returns3(statesStay, m, ss, all, True) -> oneOf(q, ss) ->
+    stays(m, q, 0, all) /\ stays(m, q, 1, all)
+proof
+  intro ss
+  induction ss as head tail forHead ih
+  { intro m all q passing isIn
+    cases isIn as [n looking]
+    symex looking depth 6 opaque member
+  }
+  { intro m all q passing isIn
+    cases passing as [n testing]
+    symex testing depth 7 opaque statesStay slotStays
+    by_cases q = head as same
+    { rewrite same split { evaluate } { evaluate } }
+    { have rest : returns3(statesStay, m, tail, all, True) { evaluate }
+      exact ih rest (what_is_among_is_the_first_or_among_the_rest isIn same)
+    }
+  }
+qed
+
+theorem what_a_staying_slot_says :
+  forall m q b all. stays(m, q, b, all) ->
+    exists w d t. slotOf(m, q, b, Act w d t) /\ not (t = H) /\ oneOf(t, all)
+proof
+  intro m q b all staying
+  cases staying as [n testing]
+  symex testing depth 6 opaque tmSlot member
+  find Eval slotDepth [b, m, q] slotCode (Act wsym dmove tnext) as slotBody
+  exists wsym dmove tnext
+  split { evaluate } { split { assumption } { evaluate } }
+qed
+
+theorem a_state_of_a_staying_set_has_an_action :
+  forall m ss q s. returns3(statesStay, m, ss, ss, True) -> oneOf(q, ss) ->
+    exists w d t. slotOf(m, q, s, Act w d t) /\ not (t = H) /\ oneOf(t, ss)
+proof
+  intro m ss q s staying isIn
+  cases every_listed_state_stays staying isIn as [onZero onOne]
+  by_cases s = 0 as isZero
+  { have bit : returns1(bitOf, s, 0) { rewrite isZero evaluate }
+    cases what_a_staying_slot_says onZero as [w d t slot notH inSet]
+    exists w d t
+    split { exact a_slot_reads_a_bit slot bit_zero bit } { split { exact notH } { exact inSet } }
+  }
+  { have bit : returns1(bitOf, s, 1) { evaluate }
+    cases what_a_staying_slot_says onOne as [w d t slot notH inSet]
+    exists w d t
+    split { exact a_slot_reads_a_bit slot bit_one bit } { split { exact notH } { exact inSet } }
+  }
+qed
+
+theorem a_checked_state_set_is_closed :
+  forall m ss c0. returns3(statesCheck, m, ss, c0, True) -> closedUnder(m, inStates, ss)
+proof
+  intro m ss c0 passing c holds
+  have staying : returns3(statesStay, m, ss, ss, True)
+    { cases passing as [n0 testing0]
+      symex testing0 depth 5 opaque inStates statesStay
+      evaluate
+    }
+  cases holds as [n testing]
+  symex testing depth 5 opaque member properList
+  have isC : c = c { reflexivity }
+  find (Conf cq cl cs cr) = whole as parts
+  have inSs : oneOf(cq, ss) { evaluate }
+  have properL : returns1(properList, cl, True) { evaluate }
+  have properR : returns1(properList, cr, True) { evaluate }
+  cases a_state_of_a_staying_set_has_an_action[m, ss, cq, cs] staying inSs
+    as [wsym dmove tnext slot notH inSet]
+  by_cases dmove = L as isL
+  { rewrite isL in slot
+    cases properL as [nl testingL]
+    symex testingL depth 5 opaque properList
+    { have isCl : cl = cl { reflexivity }
+      find (near :: further) = wholeL as partsL
+      have properRest := a_proper_list_stays_proper properL
+      exists (Conf tnext further near (wsym :: cr))
+      split { evaluate } { evaluate }
+    }
+    { exists (Conf tnext Nil 0 (wsym :: cr))
+      split { evaluate } { evaluate }
+    }
+  }
+  { cases properR as [nr testingR]
+    symex testingR depth 5 opaque properList
+    { have isCr : cr = cr { reflexivity }
+      find (near :: further) = wholeR as partsR
+      have properRest := a_proper_list_stays_proper properR
+      exists (Conf tnext (wsym :: cl) near further)
+      split { evaluate } { evaluate }
+    }
+    { exists (Conf tnext (wsym :: cl) 0 Nil)
+      split { evaluate } { evaluate }
+    }
+  }
+qed
+
+theorem a_checked_state_set_holds_where_checked :
+  forall m ss c. returns3(statesCheck, m, ss, c, True) -> returns2(inStates, ss, c, True)
+proof
+  intro m ss c passing
+  cases passing as [n testing]
+  symex testing depth 5 opaque inStates statesStay
+  evaluate
+qed
+
+theorem a_checked_state_set_keeps_the_machine_running :
+  forall m ss c k. returns3(statesCheck, m, ss, c, True) -> tick(k) -> exists d. runs(m, k, c, d)
+proof
+  intro m ss c k passing isK
+  exact a_closed_property_keeps_the_machine_going isK (a_checked_state_set_is_closed passing)
+    (a_checked_state_set_holds_where_checked passing)
+qed

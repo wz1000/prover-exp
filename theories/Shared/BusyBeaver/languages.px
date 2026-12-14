@@ -44,9 +44,15 @@ def rec ctlAllOk = fun m cert cfgs -> case cfgs of
   { cfg :: more -> if ctlCfgOk m cert cfg then ctlAllOk m cert more else False
   ; _ -> True }
 
-def ctlCheck = fun m cert -> case cert of
+-- The property the certificate claims of every configuration reached.
+def ctlHolds = fun cert c -> case cert of
+  { [dl, il, sl, dr, ir, sr, set] -> (case c of
+      { Conf q l s r -> member [q, runDfa dl il l, bitOf s, runDfa dr ir r] set }) }
+
+-- The certificate holds of c and is closed under every step.
+def ctlCheck = fun m cert c -> case cert of
   { [dl, il, sl, dr, ir, sr, set] ->
-      if member [0, il, 0, ir] set then
+      if ctlHolds cert c then
       if tmSlot dl il 0 == il then
       if tmSlot dr ir 0 == ir then
       if member il sl then
@@ -55,11 +61,6 @@ def ctlCheck = fun m cert -> case cert of
       if statesClosed dr sr sr then ctlAllOk m cert set
       else False else False else False else False else False else False else False
   ; _ -> False }
-
--- The property the certificate claims of every configuration reached.
-def ctlHolds = fun cert c -> case cert of
-  { [dl, il, sl, dr, ir, sr, set] -> (case c of
-      { Conf q l s r -> member [q, runDfa dl il l, bitOf s, runDfa dr ir r] set }) }
 
 theorem bit_zero : returns1(bitOf, 0, 0)
 proof
@@ -208,15 +209,15 @@ proof
 qed
 
 theorem what_a_passed_certificate_says :
-  forall m cert. returns2(ctlCheck, m, cert, True) ->
+  forall m cert c. returns3(ctlCheck, m, cert, c, True) ->
     exists dl il sl dr ir sr set. cert = [dl, il, sl, dr, ir, sr, set] /\
-      oneOf([0, il, 0, ir], set) /\ slotOf(dl, il, 0, il) /\ slotOf(dr, ir, 0, ir) /\
+      returns2(ctlHolds, cert, c, True) /\ slotOf(dl, il, 0, il) /\ slotOf(dr, ir, 0, ir) /\
       oneOf(il, sl) /\ oneOf(ir, sr) /\ returns3(statesClosed, dl, sl, sl, True) /\
       returns3(statesClosed, dr, sr, sr, True) /\ returns3(ctlAllOk, m, cert, set, True)
 proof
-  intro m cert passing
+  intro m cert c passing
   cases passing as [n testing]
-  symex testing depth 6 opaque member tmSlot statesClosed ctlAllOk
+  symex testing depth 7 opaque ctlHolds member tmSlot statesClosed ctlAllOk
   have isCert : cert = cert { reflexivity }
   find [leftDfa, leftStart, leftStates, rightDfa, rightStart, rightStates, cfgs] = whole as parts
   exists leftDfa leftStart leftStates rightDfa rightStart rightStates cfgs
@@ -329,9 +330,9 @@ proof
 qed
 
 theorem a_passed_certificate_is_closed :
-  forall m cert. returns2(ctlCheck, m, cert, True) -> closedUnder(m, ctlHolds, cert)
+  forall m cert c0. returns3(ctlCheck, m, cert, c0, True) -> closedUnder(m, ctlHolds, cert)
 proof
-  intro m cert passing c holds
+  intro m cert c0 passing c holds
   cases what_a_passed_certificate_says passing
     as [dl il sl dr ir sr set shape inStart leftFixed rightFixed leftIn rightIn leftClosed rightClosed allOk]
   rewrite shape in holds
@@ -385,20 +386,28 @@ proof
   }
 qed
 
-theorem a_passed_certificate_holds_at_the_start :
-  forall m cert. returns2(ctlCheck, m, cert, True) -> returns2(ctlHolds, cert, startConf, True)
+theorem a_passed_certificate_holds_where_checked :
+  forall m cert c. returns3(ctlCheck, m, cert, c, True) -> returns2(ctlHolds, cert, c, True)
 proof
-  intro m cert passing
+  intro m cert c passing
   cases what_a_passed_certificate_says passing
     as [dl il sl dr ir sr set shape inStart leftFixed rightFixed leftIn rightIn leftClosed rightClosed allOk]
-  rewrite shape
-  evaluate
+  exact inStart
+qed
+
+-- From a configuration where a certificate is checked, the machine runs
+-- for ever.
+theorem a_passed_certificate_keeps_the_machine_running :
+  forall m cert c k. returns3(ctlCheck, m, cert, c, True) -> tick(k) -> exists d. runs(m, k, c, d)
+proof
+  intro m cert c k passing isK
+  exact a_closed_property_keeps_the_machine_going isK (a_passed_certificate_is_closed passing)
+    (a_passed_certificate_holds_where_checked passing)
 qed
 
 theorem a_passed_certificate_never_halts :
-  forall m cert. returns2(ctlCheck, m, cert, True) -> neverHalts(m)
+  forall m cert. returns3(ctlCheck, m, cert, startConf, True) -> neverHalts(m)
 proof
-  intro m cert passing
-  exact a_closed_property_at_the_start_never_halts (a_passed_certificate_is_closed passing)
-    (a_passed_certificate_holds_at_the_start passing)
+  intro m cert passing k isK
+  exact a_passed_certificate_keeps_the_machine_running passing isK
 qed

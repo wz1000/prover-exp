@@ -6,8 +6,9 @@
 -- machine never halts. Nodes are [time, configuration, table entries].
 
 import extension
+import states
 
--- Finding a certificate: the closure of the start under two automata.
+-- Finding a certificate: the closure of a configuration under two automata.
 def rec predsOf = fun dfa target side t fixed ps -> case ps of
   { p :: more ->
       let rest = predsOf dfa target side t fixed more in
@@ -36,12 +37,14 @@ def rec closeUp = fun m dl sl dr sr fuel seen todo -> case fuel of
       ; _ -> Some seen })
   ; _ -> None }
 
-def tryPair = fun m pair -> case pair of { [[dl, il, sl], [dr, ir, sr]] ->
-  (case closeUp m dl sl dr sr 400 [[0, il, 0, ir]] [[0, il, 0, ir]] of
-    { Some set -> Found [dl, il, sl, dr, ir, sr, set] ; _ -> None }) }
+def tryPair = fun m c pair -> case pair of { [[dl, il, sl], [dr, ir, sr]] -> (case c of
+  { Conf q l s r ->
+      let start = [q, runDfa dl il l, bitOf s, runDfa dr ir r] in
+      (case closeUp m dl sl dr sr 400 [start] [start] of
+        { Some set -> Found [dl, il, sl, dr, ir, sr, set] ; _ -> None }) }) }
 
-def rec ctlFind = fun m pairs -> case pairs of
-  { pair :: more -> (case tryPair m pair of { Found c -> c ; _ -> ctlFind m more })
+def rec ctlFind = fun m pairs c -> case pairs of
+  { pair :: more -> (case tryPair m c pair of { Found cert -> cert ; _ -> ctlFind m more c })
   ; _ -> None }
 
 -- Automata: one state; the k nearest cells; the k nearest cells and
@@ -88,7 +91,8 @@ def exploreNode = fun self ctx g node -> case ctx of
 def rec explore = fun ctx f node -> case f of
   { S :: g -> (case ctx of { [n, bound, sigma, acts, trusted, pairs] -> (case node of { [j, c, es] ->
       if member node trusted then True
-      else if j == bound then ctlCheck (Table :: es) (ctlFind (Table :: es) pairs)
+      else if statesCheck (Table :: es) (statesFind (Table :: es) c) c then True
+      else if j == bound then ctlCheck (Table :: es) (ctlFind (Table :: es) pairs c) c
       else exploreNode explore ctx g node }) })
   ; _ -> False }
 
@@ -257,6 +261,24 @@ proof
   }
 qed
 
+-- A node from whose configuration the table runs for ever covers every
+-- extension: none of them halts.
+theorem running_on_from_the_node_covers_it :
+  forall n bound sigma j c es. runs(Table :: es, j, startConf, c) ->
+    (forall k. tick(k) -> exists d. runs(Table :: es, k, c, d)) -> coveredBy(n, bound, sigma, es)
+proof
+  intro n bound sigma j c es running forever m2 wider isMachine haltTime haltConf halting
+  have forever2 : forall k. tick(k) -> exists d. runs(m2, k, c, d)
+    { intro k isK
+      cases forever isK as [d going]
+      exists d
+      exact a_run_is_a_run_of_an_extension wider going
+    }
+  exfalso
+  exact running_on_for_ever_rules_out_an_ending (a_run_is_a_run_of_an_extension wider running)
+    forever2 halting
+qed
+
 -- The tree is sound: when it accepts a node, every classical machine
 -- extending the node's table halts, if at all, within the bound and
 -- leaves at most sigma ones.
@@ -287,17 +309,19 @@ proof
       rewrite <- isRest in isG
       cases passing as [k testing]
       rewrite isS in testing
-      symex testing depth 6 opaque exploreNode member ctlCheck ctlFind
+      symex testing depth 6 opaque exploreNode member ctlCheck ctlFind statesCheck statesFind
       { have isTrusted : oneOf([j, c, es], trusted) { evaluate }
         exact trust isTrusted
       }
-      { find Eval checkDepth [cert, Table :: es] checkCode True as checkBody
-        have checked : returns2(ctlCheck, Table :: es, cert, True) { evaluate }
-        have never := a_passed_certificate_never_halts checked
-        intro m2 wider isMachine haltTime haltConf halting
-        exfalso
-        exact a_machine_that_never_halts_does_not_halt
-          (an_extension_of_a_machine_that_never_halts_never_halts wider never) halting
+      { find Eval checkDepth [c, chosen, Table :: es] checkCode True as checkBody
+        have checked : returns3(statesCheck, Table :: es, chosen, c, True) { evaluate }
+        exact running_on_from_the_node_covers_it[n, bound, sigma] running
+          (a_checked_state_set_keeps_the_machine_running checked)
+      }
+      { find Eval checkDepth [c, cert, Table :: es] checkCode True as checkBody
+        have checked : returns3(ctlCheck, Table :: es, cert, c, True) { evaluate }
+        exact running_on_from_the_node_covers_it[n, bound, sigma] running
+          (a_passed_certificate_keeps_the_machine_running checked)
       }
       { have nodeRun : explores(explore, [n, bound, sigma, acts, trusted, pairs], rest, [j, c, es])
           { evaluate }

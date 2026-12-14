@@ -382,3 +382,58 @@ proof
   }
 qed
 
+-- A run that ends goes through the end of every run from the same
+-- configuration, and ends from there.
+theorem an_ending_continues_every_run :
+  forall j m c e k d. runs(m, j, c, e) -> endsAfter(m, k, c, d) ->
+    exists r. returns2(add, j, r, k) /\ endsAfter(m, r, e, d)
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro m c e k d running ending
+    cases running as [n going]
+    symex going depth 7 opaque tmRun tmStep
+    have isK := an_ending_counts_its_steps ending
+    exists k
+    split { evaluate } { exact ending }
+  }
+  { intro m c e k d running ending
+    by_cases tag = S as isS
+    { rewrite isS in running
+      rewrite isS
+      cases a_run_starts_with_a_step running as [c1 first more]
+      cases how_a_run_ends ending as [k1 c2 shape step2 more2]
+      { have same := evaluates_one_value first step2
+        cases same as [sameC unused]
+        rewrite <- sameC in more2
+        cases ih more more2 as [r sum ends]
+        rewrite shape
+        exists r
+        split { evaluate } { exact ends }
+      }
+      { exfalso
+        find Eval stopDepth Nil (App (App (Quote tmStep) (Quote m)) (Quote c)) (Stops d) as late
+        cases first as [n1 early]
+        have same := evaluation_has_one_value early late
+        contradiction
+      }
+    }
+    { cases running as [n going]
+      symex going depth 7 opaque tmRun tmStep
+    }
+  }
+qed
+
+-- A configuration from which the machine runs for ever, reached on the
+-- way from another, keeps it from halting from that one too.
+theorem running_on_for_ever_rules_out_an_ending :
+  forall m j c e k d. runs(m, j, c, e) -> (forall r. tick(r) -> exists f. runs(m, r, e, f)) ->
+    not endsAfter(m, k, c, d)
+proof
+  intro m j c e k d running forever ending
+  cases an_ending_continues_every_run running ending as [r sum ends]
+  cases forever (an_ending_counts_its_steps ends) as [f going]
+  have same := evaluates_one_value going ends
+  contradiction
+qed
+
