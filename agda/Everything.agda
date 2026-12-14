@@ -53,6 +53,7 @@ import ProgramOrder
 import ProgramSteps
 import ProgramTrue
 import Programs
+import SpareAgreement
 import SpareAtoms
 import Successor
 import Tait

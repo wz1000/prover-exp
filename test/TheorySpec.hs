@@ -20,6 +20,7 @@ import DeBruijn
 import Test.Tasty (TestName, TestTree, testGroup, withResource)
 import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
 
+import AgdaSpec qualified
 import Kernel.Code
 import Kernel.Formula
 import Kernel.Thm
@@ -606,6 +607,11 @@ tests =
         , rests theories "theories/packetsearch.px" "the_packet_search_returns_only_on_a_hit"
         , rests theories "theories/packetdiagonal.px" "no_proof_over_any_names_proves_the_packet_diagonal_loops"
         , rests theories "theories/realize.px" "two_fitting_packets_share_one_supply"
+        , testCase "the spare atom premise agrees with Agda" $ do
+            loaded <- theories "theories/realize.px"
+            case (.concl) <$> lookup "two_fitting_packets_share_one_supply" loaded.proved of
+              Just (Imp premise _) -> AgdaSpec.spareAtoms premise
+              _ -> assertFailure "expected the realization theorem with its premise"
         , rests theories "theories/packetcorrect.px" "the_fixed_diagonal"
         , rests theories "theories/packetresult.px" "a_fixed_diagonal_under_markov"
         , rests theories "theories/orbits.px" "recoding_preserves_the_proof_test"
