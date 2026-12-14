@@ -5,6 +5,8 @@ module Everything where
 
 import Agreement
 import Applied
+import AtomRenaming
+import AtomSearch
 import Boundaries
 import Cantor
 import Closing
