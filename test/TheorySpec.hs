@@ -372,6 +372,7 @@ tests =
         , rests theories "theories/substitution.px" "avoiding_shaped_ones_returns"
         , rests theories "theories/running.px" "run_always_returns"
         , rests theories "theories/unfolding.px" "unfold_returns_shaped"
+        , rests theories "theories/markovtermination.px" "a_level_is_selected_for_every_proof_the_markov_checker_accepts"
         ]
     , testGroup
         "the checker written in the language"
@@ -526,6 +527,7 @@ tests =
         , rests theories "theories/deciding.px" "what_the_evaluator_finds_is_an_evaluation"
         , rests theories "theories/clauses.px" "unfold_returns_scoped"
         , rests theories "theories/folding.px" "running_is_sound"
+        , rests theories "theories/markovchecker.px" "markov_checker_is_consistent_with_evaluation"
         , rests
             theories
             "theories/levels.px"

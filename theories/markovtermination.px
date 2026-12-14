@@ -1,0 +1,45 @@
+import checker
+import levels
+import markovtable
+
+theorem markov_table_is_checked : cited(markovTable)
+proof
+  intro name answer found
+  cases found as [depth1 lookup]
+  symex lookup depth 12 opaque pairedWith
+  { left
+    exists Nil markovStatement
+    split
+    { reflexivity }
+    { split { evaluate } { evaluate } }
+  }
+  { have impossible : returns2(pairedWith, name, Nil, Some answer) { evaluate }
+    exact nothing_is_cited_in_an_empty_table[name, answer] impossible
+  }
+qed
+
+theorem the_markov_checker_always_returns :
+  forall given. exists w. returns1(checkMarkov, given, w) /\ checked(w)
+proof
+  intro given
+  evaluate_by_cases closed checkAll checkGiven
+  have isGiven : given = given { reflexivity }
+  find (named :: last :: others) = whole as givenParts
+  cases checkAll_returns[named, markovTable] markov_table_is_checked as [w1 ran1 good1]
+  have none : allShaped(Nil) { evaluate }
+  cases checkGiven_returns[last, w1, Nil] good1 none as [w2 ran2 good2]
+  evaluate
+qed
+
+theorem a_level_is_selected_for_every_proof_the_markov_checker_accepts :
+  forall proofs d g p.
+    returns1(checkMarkov, [proofs, d], Proved g p) -> exists m. returns1(selectLevel, [proofs, d], Some m)
+proof
+  intro proofs d g p proving
+  cases the_markov_checker_builds_on_its_table proving as [table built ran]
+  cases a_checked_proof_has_a_level ran as [proofLevel levelled]
+  cases the_proofs_to_cite_have_a_level[proofs] as [citedLevel citedLevelled]
+  cases a_larger_level_is_found[citedLevel, proofLevel] as [m larger]
+  exists m
+  evaluate
+qed
