@@ -32,6 +32,17 @@ tests =
         run (CPair (CQuote "A") (CQuote "B")) @?= Right ("A" :. "B", 0)
     , testCase "application" $
         run (CApp identity (CQuote "A")) @?= Right ("A", 1)
+    , testCase "quoted and bound arguments each cost one step" $ do
+        let call = CApp identity
+        eval 4 Nil (call (CQuote "X")) @?= Left Exhausted
+        eval 4 ("X" :. Nil) (call (var 0)) @?= Left Exhausted
+        eval 5 Nil (call (CQuote "X")) @?= Right ("X", 1)
+        eval 5 ("X" :. Nil) (call (var 0)) @?= Right ("X", 1)
+    , testCase "an unbound argument fails only after the function runs" $ do
+        let call = CApp identity (var 0)
+        eval 3 Nil call @?= Left Exhausted
+        eval 4 Nil call @?= Left Stuck
+        run (CApp (CApp selfApply selfApply) (var 0)) @?= Left Exhausted
     , testCase "depth counts nesting, not the number of applications" $
         run (CPair (CApp identity (CQuote "A")) (CApp identity (CQuote "B")))
           @?= Right ("A" :. "B", 1)

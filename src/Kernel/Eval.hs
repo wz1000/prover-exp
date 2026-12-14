@@ -41,7 +41,7 @@ result v !depth = pure (v, depth)
 go :: Tree -> Tree -> E (Tree, Int)
 go env code =
   tick *> case code of
-    CVar n -> maybe stuck (\v -> result v 0) (lookupVar env n)
+    CVar n -> variable (lookupVar env n)
     CQuote v -> result v 0
     CPair a b -> do
       (x, i) <- go env a
@@ -50,14 +50,13 @@ go env code =
     CLam captured body -> do
       (r, i) <- go env captured
       result (Clo r body) i
-    CApp f a -> do
-      (fun, i) <- go env f
-      (arg, j) <- go env a
-      case fun of
-        Clo captured body -> do
-          (v, d) <- go (arg :. captured) body
-          result v (1 + max i (max j d))
-        _ -> stuck
+    -- Keep just the argument across a long call, e.g. checking the citation table.
+    CApp f a -> case a of
+      CQuote v -> apply (go env f) (tick *> result v 0)
+      CVar n ->
+        let !value = lookupVar env n
+         in apply (go env f) (tick *> variable value)
+      _ -> apply (go env f) (go env a)
     CLet a b -> do
       (x, i) <- go env a
       (v, j) <- go (x :. env) b
@@ -75,6 +74,19 @@ go env code =
       eq <- equal x y
       (v, d) <- go env (if eq then same else different)
       result v (max i (max j d))
+    _ -> stuck
+
+variable :: Maybe Tree -> E (Tree, Int)
+variable = maybe stuck (\v -> result v 0)
+
+apply :: E (Tree, Int) -> E (Tree, Int) -> E (Tree, Int)
+apply function argument = do
+  (fun, i) <- function
+  (arg, j) <- argument
+  case fun of
+    Clo captured body -> do
+      (v, d) <- go (arg :. captured) body
+      result v (1 + max i (max j d))
     _ -> stuck
 
 lookupVar :: Tree -> Tree -> Maybe Tree
