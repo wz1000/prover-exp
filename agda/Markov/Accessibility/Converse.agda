@@ -7,7 +7,6 @@ open import Data.Integer using (+_)
 open import Data.List using ([])
 open import Data.Maybe using (just)
 open import Data.Product using (_×_; _,_; ∃; proj₁; proj₂)
-open import Data.Sum using (inj₂)
 open import Data.Unit using (tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
@@ -21,7 +20,7 @@ open import Shared.Kernel.Rules using (_⊢_)
 open import Shared.Kernel.Step using (checkMarkov; check; replay-derives; check-derives; _⊦_)
 open import Shared.Kernel.Syntax
 open import Shared.Semantics.Types using (Seed; noSeed; At; ⇓-deterministic; _·_⇓_; isect)
-open import Markov.Accessibility.Independence using (interpret; Proves)
+open import Markov.Accessibility.Independence using (interpret; Proves; module EmptyFamily)
 open import Markov.Interpretation.Cover ⊥
 import Markov.Interpretation.Semantics as M
 import Markov.Interpretation.Types as T
@@ -80,17 +79,7 @@ private
     covers (_ , app (app quote′ quote′ (lam (pair var-here quote′))) quote′
       (eq-same (var-there var-here) var-here quote′)) = Nil , Nil , Self.run _ Nil
 
-    impossible : Tree
-    impossible = TId TTree Nil Zero
-
-    emptyFamily : Tree
-    emptyFamily = Clo Nil (CQuote impossible)
-
-    constant : ∀ x → emptyFamily · x ⇓ impossible
-    constant x = numeral 1 , app quote′ quote′ quote′
-
-    empty : ∀ {u v} → Memberᴹ (+ 0) impossible u v → ⊥
-    empty (ident tree _ _ , _ , _ , ())
+    open EmptyFamily 0
 
     reject : ∀ η → ¬ ⟦ converse ⟧ η
     reject η h =
@@ -100,14 +89,8 @@ private
           reverse = λ y → pure λ x → pure λ e → pure (covers {x} {y} e)
        in run (atX ((total , forward) , reverse)) λ atGraph →
       run (atGraph (seed tt)) λ acc → run (acc emptyFamily) λ family →
-      run (family λ x → pure (impossible , constant x , ident tree (inj₂ refl) (inj₂ refl) ,
-        λ u → pure λ v → pure λ e → ⊥-elim (empty e))) λ induction →
-      run (induction λ x → pure λ down → down x >>= λ atSelf → atSelf (self x)) λ where
-        (_ , call , e) → empty-at call e
-      where
-        empty-at : ∀ {t} → emptyFamily · Nil ⇓ t → Memberᴹ (+ 0) t TRefl TRefl → ⊥
-        empty-at call e with ⇓-deterministic (constant Nil) call
-        ... | refl = empty e
+      run (family propositions) λ induction →
+      run (induction λ x → pure λ down → down x >>= λ atSelf → atSelf (self x)) reject-at
 
 independent : Independent Proves converse
 independent =

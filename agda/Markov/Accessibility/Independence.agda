@@ -3,22 +3,25 @@
 module Markov.Accessibility.Independence where
 
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Integer using (ℤ)
+open import Data.Integer using (ℤ; +_)
 open import Data.List using ([])
 open import Data.List.Relation.Unary.All using ([])
 open import Data.Maybe using (just)
-open import Data.Product using (_,_; proj₁; proj₂)
+open import Data.Nat using (ℕ)
+open import Data.Product using (_,_; _×_; ∃; proj₁; proj₂)
+open import Data.Sum using (inj₂)
 open import Data.Unit using (⊤; tt)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
 
 open import Shared.Accessibility.Countermodels
 open import Shared.Accessibility.Loop using (module Self)
+open import Shared.Evaluation.Evaluation using (app; quote′)
 open import Shared.Kernel.Definition using (below)
 open import Shared.Kernel.Rules using (_⊢[_]_; withMP; impE; assume; markovNil)
 open import Shared.Kernel.Step using (checkMarkov; replay-derives; _⊦_)
 open import Shared.Kernel.Syntax
-open import Shared.Semantics.Types using (noSeed; At; ⇓-deterministic; isect)
+open import Shared.Semantics.Types using (noSeed; At; _·_⇓_; ⇓-deterministic; isect)
 open import Markov.Interpretation.Consistency using (with-markov)
 open import Markov.Interpretation.Cover ⊥
 import Markov.Interpretation.Semantics as M
@@ -31,6 +34,31 @@ Proves p = [] ⊢[ withMP ] p
 
 interpret : ∀ S {p} → Proves p → J (M.⟦_⟧ S ⊥ p (λ _ → Nil))
 interpret S d = with-markov S ⊥ nil-result (impE (discharge d) (assume markovNil)) (λ _ → Nil) []
+
+module EmptyFamily (n : ℕ) where
+  open M (Constant.choice ⊥) ⊥
+  open T.OfLevel (Constant.choice ⊥) ⊥ n
+
+  impossible : Tree
+  impossible = TId TTree Nil Zero
+
+  emptyFamily : Tree
+  emptyFamily = Clo Nil (CQuote impossible)
+
+  constant : ∀ x → emptyFamily · x ⇓ impossible
+  constant x = numeral 1 , app quote′ quote′ quote′
+
+  empty : ∀ {u v} → Memberᴹ (+ n) impossible u v → ⊥
+  empty (ident tree _ _ , _ , _ , ())
+
+  propositions : ∀ x → J (∃ λ t → (emptyFamily · x ⇓ t) × Typeᴹ (+ n) t t ×
+    (∀ u → J (∀ v → J (Memberᴹ (+ n) t u v → J (Memberᴹ (+ n) t TRefl TRefl)))))
+  propositions x = pure (impossible , constant x , ident tree (inj₂ refl) (inj₂ refl) ,
+    λ u → pure λ v → pure λ e → ⊥-elim (empty e))
+
+  reject-at : ∀ {x} → (∃ λ t → (emptyFamily · x ⇓ t) × Memberᴹ (+ n) t TRefl TRefl) → ⊥
+  reject-at {x} (_ , call , e) with ⇓-deterministic (constant x) call
+  ... | refl = empty e
 
 private
   module Least (l : ℤ) where
