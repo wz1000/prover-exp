@@ -39,6 +39,7 @@ import Shared.Accessibility.Countermodels
 import Shared.Accessibility.Encoding
 import Shared.Accessibility.Loop
 import Shared.Accessibility.Presentation
+import Shared.Accessibility.Signed
 import Shared.Agreement.Agreement
 import Shared.Agreement.SpareAgreement
 import Shared.Denotation.DenoteAgreement

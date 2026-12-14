@@ -64,6 +64,9 @@ module Graph (step : Tree) where
   accessible : Ready x → Acc Edge x
   accessible (ready _ children) = acc λ e → accessible (children e)
 
+  cycle : Edge x x → ¬ Ready x
+  cycle e (ready _ children) = cycle e (children e)
+
   complete : (∀ x → TotalAt x) → Acc Edge x → Ready x
   complete total (acc children) = ready (total _) λ e → complete total (children e)
 
