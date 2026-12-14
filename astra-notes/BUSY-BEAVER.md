@@ -2,7 +2,7 @@
 
 [Research directions](DIRECTIONS.md) · [Induction and consistency](RANK-REFLECTION.md)
 
-The [higher PX contest](HIGHER-BUSY-BEAVER.md) now has executable programs and internal proofs of the recurrence and iteration arguments. Its beeping game counts serial rounds of a PX schedule. The binary games below use their own time and size conventions.
+The [higher PX contest](HIGHER-BUSY-BEAVER.md) now has executable programs and internal proofs of the recurrence and iteration arguments. Its beeping game counts serial rounds of a PX schedule. The [1,182-state binary entrant](BINARY-BUSY-BEAVER.md) uses the time and size conventions below.
 
 ## A five-state example
 
@@ -71,7 +71,7 @@ Apply this to the guest construction. On each $x>0$, advance a copy for $x$-stat
 
 One can let the first output $x$ request **$x-1$ more iterations**. For each branch, retain the complete sequence of intermediate answers as a tag. Give a zero appearing on a spurious path a fixed dummy continuation. On the genuine path, every argument is positive and the depth is finite. By induction on that depth, only the genuine transcript recurs infinitely often. Use a self-delimiting tuple encoding whose numerical value exceeds its last component. In the one-beep, one-boop model the unary output itself then takes more than $B^{B(n)}(n)$ steps, where superscripts denote iteration.
 
-This gives a construction in principle. A fixed binary machine can implement the algorithm, with an additional $O(\log n)$ states to write $n$. The unmeasured constant matters enormously for an actual record. A promising target is a compact guest system with an explicit translation from ordinary beepers, and a proof of how much the translation increases the description length. [Alon Yuval's Lean development](https://github.com/hollygerbil/BBB-lean/blob/main/SUMMARY.md) gives a useful comparison at the preceding level. It proves that state-based Beeping Busy Beaver beats ordinary Busy Beaver iterated $BB(n)$ times starting at $n$, for $n\ge84$. Its state budget does not carry over to this construction.
+The [compiled PX version](BINARY-BUSY-BEAVER.md) uses a tree catalogue to generate its own starting budget. It forces strict growth so that tags can be dropped and performs $x$ more iterations. [Alon Yuval's Lean development](https://github.com/hollygerbil/BBB-lean/blob/main/SUMMARY.md) gives a useful comparison at the preceding level. It proves that state-based Beeping Busy Beaver beats ordinary Busy Beaver iterated $BB(n)$ times starting at $n$, for $n\ge84$. Its state budget does not carry over to this construction.
 
 ## Two ways to use PX directly
 

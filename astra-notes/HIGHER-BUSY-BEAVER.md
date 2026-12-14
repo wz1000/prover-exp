@@ -12,7 +12,7 @@ $$
 
 The superscript denotes iteration. For example, if the first score at budget $n$ were 3, the entrant's recurring number would encode the list $[3,B_A(3),B_A(B_A(3))]$ and exceed its last member. No call to the program returns $B_A(n)$ on demand.
 
-**Evidence.** The programs and the implication from existence of the scores to the bound are proved in base PX. The existence argument below uses ordinary classical mathematics. The explicit threshold combines a Haskell measurement of a closed PX tree with the height argument below. The number 306 counts tree height. No binary-machine state count, record or Agda formalization is claimed here.
+**Evidence.** The programs and the implication from existence of the scores to the bound are proved in base PX. The existence argument below uses ordinary classical mathematics. The explicit threshold combines a Haskell measurement of a closed PX tree with the height argument below. The number 306 counts tree height. A [separate PX program](BINARY-BUSY-BEAVER.md) compiles to a 1,182-state binary entrant. Its proof is external.
 
 ## The two contests
 
@@ -39,7 +39,7 @@ The score is the greatest **global round** of any label's final appearance. In p
 
 **Recurring score $H_A(n)$.** Each admitted tree $f$ is tried as a closure on the numeral $n$. It qualifies if it returns a total numerical stream $g$ with exactly one infinitely recurring value $r$. A stream is a program taking a stage to an output. The score of this entrant is $r$. Take the maximum over qualifying entrants, with zero for an empty contest. The [PX definition of a champion](../theories/Shared/BusyBeaver/champion.px) requires an actual qualifying witness, available throughout the claimed range.
 
-This higher game scores the recurring number itself. In a unary beeping-booping implementation a completed interval of size $r$ already costs at least $r$ transitions. With a unique recurrent number, even the **first** interval earning the score must incur that cost. Transferring the bound to a fixed binary state budget would also require compiling the contestant, its input and the printer.
+This higher game scores the recurring number itself. In a unary beeping-booping implementation a completed interval of size $r$ already costs at least $r$ transitions. With a unique recurrent number, even the **first** interval earning the score must incur that cost. The [binary construction](BINARY-BUSY-BEAVER.md) pays for its own input and printer. It simulates binary guests directly.
 
 ## How one program plays the lower contest
 
