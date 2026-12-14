@@ -48,6 +48,7 @@ open import Passed
 import Semantics
 open Semantics Evalᵣ (λ _ _ _ → ⊥) (λ _ _ _ _ → ⊥) using (⟦_⟧; embed-sem)
 open import Step
+open import Rules using (withMP; markovNil)
 import Syntax as S
 open S using (Tree; Tm; Fm; Pred; Evaluates; SameType; SameMember; bound; free; numeral)
 open S.Tree
@@ -371,6 +372,9 @@ private
 
 -- The test, as `withEvaluation` in `self/firstorder.px`.
 open Using allowedₑ (λ _ → ⊤) (λ _ _ _ _ → tt) public using () renaming (uses to with-evaluation)
+
+module WithMarkov (leaf : E ([] ⊦ markovNil)) =
+  UsingFor withMP allowedₑ E step-embedsₑ (λ _ → leaf)
 
 private
   open Using allowedₑ E step-embedsₑ using (uses; within; checked)

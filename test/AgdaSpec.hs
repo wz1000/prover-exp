@@ -46,7 +46,12 @@ agreement =
     header
       <> concatMap unfolding unfoldings
       <> concatMap run runs
-      <> concatMap checking proofs
+      <> concatMap (checking Base) proofs
+      <> concatMap (checking WithMarkov)
+           [ Proof MarkovNil
+           , Proof (AllE (free "c") (Proof (Cited "mp" (Proof MarkovNil))))
+           , Proof (ImpE (Proof (AllE "A" (Proof MarkovNil))) (Proof (Refl "A")))
+           ]
 
 header :: [Text]
 header =
@@ -229,10 +234,11 @@ proofs =
       _ -> Bot
     applied = CApp identity (CQuote "A")
 
-checking :: Proof -> [Text]
-checking stated = ["_ :", "  check"] <> proofLines 2 stated <> made <> ["_ = refl", ""]
+checking :: Logic -> Proof -> [Text]
+checking logic stated = ["_ :", checker] <> proofLines 2 stated <> made <> ["_ = refl", ""]
   where
-    made = case check stated of
+    checker = if logic == Base then "  check" else "  checkMarkov"
+    made = case checkWith logic stated of
       Left _ -> ["    ≡ nothing"]
       Right s -> shut (("    ≡ just (" <> hypotheses s.hyps <> " ⊦") : formula 3 s.concl)
     hypotheses g = Text.intercalate " ∷ " (map inline (Set.toList g) <> ["[]"])
@@ -243,7 +249,9 @@ data Part
   | Premise Proof
 
 proofLines :: Int -> Proof -> [Text]
-proofLines depth (Proof rule) = shut (shut ((pad <> "(proof (" <> name) : concatMap part parts))
+proofLines depth (Proof rule) = case rule of
+  MarkovNil -> [pad <> name]
+  _ -> shut (shut ((pad <> "(proof (" <> name) : concatMap part parts))
   where
     (name, parts) = given rule
     pad = Text.replicate (2 * depth) " "

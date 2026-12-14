@@ -1,9 +1,6 @@
 {-# OPTIONS --safe #-}
 
--- The kernel's checker, as the function it is: Kernel.Thm.
---
--- `step` here is `step` there, case for case, and `check` replays a
--- proof with it. What they accept is derivable by the rules.
+-- Ordinary rules use step. The logic index controls the Markov leaf.
 module Step where
 
 open import Data.Bool using (Bool; true; false; if_then_else_; _∧_; _∨_; not)
@@ -160,8 +157,14 @@ step (Unfold _) = nothing
 step (EvalRun budget env code) = ran (eval budget env code) env code
 step (Cited _ s) = just s
 
-data Proof : Set where
-  proof : Rule Proof → Proof
+data ProofFor : Logic → Set where
+  proof : ∀ {mode} → Rule (ProofFor mode) → ProofFor mode
+  markov-leaf : ∀ {mode} → mode ≡ withMP → ProofFor mode
+
+pattern MarkovNil = markov-leaf refl
+
+Proof : Set
+Proof = ProofFor withoutMP
 
 private
   infixl 4 _<$>_ _<*>_
@@ -179,41 +182,51 @@ private
   after nothing = nothing
 
 mutual
-  check : Proof → Maybe Sequent
-  check (proof r) = after (premises r)
+  replay : ∀ {mode} → ProofFor mode → Maybe Sequent
+  replay (markov-leaf _) = ok [] markovNil
+  replay (proof r) = after (inputs r)
 
   -- The sequents of the premises, if they all have one.
-  premises : Rule Proof → Maybe (Rule Sequent)
-  premises (Assume p) = just (Assume p)
-  premises (ImpI p a) = ImpI p <$> check a
-  premises (ImpE a b) = ImpE <$> check a <*> check b
-  premises (AndI a b) = AndI <$> check a <*> check b
-  premises (AndE1 a) = AndE1 <$> check a
-  premises (AndE2 a) = AndE2 <$> check a
-  premises (OrI1 a q) = (λ s → OrI1 s q) <$> check a
-  premises (OrI2 p a) = OrI2 p <$> check a
-  premises (OrE a b c) = OrE <$> check a <*> check b <*> check c
-  premises (BotE p a) = BotE p <$> check a
-  premises (AllI x a) = AllI x <$> check a
-  premises (AllE t a) = AllE t <$> check a
-  premises (ExI q t a) = ExI q t <$> check a
-  premises (ExE x a b) = ExE x <$> check a <*> check b
-  premises (Refl t) = just (Refl t)
-  premises (Subst motive a b) = Subst motive <$> check a <*> check b
-  premises (PairInj1 a) = PairInj1 <$> check a
-  premises (PairInj2 a) = PairInj2 <$> check a
-  premises (Clash a) = Clash <$> check a
-  premises (EqDec s t) = just (EqDec s t)
-  premises (Induct motive a b) = Induct motive <$> check a <*> check b
-  premises (Fold predicate args a) = Fold predicate args <$> check a
-  premises (Unfold a) = Unfold <$> check a
-  premises (EvalRun budget env code) = just (EvalRun budget env code)
-  premises (Cited name a) = Cited name <$> check a
+  inputs : ∀ {mode} → Rule (ProofFor mode) → Maybe (Rule Sequent)
+  inputs (Assume p) = just (Assume p)
+  inputs (ImpI p a) = ImpI p <$> replay a
+  inputs (ImpE a b) = ImpE <$> replay a <*> replay b
+  inputs (AndI a b) = AndI <$> replay a <*> replay b
+  inputs (AndE1 a) = AndE1 <$> replay a
+  inputs (AndE2 a) = AndE2 <$> replay a
+  inputs (OrI1 a q) = (λ s → OrI1 s q) <$> replay a
+  inputs (OrI2 p a) = OrI2 p <$> replay a
+  inputs (OrE a b c) = OrE <$> replay a <*> replay b <*> replay c
+  inputs (BotE p a) = BotE p <$> replay a
+  inputs (AllI x a) = AllI x <$> replay a
+  inputs (AllE t a) = AllE t <$> replay a
+  inputs (ExI q t a) = ExI q t <$> replay a
+  inputs (ExE x a b) = ExE x <$> replay a <*> replay b
+  inputs (Refl t) = just (Refl t)
+  inputs (Subst motive a b) = Subst motive <$> replay a <*> replay b
+  inputs (PairInj1 a) = PairInj1 <$> replay a
+  inputs (PairInj2 a) = PairInj2 <$> replay a
+  inputs (Clash a) = Clash <$> replay a
+  inputs (EqDec s t) = just (EqDec s t)
+  inputs (Induct motive a b) = Induct motive <$> replay a <*> replay b
+  inputs (Fold predicate args a) = Fold predicate args <$> replay a
+  inputs (Unfold a) = Unfold <$> replay a
+  inputs (EvalRun budget env code) = just (EvalRun budget env code)
+  inputs (Cited name a) = Cited name <$> replay a
+
+check : Proof → Maybe Sequent
+check = replay
+
+checkMarkov : ProofFor withMP → Maybe Sequent
+checkMarkov = replay
+
+premises : Rule Proof → Maybe (Rule Sequent)
+premises = inputs
 
 -- What is accepted is derivable.
 
-Derivable : Sequent → Set
-Derivable (g ⊦ p) = g ⊢ p
+Derivable : Logic → Sequent → Set
+Derivable mode (g ⊦ p) = g ⊢[ mode ] p
 
 -- Of each premise.
 Premises : (Sequent → Set) → Rule Sequent → Set
@@ -286,7 +299,7 @@ clashes (atom a) (atom b) eq = atoms (is-not (a ≟ˢ b) (not-true _ eq))
 clashes (atom _) (_ ∙ _) eq = atomPair
 clashes (_ ∙ _) (atom _) eq = pairAtom
 
-step-derives : ∀ r → Premises Derivable r → step r ≡ just s → Derivable s
+step-derives : ∀ {mode} r → Premises (Derivable mode) r → step r ≡ just s → Derivable mode s
 step-derives (Assume p) _ refl = assume p
 step-derives (ImpI p (g ⊦ q)) d refl = impI p d
 step-derives (ImpE (g ⊦ Imp p′ q) (d ⊦ p)) (dᵍ , dᵈ) eq with then-just (p == p′) eq
@@ -340,58 +353,62 @@ step-derives (EvalRun budget env code) _ refl | just (v , depth) = evalRun budge
 step-derives (Cited _ s) d refl = d
 
 mutual
-  check-derives : ∀ π → check π ≡ just s → Derivable s
-  check-derives (proof r) eq with premises r in found
-  ... | just sequents = step-derives sequents (premises-derive r found) eq
+  replay-derives : ∀ {mode} (π : ProofFor mode) → replay π ≡ just s → Derivable mode s
+  replay-derives MarkovNil refl = markov
+  replay-derives (proof r) eq with inputs r in found
+  ... | just sequents = step-derives sequents (inputs-derive r found) eq
 
-  premises-derive : ∀ r {sequents} → premises r ≡ just sequents → Premises Derivable sequents
-  premises-derive (Assume p) refl = tt
-  premises-derive (ImpI p a) eq with check a in eqᵃ
-  premises-derive (ImpI p a) refl | just _ = check-derives a eqᵃ
-  premises-derive (ImpE a b) eq with check a in eqᵃ | check b in eqᵇ
-  premises-derive (ImpE a b) refl | just _ | just _ = check-derives a eqᵃ , check-derives b eqᵇ
-  premises-derive (AndI a b) eq with check a in eqᵃ | check b in eqᵇ
-  premises-derive (AndI a b) refl | just _ | just _ = check-derives a eqᵃ , check-derives b eqᵇ
-  premises-derive (AndE1 a) eq with check a in eqᵃ
-  premises-derive (AndE1 a) refl | just _ = check-derives a eqᵃ
-  premises-derive (AndE2 a) eq with check a in eqᵃ
-  premises-derive (AndE2 a) refl | just _ = check-derives a eqᵃ
-  premises-derive (OrI1 a q) eq with check a in eqᵃ
-  premises-derive (OrI1 a q) refl | just _ = check-derives a eqᵃ
-  premises-derive (OrI2 p a) eq with check a in eqᵃ
-  premises-derive (OrI2 p a) refl | just _ = check-derives a eqᵃ
-  premises-derive (OrE a b c) eq with check a in eqᵃ | check b in eqᵇ | check c in eqᶜ
-  premises-derive (OrE a b c) refl | just _ | just _ | just _ =
-    check-derives a eqᵃ , check-derives b eqᵇ , check-derives c eqᶜ
-  premises-derive (BotE p a) eq with check a in eqᵃ
-  premises-derive (BotE p a) refl | just _ = check-derives a eqᵃ
-  premises-derive (AllI x a) eq with check a in eqᵃ
-  premises-derive (AllI x a) refl | just _ = check-derives a eqᵃ
-  premises-derive (AllE t a) eq with check a in eqᵃ
-  premises-derive (AllE t a) refl | just _ = check-derives a eqᵃ
-  premises-derive (ExI q t a) eq with check a in eqᵃ
-  premises-derive (ExI q t a) refl | just _ = check-derives a eqᵃ
-  premises-derive (ExE x a b) eq with check a in eqᵃ | check b in eqᵇ
-  premises-derive (ExE x a b) refl | just _ | just _ = check-derives a eqᵃ , check-derives b eqᵇ
-  premises-derive (Refl t) refl = tt
-  premises-derive (Subst motive a b) eq with check a in eqᵃ | check b in eqᵇ
-  premises-derive (Subst motive a b) refl | just _ | just _ = check-derives a eqᵃ , check-derives b eqᵇ
-  premises-derive (PairInj1 a) eq with check a in eqᵃ
-  premises-derive (PairInj1 a) refl | just _ = check-derives a eqᵃ
-  premises-derive (PairInj2 a) eq with check a in eqᵃ
-  premises-derive (PairInj2 a) refl | just _ = check-derives a eqᵃ
-  premises-derive (Clash a) eq with check a in eqᵃ
-  premises-derive (Clash a) refl | just _ = check-derives a eqᵃ
-  premises-derive (EqDec s t) refl = tt
-  premises-derive (Induct motive a b) eq with check a in eqᵃ | check b in eqᵇ
-  premises-derive (Induct motive a b) refl | just _ | just _ = check-derives a eqᵃ , check-derives b eqᵇ
-  premises-derive (Fold predicate args a) eq with check a in eqᵃ
-  premises-derive (Fold predicate args a) refl | just _ = check-derives a eqᵃ
-  premises-derive (Unfold a) eq with check a in eqᵃ
-  premises-derive (Unfold a) refl | just _ = check-derives a eqᵃ
-  premises-derive (EvalRun budget env code) refl = tt
-  premises-derive (Cited name a) eq with check a in eqᵃ
-  premises-derive (Cited name a) refl | just _ = check-derives a eqᵃ
+  inputs-derive : ∀ {mode} (r : Rule (ProofFor mode)) {sequents} → inputs r ≡ just sequents → Premises (Derivable mode) sequents
+  inputs-derive (Assume p) refl = tt
+  inputs-derive (ImpI p a) eq with replay a in eqᵃ
+  inputs-derive (ImpI p a) refl | just _ = replay-derives a eqᵃ
+  inputs-derive (ImpE a b) eq with replay a in eqᵃ | replay b in eqᵇ
+  inputs-derive (ImpE a b) refl | just _ | just _ = replay-derives a eqᵃ , replay-derives b eqᵇ
+  inputs-derive (AndI a b) eq with replay a in eqᵃ | replay b in eqᵇ
+  inputs-derive (AndI a b) refl | just _ | just _ = replay-derives a eqᵃ , replay-derives b eqᵇ
+  inputs-derive (AndE1 a) eq with replay a in eqᵃ
+  inputs-derive (AndE1 a) refl | just _ = replay-derives a eqᵃ
+  inputs-derive (AndE2 a) eq with replay a in eqᵃ
+  inputs-derive (AndE2 a) refl | just _ = replay-derives a eqᵃ
+  inputs-derive (OrI1 a q) eq with replay a in eqᵃ
+  inputs-derive (OrI1 a q) refl | just _ = replay-derives a eqᵃ
+  inputs-derive (OrI2 p a) eq with replay a in eqᵃ
+  inputs-derive (OrI2 p a) refl | just _ = replay-derives a eqᵃ
+  inputs-derive (OrE a b c) eq with replay a in eqᵃ | replay b in eqᵇ | replay c in eqᶜ
+  inputs-derive (OrE a b c) refl | just _ | just _ | just _ =
+    replay-derives a eqᵃ , replay-derives b eqᵇ , replay-derives c eqᶜ
+  inputs-derive (BotE p a) eq with replay a in eqᵃ
+  inputs-derive (BotE p a) refl | just _ = replay-derives a eqᵃ
+  inputs-derive (AllI x a) eq with replay a in eqᵃ
+  inputs-derive (AllI x a) refl | just _ = replay-derives a eqᵃ
+  inputs-derive (AllE t a) eq with replay a in eqᵃ
+  inputs-derive (AllE t a) refl | just _ = replay-derives a eqᵃ
+  inputs-derive (ExI q t a) eq with replay a in eqᵃ
+  inputs-derive (ExI q t a) refl | just _ = replay-derives a eqᵃ
+  inputs-derive (ExE x a b) eq with replay a in eqᵃ | replay b in eqᵇ
+  inputs-derive (ExE x a b) refl | just _ | just _ = replay-derives a eqᵃ , replay-derives b eqᵇ
+  inputs-derive (Refl t) refl = tt
+  inputs-derive (Subst motive a b) eq with replay a in eqᵃ | replay b in eqᵇ
+  inputs-derive (Subst motive a b) refl | just _ | just _ = replay-derives a eqᵃ , replay-derives b eqᵇ
+  inputs-derive (PairInj1 a) eq with replay a in eqᵃ
+  inputs-derive (PairInj1 a) refl | just _ = replay-derives a eqᵃ
+  inputs-derive (PairInj2 a) eq with replay a in eqᵃ
+  inputs-derive (PairInj2 a) refl | just _ = replay-derives a eqᵃ
+  inputs-derive (Clash a) eq with replay a in eqᵃ
+  inputs-derive (Clash a) refl | just _ = replay-derives a eqᵃ
+  inputs-derive (EqDec s t) refl = tt
+  inputs-derive (Induct motive a b) eq with replay a in eqᵃ | replay b in eqᵇ
+  inputs-derive (Induct motive a b) refl | just _ | just _ = replay-derives a eqᵃ , replay-derives b eqᵇ
+  inputs-derive (Fold predicate args a) eq with replay a in eqᵃ
+  inputs-derive (Fold predicate args a) refl | just _ = replay-derives a eqᵃ
+  inputs-derive (Unfold a) eq with replay a in eqᵃ
+  inputs-derive (Unfold a) refl | just _ = replay-derives a eqᵃ
+  inputs-derive (EvalRun budget env code) refl = tt
+  inputs-derive (Cited name a) eq with replay a in eqᵃ
+  inputs-derive (Cited name a) refl | just _ = replay-derives a eqᵃ
+
+check-derives : ∀ π → check π ≡ just s → Derivable withoutMP s
+check-derives = replay-derives
 
 -- A rule as it is applied, without what it is applied to.
 forget : ∀ {R : Set} → Rule R → Rule ⊤
@@ -424,18 +441,20 @@ forget (Cited name _) = Cited name tt
 -- Induction on what is accepted, for proofs made with some of the rules
 -- only: what holds of what a rule gives whenever it holds of what the
 -- rule is given, holds of what such a proof proves.
-module Using
+module UsingFor (mode : Logic)
   (allowed : Rule ⊤ → Bool)
   (P : Sequent → Set)
   (step-keeps : ∀ r {s} → allowed (forget r) ≡ true → Premises P r → step r ≡ just s → P s)
+  (leaf : mode ≡ withMP → P ([] ⊦ markovNil))
   where
 
   mutual
     -- Whether a proof is made with those rules only.
-    uses : Proof → Bool
+    uses : ProofFor mode → Bool
+    uses (markov-leaf _) = true
     uses (proof r) = allowed (forget r) ∧ within r
 
-    within : Rule Proof → Bool
+    within : Rule (ProofFor mode) → Bool
     within (Assume p) = true
     within (ImpI p a) = uses a
     within (ImpE a b) = uses a ∧ uses b
@@ -463,67 +482,74 @@ module Using
     within (Cited name a) = uses a
 
   private
-    Kept : Rule Proof → Rule Sequent → Set
+    Kept : Rule (ProofFor mode) → Rule Sequent → Set
     Kept r sequents = (forget sequents ≡ forget r) × Premises P sequents
 
   mutual
-    checked : ∀ π → uses π ≡ true → check π ≡ just s → P s
-    checked (proof r) used eq with premises r in found
+    checked : ∀ π → uses π ≡ true → replay π ≡ just s → P s
+    checked (markov-leaf ok) _ refl = leaf ok
+    checked (proof r) used eq with inputs r in found
     ... | just sequents with both-true (allowed (forget r)) used
     ... | isAllowed , inside with kept r inside found
     ... | same , held = step-keeps sequents (trans (cong allowed same) isAllowed) held eq
 
-    kept : ∀ r {sequents} → within r ≡ true → premises r ≡ just sequents → Kept r sequents
+    kept : ∀ r {sequents} → within r ≡ true → inputs r ≡ just sequents → Kept r sequents
     kept (Assume p) _ refl = refl , tt
-    kept (ImpI p a) used eq with check a in eqᵃ
+    kept (ImpI p a) used eq with replay a in eqᵃ
     kept (ImpI p a) used refl | just _ = refl , checked a used eqᵃ
-    kept (ImpE a b) used eq with check a in eqᵃ | check b in eqᵇ
+    kept (ImpE a b) used eq with replay a in eqᵃ | replay b in eqᵇ
     kept (ImpE a b) used refl | just _ | just _ with both-true (uses a) used
     ... | usedᵃ , usedᵇ = refl , checked a usedᵃ eqᵃ , checked b usedᵇ eqᵇ
-    kept (AndI a b) used eq with check a in eqᵃ | check b in eqᵇ
+    kept (AndI a b) used eq with replay a in eqᵃ | replay b in eqᵇ
     kept (AndI a b) used refl | just _ | just _ with both-true (uses a) used
     ... | usedᵃ , usedᵇ = refl , checked a usedᵃ eqᵃ , checked b usedᵇ eqᵇ
-    kept (AndE1 a) used eq with check a in eqᵃ
+    kept (AndE1 a) used eq with replay a in eqᵃ
     kept (AndE1 a) used refl | just _ = refl , checked a used eqᵃ
-    kept (AndE2 a) used eq with check a in eqᵃ
+    kept (AndE2 a) used eq with replay a in eqᵃ
     kept (AndE2 a) used refl | just _ = refl , checked a used eqᵃ
-    kept (OrI1 a q) used eq with check a in eqᵃ
+    kept (OrI1 a q) used eq with replay a in eqᵃ
     kept (OrI1 a q) used refl | just _ = refl , checked a used eqᵃ
-    kept (OrI2 p a) used eq with check a in eqᵃ
+    kept (OrI2 p a) used eq with replay a in eqᵃ
     kept (OrI2 p a) used refl | just _ = refl , checked a used eqᵃ
-    kept (OrE a b c) used eq with check a in eqᵃ | check b in eqᵇ | check c in eqᶜ
+    kept (OrE a b c) used eq with replay a in eqᵃ | replay b in eqᵇ | replay c in eqᶜ
     kept (OrE a b c) used refl | just _ | just _ | just _ with both-true (uses a) used
     ... | usedᵃ , others with both-true (uses b) others
     ... | usedᵇ , usedᶜ = refl , checked a usedᵃ eqᵃ , checked b usedᵇ eqᵇ , checked c usedᶜ eqᶜ
-    kept (BotE p a) used eq with check a in eqᵃ
+    kept (BotE p a) used eq with replay a in eqᵃ
     kept (BotE p a) used refl | just _ = refl , checked a used eqᵃ
-    kept (AllI x a) used eq with check a in eqᵃ
+    kept (AllI x a) used eq with replay a in eqᵃ
     kept (AllI x a) used refl | just _ = refl , checked a used eqᵃ
-    kept (AllE t a) used eq with check a in eqᵃ
+    kept (AllE t a) used eq with replay a in eqᵃ
     kept (AllE t a) used refl | just _ = refl , checked a used eqᵃ
-    kept (ExI q t a) used eq with check a in eqᵃ
+    kept (ExI q t a) used eq with replay a in eqᵃ
     kept (ExI q t a) used refl | just _ = refl , checked a used eqᵃ
-    kept (ExE x a b) used eq with check a in eqᵃ | check b in eqᵇ
+    kept (ExE x a b) used eq with replay a in eqᵃ | replay b in eqᵇ
     kept (ExE x a b) used refl | just _ | just _ with both-true (uses a) used
     ... | usedᵃ , usedᵇ = refl , checked a usedᵃ eqᵃ , checked b usedᵇ eqᵇ
     kept (Refl t) _ refl = refl , tt
-    kept (Subst motive a b) used eq with check a in eqᵃ | check b in eqᵇ
+    kept (Subst motive a b) used eq with replay a in eqᵃ | replay b in eqᵇ
     kept (Subst motive a b) used refl | just _ | just _ with both-true (uses a) used
     ... | usedᵃ , usedᵇ = refl , checked a usedᵃ eqᵃ , checked b usedᵇ eqᵇ
-    kept (PairInj1 a) used eq with check a in eqᵃ
+    kept (PairInj1 a) used eq with replay a in eqᵃ
     kept (PairInj1 a) used refl | just _ = refl , checked a used eqᵃ
-    kept (PairInj2 a) used eq with check a in eqᵃ
+    kept (PairInj2 a) used eq with replay a in eqᵃ
     kept (PairInj2 a) used refl | just _ = refl , checked a used eqᵃ
-    kept (Clash a) used eq with check a in eqᵃ
+    kept (Clash a) used eq with replay a in eqᵃ
     kept (Clash a) used refl | just _ = refl , checked a used eqᵃ
     kept (EqDec s t) _ refl = refl , tt
-    kept (Induct motive a b) used eq with check a in eqᵃ | check b in eqᵇ
+    kept (Induct motive a b) used eq with replay a in eqᵃ | replay b in eqᵇ
     kept (Induct motive a b) used refl | just _ | just _ with both-true (uses a) used
     ... | usedᵃ , usedᵇ = refl , checked a usedᵃ eqᵃ , checked b usedᵇ eqᵇ
-    kept (Fold predicate args a) used eq with check a in eqᵃ
+    kept (Fold predicate args a) used eq with replay a in eqᵃ
     kept (Fold predicate args a) used refl | just _ = refl , checked a used eqᵃ
-    kept (Unfold a) used eq with check a in eqᵃ
+    kept (Unfold a) used eq with replay a in eqᵃ
     kept (Unfold a) used refl | just _ = refl , checked a used eqᵃ
     kept (EvalRun budget env code) _ refl = refl , tt
-    kept (Cited name a) used eq with check a in eqᵃ
+    kept (Cited name a) used eq with replay a in eqᵃ
     kept (Cited name a) used refl | just _ = refl , checked a used eqᵃ
+
+module Using
+  (allowed : Rule ⊤ → Bool)
+  (P : Sequent → Set)
+  (step-keeps : ∀ r {s} → allowed (forget r) ≡ true → Premises P r → step r ≡ just s → P s)
+  = UsingFor withoutMP allowed P step-keeps (λ ())

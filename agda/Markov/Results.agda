@@ -15,18 +15,21 @@ open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong₂)
 open import Relation.Nullary using (¬_)
 
-open import Continuity using (Baire; module Sequences)
-open import Evaluation using (app; quote′; var-here; var-there)
+open import Continuity using (Baire; module Sequences; Markov)
+open import Consistency using (Valid)
+open import Decision using (evaluates?)
+open import Evaluation using (Evalᵣ; app; quote′; var-here; var-there)
 open import Definition using (below)
 import Markov.Cover as C
 import Markov.Semantics as M
 import Markov.Types as T
 open import Markov.Principle
+open import Markov.Discharge using (conditional-proof; valid-given-axiom)
 open import Markov.Soundness using (sound)
 open import Markov.Consistency using (with-markov)
 open import Model using (Memberᴹ; ⟦_⟧; ⟦_⟧ᵗ; Env; _▹_)
-open import Rules using (_⊢_; impE; assume)
-open import Step using (check; check-derives; _⊦_)
+open import Rules using (_⊢_; impE; assume; markovNil)
+open import Step using (check; check-derives; checkMarkov; replay-derives; _⊦_)
 open import Syntax
 import Types
 open Types using (_·_⇓_; pi; both)
@@ -165,3 +168,19 @@ consistent ax d = positive-sound ax (result bot) d (λ _ → Nil)
 
 never-false : Principle m → ∀ π → check π ≡ just ((m ∷ []) ⊦ Bot) → ⊥
 never-false ax π accepted = consistent ax (check-derives π accepted)
+
+extract-checked : Goal goal → ∀ π → checkMarkov π ≡ just ([] ⊦ goal) → ∀ η → ⟦ goal ⟧ η
+extract-checked shape π ok = conditional nil-result shape (conditional-proof π ok)
+
+kernel-consistent : ∀ π → checkMarkov π ≡ just ([] ⊦ Bot) → ⊥
+kernel-consistent π ok = extract-checked (result bot) π ok (λ _ → Nil)
+
+private
+  ordinary : Markov → ∀ η → ⟦ markovNil ⟧ η
+  ordinary mp η c possible with mp (λ i → Evalᵣ (numeral i) Nil c Nil)
+    (λ i → evaluates? (numeral i) Nil c Nil)
+    (λ no → possible λ { (k , e) → no (depth k , numeric-run e) })
+  ... | i , run = numeral i , run
+
+kernel-sound : Markov → ∀ π {g p} → checkMarkov π ≡ just (g ⊦ p) → Valid g p
+kernel-sound mp π ok = valid-given-axiom (ordinary mp) (replay-derives π ok)

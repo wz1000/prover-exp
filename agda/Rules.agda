@@ -52,46 +52,60 @@ forPairs motive = All (All (Imp (of (# 1F)) (Imp (of (# 0F)) (of (# 1F ∙ # 0F)
     of : Tm 2 → Fm 2
     of t = instantiateWith t motive
 
+data Logic : Set where
+  withoutMP withMP : Logic
+
+markovNil : Fm 0
+markovNil = All (Imp (Imp (Imp success Bot) Bot) success)
+  where
+    success : Fm 1
+    success = Ex (Eval (var (bound 0F)) Nil (var (bound 1F)) Nil)
+
 private
   variable
+    mode : Logic
     g d d₁ d₂ : Hyps
     p q r : Fm 0
     s t a b c e : Tm 0
 
-infix 3 _⊢_
+infix 3 _⊢_ _⊢[_]_
 
-data _⊢_ : Hyps → Fm 0 → Set where
-  assume : ∀ p → p ∷ [] ⊢ p
-  impI : ∀ p → g ⊢ q → delete p g ⊢ Imp p q
-  impE : g ⊢ Imp p q → d ⊢ p → g ++ d ⊢ q
-  andI : g ⊢ p → d ⊢ q → g ++ d ⊢ And p q
-  andE1 : g ⊢ And p q → g ⊢ p
-  andE2 : g ⊢ And p q → g ⊢ q
-  orI1 : g ⊢ p → ∀ q → g ⊢ Or p q
-  orI2 : ∀ p → g ⊢ q → g ⊢ Or p q
-  orE : g ⊢ Or p q → d₁ ⊢ r → d₂ ⊢ r → g ++ delete p d₁ ++ delete q d₂ ⊢ r
-  botE : ∀ p → g ⊢ Bot → g ⊢ p
-  allI : ∀ x → Every (Fresh x) g → g ⊢ p → g ⊢ All (abstract′ x p)
-  allE : ∀ t {q} → g ⊢ All q → g ⊢ instantiate t q
-  exI : ∀ q t → g ⊢ instantiate t q → g ⊢ Ex q
+data _⊢[_]_ : Hyps → Logic → Fm 0 → Set where
+  assume : ∀ p → p ∷ [] ⊢[ mode ] p
+  impI : ∀ p → g ⊢[ mode ] q → delete p g ⊢[ mode ] Imp p q
+  impE : g ⊢[ mode ] Imp p q → d ⊢[ mode ] p → g ++ d ⊢[ mode ] q
+  andI : g ⊢[ mode ] p → d ⊢[ mode ] q → g ++ d ⊢[ mode ] And p q
+  andE1 : g ⊢[ mode ] And p q → g ⊢[ mode ] p
+  andE2 : g ⊢[ mode ] And p q → g ⊢[ mode ] q
+  orI1 : g ⊢[ mode ] p → ∀ q → g ⊢[ mode ] Or p q
+  orI2 : ∀ p → g ⊢[ mode ] q → g ⊢[ mode ] Or p q
+  orE : g ⊢[ mode ] Or p q → d₁ ⊢[ mode ] r → d₂ ⊢[ mode ] r → g ++ delete p d₁ ++ delete q d₂ ⊢[ mode ] r
+  botE : ∀ p → g ⊢[ mode ] Bot → g ⊢[ mode ] p
+  allI : ∀ x → Every (Fresh x) g → g ⊢[ mode ] p → g ⊢[ mode ] All (abstract′ x p)
+  allE : ∀ t {q} → g ⊢[ mode ] All q → g ⊢[ mode ] instantiate t q
+  exI : ∀ q t → g ⊢[ mode ] instantiate t q → g ⊢[ mode ] Ex q
   exE :
     ∀ x {q}
-    → g ⊢ Ex q
-    → d ⊢ r
+    → g ⊢[ mode ] Ex q
+    → d ⊢[ mode ] r
     → Fresh x q
     → Fresh x r
     → Every (Fresh x) (delete (instantiate (var (free x)) q) d)
-    → g ++ delete (instantiate (var (free x)) q) d ⊢ r
-  refl′ : ∀ t → [] ⊢ Equal t t
-  subst′ : ∀ motive → g ⊢ Equal s t → d ⊢ instantiate s motive → g ++ d ⊢ instantiate t motive
-  pairInj1 : g ⊢ Equal (a ∙ b) (c ∙ e) → g ⊢ Equal a c
-  pairInj2 : g ⊢ Equal (a ∙ b) (c ∙ e) → g ⊢ Equal b e
-  clash : g ⊢ Equal s t → Clashes s t → g ⊢ Bot
-  eqDec : ∀ s t → [] ⊢ Or (Equal s t) (Imp (Equal s t) Bot)
-  induct : ∀ motive → g ⊢ All (Imp notPair motive) → d ⊢ forPairs motive → g ++ d ⊢ All motive
-  fold : ∀ predicate args → length args ≡ arity predicate → g ⊢ unfold predicate args → g ⊢ Atomic predicate args
-  unfold′ : ∀ {predicate args} → g ⊢ Atomic predicate args → length args ≡ arity predicate → g ⊢ unfold predicate args
+    → g ++ delete (instantiate (var (free x)) q) d ⊢[ mode ] r
+  refl′ : ∀ t → [] ⊢[ mode ] Equal t t
+  subst′ : ∀ motive → g ⊢[ mode ] Equal s t → d ⊢[ mode ] instantiate s motive → g ++ d ⊢[ mode ] instantiate t motive
+  pairInj1 : g ⊢[ mode ] Equal (a ∙ b) (c ∙ e) → g ⊢[ mode ] Equal a c
+  pairInj2 : g ⊢[ mode ] Equal (a ∙ b) (c ∙ e) → g ⊢[ mode ] Equal b e
+  clash : g ⊢[ mode ] Equal s t → Clashes s t → g ⊢[ mode ] Bot
+  eqDec : ∀ s t → [] ⊢[ mode ] Or (Equal s t) (Imp (Equal s t) Bot)
+  induct : ∀ motive → g ⊢[ mode ] All (Imp notPair motive) → d ⊢[ mode ] forPairs motive → g ++ d ⊢[ mode ] All motive
+  fold : ∀ predicate args → length args ≡ arity predicate → g ⊢[ mode ] unfold predicate args → g ⊢[ mode ] Atomic predicate args
+  unfold′ : ∀ {predicate args} → g ⊢[ mode ] Atomic predicate args → length args ≡ arity predicate → g ⊢[ mode ] unfold predicate args
   evalRun :
     ∀ budget env code {v depth}
     → eval budget env code ≡ just (v , depth)
-    → [] ⊢ Eval (embed (numeral depth)) (embed env) (embed code) (embed v)
+    → [] ⊢[ mode ] Eval (embed (numeral depth)) (embed env) (embed code) (embed v)
+  markov : [] ⊢[ withMP ] markovNil
+
+_⊢_ : Hyps → Fm 0 → Set
+g ⊢ p = g ⊢[ withoutMP ] p

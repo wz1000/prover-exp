@@ -1812,3 +1812,49 @@ _ :
     ≡ nothing
 _ = refl
 
+_ :
+  checkMarkov
+    MarkovNil
+    ≡ just ([] ⊦
+      (All
+        (Imp
+          (Imp
+            (Imp
+              (Ex
+                (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ # 1F ∷ atom "Nil" ∷ [])))
+              Bot)
+            Bot)
+          (Ex
+            (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ # 1F ∷ atom "Nil" ∷ []))))))
+_ = refl
+
+_ :
+  checkMarkov
+    (proof (AllE
+      (` "c")
+      (proof (Cited
+        "mp"
+        MarkovNil))))
+    ≡ just ([] ⊦
+      (Imp
+        (Imp
+          (Imp
+            (Ex
+              (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ ` "c" ∷ atom "Nil" ∷ [])))
+            Bot)
+          Bot)
+        (Ex
+          (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ ` "c" ∷ atom "Nil" ∷ [])))))
+_ = refl
+
+_ :
+  checkMarkov
+    (proof (ImpE
+      (proof (AllE
+        (atom "A")
+        MarkovNil))
+      (proof (Refl
+        (atom "A")))))
+    ≡ nothing
+_ = refl
+

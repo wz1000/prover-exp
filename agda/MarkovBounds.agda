@@ -16,6 +16,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (¬_)
 
 open import Cantor using (O; _<_; 𝟙; _⊕_; fin; fin-mono; ≤-<; ≤⊕; ⊕≤; <⊕𝟙)
+open import Cantor using (fin<ω; ω<ω²; <-trans)
 open import Closing using (Trees; close; nil)
 open import CutElimination using (cut-free; tower)
 open import Embedding using (Embeds)
@@ -25,7 +26,8 @@ import LevelExact
 open import Markov.Principle public
 open import ProgramOrder using (Program-order)
 import ProgramTrue
-open import Step using (check; _⊦_)
+open import Rules using (withMP; markovNil)
+open import Step using (check; checkMarkov; _⊦_)
 import Syntax as S
 open import Tait
 open import Truth using (ruled-pair)
@@ -54,6 +56,9 @@ private
           (up 5) (same (here refl))))
 
   markov : ∀ η → Principle m → T ⊢[ fin 10 ∣ ρ ] close η m ∷ Γ
+  markov η nil-result =
+    every (here refl) (λ _ → fin 8) (λ _ → fin-mono (N.m<n⇒m<1+n (N.n<1+n 8))) λ c →
+      instance-dne _ (N.n≤1+n 1)
   markov η numeric =
     every (here refl) (λ _ → fin 9) (λ _ → up 9) λ c →
       every (here refl) (λ _ → fin 8) (λ _ → up 8) λ v →
@@ -64,8 +69,14 @@ private
         instance-dne _ (N.n≤1+n 1)
 
   rank-limit : ∀ η → Principle m → rank (close η m) ≤ⁿ 7
+  rank-limit η nil-result = N.≤-trans (N.n≤1+n 5) (N.n≤1+n 6)
   rank-limit η numeric = N.≤-refl
   rank-limit η raw = N.n≤1+n 6
+
+  leaf : Embeds T ([] ⊦ markovNil)
+  leaf = fin 10 , <-trans (fin<ω 10) ω<ω² , 0 , λ η → markov η nil-result
+
+module EvaluationMP = E.WithMarkov leaf
 
 without-markov : Principle m → Embeds T ((m ∷ []) ⊦ p) →
   Σ[ α ∈ O ] (∀ η → T ⊢[ α ∣ 0 ] close η p ∷ [])
@@ -113,3 +124,28 @@ module Full (em : ExcludedMiddle 0ℓ) where
     where
       η : Trees
       η _ = S.Nil
+
+  kernel-limit : ∀ p₀ π → ¬ (checkMarkov π ≡ just ([] ⊦ TI Program-order p₀))
+  kernel-limit p₀ π ok with D.Including.embed withMP (λ _ → leaf) π ok
+  ... | h , _ , r , d =
+    no-climb η Program-order p₀ (D.modelled p₀) (tower r h)
+      (along-bounded η Program-order p₀ (D.modelled p₀) (D.agreed p₀) (cut-free (d η)) (λ ()))
+      ν λ {β} {γ} lt →
+        D.held-if-true (Program-order ⟨ ν β , ν γ ⟩) (D.whole-subst (UpperBound.pair-at (ν β) (ν γ)) Program-order)
+          (D.Std.agrees η) (X.laid-in-model _ lt)
+    where
+      η : Trees
+      η _ = S.Nil
+
+kernel-limit-evaluation : ∀ p₀ π → EvaluationMP.uses π ≡ true →
+  ¬ (checkMarkov π ≡ just ([] ⊦ TI Program-order p₀))
+kernel-limit-evaluation p₀ π used ok with EvaluationMP.checked π used ok
+... | h , _ , r , d =
+  no-climb η Program-order p₀ (E.std p₀) (tower r h)
+    (along-bounded η Program-order p₀ (E.std p₀) (E.agreed p₀) (cut-free (d η)) (λ ()))
+    ν λ {β} {γ} lt →
+      E.Std.true-is-held η (Program-order ⟨ ν β , ν γ ⟩)
+        (ruled-pair E.proper Program-order refl (ν β) (ν γ)) (ProgramTrue.laid-whole _ lt)
+  where
+    η : Trees
+    η _ = S.Nil

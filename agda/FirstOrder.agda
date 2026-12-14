@@ -14,8 +14,9 @@
 module FirstOrder where
 
 open import Data.Bool using (Bool; true; false; _∧_; _∨_)
-open import Data.Empty using (⊥)
-open import Data.List using ([]; _∷_; _++_; any)
+open import Data.Bool.ListAction using (any)
+open import Data.Empty using (⊥; ⊥-elim)
+open import Data.List using ([]; _∷_; _++_)
 open import Data.List.Relation.Unary.All using ([])
 open import Data.Maybe using (just)
 open import Data.Product using (_,_)
@@ -23,10 +24,9 @@ open import Data.Unit using (⊤)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (does)
 
-open import Definition using (notPair)
 open import Equality
 open import Passed
-open import Rules using (delete; forPairs)
+open import Rules using (delete; forPairs; withMP; markovNil)
 open import Step
 open import Syntax
 
@@ -104,3 +104,17 @@ first-order-true π used accepted η = first-order-holds π used accepted .where
 
 first-order-consistent : ∀ π → first-order π ≡ true → check π ≡ just ([] ⊦ Bot) → ⊥
 first-order-consistent π used accepted = first-order-true π used accepted (λ { (free x) → Nil })
+
+private
+  markov-holds : Holds ([] ⊦ markovNil)
+  markov-holds .wherever η [] c possible = ⊥-elim (possible λ { (_ , ()) })
+
+module WithMarkov = UsingFor withMP allowed Holds step-holds (λ _ → markov-holds)
+
+first-order-markov-true : ∀ π {p} → WithMarkov.uses π ≡ true →
+  checkMarkov π ≡ just ([] ⊦ p) → ∀ η → ⟦ p ⟧ η
+first-order-markov-true π used ok η = WithMarkov.checked π used ok .wherever η []
+
+first-order-markov-consistent : ∀ π → WithMarkov.uses π ≡ true →
+  checkMarkov π ≡ just ([] ⊦ Bot) → ⊥
+first-order-markov-consistent π used ok = first-order-markov-true π used ok (λ _ → Nil)

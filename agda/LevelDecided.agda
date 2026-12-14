@@ -57,6 +57,7 @@ open import Evaluator using (eval)
 open import Model using (Typeᴹ; Memberᴹ; ⟦_⟧; ⟦_⟧ᵗ; ⟦_⟧ˢ; holds; _▹_; embed-sem)
 open import Passed
 open import Step
+open import Rules using (Logic; withoutMP; withMP; markovNil)
 import Syntax as S
 open S using (Tree; Tm; Fm; Var; Pred; Evaluates; SameType; SameMember; bound; free; numeral)
 open S.Tree
@@ -435,10 +436,12 @@ private
   step-embedsᶜ (Induct m a b) _ e ok = step-embeds by-model (Induct m a b) refl e ok
   step-embedsᶜ (Cited n a) _ e ok = step-embeds by-model (Cited n a) refl e ok
 
-  open Using every-rule E step-embedsᶜ using (uses; within; checked)
+module Including (mode : Logic) (leaf : mode ≡ withMP → E ([] ⊦ markovNil)) where
+  open UsingFor mode every-rule E step-embedsᶜ leaf using (uses; within; checked)
 
   mutual
     all-used : ∀ π → uses π ≡ true
+    all-used (markov-leaf _) = refl
     all-used (proof r) = all-within r
 
     all-within : ∀ r → within r ≡ true
@@ -468,6 +471,9 @@ private
     all-within (EvalRun budget r code) = refl
     all-within (Cited n a) = all-used a
 
+  embed : ∀ π {s} → replay π ≡ just s → E s
+  embed π ok = checked π (all-used π) ok
+
 -- Every proof the checker accepts, for every choice of trees, as a
 -- derivation in the calculus that decides the atoms by the model, below
 -- ω² and with cuts below a rank, both depending on the proof alone; and
@@ -476,7 +482,7 @@ private
 embedding-classical :
   ∀ π {g p} → check π ≡ just (g ⊦ p)
   → Σ[ h ∈ O ] h < ω² × Σ[ ρ ∈ ℕ ] (∀ η → by-model ⊢[ h ∣ ρ ] close η p ∷ negs η g)
-embedding-classical π accepted = checked π (all-used π) accepted
+embedding-classical π accepted = Including.embed withoutMP (λ ()) π accepted
 
 cut-free-classical :
   ∀ π {g p} → check π ≡ just (g ⊦ p)
