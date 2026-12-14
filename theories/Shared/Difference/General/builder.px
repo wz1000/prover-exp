@@ -1,0 +1,79 @@
+import stack
+
+def extendStack = fun config -> fun args -> case config of
+  { ((a :: c :: l :: op) :: mode :: emit) :: next -> case args of
+      { lt :: paint :: p :: xs :: start :: f ->
+          case combineRows xs ((a :: c :: l :: op) :: next :: args) of
+            { g :: y :: h -> eitherTest (g :: publish (c :: emit :: h)) :: y } } }
+
+notation extension(config) :=
+  Clo [config] code[args, config](case config of
+    { ((a :: c :: l :: op) :: mode :: emit) :: next -> case args of
+        { lt :: paint :: p :: xs :: start :: f ->
+            case combineRows xs ((a :: c :: l :: op) :: next :: args) of
+              { g :: y :: h -> eitherTest (g :: publish (c :: emit :: h)) :: y } } })
+
+def rec buildStack = fun layers -> case layers of
+  { entry :: rest -> extendStack (entry :: buildStack rest)
+  ; _ -> startAtBottom }
+
+theorem creating_a_layer : forall config. applies(extendStack, config, extension(config))
+proof
+  intro config evaluate
+qed
+
+theorem extending_a_solution :
+  forall a c l op mode emit z lt paint base p xs d t next.
+    blockRules(a, c, l, op, z, mode, lt, paint) -> scoring(a, c, l, op, z, mode, lt, paint, emit) ->
+    binaryColours(paint) -> oneOf(d, xs) -> t = Odd \/ t = Even ->
+    solves(next, z, lt, paint, base, p, xs, d, t) ->
+    solves(extension(((a :: c :: l :: op) :: mode :: emit) :: next),
+      a :: c :: l :: op, lt, paint, base, p, xs, d, t)
+proof
+  intro a c l op mode emit z lt paint base p xs d t next rules scoringLaw colours short bit
+    lower f start assign
+  cases a_table_of_panels[xs, a, c, l, op, z, mode, lt, paint, base, p, xs, start, f, d, t, next]
+    rules colours assign lower bit short as [g y h made [low ready coverage] vote]
+  have post := publish_a_vote_program[c, emit, h]
+  have choose := making_a_choice[g, published(c, emit, h)]
+  have selected : oneOf(d, xs) \/ t = Even { left exact short }
+  exists alternative(g, published(c, emit, h)) y split { evaluate }
+  { split { exact adding_a_correct_block rules scoringLaw bit low (vote selected) }
+    { split { exact ready }
+      { intro quiet some
+        cases a_silent_union_has_silent_parts quiet as [noLow noHigh]
+        exact a_silent_publication_excludes_all_tickets scoringLaw noHigh (coverage some) }
+    }
+  }
+qed
+
+theorem solving_every_finite_stack :
+  forall layers lt paint base p xs d t. stack(layers, lt, paint) ->
+    linear(lt) -> binaryColours(paint) -> oneOf(d, xs) -> t = Odd \/ t = Even ->
+    presentedIndex(lt, paint, base, p, d, t) ->
+    exists b next. applies(ceilingOf, layers, b) /\ boundary(b) /\ applies(buildStack, layers, next)
+      /\ solves(next, b, lt, paint, base, p, xs, d, t)
+proof
+  intro layers
+  induction layers as entry rest forEntry ih
+  { intro lt paint base p xs d t stackOK order colours short bit correct
+    cases the_bottom_boundary as [valid empty]
+    exists bottomCut startAtBottom split { evaluate_by_cases closed ceilingOf }
+    { split { exact valid }
+      { split { evaluate_by_cases closed buildStack }
+        { exact starting_the_induction[bottomCut, lt, paint, base, p, xs, d, t] order correct empty } } }
+  }
+  { intro lt paint base p xs d t stackOK order colours short bit correct
+    cases the_first_layer stackOK as [a c l op mode emit z shape top rules scoringLaw]
+    cases ih[lt, paint, base, p, xs, d, t] (the_remaining_stack stackOK) order colours short bit correct
+      as [b next atTop live built lower]
+    rewrite (evaluates_one_value atTop top) in lower
+    rewrite shape
+    let config := ((a :: c :: l :: op) :: mode :: emit) :: next
+    have extend := creating_a_layer[config]
+    cases rules as [valid others]
+    exists (a :: c :: l :: op) extension(config) split { evaluate }
+    { split { exists a c l op split { reflexivity } { exact valid } }
+      { split { evaluate } { exact extending_a_solution rules scoringLaw colours short bit lower } } }
+  }
+qed

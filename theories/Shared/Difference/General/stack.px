@@ -1,0 +1,64 @@
+import matrix
+import ../voting
+
+def noRanks = fun r -> None
+def bottomCut = noRanks :: isNumber :: less :: add
+
+theorem the_bottom_boundary : boundary(bottomCut) /\ vacant(bottomCut)
+proof
+  split
+  { exists noRanks isNumber less add split { reflexivity }
+    { split { exact numerical_cost_laws } { intro r number left evaluate } } }
+  { intro r number seen
+    cases reading_a_member_rank[noRanks, isNumber :: less :: add, r] seen as [k v [limit run]]
+    symex run depth 1 }
+qed
+
+def ceilingOf = fun layers -> case layers of
+  { entry :: rest -> case entry of { b :: mode :: emit -> b }
+  ; _ -> bottomCut }
+
+def rec suffix = fun layers part -> if layers == part then True else
+  case layers of { first :: rest -> suffix rest part ; _ -> False }
+
+define stack(layers, lt, paint) :=
+  forall entry rest. returns2(suffix, layers, entry :: rest, True) ->
+    exists a c l op mode emit z. entry = (a :: c :: l :: op) :: mode :: emit
+      /\ applies(ceilingOf, rest, z)
+      /\ blockRules(a, c, l, op, z, mode, lt, paint)
+      /\ scoring(a, c, l, op, z, mode, lt, paint, emit)
+
+theorem the_first_layer :
+  forall entry rest lt paint. stack(entry :: rest, lt, paint) ->
+    exists a c l op mode emit z. entry = (a :: c :: l :: op) :: mode :: emit
+      /\ applies(ceilingOf, rest, z)
+      /\ blockRules(a, c, l, op, z, mode, lt, paint)
+      /\ scoring(a, c, l, op, z, mode, lt, paint, emit)
+proof
+  intro entry rest lt paint valid apply valid[entry, rest] evaluate
+qed
+
+theorem the_remaining_stack :
+  forall entry rest lt paint. stack(entry :: rest, lt, paint) -> stack(rest, lt, paint)
+proof
+  intro entry rest lt paint valid step more found
+  apply valid[step, more] evaluate_by_cases
+qed
+
+theorem an_empty_stack : forall lt paint. stack(Nil, lt, paint)
+proof
+  intro lt paint entry rest found
+  cases found as [limit run] symex run depth 6 opaque suffix
+qed
+
+theorem adding_a_layer :
+  forall rest lt paint a c l op mode emit z. stack(rest, lt, paint) -> applies(ceilingOf, rest, z) ->
+    blockRules(a, c, l, op, z, mode, lt, paint) -> scoring(a, c, l, op, z, mode, lt, paint, emit) ->
+    stack(((a :: c :: l :: op) :: mode :: emit) :: rest, lt, paint)
+proof
+  intro rest lt paint a c l op mode emit z valid top laws score entry more found
+  cases found as [limit run] symex run depth 6 opaque suffix
+  { exists a c l op mode emit z split { reflexivity }
+    { split { exact top } { split { exact laws } { exact score } } } }
+  { apply valid[entry, more] evaluate }
+qed
