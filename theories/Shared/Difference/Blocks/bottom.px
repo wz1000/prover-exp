@@ -1,0 +1,102 @@
+import inner
+
+def rec bottomRow = fun ls params -> case ls of
+  { l :: rest -> case params of
+      { p :: q :: a :: i :: j :: k ->
+          inner (Even :: strategy (p :: q :: a :: i :: j :: k :: l) :: bottomRow rest params) }
+  ; _ -> neutral Odd :: neutral Even
+  }
+
+theorem computing_a_bottom_row :
+  forall ls p q a i j k d t. twoTraces(p, q, d, t) ->
+    exists g h. returns2(bottomRow, ls, p :: q :: a :: i :: j :: k, g :: h) /\
+      upperLaws(g, h, a, i, j, d, t) /\
+      (k = d -> t = Odd -> votesFor(g, d, Odd)) /\
+      (oneOf(d, ls) -> t = Even -> votesFor(g, d, Even))
+proof
+  intro ls
+  induction ls as l rest forL ih
+  { intro p q a i j k d t tests
+    cases the_empty_vote[Odd, d] as [made possibleEmpty vote]
+    exists unitVote(Odd) unitVote(Even)
+    split { evaluate_by_cases closed bottomRow }
+    { split { exact empty_completions_are_covered_below[Odd, a, i, j, d, t] }
+      { split { intro selected odd exact vote }
+        { intro found even cases found as [level run] symex run depth 6 opaque member }
+      }
+    }
+  }
+  { intro p q a i j k d t tests
+    cases computing_one_strategy[p, q, a, i, j, k, l, d, t] tests
+      as [g h first [oddG evenG] upperH]
+    cases ih[p, q, a, i, j, k, d, t] tests as [u v more upperV oddU evenU]
+    have combine := making_an_inner_gate[Even, g, h, u, v]
+    exists paired(Even, g, u) paired(Odd, h, v)
+    split { evaluate }
+    { split { exact upper_laws_survive_one_more_completion[Even, g, h, u, v, a, i, j, d, t] upperH upperV }
+      { split
+        { intro selected odd
+          exact agreement_forces_the_gate[Even, g, u, d, Odd]
+            (oddG selected odd) (oddU selected odd)
+        }
+        { intro found even
+          apply either_input_can_force_the_key[Even, g, u, d]
+          by_cases d = l as here
+          { have same : l = d { symmetry exact here } left exact evenG same even }
+          { right exact evenU (what_is_among_is_the_first_or_among_the_rest found here) even }
+        }
+      }
+    }
+  }
+qed
+
+def rec bottom = fun ks params -> case ks of
+  { k :: rest -> case params of
+      { p :: q :: a :: i :: j :: ls ->
+          inner (Odd :: bottomRow ls (p :: q :: a :: i :: j :: k) :: bottom rest params) }
+  ; _ -> neutral Even :: neutral Even
+  }
+
+theorem computing_a_bottom_table :
+  forall ks p q a i j ls d t. twoTraces(p, q, d, t) ->
+    exists g h. returns2(bottom, ks, p :: q :: a :: i :: j :: ls, g :: h) /\
+      upperLaws(g, h, a, i, j, d, t) /\
+      (oneOf(d, ks) -> t = Odd -> votesFor(g, d, Odd)) /\
+      (oneOf(d, ls) -> t = Even -> votesFor(g, d, Even))
+proof
+  intro ks
+  induction ks as k rest forK ih
+  { intro p q a i j ls d t tests
+    cases the_empty_vote[Even, d] as [made possibleEmpty vote]
+    exists unitVote(Even) unitVote(Even)
+    split { evaluate_by_cases closed bottom }
+    { split { exact empty_completions_are_covered_below[Even, a, i, j, d, t] }
+      { split
+        { intro found odd cases found as [level run] symex run depth 6 opaque member }
+        { intro selected even exact vote }
+      }
+    }
+  }
+  { intro p q a i j ls d t tests
+    cases computing_a_bottom_row[ls, p, q, a, i, j, k, d, t] tests
+      as [g h first upperH oddG evenG]
+    cases ih[p, q, a, i, j, ls, d, t] tests as [u v more upperV oddU evenU]
+    have combine := making_an_inner_gate[Odd, g, h, u, v]
+    exists paired(Odd, g, u) paired(Odd, h, v)
+    split { evaluate }
+    { split { exact upper_laws_survive_one_more_completion[Odd, g, h, u, v, a, i, j, d, t] upperH upperV }
+      { split
+        { intro found odd
+          apply either_input_can_force_the_key[Odd, g, u, d]
+          by_cases d = k as here
+          { have same : k = d { symmetry exact here } left exact oddG same odd }
+          { right exact oddU (what_is_among_is_the_first_or_among_the_rest found here) odd }
+        }
+        { intro selected even
+          exact agreement_forces_the_gate[Odd, g, u, d, Even]
+            (evenG selected even) (evenU selected even)
+        }
+      }
+    }
+  }
+qed

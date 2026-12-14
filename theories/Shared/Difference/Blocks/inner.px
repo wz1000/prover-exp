@@ -1,0 +1,75 @@
+import strategy
+import ../voting
+
+def inner = fun params -> case params of
+  { key :: (g :: h) :: (u :: v) -> gate (key :: g :: u) :: gate (Odd :: h :: v) }
+
+theorem making_an_inner_gate :
+  forall key g h u v. applies(inner, key :: (g :: h) :: (u :: v), paired(key, g, u) :: paired(Odd, h, v))
+proof
+  intro key g h u v
+  have low := making_a_gate[key, g, u]
+  have high := making_a_gate[Odd, h, v]
+  evaluate
+qed
+
+theorem active_inputs_give_an_active_gate :
+  forall key g u d. active(g, d) -> active(u, d) -> active(paired(key, g, u), d)
+proof
+  intro key g u d first second
+  cases first as [m b leftHit]
+  cases second as [n c rightHit]
+  cases total_cost (each_hit_has_a_cost leftHit) (each_hit_has_a_cost rightHit) as [k sum isK]
+  cases two_hits_give_a_gate_hit[key, g, u, d, m, n, b, c, k] leftHit rightHit sum isK as [v seen]
+  exists k v exact seen
+qed
+
+theorem upper_laws_survive_one_more_completion :
+  forall key g h u v a i j d t.
+    upperLaws(g, h, a, i, j, d, t) -> upperLaws(u, v, a, i, j, d, t) ->
+    upperLaws(paired(key, g, u), paired(Odd, h, v), a, i, j, d, t)
+proof
+  intro key g h u v a i j d t first second
+  cases first as [possibleH oddH evenH]
+  cases second as [possibleV oddV evenV]
+  split
+  { intro initial odd
+    exact possible_inputs_give_a_possible_gate[Odd, h, v, d] (possibleH initial odd) (possibleV initial odd)
+  }
+  { split
+    { intro selected odd n b least
+      cases a_least_gate_hit_uses_two_least_hits[Odd, h, v, d, n, b] least
+        as [m k x y bestH bestV choice]
+      cases oddH selected odd bestH as [costG bitG seenG]
+      { left apply a_vote_for_the_key_wins choice left assumption }
+      { cases oddV selected odd bestV as [costU bitU seenU]
+        { left apply a_vote_for_the_key_wins choice right assumption }
+        { have someG : active(g, d) { exists costG bitG exact seenG }
+          have someU : active(u, d) { exists costU bitU exact seenU }
+          right exact active_inputs_give_an_active_gate[key, g, u, d] someG someU
+        }
+      }
+    }
+    { intro selected even
+      exact agreement_forces_the_gate[Odd, h, v, d, Even] (evenH selected even) (evenV selected even)
+    }
+  }
+qed
+
+theorem empty_completions_are_covered_below :
+  forall key a i j d t. upperLaws(unitVote(key), unitVote(Even), a, i, j, d, t)
+proof
+  intro key a i j d t
+  cases the_empty_vote[Even, d] as [made present correct]
+  split { intro initial odd exact present }
+  { split
+    { intro selected odd n b least
+      right exists 0 key 0 Nil
+      split { evaluate }
+      { split { evaluate }
+        { split { exact first_tick } { exact nothing_is_required[d] } }
+      }
+    }
+    { intro selected even exact correct }
+  }
+qed
