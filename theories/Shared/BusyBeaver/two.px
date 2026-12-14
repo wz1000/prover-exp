@@ -1,0 +1,169 @@
+-- The two-state values: S(2) = 6 and Sigma(2) = 4.
+
+import exploration
+
+def actionsTwo = actsFor [H, 0, 1]
+
+theorem below_two : forall t. before(t, 2) -> t = 0 \/ t = 1
+proof
+  intro t less
+  cases less as [n comparing]
+  symex comparing depth 12
+  { left reflexivity }
+  { right reflexivity }
+qed
+
+theorem a_two_state_target : forall t. t = H \/ before(t, 2) -> t = H \/ t = 0 \/ t = 1
+proof
+  intro t isT
+  cases isT as [k run]
+  { left exact isT1 }
+  { right
+    have less : before(t, 2) { exists k exact run }
+    exact below_two less
+  }
+qed
+
+theorem every_two_state_action_is_listed : listsActions(2, actionsTwo)
+proof
+  intro a isAction
+  cases isAction as [w d t shape isW isD isT]
+  rewrite shape
+  have targets := a_two_state_target isT
+  cases targets
+  { rewrite targets1
+    cases isW
+    { rewrite isW1 cases isD { rewrite isD1 evaluate } { rewrite isD1 evaluate } }
+    { rewrite isW1 cases isD { rewrite isD1 evaluate } { rewrite isD1 evaluate } }
+  }
+  { rewrite targets1
+    cases isW
+    { rewrite isW1 cases isD { rewrite isD1 evaluate } { rewrite isD1 evaluate } }
+    { rewrite isW1 cases isD { rewrite isD1 evaluate } { rewrite isD1 evaluate } }
+  }
+  { rewrite targets1
+    cases isW
+    { rewrite isW1 cases isD { rewrite isD1 evaluate } { rewrite isD1 evaluate } }
+    { rewrite isW1 cases isD { rewrite isD1 evaluate } { rewrite isD1 evaluate } }
+  }
+qed
+
+def championTwo = [[Act 1 R 1, Act 1 L 1], [Act 1 L 0, Act 1 R H]]
+
+theorem nothing_is_trusted : forall n bound sigma. trustedBy(n, bound, sigma, [])
+proof
+  intro n bound sigma j c es isIn
+  exfalso exact nothing_is_among_none isIn
+qed
+
+theorem every_machine_extends_the_empty_table : forall m. extends(m, Table :: [])
+proof
+  intro m q s w d t reading
+  cases reading as [n looking]
+  symex looking depth 6 opaque bitOf
+qed
+
+theorem the_two_state_tree_is_explored :
+  returns3(explore, [2, 6, 4, actionsTwo, [], ladder], 20, [0, startConf, []], True)
+proof
+  evaluate
+qed
+
+theorem every_two_state_machine_is_bounded : forall m. machine(2, m) -> boundedBy(6, 4, m)
+proof
+  intro m isMachine
+  have isF : tick(20) { evaluate }
+  have isB : tick(6) { evaluate }
+  have isSigma : tick(4) { evaluate }
+  have start : runs(Table :: [], 0, startConf, startConf) { evaluate }
+  have early : byTick(0, 6) { right evaluate }
+  have covered := exploring_covers_the_node isF isB isSigma every_two_state_action_is_listed
+    (nothing_is_trusted[2, 6, 4]) the_two_state_tree_is_explored start first_tick early
+  exact covered (every_machine_extends_the_empty_table[m]) isMachine
+qed
+
+-- S(2) is at most 6: every two-state machine that halts on the blank
+-- tape halts within six steps.
+theorem a_halting_two_state_machine_halts_within_six_steps :
+  forall m k d. machine(2, m) -> haltsAfter(m, k, d) -> byTick(k, 6)
+proof
+  intro m k d isMachine halting
+  cases every_two_state_machine_is_bounded isMachine halting as [steps ones]
+  exact steps
+qed
+
+-- Sigma(2) is at most 4: it leaves at most four ones.
+theorem a_halting_two_state_machine_leaves_at_most_four_ones :
+  forall m k d. machine(2, m) -> haltsAfter(m, k, d) ->
+    exists o. returns1(tmOnes, d, o) /\ byTick(o, 4)
+proof
+  intro m k d isMachine halting
+  cases every_two_state_machine_is_bounded isMachine halting as [steps ones]
+  exact ones
+qed
+
+theorem an_action_of_two_states :
+  forall w d t. (w = 0 \/ w = 1) -> (d = L \/ d = R) -> (t = H \/ before(t, 2)) ->
+    action(2, Act w d t)
+proof
+  intro w d t isW isD isT
+  exists w d t
+  split { reflexivity } { split { exact isW } { split { exact isD } { exact isT } } }
+qed
+
+theorem the_two_state_champion_is_a_machine : machine(2, championTwo)
+proof
+  intro q s less isBit
+  have oneBit : 1 = 0 \/ 1 = 1 { right reflexivity }
+  have toRight : R = L \/ R = R { right reflexivity }
+  have toLeft : L = L \/ L = R { left reflexivity }
+  have toZero : 0 = H \/ before(0, 2) { right evaluate }
+  have toOne : 1 = H \/ before(1, 2) { right evaluate }
+  have toHalt : H = H \/ before(H, 2) { left reflexivity }
+  cases below_two less
+  { rewrite h
+    cases isBit
+    { rewrite isBit1
+      exists (Act 1 R 1)
+      split { exact an_action_of_two_states oneBit toRight toOne } { evaluate }
+    }
+    { rewrite isBit1
+      exists (Act 1 L 1)
+      split { exact an_action_of_two_states oneBit toLeft toOne } { evaluate }
+    }
+  }
+  { rewrite h
+    cases isBit
+    { rewrite isBit1
+      exists (Act 1 L 0)
+      split { exact an_action_of_two_states oneBit toLeft toZero } { evaluate }
+    }
+    { rewrite isBit1
+      exists (Act 1 R H)
+      split { exact an_action_of_two_states oneBit toRight toHalt } { evaluate }
+    }
+  }
+qed
+
+-- S(2) is at least 6 and Sigma(2) at least 4.
+theorem the_two_state_champion_halts_after_six_steps_with_four_ones :
+  exists d. haltsAfter(championTwo, 6, d) /\ returns1(tmOnes, d, 4)
+proof
+  exists (Conf H [1, 1] 1 [1])
+  split { evaluate } { evaluate }
+qed
+
+theorem the_two_state_busy_beaver :
+  (forall m k d. machine(2, m) -> haltsAfter(m, k, d) ->
+     byTick(k, 6) /\ (exists o. returns1(tmOnes, d, o) /\ byTick(o, 4))) /\
+  (exists m d. machine(2, m) /\ haltsAfter(m, 6, d) /\ returns1(tmOnes, d, 4))
+proof
+  split
+  { intro m k d isMachine halting
+    exact every_two_state_machine_is_bounded isMachine halting
+  }
+  { cases the_two_state_champion_halts_after_six_steps_with_four_ones as [d halting ones]
+    exists championTwo d
+    split { exact the_two_state_champion_is_a_machine } { split { exact halting } { exact ones } }
+  }
+qed

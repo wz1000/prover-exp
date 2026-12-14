@@ -1,0 +1,312 @@
+-- The tree of partial machines. From the empty table, run the machine
+-- from the blank tape; where it reaches an undefined slot, try every
+-- action there. A branch ends when the machine halts, which must be
+-- within the bound and leave at most sigma ones, or when the bound is
+-- reached, and then a closed tape language must show that the partial
+-- machine never halts. Nodes are [time, configuration, table entries].
+
+import extension
+
+-- Finding a certificate: the closure of the start under two automata.
+def rec predsOf = fun dfa target side t fixed ps -> case ps of
+  { p :: more ->
+      let rest = predsOf dfa target side t fixed more in
+      let one = (if tmSlot dfa p 1 == target
+        then (if side == L then [t, p, 1, fixed] else [t, fixed, 1, p]) :: rest else rest) in
+      if tmSlot dfa p 0 == target
+      then (if side == L then [t, p, 0, fixed] else [t, fixed, 0, p]) :: one else one
+  ; _ -> [] }
+
+def succsOf = fun m dl sl dr sr cfg -> case cfg of
+  { [q, a, s, b] -> (case tmSlot m q s of
+      { Act w d t -> if t == H then Bad else (if d == L
+          then predsOf dl a L t (tmSlot dr b w) sl
+          else predsOf dr b R t (tmSlot dl a w) sr)
+      ; _ -> Bad }) }
+
+def rec addNew = fun xs seen todo -> case xs of
+  { x :: more -> if member x seen then addNew more seen todo else addNew more (x :: seen) (x :: todo)
+  ; _ -> [seen, todo] }
+
+def rec closeUp = fun m dl sl dr sr fuel seen todo -> case fuel of
+  { S :: f -> (case todo of
+      { cfg :: more -> (case succsOf m dl sl dr sr cfg of
+          { Bad -> None
+          ; xs -> (case addNew xs seen more of { [seen2, todo2] -> closeUp m dl sl dr sr f seen2 todo2 }) })
+      ; _ -> Some seen })
+  ; _ -> None }
+
+def tryPair = fun m pair -> case pair of { [[dl, il, sl], [dr, ir, sr]] ->
+  (case closeUp m dl sl dr sr 400 [[0, il, 0, ir]] [[0, il, 0, ir]] of
+    { Some set -> Found [dl, il, sl, dr, ir, sr, set] ; _ -> None }) }
+
+def rec ctlFind = fun m pairs -> case pairs of
+  { pair :: more -> (case tryPair m pair of { Found c -> c ; _ -> ctlFind m more })
+  ; _ -> None }
+
+-- Automata: one state; the k nearest cells; the k nearest cells and
+-- whether a 1 lies further away.
+def rec mapCons = fun x ws -> case ws of { w :: more -> (x :: w) :: mapCons x more ; _ -> [] }
+def rec appendAll = fun xs ys -> case xs of { x :: more -> x :: appendAll more ys ; _ -> ys }
+def rec windows = fun k -> case k of
+  { S :: j -> (let ws = windows j in appendAll (mapCons 0 ws) (mapCons 1 ws))
+  ; _ -> [[]] }
+def rec dropLast = fun w -> case w of
+  { x :: more -> (case more of { y :: rest -> x :: dropLast more ; _ -> [] }) ; _ -> [] }
+def rec lastOf = fun w -> case w of
+  { x :: more -> (case more of { y :: rest -> lastOf more ; _ -> x }) ; _ -> 0 }
+def rec zeros = fun k -> case k of { S :: j -> 0 :: zeros j ; _ -> [] }
+def rec flagged = fun f ws -> case ws of { w :: more -> (f :: w) :: flagged f more ; _ -> [] }
+def rec flagEntries = fun fws -> case fws of
+  { fw :: more -> (case fw of { f :: w ->
+      let g = (if f == 1 then 1 else lastOf w) in
+      ((fw :: 0) :: (g :: dropLast (0 :: w))) :: ((fw :: 1) :: (g :: dropLast (1 :: w))) :: flagEntries more })
+  ; _ -> [] }
+def flagDfa = fun k -> let ws = windows k in let fws = appendAll (flagged 0 ws) (flagged 1 ws) in
+  [Table :: flagEntries fws, 0 :: zeros k, fws]
+def trivialDfa = [Table :: [((0 :: 0) :: 0), ((0 :: 1) :: 0)], 0, [0]]
+
+def ladder = [[trivialDfa, trivialDfa], [flagDfa 1, flagDfa 1], [flagDfa 2, flagDfa 2], [flagDfa 3, flagDfa 3]]
+
+def rec everyChild = fun go acts -> case acts of
+  { a :: more -> if go a then everyChild go more else False
+  ; _ -> True }
+
+-- One step of the run at a node, with self to explore what follows.
+def exploreNode = fun self ctx g node -> case ctx of
+  { [n, bound, sigma, acts, trusted, pairs] -> (case node of { [j, c, es] ->
+      (case tmStep (Table :: es) c of
+        { Going d -> self ctx g [S :: j, d, es]
+        ; Stops d -> less (tmOnes d) (S :: sigma)
+        ; Stuck -> (case c of { Conf q l s r ->
+            if less q n
+            then (let key = q :: bitOf s in everyChild (fun a -> self ctx g [j, c, (key :: a) :: es]) acts)
+            else False })
+        ; _ -> False }) }) }
+
+-- ctx is [n, bound, sigma, actions, trusted nodes, automata to try].
+def rec explore = fun ctx f node -> case f of
+  { S :: g -> (case ctx of { [n, bound, sigma, acts, trusted, pairs] -> (case node of { [j, c, es] ->
+      if member node trusted then True
+      else if j == bound then ctlCheck (Table :: es) (ctlFind (Table :: es) pairs)
+      else exploreNode explore ctx g node }) })
+  ; _ -> False }
+
+def rec actsD = fun w d ts -> case ts of { t :: more -> Act w d t :: actsD w d more ; _ -> [] }
+def actsFor = fun ts -> appendAll (appendAll (actsD 0 L ts) (actsD 0 R ts)) (appendAll (actsD 1 L ts) (actsD 1 R ts))
+
+-- The classical machines with n working states: every slot of a state
+-- below n, on 0 or 1, writes 0 or 1, moves left or right and goes to a
+-- state below n or halts.
+define action(n, a) :=
+  exists w d t. a = Act w d t /\ (w = 0 \/ w = 1) /\ (d = L \/ d = R) /\ (t = H \/ before(t, n))
+define machine(n, m) :=
+  forall q s. before(q, n) -> (s = 0 \/ s = 1) -> exists a. action(n, a) /\ slotOf(m, q, s, a)
+define listsActions(n, acts) := forall a. action(n, a) -> oneOf(a, acts)
+
+-- Every halting run takes at most bound steps and leaves at most sigma ones.
+define boundedBy(bound, sigma, m) :=
+  forall k d. haltsAfter(m, k, d) -> byTick(k, bound) /\ (exists o. returns1(tmOnes, d, o) /\ byTick(o, sigma))
+define coveredBy(n, bound, sigma, es) :=
+  forall m. extends(m, Table :: es) -> machine(n, m) -> boundedBy(bound, sigma, m)
+define trustedBy(n, bound, sigma, trusted) :=
+  forall j c es. oneOf([j, c, es], trusted) -> coveredBy(n, bound, sigma, es)
+
+theorem every_child_passes :
+  forall acts go a. returns2(everyChild, go, acts, True) -> oneOf(a, acts) -> returns1(go, a, True)
+proof
+  intro acts
+  induction acts as head tail forHead ih
+  { intro go a passing isIn
+    cases isIn as [n looking]
+    symex looking depth 6 opaque member
+  }
+  { intro go a passing isIn
+    cases passing as [n testing]
+    symex testing depth 6 opaque everyChild
+    by_cases a = head as same
+    { rewrite same evaluate }
+    { have rest : returns2(everyChild, go, tail, True) { evaluate }
+      exact ih rest (what_is_among_is_the_first_or_among_the_rest isIn same)
+    }
+  }
+qed
+
+theorem a_smaller_number_is_a_number : forall k i. before(i, k) -> tick(i)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro i less
+    cases less as [n comparing]
+    symex comparing depth 6 opaque less
+  }
+  { intro i less
+    cases less as [n comparing]
+    symex comparing depth 6 opaque less
+    { evaluate }
+    { find Eval cmpDepth [rest, smaller, self] cmpCode True as recursive
+      have below : before(smaller, rest) { evaluate }
+      exact next_tick (ih below)
+    }
+  }
+qed
+
+theorem a_bit_is_zero_or_one : forall s b. returns1(bitOf, s, b) -> b = 0 \/ b = 1
+proof
+  intro s b bit
+  cases bit as [n bitting]
+  symex bitting depth 3
+  { left reflexivity }
+  { right reflexivity }
+qed
+
+theorem raising_a_bound : forall i j. tick(i) -> tick(j) -> byTick(i, j) -> byTick(S :: i, S :: j)
+proof
+  intro i j isI isJ limit
+  cases limit as [d run]
+  { rewrite limit1 left reflexivity }
+  { right apply before_successors[i, j] exists d exact run }
+qed
+
+theorem a_step_below_the_bound :
+  forall j bound. tick(j) -> tick(bound) -> byTick(j, bound) -> not (j = bound) ->
+    byTick(S :: j, bound)
+proof
+  intro j bound isJ isB within differ
+  cases within as [d run]
+  { exfalso exact differ within1 }
+  { have less : before(j, bound) { exists d exact run }
+    cases tick_cases isB as [b shape isB2]
+    { rewrite h in less exfalso exact none_before_zero less }
+    { rewrite shape in less
+      rewrite shape
+      exact raising_a_bound isJ isB2 (before_a_successor isJ isB2 less)
+    }
+  }
+qed
+
+define explores(self, ctx, g, node) :=
+  evaluates(Nil, App (App (App (App (Quote exploreNode) (Quote self)) (Quote ctx)) (Quote g)) (Quote node), True)
+
+-- What a program accepting nodes promises of them.
+define soundExplorer(self, n, bound, sigma, acts, trusted, pairs, g) :=
+  forall j c es. returns3(self, [n, bound, sigma, acts, trusted, pairs], g, [j, c, es], True) ->
+    runs(Table :: es, j, startConf, c) -> tick(j) -> byTick(j, bound) -> coveredBy(n, bound, sigma, es)
+
+theorem exploring_a_node :
+  forall self n bound sigma acts trusted pairs g j c es.
+    tick(bound) -> tick(sigma) -> listsActions(n, acts) ->
+    soundExplorer(self, n, bound, sigma, acts, trusted, pairs, g) ->
+    explores(self, [n, bound, sigma, acts, trusted, pairs], g, [j, c, es]) ->
+    runs(Table :: es, j, startConf, c) -> tick(j) -> byTick(j, bound) -> not (j = bound) ->
+    coveredBy(n, bound, sigma, es)
+proof
+  intro self n bound sigma acts trusted pairs g j c es isB isSigma listed sound passing
+  intro running isJ within early
+  cases passing as [k testing]
+  symex testing depth 6 opaque tmStep less tmOnes everyChild bitOf
+  { find Eval nextDepth ([S :: j, nextConf, es] :: saved) nextCode True as nextBody
+    have next : returns3(self, [n, bound, sigma, acts, trusted, pairs], g, [S :: j, nextConf, es], True)
+      { evaluate }
+    find Eval stepDepth [c, Table :: es] stepCode (Going nextConf) as stepBody
+    have stepped : steps(Table :: es, c, nextConf) { evaluate }
+    exact sound next (a_run_then_a_step running stepped) (next_tick isJ)
+      (a_step_below_the_bound isJ isB within early)
+  }
+  { find Eval stepDepth [c, Table :: es] stepCode (Stops final) as stepBody
+    have stopped : stops(Table :: es, c, final) { evaluate }
+    find Eval lessDepth [S :: sigma, count, lessSelf] lessCode True as lessBody
+    have few : before(count, S :: sigma) { evaluate }
+    find Eval countDepth [final] countCode count as countBody
+    have counted : returns1(tmOnes, final, count) { evaluate }
+    intro m2 wider isMachine haltTime haltConf halting
+    have ending := a_run_then_a_halt (a_run_is_a_run_of_an_extension wider running)
+      (a_halt_is_a_halt_of_an_extension wider stopped)
+    cases an_ending_is_unique halting ending as [sameK sameD]
+    rewrite sameK
+    rewrite sameD
+    split { exact a_step_below_the_bound isJ isB within early }
+    { exists count
+      split { exact counted }
+      { exact before_a_successor (a_smaller_number_is_a_number few) isSigma few }
+    }
+  }
+  { have isC : c = c { reflexivity }
+    find (Conf cq cl cs cr) = whole as parts
+    have stuck : returns2(tmStep, Table :: es, Conf cq cl cs cr, Stuck) { evaluate }
+    have smaller : before(cq, n) { evaluate }
+    find Eval bitDepth [cs] bitCode keyBit as bitBody
+    have bit : returns1(bitOf, cs, keyBit) { evaluate }
+    find Eval childDepth [acts, go, childSelf] childCode True as childBody
+    have children : returns2(everyChild, go, acts, True) { evaluate }
+    have undefined : forall w d t. not slotOf(Table :: es, cq, cs, Act w d t)
+      { intro wsym dmove tnext
+        exact a_stuck_step_has_no_action[Table :: es, cq, cl, cs, cr, wsym, dmove, tnext] stuck
+      }
+    intro m2 wider isMachine
+    cases isMachine smaller (a_bit_is_zero_or_one bit) as [chosen isAction slot]
+    have own := a_slot_reads_a_bit slot (a_bit_is_its_own_bit bit) bit
+    cases every_child_passes children (listed isAction) as [kk calling]
+    symex calling depth 4 opaque bitOf
+    have childRun : returns3(self, [n, bound, sigma, acts, trusted, pairs], g,
+      [j, Conf cq cl cs cr, ((cq :: keyBit) :: chosen) :: es], True) { evaluate }
+    have fill := filling_a_slot_extends_the_table[cq, cs, keyBit, chosen, es] bit undefined
+    have childRuns := a_run_is_a_run_of_an_extension fill running
+    have outer := a_machine_extends_the_filled_table wider own bit
+    exact (sound childRun childRuns isJ within) outer isMachine
+  }
+qed
+
+-- The tree is sound: when it accepts a node, every classical machine
+-- extending the node's table halts, if at all, within the bound and
+-- leaves at most sigma ones.
+theorem exploring_covers_the_node :
+  forall f n bound sigma acts trusted pairs j c es.
+    tick(f) -> tick(bound) -> tick(sigma) -> listsActions(n, acts) ->
+    trustedBy(n, bound, sigma, trusted) ->
+    returns3(explore, [n, bound, sigma, acts, trusted, pairs], f, [j, c, es], True) ->
+    runs(Table :: es, j, startConf, c) -> tick(j) -> byTick(j, bound) ->
+    coveredBy(n, bound, sigma, es)
+proof
+  intro f
+  induction f as tag rest forTag ih
+  { intro n bound sigma acts trusted pairs j c es isF isB isSigma listed trust passing
+    intro running isJ within
+    cases tick_cases isF as [g shape isG]
+    { rewrite h in passing
+      cases passing as [k testing]
+      symex testing depth 6 opaque explore
+    }
+    { rewrite shape in atom contradiction }
+  }
+  { intro n bound sigma acts trusted pairs j c es isF isB isSigma listed trust passing
+    intro running isJ within
+    cases tick_cases isF as [g shape isG]
+    { contradiction }
+    { cases shape as [isS isRest]
+      rewrite <- isRest in isG
+      cases passing as [k testing]
+      rewrite isS in testing
+      symex testing depth 6 opaque exploreNode member ctlCheck ctlFind
+      { have isTrusted : oneOf([j, c, es], trusted) { evaluate }
+        exact trust isTrusted
+      }
+      { find Eval checkDepth [cert, Table :: es] checkCode True as checkBody
+        have checked : returns2(ctlCheck, Table :: es, cert, True) { evaluate }
+        have never := a_passed_certificate_never_halts checked
+        intro m2 wider isMachine haltTime haltConf halting
+        exfalso
+        exact a_machine_that_never_halts_does_not_halt
+          (an_extension_of_a_machine_that_never_halts_never_halts wider never) halting
+      }
+      { have nodeRun : explores(explore, [n, bound, sigma, acts, trusted, pairs], rest, [j, c, es])
+          { evaluate }
+        have soundRest : soundExplorer(explore, n, bound, sigma, acts, trusted, pairs, rest)
+          { intro j2 c2 es2 passing2 running2 isJ2 within2
+            exact ih isG isB isSigma listed trust passing2 running2 isJ2 within2
+          }
+        exact exploring_a_node isB isSigma listed soundRest nodeRun running isJ within testing2
+      }
+    }
+  }
+qed

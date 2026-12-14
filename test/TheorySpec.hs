@@ -426,6 +426,8 @@ tests =
         [ rests theories "theories/Shared/BusyBeaver/machines.px" "a_slot_reads_a_bit"
         , rests theories "theories/Shared/BusyBeaver/languages.px" "a_passed_certificate_never_halts"
         , rests theories "theories/Shared/BusyBeaver/extension.px" "a_stuck_step_has_no_action"
+        , rests theories "theories/Shared/BusyBeaver/exploration.px" "exploring_covers_the_node"
+        , rests theories "theories/Shared/BusyBeaver/two.px" "the_two_state_busy_beaver"
         ]
     , testGroup
         "difference hierarchy"
