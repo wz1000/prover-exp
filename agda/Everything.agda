@@ -31,10 +31,12 @@ import Base.Programs.Transport
 import Base.Programs.Unfolded
 import Base.Programs.Uniqueness
 import Conditional.Continuity.Continuity
+import Markov.Accessibility.Converse
 import Markov.Accessibility.Independence
 import Markov.Kernel.Results
 import Markov.Kernel.Signed
 import Markov.Ordinals.MarkovBounds
+import Shared.Accessibility.Converse
 import Shared.Accessibility.Countermodels
 import Shared.Accessibility.Encoding
 import Shared.Accessibility.Loop

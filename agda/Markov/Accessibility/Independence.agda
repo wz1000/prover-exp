@@ -26,13 +26,13 @@ import Markov.Interpretation.Types as T
 open import Markov.Kernel.Discharge using (discharge)
 open import Markov.Kernel.Principle using (nil-result)
 
+Proves : Fm 0 → Set
+Proves p = [] ⊢[ withMP ] p
+
+interpret : ∀ S {p} → Proves p → J (M.⟦_⟧ S ⊥ p (λ _ → Nil))
+interpret S d = with-markov S ⊥ nil-result (impE (discharge d) (assume markovNil)) (λ _ → Nil) []
+
 private
-  Proves : Fm 0 → Set
-  Proves p = [] ⊢[ withMP ] p
-
-  interpret : ∀ S {p} → Proves p → J (M.⟦_⟧ S ⊥ p (λ _ → Nil))
-  interpret S d = with-markov S ⊥ nil-result (impE (discharge d) (assume markovNil)) (λ _ → Nil) []
-
   module Least (l : ℤ) where
     open T.OfLevel noSeed ⊥ (below l)
     open At
