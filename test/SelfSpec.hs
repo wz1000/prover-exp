@@ -325,6 +325,12 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
         , accepted self "EvalRun" (Proof (EvalRun 100 Nil (CApp identity (CQuote "A"))))
         , accepted self "a proof cited twice" citedTwice
         , accepted self "a cited proof that cites another" citingAnother
+        , testCase "the first citation is available before encoding the next" $ do
+            let first = Proof (Cited "first" (refl x))
+                later = Proof (Cited "later" (refl (error "later proof forced")))
+            case Encode.bundle (Proof (AndI first later)) of
+              (entry :. _) :. _ -> entry @?= ("first" :. Encode.proof (refl x))
+              _ -> assertFailure "missing first citation"
         ]
     , testGroup
         "proves the same of a proof made to cite nothing"

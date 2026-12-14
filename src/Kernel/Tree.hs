@@ -10,6 +10,7 @@ module Kernel.Tree
   , pattern Zero
   , pattern Succ
   , list
+  , bareList
   , unlist
   , numeral
   , unNumeral
@@ -147,6 +148,10 @@ pattern Succ n = Atom "S" :. n
 
 list :: [T v] -> T v
 list = foldr (:.) Nil
+
+-- Build a closed list without inspecting its elements or its tail.
+bareList :: [Tree] -> Tree
+bareList = foldr Fork Nil
 
 unlist :: T v -> Maybe [T v]
 unlist = \case

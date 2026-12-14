@@ -67,25 +67,30 @@ checked logic level file =
 run :: Logic -> Bool -> (Text -> Thm -> IO ()) -> Maybe Int -> FilePath -> IO Int
 run logic full also level file = do
   loaded <- checked logic level file
-  let shown = displayFormula loaded.context
+  let !mainValue = Map.lookup "main" loaded.context.globals
+      !count = length loaded.proved
+      !shown = if full then Just (displayFormula loaded.context) else Nothing
   forM_ (reverse loaded.proved) $ \(name, thm) -> do
     let title = if thm.requires == WithMarkov then name <> " [MarkovNil]" else name
-    put (if full then vsep [pretty title, indent 2 (shown thm.concl)] else pretty name)
+    put $ case shown of
+      Nothing -> pretty name
+      Just display -> vsep [pretty title, indent 2 (display thm.concl)]
     also name thm
-  mapM_ (put . Pretty.tree) (Map.lookup "main" loaded.context.globals)
-  pure (length loaded.proved)
+  mapM_ (put . Pretty.tree) mainValue
+  pure count
   where
     put = Text.putStrLn . Pretty.render
 
 -- | Fail unless a checker written in the language proves the theorem too.
 again :: Tree -> Text -> Thm -> IO ()
 again check name thm = case recheck maxBound check thm.proof of
-  Right answer | answer == Encode.verdict (Right (Sequent thm.hyps thm.concl)) -> pure ()
+  Right answer | answer == expected -> pure ()
   Right (unlist -> Just ["Refused", Atom rule]) -> complain ("refuses " <> rule)
   Right _ -> complain "proves something else"
   Left Stuck -> complain "got stuck"
   Left Exhausted -> complain "ran out of steps"
   where
+    !expected = Encode.verdict (Right (Sequent thm.hyps thm.concl))
     complain what = die (Text.unpack (name <> ": the checker " <> what))
 
 textOf :: FilePath -> IO (Maybe Text)

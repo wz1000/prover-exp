@@ -118,7 +118,9 @@ citations = reverse . snd . visit (mempty, [])
 -- | A proof as a checker takes it: the proofs it cites, each once under
 -- its name and before anything that cites it, and then the proof.
 bundle :: Proof -> Tree
-bundle p = list [list [Atom name :. proof sub | (name, sub) <- citations p], proof p]
+bundle p =
+  let !root = proof p
+   in bareList [bareList [Atom name :. proof sub | (name, sub) <- citations p], root]
 
 -- | A proof needing no user citations. MarkovNil still needs the built-in entry.
 -- Each proof it cites comes once, as in 'bundle', as the proof of a
