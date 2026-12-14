@@ -1,0 +1,163 @@
+import bottom
+import choice
+import ../table
+
+def outer = fun params -> case params of
+  { key :: (g :: h) :: (u :: v) -> eitherTest (g :: u) :: gate (key :: h :: v) }
+
+theorem making_an_outer_gate :
+  forall key g h u v.
+    applies(outer, key :: (g :: h) :: (u :: v), alternative(g, u) :: paired(key, h, v))
+proof
+  intro key g h u v
+  have low := making_a_choice[g, u]
+  have high := making_a_gate[key, h, v]
+  evaluate
+qed
+
+theorem completing_the_lower_choices :
+  forall xs p q a i j d t. twoTraces(p, q, d, t) -> oneOf(d, xs) -> t = Odd \/ t = Even ->
+    exists g h. returns2(bottom, xs, p :: q :: a :: i :: j :: xs, g :: h) /\
+      votesFor(g, d, t) /\ (not active(g, d) -> cellLaws(h, d, t, a, i, j))
+proof
+  intro xs p q a i j d t tests found bit
+  cases computing_a_bottom_table[xs, p, q, a, i, j, xs, d, t] tests
+    as [g h made [initial oddH evenH] oddG evenG]
+  exists g h split { exact made }
+  { split
+    { cases bit
+      { rewrite bit1 exact oddG found bit1 }
+      { rewrite bit1 exact evenG found bit1 }
+    }
+    { intro silent
+      split { exact initial }
+      { split
+        { intro selected odd n b least
+          cases oddH selected odd least as [cost label seen]
+          { assumption }
+          { exfalso apply silent exists cost label exact seen }
+        }
+        { exact evenH }
+      }
+    }
+  }
+qed
+
+def rec upperRow = fun js params -> case js of
+  { j :: rest -> case params of
+      { p :: q :: a :: i :: xs -> outer (Even ::
+          bottom xs (p :: q :: a :: i :: j :: xs) :: upperRow rest params) }
+  ; _ -> absent :: neutral Odd
+  }
+
+theorem computing_an_upper_row :
+  forall js p q a i xs d t. twoTraces(p, q, d, t) -> oneOf(d, xs) -> t = Odd \/ t = Even ->
+    exists g h. returns2(upperRow, js, p :: q :: a :: i :: xs, g :: h) /\
+      votesFor(g, d, t) /\ (not active(g, d) -> rowLaws(h, d, t, a, i, js))
+proof
+  intro js
+  induction js as j rest forJ ih
+  { intro p q a i xs d t tests short bit
+    cases the_empty_vote[Odd, d] as [made present vote]
+    exists absent unitVote(Odd)
+    split { evaluate_by_cases closed upperRow neutral }
+    { split { exact an_empty_choice_votes_vacuously[d, t] }
+      { intro silent
+        split { intro initial odd exact present }
+        { split { intro selected odd exact vote }
+          { intro found even cases found as [level run] symex run depth 6 opaque member }
+        }
+      }
+    }
+  }
+  { intro p q a i xs d t tests short bit
+    cases completing_the_lower_choices[xs, p, q, a, i, j, d, t] tests short bit
+      as [g h first voteG highH]
+    cases ih[p, q, a, i, xs, d, t] tests short bit as [u v more voteU highV]
+    have combine := making_an_outer_gate[Even, g, h, u, v]
+    exists alternative(g, u) paired(Even, h, v)
+    split { evaluate }
+    { split { exact both_choices_vote_together[g, u, d, t] voteG voteU }
+      { intro silent
+        cases silence_excludes_both_choices[g, u, d] silent as [noG noU]
+        cases highH noG as [initialH oddH evenH]
+        cases highV noU as [initialV oddV evenV]
+        split
+        { intro selected odd exact possible_inputs_give_a_possible_gate[Even, h, v, d]
+            (initialH selected odd) (initialV selected odd) }
+        { split
+          { intro selected odd
+            exact agreement_forces_the_gate[Even, h, v, d, Odd]
+              (oddH selected odd) (oddV selected odd)
+          }
+          { intro found even
+            apply either_input_can_force_the_key[Even, h, v, d]
+            by_cases d = j as here
+            { have same : j = d { symmetry exact here } left exact evenH same even }
+            { right exact evenV (what_is_among_is_the_first_or_among_the_rest found here) even }
+          }
+        }
+      }
+    }
+  }
+qed
+
+def rec upperTable = fun is params -> case is of
+  { i :: rest -> case params of
+      { p :: q :: a :: js :: xs ->
+          outer (Odd :: upperRow js (p :: q :: a :: i :: xs) :: upperTable rest params) }
+  ; _ -> absent :: neutral Even
+  }
+
+theorem computing_an_upper_table :
+  forall is p q a js xs d t. twoTraces(p, q, d, t) -> oneOf(d, xs) -> t = Odd \/ t = Even ->
+    exists g h. returns2(upperTable, is, p :: q :: a :: js :: xs, g :: h) /\
+      votesFor(g, d, t) /\ (not active(g, d) -> tableLaws(h, d, t, a, is, js))
+proof
+  intro is
+  induction is as i rest forI ih
+  { intro p q a js xs d t tests short bit
+    cases the_empty_vote[Even, d] as [made present vote]
+    exists absent unitVote(Even)
+    split { evaluate_by_cases closed upperTable neutral }
+    { split { exact an_empty_choice_votes_vacuously[d, t] }
+      { intro silent
+        split { intro initial odd exact present }
+        { split
+          { intro found odd cases found as [level run] symex run depth 6 opaque member }
+          { intro selected even exact vote }
+        }
+      }
+    }
+  }
+  { intro p q a js xs d t tests short bit
+    cases computing_an_upper_row[js, p, q, a, i, xs, d, t] tests short bit
+      as [g h first voteG highH]
+    cases ih[p, q, a, js, xs, d, t] tests short bit as [u v more voteU highV]
+    have combine := making_an_outer_gate[Odd, g, h, u, v]
+    exists alternative(g, u) paired(Odd, h, v)
+    split { evaluate }
+    { split { exact both_choices_vote_together[g, u, d, t] voteG voteU }
+      { intro silent
+        cases silence_excludes_both_choices[g, u, d] silent as [noG noU]
+        cases highH noG as [initialH oddH evenH]
+        cases highV noU as [initialV oddV evenV]
+        split
+        { intro selected odd exact possible_inputs_give_a_possible_gate[Odd, h, v, d]
+            (initialH selected odd) (initialV selected odd) }
+        { split
+          { intro found odd
+            apply either_input_can_force_the_key[Odd, h, v, d]
+            by_cases d = i as here
+            { have same : i = d { symmetry exact here } left exact oddH same odd }
+            { right exact oddV (what_is_among_is_the_first_or_among_the_rest found here) odd }
+          }
+          { intro selected even
+            exact agreement_forces_the_gate[Odd, h, v, d, Even]
+              (evenH selected even) (evenV selected even)
+          }
+        }
+      }
+    }
+  }
+qed

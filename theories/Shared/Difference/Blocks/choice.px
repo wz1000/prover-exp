@@ -1,0 +1,107 @@
+import ../voting
+
+def eitherTest = fun inputs -> case inputs of
+  { f :: g -> fun z -> case z of { 0 :: x -> f x ; S :: y -> g y } }
+
+notation alternative(f, g) :=
+  Clo [g, f] code[z, g, f](case z of { 0 :: x -> f x ; S :: y -> g y })
+
+theorem making_a_choice :
+  forall f g. applies(eitherTest, f :: g, alternative(f, g))
+proof
+  intro f g evaluate
+qed
+
+theorem choosing_the_first :
+  forall f g d n b. hit(f, d, n, b) -> hit(alternative(f, g), d, n, b)
+proof
+  intro f g d n b seen
+  cases seen as [seed xs codeSeed call number safe]
+  exists (0 :: seed) xs split { evaluate }
+  { split { cases call as [limit run] symex run depth 1 evaluate }
+    { split { exact number } { exact safe } }
+  }
+qed
+
+theorem choosing_the_second :
+  forall f g d n b. hit(g, d, n, b) -> hit(alternative(f, g), d, n, b)
+proof
+  intro f g d n b seen
+  cases seen as [seed xs codeSeed call number safe]
+  exists (S :: seed) xs split { evaluate }
+  { split { cases call as [limit run] symex run depth 1 evaluate }
+    { split { exact number } { exact safe } }
+  }
+qed
+
+theorem choice_only_offers_input_hits :
+  forall f g d n b. hit(alternative(f, g), d, n, b) -> hit(f, d, n, b) \/ hit(g, d, n, b)
+proof
+  intro f g d n b seen
+  cases seen as [seed xs codeSeed [limit run] number safe]
+  symex run depth 8
+  { have shape : seed = seed { reflexivity }
+    find (0 :: arg) = whole as parts
+    cases the_parts_are_made_of_the_atoms_the_pair_is codeSeed as [tag rest]
+    left exists arg xs split { exact rest }
+    { split { evaluate } { split { exact number } { exact safe } } }
+  }
+  { have shape : seed = seed { reflexivity }
+    find (S :: arg) = whole as parts
+    cases the_parts_are_made_of_the_atoms_the_pair_is codeSeed as [tag rest]
+    right exists arg xs split { exact rest }
+    { split { evaluate } { split { exact number } { exact safe } } }
+  }
+qed
+
+theorem silence_excludes_both_choices :
+  forall f g d. not active(alternative(f, g), d) -> not active(f, d) /\ not active(g, d)
+proof
+  intro f g d silent
+  split
+  { intro some cases some as [n b seen]
+    apply silent exists n b exact choosing_the_first[f, g, d, n, b] seen
+  }
+  { intro some cases some as [n b seen]
+    apply silent exists n b exact choosing_the_second[f, g, d, n, b] seen
+  }
+qed
+
+theorem both_choices_vote_together :
+  forall f g d t. votesFor(f, d, t) -> votesFor(g, d, t) -> votesFor(alternative(f, g), d, t)
+proof
+  intro f g d t first second n b least
+  cases least as [seen best]
+  cases choice_only_offers_input_hits[f, g, d, n, b] seen as [seed xs codeSeed call number safe]
+  { apply first[n, b]
+    split
+    { exists seed xs split { exact codeSeed }
+      { split { exact call } { split { exact number } { exact safe } } }
+    }
+    { intro m c lower exact best (choosing_the_first[f, g, d, m, c] lower) }
+  }
+  { apply second[n, b]
+    split
+    { exists seed xs split { exact codeSeed }
+      { split { exact call } { split { exact number } { exact safe } } }
+    }
+    { intro m c lower exact best (choosing_the_second[f, g, d, m, c] lower) }
+  }
+qed
+
+def absent = fun seed -> Nil
+
+theorem an_empty_choice_has_no_hit : forall d. not active(absent, d)
+proof
+  intro d some
+  cases some as [n b seed xs codeSeed [limit call] number safe]
+  symex call depth 1
+qed
+
+theorem an_empty_choice_votes_vacuously : forall d t. votesFor(absent, d, t)
+proof
+  intro d t n b least
+  cases least as [seen best]
+  exfalso apply an_empty_choice_has_no_hit[d]
+  exists n b exact seen
+qed
