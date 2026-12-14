@@ -1,0 +1,121 @@
+import walk
+
+define linearGraph(s) :=
+  (forall x v. applies(s, x :: Nil, v) -> answers(s, x)) /\
+  (forall x y. enumerated(s, y, x) -> exists t. applies(s, x :: Nil, y :: t))
+
+theorem linear_leaf :
+  forall s x v. linearGraph(s) -> applies(s, x :: Nil, v) -> atomic(v) -> graphAccessible(s, x)
+proof
+  intro s x v linear call atom f props step
+  cases linear as [all covers]
+  apply step[x] (all[x, v] call)
+  intro y edge
+  cases covers[x, y] edge as [t next]
+  cases atom[y, t] (a_program_returns_one_value call next)
+qed
+
+theorem linear_branch :
+  forall s x y t. linearGraph(s) -> applies(s, x :: Nil, y :: t) ->
+    graphAccessible(s, y) -> graphAccessible(s, x)
+proof
+  intro s x y t linear call acc f props step
+  cases linear as [all covers]
+  apply step[x] (all[x, y :: t] call)
+  intro z edge
+  cases covers[x, z] edge as [u next]
+  cases a_program_returns_one_value next call as [same payload]
+  rewrite same
+  exact acc[f] props step
+qed
+
+theorem a_linear_walk_call_gives_accessibility :
+  forall k s x t parent v. linearGraph(s) ->
+    Eval k [x, t, parent, s, walkBody()] walkCall() v -> graphAccessible(s, x)
+proof
+  intro k
+  induction k
+  { intro s x t parent v linear ran symex ran depth 1 }
+  { intro s x t parent v linear ran symex ran depth 1
+    { find Eval fuel [childNode, dataHere, previous, program, walkBody()] walkCall() value as recursed
+      have next := ih1 linear recursed
+      symex ran1 depth 1
+      apply linear_branch[s, x, childNode, dataHere] linear
+      evaluate }
+    { find atomic(answer) as leaf
+      symex ran1 depth 1
+      apply linear_leaf[s, x, answer] linear
+      evaluate }
+  }
+qed
+
+theorem a_linear_walk_gives_accessibility :
+  forall s x. linearGraph(s) -> terminatesAt(walk(s), x) -> graphAccessible(s, x)
+proof
+  intro s x linear result
+  cases result as [v k ran]
+  symex ran depth 1
+  { find Eval fuel [childNode, dataHere, previous, program, walkBody()] walkCall() value as recursed
+    have next := a_linear_walk_call_gives_accessibility linear recursed
+    symex ran1 depth 1
+    apply linear_branch[s, x, childNode, dataHere] linear
+    evaluate }
+  { find atomic(answer) as leaf
+    symex ran1 depth 1
+    apply linear_leaf[s, x, answer] linear
+    evaluate }
+qed
+
+theorem a_linear_walk_forms_its_node :
+  forall s x. linearGraph(s) -> terminatesAt(walk(s), x) -> node(s, x) type at 0
+proof
+  intro s x linear result
+  exact graph_accessibility_gives_formation[s, x] (a_linear_walk_gives_accessibility linear result)
+qed
+
+theorem a_linear_walk_justifies_recursion :
+  forall s p x. linearGraph(s) -> terminationStep(s, p) ->
+    terminatesAt(walk(s), x) -> terminatesAt(p, x)
+proof
+  intro s p x linear step result
+  exact (graph_accessibility_justifies_recursion[s, p] step)[x]
+    (a_linear_walk_gives_accessibility linear result)
+qed
+
+define linearInduction() :=
+  forall s x. linearGraph(s) -> node(s, x) type at 0 -> graphAccessible(s, x)
+
+define linearTermination() :=
+  forall s x. linearGraph(s) -> node(s, x) type at 0 -> terminatesAt(walk(s), x)
+
+theorem linear_induction_gives_termination :
+  linearInduction() -> linearTermination()
+proof
+  intro rule s x linear formed
+  exact (graph_accessibility_justifies_recursion[s, walk(s)] walking_is_progressive[s])[x]
+    (rule[s, x] linear formed)
+qed
+
+theorem linear_termination_gives_induction :
+  linearTermination() -> linearInduction()
+proof
+  intro rule s x linear formed
+  exact a_linear_walk_gives_accessibility linear (rule[s, x] linear formed)
+qed
+
+theorem repeating_is_linear : linearGraph(repeatStep())
+proof
+  split
+  { intro x v call i exists (x :: i) evaluate }
+  { intro x y edge
+    cases edge as [i t k ran]
+    symex ran depth 2
+    exists Nil evaluate }
+qed
+
+theorem linear_termination_would_rule_out_the_loop :
+  linearTermination() -> not (loopType() type at 0)
+proof
+  intro rule formed
+  exact the_repeating_walk_diverges (rule[repeatStep(), Nil] repeating_is_linear formed)
+qed

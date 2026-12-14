@@ -58,12 +58,18 @@ proof
     { symex ran1 depth 1 } }
 qed
 
+theorem the_repeating_walk_diverges : not terminatesAt(walk(repeatStep()), Nil)
+proof
+  intro result
+  cases result as [v k ran]
+  symex ran depth 1
+  { symex ran1 depth 1 apply walking_the_loop_never_returns }
+  { symex ran1 depth 1 }
+qed
+
 theorem walk_termination_would_rule_out_the_loop :
   walksTerminate() -> not (loopType() type at 0)
 proof
   intro stops formed
-  cases stops[repeatStep(), Nil] formed as [v k ran]
-  symex ran depth 1
-  { symex ran1 depth 1 apply walking_the_loop_never_returns }
-  { symex ran1 depth 1 }
+  exact the_repeating_walk_diverges (stops[repeatStep(), Nil] formed)
 qed
