@@ -1,0 +1,117 @@
+import lex
+import power
+import ../tracker
+
+def gridParity = fun r -> case readPair r of { i :: m -> parity m }
+def gridCharge = fun r -> readPair r :: gridParity r
+def gridScore = fun x b -> writePair (colourCost x b)
+def square = [(gridCharge :: pairCost :: pairOrder :: naturalSum) :: Power :: gridScore]
+
+theorem colouring_the_grid :
+  forall r i m b. address(r, i, m) -> returns1(parity, m, b) -> applies(gridParity, r, b)
+proof
+  intro r i m b point colour
+  cases point as [valid isI isM read write]
+  evaluate
+qed
+
+theorem the_grid_has_two_colours : binaryColours(gridParity)
+proof
+  intro r number
+  cases every_number_reads_a_pair number as [i m point]
+  cases point as [valid isI isM rest]
+  cases every_numeral_has_a_parity isM as [[b colour bit] next]
+  have answer := colouring_the_grid point colour
+  cases bit
+  { left rewrite bit1 in answer exact answer }
+  { right rewrite bit1 in answer exact answer }
+qed
+
+theorem reading_grid_charges :
+  forall r. tick(r) -> exists i m b. address(r, i, m) /\ applies(gridCharge, r, (i :: m) :: b)
+    /\ applies(gridParity, r, b)
+proof
+  intro r number
+  cases every_number_reads_a_pair number as [i m point]
+  cases point as [valid isI isM read write]
+  cases every_numeral_has_a_parity isM as [[b colour bit] next]
+  have answer := colouring_the_grid point colour
+  exists i m b split { exact point } { split { evaluate } { exact answer } }
+qed
+
+theorem grid_charges_preserve_order : charges(gridCharge, pairCost, pairOrder, gridOrder, gridParity)
+proof
+  split
+  { intro r number
+    cases reading_grid_charges number as [i m v point made colour]
+    cases point as [valid isI isM rest]
+    exists (i :: m) v split { exact made }
+    { split { exact valid_pair_cost isI isM } { exact colour } } }
+  { intro r s x y v w isR isS first second prior
+    cases reading_grid_charges isR as [i m b leftR callR colourR]
+    cases reading_grid_charges isS as [j n u rightS callS colourS]
+    cases evaluates_one_value first callR as [eqR bitR]
+    cases evaluates_one_value second callS as [eqS bitS]
+    rewrite eqR rewrite eqS
+    cases the_grid_comparison_returns leftR rightS as [z local computed]
+    rewrite (evaluates_one_value computed prior) in local exact local
+  }
+qed
+
+theorem computing_a_grid_score :
+  forall i m b. tick(i) -> tick(m) ->
+    exists r n. address(r, i, n) /\ returns2(score, m, b, n) /\ returns2(gridScore, i :: m, b, r)
+proof
+  intro i m b isI isM
+  cases every_cost_has_a_score[m, b] isM as [n computed valid]
+  cases every_pair_has_a_code isI valid as [r point]
+  cases point as [number hi lo read write]
+  have coloured : returns2(colourCost, i :: m, b, i :: n) { evaluate }
+  exists r n split { exact point } { split { exact computed } { evaluate } }
+qed
+
+theorem the_grid_score_has_room_for_both_votes :
+  prices(pairCost, pairOrder, gridOrder, gridParity, gridScore)
+proof
+  split
+  { intro x v valid
+    cases reading_a_pair_cost valid as [i m shape isI isM]
+    rewrite shape
+    cases computing_a_grid_score[i, m, v] isI isM as [r n point computed result]
+    cases point as [isR rest]
+    exists r split { exact result }
+    { split { exact isR }
+      { intro bit exact colouring_the_grid point (the_parity_of_a_score_is_its_vote isM bit computed) } }
+  }
+  { intro x y v w r s validX validY lower first second
+    cases reading_a_pair_cost validX as [i m shapeX isI isM]
+    cases reading_a_pair_cost validY as [j n shapeY isJ isN]
+    rewrite shapeX in first rewrite shapeY in second
+    rewrite shapeX in lower rewrite shapeY in lower
+    cases computing_a_grid_score[i, m, v] isI isM as [q xTail leftQ sumX scoredX]
+    cases computing_a_grid_score[j, n, w] isJ isN as [u yTail rightU sumY scoredY]
+    rewrite (evaluates_one_value first scoredX) rewrite (evaluates_one_value second scoredY)
+    cases the_grid_order_is_lexicographic leftQ rightU as [decode encode]
+    cases comparing_the_two_coefficients[i, m, j, n] isI as [read write]
+    have low : returns2(colourCost, i :: m, v, i :: xTail) { evaluate }
+    have high : returns2(colourCost, j :: n, w, j :: yTail) { evaluate }
+    exact encode (a_lower_ordinal_cost_beats_either_vote isM isN (read lower) low high)
+  }
+qed
+
+theorem the_square_presentation : presentation(square, gridOrder, gridParity)
+proof
+  exact presenting_one_power the_grid_is_linearly_ordered the_grid_has_two_colours
+    ordinal_cost_laws grid_charges_preserve_order the_grid_score_has_room_for_both_votes
+qed
+
+theorem uniform_forward_at_omega_squared :
+  forall p. exists f. applies(compileBlocks, square :: gridOrder :: gridParity :: p, f)
+    /\ (forall d t. t = Odd \/ t = Even -> presentedIndex(gridOrder, gridParity, Even, p, d, t) ->
+      presentedFamily(gridOrder, gridParity, Even, f, d, t))
+proof
+  intro p
+  cases uniform_forward_for_finite_blocks[square, gridOrder, gridParity, p] as [f built result]
+  exists f split { exact built }
+  { intro d t exact result[Even, d, t] the_square_presentation }
+qed

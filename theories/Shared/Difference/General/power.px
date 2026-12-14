@@ -1,0 +1,79 @@
+import forward
+
+define charges(a, c, l, lt, paint) :=
+  (forall r. tick(r) -> exists k v. applies(a, r, k :: v) /\ eligible(c, k)
+    /\ applies(paint, r, v)) /\
+  (forall r s i j v w. tick(r) -> tick(s) -> applies(a, r, i :: v) -> applies(a, s, j :: w) ->
+    precedes(lt, r, s) -> lowerCost(l, i, j))
+
+define prices(c, l, lt, paint, emit) :=
+  (forall k v. eligible(c, k) -> exists r. returns2(emit, k, v, r) /\ tick(r) /\
+     (v = Odd \/ v = Even -> applies(paint, r, v))) /\
+  (forall i j v w r s. eligible(c, i) -> eligible(c, j) -> lowerCost(l, i, j) ->
+    returns2(emit, i, v, r) -> returns2(emit, j, w, s) -> precedes(lt, r, s))
+
+theorem a_full_block_has_no_lower_obligation :
+  forall a c l op lt paint. costLaws(c, l, op) -> charges(a, c, l, lt, paint) ->
+    universal(a :: c :: l :: op) /\ blockRules(a, c, l, op, bottomCut, Power, lt, paint)
+proof
+  intro a c l op lt paint costs pricing
+  cases pricing as [read improve]
+  cases the_bottom_boundary as [valid empty]
+  split
+  { intro r number cases read number as [k v given rest]
+    exact a_projected_rank_is_in_range[a, c :: l :: op, r, k, v] given }
+  { split
+    { split { exact costs }
+      { intro r number cases read number as [k v given ok bit]
+        right exists k v split { exact given } { exact ok } } }
+    { split { exact valid }
+      { split { intro r number member exfalso exact empty number member }
+        { intro r k v number given split
+          { intro below exfalso exact empty number below }
+          { intro inside cases read number as [i b called eligibleI colour]
+            cases evaluates_one_value given called as [same equal]
+            split { intro large rewrite equal exact colour }
+            { split { intro small exfalso apply small reflexivity }
+              { intro m isM less split
+                { intro large cases read isM as [j w known rest]
+                  exists j w split { exact known } { exact improve isM number known given less } }
+                { intro small exfalso apply small reflexivity }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem presenting_one_power :
+  forall a c l op lt paint emit. linear(lt) -> binaryColours(paint) -> costLaws(c, l, op) ->
+    charges(a, c, l, lt, paint) -> prices(c, l, lt, paint, emit) ->
+    presentation([(a :: c :: l :: op) :: Power :: emit], lt, paint)
+proof
+  intro a c l op lt paint emit order colours costs pricing outputs
+  cases a_full_block_has_no_lower_obligation costs pricing as [all rules]
+  cases outputs as [produce strict] cases the_bottom_boundary as [valid empty]
+  have score : scoring(a, c, l, op, bottomCut, Power, lt, paint, emit) {
+    split
+    { intro k v eligibleK cases produce[k, v] eligibleK as [r made number correct]
+      exists r split { exact made }
+      { split { exact number }
+        { split { split { exact all number } { exact empty number } }
+          { split { intro large exact correct }
+            { split { intro small exfalso apply small reflexivity }
+              { intro m isM lower exfalso exact empty isM lower } } }
+        }
+      }
+    }
+    { intro i j v w r s large exact strict[i, j, v, w, r, s] }
+  }
+  split { exact order } { split { exact colours }
+    { split
+      { have top : applies(ceilingOf, Nil, bottomCut) { evaluate }
+        exact adding_a_layer (an_empty_stack[lt, paint]) top rules score }
+      { exists (a :: c :: l :: op) split { evaluate } { exact all } }
+    }
+  }
+qed
