@@ -104,6 +104,11 @@ tests = testGroup "binary backend"
         , "def once = [one] :: ([] :: ((one :: []) :: []))"
         , "def sample = fun i -> fst (reports i [] [once, always] [once, always] [] [])"
         ]) "sample" [1, 1, 1]
+  , testCase "the first answer schedules one more contest" $ do
+      src <- amplifier
+      let small = Text.replace "let guests = catalogue height in"
+            "let guests = [[] :: (([[]] :: []) :: [])] in" src
+      asPX (small <> "\ndef trial = fun i -> amplify [] i") "trial" [2]
   , testCase "the closed binary contestant" $ do
       src <- amplifier
       m <- compileMachine src "stream"
