@@ -134,7 +134,9 @@ data Tactic
   | -- | Prove a defined predicate by one of its clauses, with values for
     -- those of its variables that the goal does not settle.
     Constructor (Maybe Text) [(Name, Term)]
-  | Evaluate
+  | -- | Evaluate forwards; a closed evaluation is run within the given step
+    -- budget, or the default one.
+    Evaluate (Maybe Int)
   | -- | Evaluate by cases where a value does not decide how the code
     -- goes, stopping at calls of the named functions of which nothing is
     -- known.

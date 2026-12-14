@@ -409,16 +409,19 @@ execute context goal tactic next = case tactic of
           values <- traverse (valueOf found) c.vars
           discharge goal next (map (fill found) premises) >>= byClause predicate c.name values
     _ -> failWith "the goal is not a defined predicate"
-  Syntax.Evaluate -> knowingCalls goal $ \g -> do
+  Syntax.Evaluate within -> knowingCalls goal $ \g -> do
     (k, env, code, conclude) <- evaluation g.target
     let known = map snd g.facts
         finish = conclude known (\wanted -> next g{target = wanted})
         byClauses = evaluateAtSomeDepth deepening known env code finish
         -- Nothing in it to reason about: it is run.
         whole = traverse (traverse (const Nothing)) [env, code]
+        runClosed budget r c = rule (EvalRun budget r c) >>= finish
     case (k, whole) of
+      -- A budget asked for is meant for the run, not for the clauses.
       (Var (Free m), Just [env', code'])
-        | isUnknown m -> (rule (EvalRun 10000000 env' code') >>= finish) `orElse` byClauses
+        | isUnknown m, Just budget <- within -> runClosed budget env' code'
+        | isUnknown m -> runClosed 10000000 env' code' `orElse` byClauses
       (Var (Free m), _) | isUnknown m -> byClauses
       _ -> evaluate deepening known k env code >>= finish
   Syntax.EvaluateByCases shut -> knowingCalls goal $ \g -> do

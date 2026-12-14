@@ -332,7 +332,7 @@ tactic =
         <*> names "opaque"
         <*> names "closed"
     , Constructor <$ keyword "constructor" <*> optional clauseName <*> option [] bindings
-    , Evaluate <$ keyword "evaluate"
+    , Evaluate <$ keyword "evaluate" <*> optional (try (keyword "within") *> number)
     , EvaluateByCases <$ keyword "evaluate_by_cases" <*> names "closed"
     , Rewrite <$ keyword "rewrite" <*> (isJust <$> optional (symbol "<-")) <*> fact <*> optional (keyword "in" *> name)
     , Induction <$ keyword "induction" <*> name <*> names "as"

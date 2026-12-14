@@ -150,7 +150,7 @@ Two hazards recur. The premise `Mₙ(D,x,y)` occurs to the **left** of an implic
 
 ### From a script to a checked theorem
 
-A `theorem … proof … qed` script builds an abstract `Thm` through `by`, which calls `step` and records a `Proof`. The kernel can replay that tree with `check`. [Clause tactics](src/Tactic/Clause.hs) derive introduction and inversion rules from the equations. [Evaluation tactics](src/Tactic/Eval.hs) construct or decompose evaluation proofs. `symex` exposes branches of a run with symbolic inputs. `opaque` can stop at a helper whose specification has already been proved. A short script may thus stand for a very large proof.
+A `theorem … proof … qed` script builds an abstract `Thm` through `by`, which calls `step` and records a `Proof`. The kernel can replay that tree with `check`. [Clause tactics](src/Tactic/Clause.hs) derive introduction and inversion rules from the equations. [Evaluation tactics](src/Tactic/Eval.hs) construct or decompose evaluation proofs. On closed code `evaluate` asks the kernel for `EvalRun` within $10^7$ steps, and `evaluate within N` within `N`. `symex` exposes branches of a run with symbolic inputs. `opaque` can stop at a helper whose specification has already been proved. A short script may thus stand for a very large proof.
 
 ## What self-hosts
 

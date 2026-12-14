@@ -1,9 +1,10 @@
 -- The tree of partial machines. From the empty table, run the machine
 -- from the blank tape; where it reaches an undefined slot, try every
 -- action there. A branch ends when the machine halts, which must be
--- within the bound and leave at most sigma ones, or when the bound is
--- reached, and then a closed tape language must show that the partial
--- machine never halts. Nodes are [time, configuration, table entries].
+-- within the bound and leave at most sigma ones; when a closed set of
+-- states holds the current state; or at the bound, where a closed tape
+-- language must hold the configuration. Nodes are [time, configuration,
+-- table entries].
 
 import extension
 import states
@@ -47,8 +48,8 @@ def rec ctlFind = fun m pairs c -> case pairs of
   { pair :: more -> (case tryPair m c pair of { Found cert -> cert ; _ -> ctlFind m more c })
   ; _ -> None }
 
--- Automata: one state; the k nearest cells; the k nearest cells and
--- whether a 1 lies further away.
+-- Automata: one state; the k nearest cells and whether a 1 lies further
+-- away.
 def rec mapCons = fun x ws -> case ws of { w :: more -> (x :: w) :: mapCons x more ; _ -> [] }
 def rec appendAll = fun xs ys -> case xs of { x :: more -> x :: appendAll more ys ; _ -> ys }
 def rec windows = fun k -> case k of
