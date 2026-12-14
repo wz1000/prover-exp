@@ -1,0 +1,87 @@
+import ../tracker
+
+define totalBits(s) :=
+  forall i. tick(i) -> applies(s, i, True) \/ applies(s, i, False)
+
+define everTrue(s) := exists i. tick(i) /\ applies(s, i, True)
+
+define streamLPO() := forall s. totalBits(s) -> everTrue(s) \/ not everTrue(s)
+
+define hitDecision() :=
+  forall p e. (exists n. indexHit(p, e, n)) \/ missesIndex(p, e)
+
+notation detects(p, e) :=
+  Clo [p, e] code[i, p, e](case scan i (p :: e :: i) of { Some n -> True ; _ -> False })
+
+theorem detections_are_total : forall p e. totalBits(detects(p, e))
+proof
+  intro p e i number
+  cases reading_the_tracker[p, e, i] number as [n info]
+  { right evaluate }
+  { cases info as [b computed rest] left evaluate }
+qed
+
+theorem a_detection_confirms_a_hit :
+  forall p e. everTrue(detects(p, e)) -> exists n. indexHit(p, e, n)
+proof
+  intro p e yes
+  cases yes as [i number seen]
+  cases reading_the_tracker[p, e, i] number as [n info]
+  { have no : applies(detects(p, e), i, False) { evaluate }
+    have clash := evaluates_one_value seen no contradiction
+  }
+  { cases info as [b computed rest]
+    exists n exact each_finite_scan_result_is_a_hit number computed }
+qed
+
+theorem no_detection_excludes_every_hit :
+  forall p e. not everTrue(detects(p, e)) -> missesIndex(p, e)
+proof
+  intro p e silent
+  apply a_stable_default_excludes_every_index_hit[p, e, 0] first_tick
+  intro i number later
+  cases reading_the_tracker[p, e, i] number as [n info]
+  { exact info }
+  { cases info as [b computed rest]
+    exfalso apply silent exists i split { exact number } { evaluate } }
+qed
+
+theorem stream_lpo_decides_hits : streamLPO() -> hitDecision()
+proof
+  intro decide p e
+  cases decide (detections_are_total[p, e]) as [i number seen]
+  { left apply a_detection_confirms_a_hit[p, e]
+    exists i split { exact number } { exact seen } }
+  { right exact no_detection_excludes_every_hit[p, e] h }
+qed
+
+notation waitingFor(s) :=
+  Clo [s] code[z, s](case z of { [e, i] -> case s i of { True -> 0 } })
+
+theorem a_positive_bit_reports_zero :
+  forall s e. everTrue(s) -> indexHit(waitingFor(s), e, 0)
+proof
+  intro s e yes
+  cases yes as [i number seen]
+  exists i split { exact number }
+  { split { exact first_tick } { cases seen as [k call] symex call depth 1 evaluate } }
+qed
+
+theorem only_positive_bits_report :
+  forall s e n. indexHit(waitingFor(s), e, n) -> everTrue(s)
+proof
+  intro s e n seen
+  cases seen as [i number valid [limit run]]
+  symex run depth 8
+  exists i split { exact number } { evaluate }
+qed
+
+theorem deciding_hits_gives_stream_lpo : hitDecision() -> streamLPO()
+proof
+  intro decide s total
+  cases decide[waitingFor(s), A] as [n i number valid run]
+  { left apply only_positive_bits_report[s, A, n]
+    exists i split { exact number } { split { exact valid } { exact run } }
+  }
+  { right intro yes apply h exists 0 exact a_positive_bit_reports_zero[s, A] yes }
+qed

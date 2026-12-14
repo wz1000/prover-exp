@@ -1,0 +1,84 @@
+import streams
+
+define isLeast(p, e, n) :=
+  indexHit(p, e, n) /\ (forall m. indexHit(p, e, m) -> not before(m, n))
+
+define selectsLeast() := forall p e. (exists n. isLeast(p, e, n)) \/ missesIndex(p, e)
+
+notation belowRank(p, n) :=
+  Clo [p, n] code[z, p, n](let m = p z in case less m n of { True -> m })
+
+theorem filtering_preserves_a_smaller_rank :
+  forall p e n m. indexHit(p, e, m) -> before(m, n) -> indexHit(belowRank(p, n), e, m)
+proof
+  intro p e n m hit smaller
+  cases hit as [i isI isM [limit run]]
+  exists i split { exact isI }
+  { split { exact isM } { symex run depth 1 evaluate } }
+qed
+
+theorem filtering_only_keeps_smaller_ranks :
+  forall p e n m. indexHit(belowRank(p, n), e, m) -> indexHit(p, e, m) /\ before(m, n)
+proof
+  intro p e n m hit
+  cases hit as [i isI isM [limit run]]
+  symex run depth 8 opaque less
+  split { exists i split { exact isI } { split { exact isM } { evaluate } } }
+  { evaluate }
+qed
+
+theorem deciding_lower_hits_finds_a_minimum :
+  forall k p e n. hitDecision() -> tick(k) -> indexHit(p, e, n) -> byTick(n, k) ->
+    exists r. isLeast(p, e, r)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro p e n decide number seen bound
+    cases number as [limit run] symex run depth 5 opaque isNumber
+    exists n split { exact seen }
+    { intro m other smaller
+      cases bound as [fuel call]
+      { rewrite bound1 in smaller exact none_before_zero smaller }
+      { apply none_before_zero[n] exists fuel exact call }
+    }
+  }
+  { intro p e n decide number seen bound
+    cases number as [limit run] symex run depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases decide[belowRank(p, n), e] as [m found]
+    { cases filtering_only_keeps_smaller_ranks[p, e, n, m] found as [real less]
+      cases real as [i isI isM report]
+      cases seen as [j isJ isN given]
+      have lower : before(m, S :: rest) {
+        cases bound as [fuel call]
+        { rewrite <- bound1 exact less }
+        { apply ticks_chain (next_tick prior) isM isN less exists fuel exact call }
+      }
+      exact ih[p, e, m] decide prior real (before_a_successor isM prior lower)
+    }
+    { exists n split { exact seen }
+      { intro m other less apply h exists m exact filtering_preserves_a_smaller_rank other less }
+    }
+  }
+qed
+
+theorem stream_lpo_selects_a_least_rank : streamLPO() -> selectsLeast()
+proof
+  intro principle p e
+  have decide := stream_lpo_decides_hits principle
+  cases decide[p, e] as [n seen]
+  { cases seen as [i isI isN report]
+    left apply deciding_lower_hits_finds_a_minimum[n, p, e, n] decide isN seen
+    left reflexivity }
+  { right exact h }
+qed
+
+theorem selecting_a_least_rank_gives_stream_lpo : selectsLeast() -> streamLPO()
+proof
+  intro choose
+  apply deciding_hits_gives_stream_lpo
+  intro p e
+  cases choose[p, e] as [n seen best]
+  { left exists n exact seen }
+  { right exact h }
+qed
