@@ -84,6 +84,7 @@ import Shared.Difference.Score
 import Shared.Difference.Selection
 import Shared.Difference.Translation
 import Shared.Evaluation.Decision
+import Shared.Evaluation.Depth
 import Shared.Ordinals.Cantor
 import Shared.Ordinals.GammaZero
 import Shared.Ordinals.Veblen

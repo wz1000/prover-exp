@@ -25,8 +25,8 @@ open import Relation.Nullary.Decidable using (from-yes)
 
 open import Shared.Search.AtomRenaming as AtomRenaming
 open import Shared.Evaluation.Decision as Decision using (evaluates?)
+open import Shared.Evaluation.Depth using (depth; numeric-run)
 open import Shared.Evaluation.Evaluation as Evaluation using (Evalᵣ; raise)
-open import Markov.Kernel.Principle using (depth; numeric-run)
 open import Shared.Kernel.Syntax as Syntax using (Tree; atom; _∙_; Nil; CApp; CQuote; numeral)
 
 Stock : Set
