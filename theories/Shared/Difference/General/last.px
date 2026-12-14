@@ -1,0 +1,241 @@
+import forward
+import ../tracker
+
+def lastOrder = fun r s -> case r of
+  { 0 -> False ; S :: m -> case s of { 0 -> True ; S :: n -> less m n } }
+
+def lastParity = fun r -> case r of { 0 -> Even ; S :: m -> parity m }
+
+def finitePart = fun r -> case r of { 0 -> None ; S :: m -> m :: parity m }
+def allParts = fun r -> 0 :: Even
+def postFinite = fun k v -> S :: score k v
+def postLast = fun k v -> 0
+
+def finiteCut = finitePart :: isNumber :: less :: add
+def lastCut = allParts :: isNumber :: less :: add
+def successorStack = [lastCut :: Even :: postLast, finiteCut :: Power :: postFinite]
+
+theorem no_rank_after_the_last : forall r. not precedes(lastOrder, 0, r)
+proof
+  intro r earlier cases earlier as [limit run] symex run depth 6
+qed
+
+theorem ordering_the_finite_part :
+  forall m n. precedes(lastOrder, S :: m, S :: n) -> before(m, n)
+proof
+  intro m n earlier cases earlier as [limit run] symex run depth 8 opaque less evaluate
+qed
+
+theorem the_order_with_a_last_element : linear(lastOrder)
+proof
+  split
+  { intro r number prior
+    cases tick_cases number as [m shape isM]
+    { rewrite h in prior exact no_rank_after_the_last prior }
+    { rewrite shape in prior exact no_tick_precedes_itself isM (ordering_the_finite_part prior) } }
+  { split
+    { intro r s q isR isS isQ first second
+      cases tick_cases isR as [i shapeR isI]
+      { rewrite h in first exfalso exact no_rank_after_the_last first }
+      { rewrite shapeR rewrite shapeR in first
+        cases tick_cases isS as [j shapeS isJ]
+        { rewrite h in second exfalso exact no_rank_after_the_last second }
+        { rewrite shapeS in first rewrite shapeS in second
+          cases tick_cases isQ as [k shapeQ isK]
+          { rewrite h evaluate }
+          { rewrite shapeQ rewrite shapeQ in second
+            have less := ticks_chain isK isI isJ (ordering_the_finite_part first)
+              (ordering_the_finite_part second)
+            evaluate }
+        }
+      }
+    }
+    { intro r s isR isS
+      cases tick_cases isR as [i shapeR isI]
+      { rewrite h exists False split { evaluate }
+        { intro no cases tick_cases isS as [j shapeS isJ]
+          { left exact h1 } { right rewrite shapeS evaluate } } }
+      { rewrite shapeR cases tick_cases isS as [j shapeS isJ]
+        { rewrite h exists True split { evaluate } { intro no exfalso apply no reflexivity } }
+        { rewrite shapeS cases less_always_returns[j, i] as [w computed]
+          exists w split { evaluate }
+          { intro failed
+            have notLower : not before(i, j) { intro given exact failed (evaluates_one_value computed given) }
+            cases a_failed_comparison_reverses_the_bound isI isJ notLower as [fuel call]
+            { left rewrite h reflexivity } { right evaluate } }
+        }
+      }
+    }
+  }
+qed
+
+theorem last_element_colours : binaryColours(lastParity)
+proof
+  intro r number
+  cases tick_cases number as [m shape isM]
+  { right rewrite h evaluate }
+  { rewrite shape cases every_numeral_has_a_parity isM as [[v colour bit] next]
+    cases bit
+    { rewrite bit1 in colour left evaluate }
+    { rewrite bit1 in colour right evaluate }
+  }
+qed
+
+theorem finite_part_stops_before_zero : not memberRank(finiteCut, 0)
+proof
+  intro seen
+  cases reading_a_member_rank[finitePart, isNumber :: less :: add, 0] seen as [k v [limit call]]
+  symex call depth 3
+qed
+
+theorem every_shifted_rank_is_finite :
+  forall m. tick(m) -> memberRank(finiteCut, S :: m)
+proof
+  intro m number cases every_numeral_has_a_parity number as [[v colour bit] next]
+  apply a_projected_rank_is_in_range[finitePart, isNumber :: less :: add, S :: m, m, v]
+  evaluate
+qed
+
+theorem the_finite_part_rules :
+  blockRules(finitePart, isNumber, less, add, bottomCut, Power, lastOrder, lastParity)
+proof
+  cases the_bottom_boundary as [valid empty]
+  split
+  { split { exact numerical_cost_laws }
+    { intro r number cases tick_cases number as [m shape isM]
+      { rewrite h left evaluate }
+      { rewrite shape cases every_numeral_has_a_parity isM as [[v colour bit] next]
+        right exists m v split { evaluate } { exact isM } } } }
+  { split { exact valid }
+    { split { intro r number member exfalso exact empty number member }
+      { intro r k v number value split { intro below exfalso exact empty number below }
+        { intro above
+          cases value as [limit run] symex run depth 6 opaque parity
+          split { intro power evaluate }
+          { split { intro single exfalso apply single reflexivity }
+            { intro m isM prior split
+              { intro power cases tick_cases isM as [n shape isN]
+                { rewrite h in prior exfalso exact no_rank_after_the_last prior }
+                { rewrite shape in prior rewrite shape
+                  cases every_numeral_has_a_parity isN as [[labelN colour bit] next]
+                  exists n labelN split { evaluate } { exact ordering_the_finite_part prior } }
+              }
+              { intro single exfalso apply single reflexivity }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem shifting_the_score :
+  forall i v q. returns2(score, i, v, q) -> returns2(postFinite, i, v, S :: q)
+proof
+  intro i v q computed evaluate
+qed
+
+theorem posting_a_finite_score :
+  scoring(finitePart, isNumber, less, add, bottomCut, Power, lastOrder, lastParity, postFinite)
+proof
+  cases the_bottom_boundary as [valid empty]
+  split
+  { intro k v number cases every_cost_has_a_score[k, v] number as [r cost isR]
+    exists (S :: r) split { evaluate } { split { exact next_tick isR }
+      { split
+        { split { exact every_shifted_rank_is_finite isR } { exact empty (next_tick isR) } }
+        { split { intro power bit have answer := the_parity_of_a_score_is_its_vote number bit cost evaluate }
+          { split { intro single exfalso apply single reflexivity }
+            { intro m isM below exfalso exact empty isM below } } }
+      }
+    }
+  }
+  { intro i j v w r s power isI isJ lower first second
+    cases every_cost_has_a_score[i, v] isI as [q actual validQ]
+    cases every_cost_has_a_score[j, w] isJ as [u actualU validU]
+    rewrite (evaluates_one_value first (shifting_the_score actual))
+    rewrite (evaluates_one_value second (shifting_the_score actualU))
+    have smaller := lower_cost_beats_either_vote isJ isI lower actual actualU
+    evaluate }
+qed
+
+theorem the_last_boundary_is_full : universal(lastCut)
+proof
+  intro r number
+  apply a_projected_rank_is_in_range[allParts, isNumber :: less :: add, r, 0, Even] evaluate
+qed
+
+theorem the_last_singleton_rules :
+  blockRules(allParts, isNumber, less, add, finiteCut, Even, lastOrder, lastParity)
+proof
+  cases the_finite_part_rules as [valid rest]
+  split
+  { split { exact numerical_cost_laws }
+    { intro r number right exists 0 Even split { evaluate } { exact first_tick } } }
+  { split
+    { exists finitePart isNumber less add split { reflexivity } { exact valid } }
+    { split { intro r number member exact the_last_boundary_is_full number }
+      { intro r k v number value
+        cases value as [limit run] symex run depth 2
+        split { intro below reflexivity }
+        { intro above cases tick_cases number as [m shape isM]
+          { rewrite h split { intro power contradiction }
+            { split { intro single evaluate }
+              { intro n isN earlier split { intro power contradiction }
+                { intro single cases tick_cases isN as [i eq isI]
+                  { rewrite h1 in earlier exfalso exact no_rank_after_the_last earlier }
+                  { rewrite eq exact every_shifted_rank_is_finite isI }
+                }
+              }
+            }
+          }
+          { rewrite shape in above exfalso exact above (every_shifted_rank_is_finite isM) }
+        }
+      }
+    }
+  }
+qed
+
+theorem posting_the_last_element :
+  scoring(allParts, isNumber, less, add, finiteCut, Even, lastOrder, lastParity, postLast)
+proof
+  split
+  { intro k v number exists 0 split { evaluate } { split { exact first_tick }
+    { split
+      { split { exact the_last_boundary_is_full first_tick } { exact finite_part_stops_before_zero } }
+      { split { intro power contradiction }
+        { split { intro single evaluate }
+          { intro m isM below cases tick_cases isM as [n eq isN]
+            { rewrite h in below exfalso exact finite_part_stops_before_zero below }
+            { rewrite eq evaluate }
+          }
+        }
+      }
+    }
+  } }
+  { intro i j v w r s power contradiction }
+qed
+
+theorem presenting_omega_plus_one : presentation(successorStack, lastOrder, lastParity)
+proof
+  have empty : applies(ceilingOf, Nil, bottomCut) { evaluate }
+  have finite := adding_a_layer (an_empty_stack[lastOrder, lastParity]) empty
+    the_finite_part_rules posting_a_finite_score
+  have lower : applies(ceilingOf, [finiteCut :: Power :: postFinite], finiteCut) { evaluate }
+  split { exact the_order_with_a_last_element }
+  { split { exact last_element_colours }
+    { split { exact adding_a_layer finite lower the_last_singleton_rules posting_the_last_element }
+      { exists lastCut split { evaluate } { exact the_last_boundary_is_full } } }
+  }
+qed
+
+theorem uniform_forward_at_omega_plus_one :
+  forall p. exists f. applies(compileBlocks, successorStack :: lastOrder :: lastParity :: p, f)
+    /\ (forall d t. t = Odd \/ t = Even -> presentedIndex(lastOrder, lastParity, Odd, p, d, t) ->
+      presentedFamily(lastOrder, lastParity, Odd, f, d, t))
+proof
+  intro p
+  cases uniform_forward_for_finite_blocks[successorStack, lastOrder, lastParity, p] as [f built result]
+  exists f split { exact built }
+  { intro d t exact result[Odd, d, t] presenting_omega_plus_one }
+qed
