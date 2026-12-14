@@ -1,0 +1,97 @@
+import ../Costs/pairs
+
+def rec readPair = fun r -> case r of
+  { 0 -> 0 :: 0
+  ; S :: n -> case readPair n of
+      { i :: 0 -> 0 :: S :: i ; i :: (S :: m) -> (S :: i) :: m } }
+
+def rec writePair = fun x -> case x of
+  { 0 :: 0 -> 0
+  ; 0 :: (S :: i) -> S :: writePair (i :: 0)
+  ; (S :: i) :: m -> S :: writePair (i :: S :: m) }
+
+define address(r, i, m) :=
+  tick(r) /\ tick(i) /\ tick(m) /\ applies(readPair, r, i :: m) /\ applies(writePair, i :: m, r)
+
+define located(i, m) := exists r. address(r, i, m)
+
+theorem the_grid_origin : address(0, 0, 0)
+proof
+  split { exact first_tick }
+  { split { exact first_tick }
+    { split { exact first_tick } { split { evaluate } { evaluate } } } }
+qed
+
+theorem the_next_diagonal :
+  forall r i. address(r, i, 0) -> address(S :: r, 0, S :: i)
+proof
+  intro r i prior cases prior as [valid isI isM read write]
+  split { exact next_tick valid }
+  { split { exact first_tick }
+    { split { exact next_tick isI } { split { evaluate } { evaluate } } } }
+qed
+
+theorem moving_on_a_diagonal :
+  forall r i m. address(r, i, S :: m) -> address(S :: r, S :: i, m)
+proof
+  intro r i m prior cases prior as [valid isI isM read write]
+  split { exact next_tick valid }
+  { split { exact next_tick isI }
+    { split { exact previous_tick isM } { split { evaluate } { evaluate } } } }
+qed
+
+theorem every_number_reads_a_pair :
+  forall r. tick(r) -> exists i m. address(r, i, m)
+proof
+  intro r
+  induction r as tag rest forTag ih
+  { intro number cases number as [d run] symex run depth 5 opaque isNumber
+    exists 0 0 exact the_grid_origin }
+  { intro number cases number as [d run] symex run depth 5 opaque isNumber
+    have smaller : tick(rest) { evaluate }
+    cases ih smaller as [i m prior]
+    cases prior as [valid isI isM read write]
+    cases tick_cases isM as [n shape ok]
+    { rewrite h in prior exists 0 (S :: i) exact the_next_diagonal prior }
+    { rewrite shape in prior exists (S :: i) n exact moving_on_a_diagonal prior }
+  }
+qed
+
+theorem traversing_a_diagonal :
+  forall i m n. tick(i) -> tick(m) -> returns2(add, i, m, n) -> located(0, n) -> located(i, m)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro m n isI isM sum start
+    cases isI as [d run] symex run depth 5 opaque isNumber
+    have same := addition_commutes isM first_tick (adding_zero isM)
+    rewrite <- (evaluates_one_value sum same) exact start }
+  { intro m n isI isM sum start
+    cases isI as [d run] symex run depth 5 opaque isNumber
+    have valid : tick(rest) { evaluate }
+    cases total_cost valid isM as [part subtotal number]
+    rewrite (evaluates_one_value sum (cost_successor subtotal)) in start
+    cases ih[S :: m, S :: part] valid (next_tick isM) (adding_a_successor valid subtotal) start
+      as [oldCode prior]
+    exists (S :: oldCode) exact moving_on_a_diagonal prior }
+qed
+
+theorem every_diagonal_starts : forall n. tick(n) -> located(0, n)
+proof
+  intro n
+  induction n as tag rest forTag ih
+  { intro number cases number as [d run] symex run depth 5 opaque isNumber
+    exists 0 exact the_grid_origin }
+  { intro number cases number as [d run] symex run depth 5 opaque isNumber
+    have valid : tick(rest) { evaluate }
+    cases traversing_a_diagonal valid first_tick (adding_zero valid) (ih valid) as [oldCode prior]
+    exists (S :: oldCode) exact the_next_diagonal prior }
+qed
+
+theorem every_pair_has_a_code :
+  forall i m. tick(i) -> tick(m) -> located(i, m)
+proof
+  intro i m isI isM
+  cases total_cost isI isM as [n sum valid]
+  exact traversing_a_diagonal isI isM sum (every_diagonal_starts valid)
+qed

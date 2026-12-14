@@ -1,0 +1,107 @@
+import grid
+import order
+
+def gridOrder = fun r s -> pairOrder (readPair r) (readPair s)
+
+theorem comparing_two_addresses :
+  forall r s i m j n v. address(r, i, m) -> address(s, j, n) ->
+    returns2(pairOrder, i :: m, j :: n, v) -> returns2(gridOrder, r, s, v)
+proof
+  intro r s i m j n v first second result
+  cases first as [isR isI isM readR writeR] cases second as [isS isJ isN readS writeS]
+  evaluate
+qed
+
+theorem the_grid_comparison_returns :
+  forall r s i m j n. address(r, i, m) -> address(s, j, n) ->
+    exists v. returns2(pairOrder, i :: m, j :: n, v) /\ returns2(gridOrder, r, s, v)
+proof
+  intro r s i m j n first second
+  by_cases i = j as same
+  { cases less_always_returns[n, m] as [v read]
+    have result : returns2(pairOrder, i :: m, j :: n, v) { rewrite same evaluate }
+    exists v split { exact result } { exact comparing_two_addresses first second result } }
+  { cases less_always_returns[j, i] as [v read]
+    have result : returns2(pairOrder, i :: m, j :: n, v) { evaluate }
+    exists v split { exact result } { exact comparing_two_addresses first second result } }
+qed
+
+theorem the_grid_order_is_lexicographic :
+  forall r s i m j n. address(r, i, m) -> address(s, j, n) ->
+    (precedes(gridOrder, r, s) -> lex(i, m, j, n)) /\
+    (lex(i, m, j, n) -> precedes(gridOrder, r, s))
+proof
+  intro r s i m j n first second
+  cases first as [isR isI rest]
+  cases comparing_the_two_coefficients[i, m, j, n] isI as [read write]
+  split
+  { intro earlier
+    cases the_grid_comparison_returns first second as [v local computed]
+    rewrite (evaluates_one_value computed earlier) in local exact read local }
+  { intro less exact comparing_two_addresses first second (write less) }
+qed
+
+theorem chaining_grid_comparisons :
+  forall r s q i m j n a b. address(r, i, m) -> address(s, j, n) -> address(q, a, b) ->
+    lex(i, m, j, n) -> lex(j, n, a, b) -> lex(i, m, a, b)
+proof
+  intro r s q i m j n a b first second third leftOrder rightOrder
+  cases first as [isR isI isM rest1] cases second as [isS isJ isN rest2]
+  cases third as [isQ isA isB rest3]
+  cases leftOrder as [eq less]
+  { have lower : before(i, j) { exists eq exact less }
+    cases rightOrder as [same prior]
+    { left apply ticks_chain isA isI isJ lower exists same exact prior }
+    { left rewrite <- same exact lower } }
+  { cases rightOrder as [same prior]
+    { left rewrite eq exists same exact prior }
+    { right split { rewrite eq exact same } { exact ticks_chain isB isM isN less prior } } }
+qed
+
+theorem reversing_a_grid_bound :
+  forall r s i m j n. address(r, i, m) -> address(s, j, n) ->
+    not precedes(gridOrder, r, s) -> throughRank(gridOrder, s, r)
+proof
+  intro r s i m j n first second notEarlier
+  cases first as [isR isI isM readR writeR] cases second as [isS isJ isN readS writeS]
+  cases the_grid_order_is_lexicographic first second as [decode encode]
+  cases the_grid_order_is_lexicographic second first as [back reverse]
+  cases tick_comparison isI isJ as [fuel call]
+  { rewrite h in writeR
+    cases tick_comparison isM isN as [depth1 run]
+    { rewrite h1 in writeR left exact evaluates_one_value writeS writeR }
+    { exfalso apply notEarlier apply encode right split { exact h } { exists depth1 exact run } }
+    { right apply reverse right split { symmetry exact h } { exists depth1 exact run } }
+  }
+  { exfalso apply notEarlier apply encode left exists fuel exact call }
+  { right apply reverse left exists fuel exact call }
+qed
+
+theorem the_grid_is_linearly_ordered : linear(gridOrder)
+proof
+  split
+  { intro r isR earlier
+    cases every_number_reads_a_pair isR as [i m point]
+    cases point as [number isI isM rest]
+    cases the_grid_order_is_lexicographic point point as [read write]
+    cases read earlier as [eq less]
+    { apply no_tick_precedes_itself isI exists eq exact less }
+    { exact no_tick_precedes_itself isM less } }
+  { split
+    { intro r s q isR isS isQ prior after
+      cases every_number_reads_a_pair isR as [i m first]
+      cases every_number_reads_a_pair isS as [j n second]
+      cases every_number_reads_a_pair isQ as [a b third]
+      cases the_grid_order_is_lexicographic first second as [readX writeX]
+      cases the_grid_order_is_lexicographic second third as [readY writeY]
+      cases the_grid_order_is_lexicographic first third as [readZ writeZ]
+      exact writeZ (chaining_grid_comparisons first second third (readX prior) (readY after)) }
+    { intro r s isR isS
+      cases every_number_reads_a_pair isR as [i m first]
+      cases every_number_reads_a_pair isS as [j n second]
+      cases the_grid_comparison_returns first second as [v local computed]
+      exists v split { exact computed }
+      { intro failed apply reversing_a_grid_bound first second
+        intro less exact failed (evaluates_one_value computed less) } }
+  }
+qed
