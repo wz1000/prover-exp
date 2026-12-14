@@ -4,12 +4,12 @@ def rec skipAnswers = fun k xs -> case k of
   { 0 -> xs
   ; S :: n -> case xs of { x :: rest -> skipAnswers n rest } }
 
-define follows(f, a, b) := exists p. applies(f, a, p) /\ recurs(p, b)
+define streamStep(f, a, b) := exists p. applies(f, a, p) /\ recurs(p, b)
 
 define route(f, k, xs, y) :=
   returns2(skipAnswers, k, xs, [y]) /\
   (forall i. tick(i) -> before(i, k) ->
-    exists a b rest. returns2(skipAnswers, i, xs, a :: b :: rest) /\ follows(f, a, b))
+    exists a b rest. returns2(skipAnswers, i, xs, a :: b :: rest) /\ streamStep(f, a, b))
 
 theorem following_an_empty_route :
   forall f x. route(f, 0, [x], x)
@@ -19,7 +19,7 @@ proof
 qed
 
 theorem one_more_stop :
-  forall f k x a rest y. follows(f, x, a) -> route(f, k, a :: rest, y) ->
+  forall f k x a rest y. streamStep(f, x, a) -> route(f, k, a :: rest, y) ->
     route(f, S :: k, x :: a :: rest, y)
 proof
   intro f k x a rest y edge way
@@ -110,7 +110,7 @@ proof
     exists weave(p, sub) (a :: t) y
     split { exact beginning_a_longer_trip[f, x, sub, p] start }
     { split { exact the_composite_has_one_recurring_transcript compose answer select done }
-      { have next : follows(f, x, a) { exists p split { exact start } { exact often } }
+      { have next : streamStep(f, x, a) { exists p split { exact start } { exact often } }
         exact one_more_stop next path } } }
 qed
 
@@ -193,6 +193,6 @@ proof
   { split { exact wanted }
     { split { cases start as [d run] symex run depth 1 evaluate }
       { split { exact the_composite_has_one_recurring_transcript compose answer child done }
-        { have next : follows(f, x, a) { exists p split { exact start } { exact often } }
+        { have next : streamStep(f, x, a) { exists p split { exact start } { exact often } }
           exact one_more_stop next path } } } }
 qed

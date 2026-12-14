@@ -1,0 +1,97 @@
+import journeys
+import ../Difference/General/grid
+
+theorem lifting_a_bound :
+  forall i j. tick(i) -> tick(j) -> byTick(i, j) -> byTick(S :: i, S :: j)
+proof
+  intro i j isI isJ limit
+  cases limit as [d run]
+  { rewrite limit1 left reflexivity }
+  { right apply before_successors[i, j] exists d exact run }
+qed
+
+theorem a_grid_address_bounds_both_coordinates :
+  forall r i m. address(r, i, m) -> byTick(i, r) /\ byTick(m, r)
+proof
+  intro r
+  induction r as tag rest forTag ih
+  { intro i m cell
+    cases cell as [number isI isM read write]
+    cases number as [d run] symex run depth 5 opaque isNumber
+    cases the_grid_origin as [start first second actual inverse]
+    cases (evaluates_one_value read actual) as [fst snd]
+    split { left exact fst } { left exact snd } }
+  { intro i m cell
+    cases cell as [number isI isM read write]
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have valid : tick(rest) { evaluate }
+    cases every_number_reads_a_pair valid as [row col prior]
+    cases prior as [numberR isA isB old back]
+    cases ih prior as [leftBound rightBound]
+    cases tick_cases isB as [j shape isJ]
+    { rewrite h in prior
+      cases the_next_diagonal prior as [ok first second actual inverse]
+      cases (evaluates_one_value read actual) as [fst snd]
+      split
+      { rewrite fst right evaluate }
+      { rewrite snd exact lifting_a_bound isA valid leftBound } }
+    { rewrite shape in prior rewrite shape in rightBound
+      cases moving_on_a_diagonal prior as [ok first second actual inverse]
+      cases (evaluates_one_value read actual) as [fst snd]
+      split { rewrite fst exact lifting_a_bound isA valid leftBound }
+      { rewrite snd
+        have earlier : byTick(j, S :: j) { right exact before_next isJ }
+        right exact through_then_before isJ valid
+          (ticks_compose isJ (next_tick isJ) valid earlier rightBound) } } }
+qed
+
+def rec encodeTrip = fun xs -> case xs of
+  { [] -> 0 ; x :: rest -> S :: writePair (x :: encodeTrip rest) }
+
+def rec decodeTrip = fun r -> case r of
+  { 0 -> [] ; S :: n -> case readPair n of { x :: m -> x :: decodeTrip m } }
+
+define priced(xs, r) :=
+  tick(r) /\ applies(encodeTrip, xs, r) /\ applies(decodeTrip, r, xs) /\
+  (forall i y ys. tick(i) -> returns2(skipAnswers, i, xs, y :: ys) -> tick(y) /\ before(y, r))
+
+theorem an_empty_transcript_costs_zero : priced([], 0)
+proof
+  split { exact first_tick }
+  { split { evaluate }
+    { split { evaluate }
+      { intro i y ys isI step
+        cases step as [d run] symex run depth 10 opaque skipAnswers } } }
+qed
+
+theorem a_tail_after_one_step :
+  forall i x xs y ys. returns2(skipAnswers, S :: i, x :: xs, y :: ys) ->
+    returns2(skipAnswers, i, xs, y :: ys)
+proof
+  intro i x xs y ys step
+  cases step as [d run] symex run depth 10 opaque skipAnswers evaluate
+qed
+
+theorem pricing_a_nonempty_transcript :
+  forall x xs m. tick(x) -> priced(xs, m) -> exists r. priced(x :: xs, r)
+proof
+  intro x xs m isX rest
+  cases rest as [isM encode decode larger]
+  cases every_pair_has_a_code isX isM as [r cell]
+  cases cell as [isR first second read write]
+  cases a_grid_address_bounds_both_coordinates cell as [leftBound rightBound]
+  exists (S :: r) split { exact next_tick isR }
+  { split { evaluate }
+    { split { evaluate }
+      { intro i y ys isI step
+        cases tick_cases isI as [j shape isJ]
+        { have zero : returns2(skipAnswers, 0, x :: xs, x :: xs) { evaluate }
+          rewrite h in step
+          cases (evaluates_one_value step zero) as [fst snd]
+          rewrite fst split { exact isX } { exact through_then_before isX isR leftBound } }
+        { rewrite shape in step
+          cases larger isJ (a_tail_after_one_step step) as [isY smaller]
+          split { exact isY }
+          { exact ticks_chain (next_tick isR) isY isM smaller
+              (through_then_before isM isR rightBound) } } } } }
+qed
