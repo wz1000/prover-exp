@@ -9,9 +9,11 @@ def packetTest = fun encoded candidate ->
     ; _ -> False
     }
 
-def searchPackets = fun test ->
+def findPacket = fun test ->
   let fixed = test :: [Nil, Z, S, Clo, Var, Quote, Pair, Lam, App, Let, Split, Eq, True, Slot] in
-  dovetail fixed (packetTest (literal test))
+  findInput fixed (packetTest (literal test))
+
+def searchPackets = fun test -> let hit = findPacket test in True
 
 def searchProofs = fun checker goal -> searchPackets (acceptsProof checker goal)
 

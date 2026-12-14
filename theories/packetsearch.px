@@ -7,6 +7,8 @@ theorem the_packet_search_uses_dovetail :
     -> forall b. returns2(dovetail, fixedFor(test), f, b) -> returns1(searchPackets, test, b)
 proof
   intro test encoded f literal1 made b ran
+  cases ran as [level run]
+  symex run depth 3 opaque findInput
   evaluate
 qed
 
@@ -89,12 +91,12 @@ theorem the_packet_search_returns_only_on_a_hit :
 proof
   intro test b ran
   cases ran as [level run]
-  symex run depth 5 opaque literal packetTest dovetail
-  find Eval levelD [Clo [encoded] bodyF, fixed] bodyD b as searching
+  symex run depth 6 opaque literal packetTest findInput
+  find Eval levelD [Clo [encoded] bodyF, fixed] bodyD t as searching
   let f := Clo [encoded] bodyF
   have built : returns1(packetTest, encoded, f) { evaluate }
-  have found : returns2(dovetail, fixedFor(test), f, b) { evaluate }
-  cases dovetail_only_returns_on_success found as [t accepted]
+  have found : returns2(findInput, fixedFor(test), f, t) { evaluate }
+  have accepted := the_input_found_succeeds found
   cases (a_function_given_its_first_argument built)[t, True] as [forth back]
   cases a_hit_tests_two_bounded_packets (back accepted) as [sizeBound innerDepth packetP packetD fitsP fitsD passed]
   exists encoded sizeBound innerDepth packetP packetD

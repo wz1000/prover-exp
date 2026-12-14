@@ -1,4 +1,4 @@
-import ../self/packetsearch
+import ../self/orbits
 
 def twoNames = All (All (Equal (Bound 1) (Bound 1)))
 
@@ -6,13 +6,15 @@ def generalize = fun x y -> [[], AllI x (AllI y (Refl (Free x)))]
 
 def testTwo = acceptsProof checkBase twoNames
 
-def tryNames = fun branch ->
-  case branch of
-    { (Slot :: i) :: n -> None
-    ; (x :: y) :: n ->
-        case slotCall 50 testTwo (generalize x y) of
-          { Some True -> Some (generalize x y) ; _ -> None }
+def tryNames = fun pair ->
+  case pair of
+    { x :: y ->
+        let bundle = generalize x y in
+        case bundle of
+          { [p, d] -> if packetTest testTwo (2 :: 50 :: p :: d) then Some bundle else None }
     }
 
-def main = case firstAnswer tryNames (branches 1 [] 0) of
-  { Some (branch :: proofTree) -> proofTree ; _ -> None }
+def slots = [Slot :: 0, Slot :: 1]
+
+def main = case firstAnswer tryNames (pairsOf slots slots) of
+  { Some (pair :: proofTree) -> proofTree ; _ -> None }

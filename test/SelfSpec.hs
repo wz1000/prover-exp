@@ -188,30 +188,27 @@ orbits = withResource ((.context.globals) <$> loaded "examples/orbits.px") (cons
         result @?= some expected
    in testGroup
         "proof search up to renaming"
-        [ testCase "height two has exactly the orbits of four available names" $ do
+        [ testCase "all height-two trees round-trip through both numberings" $ do
             let atoms = ["p", "q", "r", "s"]
                 grow ts = atoms ++ [a :. b | a <- ts, b <- ts]
-            concrete <- mapM (\t -> call "representative" [Nil, t]) (grow (grow atoms))
-            result <- call "branches" [numeral 2, Nil, Zero]
-            branches <- maybe (assertFailure "expected branches") pure (unlist result)
-            let symbolic = [t | t :. _ <- branches]
-            length branches @?= 28
-            Set.size (Set.fromList symbolic) @?= 28
-            Set.fromList symbolic @?= Set.fromList concrete
-        , testCase "search advances past insufficient depth and repeated names" $ do
-            let distinct = CEq (CVar Zero) (CVar (Succ Zero)) (CQuote "False") (CQuote "True")
-                test = Clo Nil (CSplit (CVar Zero) distinct (CQuote "False"))
-            call "orbitRound" [Zero, Nil, test] >>= (@?= "None")
-            call "seekOrbit" [Zero, Nil, test] >>= (@?= slot 0 :. slot 1)
+                concrete = grow (grow atoms)
+                packets names = do
+                  encoded <- mapM (\t -> call "recode" [names, t]) concrete
+                  mapM (\t -> call "restore" [names, t]) encoded >>= (@?= concrete)
+                  mapM (\t -> call "fits" [numeral 4, t]) encoded >>= (@?= map (const "True") encoded)
+                  pure (Set.fromList encoded)
+            forward <- packets (list atoms)
+            backward <- packets (list (reverse atoms))
+            Set.size forward @?= 404
+            forward @?= backward
         , testCase "fixed names and the literal marker survive quotation" $ do
             let tree = CQuote (list ["Slot", "p", "q", "p"])
                 expected = CQuote (list ["Slot" :. "Slot", slot 0, slot 1, slot 0])
                 test = Clo (list ["Slot"]) (CQuote "target")
-            fixed <- call "basis" [test]
-            call "representative" [fixed, tree] >>= (@?= expected)
+            call "recode" [list ["p", "q"], tree] >>= (@?= expected)
             escaped <- call "literal" [test]
             call "recode" [list ["p", "q"], test] >>= (@?= escaped)
-            call "representative" [fixed, list ["True", "target", "p"]]
+            call "recode" [list ["p"], list ["True", "target", "p"]]
               >>= (@?= list ["True", "target", slot 0])
             call "restore" [list ["p", "q"], expected] >>= (@?= tree)
             let split = CSplit (CQuote (slot 0)) (CQuote "Pair") (CQuote "Atom")

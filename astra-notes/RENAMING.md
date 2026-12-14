@@ -8,7 +8,7 @@ Proving that the program really has no result, and hence that the fragments cann
 
 ## Which names can move?
 
-Fix a goal `P`. The object theory is either the evaluation fragment `E` or the same fragment with the Markov entry `E+M`. Its test is [`acceptsProof checker P`](../self/orbits.px). It asks for a bundle `[proofs,d]` whose table and main proof pass [the fragment filters](../self/firstorder.px) and whose [checker](../self/check.px) returns `Proved [] P`. The table is checked before `d`. This is about the raw proof relation used in the incompleteness proofs.
+Fix a goal `P`. The object theory is either the evaluation fragment `E` or the same fragment with the Markov entry `E+M`. Its test is [`acceptsProof checker P`](../self/packets.px). It asks for a bundle `[proofs,d]` whose table and main proof pass [the fragment filters](../self/firstorder.px) and whose [checker](../self/check.px) returns `Proved [] P`. The table is checked before `d`. This is about the raw proof relation used in the incompleteness proofs.
 
 Take the atoms in the entire test closure, its expected answer and the evaluator's instruction tags as fixed. In particular this fixes the goal, rule names, built-in table, constants embedded in programs, and anything captured by a helper. The rest of the names can be permuted **simultaneously throughout the bundle**. This includes citation keys, free variables, data, environments, quoted code and code inside `EvalRun`. Two bundles related this way are in the same orbit.
 
@@ -63,7 +63,7 @@ For proof search take `F = acceptsProof checker P` and `V = True`. The theorem i
 
 ## What PX itself can check
 
-[`self/orbits.px`](../self/orbits.px) uses the same order of introduction, with numbers in place of freshly constructed strings. `extras` collects the movable names in first-occurrence order. `recode` looks up each leaf in that table. `restore` goes back given the same table.
+[`self/packets.px`](../self/packets.px) uses a single list of names for the whole bundle. `recode` looks up each leaf in the list. `restore` goes back given the same list. The order is unrestricted.
 
 | Concrete object | Representation |
 | --- | --- |
@@ -165,13 +165,13 @@ Repeatedly include each chosen name in the next tree to avoid. [PX proves](../th
 
 This verifies the premise for the string model. PX still displays it as an implication. There is no new kernel rule, no PX derivation of that premise here and no general verified translation of Haskell proof objects to Agda. For ordinary model validity of the Markov extension the usual [external Markov assumption](MARKOV-KERNEL.md) still applies.
 
-## The canonical search
+## Returning a witness
 
-The alternative [`proofOrbit` implementation](../self/orbits.px) explicitly generates representatives in first-use order and returns one encoded witness. [Its self-application equation](../theories/orbitdiagonal.px) is proved. The Agda canonical enumeration and the PX search with redundant numberings have their own proofs. A direct PX proof for `seekOrbit` would still need to verify the order threaded through `branches`, completeness at larger heights, and scheduling of its bounded tests.
+[`findInput`](../self/dovetail.px) returns a successful input of a partial test. [PX proves](../theories/dovetail.px) both that the returned input passes and that any success over the stock suffices for the search to return. [`findPacket`](../self/packetsearch.px) uses this loop for both interfaces. The diagonal needs only `True`. [`proofOrbit`](../self/orbits.px) drops the width and depth and returns the encoded table and proof. [Its self-application equation](../theories/orbitdiagonal.px) still holds.
 
-The [tests](../test/SelfSpec.hs) compare all 420 trees of height at most two over four names with the generated list for an empty fixed vocabulary. They yield exactly 28 representatives. Four names suffice because a tree at that height has at most four leaves. Other cases exercise citation keys, capture, escaped markers, depth limits, gaps in the numbering, a diverging test, `EvalRun` and both checker modes.
+The [tests](../test/SelfSpec.hs) round-trip all 404 trees of height at most two over four names using two opposite numberings. Both give the same set of packets. Other cases exercise citation keys, capture, escaped markers, depth limits, gaps in the numbering, a diverging test, `EvalRun` and both checker modes. Agda's canonical enumeration remains a separate result about eliminating redundant candidates.
 
-Both searches are expensive. A practical implementation could enumerate valid proof templates by size and stream only the choices of names, as in the two-binder example. Keep the exhaustive small cases as tests of coverage. A new primitive that observes the spelling or ordering of strings would also require revisiting [which renamings preserve the verdict](FRESH.md#when-names-may-be-changed).
+A practical implementation could enumerate valid proof templates by size and stream only the choices of names, as in the two-binder example. A new primitive that observes the spelling or ordering of strings would also require revisiting [which renamings preserve the verdict](FRESH.md#when-names-may-be-changed).
 
 ## One undecided sentence without any bound on names
 

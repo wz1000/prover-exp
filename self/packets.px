@@ -1,5 +1,97 @@
 import dovetail
-import orbits
+import settling
+
+-- A literal Slot is escaped. No encoded tree is the bare marker.
+def rec literal = fun t ->
+  case t of { Slot -> Slot :: Slot ; l :: r -> literal l :: literal r ; _ -> t }
+
+-- The first index of a name in the table.
+def rec position = fun names a ->
+  case names of
+    { x :: rest ->
+        if a == x then Some 0
+        else case position rest a of { Some i -> Some (S :: i) ; _ -> None }
+    ; _ -> None
+    }
+
+def rec recode = fun names t ->
+  case t of
+    { x :: y -> recode names x :: recode names y
+    ; _ -> case position names t of { Some i -> Slot :: i ; _ -> literal t }
+    }
+
+def rec restore = fun names t ->
+  case t of
+    { Slot :: Slot -> Slot
+    ; Slot :: i -> nth i names
+    ; x :: y -> restore names x :: restore names y
+    ; _ -> t
+    }
+
+-- As in evalAt, with slots treated as atoms at both pair eliminations.
+def rec slotFetch = fun env n ->
+  case env of
+    { Slot :: i -> None
+    ; u :: rest -> case n of { 0 -> Some u ; S :: m -> slotFetch rest m ; _ -> None }
+    ; _ -> None
+    }
+
+def rec slotEval = fun k env code ->
+  case code of
+    { Var n -> slotFetch env n
+    ; Quote v -> Some v
+    ; Pair a b ->
+        case slotEval k env a of
+          { Some x -> case slotEval k env b of { Some y -> Some (x :: y) ; _ -> None }
+          ; _ -> None
+          }
+    ; Lam e b -> case slotEval k env e of { Some s -> Some (Clo s b) ; _ -> None }
+    ; App f a ->
+        case k of
+          { S :: j ->
+              case slotEval j env f of
+                { Some g ->
+                    case closureParts g of
+                      { Some (s :: b) ->
+                          case slotEval j env a of { Some u -> slotEval j (u :: s) b ; _ -> None }
+                      ; _ -> None
+                      }
+                ; _ -> None
+                }
+          ; _ -> None
+          }
+    ; Let a b -> case slotEval k env a of { Some u -> slotEval k (u :: env) b ; _ -> None }
+    ; Split s a b ->
+        case slotEval k env s of
+          { Some w -> case w of
+              { Slot :: i -> slotEval k env b
+              ; x :: y -> slotEval k (x :: y :: env) a
+              ; _ -> slotEval k env b
+              }
+          ; _ -> None
+          }
+    ; Eq a b t e ->
+        case slotEval k env a of
+          { Some x ->
+              case slotEval k env b of
+                { Some y -> if x == y then slotEval k env t else slotEval k env e
+                ; _ -> None
+                }
+          ; _ -> None
+          }
+    ; _ -> None
+    }
+
+def acceptsProof = fun checker goal t ->
+  case t of
+    { [proofs, d] ->
+        if both (areWithEvaluation proofs) (withEvaluation d)
+          then checker t == Proved [] goal
+          else False
+    ; _ -> False
+    }
+
+def slotCall = fun k test bundle -> slotEval k [] (App (Quote test) (Quote bundle))
 
 -- Slots may be reused or skipped. The bound is part of the candidate.
 def rec fits = fun width t ->
