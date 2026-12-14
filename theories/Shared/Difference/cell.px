@@ -1,0 +1,189 @@
+import history
+import ../Search/atoms
+
+define ticket(seed) := returns2(madeOf, S :: Z, seed, True)
+
+theorem unary_stages_are_tickets : forall s. tick(s) -> ticket(s)
+proof
+  intro s
+  induction s as tag rest ihTag ih
+  { intro number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    evaluate
+  }
+  { intro number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have smaller : tick(rest) { evaluate }
+    have tailTicket := ih smaller
+    evaluate
+  }
+qed
+
+define hit(g, d, n, b) :=
+  exists seed xs. ticket(seed) /\ applies(g, seed, n :: b :: xs) /\ tick(n) /\ covers(d, xs)
+
+define active(g, d) := exists n b. hit(g, d, n, b)
+
+define leastCost(g, d, n, b) :=
+  hit(g, d, n, b) /\ (forall m c. hit(g, d, m, c) -> not before(m, n))
+
+define finiteRecord(p, d, e, n, b) :=
+  exists s. tick(s) /\ applies(p, [e, s], b :: n) /\ safeUntil(d, e, s)
+
+def cell = fun pair -> case pair of
+  { p :: e -> fun s ->
+    case isNumber s of
+      { True -> case p [e, s] of { b :: n -> n :: b :: history e s } }
+  }
+
+notation trialFor(p, e) :=
+  Clo [p, e] code[s, p, e](
+    case isNumber s of
+      { True -> case p [e, s] of { b :: n -> n :: b :: history e s } })
+
+theorem making_a_cell :
+  forall p e. applies(cell, p :: e, trialFor(p, e))
+proof
+  intro p e evaluate
+qed
+
+theorem each_finite_record_gives_a_hit :
+  forall p d e n b. totalStages(e) -> tick(n) -> finiteRecord(p, d, e, n, b) ->
+    hit(trialFor(p, e), d, n, b)
+proof
+  intro p d e n b total number record
+  cases record as [s isS report safe]
+  cases compatibility_is_a_finite_positive_test[s, e, d] isS total as [xs listing sound complete]
+  exists s xs split { exact unary_stages_are_tickets isS }
+  { split { cases report as [k call] symex call depth 1 evaluate }
+    { split { exact number } { exact complete safe } }
+  }
+qed
+
+theorem each_cell_hit_is_a_finite_record :
+  forall p d e n b. totalStages(e) -> hit(trialFor(p, e), d, n, b) ->
+    finiteRecord(p, d, e, n, b)
+proof
+  intro p d e n b total offered
+  cases offered as [s xs codeS [k run] number covered]
+  symex run depth 7 opaque isNumber history
+  have isS : tick(s) { evaluate }
+  have recorded : returns2(history, e, s, xs) { evaluate }
+  cases compatibility_is_a_finite_positive_test[s, e, d] isS total as [ys listing sound complete]
+  have same := evaluates_one_value recorded listing
+  rewrite same in covered
+  exists s split { exact isS }
+  { split { evaluate } { exact sound covered } }
+qed
+
+theorem cheaper_compatible_stages_are_hits :
+  forall p d e r s q. totalStages(e) -> tick(s) -> safeUntil(d, e, s) ->
+    applies(p, [e, s], q) -> cheaper(q, r) ->
+    exists m b. hit(trialFor(p, e), d, m, b) /\
+      (r = Default \/ (exists a n. r = a :: n /\ before(m, n)))
+proof
+  intro p d e r s q total isS safe report better
+  cases better as [b m shape number lower]
+  rewrite shape in report
+  exists m b
+  split
+  { apply each_finite_record_gives_a_hit[p, d, e, m, b] total number
+    exists s split { exact isS } { split { exact report } { exact safe } }
+  }
+  { exact lower }
+qed
+
+theorem silence_forces_the_default :
+  forall p d e t. countdown(p) -> correctOn(p, d, t) -> totalStages(e) ->
+    selects(p, e, Default, d) -> not active(trialFor(p, e), d) -> t = Even
+proof
+  intro p d e t test correct total copiesD silent
+  cases test as [initial answers drops]
+  have best : unbeaten(p, d, e, Default) {
+    intro s q isS safe report better
+    cases cheaper_compatible_stages_are_hits[p, d, e, Default, s, q] total isS safe report better
+      as [m b offered lower]
+    apply silent exists m b exact offered
+  }
+  cases an_unbeaten_copy_forces_the_answer[p, d, e, 0, Default, t] test correct
+    first_tick (the_empty_prefix_is_safe[d, e]) (initial[e]) copiesD best as [answer finite]
+  apply answer reflexivity
+qed
+
+theorem a_least_cell_hit_forces_the_selected_answer :
+  forall p d e n b t. countdown(p) -> correctOn(p, d, t) -> totalStages(e) ->
+    selects(p, e, b :: n, d) -> leastCost(trialFor(p, e), d, n, b) -> b = t
+proof
+  intro p d e n b t test correct total copiesD least
+  cases least as [offered minimal]
+  cases each_cell_hit_is_a_finite_record[p, d, e, n, b] total offered as [s isS report safe]
+  have best : unbeaten(p, d, e, b :: n) {
+    intro j q isJ valid read better
+    cases cheaper_compatible_stages_are_hits[p, d, e, b :: n, j, q] total isJ valid read better
+      as [m c seen lower]
+    cases lower as [label cost [sameLabel sameCost] prior]
+    { contradiction }
+    { rewrite <- sameCost in prior exact minimal seen prior }
+  }
+  cases an_unbeaten_copy_forces_the_answer[p, d, e, s, b :: n, t] test correct
+    isS safe report copiesD best as [defaultAnswer answer]
+  apply answer[b, n] reflexivity
+qed
+
+define binary(p) :=
+  forall e s b n. tick(s) -> applies(p, [e, s], b :: n) -> b = Odd \/ b = Even
+
+define votesFor(g, d, t) := forall n b. leastCost(g, d, n, b) -> b = t
+define possible(g, d) := not (not active(g, d))
+
+define cellLaws(g, d, t, a, i, j) :=
+  (a = d -> t = Odd -> possible(g, d))
+  /\ (i = d -> t = Odd -> votesFor(g, d, Odd))
+  /\ (j = d -> t = Even -> votesFor(g, d, Even))
+
+def makeCell = fun params -> case params of
+  { p :: a :: i :: j -> cell (p :: machine params) }
+
+theorem computing_a_cell :
+  forall p a i j d t. countdown(p) -> binary(p) -> correctOn(p, d, t) ->
+    exists g. applies(makeCell, p :: a :: i :: j, g) /\ cellLaws(g, d, t, a, i, j)
+proof
+  intro p a i j d t test two correct
+  cases computing_an_omega_machine[p, a, i, j] as [e computed tracks]
+  have total := the_machine_always_returns[p, a, i, j, e] test tracks
+  exists trialFor(p, e)
+  split { have compiled := making_a_cell[p, e] evaluate }
+  { split
+    { intro usesD odd silent
+      have copiesD := the_machine_copies_the_initial_source[p, a, i, j, e] tracks
+      rewrite usesD in copiesD
+      have even := silence_forces_the_default[p, d, e, t] test correct total copiesD silent
+      rewrite odd in even contradiction
+    }
+    { split
+      { intro usesD odd n b least
+        by_cases b = Odd as isOdd
+        { exact isOdd }
+        { have copiesD := the_machine_copies_the_other_source[p, a, i, j, e, b, n] tracks isOdd
+          rewrite usesD in copiesD
+          have answer := a_least_cell_hit_forces_the_selected_answer[p, d, e, n, b, t]
+            test correct total copiesD least
+          rewrite odd in answer exact answer
+        }
+      }
+      { intro usesD even n b least
+        cases least as [offered minimal]
+        cases each_cell_hit_is_a_finite_record[p, d, e, n, b] total offered as [s number read safe]
+        cases two number read
+        { have copiesD := the_machine_copies_the_odd_source[p, a, i, j, e, n] tracks
+          rewrite usesD in copiesD
+          rewrite h in least
+          have answer := a_least_cell_hit_forces_the_selected_answer[p, d, e, n, Odd, t]
+            test correct total copiesD least
+          rewrite even in answer contradiction
+        }
+        { assumption }
+      }
+    }
+  }
+qed
