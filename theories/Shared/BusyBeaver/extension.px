@@ -1,0 +1,182 @@
+-- Partial machines. A table may leave slots undefined; a machine extends
+-- it when it has the same action in every slot the table defines. Runs
+-- that never reach an undefined slot are runs of every extension.
+
+import languages
+
+define extends(m2, m) :=
+  forall q s w d t. slotOf(m, q, s, Act w d t) -> slotOf(m2, q, s, Act w d t)
+
+theorem a_step_is_a_step_of_an_extension :
+  forall m m2 c d. extends(m2, m) -> steps(m, c, d) -> steps(m2, c, d)
+proof
+  intro m m2 c d wider stepping
+  cases stepping as [n running]
+  symex running depth 6 opaque tmSlot tmResult
+  find Eval slotDepth [symbol, m, state] slotCode (Act wsym dmove tnext) as slotBody
+  have slot : slotOf(m, state, symbol, Act wsym dmove tnext) { evaluate }
+  have slot2 := wider slot
+  evaluate
+qed
+
+theorem a_halt_is_a_halt_of_an_extension :
+  forall m m2 c d. extends(m2, m) -> stops(m, c, d) -> stops(m2, c, d)
+proof
+  intro m m2 c d wider stepping
+  cases stepping as [n running]
+  symex running depth 6 opaque tmSlot tmResult
+  find Eval slotDepth [symbol, m, state] slotCode (Act wsym dmove tnext) as slotBody
+  have slot : slotOf(m, state, symbol, Act wsym dmove tnext) { evaluate }
+  have slot2 := wider slot
+  evaluate
+qed
+
+theorem a_run_is_a_run_of_an_extension :
+  forall k m m2 c d. extends(m2, m) -> runs(m, k, c, d) -> runs(m2, k, c, d)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro m m2 c d wider running
+    cases running as [n going]
+    symex going depth 7 opaque tmRun tmStep
+    evaluate
+  }
+  { intro m m2 c d wider running
+    by_cases tag = S as isS
+    { rewrite isS in running
+      rewrite isS
+      cases a_run_starts_with_a_step running as [e first more]
+      exact a_step_then_a_run (a_step_is_a_step_of_an_extension wider first) (ih wider more)
+    }
+    { cases running as [n going]
+      symex going depth 7 opaque tmRun tmStep
+    }
+  }
+qed
+
+theorem an_extension_of_a_machine_that_never_halts_never_halts :
+  forall m m2. extends(m2, m) -> neverHalts(m) -> neverHalts(m2)
+proof
+  intro m m2 wider never k isK
+  cases never isK as [d running]
+  exists d
+  exact a_run_is_a_run_of_an_extension wider running
+qed
+
+-- A table with one more entry, in front: (state :: bit) :: action.
+theorem reading_a_new_entry :
+  forall q b a es q2 s2 b2 v. slotOf(Table :: (((q :: b) :: a) :: es), q2, s2, v) ->
+    returns1(bitOf, s2, b2) ->
+    (q2 :: b2 = q :: b /\ v = a) \/ (not (q2 :: b2 = q :: b) /\ slotOf(Table :: es, q2, s2, v))
+proof
+  intro q b a es q2 s2 b2 v reading bit
+  cases bit as [n1 bitting]
+  symex bitting depth 3
+  { cases reading as [n looking]
+    symex looking depth 6 opaque lookupSlot
+    find Eval lookDepth [key, entries, self] lookCode v as lookBody
+    symex lookBody depth 4 opaque lookupSlot
+    { left split { reflexivity } { reflexivity } }
+    { right split { intro same apply lookBody2 symmetry exact same } { evaluate } }
+  }
+  { cases reading as [n looking]
+    symex looking depth 6 opaque lookupSlot
+    find Eval lookDepth [key, entries, self] lookCode v as lookBody
+    symex lookBody depth 4 opaque lookupSlot
+    { left split { reflexivity } { reflexivity } }
+    { right split { intro same apply lookBody2 symmetry exact same } { evaluate } }
+  }
+qed
+
+theorem an_old_entry_behind_a_new_one :
+  forall q b a es q2 s2 b2 v. slotOf(Table :: es, q2, s2, v) -> returns1(bitOf, s2, b2) ->
+    not (q2 :: b2 = q :: b) -> slotOf(Table :: (((q :: b) :: a) :: es), q2, s2, v)
+proof
+  intro q b a es q2 s2 b2 v reading bit differ
+  have differs : not (q :: b = q2 :: b2) { intro same apply differ symmetry exact same }
+  cases reading as [n looking]
+  symex looking depth 6 opaque lookupSlot bitOf
+  find Eval bitDepth [s2] bitCode keyBit as bitBody
+  cases bit as [nb bitting]
+  symex bitting depth 3 closed bitOf
+  find Eval bitDepth2 [s2] bitCode b2 as bitBody2
+  have sameBit := evaluation_has_one_value bitBody bitBody2
+  rewrite sameBit in looking2
+  evaluate
+qed
+
+-- A new entry for a slot the table leaves undefined gives a table that
+-- extends the old one.
+theorem filling_a_slot_extends_the_table :
+  forall q s b a es. returns1(bitOf, s, b) ->
+    (forall w d t. not slotOf(Table :: es, q, s, Act w d t)) ->
+    extends(Table :: (((q :: b) :: a) :: es), Table :: es)
+proof
+  intro q s b a es bit undefined q2 s2 w d t reading
+  by_cases s2 = 0 as isZero
+  { have bit2 : returns1(bitOf, s2, 0) { rewrite isZero evaluate }
+    by_cases q2 :: 0 = q :: b as same
+    { exfalso
+      cases same as [sameQ sameB]
+      rewrite <- sameB in bit
+      have moved := a_slot_reads_a_bit reading bit2 bit
+      rewrite sameQ in moved
+      exact undefined moved
+    }
+    { exact an_old_entry_behind_a_new_one[q, b, a] reading bit2 same }
+  }
+  { have bit2 : returns1(bitOf, s2, 1) { evaluate }
+    by_cases q2 :: 1 = q :: b as same
+    { exfalso
+      cases same as [sameQ sameB]
+      rewrite <- sameB in bit
+      have moved := a_slot_reads_a_bit reading bit2 bit
+      rewrite sameQ in moved
+      exact undefined moved
+    }
+    { exact an_old_entry_behind_a_new_one[q, b, a] reading bit2 same }
+  }
+qed
+
+-- A machine with the new entry in its own slot extends the larger table.
+theorem a_machine_extends_the_filled_table :
+  forall m2 q s b a es. extends(m2, Table :: es) -> slotOf(m2, q, s, a) -> returns1(bitOf, s, b) ->
+    extends(m2, Table :: (((q :: b) :: a) :: es))
+proof
+  intro m2 q s b a es wider own bit q2 s2 w d t reading
+  by_cases s2 = 0 as isZero
+  { have bit2 : returns1(bitOf, s2, 0) { rewrite isZero evaluate }
+    cases reading_a_new_entry reading bit2 as [same isA]
+    { cases same as [sameQ sameB]
+      rewrite <- sameB in bit
+      rewrite <- isA in own
+      rewrite <- sameQ in own
+      exact a_slot_reads_a_bit own bit bit2
+    }
+    { exact wider isA }
+  }
+  { have bit2 : returns1(bitOf, s2, 1) { evaluate }
+    cases reading_a_new_entry reading bit2 as [same isA]
+    { cases same as [sameQ sameB]
+      rewrite <- sameB in bit
+      rewrite <- isA in own
+      rewrite <- sameQ in own
+      exact a_slot_reads_a_bit own bit bit2
+    }
+    { exact wider isA }
+  }
+qed
+
+theorem a_stuck_step_has_no_action :
+  forall m q l s r w d t. returns2(tmStep, m, Conf q l s r, Stuck) -> not slotOf(m, q, s, Act w d t)
+proof
+  intro m q l s r w d t stuck slot
+  cases stuck as [n stepping]
+  symex stepping depth 6 opaque tmSlot
+  find Eval slotDepth [s, m, q] slotCode found as slotBody
+  cases slot as [n2 looking]
+  symex looking depth 3 closed tmSlot
+  find Eval actDepth [s, m, q] slotCode (Act w d t) as actBody
+  have same := evaluation_has_one_value slotBody actBody
+  symex same depth 0
+qed

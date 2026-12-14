@@ -425,6 +425,7 @@ tests =
     , sharing "ordinary beavers" $ \theories ->
         [ rests theories "theories/Shared/BusyBeaver/machines.px" "a_slot_reads_a_bit"
         , rests theories "theories/Shared/BusyBeaver/languages.px" "a_passed_certificate_never_halts"
+        , rests theories "theories/Shared/BusyBeaver/extension.px" "a_stuck_step_has_no_action"
         ]
     , testGroup
         "difference hierarchy"
