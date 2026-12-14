@@ -11,7 +11,7 @@ open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat using (ℕ; zero; suc; _+_; _≤_; _≤?_; _<?_; s≤s)
 open import Data.Nat.DivMod using (_mod_)
-open import Data.Nat.Properties using (m≤m+n; m≤n+m; ≤-trans)
+open import Data.Nat.Properties using (m≤m+n; m≤n+m; ≤-trans; +-suc; +-identityʳ)
 open import Data.Product using (∃; _×_; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Relation.Nullary using (Dec; yes; no)
@@ -112,14 +112,17 @@ _≟_ : (x y : Tree) → Dec (x ≡ y)
 ... | no ne | _ = no λ { refl → ne refl }
 ... | _ | no ne = no λ { refl → ne refl }
 
-open import Data.List.Membership.DecPropositional _≟_ using (_∈?_)
+module Inclusion {A : Set} (_≟_ : (x y : A) → Dec (x ≡ y)) where
+  open import Data.List.Membership.DecPropositional _≟_ using (_∈?_)
 
-included : (F xs : List Tree) → Dec (∀ x → x ∈ F → x ∈ xs)
-included [] xs = yes λ x ()
-included (x ∷ F) xs with x ∈? xs | included F xs
-... | yes h | yes t = yes λ { _ (here refl) → h ; y (there i) → t y i }
-... | no ne | _ = no λ all → ne (all x (here refl))
-... | _ | no ne = no λ all → ne (λ y i → all y (there i))
+  included : (F xs : List A) → Dec (∀ x → x ∈ F → x ∈ xs)
+  included [] xs = yes λ x ()
+  included (x ∷ F) xs with x ∈? xs | included F xs
+  ... | yes h | yes t = yes λ { _ (here refl) → h ; y (there i) → t y i }
+  ... | no ne | _ = no λ all → ne (all x (here refl))
+  ... | _ | no ne = no λ all → ne (λ y i → all y (there i))
+
+open Inclusion _≟_ public
 
 fold : Tree → (Tree → Tree) → Tree → Tree
 fold z f ø = z
@@ -130,6 +133,28 @@ diagonal zero = 0 , 0
 diagonal (suc s) with diagonal s
 ... | zero , j = suc j , 0
 ... | suc i , j = i , suc j
+
+Reaches : ℕ → ℕ → Set
+Reaches i j = ∃ λ s → diagonal s ≡ (i , j)
+
+along : ∀ i j → Reaches (i + j) 0 → Reaches i j
+along i zero hit rewrite +-identityʳ i = hit
+along i (suc j) hit rewrite +-suc i j with along (suc i) j hit
+... | s , eq = suc s , step
+  where
+    step : diagonal (suc s) ≡ (i , suc j)
+    step rewrite eq = refl
+
+origin : ∀ i → Reaches i 0
+origin zero = 0 , refl
+origin (suc i) with along 0 i (origin i)
+... | s , eq = suc s , step
+  where
+    step : diagonal (suc s) ≡ (suc i , 0)
+    step rewrite eq = refl
+
+reached : ∀ i j → Reaches i j
+reached i j = along i j (origin (i + j))
 
 unpair : Tree → Tree
 unpair t = let i , j = diagonal (nat t) in num i · num j

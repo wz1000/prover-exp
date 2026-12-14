@@ -1,20 +1,20 @@
 {-# OPTIONS --safe #-}
 
-module Shared.Difference.Omega.Correctness where
+open import Shared.Difference.Omega.Numbering using (Numbering)
 
+module Shared.Difference.Omega.Correctness (N : Numbering) where
+
+open Numbering N
+open import Shared.Difference.Omega.Numbering using (Correct)
 open import Shared.Difference.Examples using (module Binary)
-open import Shared.Difference.Omega.Programs
-open import Shared.Difference.Omega.Machine
-open import Shared.Difference.Omega.Traces
+open import Shared.Difference.Omega.Traces N
 open import Shared.Difference.Score using (module Power)
 open import Data.Empty using (⊥)
 open import Data.Fin using (Fin)
 open import Data.List using ([]; length; lookup)
 open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ)
 open import Data.Maybe using (just; nothing)
 open import Data.Nat using (ℕ; suc; _≤_; _<_)
-open import Data.Nat.DivMod using (_mod_)
 open import Data.Nat.Properties using (≤⇒≯)
 open import Data.Product using (∃; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (inj₁; inj₂)
@@ -22,19 +22,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym
 
 open Power ⊥ (λ ()) (λ ()) using (low; high)
 
-Point = Tree → Set
-
-Names : Tree → Point → Set
-Names e E = (∀ x → W e x → E x) × (∀ x → E x → W e x)
-
-Bounded : ℕ → Point → Set
-Bounded k E = ∃ λ e → size e ≤ k × Names e E
-
-Correct : (ℕ → Set) → Fin 2 → Set
-Correct H t = (∀ r → H r → (∀ q → H q → q < r → ⊥) → r mod 2 ≡ t) ×
-  ((∀ q → H q → ⊥) → Fin.zero ≡ t)
-
-module Verification (p : Tree) (n : ℕ) (candidate : Fin n → Tree) (E : Point) where
+module Verification (p : Code) (n : ℕ) (candidate : Fin n → Code) (E : Point) where
   open Simulation p n candidate
   open Binary n using (module Omega)
 
@@ -43,13 +31,18 @@ module Verification (p : Tree) (n : ℕ) (candidate : Fin n → Tree) (E : Point
     module O = Stages.Point E (λ i → grows (candidate i)) start step d t
 
     emitted : ∀ s j x → R.At.emit s j x → W (index s) x
-    emitted s j x seen = suc j , ∈-++⁺ˡ (subst (x ∈_) (sym (dispatched s j)) seen)
+    emitted (a , (Fin.zero , i , k) , z) j x seen =
+      proj₂ (fixed p (candidate a) (candidate i) (candidate k) x)
+        (j , subst (λ c → x ∈ history c j) (sym (assigned a i k z (best p e j))) seen)
+      where e = fix p (candidate a) (candidate i) (candidate k)
 
     exhaustive : ∀ s x → W (index s) x → ∃ λ j → R.At.emit s j x
-    exhaustive s x named with appears (index s) x named
-    ... | j , seen = j , subst (x ∈_) (dispatched s j) seen
+    exhaustive (a , (Fin.zero , i , k) , z) x named
+      with proj₁ (fixed p (candidate a) (candidate i) (candidate k) x) named
+    ... | j , seen = j , subst (λ c → x ∈ history c j) (assigned a i k z (best p e j)) seen
+      where e = fix p (candidate a) (candidate i) (candidate k)
 
-    I : Tree → L.Rank → Set
+    I : Code → L.Rank → Set
     I e r = Test p e (number r)
 
     real : ∀ s j r → rank s j ≡ inj₁ r → I (index s) r
@@ -84,4 +77,4 @@ module Verification (p : Tree) (n : ℕ) (candidate : Fin n → Tree) (E : Point
         ((λ {j} {x} seen → proj₁ actual x (j , seen)) ,
          (λ {x} → proj₂ actual x))
 
-module Slice (p : Tree) (k : ℕ) (E : Point) = Verification p (length (short k)) (lookup (short k)) E
+module Slice (p : Code) (k : ℕ) (E : Point) = Verification p (length (upto k)) (lookup (upto k)) E

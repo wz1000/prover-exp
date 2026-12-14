@@ -4,34 +4,16 @@ module Shared.Difference.Omega.CompileBack where
 
 open import Shared.Difference.Omega.Programs
 open import Shared.Difference.Omega.Machine
-open import Shared.Difference.Omega.Correctness using (Names; Correct; Bounded)
-open import Shared.Difference.Omega.Enumerate
-open import Shared.Difference.Omega.Reverse
+open import Shared.Difference.Omega.Numbering using (Numbering; Correct)
+open import Shared.Difference.Omega.Trees using (numbering)
+open Numbering numbering using (Bounded)
+open import Shared.Difference.Omega.Enumerate numbering
+open import Shared.Difference.Omega.Reverse numbering
 open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _+_)
-open import Data.Nat.Properties using (+-suc; +-identityʳ)
+open import Data.Nat using (ℕ; _+_)
 open import Data.Product using (∃; _,_; proj₁; proj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; sym; cong; cong₂)
 open import Relation.Nullary using (yes; no)
-
-Reaches : ℕ → ℕ → Set
-Reaches i j = ∃ λ s → diagonal s ≡ (i , j)
-
-along : ∀ i j → Reaches (i + j) 0 → Reaches i j
-along i zero hit rewrite +-identityʳ i = hit
-along i (suc j) hit rewrite +-suc i j with along (suc i) j hit
-... | s , eq = suc s , step
-  where
-    step : diagonal (suc s) ≡ (i , suc j)
-    step rewrite eq = refl
-
-origin : ∀ i → Reaches i 0
-origin zero = 0 , refl
-origin (suc i) with along 0 i (origin i)
-... | s , eq = suc s , step
-  where
-    step : diagonal (suc s) ≡ (suc i , 0)
-    step rewrite eq = refl
 
 event : Tree → Maybe Event
 event ø = nothing
@@ -83,7 +65,7 @@ complete : ∀ g e q → Hit (opens g) e q → Test (specialize g e) e q
 complete g e q (t , hit) =
   let i = nat (left t)
       j = nat (right t)
-      s , eq = along i j (origin (i + j))
+      s , eq = reached i j
   in s , trans (run-at g e s i j eq) hit
 
 compiled : ∀ g E t → (∀ k → Bounded k E → Correct (Covers (opens g k) E) t) →

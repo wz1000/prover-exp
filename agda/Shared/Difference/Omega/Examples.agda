@@ -5,9 +5,9 @@ module Shared.Difference.Omega.Examples where
 open import Shared.Difference.Omega.Programs
 open import Shared.Difference.Omega.Machine using (report; copy; batch)
 open import Shared.Difference.Omega.Tables using (module Table)
-open import Shared.Difference.Omega.Enumerate using (enumerate; module Output)
+open import Shared.Difference.Omega.Trees using (numbering)
+open import Shared.Difference.Omega.Enumerate numbering using (enumerate; module Output)
 open import Shared.Difference.Omega.CompileBack using (specialize)
-open import Shared.Difference.Omega.Traces using (module Simulation)
 open import Data.List using ([]; _∷_)
 open import Data.Maybe using (just; nothing)
 open import Data.Product using (_,_)
@@ -15,7 +15,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 -- At bound zero the only candidate is the identity program.
 certificate : Tree
-certificate = ø · Table.encodeTable 1 (λ _ → Simulation.finite ø 1 (λ _ → ø) 1) (λ _ → 1)
+certificate = ø · Table.encodeTable 1 (λ _ → Table.finite 1 1) (λ _ → 1)
 
 yesTest noTest : Tree
 yesTest = const (write (just 1))

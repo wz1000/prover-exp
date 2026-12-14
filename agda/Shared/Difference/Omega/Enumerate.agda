@@ -1,12 +1,15 @@
 {-# OPTIONS --safe #-}
 
-module Shared.Difference.Omega.Enumerate where
+open import Shared.Difference.Omega.Numbering using (Numbering)
 
-open import Shared.Difference.Omega.Programs
-open import Shared.Difference.Omega.Traces using (module Simulation)
+module Shared.Difference.Omega.Enumerate (N : Numbering) where
+
+open Numbering N
+open import Shared.Difference.Omega.Programs using (Tree; _·_; num; nat; decode; left; right)
+open import Shared.Difference.Omega.Traces N using (module Simulation)
 open import Shared.Difference.Omega.Arrays using (Contains)
 open import Shared.Difference.Omega.Tables using (module Table)
-open import Shared.Difference.Omega.Tickets using (module Check)
+open import Shared.Difference.Omega.Tickets N using (module Check)
 open import Data.Fin using (Fin; toℕ; fromℕ<)
 open import Data.Fin.Properties using (toℕ<n; fromℕ<-toℕ)
 open import Data.List using (List; length; lookup)
@@ -18,10 +21,11 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl; sym; trans
 open import Relation.Nullary using (Dec; yes; no)
 open import Data.Empty using (⊥-elim)
 
-Event = ℕ × List Tree
+-- A rank with a finite list of demands, read as the basic open ⋂_{u∈F} B_u.
+Event = ℕ × List Obs
 Stream = Tree → Maybe Event
 
-Covers : Stream → (Tree → Set) → ℕ → Set
+Covers : Stream → Point → ℕ → Set
 Covers emit E q = ∃ λ t → ∃ λ F → emit t ≡ just (q , F) × Contains E F
 
 guard : ∀ {P : Set} → Dec P → Event → Maybe Event
@@ -56,10 +60,10 @@ chosen {n} f i z u eq with i <? n
     impossible ()
 ... | yes lt = fromℕ< lt , eq
 
-module Output (p : Tree) (n : ℕ) (candidate : Fin n → Tree) where
+module Output (p : Code) (n : ℕ) (candidate : Fin n → Code) where
   open Simulation p n candidate
   open Stages using (Ticket; ticket)
-  open Table n
+  open Table n hiding (finite; number; canonical)
   open Check p n candidate
 
   value : Fin n → Tree → Event
@@ -75,7 +79,7 @@ module Output (p : Tree) (n : ℕ) (candidate : Fin n → Tree) where
   emit : Stream
   emit t = choose attempt (nat (left t)) (right t)
 
-  module Point (E : Tree → Set) where
+  module Point (E : Obs → Set) where
     TicketAt : ℕ → Set
     TicketAt q = ∃ λ w → Ticket.result w ≡ finite q × Ticket.valid w × Ticket.Needs w E
 
@@ -99,5 +103,6 @@ module Output (p : Tree) (n : ℕ) (candidate : Fin n → Tree) where
           (cong number (trans score atRank)))) , observations E needs
       where open RoundTrip a f ts
 
-enumerate : Tree → ℕ → Stream
-enumerate p k = Output.emit p (length (short k)) (lookup (short k))
+-- Every certificate is tried against every candidate of length at most k.
+enumerate : Code → ℕ → Stream
+enumerate p k = Output.emit p (length (upto k)) (lookup (upto k))

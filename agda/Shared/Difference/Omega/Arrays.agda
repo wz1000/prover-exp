@@ -48,26 +48,26 @@ all (a ⊗ b) {P} test with all a {λ i → ∀ j → P (i , j)}
 ... | yes ok = yes λ { (i , j) → ok i j }
 ... | no ne = no λ f → ne (λ i j → f (i , j))
 
-flatten : ∀ s → (⟦ s ⟧ → List Tree) → List Tree
+flatten : ∀ {A : Set} s → (⟦ s ⟧ → List A) → List A
 flatten (axis zero) f = []
 flatten (axis (suc n)) f = f Fin.zero ++ flatten (axis n) (λ i → f (Fin.suc i))
 flatten (a ⊗ b) f = flatten a (λ i → flatten b (λ j → f (i , j)))
 
-Contains : (Tree → Set) → List Tree → Set
+Contains : {A : Set} → (A → Set) → List A → Set
 Contains E xs = ∀ x → x ∈ xs → E x
 
-combine : ∀ {E xs ys} → Contains E xs → Contains E ys → Contains E (xs ++ ys)
+combine : ∀ {A : Set} {E : A → Set} {xs ys} → Contains E xs → Contains E ys → Contains E (xs ++ ys)
 combine {xs = xs} l r x mem with ∈-++⁻ xs mem
 ... | inj₁ i = l x i
 ... | inj₂ i = r x i
 
-pack : ∀ s {E f} → (∀ i → Contains E (f i)) → Contains E (flatten s f)
+pack : ∀ {A : Set} s {E : A → Set} {f} → (∀ i → Contains E (f i)) → Contains E (flatten s f)
 pack (axis zero) each x ()
 pack (axis (suc n)) each =
   combine (each Fin.zero) (pack (axis n) (λ i → each (Fin.suc i)))
 pack (a ⊗ b) each = pack a (λ i → pack b (λ j → each (i , j)))
 
-unpack : ∀ s {E f} → Contains E (flatten s f) → ∀ i → Contains E (f i)
+unpack : ∀ {A : Set} s {E : A → Set} {f} → Contains E (flatten s f) → ∀ i → Contains E (f i)
 unpack (axis (suc n)) seen Fin.zero x mem = seen x (∈-++⁺ˡ mem)
 unpack (axis (suc n)) {f = f} seen (Fin.suc i) = unpack (axis n) {f = λ j → f (Fin.suc j)}
   (λ x mem → seen x (∈-++⁺ʳ (f Fin.zero) mem)) i

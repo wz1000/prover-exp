@@ -1,11 +1,13 @@
 {-# OPTIONS --safe #-}
 
-module Shared.Difference.Omega.Tickets where
+open import Shared.Difference.Omega.Numbering using (Numbering)
 
+module Shared.Difference.Omega.Tickets (N : Numbering) where
+
+open Numbering N hiding (_≟_)
 open import Shared.Difference.Finite
-open import Shared.Difference.Omega.Programs hiding (_≟_)
-open import Shared.Difference.Omega.Machine
-open import Shared.Difference.Omega.Traces using (module Simulation)
+open import Shared.Difference.Omega.Programs using (Tree; locate)
+open import Shared.Difference.Omega.Traces N using (module Simulation)
 open import Shared.Difference.Omega.Arrays
 open import Shared.Difference.Omega.Tables using (module Table)
 open import Shared.Difference.Score using (module Power)
@@ -22,9 +24,9 @@ open import Relation.Binary.PropositionalEquality using
 open import Relation.Nullary using (Dec; yes; no)
 open import Relation.Nullary.Decidable using (_×?_)
 
-module Check (p : Tree) (n : ℕ) (candidate : Fin n → Tree) where
+module Check (p : Code) (n : ℕ) (candidate : Fin n → Code) where
   open Simulation p n candidate
-  open Table n
+  open Table n hiding (finite; number; canonical)
   open Power ⊥ (λ ()) (λ ()) using (low)
   open Stages
   open Ticket using (valid; Needs; result)
@@ -54,10 +56,10 @@ module Check (p : Tree) (n : ℕ) (candidate : Fin n → Tree) where
   valid? a f ts = all V.cells λ j →
     drop? (make a f ts) j (ts j) ×? same? (rank (a , j) (ts j)) (f j)
 
-  prefix : Fin n → Cell → ℕ → List Tree
+  prefix : Fin n → Cell → ℕ → List Obs
   prefix a j k = flatten (axis k) λ s → history (source (a , j) (toℕ s)) (toℕ s)
 
-  required : Fin n → (Cell → ℕ) → List Tree
+  required : Fin n → (Cell → ℕ) → List Obs
   required a ts = flatten V.cells λ j → prefix a j (ts j)
 
   from-list : ∀ a f ts E → Contains E (required a ts) → Needs (make a f ts) E

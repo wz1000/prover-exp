@@ -3,55 +3,21 @@
 module Shared.Difference.Omega.Machine where
 
 open import Shared.Difference.Omega.Programs
+open import Shared.Difference.Omega.Numbering using (module Stages)
 open import Data.Fin using (Fin)
 open import Data.Nat.DivMod using (_mod_)
-open import Data.List using (List; []; _++_)
-open import Data.List.Membership.Propositional using (_∈_)
-open import Data.List.Membership.Propositional.Properties using (∈-++⁺ˡ; ∈-++⁺ʳ; ∈-++⁻)
+open import Data.List using (List)
 open import Data.Maybe using (Maybe; nothing; just)
-open import Data.Nat using (ℕ; zero; suc; _≤_; _≤′_; ≤′-step; ≤′-refl)
-open import Data.Nat.Properties using (≤⇒≤′)
-open import Data.Product using (∃; _,_)
-open import Data.Sum using (inj₁; inj₂)
+open import Data.Nat using (ℕ; zero; suc)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 batch : Tree → ℕ → List Tree
 batch e s = items (run e (e · num s))
 
-history : Tree → ℕ → List Tree
-history e zero = []
-history e (suc s) = batch e s ++ history e s
-
-Out : Tree → ℕ → Tree → Set
-Out e s x = x ∈ history e s
-
-W : Tree → Tree → Set
-W e x = ∃ λ s → Out e s x
-
-grows : ∀ e {s t x} → s ≤ t → Out e s x → Out e t x
-grows e {s} {t} {x} le seen = go (≤⇒≤′ le)
-  where
-    go : ∀ {k} → s ≤′ k → Out e k x
-    go ≤′-refl = seen
-    go (≤′-step p) = ∈-++⁺ʳ _ (go p)
-
-appears : ∀ e x → W e x → ∃ λ s → x ∈ batch e s
-appears e x (s , seen) = go s seen
-  where
-    go : ∀ k → Out e k x → ∃ λ j → x ∈ batch e j
-    go (suc k) found with ∈-++⁻ (batch e k) found
-    ... | inj₁ now = k , now
-    ... | inj₂ earlier = go k earlier
-
 report : Tree → Tree → ℕ → Maybe ℕ
 report p e s = read (run p (e · num s))
 
-Test : Tree → Tree → ℕ → Set
-Test p e q = ∃ λ s → report p e s ≡ just q
-
-best : Tree → Tree → ℕ → Maybe ℕ
-best p e zero = nothing
-best p e (suc k) = better (best p e k) (report p e k)
+open Stages batch report public
 
 -- The step argument is ((e , previous stage) , accumulator).
 tracker : Tree → Tree

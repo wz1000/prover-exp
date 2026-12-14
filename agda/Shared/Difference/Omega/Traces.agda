@@ -1,14 +1,17 @@
 {-# OPTIONS --safe #-}
 
-module Shared.Difference.Omega.Traces where
+open import Shared.Difference.Omega.Numbering using (Numbering)
 
+module Shared.Difference.Omega.Traces (N : Numbering) where
+
+open Numbering N
 open import Shared.Difference.Examples using (module Binary)
-open import Shared.Difference.Omega.Programs
-open import Shared.Difference.Omega.Machine
+open import Shared.Difference.Omega.Programs using (better; select; locate)
+open import Shared.Difference.Omega.Tables using (module Table)
 open import Shared.Difference.Score using (module Power)
 open import Data.Empty using (⊥)
 open import Data.Fin using (Fin)
-open import Data.List using ([]; length; lookup)
+open import Data.List using (length; lookup)
 open import Data.List.Membership.Propositional.Properties using (∈-lookup)
 open import Data.Maybe using (Maybe; nothing; just)
 open import Data.Nat using (ℕ; zero; suc; _<?_; _≤_; _≤′_; ≤′-step; ≤′-refl)
@@ -17,30 +20,22 @@ open import Data.Nat.Properties using (≤⇒≤′; <⇒≤; ≮⇒≥; ≤-ref
 open import Data.Product using (∃; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans)
 open import Relation.Nullary using (yes; no)
 
 open Power ⊥ (λ ()) (λ ()) using (low)
 
-module Simulation (p : Tree) (n : ℕ) (candidate : Fin n → Tree) where
+module Simulation (p : Code) (n : ℕ) (candidate : Fin n → Code) where
   open Binary n using (module Omega; module OpenOmega)
   open Omega public using (module T; module L; Strategy)
-
-  finite : ℕ → L.Rank
-  finite q = inj₂ ([] , q)
-
-  number : L.Rank → ℕ
-  number (inj₂ (_ , q)) = q
-
-  canonical : ∀ r → finite (number r) ≡ r
-  canonical (inj₂ ([] , q)) = refl
+  open Table n public using (finite; number; canonical)
 
   lift : Maybe ℕ → T.Rank
   lift nothing = inj₂ tt
   lift (just q) = inj₁ (finite q)
 
-  index : Strategy → Tree
-  index (a , (_ , i , j) , _) = copy p (candidate a) (candidate i) (candidate j)
+  index : Strategy → Code
+  index (a , (_ , i , j) , _) = fix p (candidate a) (candidate i) (candidate j)
 
   rank : Strategy → ℕ → T.Rank
   rank s j = lift (best p (index s) j)
@@ -91,22 +86,18 @@ module Simulation (p : Tree) (n : ℕ) (candidate : Fin n → Tree) where
       go ≤′-refl rewrite hit = new (best p e s) q
       go {suc l} (≤′-step prev) = keep _ (report p e l) q (go prev)
 
-  source : Strategy → ℕ → Tree
+  source : Strategy → ℕ → Code
   source s j = candidate (T.source s (rank s j))
 
-  dispatched : ∀ s j → batch (index s) j ≡ history (source s j) j
-  dispatched s@(a , (Fin.zero , i , j) , z) t =
-    trans (switch p (candidate a) (candidate i) (candidate j) t)
-      (cong (λ e → history e t) (selected (best p (index s) t)))
-    where
-      selected : ∀ r → select r (candidate a) (candidate i) (candidate j) ≡
-        candidate (T.source s (lift r))
-      selected nothing = refl
-      selected (just q) with q mod 2
-      ... | Fin.zero = refl
-      ... | Fin.suc Fin.zero = refl
+  -- The fixed point copies the candidate that the strategy assigns to its current rank.
+  assigned : ∀ a i j z r → select r (candidate a) (candidate i) (candidate j) ≡
+    candidate (T.source (a , (Fin.zero , i , j) , z) (lift r))
+  assigned a i j z nothing = refl
+  assigned a i j z (just q) with q mod 2
+  ... | Fin.zero = refl
+  ... | Fin.suc Fin.zero = refl
 
-  out : Fin n → ℕ → Tree → Set
+  out : Fin n → ℕ → Obs → Set
   out i = Out (candidate i)
 
   module Open = OpenOmega out (λ i s → length (history (candidate i) s))
@@ -115,4 +106,4 @@ module Simulation (p : Tree) (n : ℕ) (candidate : Fin n → Tree) where
 
   module Stages = Open.Stages rank
 
-module Compile (p : Tree) (k : ℕ) = Simulation p (length (short k)) (lookup (short k))
+module Compile (p : Code) (k : ℕ) = Simulation p (length (upto k)) (lookup (upto k))

@@ -1,12 +1,15 @@
 {-# OPTIONS --safe #-}
 
-module Shared.Difference.Omega.Forward where
+open import Shared.Difference.Omega.Numbering using (Numbering)
 
-open import Shared.Difference.Omega.Programs
-open import Shared.Difference.Omega.Machine
-open import Shared.Difference.Omega.Correctness
-open import Shared.Difference.Omega.Enumerate
-open import Shared.Difference.Omega.Traces
+module Shared.Difference.Omega.Forward (N : Numbering) where
+
+open Numbering N
+open import Shared.Difference.Omega.Numbering using (Correct)
+open import Shared.Difference.Omega.Programs using (locate)
+open import Shared.Difference.Omega.Correctness N
+open import Shared.Difference.Omega.Enumerate N
+open import Shared.Difference.Omega.Traces N
 open import Shared.Difference.Score using (module Power)
 open import Data.Empty using (⊥)
 open import Data.Fin using (Fin)
@@ -19,7 +22,7 @@ open import Relation.Binary.PropositionalEquality using (_≡_; sym; subst)
 
 open Power ⊥ (λ ()) (λ ()) using (low)
 
-module Proof (p : Tree) (n : ℕ) (candidate : Fin n → Tree) (E : Point) (d : Fin n) (t : Fin 2)
+module Proof (p : Code) (n : ℕ) (candidate : Fin n → Code) (E : Point) (d : Fin n) (t : Fin 2)
   (actual : Names (candidate d) E) (valid : ∀ e → Names e E → Correct (Test p e) t) where
   open Simulation p n candidate
   module A = Verification.At p n candidate E d t
@@ -49,5 +52,5 @@ forward : ∀ p k E t → Bounded k E →
   (∀ e → Names e E → Correct (Test p e) t) → Correct (Covers (enumerate p k) E) t
 forward p k E t (e , small , names) valid =
   let d , eq = locate (listed k e small)
-  in Proof.correct p (length (short k)) (lookup (short k)) E d t
+  in Proof.correct p (length (upto k)) (lookup (upto k)) E d t
     (subst (λ x → Names x E) (sym eq) names) valid

@@ -8,7 +8,6 @@ open import Shared.Difference.Finite
 open import Shared.Difference.Matrix using (module Vote)
 open import Shared.Difference.Omega.Programs
 open import Shared.Difference.Omega.Arrays
-open import Shared.Difference.Omega.Traces using (module Simulation)
 open import Shared.Difference.Score using (module Power)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin)
@@ -28,7 +27,15 @@ module Table (n : ℕ) where
   module B = PlusOmega empty
   module V = Vote 1 n (axis 1)
   open Omega using (module L)
-  open Simulation ø n (λ _ → ø) using (finite; number; canonical)
+
+  finite : ℕ → L.Rank
+  finite q = inj₂ ([] , q)
+
+  number : L.Rank → ℕ
+  number (inj₂ (_ , q)) = q
+
+  canonical : ∀ r → finite (number r) ≡ r
+  canonical (inj₂ ([] , q)) = refl
 
   Cell = ⟦ V.cells ⟧
   Values = Cell → L.Rank
