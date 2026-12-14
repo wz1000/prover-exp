@@ -49,6 +49,7 @@ From nothing this takes about two minutes and 6 GB; most of both go to
 | `Evaluation`, `Evaluates` | Evaluation as the least relation closed under its clauses; it is deterministic, the evaluator is sound for it, and it is a fixed point. |
 | [AtomRenaming](AtomRenaming.agda) | An injective renaming fixing instruction tags preserves runs. Fixing the checker and verdict lets a proof bundle be renamed without changing the verdict. |
 | [AtomSearch](AtomSearch.agda) | Canonical representatives under renaming and a decidable finite search round. A fixed checker has a successful input exactly when some round succeeds. [Comparison with PX](../astra-notes/RENAMING.md) |
+| [SpareAtoms](SpareAtoms.agda), [SpareAgreement](SpareAgreement.agda) | Every tree omits an atom. The model validates the premise extracted from [packet realization](../theories/realize.px), including the compiled `occurs` closure. |
 | `Types` | The model of the type predicates, and that it is made of partial equivalence relations. |
 | `Model`, `Typing` | The two type predicates are fixed points of their clauses in the model. |
 | `Consistency` | The theorems. |

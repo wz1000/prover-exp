@@ -2,7 +2,7 @@
 
 The spelling of an auxiliary name matters only through the equality tests the prover can make. A search program can enumerate the possible answers to those tests by numbering names as it encounters them. It never has to manufacture a fresh string.
 
-There are two results here. [Safe Agda](../agda/AtomSearch.agda) proves that finite rounds of search up to renaming suffice for any fixed PX test and verdict. [Base PX](../theories/orbitproof.px) proves that checking with numbered positions agrees with both concrete proof tests on recoded bundles. A separate, shorter [PX argument](#one-undecided-sentence-without-any-bound-on-names) already gives a single undecided sentence per fragment with no restriction on the atoms of a proof.
+[PX now constructs one closed program per evaluation fragment](#one-program-in-the-empty-environment). No proof in that fragment, using **any** names, proves that its program has no result. That part needs no assumption about fresh atoms. Proving that the program really has no result, and hence that the fragment cannot prove it halts either, uses one explicit premise about unused atoms. [Safe Agda](../agda/SpareAgreement.agda) verifies the exact premise in the string model. The program itself never calls a name generator.
 
 ## Which names can move?
 
@@ -93,25 +93,75 @@ the concrete bundle proves P in the selected fragment
 
 The table may even move a name in the goal if the test is recoded consistently. For searching a **fixed** goal we exclude all test names from the table, so the test only needs literal escaping. No use of Markov is needed to prove that the two ways of checking agree, even when the object checker allows Markov.
 
-## From one bundle to all bundles
+## One program in the empty environment
 
-The executable `proofOrbit` computes the fixed vocabulary from the test and the tags, escapes its literals and calls `seekOrbit`. The search increases both the tree height and the depth of the simulated run. Its output is an encoded witness. This distinction matters for the [fixed-output theorem](FRESH.md#when-names-may-be-changed). A pure PX program can report that a witness exists without being able to print the fresh atoms that would realize it.
+Take `C = checkBase` for the evaluation fragment or `C = checkMarkov` for its Markov extension. [The program](../self/packetsearch.px) constructs a tree once, before quantifying over any proposed proof.
 
-Here is the argument connecting the programs, with the remaining internal proof obligations made explicit.
+```text
+f = packetRefuter C
+g = App (Quote f) (Quote f)
+```
 
-1. **Coverage.** Given a concrete bundle, put the extra names in order of first use. Induct over the two halves of a pair, threading that order through both. At each leaf its index is either already in scope or exactly the next number. This puts `representative` among `branches` at the bundle's height and every larger height. Prove that `basis` protects the test and that its literal encoding is the one used by the simulation.
-2. **Realization.** For a generated branch using `j` slots, choose `j` distinct atoms outside the fixed vocabulary. Restoring with that list and recoding must recover the packet. In the ordinary string model we can always do this by repeated `spare`. A theorem quantified over all finite stocks **inside PX** would need an argument that there are enough actual atoms. Each individual supply can be checked. The ability to grow a numeral supplies no such argument. Another route is to prove soundness directly in a model with an enlarged atom domain and transfer the fixed target back.
-3. **Scheduling.** Prove that each generated round and bounded test finishes, including on malformed bundles, that the loop reaches any successful round unless it succeeds earlier, and that every hit comes from a generated branch. The [older search theorems](../theories/search.px) concern a different enumeration. The Agda proof uses real strings and its own enumerator. Neither is a proof of the entire PX loop.
+[PX proves](../theories/packetdiagonal.px) that for **every** value `v`, evaluating `g` in `Nil` gives `v` exactly when `searchProofs C (itLoops g)` gives `v`. The self-application supplies the code to be mentioned in the goal. There is no input for a name stock, proof or environment.
 
-The [tests](../test/SelfSpec.hs) compare all 420 trees of height at most two over four names with the generated list for an empty fixed vocabulary. There are exactly 28 representatives. Four names suffice for that comparison because a tree at that height has at most four leaves. The tests also exercise repeated keys, capture, the marker, short budgets, equality, `EvalRun` and both checker modes.
+Write `Pr_C(P)` for existence of a table and proof accepted by `C` for `P`, with the evaluation filters on **both**. Write `H(g)` for `∃k v. Eval k Nil g v`. Here is the scope of [the checked result](../theories/packetresult.px), using `itHalts` and `itLoops` for the corresponding formula trees.
 
-This is a reference search. `branches` materializes a whole round, and a height bound allows exponentially many leaves. Searching all trees is already impractical for ordinary proofs. A practical next step is to enumerate valid proof templates by size, leaving only the choices of names open as in the two-binder example. Stream the alternatives and reject impossible rule shapes before evaluating the checker. Keep the exhaustive small cases as a test of completeness.
+```text
+∃g. packetGoedel C returns g
+    ∧ ¬Pr_C(itLoops g)
+    ∧ (spareAtoms → ¬H(g) ∧ ¬Pr_C(itHalts g))
+```
 
-[`orbitGoedel checker`](../self/orbits.px) is a candidate for a **single program** escaping every proof of nonhalting in the chosen fragment. [PX verifies the self-application equation](../theories/orbitdiagonal.px). For the resulting code `g`, running `g` returns exactly what `proofOrbit checker (loopsFormula g)` returns.
+Base PX proves this for `checkBase`. It also proves the implication from `markovNil()` to this result for `checkMarkov`. [The extended PX proof](../examples/packetresult.px) supplies that premise using the kernel axiom. These are proofs **about** two restricted proof relations. Neither result rules out a proof using the stronger reflection principles of the surrounding PX development.
 
-The rest of the argument on paper uses the three steps above. If `g` halts, realize its successful branch with distinct strings. The converse simulation supplies a concrete proof of nonhalting, contradicting soundness. If a concrete proof of nonhalting exists, coverage and the forward simulation put it in some successful round, so `g` halts. A proof of halting is excluded by soundness. Formalizing this for the PX loop remains open.
+```sh
+cabal run -v0 prover-exp -- --no-markov theories/packetresult.px
+cabal run -v0 prover-exp -- examples/packetresult.px
+```
 
-This approach depends on the current observations available on atoms. A deterministic operation choosing the least unused string could distinguish two otherwise equivalent bundles. [Fresh atoms and proof search](FRESH.md#when-names-may-be-changed) explains the conflict.
+These commands check proofs. Trying to run the diagonal to completion would defeat the purpose.
+
+### Two directions with different assumptions
+
+1. Suppose a concrete bundle proves `itLoops g`. [Coverage](../theories/packetsearch.px) makes the search return, so `g` halts. Soundness applied to **that very bundle** gives `¬H(g)`. This contradiction rules out every proof of nonhalting immediately. The names we need for the simulation are already present in the proposed proof.
+2. Suppose `g` halts. [Inverting its search](../theories/packetcorrect.px) gives a successful symbolic test. To turn this into a concrete bundle we now need names for the slots. Given `spareAtoms`, [realization](../theories/realize.px) and the converse simulation supply an accepted proof of `itLoops g`. Part 1 rules this out. Hence `¬H(g)`, and soundness excludes every proof of `itHalts g`.
+
+The distinction matters. An unprovable assertion of nonhalting alone could be false. Part 2 establishes its truth in the intended model. The implication from a proof to a run in part 1 would still work if the search also had spurious successes.
+
+### What the search actually enumerates
+
+The simplification is to allow **redundant numberings**. The search needs at least one way to encode each successful proof. Uniqueness and first-use order can be dropped. It reuses [the original search](../self/search.px) over a fixed alphabet containing the test, the instruction tags, `True` and `Slot`. A trial inspects a tree of the form
+
+```text
+outerDepth :: width :: innerDepth :: encodedTable :: encodedProof
+```
+
+* [Coverage](../theories/packets.px) builds one list of extra names for the entire proof bundle. Each leaf is already protected, already in the list, or can be added. A bound on positions in this finite list supplies the width. The original test needs only literal escaping because its own names are protected. All the resulting data can be built using the fixed alphabet.
+* [The packet check](../self/packets.px) accepts only slots below the declared width, escaped markers, ordinary literal leaves and pairs of valid encodings. For instance, a proof can introduce slot 2 and then slot 0 at width 3. Slot 1 need never occur. The candidate needs no evidence that 2 was the next available number.
+* `innerDepth` bounds the simulated proof test. [Dovetailing](../theories/dovetail.px) bounds the execution of the entire candidate check by `outerDepth` using `evalAt`. Both depths are enumerated along with the data. Even a candidate that would diverge cannot prevent an eventual success. A proof of totality for every operation on arbitrary malformed packets is unnecessary. The converse simulation still uses termination of the **concrete** checkers and fragment tests.
+* A hit supplies two fitting packets. Choose names outside the test **and both packets** so that literal leaves stay literal. The same list realizes both packets. A citation key introduced in the table must denote the same atom when used in the proof. Induction on the packet shows that recoding the resulting concrete tree recovers the packet exactly.
+
+### Where the supply comes from
+
+The hypothesis is a sentence of the existing logic.
+
+```text
+spareAtoms() = ∀u. ∃x. atomic(x) ∧ ¬returns2(occurs, x, u, True)
+```
+
+Repeatedly include each chosen name in the next tree to avoid. [PX proves](../theories/realize.px) this gives as many distinct positions as a packet can address. The argument never extracts a PX function choosing a name. For example, a tree containing every atom of a proposed chooser, its environment and `Clo` would defeat the chooser by [support preservation](../agda/Boundaries.lagda.md).
+
+[Safe Agda](../agda/SpareAtoms.agda) takes an actual string outside the leaves of `u` and constructs an evaluation of the compiled `occurs` closure returning `False`. At a pair, raise the two child runs to a common depth. Determinism then rules out `True` at any depth. [The Haskell test](../test/TheorySpec.hs) extracts the premise from `two_fitting_packets_share_one_supply`. [The generated Agda module](../agda/SpareAgreement.agda) embeds that formula, including the closure, and checks its validity at every assignment by applying the Agda proof.
+
+This verifies the premise for the string model. PX still displays it as an implication. There is no new kernel rule, no PX derivation of that premise here and no general verified translation of Haskell proof objects to Agda. For ordinary model validity of the Markov extension the usual [external Markov assumption](MARKOV-KERNEL.md) still applies.
+
+## The canonical search
+
+The alternative [`proofOrbit` implementation](../self/orbits.px) explicitly generates representatives in first-use order and returns one encoded witness. [Its self-application equation](../theories/orbitdiagonal.px) is proved. The Agda canonical enumeration and the PX search with redundant numberings have their own proofs. A direct PX proof for `seekOrbit` would still need to verify the order threaded through `branches`, completeness at larger heights, and scheduling of its bounded tests.
+
+The [tests](../test/SelfSpec.hs) compare all 420 trees of height at most two over four names with the generated list for an empty fixed vocabulary. They yield exactly 28 representatives. Four names suffice because a tree at that height has at most four leaves. Other cases exercise citation keys, capture, escaped markers, depth limits, gaps in the numbering, a diverging test, `EvalRun` and both checker modes.
+
+Both searches are expensive. A practical implementation could enumerate valid proof templates by size and stream only the choices of names, as in the two-binder example. Keep the exhaustive small cases as tests of coverage. A new primitive that observes the spelling or ordering of strings would also require revisiting [which renamings preserve the verdict](FRESH.md#when-names-may-be-changed).
 
 ## One undecided sentence without any bound on names
 

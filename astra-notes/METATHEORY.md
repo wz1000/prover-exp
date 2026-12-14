@@ -68,7 +68,9 @@ Why specify a stock? The evaluator can copy an atom it encountered but cannot tu
 
 We can still exhibit **one fixed sentence** that no bundle in the fragment proves or refutes, even with arbitrary new names. Take `∀w. ¬halts(goedel(w))`. If a bundle proved this, instantiate it at a stock containing that bundle and the tags `AllE` and `Const`. The resulting proof of the instance uses only names in that stock. This contradicts the result for that stock. Truth and soundness exclude a refutation. See the [base theorem](../theories/unrestricted.px) and [Markov theorem](../examples/unrestricted.px).
 
-[Proof search up to renaming](RENAMING.md) aims at the stronger computational form, a **single fixed program** escaping both answers over all names. Agda proves completeness for an enumeration using fresh strings. PX proves that numbered placeholders preserve both proof tests on recoded bundles. Proving the complete PX search correct remains open.
+[Proof search up to renaming](RENAMING.md#one-program-in-the-empty-environment) gives the stronger computational form. Fix one closed program `g` per fragment. Any proof of `itLoops(g)` supplies the very names needed to encode a successful candidate, so `g` would halt. Soundness refutes the alleged proof. No stock restriction or freshness premise occurs in this direction.
+
+To show that `g` actually has no result, we must reverse the argument. A successful search supplies numbers for the names. Turning those numbers back into a proof requires enough distinct atoms. [PX proves the converse](../theories/packetcorrect.px) assuming every tree omits some atom. Then `g` cannot halt and soundness excludes every proof of halting too. [Safe Agda](../agda/SpareAgreement.agda) verifies that precise premise for strings. The earlier universal sentence requires no such premise in PX.
 
 ## Turning a consistency proof into a forbidden proof
 

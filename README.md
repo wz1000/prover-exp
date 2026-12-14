@@ -16,7 +16,7 @@ Two results give a sense of the scope.
 | What is the language and what runs? | [Programs](#programs), [logic](#logic), [self-hosting](#what-self-hosts) below |
 | What are `Eval`, PER equality and the lower-level assertion encoding? | [Evaluation, equality and truth](astra-notes/SEMANTICS.md) |
 | How can PX prove consistency, incompleteness and induction beyond ε₀? | [What can PX prove about PX?](astra-notes/METATHEORY.md) |
-| Can a program search for proofs using names it cannot generate? | [Proof search up to renaming and a fixed undecided sentence](astra-notes/RENAMING.md) |
+| Can a program search for proofs using names it cannot generate? | [Proof search up to renaming and a fixed program per fragment](astra-notes/RENAMING.md#one-program-in-the-empty-environment) |
 | Which results hold, with which quantifiers? | [Catalogue of PX and Agda results](astra-notes/RESULTS.md) |
 | What can we prove about higher-order programs? | [Continuity](astra-notes/CONTINUITY.md), [Markov’s principle](astra-notes/MARKOV.md), [kernel modes and their proofs](astra-notes/MARKOV-KERNEL.md), [the explicit diagonal](astra-notes/DIAGONAL.md) |
 | Why were the proofs hard? Can the next level inherit the last one? | [Bootstrapping and the limits of reflection](astra-notes/BOOTSTRAP.md) |
