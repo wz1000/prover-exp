@@ -1,0 +1,49 @@
+import counting
+import derivability
+
+theorem a_run_within_the_stock_is_proved :
+  forall u k g v.
+    returns2(madeOf, u, theTags(), True) -> returns2(madeOf, u, g, True)
+    -> returns2(madeOf, u, v, True) -> Eval k Nil g v
+    -> exists e. returns2(madeOf, u, e, True) /\ provesWhateverIsCited(e, itHalts(g))
+proof
+  intro u k g v tagsU gMade vMade haltRun
+  cases found_at_every_depth[k, g] haltRun as [d withSpends]
+  cases withSpends[0] as [needed enough]
+  cases some_count_of_ones_pays_for_any_number[needed] as [count rest paid countMade]
+  cases enough paid as [mid ran after]
+  have depthMade := the_depth_the_interpreter_gives_is_made_of_S_and_Z ran
+  cases tagsU as [level3 tagging]
+  symex tagging depth 100 opaque occurs
+  have digits :
+    forall atom1. returns2(occurs, atom1, [S, Z], True) -> returns2(occurs, atom1, u, True) {
+    intro atom1 occurring
+    cases occurring as [level1 looking]
+    symex looking depth 12
+    { evaluate }
+    { evaluate }
+    { evaluate }
+  }
+  have ones :
+    forall atom1. returns2(occurs, atom1, [I, Nil], True) -> returns2(occurs, atom1, u, True) {
+    intro atom1 occurring
+    cases occurring as [level1 looking]
+    symex looking depth 12
+    { evaluate }
+    { evaluate }
+  }
+  have depthU := what_is_made_of_some_atoms_is_made_of_more depthMade digits
+  have countU := what_is_made_of_some_atoms_is_made_of_more countMade ones
+  exists
+    (ExI (Ex (Atomic Evaluates [Bound 1, Const Nil, Const g, Bound 0])) (Const d)
+      (ExI (Atomic Evaluates [Const d, Const Nil, Const g, Bound 0]) (Const v)
+        (EvalRun count Nil g)))
+  split
+  { evaluate }
+  { split
+    { evaluate }
+    { intro table
+      evaluate
+    }
+  }
+qed
