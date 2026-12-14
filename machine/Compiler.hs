@@ -41,13 +41,13 @@ runtime entry depth = Map.fromList $
   , (Equal, [Pop A [Pop A [leaf, leaf, pair] (reject 2)] [pick 2, Pop A (reject 3) both]])
   ]
   ++ [(Pick i, [Call Save, pick (i - 1)]) | i <- [1 .. depth]]
-  ++ [(Slide i, [Call Save] ++ replicate i discard ++ [Call (Restore B)]) | i <- [1 .. depth]]
+  ++ [(Slide i, [Call Save] ++ replicate i discard ++ [Call (Restore B)]) | i <- [1, 2]]
   where
     pick = Call . Pick
     discard = Call Discard
     reject n = replicate n discard ++ [leaf]
     both = [pick 2, pick 1, Call Equal, Pop A (reject 5)
-      [discard, discard, pick 3, pick 2, Call Equal, Call (Slide 5)]]
+      ([discard, discard, pick 3, pick 2, Call Equal] ++ slide 5)]
     transfer f lanes = [Pop A (put False) (put True ++ [Call f, Call f])]
       where put bit = concat [[Push l bit, Push l True] | l <- lanes]
     restore l = [Pop l [] [Pop l [leaf, Call (Restore l)] [pair, Call (Restore l)]]]
@@ -59,7 +59,7 @@ compile :: Name -> [Decl] -> Either Text Program
 compile entry declarations = do
   (arities, code) <- foldM define (Map.empty, Map.empty) declarations
   unless (Map.lookup entry arities == Just 1) (Left "Expected a unary stream")
-  let depth = maximum (5 : concatMap sizes (Map.elems code))
+  let depth = maximum (3 : concatMap sizes (Map.elems code))
   pure (code <> runtime entry depth)
   where
     define (arities, code) (Def rec name body) = do
@@ -75,12 +75,11 @@ compile entry declarations = do
     params e = ([], e)
     sizes = concatMap $ \case
       Call (Pick n) -> [n]
-      Call (Slide n) -> [n]
       Pop _ l r -> sizes l ++ sizes r
       _ -> []
 
 slide :: Int -> [Op]
-slide n = [Call (Slide n) | n > 0]
+slide n = replicate (n `div` 2) (Call (Slide 2)) ++ [Call (Slide 1) | odd n]
 
 -- Each expression leaves one value above its environment.
 lower :: Map Name Int -> [Name] -> Exp -> Either Text [Op]
