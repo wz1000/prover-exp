@@ -1,0 +1,77 @@
+import solution
+
+def combinePanels = fun args -> case args of
+  { key :: c :: op :: (g :: y :: h) :: (u :: w :: v) ->
+      eitherTest (g :: u) :: joinBoards (y :: w) :: productGate (c :: op :: key :: h :: v) }
+
+theorem executing_a_panel_product :
+  forall key c op g y h u w v.
+    applies(combinePanels, key :: c :: op :: (g :: y :: h) :: (u :: w :: v),
+      alternative(g, u) :: combined(y, w) :: productOf(c, op, key, h, v))
+proof
+  intro key c op g y h u w v
+  have low := making_a_choice[g, u]
+  have higher := joining_two_boards[y, w]
+  have here := making_a_product[c, op, key, h, v]
+  evaluate
+qed
+
+theorem splitting_the_board_evidence :
+  forall y w b d. totalBoard(y) -> totalBoard(w) -> boundary(b) -> shines(combined(y, w), b, d) ->
+    shines(y, b, d) /\ shines(w, b, d)
+proof
+  intro y w b d totalY totalW valid some
+  cases totalY valid as [h first] cases totalW valid as [v second]
+  cases valid as [a c l op shape forms]
+  rewrite shape in first rewrite shape in second rewrite shape in some rewrite shape
+  cases a_lit_product_has_two_lit_inputs (reading_board_evidence (querying_a_join first second) some)
+    as [one two]
+  split
+  { exists a c l op h split { reflexivity } { split { exact first } { exact one } } }
+  { exists a c l op v split { reflexivity } { split { exact second } { exact two } } }
+qed
+
+theorem combining_correct_panels :
+  forall key a c l op z lt paint base f i d t g y h u w v.
+    forms(a, c, l, op) -> t = Odd \/ t = Even ->
+    panel(g, y, h, a, c, l, op, z, lt, paint, base, f, i, d, t) ->
+    panel(u, w, v, a, c, l, op, z, lt, paint, base, f, i, d, t) ->
+    panel(alternative(g, u), combined(y, w), productOf(c, op, key, h, v),
+      a, c, l, op, z, lt, paint, base, f, i, d, t)
+proof
+  intro key a c l op z lt paint base f i d t g y h u w v laws bit leftP rightP
+  cases leftP as [lowG readyY activeH] cases rightP as [lowU readyW activeV]
+  split { exact taking_the_union_below_a_cut lowG lowU }
+  { split { exact pending_obligations_combine bit readyY readyW }
+    { intro some cases readyY as [totalY restY] cases readyW as [totalW restW]
+      have valid : boundary(a :: c :: l :: op) {
+        exists a c l op split { reflexivity } { exact laws } }
+      cases laws as [costs rule]
+      cases splitting_the_board_evidence totalY totalW valid some as [one two]
+      exact two_lit_inputs_light_a_product[c, l, op, key, h, v, d] costs (activeH one) (activeV two)
+    }
+  }
+qed
+
+theorem one_panel_decides_the_key :
+  forall mode c l op key g u h v d. costLaws(c, l, op) ->
+    decidesBlock(g, h, mode, c, l, d, key) \/ decidesBlock(u, v, mode, c, l, d, key) ->
+    decidesBlock(alternative(g, u), productOf(c, op, key, h, v), mode, c, l, d, key)
+proof
+  intro mode c l op key g u h v d costs either silent
+  cases a_silent_union_has_silent_parts silent as [noG noU]
+  apply a_winning_key_forces_the_product[mode, c, l, op, key, h, v, d] costs
+  cases either
+  { left exact either1 noG }
+  { right exact either1 noU }
+qed
+
+theorem two_panels_agree :
+  forall mode c l op key g u h v d t. costLaws(c, l, op) ->
+    decidesBlock(g, h, mode, c, l, d, t) -> decidesBlock(u, v, mode, c, l, d, t) ->
+    decidesBlock(alternative(g, u), productOf(c, op, key, h, v), mode, c, l, d, t)
+proof
+  intro mode c l op key g u h v d t costs first second silent
+  cases a_silent_union_has_silent_parts silent as [noG noU]
+  exact winning_inputs_agree[mode, c, l, op, key, h, v, d, t] costs (first noG) (second noU)
+qed

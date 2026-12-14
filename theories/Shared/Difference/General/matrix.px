@@ -1,0 +1,128 @@
+import panels
+
+def rec combineColumns = fun js args -> case args of
+  { (a :: c :: l :: op) :: next :: lt :: paint :: p :: xs :: start :: f :: i ->
+      case js of
+        { j :: rest -> combinePanels (Even :: c :: op ::
+            onePanel ((a :: c :: l :: op) :: next :: lt :: paint :: p :: xs :: start :: f :: i :: j)
+            :: combineColumns rest args)
+        ; _ -> onePanel ((a :: c :: l :: op) :: next :: lt :: paint :: p :: xs :: start :: f :: i :: Nil)
+        } }
+
+define rowChosen(i, js, d, t) := (i = d /\ t = Odd) \/ (oneOf(d, js) /\ t = Even)
+
+theorem a_row_of_panels :
+  forall js a c l op z mode lt paint base p xs start f i d t next.
+    blockRules(a, c, l, op, z, mode, lt, paint) -> binaryColours(paint) -> assigns(f) ->
+    solves(next, z, lt, paint, base, p, xs, d, t) -> t = Odd \/ t = Even ->
+    exists g y h. returns2(combineColumns, js,
+      (a :: c :: l :: op) :: next :: lt :: paint :: p :: xs :: start :: f :: i, g :: y :: h)
+      /\ panel(g, y, h, a, c, l, op, z, lt, paint, base, f, start, d, t)
+      /\ (rowChosen(i, js, d, t) -> decidesBlock(g, h, mode, c, l, d, t))
+proof
+  intro js
+  induction js as j rest forJ ih
+  { intro a c l op z mode lt paint base p xs start f i d t next rules colours assign lower bit
+    cases one_choice_of_sources[a, c, l, op, z, mode, lt, paint, base, p, xs, start, f, i, Nil, d, t, next]
+      rules colours assign lower as [g y h made good choose]
+    exists g y h split { evaluate_by_cases closed combineColumns }
+    { split { exact good }
+      { intro selected apply choose
+        cases selected as [found answer]
+        { left split { exact found } { exact answer } }
+        { cases found as [level run] symex run depth 6 opaque member }
+      }
+    }
+  }
+  { intro a c l op z mode lt paint base p xs start f i d t next rules colours assign lower bit
+    cases one_choice_of_sources[a, c, l, op, z, mode, lt, paint, base, p, xs, start, f, i, j, d, t, next]
+      rules colours assign lower as [g y h first good choose]
+    cases ih[a, c, l, op, z, mode, lt, paint, base, p, xs, start, f, i, d, t, next]
+      rules colours assign lower bit as [u w v more also pick]
+    have made := executing_a_panel_product[Even, c, op, g, y, h, u, w, v]
+    cases rules as [valid restRules] cases valid as [costs total]
+    exists alternative(g, u) combined(y, w) productOf(c, op, Even, h, v)
+    split { evaluate }
+    { split
+      { exact combining_correct_panels[Even, a, c, l, op, z, lt, paint, base, f, start, d, t, g, y, h, u, w, v]
+          valid bit good also }
+      { intro selected cases selected as [found answer]
+        { apply two_panels_agree[mode, c, l, op, Even, g, u, h, v, d, t] costs
+          { apply choose left split { exact found } { exact answer } }
+          { apply pick left split { exact found } { exact answer } }
+        }
+        { rewrite answer
+          apply one_panel_decides_the_key[mode, c, l, op, Even, g, u, h, v, d] costs
+          by_cases d = j as here
+          { left rewrite <- answer apply choose right split { symmetry exact here } { exact answer } }
+          { right rewrite <- answer apply pick right split
+            { exact what_is_among_is_the_first_or_among_the_rest found here } { exact answer } }
+        }
+      }
+    }
+  }
+qed
+
+def rec combineRows = fun is args -> case args of
+  { (a :: c :: l :: op) :: next :: lt :: paint :: p :: xs :: start :: f ->
+      case is of
+        { i :: rest -> combinePanels (Odd :: c :: op ::
+            combineColumns xs ((a :: c :: l :: op) :: next :: lt :: paint :: p :: xs :: start :: f :: i)
+            :: combineRows rest args)
+        ; _ -> combineColumns xs ((a :: c :: l :: op) :: next :: lt :: paint :: p :: xs :: start :: f :: Nil)
+        } }
+
+theorem a_table_of_panels :
+  forall is a c l op z mode lt paint base p xs start f d t next.
+    blockRules(a, c, l, op, z, mode, lt, paint) -> binaryColours(paint) -> assigns(f) ->
+    solves(next, z, lt, paint, base, p, xs, d, t) -> t = Odd \/ t = Even -> oneOf(d, xs) ->
+    exists g y h. returns2(combineRows, is,
+      (a :: c :: l :: op) :: next :: lt :: paint :: p :: xs :: start :: f, g :: y :: h)
+      /\ panel(g, y, h, a, c, l, op, z, lt, paint, base, f, start, d, t)
+      /\ ((oneOf(d, is) \/ t = Even) -> decidesBlock(g, h, mode, c, l, d, t))
+proof
+  intro is
+  induction is as i rest forI ih
+  { intro a c l op z mode lt paint base p xs start f d t next rules colours assign lower bit short
+    cases a_row_of_panels[xs, a, c, l, op, z, mode, lt, paint, base, p, xs, start, f, Nil, d, t, next]
+      rules colours assign lower bit as [g y h made good choose]
+    exists g y h split { evaluate_by_cases closed combineRows }
+    { split { exact good }
+      { intro selected apply choose
+        cases selected as [level run]
+        { symex run depth 6 opaque member }
+        { right split { exact short } { exact selected1 } }
+      }
+    }
+  }
+  { intro a c l op z mode lt paint base p xs start f d t next rules colours assign lower bit short
+    cases a_row_of_panels[xs, a, c, l, op, z, mode, lt, paint, base, p, xs, start, f, i, d, t, next]
+      rules colours assign lower bit as [g y h first good choose]
+    cases ih[a, c, l, op, z, mode, lt, paint, base, p, xs, start, f, d, t, next]
+      rules colours assign lower bit short as [u w v more also pick]
+    have made := executing_a_panel_product[Odd, c, op, g, y, h, u, w, v]
+    cases rules as [valid restRules] cases valid as [costs total]
+    exists alternative(g, u) combined(y, w) productOf(c, op, Odd, h, v)
+    split { evaluate }
+    { split
+      { exact combining_correct_panels[Odd, a, c, l, op, z, lt, paint, base, f, start, d, t, g, y, h, u, w, v]
+          valid bit good also }
+      { intro selected cases bit
+        { rewrite bit1
+          apply one_panel_decides_the_key[mode, c, l, op, Odd, g, u, h, v, d] costs
+          by_cases d = i as here
+          { left rewrite <- bit1 apply choose left split { symmetry exact here } { exact bit1 } }
+          { right rewrite <- bit1 apply pick
+            cases selected as [level run]
+            { have found : oneOf(d, i :: rest) { exists level exact run }
+              left exact what_is_among_is_the_first_or_among_the_rest found here }
+            { right exact selected1 } }
+        }
+        { apply two_panels_agree[mode, c, l, op, Odd, g, u, h, v, d, t] costs
+          { apply choose right split { exact short } { exact bit1 } }
+          { apply pick right exact bit1 }
+        }
+      }
+    }
+  }
+qed
