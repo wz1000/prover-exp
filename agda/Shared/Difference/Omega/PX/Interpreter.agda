@@ -118,11 +118,12 @@ private
       (after "rb" (recur (V "d") (V "r") (V "b")) "w"
         (same (V "u") (V "w") (recur (V "d") (V "r") (V "x")) (recur (V "d") (V "r") (V "y")))))
 
-case : Tag → Tree
-case τ = program (opening (handler τ))
+opaque
+  case : Tag → Tree
+  case τ = program (opening (handler τ))
 
-none : Tree
-none = program (K Nil)
+  none : Tree
+  none = program (K Nil)
 
 pick : Maybe Tag → Tree
 pick nothing = none
@@ -132,17 +133,21 @@ chooser : List (String × Tag) → Px
 chooser [] = K none
 chooser ((s , τ) ∷ rest) = same (V "h") (K (atom s)) (K (case τ)) (chooser rest)
 
-interpreter : Tree
-interpreter = program
-  (split (V "arg") "self" "drc"
-    (split (V "drc") "d" "rc"
-      (split (V "rc") "r" "c"
-        (split (V "c") "h" "t"
-          (chooser table ⋆ (V "self" ⊗ (V "d" ⊗ (V "r" ⊗ V "t"))))
+opaque
+  interpreter : Tree
+  interpreter = program
+    (split (V "arg") "self" "drc"
+      (split (V "drc") "d" "rc"
+        (split (V "rc") "r" "c"
+          (split (V "c") "h" "t"
+            (chooser table ⋆ (V "self" ⊗ (V "d" ⊗ (V "r" ⊗ V "t"))))
+            (K Nil))
           (K Nil))
         (K Nil))
       (K Nil))
-    (K Nil))
+
+Input : ℕ → Tree → Tree → Tree
+Input d r c = interpreter ∙ numeral d ∙ r ∙ c
 
 private
   variable
@@ -154,16 +159,27 @@ private
   ... | yes refl = sameᵉ (computed refl) quoteᵉ quoteᵉ
   ... | no differ = otherᵉ (computed refl) quoteᵉ differ (choice names rest)
 
-  Input : ℕ → Tree → Tree → Tree
-  Input d r c = interpreter ∙ numeral d ∙ r ∙ c
+opaque
+  unfolding interpreter
+
+  -- The interpreter looks at the head of the code and hands it on.
+  enters : ∀ d r h t {v} → Gives (pick (tag h)) (Input d r t) v → Gives interpreter (Input d r (h ∙ t)) v
+  enters d r h t handled = gives $ step refl $ step refl $ step refl $ step refl $
+    callᵉ (choice scope table) (computed refl) handled
+    where
+      scope : List String
+      scope = "t" ∷ "r" ∷ "c" ∷ "d" ∷ "rc" ∷ "self" ∷ "drc" ∷ "arg" ∷ []
+
+  atomic : ∀ d r s → Gives interpreter (Input d r (atom s)) Nil
+  atomic d r s = gives (computed refl)
 
 -- The interpreter gives what the evaluator gives.
-mutual
+opaque
+ unfolding case
+ mutual
   interprets : ∀ d r c → Gives interpreter (Input d r c) (opt (ev d r c))
-  interprets d r (atom _) = gives (computed refl)
-  interprets d r (h ∙ t) = gives $ step refl $ step refl $ step refl $ step refl $
-    callᵉ (choice scope table) (computed refl) (dispatched d r h t)
-    where scope = "t" ∷ "r" ∷ "c" ∷ "d" ∷ "rc" ∷ "self" ∷ "drc" ∷ "arg" ∷ []
+  interprets d r (atom s) = atomic d r s
+  interprets d r (h ∙ t) = enters d r h t (dispatched d r h t)
 
   dispatched : ∀ d r h t → Gives (pick (tag h)) (Input d r t) (opt (ev d r (h ∙ t)))
   dispatched d r h t with tag h
