@@ -1,0 +1,63 @@
+import partition
+import ../General/outcome
+
+notation finished(c) := Clo [c] code[i, c](case evalAt i [] c of
+  { Some v -> True ; _ -> False })
+
+notation switched(c) := partitioned(finished(c))
+
+theorem the_depth_test_is_total : forall c. totalBits(finished(c))
+proof
+  intro c i isI
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[i, c, Nil]) as [v read run]
+  { left evaluate }
+  { right evaluate }
+qed
+
+theorem the_switched_order_is_linear : forall c. linear(switched(c))
+proof
+  intro c exact the_partition_order_is_linear the_depth_test_is_total[c]
+qed
+
+theorem no_depth_is_marked_for_a_loop :
+  forall c i. not halts(c) -> applies(finished(c), i, False)
+proof
+  intro c i never
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[i, c, Nil]) as [v read run]
+  { exfalso apply never exists i v exact run }
+  { evaluate }
+qed
+
+theorem looping_preserves_the_natural_order :
+  forall c i j. not halts(c) ->
+    (precedes(switched(c), i, j) -> before(i, j)) /\
+    (before(i, j) -> precedes(switched(c), i, j))
+proof
+  intro c i j never
+  have a := no_depth_is_marked_for_a_loop[c, i] never
+  have b := no_depth_is_marked_for_a_loop[c, j] never
+  split { exact unmarked_ascend a b } { exact both_unmarked[finished(c), i, j, True] a b }
+qed
+
+theorem halting_marks_arbitrarily_late_depths :
+  forall c i. halts(c) -> tick(i) ->
+    exists j. tick(j) /\ before(i, j) /\ applies(finished(c), j, True)
+proof
+  intro c i halting isI
+  cases halting_is_visible_arbitrarily_late halting isI as [j isJ later v run]
+  have seen := the_evaluator_finds_each_evaluation run
+  exists j split { exact isJ } { split { exact later } { evaluate } }
+qed
+
+theorem halting_removes_every_minimum_of_the_order :
+  forall c i. halts(c) -> tick(i) -> exists j. tick(j) /\ precedes(switched(c), j, i)
+proof
+  intro c i halting isI
+  cases halting_marks_arbitrarily_late_depths halting isI as [j isJ later marked]
+  exists j split { exact isJ }
+  { cases the_depth_test_is_total[c] isI
+    { have a : applies(finished(c), i, True) { evaluate }
+      exact both_marked marked a later }
+    { have a : applies(finished(c), i, False) { evaluate }
+      cases marked_before_unmarked marked a as [ok no] exact ok } }
+qed

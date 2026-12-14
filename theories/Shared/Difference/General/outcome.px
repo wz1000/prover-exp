@@ -45,20 +45,29 @@ proof
     exact no_tick_precedes_itself first_tick (reading_reversed_ticks better) }
 qed
 
-theorem halting_beats_every_report :
-  forall c e r. halts(c) -> tick(r) ->
-    exists s. indexHit(triggered(c), e, s) /\ precedes(down, s, r)
+theorem halting_is_visible_arbitrarily_late :
+  forall c r. halts(c) -> tick(r) ->
+    exists s. tick(s) /\ before(r, s) /\ (exists v. Eval s Nil c v)
 proof
-  intro c e r halting isR cases halting as [k v run]
+  intro c r halting isR cases halting as [k v run]
   cases a_tick_bounds_every_depth[k] as [i isI enough]
   cases ticks_meet isI isR as [j isJ afterI afterR]
   have isS := next_tick isJ
   have later : byTick(j, S :: j) { right exact before_next isJ }
   have more := later_ticks_lift_depth isI isS (ticks_compose isI isJ isS afterI later)
-  exists (S :: j) split
-  { exists (S :: j) split { exact isS } { split { exact isS }
-    { apply reporting_at_a_depth exists v exact more (enough run) } } }
-  { exact reversing_ticks (through_then_before isR isJ afterR) }
+  exists (S :: j) split { exact isS }
+  { split { exact through_then_before isR isJ afterR } { exists v exact more (enough run) } }
+qed
+
+theorem halting_beats_every_report :
+  forall c e r. halts(c) -> tick(r) ->
+    exists s. indexHit(triggered(c), e, s) /\ precedes(down, s, r)
+proof
+  intro c e r halting isR
+  cases halting_is_visible_arbitrarily_late halting isR as [s isS later visible]
+  exists s split
+  { exists s split { exact isS } { split { exact isS } { exact reporting_at_a_depth[c, e, s] visible } } }
+  { exact reversing_ticks later }
 qed
 
 theorem a_least_report_rules_out_halting :
