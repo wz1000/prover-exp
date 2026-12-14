@@ -52,7 +52,31 @@ cabal run -v0 prover-exp -- --no-markov --statements theories/Shared/Difference/
 cabal test -v0 spec --test-option=-p --test-option='/difference hierarchy/' --test-show-details=direct
 ```
 
-The commands above use the Haskell kernel. Replaying a large proof with the PX checker expands the bundle of cited proofs and can exhaust memory. Full PX replay of the two compiler entry points remains unverified.
+## Replaying with a memory limit
+
+The commands above check proofs with the Haskell kernel. With `--recheck`, [the PX checker](../self/check.px) also evaluates the encoded proof of each theorem in the named file, including its citations. The driver compares its verdict with the kernel sequent. A successful replay tests the concrete proof and its dependencies. The general soundness and implementation agreement questions are separate.
+
+Both entry files passed this replay with Markov disabled. Measurements from one sequential run on Linux with GHC 9.10.3 include loading and checking the imports.
+
+| Entry file | Proofs replayed | Peak resident memory | Elapsed time |
+| --- | ---: | ---: | ---: |
+| `forward.px` | 2 | 659 MiB | 5 min 32 s |
+| `reverse.px` | 7 | 455 MiB | 23 min 52 s |
+
+The evaluator computes application depths as it goes. For quoted and variable arguments it can release the caller environment while evaluating the function. A failed lookup still takes effect only when evaluation reaches the argument. The encoder builds the list of citations lazily, and the driver releases the full import context before replay.
+
+To reproduce these limits on Linux, enable runtime options when building the executable, then run the two commands sequentially.
+
+```sh
+cabal build -j1 exe:prover-exp --ghc-options=-rtsopts
+px=$(cabal list-bin exe:prover-exp)
+prlimit --as=1073741824 -- "$px" --no-markov --recheck self/check.px \
+  theories/Shared/Difference/forward.px +RTS --copying-gc -c -M640m -A4m -F1.2 -s
+prlimit --as=1073741824 -- "$px" --no-markov --recheck self/check.px \
+  theories/Shared/Difference/reverse.px +RTS --copying-gc -c -M640m -A4m -F1.2 -s
+```
+
+The process has a 1 GiB address-space ceiling and the runtime has a 640 MiB heap limit. These settings apply only to the individual runs. A larger heap can reduce collection time. The total bytes allocated reported by `-s` include recycled storage across the entire run. Peak resident memory measures a different quantity. The reverse file has seven theorems, several of which replay the same citations, so allow time for repeated checks.
 
 ## Scope
 
