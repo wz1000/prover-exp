@@ -335,7 +335,7 @@ tests =
             , rests theories "theories/Shared/Difference/slice.px" "no_slice_hit_gives_the_default"
             , rests theories "theories/Shared/Difference/table.px" "computing_a_table"
             , rests theories "theories/Shared/Difference/voting.px" "the_empty_vote"
-            , rests theories "theories/Shared/Difference/gate.px" "identical_votes_agree"
+            , rests theories "theories/Shared/Difference/gate.px" "two_hits_give_a_gate_hit"
             , rests theories "theories/Shared/Difference/cost.px" "an_improvement_on_the_left_lowers_the_cost"
             , rests theories "theories/Shared/Difference/cell.px" "computing_a_cell"
             , rests theories "theories/Shared/Difference/history.px" "compatibility_is_a_finite_positive_test"
@@ -358,6 +358,22 @@ tests =
             , rests theories "theories/Shared/Difference/Blocks/initial.px" "computing_both_choices"
             , rests theories "theories/Shared/Difference/Blocks/compiled.px" "compiling_both_trackers"
             , rests theories "theories/Shared/Difference/Blocks/forward.px" "uniform_forward_at_omega_twice"
+            , rests theories "theories/Shared/Difference/Costs/gate.px" "identical_votes_agree"
+            , rests theories "theories/Shared/Difference/Costs/algebra.px" "a_minimal_product_uses_two_minimal_tickets"
+            , rests theories "theories/Shared/Difference/Costs/ordinal.px" "a_lower_ordinal_cost_beats_either_vote"
+            , rests theories "theories/Shared/Difference/Costs/pairs.px" "a_minimal_ordinal_gate_uses_two_minimal_tickets"
+            , rests theories "theories/Shared/Difference/Costs/obstruction.px" "no_strict_gate_at_omega_twice"
+            , testCase "ordinal gates add both coefficients and join demands" $ do
+                example <- theories "examples/Shared/Difference/costs.px"
+                Map.lookup "main" example.context.globals
+                  @?= Just
+                    ( list
+                        [ list [numeral 2 :. numeral 5, "Odd", "First", "Second"]
+                        , numeral 2 :. numeral 11
+                        , "True"
+                        , "False"
+                        ]
+                    )
             , testCase "a delayed lower report takes priority" $ do
                 example <- theories "examples/Shared/Difference/blocks.px"
                 Map.lookup "main" example.context.globals

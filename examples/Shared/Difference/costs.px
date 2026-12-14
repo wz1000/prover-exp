@@ -1,0 +1,12 @@
+import ../../../theories/Shared/Difference/Costs/pairs
+
+def firstCost = fun seed -> (1 :: 2) :: Odd :: [First]
+def secondCost = fun seed -> (1 :: 3) :: Even :: [Second]
+def combined = productGate (pairCost :: naturalSum :: Odd :: firstCost :: secondCost)
+
+def main =
+  [ combined (0 :: 0)
+  , colourCost (2 :: 5) Odd
+  , pairOrder (1 :: 11) (2 :: 0)
+  , pairOrder (2 :: 0) (1 :: 11)
+  ]
