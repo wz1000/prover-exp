@@ -322,6 +322,7 @@ tests =
         "difference hierarchy"
         [ rests checked "theories/Shared/Difference/copy.px" "one_triple_suffices_for_all_stages_at_omega"
         , rests checked "theories/Shared/Difference/matrix.px" "a_colour_wins_exactly_when_it_is_the_answer"
+        , rests checked "theories/Shared/Difference/table.px" "computing_a_table"
         , rests checked "theories/Shared/Difference/voting.px" "the_empty_vote"
         , rests checked "theories/Shared/Difference/gate.px" "identical_votes_agree"
         , rests checked "theories/Shared/Difference/cost.px" "an_improvement_on_the_left_lowers_the_cost"

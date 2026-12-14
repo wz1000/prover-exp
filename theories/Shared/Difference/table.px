@@ -1,0 +1,115 @@
+import voting
+
+def rec row = fun js params -> case js of
+  { j :: rest -> case params of
+      { p :: a :: i -> gate (Even :: makeCell (p :: a :: i :: j) :: row rest params) }
+  ; _ -> neutral Odd
+  }
+
+define rowLaws(g, d, t, a, i, js) :=
+  (a = d -> t = Odd -> possible(g, d))
+  /\ (i = d -> t = Odd -> votesFor(g, d, Odd))
+  /\ (oneOf(d, js) -> t = Even -> votesFor(g, d, Even))
+
+theorem computing_a_row :
+  forall js p a i d t. countdown(p) -> binary(p) -> correctOn(p, d, t) ->
+    exists g. returns2(row, js, p :: a :: i, g) /\ rowLaws(g, d, t, a, i, js)
+proof
+  intro js
+  induction js as j rest forJ ih
+  { intro p a i d t test two correct
+    cases the_empty_vote[Odd, d] as [made possibleEmpty vote]
+    exists unitVote(Odd)
+    split { evaluate_by_cases closed row neutral }
+    { split { intro initial odd exact possibleEmpty }
+      { split { intro selected odd exact vote }
+        { intro found even
+          cases found as [level run] symex run depth 6 opaque member
+        }
+      }
+    }
+  }
+  { intro p a i d t test two correct
+    cases computing_a_cell[p, a, i, j, d, t] test two correct
+      as [f first activeF oddF evenF]
+    cases ih[p, a, i, d, t] test two correct as [g more activeG oddG evenG]
+    have combine := making_a_gate[Even, f, g]
+    exists paired(Even, f, g)
+    split { evaluate }
+    { split
+      { intro initial odd
+        exact possible_inputs_give_a_possible_gate[Even, f, g, d]
+          (activeF initial odd) (activeG initial odd)
+      }
+      { split
+        { intro selected odd
+          exact agreement_forces_the_gate[Even, f, g, d, Odd]
+            (oddF selected odd) (oddG selected odd)
+        }
+        { intro found even
+          apply either_input_can_force_the_key[Even, f, g, d]
+          by_cases d = j as here
+          { have same : j = d { symmetry exact here } left exact evenF same even }
+          { right exact evenG (what_is_among_is_the_first_or_among_the_rest found here) even }
+        }
+      }
+    }
+  }
+qed
+
+def rec table = fun is params -> case is of
+  { i :: rest -> case params of
+      { p :: a :: js -> gate (Odd :: row js (p :: a :: i) :: table rest params) }
+  ; _ -> neutral Even
+  }
+
+define tableLaws(g, d, t, a, is, js) :=
+  (a = d -> t = Odd -> possible(g, d))
+  /\ (oneOf(d, is) -> t = Odd -> votesFor(g, d, Odd))
+  /\ (oneOf(d, js) -> t = Even -> votesFor(g, d, Even))
+
+theorem computing_a_table :
+  forall is p a js d t. countdown(p) -> binary(p) -> correctOn(p, d, t) ->
+    exists g. returns2(table, is, p :: a :: js, g) /\ tableLaws(g, d, t, a, is, js)
+proof
+  intro is
+  induction is as i rest forI ih
+  { intro p a js d t test two correct
+    cases the_empty_vote[Even, d] as [made possibleEmpty vote]
+    exists unitVote(Even)
+    split { evaluate_by_cases closed table neutral }
+    { split { intro initial odd exact possibleEmpty }
+      { split
+        { intro found odd
+          cases found as [level run] symex run depth 6 opaque member
+        }
+        { intro selected even exact vote }
+      }
+    }
+  }
+  { intro p a js d t test two correct
+    cases computing_a_row[js, p, a, i, d, t] test two correct as [f first activeF oddF evenF]
+    cases ih[p, a, js, d, t] test two correct as [g more activeG oddG evenG]
+    have combine := making_a_gate[Odd, f, g]
+    exists paired(Odd, f, g)
+    split { evaluate }
+    { split
+      { intro initial odd
+        exact possible_inputs_give_a_possible_gate[Odd, f, g, d]
+          (activeF initial odd) (activeG initial odd)
+      }
+      { split
+        { intro found odd
+          apply either_input_can_force_the_key[Odd, f, g, d]
+          by_cases d = i as here
+          { have same : i = d { symmetry exact here } left exact oddF same odd }
+          { right exact oddG (what_is_among_is_the_first_or_among_the_rest found here) odd }
+        }
+        { intro selected even
+          exact agreement_forces_the_gate[Odd, f, g, d, Even]
+            (evenF selected even) (evenG selected even)
+        }
+      }
+    }
+  }
+qed
