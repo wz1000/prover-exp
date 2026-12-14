@@ -1,0 +1,111 @@
+import accessibility
+
+def outsideAt = fun f x -> implies (f x) (Id Tree A B)
+
+notation outsideFamily(f) := Clo [f] code[x, f](outsideAt f x)
+
+theorem what_the_complement_makes :
+  forall f x p. applies(f, x, p) -> applies(outsideFamily(f), x, gives(p, never()))
+proof
+  intro f x p call
+  cases call as [k ran] symex ran depth 1
+  evaluate
+qed
+
+theorem complements_are_propositions :
+  forall f. propositions(f) -> propositions(outsideFamily(f))
+proof
+  intro f props x
+  cases props[x] as [p made valid canonical]
+  exists gives(p, never())
+  split { exact what_the_complement_makes made }
+  { exact an_implication_is_a_proposition valid a_test_is_a_proposition[A, B] }
+qed
+
+theorem a_complement_excludes_its_family :
+  forall f x. holdsAt(outsideFamily(f), x) -> not holdsAt(f, x)
+proof
+  intro f x absent present
+  cases absent as [q ran negation]
+  cases present as [p made member]
+  rewrite (a_program_returns_one_value ran (what_the_complement_makes made)) in negation
+  have clash := a_test_that_stands_passed (gives_passes_on negation member)
+  contradiction
+qed
+
+theorem exclusion_gives_the_complement :
+  forall f x. propositions(f) -> not holdsAt(f, x) -> holdsAt(outsideFamily(f), x)
+proof
+  intro f x props absent
+  cases props[x] as [p made valid canonical]
+  exists gives(p, never())
+  split { exact what_the_complement_makes made }
+  { apply gives_stands valid an_identity_of_trees_is_a_type[A, B]
+    intro a b member
+    exfalso apply absent
+    exists p split { exact made } { exact canonical[a, b] member } }
+qed
+
+define trap(r, f) :=
+  forall x. holdsAt(f, x) -> exists y. child(r, y, x) /\ holdsAt(f, y)
+
+theorem the_complement_of_a_trap_is_progressive :
+  forall r f. propositions(f) -> trap(r, f) -> closedUnderChildren(r, outsideFamily(f))
+proof
+  intro r f props next x lower
+  apply exclusion_gives_the_complement[f, x] props
+  intro here
+  cases next[x] here as [y edge there]
+  exact a_complement_excludes_its_family (lower[y] edge) there
+qed
+
+theorem accessible_nodes_avoid_traps :
+  forall r f. propositions(f) -> trap(r, f) ->
+    forall x. accessible(r, x) -> not holdsAt(f, x)
+proof
+  intro r f props next x acc
+  have progress := the_complement_of_a_trap_is_progressive[r, f] props next
+  exact a_complement_excludes_its_family[f, x]
+    (acc[outsideFamily(f)] (complements_are_propositions props) progress)
+qed
+
+notation onlyNode(x) := Clo [x] code[y, x](Id Tree y x)
+
+theorem what_a_singleton_makes :
+  forall x y. applies(onlyNode(x), y, Id Tree y x)
+proof
+  intro x y evaluate
+qed
+
+theorem singleton_propositions : forall x. propositions(onlyNode(x))
+proof
+  intro x y
+  exists (Id Tree y x)
+  split { exact what_a_singleton_makes[x, y] } { exact a_test_is_a_proposition[y, x] }
+qed
+
+theorem a_node_is_in_its_singleton : forall x. holdsAt(onlyNode(x), x)
+proof
+  intro x
+  exists (Id Tree x x)
+  split { exact what_a_singleton_makes[x, x] } { exact an_equation_stands[x] }
+qed
+
+theorem a_self_loop_forms_a_trap :
+  forall r x. child(r, x, x) -> trap(r, onlyNode(x))
+proof
+  intro r x loop y same
+  cases same as [p ran present]
+  rewrite (a_program_returns_one_value ran what_a_singleton_makes[x, y]) in present
+  rewrite (a_test_that_stands_passed present)
+  exists x split { exact loop } { exact a_node_is_in_its_singleton[x] }
+qed
+
+theorem a_self_loop_is_inaccessible :
+  forall r x. child(r, x, x) -> not accessible(r, x)
+proof
+  intro r x loop acc
+  have next := a_self_loop_forms_a_trap[r, x] loop
+  exact (accessible_nodes_avoid_traps[r, onlyNode(x)] singleton_propositions[x] next)[x]
+    acc a_node_is_in_its_singleton[x]
+qed
