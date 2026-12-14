@@ -1,0 +1,7 @@
+import ../../../theories/Shared/Difference/Reflection/diagonal
+
+def repeatSelf = fun x -> x x
+def ordinary = switchOrder (App (Quote repeatSelf) (Quote repeatSelf))
+def reversed = switchOrder (Quote Unit)
+
+def main = [ordinary 1 3, ordinary 3 1, reversed 1 3, reversed 3 1]

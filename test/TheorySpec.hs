@@ -447,6 +447,20 @@ tests =
             , rests theories "theories/Shared/Difference/General/transport.px" "exact_single_power_criterion"
             , rests theories "theories/Shared/Difference/General/union.px" "taking_the_union_below_a_cut"
             , rests theories "theories/Shared/Difference/General/votes.px" "protection_survives_a_join"
+            , rests theories "theories/Shared/Difference/General/descending.px" "presenting_the_reverse_naturals"
+            , rests theories "theories/Shared/Difference/General/outcome.px" "a_triggered_outcome_is_exactly_nonhalting"
+            , rests theories "theories/Shared/Difference/General/separation.px" "compiling_without_outcomes"
+            , rests theories "theories/Shared/Difference/Reflection/partition.px" "the_partition_order_is_linear"
+            , rests theories "theories/Shared/Difference/Reflection/switch.px" "halting_removes_every_minimum_of_the_order"
+            , rests theories "theories/Shared/Difference/Reflection/measure.px" "a_loop_has_numerical_charges"
+            , rests theories "theories/Shared/Difference/Reflection/induction.px" "induction_on_the_switched_order_is_exactly_nonhalting"
+            , rests theories "theories/Shared/Difference/Reflection/certificate.px" "a_numerical_power_is_exactly_nonhalting"
+            , rests theories "theories/Shared/Difference/Reflection/selection.px" "separating_induction_from_selection"
+            , rests theories "theories/Shared/Difference/Reflection/diagonal.px" "every_sound_test_misses_a_standard_order"
+            , testCase "an evaluation changes which rank comes first" $ do
+                example <- theories "examples/Shared/Difference/orders.px"
+                Map.lookup "main" example.context.globals
+                  @?= Just (list ["True", "False", "False", "True"])
             , testCase "a square score carries the sum and the selected colour" $ do
                 example <- theories "examples/Shared/Difference/square.px"
                 Map.lookup "main" example.context.globals
