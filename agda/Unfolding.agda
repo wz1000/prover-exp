@@ -61,13 +61,19 @@ private
 Some : List Clause → Env 0 → Set
 Some cs ρ = Any (λ c → ⟦ disjunct c ⟧ ρ) cs
 
-unfold-sem : ∀ p actual (η : Env 0) → ⟦ unfold p actual ⟧ η ↔ Some (clauses p) (fill (⟦ actual ⟧ˢ η) η)
-unfold-sem p actual η =
+table : List Clause → List (Tm 0) → Fm 0
+table cs actual = subst (place actual) (fold1 Or (map disjunct cs))
+
+table-sem : ∀ cs actual (η : Env 0) → ⟦ table cs actual ⟧ η ↔ Some cs (fill (⟦ actual ⟧ˢ η) η)
+table-sem cs actual η =
   (λ h → map⁻ (either→ _ ρ (proj₁ (ext body (place-sem actual η)) (proj₁ (subst-sem (place actual) body η) h))))
     , (λ h → proj₂ (subst-sem (place actual) body η) (proj₂ (ext body (place-sem actual η)) (either← _ ρ (map⁺ h))))
   where
     ρ = fill (⟦ actual ⟧ˢ η) η
-    body = fold1 Or (map disjunct (clauses p))
+    body = fold1 Or (map disjunct cs)
+
+unfold-sem : ∀ p actual (η : Env 0) → ⟦ unfold p actual ⟧ η ↔ Some (clauses p) (fill (⟦ actual ⟧ˢ η) η)
+unfold-sem p = table-sem (clauses p)
 
 -- The clause that holds, by its place in the list.
 pattern c₀ h = here h

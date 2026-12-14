@@ -48,6 +48,7 @@ import ProgramOrder
 import ProgramSteps
 import ProgramTrue
 import Programs
+import Successor
 import Tait
 import Transport
 import Truth
