@@ -1,0 +1,90 @@
+import priority
+import descent
+import ../tracker
+
+define reliable(p, d, r, b, t) :=
+  forall e s. sameName(e, d) -> tick(s) ->
+    (forall j. tick(j) -> byTick(s, j) -> applies(p, [e, j], r)) -> b = t
+
+define twoTraces(p, q, d, t) :=
+  countdown(p) /\ countdown(q) /\ binary(p) /\ binary(q) /\
+  (forall b n. reliable(p, d, b :: n, b, t)) /\
+  (forall b n. reliable(clipped(p, q), d, b :: S :: n, b, t)) /\
+  reliable(clipped(p, q), d, Default, Even, t)
+
+theorem a_finite_stable_vote_is_correct :
+  forall p e s b n t. leastIndex(p, e, t) -> tick(s) -> stays(p, e, s, b :: n) -> b = t
+proof
+  intro p e s b n t least number stable
+  have now : byTick(s, s) { left reflexivity }
+  have fixed := stable number now
+  cases reading_the_tracker[p, e, s] number as [rank info]
+  { have clash := evaluates_one_value fixed info contradiction }
+  { cases info as [c current valid colour bit read]
+    cases evaluates_one_value fixed read as [same equal]
+    rewrite <- equal in current
+    rewrite <- equal in colour
+    have seen := each_finite_scan_result_is_a_hit number current
+    have best := a_stable_finite_reading_is_minimal[p, e, s, b, n] number stable
+    rewrite same exact evaluates_one_value colour (least seen best)
+  }
+qed
+
+theorem tracking_both_blocks :
+  forall p q d t. twoIndex(p, q, d, t) -> twoTraces(tracking(p), tracking(q), d, t)
+proof
+  intro p q d t correct
+  have low := tracking_counts_down[p]
+  have high := tracking_counts_down[q]
+  split { exact low }
+  { split { exact high }
+    { split { exact tracking_is_binary[p] }
+      { split { exact tracking_is_binary[q] }
+        { split
+          { intro b n e s names number stable
+            cases correct[e] names as [least higher]
+            exact a_finite_stable_vote_is_correct[p, e, s, b, n, t] least number stable
+          }
+          { split
+            { intro b n e s names number stable
+              cases correct[e] names as [least higher]
+              have silent : stays(p, e, s, Default) {
+                intro j isJ later
+                cases decoding_a_positive_cost[tracking(p), tracking(q), e, j, b, n]
+                  low high isJ (stable isJ later) as [first second]
+                exact first
+              }
+              have fixed : stays(q, e, s, b :: n) {
+                intro j isJ later
+                cases decoding_a_positive_cost[tracking(p), tracking(q), e, j, b, n]
+                  low high isJ (stable isJ later) as [first second]
+                exact second
+              }
+              cases higher (a_stable_default_excludes_every_index_hit[p, e, s] number silent)
+                as [best fallback]
+              exact a_finite_stable_vote_is_correct[q, e, s, b, n, t] best number fixed
+            }
+            { intro e s names number stable
+              cases correct[e] names as [least higher]
+              have silent : stays(p, e, s, Default) {
+                intro j isJ later
+                cases decoding_a_default[tracking(p), tracking(q), e, j]
+                  low high isJ (stable isJ later) as [first second]
+                exact first
+              }
+              have fixed : stays(q, e, s, Default) {
+                intro j isJ later
+                cases decoding_a_default[tracking(p), tracking(q), e, j]
+                  low high isJ (stable isJ later) as [first second]
+                exact second
+              }
+              cases higher (a_stable_default_excludes_every_index_hit[p, e, s] number silent)
+                as [best fallback]
+              symmetry exact fallback (a_stable_default_excludes_every_index_hit[q, e, s] number fixed)
+            }
+          }
+        }
+      }
+    }
+  }
+qed

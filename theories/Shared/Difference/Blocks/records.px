@@ -1,0 +1,76 @@
+import stable
+
+theorem forcing_one_reading :
+  forall p d e s r b t. countdown(p) -> reliable(p, d, r, b, t) ->
+    tick(s) -> safeUntil(d, e, s) -> applies(p, [e, s], r) ->
+    selects(p, e, r, d) -> unbeaten(p, d, e, r) -> b = t
+proof
+  intro p d e s r b t test correct isS safe chosen copiesD best
+  have names := an_unbeaten_copy_names_the_point[p, d, e, s, r] test isS safe chosen copiesD best
+  apply correct[e, s] names isS
+  intro j isJ later
+  cases an_unbeaten_copy_stays_safe[j, p, d, e, s, r] isJ test isS safe chosen copiesD best later
+    as [allowed here]
+  exact here
+qed
+
+theorem forcing_a_finite_vote :
+  forall p d e n b t. countdown(p) -> reliable(p, d, b :: n, b, t) -> totalStages(e) ->
+    selects(p, e, b :: n, d) -> leastCost(trialFor(p, e), d, n, b) -> b = t
+proof
+  intro p d e n b t test correct total copiesD least
+  cases least as [offered minimal]
+  cases each_cell_hit_is_a_finite_record[p, d, e, n, b] total offered as [s isS report safe]
+  have best : unbeaten(p, d, e, b :: n) {
+    intro j q isJ valid read better
+    cases cheaper_compatible_stages_are_hits[p, d, e, b :: n, j, q] total isJ valid read better
+      as [m c seen lower]
+    cases lower as [label cost [sameLabel sameCost] prior]
+    { contradiction }
+    { rewrite <- sameCost in prior exact minimal seen prior }
+  }
+  exact forcing_one_reading[p, d, e, s, b :: n, b, t] test correct isS safe report copiesD best
+qed
+
+theorem forcing_the_initial_vote :
+  forall p d e t. countdown(p) -> reliable(p, d, Default, Even, t) -> totalStages(e) ->
+    selects(p, e, Default, d) -> not active(trialFor(p, e), d) -> Even = t
+proof
+  intro p d e t test correct total copiesD silent
+  cases test as [initial answers drops]
+  have best : unbeaten(p, d, e, Default) {
+    intro s q isS safe report better
+    cases cheaper_compatible_stages_are_hits[p, d, e, Default, s, q] total isS safe report better
+      as [m b offered lower]
+    apply silent exists m b exact offered
+  }
+  exact forcing_one_reading[p, d, e, 0, Default, Even, t] test correct
+    first_tick (the_empty_prefix_is_safe[d, e]) (initial[e]) copiesD best
+qed
+
+theorem zero_charge_is_a_lower_ticket :
+  forall p q e d b. countdown(p) -> countdown(q) -> totalStages(e) ->
+    hit(trialFor(clipped(p, q), e), d, 0, b) -> b = Even /\ active(trialFor(p, e), d)
+proof
+  intro p q e d b low high total offered
+  cases each_cell_hit_is_a_finite_record[clipped(p, q), d, e, 0, b] total offered
+    as [s number report safe]
+  cases decoding_a_zero_cost[p, q, e, s, b] low high number report as [bit c n valid lower]
+  split { exact bit }
+  { exists n c
+    apply each_finite_record_gives_a_hit[p, d, e, n, c] total valid
+    exists s split { exact number } { split { exact lower } { exact safe } }
+  }
+qed
+
+theorem lower_tickets_have_zero_upper_charge :
+  forall p q e d. totalStages(e) -> active(trialFor(p, e), d) ->
+    hit(trialFor(clipped(p, q), e), d, 0, Even)
+proof
+  intro p q e d total some
+  cases some as [n c offered]
+  cases each_cell_hit_is_a_finite_record[p, d, e, n, c] total offered as [s number report safe]
+  apply each_finite_record_gives_a_hit[clipped(p, q), d, e, 0, Even] total first_tick
+  exists s split { exact number }
+  { split { exact below_the_cut[p, q, [e, s], c, n] report } { exact safe } }
+qed
