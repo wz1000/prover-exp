@@ -3,42 +3,8 @@
 -- proof of what is false among the trees made of the atoms of w halts;
 -- and that this search does not halt is true, at level 0.
 
-import ../../../self/contradicting
+import found
 import reflecting
-
-notation contradictionSearch(w) := App (Quote haltsIfContradicted) (Quote w)
-
-theorem what_contradicting_finds_is_a_proof_of_what_is_false :
-  forall t b.
-    returns1(contradicting, t, Some b) -> exists proofs d. t = [proofs, d] /\ proves(proofs, d, Bot)
-proof
-  intro t b ran
-  cases ran as [level running]
-  symex running depth 8 opaque areWithEvaluation withEvaluation checkBase
-  have isT : t = t { reflexivity }
-  find [proofs1, d1] = whole as parts
-  exists proofs1 d1
-  split
-  { reflexivity }
-  { split
-    { evaluate }
-    { split
-      { evaluate }
-      { evaluate }
-    }
-  }
-qed
-
-theorem the_search_for_a_contradiction_halts_only_on_one :
-  forall w. halts(contradictionSearch(w)) -> exists t b. returns1(contradicting, t, Some b)
-proof
-  intro w halting1
-  cases halting1 as [k v run]
-  symex run depth 4 opaque search contradicting
-  find Eval levelC [tree1] bodyC (Some v) as found
-  exists tree1 v
-  evaluate
-qed
 
 -- Since the logic proves nothing false.
 theorem the_search_for_a_contradiction_does_not_halt :

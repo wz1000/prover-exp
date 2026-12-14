@@ -1,0 +1,58 @@
+import ../../../self/contradicting
+import ../../Shared/Search/finding
+import proving
+
+notation contradictionSearch(w) := App (Quote haltsIfContradicted) (Quote w)
+
+theorem what_contradicting_finds_is_a_proof_of_what_is_false :
+  forall t b.
+    returns1(contradicting, t, Some b) -> exists proofs d. t = [proofs, d] /\ proves(proofs, d, Bot)
+proof
+  intro t b ran
+  cases ran as [level running]
+  symex running depth 8 opaque areWithEvaluation withEvaluation checkBase
+  have isT : t = t { reflexivity }
+  find [proofs1, d1] = whole as parts
+  exists proofs1 d1
+  split
+  { reflexivity }
+  { split
+    { evaluate }
+    { split
+      { evaluate }
+      { evaluate }
+    }
+  }
+qed
+
+define stockContradiction(w) :=
+  exists proofs d. returns2(madeOf, w, [proofs, d], True) /\ proves(proofs, d, Bot)
+
+theorem the_search_returns_a_contradiction_from_its_stock :
+  forall w. halts(contradictionSearch(w)) ->
+    exists t b. returns2(madeOf, w, t, True) /\ returns1(contradicting, t, Some b)
+proof
+  intro w halting
+  cases halting as [k v run]
+  symex run depth 4 opaque search contradicting
+  find Eval levelC [tree1] bodyC (Some v) as found
+  find Eval levelS envS bodyS (tree1 :: answer) as selected
+  have call : returns2(search, contradicting, w, tree1 :: answer) { evaluate }
+  exists tree1 v split { exact what_the_search_finds_is_made_of_the_atoms call } { evaluate }
+qed
+
+theorem the_search_for_a_contradiction_halts_only_on_one :
+  forall w. halts(contradictionSearch(w)) -> exists t b. returns1(contradicting, t, Some b)
+proof
+  intro w halting cases the_search_returns_a_contradiction_from_its_stock[w] halting as [t b made found]
+  exists t b exact found
+qed
+
+theorem halting_exhibits_a_stock_contradiction :
+  forall w. halts(contradictionSearch(w)) -> stockContradiction(w)
+proof
+  intro w halting
+  cases the_search_returns_a_contradiction_from_its_stock[w] halting as [t b made found]
+  cases what_contradicting_finds_is_a_proof_of_what_is_false found as [proofs d shape proving]
+  rewrite shape in made exists proofs d split { exact made } { exact proving }
+qed

@@ -780,6 +780,7 @@ tests =
             "no_program_finds_for_every_program_a_proof_of_whether_it_halts"
         , rests theories "theories/Base/Incompleteness/sentence.px" "a_true_sentence_is_not_proved_by_its_atoms"
         , rests theories "theories/Base/Incompleteness/unrestricted.px" "the_diagonal_sentence_is_true_and_undecided"
+        , rests theories "theories/Base/Incompleteness/found.px" "halting_exhibits_a_stock_contradiction"
         , rests
             theories
             "theories/Base/Incompleteness/inconsistency.px"
