@@ -4,12 +4,47 @@
 
 import ../Evaluation/evaluation
 
+def fixProgram = fun h ->
+  let diagonal = fun x -> fun a -> h (x x) a in diagonal diagonal
+
 -- Kleene's recursion theorem. Whatever h makes of a program, some
 -- program e does just what h makes of e.
 --
 -- e is what the function below gives when applied to itself: handed its
 -- argument a, it applies that function to itself again to get e back,
 -- has h make something of it, and gives that the argument.
+theorem computing_a_fixed_point :
+  forall h.
+    exists e. applies(fixProgram, h, e) /\
+      (forall a v.
+        (applies(e, a, v) -> exists g. applies(h, e, g) /\ applies(g, a, v))
+        /\ ((exists g. applies(h, e, g) /\ applies(g, a, v)) -> applies(e, a, v)))
+proof
+  intro h
+  let diagonal := Clo [h] code[x, h](fun a -> h (x x) a)
+  let fixed := Clo [h, diagonal] code[a, h, x](h (x x) a)
+  exists fixed
+  split { evaluate }
+  { intro a v
+    split
+    { intro call
+      cases call as [k run]
+      symex run depth 4
+      find Eval level (fixed :: saved) body made as first
+      exists made
+      split { evaluate } { evaluate }
+    }
+    { intro some
+      cases some as [g first second]
+      cases first as [k1 callH]
+      cases second as [k2 callG]
+      symex callH depth 1
+      symex callG depth 1
+      evaluate
+    }
+  }
+qed
+
 theorem every_program_has_a_fixed_point :
   forall h.
     exists e.
@@ -18,26 +53,8 @@ theorem every_program_has_a_fixed_point :
         /\ ((exists g. applies(h, e, g) /\ applies(g, a, v)) -> applies(e, a, v))
 proof
   intro h
-  let diagonal := Clo [h] code[x, h](fun a -> h (x x) a)
-  let fixed := Clo [h, diagonal] code[a, h, x](h (x x) a)
-  exists fixed
-  intro a v
-  split
-  { intro call
-    cases call as [k run]
-    symex run depth 4
-    find Eval level (fixed :: saved) body made as first
-    exists made
-    split { evaluate } { evaluate }
-  }
-  { intro some
-    cases some as [g first second]
-    cases first as [k1 callH]
-    cases second as [k2 callG]
-    symex callH depth 1
-    symex callG depth 1
-    evaluate
-  }
+  cases computing_a_fixed_point[h] as [e computed fixes]
+  exists e exact fixes
 qed
 
 -- Rice's theorem.
