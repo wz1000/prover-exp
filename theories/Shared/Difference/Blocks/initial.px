@@ -1,0 +1,72 @@
+import outer
+
+def bothChoices = fun params -> case params of
+  { (g :: h) :: (u :: v) -> eitherTest (g :: u) :: eitherTest (h :: v) }
+
+theorem making_both_choices :
+  forall g h u v.
+    applies(bothChoices, (g :: h) :: (u :: v), alternative(g, u) :: alternative(h, v))
+proof
+  intro g h u v
+  have low := making_a_choice[g, u]
+  have high := making_a_choice[h, v]
+  evaluate
+qed
+
+def rec initials = fun names params -> case names of
+  { a :: rest -> case params of
+      { p :: q :: xs ->
+          bothChoices (upperTable xs (p :: q :: a :: xs :: xs) :: initials rest params) }
+  ; _ -> absent :: absent
+  }
+
+define initialLaws(g, h, d, t, names) :=
+  votesFor(g, d, t) /\ (not active(g, d) ->
+    votesFor(h, d, t) /\ (oneOf(d, names) -> not active(h, d) -> t = Even))
+
+theorem computing_both_choices :
+  forall names p q xs d t. twoTraces(p, q, d, t) -> oneOf(d, xs) -> t = Odd \/ t = Even ->
+    exists g h. returns2(initials, names, p :: q :: xs, g :: h) /\ initialLaws(g, h, d, t, names)
+proof
+  intro names
+  induction names as a rest forA ih
+  { intro p q xs d t tests short bit
+    exists absent absent
+    split { evaluate_by_cases closed initials }
+    { split { exact an_empty_choice_votes_vacuously[d, t] }
+      { intro silent split { exact an_empty_choice_votes_vacuously[d, t] }
+        { intro found none cases found as [level run] symex run depth 6 opaque member }
+      }
+    }
+  }
+  { intro p q xs d t tests short bit
+    cases computing_an_upper_table[xs, p, q, a, xs, xs, d, t] tests short bit
+      as [g h first voteG highH]
+    cases ih[p, q, xs, d, t] tests short bit as [u v more voteU highV]
+    have combine := making_both_choices[g, h, u, v]
+    exists alternative(g, u) alternative(h, v)
+    split { evaluate }
+    { split { exact both_choices_vote_together[g, u, d, t] voteG voteU }
+      { intro silent
+        cases silence_excludes_both_choices[g, u, d] silent as [noG noU]
+        cases highH noG as [initial oddH evenH]
+        cases highV noU as [voteV fallback]
+        have voteH : votesFor(h, d, t) {
+          cases bit
+          { rewrite bit1 exact oddH short bit1 }
+          { rewrite bit1 exact evenH short bit1 }
+        }
+        split { exact both_choices_vote_together[h, v, d, t] voteH voteV }
+        { intro found none
+          cases silence_excludes_both_choices[h, v, d] none as [noH noV]
+          by_cases d = a as here
+          { cases bit
+            { have same : a = d { symmetry exact here } exfalso exact initial same bit1 noH }
+            { exact bit1 }
+          }
+          { exact fallback (what_is_among_is_the_first_or_among_the_rest found here) noV }
+        }
+      }
+    }
+  }
+qed
