@@ -91,6 +91,8 @@ Now consider the observer `fun h -> h == identity`. It separates the two closure
 
 [`Types.agda`](../agda/Shared/Semantics/Types.agda) constructs type evidence and its member relation together. To see why, try defining `Pi D F` by recursion on its syntax. The computed fibre `F(x)` need not be a subtree. And the member relation of `D` occurs in the antecedent of an implication. A definition by ordinary positive inductive clauses runs into this negative occurrence. The model uses induction-recursion, then supplies the evidence changes needed when different derivations establish typehood of the same code.
 
+There is also a [classical construction by two positive definitions per level](SIGNED-MEMBERSHIP.md). First record separate positive and negative answers to raw membership questions. Then define formation with those answers fixed. A proof on paper shows that the answers are exhaustive on formed codes.
+
 [`members.px`](../theories/Shared/Types/members.px) proves specific PER laws and closure results under explicit hypotheses. For example, `steady` supplies a way to move membership between fibres at related arguments. Agda proves the general semantic transport. A kernel proof using that transport still needs its own derivation or an explicit premise. This distinction also matters for [the proposed stability rule](BOOTSTRAP.md#2-remove-the-premise-guard-locally-or-shrink-it-for-arbitrary-inputs).
 
 ## How a type can be a proposition
