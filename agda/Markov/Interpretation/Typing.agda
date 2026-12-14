@@ -1,10 +1,12 @@
 {-# OPTIONS --safe #-}
 
-module Markov.Interpretation.Typing (Answer : Set) where
+open import Shared.Semantics.Types using (Seed)
+
+module Markov.Interpretation.Typing (S : Seed) (Answer : Set) where
 
 open import Markov.Interpretation.Cover Answer
-open import Markov.Interpretation.Semantics Answer
-open import Markov.Interpretation.Types Answer
+open import Markov.Interpretation.Semantics S Answer
+open import Markov.Interpretation.Types S Answer
 
 open import Data.Integer using (ℤ; +_)
 open import Data.List using ([]; _∷_; length; applyUpTo)
@@ -18,6 +20,7 @@ open import Shared.Kernel.Definition as Definition
 open import Shared.Kernel.Syntax as Syntax
 
 open At
+open Seed S using (repeats)
 
 private
   variable
@@ -124,6 +127,8 @@ module _ (l : ℤ) (η : Env 0) where
     to-type : Ty x₀ x₁ → Some (sameType l) (types η x₀ x₁)
     to-type nat = formed-type (c₀ (refl , refl))
     to-type tree = formed-type (c₁ (refl , refl))
+    to-type (seed ok) = formed-type (c₃ (_ , _ , _ , _ , refl , refl , tree ,
+      λ x → pure λ y → pure λ _ → pure (_ , _ , repeats ok x , repeats ok y , seed ok)))
     to-type (binder pi pd pf) = formed-type (c₂ (_ , _ , _ , _ , refl , refl , pd , family⁻ pd pf))
     to-type (binder isect pd pf) = formed-type (c₃ (_ , _ , _ , _ , refl , refl , pd , family⁻ pd pf))
     to-type (binder sigma pd pf) = formed-type (c₄ (_ , _ , _ , _ , refl , refl , pd , family⁻ pd pf))
@@ -147,6 +152,10 @@ module _ (l : ℤ) (η : Env 0) where
         pointwise x >>= λ atX → atX y >>= λ atXY →
           atXY (pd , e) >>= λ { (c , u , v , fc , au , bv , m) →
             pure (u , v , au , bv , in-fibre (pf x y e) fc m) }
+    member-formed (c₄ (_ , _ , a , b , refl , refl , refl , seed ok , everywhere)) =
+      seed ok , (everywhere Nil >>= λ atX → atX Nil >>= λ atXY →
+        atXY (tree , refl) >>= λ { (c , fc , q , m) →
+          uv′ q (seed ok) (⇓-deterministic fc (repeats ok Nil)) m })
     member-formed (c₄ (d , f , a , b , refl , refl , refl , binder isect pd pf , everywhere)) =
       binder isect pd pf , λ x y e i →
         everywhere x >>= λ atX → atX y >>= λ atXY →
@@ -202,6 +211,9 @@ module _ (l : ℤ) (η : Env 0) where
     to-member nat zero = pure (formed-member (c₀ (refl , refl , refl)))
     to-member nat (succ m) = pure (formed-member (c₁ (_ , _ , refl , refl , refl , nat , m)))
     to-member tree refl = pure (formed-member (c₂ (_ , refl , refl , refl)))
+    to-member (seed ok) h =
+      pure (formed-member (c₄ (_ , _ , _ , _ , refl , refl , refl , seed ok ,
+        λ x → pure λ y → pure λ _ → pure (_ , repeats ok x , seed ok , h))))
     to-member (binder pi pd pf) h =
       pure (formed-member (c₃ (_ , _ , _ , _ , refl , refl , refl , binder pi pd pf , pointwise)))
       where

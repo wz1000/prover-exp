@@ -5,12 +5,14 @@ open import Data.Nat using (ℕ; zero; suc)
 
 open import Shared.Kernel.Syntax as Syntax
 
-module Markov.Interpretation.Semantics (Answer : Set) where
+open import Shared.Semantics.Types using (Seed)
+
+module Markov.Interpretation.Semantics (S : Seed) (Answer : Set) where
 
 open import Shared.Kernel.Definition as Definition
 open import Shared.Evaluation.Evaluation as Evaluation using (Evalᵣ)
 open import Markov.Interpretation.Cover Answer
-open import Markov.Interpretation.Types Answer
+open import Markov.Interpretation.Types S Answer
 
 open import Data.Empty using (⊥)
 open import Data.Fin using (zero; suc)

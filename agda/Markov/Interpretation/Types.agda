@@ -1,6 +1,8 @@
 {-# OPTIONS --safe #-}
 
-module Markov.Interpretation.Types (Answer : Set) where
+open import Shared.Semantics.Types using (Seed)
+
+module Markov.Interpretation.Types (S : Seed) (Answer : Set) where
 
 open import Markov.Interpretation.Cover Answer
 open import Shared.Semantics.Types as Types public using
@@ -23,6 +25,7 @@ private
 
 open Ends
 open At
+open Seed S
 
 -- The types of level `n`, given those of each level below.
 module Level (n : ℕ) (Lower : ℕ → Rel) where
@@ -30,6 +33,7 @@ module Level (n : ℕ) (Lower : ℕ → Rel) where
     data Ty : Tree → Tree → Set where
       nat : Ty TNat TNat
       tree : Ty TTree TTree
+      seed : enabled → Ty loop loop
       binder :
         ∀ {s} (k : Binder s) (pd : Ty d d′) (pf : Fam pd f f′)
         → Ty (atom s ∙ d ∙ f ∙ Nil) (atom s ∙ d′ ∙ f′ ∙ Nil)
@@ -49,6 +53,7 @@ module Level (n : ℕ) (Lower : ℕ → Rel) where
     El : Ty A B → Rel
     El nat a b = Natural a b
     El tree a b = a ≡ b
+    El (seed _) a b = J (relation a b)
     El (binder pi pd pf) a b =
       ∀ x y (e : El pd x y) →
         J (Σ[ u ∈ Tree ] Σ[ v ∈ Tree ] (a · x ⇓ u) × (b · y ⇓ v) × Fibre (pf x y e) u v)
@@ -62,11 +67,25 @@ module Level (n : ℕ) (Lower : ℕ → Rel) where
     El (ident {a = a} {b = b} pt _ _) x y = (x ≡ TRefl) × (y ≡ TRefl) × El pt a b
     El (univ i _ _) a b = Lower i a b
 
+  private
+    intro : enabled → A ≡ loop → (p : Ty A B) → J (relation a b) → El p a b
+    intro ok refl (seed _) e = e
+    intro ok refl (binder isect tree h) e x y r i =
+      let t = out (h x y r) i in pure (intro ok (⇓-deterministic (onˡ t) (repeats ok x)) (ty t) e)
+
+    elim : enabled → A ≡ loop → (p : Ty A B) → El p a b → J (relation a b)
+    elim ok refl (seed _) e = e
+    elim ok refl (binder isect tree h) e =
+      let r = h Nil Nil refl in choose (plan r) >>= λ i →
+        let t = out r i in e Nil Nil refl i >>= elim ok (⇓-deterministic (onˡ t) (repeats ok Nil)) (ty t)
+
   -- Membership is of the type on the left: whatever it is the same as.
   mutual
     uv : (p : Ty A B) (q : Ty A B′) → El p a b → El q a b
     uv nat nat e = e
     uv tree tree e = e
+    uv (seed ok) q = intro ok refl q
+    uv p (seed ok) = elim ok refl p
     uv (binder pi pd pf) (binder pi qd qf) h x y e′ =
       let e = uv qd pd e′
        in mapJ (λ { (u , v , au , bv , m) → u , v , au , bv , atˡ (pf x y e) (qf x y e′) m }) (h x y e)
@@ -98,6 +117,7 @@ module Level (n : ℕ) (Lower : ℕ → Rel) where
       sym : Ty A B → Ty B A
       sym nat = nat
       sym tree = tree
+      sym (seed ok) = seed ok
       sym (binder k pd pf) =
         binder k (sym pd) λ x y e′ →
           reverse (pf y x (el-sym pd (sym-el⁻ pd e′)))
@@ -128,6 +148,7 @@ module Level (n : ℕ) (Lower : ℕ → Rel) where
       sym-el : (p : Ty A B) → El p a b → El (sym p) a b
       sym-el nat e = e
       sym-el tree e = e
+      sym-el (seed _) e = e
       sym-el (binder pi pd pf) h x y e′ =
         let e = sym-el⁻ pd e′
          in h x y e >>= λ { (u , v , au , bv , m) →
@@ -154,6 +175,7 @@ module Level (n : ℕ) (Lower : ℕ → Rel) where
       sym-el⁻ : (p : Ty A B) → El (sym p) a b → El p a b
       sym-el⁻ nat e = e
       sym-el⁻ tree e = e
+      sym-el⁻ (seed _) e = e
       sym-el⁻ (binder pi pd pf) h x y e =
         let e₀ = sym-el⁻ pd (sym-el pd e)
          in h x y (sym-el pd e) >>= λ { (u , v , au , bv , m) →
@@ -181,6 +203,7 @@ module Level (n : ℕ) (Lower : ℕ → Rel) where
       el-sym : (p : Ty A B) → El p a b → El p b a
       el-sym nat e = natural-sym e
       el-sym tree e = ≡-sym e
+      el-sym (seed _) e = mapJ symmetric e
       el-sym (binder pi pd pf) h x y e =
         let e′ = el-sym pd e
          in h y x e′ >>= λ { (u , v , au , bv , m) →
@@ -195,6 +218,7 @@ module Level (n : ℕ) (Lower : ℕ → Rel) where
       el-trans : (p : Ty A B) → El p a b → El p b c → El p a c
       el-trans nat e e′ = natural-trans e e′
       el-trans tree e e′ = ≡-trans e e′
+      el-trans (seed _) e e′ = e >>= λ r → mapJ (transitive r) e′
       el-trans (binder pi pd pf) h h′ x y e =
         let eyy = el-trans pd (el-sym pd e) e
          in h x y e >>= λ { (u , v , au , bv , m) →
@@ -244,6 +268,8 @@ module Level (n : ℕ) (Lower : ℕ → Rel) where
       trans : Ty A B → Ty B C → Ty A C
       trans nat nat = nat
       trans tree tree = tree
+      trans (seed _) q = q
+      trans p (seed _) = p
       trans (binder k pd pf) (binder _ qd qf) =
         binder k (trans pd qd) λ x y e →
           let e₁ = uv (trans pd qd) pd e
@@ -278,7 +304,7 @@ module Level (n : ℕ) (Lower : ℕ → Rel) where
     member : (p : Ty A B) → El p a b → Σ[ q ∈ Ty A A ] El q a b
     member p e = lrefl p , uv p (lrefl p) e
 
-open Level using (nat; tree; binder; ident; univ)
+open Level using (nat; tree; seed; binder; ident; univ)
 
 -- A type of a level is one of any level above that has the same levels
 -- below, and has the members it had.
@@ -298,6 +324,7 @@ module Lift
     lift : ₁.Ty A B → ₂.Ty A B
     lift nat = nat
     lift tree = tree
+    lift (seed ok) = seed ok
     lift (binder k pd pf) =
       binder k (lift pd) λ x y e′ →
         up-at (pf x y (lift-el⁻ pd e′))
@@ -321,6 +348,7 @@ module Lift
     lift-el : (p : ₁.Ty A B) → ₁.El p a b → ₂.El (lift p) a b
     lift-el nat e = e
     lift-el tree e = e
+    lift-el (seed _) e = e
     lift-el (binder pi pd pf) h x y e′ =
       let e = lift-el⁻ pd e′
        in h x y e >>= λ { (u , v , au , bv , m) →
@@ -346,6 +374,7 @@ module Lift
     lift-el⁻ : (p : ₁.Ty A B) → ₂.El (lift p) a b → ₁.El p a b
     lift-el⁻ nat e = e
     lift-el⁻ tree e = e
+    lift-el⁻ (seed _) e = e
     lift-el⁻ (binder pi pd pf) h x y e =
       let e₀ = lift-el⁻ pd (lift-el pd e)
        in h x y (lift-el pd e) >>= λ { (u , v , au , bv , m) →

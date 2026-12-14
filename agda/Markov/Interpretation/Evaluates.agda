@@ -1,10 +1,12 @@
 {-# OPTIONS --safe #-}
 
-module Markov.Interpretation.Evaluates (Answer : Set) where
+open import Shared.Semantics.Types using (Seed)
+
+module Markov.Interpretation.Evaluates (S : Seed) (Answer : Set) where
 
 open import Shared.Kernel.Syntax as Syntax
 open import Markov.Interpretation.Cover Answer
-open import Markov.Interpretation.Semantics Answer
+open import Markov.Interpretation.Semantics S Answer
 
 open import Data.List using ([]; _∷_; length)
 open import Data.Product using (_×_; _,_; proj₁; proj₂)

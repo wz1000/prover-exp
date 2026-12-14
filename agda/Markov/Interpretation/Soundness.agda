@@ -1,10 +1,12 @@
 {-# OPTIONS --safe #-}
 
-module Markov.Interpretation.Soundness (Answer : Set) where
+open import Shared.Semantics.Types using (Seed)
+
+module Markov.Interpretation.Soundness (S : Seed) (Answer : Set) where
 
 open import Shared.Kernel.Syntax as Syntax
 open import Markov.Interpretation.Cover Answer
-open import Markov.Interpretation.Semantics Answer
+open import Markov.Interpretation.Semantics S Answer
 open import Shared.Evaluation.Evaluation as Evaluation using (eval-sound)
 import Markov.Interpretation.Evaluates
 import Markov.Interpretation.Typing
@@ -33,9 +35,9 @@ private
 
   unfolds : ∀ p args → length args ≡ arity p → ∀ η →
     (⟦ unfold p args ⟧ η → J (⟦ Atomic p args ⟧ η)) × (⟦ Atomic p args ⟧ η → J (⟦ unfold p args ⟧ η))
-  unfolds Evaluates args len η = Markov.Interpretation.Evaluates.unfolds Answer args len η
-  unfolds (SameType l) args len η = both (Markov.Interpretation.Typing.unfolds-type Answer l η args len)
-  unfolds (SameMember l) args len η = both (Markov.Interpretation.Typing.unfolds-member Answer l η args len)
+  unfolds Evaluates args len η = Markov.Interpretation.Evaluates.unfolds S Answer args len η
+  unfolds (SameType l) args len η = both (Markov.Interpretation.Typing.unfolds-type S Answer l η args len)
+  unfolds (SameMember l) args len η = both (Markov.Interpretation.Typing.unfolds-member S Answer l η args len)
 
   -- A hypothesis that was discharged, back among the others.
   restore : ∀ {η} p {g} → ⟦ p ⟧ η → Every (λ h → ⟦ h ⟧ η) (delete p g) → Every (λ h → ⟦ h ⟧ η) g

@@ -1,6 +1,8 @@
 {-# OPTIONS --safe #-}
 
-module Markov.Interpretation.Consistency (Answer : Set) where
+open import Shared.Semantics.Types using (Seed)
+
+module Markov.Interpretation.Consistency (S : Seed) (Answer : Set) where
 
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.List using (_∷_)
@@ -11,9 +13,9 @@ open import Data.Product using (_,_)
 open import Shared.Evaluation.Evaluation as Evaluation
 open import Markov.Interpretation.Cover Answer
 open import Markov.Kernel.Principle
-open import Markov.Interpretation.Semantics Answer
-open import Markov.Interpretation.Soundness Answer
-open import Markov.Interpretation.Types Answer using (Natural; module OfLevel)
+open import Markov.Interpretation.Semantics S Answer
+open import Markov.Interpretation.Soundness S Answer
+open import Markov.Interpretation.Types S Answer using (Natural; module OfLevel)
 open import Shared.Kernel.Rules as Rules using (_⊢_)
 open import Shared.Kernel.Syntax as Syntax
 

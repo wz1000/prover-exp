@@ -21,8 +21,8 @@ open import Shared.Evaluation.Decision as Decision using (evaluates?)
 open import Shared.Evaluation.Evaluation as Evaluation using (Evalᵣ; app; quote′; var-here; var-there)
 open import Shared.Kernel.Definition as Definition using (below)
 import Markov.Interpretation.Cover as C
-import Markov.Interpretation.Semantics as M
-import Markov.Interpretation.Types as T
+import Markov.Interpretation.Semantics as Semantics
+import Markov.Interpretation.Types as Local
 open import Markov.Kernel.Principle
 open import Markov.Kernel.Discharge using (conditional-proof; valid-given-axiom)
 open import Markov.Interpretation.Soundness using (sound)
@@ -35,6 +35,9 @@ import Shared.Semantics.Types as Types
 open Types using (_·_⇓_; pi; both)
 
 private
+  module M (R : Set) = Semantics Types.noSeed R
+  module T (R : Set) = Local Types.noSeed R
+
   variable
     n : ℕ
     p q : Fm n
@@ -146,7 +149,7 @@ extract (on-sequences {l = l} {s} {t} a) η d x =
   extract a η λ R → C._>>=_ R (d R) λ f → f (give-seq R l s t η x)
 
 positive-sound : Principle m → Goal goal → (m ∷ []) ⊢ goal → ∀ η → ⟦ goal ⟧ η
-positive-sound ax shape d η = extract shape η λ R → with-markov R ax d η []
+positive-sound ax shape d η = extract shape η λ R → with-markov Types.noSeed R ax d η []
 
 conditional : Principle m → Goal goal → [] ⊢ Imp m goal → ∀ η → ⟦ goal ⟧ η
 conditional {m} ax shape d = positive-sound ax shape (impE d (assume m))
@@ -159,7 +162,7 @@ total : ∀ {l} {f : Tm 0} → Principle m → (m ∷ []) ⊢ EqMember l Baire f
 total {l = l} ax d η = Sequences.total l (positive-sound ax sequence d η)
 
 markov-rule : Positive goal → [] ⊢ Imp (Imp goal Bot) Bot → ∀ η → ⟦ goal ⟧ η
-markov-rule {goal} shape d η = C.run R (sound R d η []) λ h →
+markov-rule {goal} shape d η = C.run R (sound Types.noSeed R d η []) λ h →
   C.run R (h λ a → C.abort R (read R shape η a)) ⊥-elim
   where R = ⟦ goal ⟧ η
 
