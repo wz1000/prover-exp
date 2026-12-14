@@ -1,0 +1,137 @@
+import traps
+import ../Reflection/liftedzero
+
+notation tripleCode(a, b, c) := Pair a (Pair b (Pair c (Quote Nil)))
+
+notation nextCode() :=
+  tripleCode(Quote Isect, Quote Tree,
+    tripleCode(Quote Clo, tripleCode(Var 3, Var 0, Var 5), Var 5))
+
+notation nodeBody() :=
+  Split (App (Var 1) (Pair (Var 2) (Var 0))) nextCode() (Quote Nat)
+
+notation fibres(s, x) := Clo [s, x, nodeBody()] nodeBody()
+notation node(s, x) := every(fibres(s, x))
+
+notation builder() :=
+  Clo Nil (Split (Var 0)
+    tripleCode(Quote Isect, Quote Tree, Lam tripleCode(Var 0, Var 1, Quote nodeBody()) nodeBody())
+    (Quote Nat))
+
+theorem building_a_node : forall s x. applies(builder(), s :: x, node(s, x))
+proof
+  intro s x evaluate
+qed
+
+theorem a_branch_returns_the_child :
+  forall s x i y t. applies(s, x :: i, y :: t) -> applies(fibres(s, x), i, node(s, y))
+proof
+  intro s x i y t step
+  cases step as [k ran] symex ran depth 1
+  evaluate
+qed
+
+theorem a_leaf_returns_the_numbers :
+  forall s x i v. applies(s, x :: i, v) -> atomic(v) -> applies(fibres(s, x), i, Nat)
+proof
+  intro s x i v step atom
+  cases step as [k ran] symex ran depth 1
+  evaluate
+qed
+
+define answers(s, x) := forall i. exists v. applies(s, x :: i, v)
+define enumerated(s, y, x) := exists i t. applies(s, x :: i, y :: t)
+
+theorem children_form_a_family :
+  forall s x. answers(s, x) -> (forall y. enumerated(s, y, x) -> node(s, y) type at 0) ->
+    family(fibres(s, x))
+proof
+  intro s x total below i
+  cases total[i] as [v ran]
+  cases a_tree_is_a_pair_or_not[v] as [y t pair]
+  { rewrite pair in ran
+    exists node(s, y)
+    split { exact a_branch_returns_the_child ran }
+    { apply below[y] exists i t exact ran } }
+  { exists Nat
+    split { exact a_leaf_returns_the_numbers ran h } { constructor nat } }
+qed
+
+theorem forming_a_node :
+  forall s x. answers(s, x) -> (forall y. enumerated(s, y, x) -> node(s, y) type at 0) ->
+    node(s, x) type at 0
+proof
+  intro s x total below
+  exact every_is_a_type (children_form_a_family[s, x] total below)
+qed
+
+theorem formation_descends :
+  forall s x y. node(s, x) type at 0 -> enumerated(s, y, x) -> node(s, y) type at 0
+proof
+  intro s x y formed edge
+  cases edge as [i t ran]
+  cases a_type_that_is_every_has_types_at_level_zero[fibres(s, x), i] formed as [c made valid]
+  rewrite (a_program_returns_one_value made (a_branch_returns_the_child ran)) in valid
+  exact valid
+qed
+
+theorem a_fibre_requires_an_answer :
+  forall s x i c. applies(fibres(s, x), i, c) -> exists v. applies(s, x :: i, v)
+proof
+  intro s x i c made
+  cases made as [k ran]
+  symex ran depth 2
+  { find Eval fuel ((x :: i) :: env) body reply as call
+    exists reply evaluate }
+  { find Eval fuel ((x :: i) :: env) body reply as call
+    exists reply evaluate }
+qed
+
+theorem formation_requires_all_answers :
+  forall s x. node(s, x) type at 0 -> answers(s, x)
+proof
+  intro s x formed i
+  cases a_type_that_is_every_has_types_at_level_zero[fibres(s, x), i] formed as [c made valid]
+  exact a_fibre_requires_an_answer made
+qed
+
+theorem node_membership_descends :
+  forall s x y a b. a = b in node(s, x) at 0 -> enumerated(s, y, x) -> a = b in node(s, y) at 0
+proof
+  intro s x y a b member edge
+  cases edge as [i t ran]
+  exact every_holds_of_each member (a_branch_returns_the_child ran)
+qed
+
+theorem an_exit_requires_equal_numbers :
+  forall s x i v a b. a = b in node(s, x) at 0 -> applies(s, x :: i, v) -> atomic(v) ->
+    a = b in Nat at 0
+proof
+  intro s x i v a b member ran atom
+  exact every_holds_of_each member (a_leaf_returns_the_numbers ran atom)
+qed
+
+theorem forming_a_node_with_equal_numbers :
+  forall s x a b. answers(s, x) -> a = b in Nat at 0 ->
+    (forall y. enumerated(s, y, x) -> node(s, y) type at 0 /\ a = b in node(s, y) at 0) ->
+    node(s, x) type at 0 /\ a = b in node(s, x) at 0
+proof
+  intro s x a b total numbers below
+  have formed : node(s, x) type at 0 {
+    apply forming_a_node[s, x] total
+    intro y edge cases below[y] edge as [valid member] exact valid
+  }
+  split { exact formed }
+  { constructor isect
+    intro i j same
+    invert same
+    cases total[i] as [v ran]
+    cases a_tree_is_a_pair_or_not[v] as [y t pair]
+    { rewrite pair in ran
+      have edge : enumerated(s, y, x) { exists i t exact ran }
+      cases below[y] edge as [valid member]
+      exists node(s, y)
+      split { exact a_branch_returns_the_child ran } { exact member } }
+    { exists Nat split { exact a_leaf_returns_the_numbers ran h } { exact numbers } }
+  }
+qed
