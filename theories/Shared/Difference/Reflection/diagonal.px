@@ -1,0 +1,56 @@
+import certificate
+
+def markBy = fun c i -> case evalAt i [] c of { Some v -> True ; _ -> False }
+
+def markFirst = fun s i j ->
+  if s i == True then (if s j == True then less j i else True)
+  else (if s j == True then False else less i j)
+
+def switchOrder = fun c -> markFirst (markBy c)
+
+theorem building_the_switched_order : forall c. applies(switchOrder, c, switched(c))
+proof
+  intro c evaluate
+qed
+
+notation waitFor(f) :=
+  Clo [f] code[x, f](case f (switchOrder (App (Quote x) (Quote x))) of { True -> True })
+
+notation challenge(f) := App (Quote waitFor(f)) (Quote waitFor(f))
+
+theorem the_challenge_waits_for_approval :
+  forall f. (halts(challenge(f)) -> applies(f, switched(challenge(f)), True)) /\
+    (applies(f, switched(challenge(f)), True) -> halts(challenge(f)))
+proof
+  intro f
+  split
+  { intro hit cases hit as [k v run]
+    symex run depth 6 opaque switchOrder
+    find Eval depth1 [challenge1] code1 order as made
+    have same : applies(switchOrder, challenge(f), order) { evaluate }
+    rewrite <- (evaluates_one_value same building_the_switched_order[challenge(f)]) evaluate }
+  { intro yes have build := building_the_switched_order[challenge(f)]
+    cases yes as [k run] symex run depth 1 have result : applies(waitFor(f), waitFor(f), True) { evaluate }
+    cases result as [depth1 proof1] exists depth1 True exact proof1 }
+qed
+
+define soundOrderTest(f) :=
+  forall c. applies(f, switched(c), True) -> programInduction(switched(c))
+
+theorem every_sound_test_misses_a_standard_order :
+  forall f. soundOrderTest(f) ->
+    not applies(f, switched(challenge(f)), True) /\
+    not halts(challenge(f)) /\
+    presentation(countingStack(), switched(challenge(f)), parity) /\
+    (forall i j. (precedes(switched(challenge(f)), i, j) -> before(i, j)) /\
+      (before(i, j) -> precedes(switched(challenge(f)), i, j)))
+proof
+  intro f sound cases the_challenge_waits_for_approval[f] as [approved stops]
+  cases induction_on_the_switched_order_is_exactly_nonhalting[challenge(f)] as [loops valid]
+  have missed : not applies(f, switched(challenge(f)), True) {
+    intro yes exact loops (sound[challenge(f)] yes) (stops yes) }
+  have never : not halts(challenge(f)) { intro hit exact missed (approved hit) }
+  split { exact missed } { split { exact never }
+    { split { exact looping_certifies_the_ordinary_stack never }
+      { intro i j exact looping_preserves_the_natural_order[challenge(f), i, j] never } } }
+qed
