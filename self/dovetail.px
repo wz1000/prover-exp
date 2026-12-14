@@ -8,6 +8,8 @@ def trial = fun f candidate ->
     ; _ -> None
     }
 
-def dovetail = fun u f ->
+def findInput = fun u f ->
   case search (trial f) (u :: S :: Z) of
-    { t :: a -> case trial f t of { Some b -> b } }
+    { (k :: x) :: a -> case trial f (k :: x) of { Some True -> x } }
+
+def dovetail = fun u f -> let hit = findInput u f in True

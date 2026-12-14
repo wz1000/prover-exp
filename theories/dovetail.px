@@ -82,8 +82,8 @@ proof
   split { evaluate } { evaluate }
 qed
 
-theorem dovetail_finds_every_success_over_its_stock :
-  forall u f x. builtFrom(u, x) -> returns1(f, x, True) -> returns2(dovetail, u, f, True)
+theorem a_successful_input_is_found :
+  forall u f x. builtFrom(u, x) -> returns1(f, x, True) -> exists y. returns2(findInput, u, f, y)
 proof
   intro u f x made success
   cases a_trial_can_use_a_stocked_depth made success as [n candidate passed]
@@ -104,8 +104,33 @@ proof
   have checked := fromTrial tested
   cases what_passes_a_trial_returns_true checked as [bound input shape yes accepted]
   rewrite yes in checked
+  rewrite shape in checked
+  rewrite shape in searching
+  exists input
   cases applied as [level run]
   symex run depth 2
+  evaluate
+qed
+
+theorem the_input_found_succeeds :
+  forall u f x. returns2(findInput, u, f, x) -> returns1(f, x, True)
+proof
+  intro u f x succeeded
+  cases succeeded as [k run]
+  symex run depth 6 opaque search trial
+  find Eval levelR [depth1 :: x, f] bodyR (Some True) as passed
+  have checked : returns2(trial, f, depth1 :: x, Some True) { evaluate }
+  cases what_passes_a_trial_returns_true checked as [bound input shape yes accepted]
+  cases shape as [sameDepth sameInput]
+  rewrite sameInput
+  exists bound exact accepted
+qed
+
+theorem dovetail_finds_every_success_over_its_stock :
+  forall u f x. builtFrom(u, x) -> returns1(f, x, True) -> returns2(dovetail, u, f, True)
+proof
+  intro u f x made ran
+  cases a_successful_input_is_found made ran as [y found]
   evaluate
 qed
 
@@ -114,10 +139,8 @@ theorem dovetail_only_returns_on_success :
 proof
   intro u f b succeeded
   cases succeeded as [k run]
-  symex run depth 6 opaque search trial
-  find Eval levelR [candidate, f] bodyR (Some b) as passed
-  have checked : returns2(trial, f, candidate, Some b) { evaluate }
-  cases what_passes_a_trial_returns_true checked as [bound input shape yes accepted]
-  exists input bound
-  exact accepted
+  symex run depth 3 opaque findInput
+  find Eval levelR [f, u] bodyR input as passed
+  have found : returns2(findInput, u, f, input) { evaluate }
+  exists input exact the_input_found_succeeds found
 qed

@@ -242,6 +242,7 @@ orbits = withResource ((.context.globals) <$> loaded "examples/orbits.px") (cons
         , testCase "a partial test cannot block later candidates" $ do
             let loop = CApp selfApply selfApply
                 onPair = Clo Nil (CSplit (CVar Zero) (CQuote "True") loop)
+            call "findInput" ["p", onPair] >>= (@?= "p" :. "p")
             call "dovetail" ["p", onPair] >>= (@?= "True")
         , testCase "EvalRun sees an atom and charges the original steps" $ do
             let code = CSplit (CQuote "p") (CQuote "wrong") (CQuote "p")
