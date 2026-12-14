@@ -2,53 +2,7 @@ import demands
 import interface
 import ../Search/dovetail
 
-def snapshot = fun e s -> collect e s (S :: s)
-
-theorem snapshot_agrees_with_the_view :
-  forall e s ys. tick(s) -> applies(view(e), s, ys) -> returns2(snapshot, e, s, ys)
-proof
-  intro e s ys number listed
-  cases collecting_bounded_observations[S :: s, s, e] (next_tick number) as [xs ran safe complete]
-  have also : applies(view(e), s, xs) { evaluate }
-  rewrite (evaluates_one_value listed also) evaluate
-qed
-
-theorem snapshots_are_sound :
-  forall e s ys. tick(s) -> returns2(snapshot, e, s, ys) -> covers(e, ys)
-proof
-  intro e s ys number taken
-  cases a_view_always_returns[e, s] number as [xs listed safe]
-  have also := snapshot_agrees_with_the_view[e, s, xs] number listed
-  rewrite (evaluates_one_value taken also) exact safe
-qed
-
-def probe = fun params -> case params of
-  { h :: e :: r -> fun arg -> case arg of
-    { seed :: s -> case madeOf (S :: Z) seed of
-        { True -> case isNumber s of
-            { True -> case h seed of
-                { rank :: xs -> if rank == r then included xs (snapshot e s) else False }
-            }
-        }
-    } }
-
-notation checkDemand(h, e, r) :=
-  Clo [h, r, e] code[arg, h, r, e](case arg of
-    { seed :: s -> case madeOf (S :: Z) seed of
-        { True -> case isNumber s of
-            { True -> case h seed of
-                { rank :: xs -> if rank == r then included xs (snapshot e s) else False }
-            }
-        }
-    })
-
 def seekRank = fun h e r -> dovetail (S :: Z) (probe (h :: e :: r))
-
-theorem making_a_probe :
-  forall h e r. applies(probe, h :: e :: r, checkDemand(h, e, r))
-proof
-  intro h e r evaluate
-qed
 
 theorem every_open_hit_has_a_successful_probe :
   forall h e r. openHit(h, e, r) -> exists arg. ticket(arg) /\ applies(checkDemand(h, e, r), arg, True)

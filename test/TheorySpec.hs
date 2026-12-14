@@ -318,49 +318,54 @@ tests =
                 `Imp` (All "yes" . All "no")
                   (applies (bound I2) (bound I1) "True" `Imp` applies (bound I2) (bound IZ) "True")
         ]
-    , sharing "difference hierarchy" $ \theories ->
-        [ rests theories "theories/Shared/Difference/copy.px" "one_triple_suffices_for_all_stages_at_omega"
-        , rests theories "theories/Shared/Difference/matrix.px" "a_colour_wins_exactly_when_it_is_the_answer"
-        , rests theories "theories/Shared/Difference/interface.px" "a_classification_depends_only_on_observations"
-        , rests theories "theories/Shared/Difference/reverse.px" "uniform_reverse"
-        , rests theories "theories/Shared/Difference/pullback.px" "rank_search_returns_only_on_a_hit"
-        , rests theories "theories/Shared/Difference/demands.px" "coverage_has_a_finite_witness"
-        , rests theories "theories/Shared/Difference/forward.px" "uniform_forward"
-        , rests theories "theories/Shared/Difference/tracker.px" "tracking_preserves_index_correctness"
-        , rests theories "theories/Shared/Difference/scan.px" "each_new_scan_respects_the_previous_minimum"
-        , rests theories "theories/Shared/Difference/minimum.px" "a_bound_rules_out_a_lower_report"
-        , rests theories "theories/Shared/Difference/omega.px" "uniform_omega_translation"
-        , rests theories "theories/Shared/Difference/ranked.px" "scoring_preserves_both_outcomes"
-        , rests theories "theories/Shared/Difference/score.px" "lower_cost_beats_either_vote"
-        , rests theories "theories/Shared/Difference/slice.px" "no_slice_hit_gives_the_default"
-        , rests theories "theories/Shared/Difference/table.px" "computing_a_table"
-        , rests theories "theories/Shared/Difference/voting.px" "the_empty_vote"
-        , rests theories "theories/Shared/Difference/gate.px" "identical_votes_agree"
-        , rests theories "theories/Shared/Difference/cost.px" "an_improvement_on_the_left_lowers_the_cost"
-        , rests theories "theories/Shared/Difference/cell.px" "computing_a_cell"
-        , rests theories "theories/Shared/Difference/history.px" "compatibility_is_a_finite_positive_test"
-        , rests theories "theories/Shared/Difference/switching.px" "the_machine_always_returns"
-        , rests theories "theories/Shared/Difference/trace.px" "an_unbeaten_copy_forces_the_answer"
-        , rests theories "theories/Shared/Difference/observations.px" "bounded_simulation_preserves_the_name"
-        , rests theories "theories/Shared/Difference/catalog.px" "each_program_supplies_its_own_slice"
-        , rests theories "theories/Shared/Difference/clock.px" "a_tick_bounds_every_depth"
-        , testCase "observations, rank changes and finite tickets" $ do
-            example <- theories "examples/Shared/Difference/omega.px"
-            Map.lookup "main" example.context.globals
-              @?= Just
-                ( list
-                    [ list ["Found", "Found"]
-                    , "Default"
-                    , "Odd" :. numeral 3
-                    , "Even" :. numeral 2
-                    , "Odd" :. numeral 1
-                    , list [numeral 3]
-                    , list [numeral 4, "Necessary", "Necessary"]
-                    , "True"
-                    , "False"
-                    , "True"
-                    ]
-                )
+    , testGroup
+        "difference hierarchy"
+        [ sharing "forward" $ \theories ->
+            [ rests theories "theories/Shared/Difference/copy.px" "one_triple_suffices_for_all_stages_at_omega"
+            , rests theories "theories/Shared/Difference/matrix.px" "a_colour_wins_exactly_when_it_is_the_answer"
+            , rests theories "theories/Shared/Difference/interface.px" "a_classification_depends_only_on_observations"
+            , rests theories "theories/Shared/Difference/demands.px" "making_a_probe"
+            , rests theories "theories/Shared/Difference/forward.px" "uniform_forward"
+            , rests theories "theories/Shared/Difference/tracker.px" "tracking_preserves_index_correctness"
+            , rests theories "theories/Shared/Difference/scan.px" "each_new_scan_respects_the_previous_minimum"
+            , rests theories "theories/Shared/Difference/minimum.px" "a_bound_rules_out_a_lower_report"
+            , rests theories "theories/Shared/Difference/omega.px" "uniform_omega_translation"
+            , rests theories "theories/Shared/Difference/ranked.px" "scoring_preserves_both_outcomes"
+            , rests theories "theories/Shared/Difference/score.px" "lower_cost_beats_either_vote"
+            , rests theories "theories/Shared/Difference/slice.px" "no_slice_hit_gives_the_default"
+            , rests theories "theories/Shared/Difference/table.px" "computing_a_table"
+            , rests theories "theories/Shared/Difference/voting.px" "the_empty_vote"
+            , rests theories "theories/Shared/Difference/gate.px" "identical_votes_agree"
+            , rests theories "theories/Shared/Difference/cost.px" "an_improvement_on_the_left_lowers_the_cost"
+            , rests theories "theories/Shared/Difference/cell.px" "computing_a_cell"
+            , rests theories "theories/Shared/Difference/history.px" "compatibility_is_a_finite_positive_test"
+            , rests theories "theories/Shared/Difference/switching.px" "the_machine_always_returns"
+            , rests theories "theories/Shared/Difference/trace.px" "an_unbeaten_copy_forces_the_answer"
+            , rests theories "theories/Shared/Difference/observations.px" "bounded_simulation_preserves_the_name"
+            , rests theories "theories/Shared/Difference/catalog.px" "each_program_supplies_its_own_slice"
+            , rests theories "theories/Shared/Difference/clock.px" "a_tick_bounds_every_depth"
+            , testCase "observations, rank changes and finite tickets" $ do
+                example <- theories "examples/Shared/Difference/omega.px"
+                Map.lookup "main" example.context.globals
+                  @?= Just
+                    ( list
+                        [ list ["Found", "Found"]
+                        , "Default"
+                        , "Odd" :. numeral 3
+                        , "Even" :. numeral 2
+                        , "Odd" :. numeral 1
+                        , list [numeral 3]
+                        , list [numeral 4, "Necessary", "Necessary"]
+                        , "True"
+                        , "False"
+                        , "True"
+                        ]
+                    )
+            ]
+        , sharing "reverse" $ \theories ->
+            [ rests theories "theories/Shared/Difference/reverse.px" "uniform_reverse"
+            , rests theories "theories/Shared/Difference/pullback.px" "rank_search_returns_only_on_a_hit"
+            ]
         ]
     , testGroup
         "interpreter"

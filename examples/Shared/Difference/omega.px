@@ -1,5 +1,5 @@
 import ../../../theories/Shared/Difference/forward
-import ../../../theories/Shared/Difference/pullback
+import ../../../theories/Shared/Difference/demands
 
 def partialName = fun i ->
   if i == 0 then (fun x -> x x) (fun x -> x x) else [Found]
