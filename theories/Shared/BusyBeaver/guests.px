@@ -1,0 +1,114 @@
+import last
+import ../Search/atoms
+import ../Evaluation/deciding
+
+def rec guest = fun n args -> case args of
+  { stock :: i -> case readPair i of
+      { 0 :: a -> fetch stock a
+      ; (S :: l) :: r -> case n of
+          { 0 -> None
+          ; S :: m -> case guest m (stock :: l) of
+              { Some x -> case guest m (stock :: r) of
+                  { Some y -> Some (x :: y) ; _ -> None }
+              ; _ -> None } } } }
+
+define slot(n, stock, i, v) := returns2(guest, n, stock :: i, v)
+define decidedSlot(n, stock, i) := slot(n, stock, i, None) \/ (exists c. slot(n, stock, i, Some c))
+
+theorem an_entry_in_the_stock :
+  forall n stock i a. address(i, 0, a) -> decidedSlot(n, stock, i)
+proof
+  intro n stock i a cell
+  cases cell as [number zero isA read write]
+  cases fetching_finds_a_variable[stock, a, 0] as [w result found]
+  cases found as [v shape run]
+  { rewrite shape in result right exists v evaluate }
+  { rewrite v in result left evaluate }
+qed
+
+theorem combining_two_guests :
+  forall m stock i l r. address(i, S :: l, r) ->
+    decidedSlot(m, stock, l) -> decidedSlot(m, stock, r) -> decidedSlot(S :: m, stock, i)
+proof
+  intro m stock i l r cell first second
+  cases cell as [number isL isR read write]
+  cases first as [x slotX]
+  { have missing : slot(m, stock, l, None) { exists x exact slotX }
+    left evaluate }
+  { cases second as [y slotY]
+    { have missing : slot(m, stock, r, None) { exists y exact slotY }
+      left evaluate }
+    { right exists (x :: y) evaluate } }
+qed
+
+theorem each_guest_slot_is_decided :
+  forall n stock i. tick(n) -> tick(i) -> decidedSlot(n, stock, i)
+proof
+  intro n
+  induction n as tag rest forTag ih
+  { intro stock i number isI
+    cases number as [d run] symex run depth 5 opaque isNumber
+    cases every_number_reads_a_pair isI as [col row cell]
+    cases cell as [valid isC isR read write]
+    cases tick_cases isC as [prev shape isP]
+    { rewrite h in cell exact an_entry_in_the_stock[0, stock, i, row] cell }
+    { rewrite shape in read left evaluate } }
+  { intro stock i number isI
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have smaller : tick(rest) { evaluate }
+    cases every_number_reads_a_pair isI as [col row cell]
+    cases cell as [valid isC isR read write]
+    cases tick_cases isC as [prev shape isP]
+    { rewrite h in cell exact an_entry_in_the_stock[S :: rest, stock, i, row] cell }
+    { rewrite shape in cell
+      exact combining_two_guests cell (ih[stock, prev] smaller isP) (ih[stock, row] smaller isR) } }
+qed
+
+define hasStock(stock, c) :=
+  forall x. returns2(occurs, x, c, True) -> exists a. tick(a) /\ returns2(fetch, stock, a, Some x)
+
+define permanentGuest(stock, i, c, b) :=
+  tick(i) /\ tick(b) /\ (forall n. tick(n) -> byTick(b, n) -> slot(n, stock, i, Some c))
+
+theorem a_pair_has_a_permanent_slot :
+  forall stock x y l r a b. permanentGuest(stock, l, x, a) -> permanentGuest(stock, r, y, b) ->
+    exists i k. permanentGuest(stock, i, x :: y, k)
+proof
+  intro stock x y l r a b fst snd
+  cases fst as [isL isA leftSlot] cases snd as [isR isB rightSlot]
+  cases ticks_meet isA isB as [k isK afterA afterB]
+  cases every_pair_has_a_code (next_tick isL) isR as [i cell]
+  cases cell as [isI successor second read write]
+  exists i (S :: k) split { exact isI }
+  { split { exact next_tick isK }
+    { intro n isN high
+      have below := a_successor_bound_is_strict isK isN high
+      cases tick_cases isN as [m shape isM]
+      { rewrite h in below exfalso exact none_before_zero below }
+      { rewrite shape in below rewrite shape
+        have level := before_a_successor isK isM below
+        have first := leftSlot isM (ticks_compose isA isK isM afterA level)
+        have last := rightSlot isM (ticks_compose isB isK isM afterB level)
+        evaluate } } }
+qed
+
+theorem every_program_over_the_stock_has_a_permanent_slot :
+  forall c stock. hasStock(stock, c) -> exists i b. permanentGuest(stock, i, c, b)
+proof
+  intro c
+  induction c as x y ihX ihY
+  { intro stock enough
+    have occursHere : returns2(occurs, c, c, True) { evaluate_by_cases closed occurs }
+    cases enough occursHere as [a isA found]
+    cases every_pair_has_a_code first_tick isA as [i cell]
+    cases cell as [isI zero second read write]
+    exists i 0 split { exact isI }
+    { split { exact first_tick } { intro n isN high evaluate } } }
+  { intro stock enough
+    have first : hasStock(stock, x) {
+      intro a seen exact enough (what_occurs_in_the_first_occurs_in_the_pair[a, x, y] seen) }
+    have second : hasStock(stock, y) {
+      intro a seen exact enough (what_occurs_in_the_second_occurs_in_the_pair[a, x, y] seen) }
+    cases ihX first as [l a fst] cases ihY second as [r b snd]
+    exact a_pair_has_a_permanent_slot fst snd }
+qed
