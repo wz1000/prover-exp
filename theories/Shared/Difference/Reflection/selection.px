@@ -1,0 +1,60 @@
+import induction
+import ../Selection/least
+
+define allOutcomes(lt) := forall p e. indexOutcome(lt, p, e)
+
+theorem deciding_outcomes_requires_stream_lpo :
+  forall lt. allOutcomes(lt) -> streamLPO()
+proof
+  intro lt decide apply deciding_hits_gives_stream_lpo
+  intro p e cases decide[p, e] as [n hit least]
+  { left exists n exact hit }
+  { right exact h }
+qed
+
+def everyRank = fun z -> case z of { [e, i] -> i }
+
+theorem reporting_every_rank : forall e i. tick(i) -> indexHit(everyRank, e, i)
+proof
+  intro e i number exists i split { exact number } { split { exact number } { evaluate } }
+qed
+
+theorem outcomes_on_the_switched_order_exclude_halting :
+  forall c. indexOutcome(switched(c), everyRank, Nil) -> not halts(c)
+proof
+  intro c result halting
+  cases result as [i hit least]
+  { cases hit as [seed valid isI call]
+    cases halting_removes_every_minimum_of_the_order halting isI as [j isJ earlier]
+    exact least (reporting_every_rank[Nil, j] isJ) earlier }
+  { apply result1 exists 0 exact reporting_every_rank[Nil, 0] first_tick }
+qed
+
+theorem the_switched_order_has_outcomes_exactly_with_lpo_and_nonhalting :
+  forall c. (allOutcomes(switched(c)) -> streamLPO() /\ not halts(c)) /\
+    (streamLPO() /\ not halts(c) -> allOutcomes(switched(c)))
+proof
+  intro c split
+  { intro decide split
+    { exact deciding_outcomes_requires_stream_lpo decide }
+    { exact outcomes_on_the_switched_order_exclude_halting[c] decide[everyRank, Nil] } }
+  { intro both p e cases both as [lpo never]
+    cases (stream_lpo_selects_a_least_rank lpo)[p, e] as [n hit least]
+    { left exists n split { exact hit }
+      { intro m other earlier
+        cases looping_preserves_the_natural_order[c, m, n] never as [read write]
+        exact least other (read earlier) } }
+    { right exact h } }
+qed
+
+theorem separating_induction_from_selection :
+  forall c. (allOutcomes(switched(c)) -> programInduction(switched(c)) /\ streamLPO()) /\
+    (programInduction(switched(c)) /\ streamLPO() -> allOutcomes(switched(c)))
+proof
+  intro c
+  cases the_switched_order_has_outcomes_exactly_with_lpo_and_nonhalting[c] as [need enough]
+  cases induction_on_the_switched_order_is_exactly_nonhalting[c] as [loops rule]
+  split
+  { intro decide cases need decide as [lpo never] split { exact rule never } { exact lpo } }
+  { intro both cases both as [valid lpo] apply enough split { exact lpo } { exact loops valid } }
+qed
