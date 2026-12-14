@@ -1,0 +1,11 @@
+import dovetail
+import orbits
+
+-- Slots may be reused or skipped. The bound is part of the candidate.
+def rec fits = fun width t ->
+  case t of
+    { x :: y ->
+        if x == Slot then (if y == Slot then True else less y width)
+        else if fits width x then fits width y else False
+    ; _ -> if t == Slot then False else True
+    }

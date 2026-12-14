@@ -1,0 +1,272 @@
+import ../self/packets
+import orbits
+import dovetail
+
+define absentFrom(names, x) := returns2(position, names, x, None)
+define occursIn(x, t) := returns2(occurs, x, t, True)
+define outside(names, fixed) := forall x. occursIn(x, fixed) -> absentFrom(names, x)
+define coversTree(names, fixed, t) :=
+  forall x. occursIn(x, t) -> absentFrom(names, x) -> occursIn(x, fixed)
+define extendsNames(old, more) := forall x. absentFrom(more, x) -> absentFrom(old, x)
+
+theorem outside_a_pair :
+  forall names p q. outside(names, p :: q) -> outside(names, p) /\ outside(names, q)
+proof
+  intro names p q away
+  split
+  { intro x found
+    exact away[x] (what_occurs_in_the_first_occurs_in_the_pair[x, p, q] found)
+  }
+  { intro x found
+    exact away[x] (what_occurs_in_the_second_occurs_in_the_pair[x, p, q] found)
+  }
+qed
+
+theorem names_for_a_leaf :
+  forall t fixed names. atomic(t) -> outside(names, fixed) ->
+    exists more. outside(more, fixed) /\ extendsNames(names, more) /\ coversTree(more, fixed, t)
+proof
+  intro t fixed names leaf away
+  cases occurs_returns[fixed, t] as [b checked]
+  by_cases b = True as seen
+  { rewrite seen in checked
+    exists names
+    split { exact away }
+    { split { intro x absent exact absent }
+      { intro x found absent
+        cases found as [level run]
+        symex run depth 4
+        exact checked
+      }
+    }
+  }
+  { exists (t :: names)
+    split
+    { intro x found
+      have different : not (x = t) {
+        intro sameX
+        rewrite sameX in found
+        exact seen (evaluates_one_value checked found)
+      }
+      have missing := away[x] found
+      evaluate
+    }
+    { split
+      { intro x
+        cases a_position_recovers_the_name[names, x] as [i located ok back]
+        { intro absent evaluate }
+        { by_cases x = t as equal
+          { rewrite equal
+            intro absent
+            cases absent as [level run]
+            symex run depth 6 opaque position
+          }
+          { have first : returns2(position, t :: names, x, Some (S :: i)) { evaluate }
+            intro absent
+            have wrong := evaluates_one_value first absent
+            contradiction
+          }
+        }
+      }
+      { intro x found absent
+        cases found as [level run]
+        symex run depth 4
+        cases absent as [j looking]
+        symex looking depth 4 opaque position
+      }
+    }
+  }
+qed
+
+theorem names_for_a_tree :
+  forall t fixed names. outside(names, fixed) ->
+    exists more. outside(more, fixed) /\ extendsNames(names, more) /\ coversTree(more, fixed, t)
+proof
+  intro t
+  induction t as l r leftTree rightTree
+  { intro fixed names away
+    exact names_for_a_leaf[t, fixed, names] (the (atomic(t))) away
+  }
+  { intro fixed names away
+    cases leftTree[fixed, names] away as [first away1 extends1 covers1]
+    cases rightTree[fixed, first] away1 as [last away2 extends2 covers2]
+    exists last
+    split { exact away2 }
+    { split
+      { intro x missing exact extends1[x] (extends2[x] missing) }
+      { intro x found missing
+        cases found as [level run]
+        symex run depth 6 opaque occurs
+        { have inLeft : occursIn(x, l) { evaluate }
+          exact covers1[x] inLeft (extends2[x] missing)
+        }
+        { have inRight : occursIn(x, r) { evaluate }
+          exact covers2[x] inRight missing
+        }
+      }
+    }
+  }
+qed
+
+theorem the_extra_names_of_a_tree :
+  forall t fixed. exists names. outside(names, fixed) /\ coversTree(names, fixed, t)
+proof
+  intro t fixed
+  have empty : outside(Nil, fixed) { intro x found evaluate }
+  cases names_for_a_tree[t, fixed, Nil] empty as [names away extends covered]
+  exists names
+  split { exact away } { exact covered }
+qed
+
+define boundsNames(names, fixed, width) :=
+  forall x. absentFrom(names, x) \/
+    (exists i. returns2(position, names, x, Some i) /\ not (i = Slot)
+      /\ returns2(less, i, width, True) /\ builtFrom(fixed, i))
+
+theorem a_bound_for_all_positions :
+  forall names fixed. builtFrom(fixed, S) -> builtFrom(fixed, Z)
+    -> exists width. builtFrom(fixed, width) /\ boundsNames(names, fixed, width)
+proof
+  intro names fixed succMade zeroMade
+  induction names as x xs atX atXs
+  { exists 0
+    split { exact zeroMade } { intro a left evaluate }
+  }
+  { cases atXs as [n made bounded]
+    exists (S :: n)
+    split { evaluate }
+    { intro a
+      by_cases a = x as sameA
+      { rewrite sameA
+        right exists 0
+        split { evaluate }
+        { split { intro wrong contradiction } { split { evaluate } { exact zeroMade } } }
+      }
+      { cases bounded[a] as [i found ok smaller madeI]
+        { left evaluate }
+        { right exists (S :: i)
+          split { evaluate }
+          { split { intro wrong contradiction } { split { evaluate } { evaluate } } }
+        }
+      }
+    }
+  }
+qed
+
+define representable(names, fixed, n, t) :=
+  exists p. codes(names, t, p) /\ not (p = Slot) /\ builtFrom(fixed, p) /\ returns2(fits, n, p, True)
+
+theorem a_covered_tree_has_a_stocked_packet :
+  forall names fixed n. builtFrom(fixed, Slot) -> boundsNames(names, fixed, n)
+    -> forall t. coversTree(names, fixed, t) -> representable(names, fixed, n, t)
+proof
+  intro names fixed n marker bounded t
+  induction t as l r forLeft forRight
+  { intro covered
+    cases bounded[t] as [i placed safe small made]
+    { have here : occursIn(t, t) { evaluate }
+      have missing : absentFrom(names, t) { evaluate }
+      have inStock := covered[t] here missing
+      by_cases t = Slot as isSlot
+      { rewrite isSlot
+        rewrite isSlot in missing
+        exists (Slot :: Slot)
+        split { evaluate } { split { intro wrong contradiction } { split { evaluate } { evaluate } } }
+      }
+      { exists t
+        split { evaluate } { split { exact isSlot } { split { evaluate } { evaluate } } }
+      }
+    }
+    { exists (Slot :: i)
+      split { evaluate } { split { intro wrong contradiction } { split { evaluate } { evaluate } } }
+    }
+  }
+  { intro covered
+    have first : coversTree(names, fixed, l) {
+      intro a found
+      exact covered[a] (what_occurs_in_the_first_occurs_in_the_pair[a, l, r] found)
+    }
+    have second : coversTree(names, fixed, r) {
+      intro a found
+      exact covered[a] (what_occurs_in_the_second_occurs_in_the_pair[a, l, r] found)
+    }
+    cases forLeft first as [a leftCode safeA madeA fitsA]
+    cases forRight second as [b rightCode safeB madeB fitsB]
+    exists (a :: b)
+    split { evaluate } { split { intro wrong contradiction } { split { evaluate } { evaluate } } }
+  }
+qed
+
+theorem the_literal_code_of_a_protected_tree :
+  forall t names. outside(names, t) -> exists e. returns1(literal, t, e) /\ codes(names, t, e)
+proof
+  intro t
+  induction t as l r forLeft forRight
+  { intro names away
+    have here : occursIn(t, t) { evaluate }
+    have missing := away[t] here
+    by_cases t = Slot as isSlot
+    { rewrite isSlot
+      rewrite isSlot in missing
+      exists (Slot :: Slot)
+      split { evaluate } { evaluate }
+    }
+    { exists t split { evaluate } { evaluate } }
+  }
+  { intro names away
+    cases outside_a_pair away as [leftAway rightAway]
+    cases forLeft[names] leftAway as [a leftLiteral leftCode]
+    cases forRight[names] rightAway as [b rightLiteral rightCode]
+    exists (a :: b)
+    split { evaluate } { evaluate }
+  }
+qed
+
+notation protectedAtoms() := [Nil, Z, S, Clo, Var, Quote, Pair, Lam, App, Let, Split, Eq, True, Slot]
+notation fixedFor(f) := f :: protectedAtoms()
+
+theorem names_outside_the_stock_preserve_the_test :
+  forall names test. outside(names, fixedFor(test))
+    -> keepsTags(names) /\ codes(names, True, True)
+       /\ (exists encoded. returns1(literal, test, encoded) /\ codes(names, test, encoded))
+proof
+  intro names test away
+  cases outside_a_pair away as [awayTest awayTags]
+  have fixesNil : absentFrom(names, Nil) { apply awayTags evaluate }
+  have fixesZ : absentFrom(names, Z) { apply awayTags evaluate }
+  have fixesS : absentFrom(names, S) { apply awayTags evaluate }
+  have fixesClo : absentFrom(names, Clo) { apply awayTags evaluate }
+  have fixesVar : absentFrom(names, Var) { apply awayTags evaluate }
+  have fixesQuote : absentFrom(names, Quote) { apply awayTags evaluate }
+  have fixesPair : absentFrom(names, Pair) { apply awayTags evaluate }
+  have fixesLam : absentFrom(names, Lam) { apply awayTags evaluate }
+  have fixesApp : absentFrom(names, App) { apply awayTags evaluate }
+  have fixesLet : absentFrom(names, Let) { apply awayTags evaluate }
+  have fixesSplit : absentFrom(names, Split) { apply awayTags evaluate }
+  have fixesEq : absentFrom(names, Eq) { apply awayTags evaluate }
+  have fixesTrue : absentFrom(names, True) { apply awayTags evaluate }
+  split
+  { split { evaluate } { split { evaluate }
+      { split { evaluate } { split { evaluate }
+          { split { evaluate } { split { evaluate }
+              { split { evaluate } { split { evaluate }
+                  { split { evaluate } { split { evaluate }
+                      { split { evaluate } { evaluate } }
+                    } }
+                } }
+            } }
+        } }
+    } }
+  { split { evaluate } { exact the_literal_code_of_a_protected_tree[test, names] awayTest } }
+qed
+
+theorem the_stock_includes_the_coding_symbols :
+  forall test. builtFrom(fixedFor(test), S) /\ builtFrom(fixedFor(test), Z)
+    /\ builtFrom(fixedFor(test), Slot)
+proof
+  intro test
+  cases a_pair_is_made_of_the_atoms_of_its_parts[test, protectedAtoms()] as [testMade tags]
+  cases tags as [level run]
+  symex run depth 44 opaque occurs
+  split { evaluate } { split { evaluate } { evaluate } }
+qed
