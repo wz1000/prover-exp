@@ -82,6 +82,75 @@ checkGuests = do
       let actual = eval 50000 Nil (CApp f (CQuote (list (replicate fuel Nil))))
       fmap ((/= Nil) . fst) actual @?= Right (ringAt fuel table)
 
+consistency :: IO Text
+consistency = Text.readFile "examples/Shared/BusyBeaver/consistency.px"
+
+loadFunctions :: Text -> IO (Text -> [Tree] -> IO Tree)
+loadFunctions src = do
+  loaded <- either (assertFailure . Text.unpack) pure (loadSource 10000000 "source" src)
+  pure $ \name args -> do
+    let f = loaded.context.globals Map.! name
+    case eval 10000000 Nil (foldl' CApp (CQuote f) (map CQuote args)) of
+      Right (tree, _) -> pure tree
+      Left reason -> assertFailure (show reason)
+
+checkProofs :: Assertion
+checkProofs = do
+  run <- consistency >>= loadFunctions
+  let i = list [Nil]
+      j = list [i]
+      k = list [j]
+      mem v w = Nil :. v :. w
+      imp p q = i :. p :. q
+      allOf v p = j :. v :. p
+      top = imp Nil Nil
+      atom = mem Nil i
+      quantified = allOf i atom
+      ax tag args = Nil :. tag :. args
+      check d result = run "conclude" [d] >>= (@?= result)
+      axiomK = ax Nil (top :. atom)
+  check axiomK (imp top (imp atom top))
+  check (i :. j :. axiomK) (allOf j (imp top (imp atom top)))
+  check (j :. axiomK :. Nil) (imp atom top)
+  check (j :. axiomK :. axiomK) top
+  check (ax k (atom :. Nil :. j)) (imp (allOf Nil atom) (mem j i))
+  check (ax k (quantified :. Nil :. i)) top
+  run "rename" [Nil, i, Nil, allOf Nil atom] >>= (@?= list [allOf Nil atom])
+  run "absent" [Nil, quantified] >>= (@?= Nil)
+  run "absent" [i, quantified] >>= (@?= list [quantified])
+  let four = list [k]
+      five = list [four]
+      six = list [five]
+  check (ax four (atom :. Nil :. top)) top
+  check (ax five (mem four i :. Nil)) top
+  check (ax six (mem j i :. Nil)) top
+  check (ax six (allOf j atom :. Nil)) top
+  forM_ [Nil, i, j, k, four, five, six] $ \tag -> do
+    f <- run "fixed" [tag]
+    run "formula" [f] >>= (@?= f)
+    assertBool "degenerate set axiom" (f /= top && f /= Nil)
+
+checkCounter :: Assertion
+checkCounter = do
+  run <- consistency >>= loadFunctions
+  let bits :: Int -> Tree
+      bits 0 = Nil
+      bits n = (if odd n then list [Nil] else Nil) :. bits (n `div` 2)
+      encode (l :. r) = list [Nil] : encode l ++ encode r
+      encode _ = [Nil]
+      trees :: Int -> [Tree]
+      trees 0 = [Nil]
+      trees n = let ts = trees (n - 1) in Nil : [l :. r | l <- ts, r <- ts]
+  forM_ [0 .. 511] $ \n -> do
+    run "advance" [bits n] >>= (@?= bits (n + 1))
+    d <- run "readTree" [bits n]
+    t <- run "fst" [d]
+    f <- run "conclude" [t]
+    assertBool "unexpected contradiction" (f /= Nil)
+  forM_ (trees 3) $ \t -> do
+    let padded = list (reverse (dropWhile (== Nil) (reverse (encode t))))
+    run "readTree" [padded] >>= (@?= (t :. Nil))
+
 tests :: TestTree
 tests = testGroup "binary backend"
   [ testCase "stage zero and the initial boop" $
@@ -139,6 +208,31 @@ tests = testGroup "binary backend"
   , testCase "bounded replay of a divergent call" $ do
       m <- compileOnce "def rec run = fun x -> run x" "run"
       haltTime 1000000 m @?= Left "Step limit"
+  , testCase "Hilbert proofs, binding and axiom side conditions" checkProofs
+  , testCase "proof counter and preorder decoding" checkCounter
+  , testCase "the consistency search has one halting transition" $ do
+      src <- consistency
+      m <- compileOnce src "contradiction"
+      (length m.table, m.output) @?= (2305, Halting (2024, False))
+      let edges :: [(Slot, Int)]
+          edges = [((q, b), d) | (q, row) <- zip [0 ..] m.table
+                               , (b, (_, _, d)) <- [(False, fst row), (True, snd row)]]
+      [s | (s, -1) <- edges] @?= [(2024, False)]
+      forM_ edges $ \(_, d) -> assertBool "transition target" (d >= -1 && d < 2305)
+      haltTime 1000000 m @?= Left "Step limit"
+  , testCase "replacing K with falsity makes the binary search halt" $ do
+      src <- consistency
+      let broken = Text.replace "imp p (imp (formula r) p)" "[]" src
+      run <- loadFunctions broken
+      run "contradiction" [Nil] >>= (@?= list [list [Nil]])
+      m <- compileOnce broken "contradiction"
+      haltTime 600000 m @?= Right 596653
+  , testCase "a refutation requiring modus ponens" $ do
+      src <- consistency
+      let broken = Text.replace "imp p (imp (formula r) p)" "neg truth" src
+      run <- loadFunctions broken
+      let one = list [Nil]
+      run "contradiction" [Nil] >>= (@?= list [one, one, one, Nil, Nil, Nil, one, one])
   , testCase "reject programs outside the fragment" $
       forM_ ["fun x -> Y", "fun x -> fun y -> x", "fun x -> x x", "fun x -> f x"] $ \body ->
         assertBool "bad program compiled" $

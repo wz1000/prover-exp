@@ -1,0 +1,150 @@
+def fst = fun p -> case p of { x :: _ -> x ; [] -> [] }
+def snd = fun p -> case p of { _ :: y -> y ; [] -> [] }
+
+def one = [[]]
+def two = [one]
+def three = [two]
+def four = [three]
+def five = [four]
+def six = [five]
+
+-- Falsity is Nil. Variables are arbitrary trees.
+def mem = fun v w -> [] :: v :: w
+def imp = fun p q -> one :: p :: q
+def all = fun v p -> two :: v :: p
+def neg = fun p -> imp p []
+def some = fun v p -> neg (all v (neg p))
+def both = fun p q -> neg (imp p (neg q))
+def either = fun p q -> imp (neg p) q
+def iff = fun p q -> both (imp p q) (imp q p)
+def truth = imp [] []
+
+def rec formula = fun raw -> case raw of
+  { [] -> []
+  ; tag :: args ->
+      let l = fst args in
+      let r = snd args in
+      if tag == [] then mem l r else
+      if tag == one then imp (formula l) (formula r) else all l (formula r) }
+
+-- Return [p[w/v]] or [] on capture.
+def replace = fun v w blocked t ->
+  if t == v then (if blocked == [] then [w] else []) else [t]
+
+def rec rename = fun v w blocked p -> case p of
+  { [] -> [[]]
+  ; tag :: args ->
+      let l = fst args in
+      let r = snd args in
+      if tag == [] then
+        let i = replace v w blocked l in
+        let j = replace v w blocked r in
+        if i == [] then [] else if j == [] then [] else [mem (fst i) (fst j)]
+      else if tag == one then
+        let m = rename v w blocked l in
+        let n = rename v w blocked r in
+        if m == [] then [] else if n == [] then [] else [imp (fst m) (fst n)]
+      else if l == v then [p] else
+        let body = rename v w (if l == w then one else blocked) r in
+        if body == [] then [] else [all l (fst body)] }
+
+def absent = fun v p -> rename v v one p
+
+def x = []
+def y = one
+def z = two
+def a = three
+def b = four
+def c = five
+def u = six
+
+-- The binder u is fresh for every use of eq below.
+def eq = fun v w -> all u (iff (mem u v) (mem u w))
+def extensionality = all x (all y (all z (imp (eq x y) (imp (mem x z) (mem y z)))))
+def empty = fun v -> all z (neg (mem z v))
+def pairing = all x (all y (some b (all z (iff (mem z b) (either (eq z x) (eq z y))))))
+def union = all a (some b (all x (iff (mem x b) (some y (both (mem y a) (mem x y))))))
+def power = all a (some b (all x (iff (mem x b) (all y (imp (mem y x) (mem y a))))))
+
+def successor = fun v w -> all z (iff (mem z w) (either (mem z v) (eq z v)))
+def infinity = some a (both (some x (both (mem x a) (empty x)))
+  (all x (imp (mem x a) (some y (both (mem y a) (successor x y))))))
+def disjoint = fun v w -> all c (imp (mem c v) (neg (mem c w)))
+def foundation = all a (imp (neg (empty a)) (some x (both (mem x a) (disjoint x a))))
+
+def family = all x (imp (mem x a) (both (neg (empty x))
+  (all y (imp (mem y a) (either (eq x y) (disjoint x y))))))
+def selected = fun v -> both (mem v x) (mem v b)
+def singleton = some y (both (selected y) (all z (imp (selected z) (eq y z))))
+def choice = all a (imp family (some b (all x (imp (mem x a) singleton))))
+
+def fixed = fun k ->
+  if k == [] then extensionality else
+  if k == one then pairing else
+  if k == two then union else
+  if k == three then power else
+  if k == four then infinity else
+  if k == five then foundation else choice
+
+def separation = fun p ->
+  if absent b p == [] then truth else
+  some b (all x (iff (mem x b) (both (mem x a) p)))
+
+def replacement = fun p ->
+  let other = rename y z [] p in
+  if other == [] then truth else
+  if absent b p == [] then truth else
+  if absent z p == [] then truth else
+  let unique = all x (all y (all z (imp (both p (fst other)) (eq y z)))) in
+  let image = some b (all y (iff (mem y b) (some x (both (mem x a) p)))) in
+  imp unique image
+
+def axiom = fun k d ->
+  let l = fst d in
+  let r = snd d in
+  let p = formula l in
+  if k == [] then imp p (imp (formula r) p) else
+  if k == one then
+    let s = formula (fst r) in
+    let t = formula (snd r) in
+    imp (imp p (imp s t)) (imp (imp p s) (imp p t))
+  else if k == two then imp (neg (neg p)) p else
+  if k == three then
+    let v = fst r in
+    let inst = rename v (snd r) [] p in
+    if inst == [] then truth else imp (all v p) (fst inst)
+  else if k == four then
+    let w = fst r in
+    let body = formula (snd r) in
+    if absent w p == [] then truth else imp (all w (imp p body)) (imp p (all w body))
+  else if k == five then separation p else
+  if k == six then replacement p else fixed l
+
+def detach = fun f p ->
+  let q = snd (snd f) in
+  if f == imp p q then q else truth
+
+def rec conclude = fun proof -> case proof of
+  { [] -> truth
+  ; op :: args ->
+      let l = fst args in
+      let r = snd args in
+      if op == [] then axiom l r else
+      if op == one then all l (conclude r) else detach (conclude l) (conclude r) }
+
+-- Little-endian counter. Read one preorder tree with implicit trailing zeros.
+def rec advance = fun bits -> case bits of
+  { [] -> [one]
+  ; bit :: rest -> if bit == [] then one :: rest else [] :: advance rest }
+
+def rec readTree = fun bits -> case bits of
+  { [] -> [] :: []
+  ; bit :: rest -> if bit == [] then [] :: rest else
+      let left = readTree rest in
+      let right = readTree (snd left) in
+      (fst left :: fst right) :: snd right }
+
+def rec search = fun bits ->
+  if conclude (fst (readTree bits)) == [] then bits else search (advance bits)
+
+def contradiction = fun input -> search []
