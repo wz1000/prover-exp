@@ -13,6 +13,7 @@ import Test.Tasty.HUnit (Assertion, assertBool, assertFailure, testCase, (@?=))
 
 import Binary
 import Compiler
+import HistorySpec qualified
 import Kernel.Code
 import Kernel.Eval
 import Kernel.Tree
@@ -233,6 +234,21 @@ tests = testGroup "binary backend"
       run <- loadFunctions broken
       let one = list [Nil]
       run "contradiction" [Nil] >>= (@?= list [one, one, one, Nil, Nil, Nil, one, one])
+  , testCase "the ceiling formula on valid and invalid halting histories" $
+      consistency >>= HistorySpec.check
+  , testCase "a supplied ceiling of two makes the direct search return two" $ do
+      src <- consistency
+      run <- loadFunctions (Text.replace "conclude (snd candidate)" "ceiling [[], []]" src)
+      run "diagonal" [Nil] >>= (@?= list [Nil, Nil])
+  , testCase "the direct diagonal fits its declared budget" $ do
+      src <- consistency
+      m <- compileOnce src "diagonal"
+      (length m.table, m.output) @?= (3382, Halting (3103, False))
+      forM_ (zip [0 ..] m.table) $ \(q, row) ->
+        forM_ [(False, fst row), (True, snd row)] $ \(b, (_, _, dest)) ->
+          if (q, b) == (3103 :: Int, False)
+            then dest @?= -1
+            else assertBool "transition target" (dest >= 0 && dest < 3382)
   , testCase "reject programs outside the fragment" $
       forM_ ["fun x -> Y", "fun x -> fun y -> x", "fun x -> x x", "fun x -> f x"] $ \body ->
         assertBool "bad program compiled" $

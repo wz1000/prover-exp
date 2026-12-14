@@ -148,3 +148,89 @@ def rec search = fun bits ->
   if conclude (fst (readTree bits)) == [] then bits else search (advance bits)
 
 def contradiction = fun input -> search []
+
+-- A candidate halting history, expressed in the membership language.
+def times = [] :: one
+def cells = [] :: two
+def states = [] :: three
+def heads = [] :: four
+def writes = [] :: five
+def rights = [] :: six
+def last = [] :: times
+def t = [] :: cells
+def s = [] :: states
+def nextT = [] :: heads
+def nextS = [] :: writes
+
+def every = fun v domain p -> all v (imp (mem v domain) p)
+def witness = fun v domain p -> some v (both (mem v domain) p)
+def linear = fun domain ->
+  every x domain (every y domain
+    (both (either (mem x y) (either (eq x y) (mem y x)))
+      (every z domain (imp (both (mem x y) (mem y z)) (mem x z)))))
+def adjacent = fun domain i j ->
+  both (mem i j) (neg (witness c domain (both (mem i c) (mem c j))))
+def follows = fun i j -> adjacent times i j
+
+-- Each moment contains its state and all cells holding a one.
+def head = fun i v -> witness b heads (both (mem i b) (mem v b))
+def scanned = fun i -> witness x cells (both (head i x) (mem x i))
+def sameState = fun i j -> witness x states (both (mem x i) (mem x j))
+def exactlyOne = fun p q ->
+  both (some x p) (all x (all y (imp (both p q) (eq x y))))
+def row = fun i ->
+  both (exactlyOne (both (mem x states) (mem x i)) (both (mem y states) (mem y i)))
+       (exactlyOne (both (mem x cells) (head i x)) (both (mem y cells) (head i y)))
+
+def step = fun i j ->
+  let move = every x cells (every y cells (imp (both (head i x) (head j y))
+    (both (imp (mem i rights) (adjacent cells x y))
+          (imp (neg (mem i rights)) (adjacent cells y x))))) in
+  let tape = every x cells (iff (mem x j)
+    (either (both (head i x) (mem i writes)) (both (neg (head i x)) (mem x i)))) in
+  both move tape
+
+def history = every t times (both (row t)
+  (either (both (neg (witness s times (mem s t))) (every x cells (neg (mem x t))))
+          (witness s times (both (follows s t) (step s t)))))
+
+def deterministic = every t times (every s times
+  (imp (both (sameState t s) (iff (scanned t) (scanned s)))
+    (both (iff (eq t last) (eq s last))
+      (every nextT times (every nextS times
+        (imp (both (follows t nextT) (follows s nextS))
+          (both (sameState nextT nextS)
+            (both (iff (mem t rights) (mem s rights)) (iff (mem t writes) (mem s writes))))))))))
+
+-- The free colour sets give state labels binary names.
+def rec sameColour = fun digits -> case digits of
+  { [] -> truth
+  ; _ :: rest ->
+      let colour = one :: digits in
+      both (iff (mem x colour) (mem y colour)) (sameColour rest) }
+
+def rec inRange = fun digits -> case digits of
+  { [] -> []
+  ; bit :: rest ->
+      let zero = neg (mem x (one :: digits)) in
+      if bit == [] then both zero (inRange rest) else either zero (inRange rest) }
+
+def zero = []
+def width = [one, one, zero, one, zero, zero, one, one, zero, one, one, zero]
+def small = every x states (both (inRange width)
+  (every y states (imp (sameColour width) (eq x y))))
+def ends = both (mem last times) (every t times (either (eq t last) (mem t last)))
+def valid = both small (both (linear times) (both (linear cells) (both ends (both history deterministic))))
+
+def rec later = fun n i j -> case n of
+  { [] -> truth
+  ; _ :: rest -> witness j times (both (mem i j) (later rest j i)) }
+
+def ceiling = fun n -> imp valid (neg (witness t times (later n t s)))
+
+def rec seekBound = fun bits ->
+  let candidate = fst (readTree bits) in
+  let n = fst candidate in
+  if conclude (snd candidate) == ceiling n then n else seekBound (advance bits)
+
+def diagonal = fun input -> seekBound []
