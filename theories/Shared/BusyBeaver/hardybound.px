@@ -1,0 +1,189 @@
+-- A lower bound on a Busy Beaver function of PX programs by the Hardy
+-- function at ε₀.
+--
+-- The size of a tree is the number of its forks: budget t k is k plus
+-- the forks of t (see catalog), so the size of a numeral is itself. A
+-- closed program is code run in the empty environment, and its score is
+-- the numeral it returns. The call of a program h on a numeral n is a
+-- closed program of size n + c for one c whatever n is. If h returns a
+-- numeral on every numeral, the greatest score of a closed program of
+-- size at most n + c is therefore at least h(n); for h the Hardy
+-- function at ε₀, at least H_ε₀(n).
+
+import ../Ordinals/hardyover
+import ../Mathematics/arithmetic
+import ../Difference/catalog
+
+-- Some closed program of size m returns the numeral r.
+define scoredAtSize(m, r) :=
+  exists e. returns2(budget, e, 0, m) /\ evaluates(Nil, e, r) /\ numeral(r)
+
+theorem a_budget_counts_on :
+  forall t k. exists m. returns2(budget, t, k, m) /\ returns2(budget, t, S :: k, S :: m)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { intro k
+    exists k
+    split { evaluate_by_cases closed budget } { evaluate_by_cases closed budget }
+  }
+  { intro k
+    cases forTail[S :: k] as [inner ranInner ranInnerNext]
+    cases forHead[inner] as [outer ranOuter ranOuterNext]
+    exists outer
+    split { evaluate } { evaluate }
+  }
+qed
+
+-- Counting the forks of t and then of s is counting those of s and then
+-- of t.
+theorem budgets_commute :
+  forall t s k j m.
+    returns2(budget, s, k, j) -> returns2(budget, t, j, m)
+    -> exists i. returns2(budget, t, k, i) /\ returns2(budget, s, i, m)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { intro s k j m first second
+    cases second as [level call]
+    symex call depth 4 opaque budget
+    exists k
+    split { evaluate_by_cases closed budget } { exact first }
+  }
+  { intro s k j m first
+    cases a_budget_counts_on[tail, S :: j] as [p ranTail ranTailNext]
+    cases a_budget_counts_on[head, p] as [q ranHead ranHeadNext]
+    have whole : returns2(budget, head :: tail, j, q) { evaluate }
+    intro second
+    rewrite (evaluates_one_value second whole)
+    cases a_budget_counts_on[s, k] as [j2 ranS ranSNext]
+    rewrite (evaluates_one_value ranS first) in ranSNext
+    cases forTail[s, S :: k, S :: j, p] ranSNext ranTail as [i1 tailFirst sAfter]
+    cases forHead[s, i1, p, q] sAfter ranHead as [i headFirst sLast]
+    exists i
+    split { evaluate } { exact sLast }
+  }
+qed
+
+-- The size of a numeral is itself: budget n c is n + c.
+theorem the_size_of_a_numeral_is_itself :
+  forall n c. numeral(n) -> exists m. returns2(budget, n, c, m) /\ returns2(add, n, c, m)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro c isN
+    cases isN as [level testing]
+    symex testing depth 4 opaque isNumber
+    exists c
+    split { evaluate } { evaluate }
+  }
+  { intro c isN
+    cases isN as [level testing]
+    symex testing depth 4 opaque isNumber
+    have tailOk : numeral(tail) { evaluate }
+    cases forTail[c] tailOk as [m1 ran1 added1]
+    cases forTail[S :: c] tailOk as [m2 ran2 added2]
+    rewrite (evaluates_one_value added2 (adding_a_successor tailOk added1)) in ran2
+    exists (S :: m1)
+    split { evaluate } { evaluate }
+  }
+qed
+
+-- The call of h on n is c + n forks, for a c that depends on h alone.
+theorem the_size_of_a_call :
+  forall h n.
+    numeral(n)
+    -> exists c m.
+         returns2(budget, Quote h, 5, c) /\ returns2(add, n, c, m)
+         /\ returns2(budget, App (Quote h) (Quote n), 0, m)
+proof
+  intro h n isN
+  cases a_budget_counts_on[n, 5] as [j ranN ranNNext]
+  cases a_budget_counts_on[Quote h, j] as [m ranH ranHNext]
+  have whole : returns2(budget, App (Quote h) (Quote n), 0, m) { evaluate }
+  cases budgets_commute[Quote h, n, 5, j, m] ranN ranH as [c ranC ranNC]
+  cases the_size_of_a_numeral_is_itself[n, c] isN as [m2 ranN2 added]
+  rewrite (evaluates_one_value ranN2 ranNC) in added
+  exists c m
+  split { exact ranC } { split { exact added } { exact whole } }
+qed
+
+-- A program that returns a numeral on every numeral bounds the scores
+-- from below: for one c and every numeral n, a closed program of size
+-- n + c returns what it returns on n.
+define boundsTheScores(h) :=
+  exists c.
+    numeral(c)
+    /\ (forall n.
+          numeral(n)
+          -> exists m r. returns2(add, n, c, m) /\ scoredAtSize(m, r) /\ returns1(h, n, r))
+
+-- The c for h: the forks of Quote h, and five more.
+theorem a_total_program_bounds_the_scores_with_its_own_size :
+  forall h c.
+    returns2(budget, Quote h, 5, c)
+    -> (forall n. numeral(n) -> exists r. returns1(h, n, r) /\ numeral(r))
+    -> forall n.
+         numeral(n) -> exists m r. returns2(add, n, c, m) /\ scoredAtSize(m, r) /\ returns1(h, n, r)
+proof
+  intro h c ranC total n isN
+  cases the_size_of_a_call[h, n] isN as [c2 m ranC2 added whole]
+  rewrite (evaluates_one_value ranC2 ranC) in added
+  cases total[n] isN as [r ran isR]
+  exists m r
+  split { exact added }
+  { split
+    { exists (App (Quote h) (Quote n))
+      split { exact whole } { split { exact ran } { exact isR } }
+    }
+    { exact ran }
+  }
+qed
+
+theorem every_program_total_on_numerals_bounds_the_scores :
+  forall h.
+    (forall n. numeral(n) -> exists r. returns1(h, n, r) /\ numeral(r)) -> boundsTheScores(h)
+proof
+  intro h total
+  cases budget_returns[Quote h, 5] (next_tick (next_tick (next_tick (next_tick (next_tick first_tick)))))
+    as [c ranC isC]
+  exists c
+  split { exact isC }
+  { exact a_total_program_bounds_the_scores_with_its_own_size[h, c] ranC total }
+qed
+
+theorem the_size_of_the_hardy_function_at_epsilon_zero :
+  returns2(budget, Quote hardyAtEpsilonZero, 5, 5035)
+proof
+  evaluate
+qed
+
+-- For every numeral n, a closed program of size n + 5035 returns
+-- H_ε₀(n): the greatest score of the closed programs of size at most
+-- n + 5035 is at least H_ε₀(n).
+theorem the_hardy_function_at_epsilon_zero_bounds_the_scores :
+  forall n.
+    numeral(n)
+    -> exists m r.
+         returns2(add, n, 5035, m) /\ scoredAtSize(m, r) /\ returns1(hardyAtEpsilonZero, n, r)
+proof
+  exact a_total_program_bounds_the_scores_with_its_own_size[hardyAtEpsilonZero, 5035]
+    the_size_of_the_hardy_function_at_epsilon_zero hardy_at_epsilon_zero_returns_a_numeral
+qed
+
+theorem the_size_of_the_climbing_diagonal : returns2(budget, Quote climbingDiagonal, 5, 20685)
+proof
+  evaluate
+qed
+
+-- For every numeral n, a closed program of size n + 20685 returns the
+-- value at n of the function at height n (see hardyover).
+theorem the_climbing_diagonal_bounds_the_scores :
+  forall n.
+    numeral(n)
+    -> exists m r.
+         returns2(add, n, 20685, m) /\ scoredAtSize(m, r) /\ returns1(climbingDiagonal, n, r)
+proof
+  exact a_total_program_bounds_the_scores_with_its_own_size[climbingDiagonal, 20685]
+    the_size_of_the_climbing_diagonal the_climbing_diagonal_returns_a_numeral
+qed

@@ -6,6 +6,8 @@ The [higher PX contest](HIGHER-BUSY-BEAVER.md) now has executable programs and i
 
 The [provability experiments](PROVABLE-BUSY-BEAVER.md) compile a ZFC contradiction search and a direct search for a proof of a numerical upper bound. The latter can use a finite counterexample even when the target theory has no compiler correctness proof.
 
+For closed PX programs counted by forks, PX proves a [lower bound by the Hardy function at ε₀](#a-lower-bound-from-transfinite-induction).
+
 ## A five-state example
 
 In [Beeping Booping Busy Beaver](https://wiki.bbchallenge.org/wiki/Beeping_Busy_Beaver#Beeping_Booping_Busy_Beavers), count the beeps strictly between successive boops. The score is the step completing the **first** interval whose count occurs infinitely often. I use [the one-beep, one-boop convention](https://github.com/calr3/bbbb/blob/main/lean/Bbbb/Defs.lean), counting the initial transition as step 1.
@@ -97,3 +99,37 @@ Restrict the test to a fixed syntactic template asserting that the encoded progr
 For a fixed $E$-provably total $f$ with a proof bundle of length $k$, we have $D(n)>f(n)$ for every $n\ge k$. Once the driver is proved total, one can feed its answer back as the next proof budget a large finite number of times. Force the final answer into unary to obtain a physical runtime lower bound on a blank binary tape. For the budget of an actual machine we must still exhibit the proof that fits, lower-bound its output on that particular input, and count the states of the driver including decoding. Eventual dominance cannot supply that comparison by itself.
 
 There is close prior work. Maxilism's [358-state ZFC construction](https://github.com/maxilism/busy-beaver-research/blob/105a508ab3e6a1fd0402020d864da0129cb0f91c/support/verification/bb-x-2/zfc-358-cdag-milestone/PROOF.md) describes an iterated proof-based diagonal function under an arithmetic soundness assumption. The [320-state Calculus of Constructions machine](https://github.com/maxilism/busy-beaver-research/blob/c0396d03e473f79464be1397bb89949c06eae802/support/verification/bb-x-2/coc-320-milestone/README.md) uses 269 states to write the input and 51 to evaluate it. These are the authors' reported bounds. A useful first competition for PX would be to minimize the combined representation of a fragment, its evaluator and a proof generator while retaining a concrete verified lower bound. The existing checker is a reference specification and has no measured binary state count.
+
+## A lower bound from transfinite induction
+
+PX proves its own programs total where Peano arithmetic cannot. The [Hardy hierarchy](../theories/Shared/Ordinals/hardy.px) is one program `hardy a n` on a Cantor notation `a` below ε₀ and a numeral `n`, with $H_0(n)=n$, $H_{a+1}(n)=H_a(n+1)$ and $H_\lambda(n)=H_{\lambda[n]}(n)$. A notation is the list of its exponents from the greatest, as in [ordinals](../theories/Shared/Ordinals/ordinals.px). Only the last exponent $x$ changes in a fundamental sequence: $\omega^{y+1}[n]=\omega^y\cdot n$ and $\omega^\lambda[n]=\omega^{\lambda[n]}$. The diagonal `hardyAtEpsilonZero` is $n\mapsto H_{\mathrm{tower}(n)}(n)$ with $\mathrm{tower}(0)=0$ and $\mathrm{tower}(k+1)=\omega^{\mathrm{tower}(k)}$.
+
+**Totality.** `hardy_returns_a_numeral_below_epsilon_zero` states that for every tree `a` with `isOrdinal a = True` and every numeral `n`, `hardy a n` returns a numeral. The proof applies `transfinite_induction_up_to_epsilon_zero` to one family of type codes. At `a` it says that for every numeral `n` some depth `k` lets the bounded self-interpreter `evalAt` find `hardy a n` to be a numeral. Halting itself is not a type, but this existential over depths is, and it holds exactly when the call returns. The family is progressive because `hardy a n` is `hardy b m` with `b` the notation `a` steps down to at `n`, which `lowering_goes_below` puts below `a`. The induction is stated once for every program that steps this way and every property of `n` and the result that the steps keep (`what_steps_like_hardy_keeps_its_property_below_epsilon_zero`). `hardy_at_epsilon_zero_returns_a_numeral` follows for the diagonal. All of this is base PX at level 0, with no Markov rule.
+
+That Peano arithmetic does not prove the diagonal total is an external fact, used by [Cichon 1983](https://doi.org/10.1090/S0002-9939-1983-0687646-0) for Goodstein's theorem. For these sequences $H_{\mathrm{tower}(n+1)}(n)$ is the fast-growing function $f_{\varepsilon_0}(n)$, which eventually dominates every function Peano arithmetic proves total. Since $H_a$ is increasing in $n$, $H_{\varepsilon_0}(n+1)\ge f_{\varepsilon_0}(n)$. None of this comparison is proved in PX.
+
+**Values.** [hardyvalues](../theories/Shared/Ordinals/hardyvalues.px) proves $H_a(n)\ge n$ for every $a$ below ε₀ by the same induction with a different property. It also proves $H_k(m)=k+m$, $H_\omega(n)=2n$, $H_{\omega\cdot k}(m)=2^k m$ and $H_{\omega^2}(n)=2^n n$ by ordinary induction. Monotonicity in $n$ and the comparisons between levels are **not** proved.
+
+**The Busy Beaver bound.** [hardybound](../theories/Shared/BusyBeaver/hardybound.px) uses these conventions.
+
+* The size of a tree is its number of forks, computed by `budget` from [catalog](../theories/Shared/Difference/catalog.px). A numeral $n$ has size $n$.
+* A closed program is code evaluated in the empty environment.
+* Its score is the numeral it returns.
+
+Let $BB_{PX}(m)$ be the greatest score of a closed program of size at most $m$. Suppose a program `h` returns a numeral on every numeral. Then `every_program_total_on_numerals_bounds_the_scores` gives a numeral $c$ with the following property. For every numeral $n$, some closed program of size $n+c$ returns `h n`. The program is the call `App (Quote h) (Quote n)`. Its size is $c$ plus the size of $n$ because counting forks commutes (`budgets_commute`). For the diagonal `the_size_of_the_hardy_function_at_epsilon_zero` computes $c=5035$, and `the_hardy_function_at_epsilon_zero_bounds_the_scores` gives
+
+$$
+BB_{PX}(n+5035)\ \ge\ H_{\varepsilon_0}(n)\qquad\text{for every } n.
+$$
+
+The witness is the obvious one. The content is that it halts. PX has no program for $BB_{PX}$, so the maximum is outside the statement. [TheorySpec](../test/TheorySpec.hs) checks the constant against a Haskell count of the forks of the closed value. Nothing here concerns Turing machines. No compilation to binary tables is proved, and none is measured for this program.
+
+**Climbing past ε₀ with the same induction.** [hardyover](../theories/Shared/Ordinals/hardyover.px) defines the hierarchy over a step function $g$, with $H^g_{a+1}(n)=H^g_a(g(n))$ in place of $n+1$. `the_hierarchy_over_a_total_function_returns_numerals` states that if $g$ returns a numeral on every numeral, so does every $H^g_a$ with $a$ below ε₀. It is one theorem for all programs $g$, by the same family of type codes with $g$ as a parameter. Put $G_0=H_{\varepsilon_0}$ and $G_{k+1}(n)=H^{G_k}_{\mathrm{tower}(n)}(n)$. Ordinary induction on $k$ shows every $G_k$ total (`every_height_is_total`), and so the diagonal `climbingDiagonal` $n\mapsto G_n(n)$ is total too. [hardybound](../theories/Shared/BusyBeaver/hardybound.px) gives
+
+$$
+BB_{PX}(n+20685)\ \ge\ G_n(n)\qquad\text{for every } n.
+$$
+
+How fast $G_n(n)$ grows is an external estimate and is not proved here. With $H_{\alpha+\beta}=H_\alpha\circ H_\beta$ for Cantor normal forms, $H^{H_{\varepsilon_0}}_a$ is $H_{\varepsilon_0\cdot a}$. So $G_k$ is near $H_{\varepsilon_0^{k+1}}$ and the diagonal near $H_{\varepsilon_0^\omega}$, up to shifts of index. Nor is it proved in PX that the diagonal eventually exceeds $H_{\varepsilon_0}$.
+
+A bound from induction along the [Veblen terms](../theories/Shared/Ordinals/phi.px), up to φ(ω,0) at level 0 or φ(ε₀,0) at level 1, would need fundamental sequences for those terms. It would also need a proof that their members lie below the term in the term order. Neither exists yet.

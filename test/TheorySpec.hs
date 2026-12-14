@@ -401,6 +401,14 @@ tests =
         , rests theories "theories/Shared/BusyBeaver/bounds.px" "every_fixed_guest_is_eventually_bounded"
         , rests theories "theories/Shared/BusyBeaver/higher.px" "the_higher_beaver_beats_the_self_selected_iterate"
         , rests theories "theories/Shared/BusyBeaver/champion.px" "every_larger_champion_beats_the_self_selected_iterate"
+        , rests
+            theories
+            "theories/Shared/BusyBeaver/hardybound.px"
+            "the_climbing_diagonal_bounds_the_scores"
+        , testCase "the calls of the two total diagonals have 5035 and 20685 forks more than their argument" $ do
+            beaver <- theories "theories/Shared/BusyBeaver/hardybound.px"
+            let forksOf name = let (_, forks, _) = treeSize (beaver.context.globals Map.! name) in forks + 7
+            (forksOf "hardyAtEpsilonZero", forksOf "climbingDiagonal") @?= (5035, 20685)
         , testCase "the higher entrant fits its own alphabet at height 306" $ do
             example <- theories "examples/Shared/BusyBeaver/entry.px"
             let (height, forks, alphabet) = treeSize (example.context.globals Map.! "entryProgram")
