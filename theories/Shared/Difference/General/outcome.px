@@ -1,0 +1,83 @@
+import descending
+import ../../Evaluation/programs
+
+notation triggered(c) := Clo [c] code[z, c](case z of
+  { [e, i] -> case evalAt i [] c of { Some v -> i ; _ -> 0 } })
+
+define bestIndex(lt, p, e, r) :=
+  indexHit(p, e, r) /\ (forall s. indexHit(p, e, s) -> not precedes(lt, s, r))
+
+define indexOutcome(lt, p, e) := (exists r. bestIndex(lt, p, e, r)) \/ missesIndex(p, e)
+
+theorem reporting_at_a_depth :
+  forall c e i. (exists v. Eval i Nil c v) -> applies(triggered(c), [e, i], i)
+proof
+  intro c e i hit cases hit as [v run]
+  have found := the_evaluator_finds_each_evaluation run
+  evaluate
+qed
+
+theorem a_loop_only_reports_zero :
+  forall c e i. not halts(c) -> applies(triggered(c), [e, i], 0)
+proof
+  intro c e i never
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[i, c, Nil]) as [v read run]
+  { exfalso apply never exists i v exact run }
+  { evaluate }
+qed
+
+theorem zero_is_always_reported :
+  forall c e. indexHit(triggered(c), e, 0)
+proof
+  intro c e exists 0 split { exact first_tick } { split { exact first_tick }
+    { cases evaluated_or_not (the_evaluator_at_a_depth_decides[0, c, Nil]) as [v read run]
+      { evaluate }
+      { evaluate } } }
+qed
+
+theorem a_loop_has_zero_as_its_least_report :
+  forall c e. not halts(c) -> bestIndex(down, triggered(c), e, 0)
+proof
+  intro c e never split { exact zero_is_always_reported[c, e] }
+  { intro s other better
+    cases other as [i isI isS call]
+    rewrite (evaluates_one_value call (a_loop_only_reports_zero[c, e, i] never)) in better
+    exact no_tick_precedes_itself first_tick (reading_reversed_ticks better) }
+qed
+
+theorem halting_beats_every_report :
+  forall c e r. halts(c) -> tick(r) ->
+    exists s. indexHit(triggered(c), e, s) /\ precedes(down, s, r)
+proof
+  intro c e r halting isR cases halting as [k v run]
+  cases a_tick_bounds_every_depth[k] as [i isI enough]
+  cases ticks_meet isI isR as [j isJ afterI afterR]
+  have isS := next_tick isJ
+  have later : byTick(j, S :: j) { right exact before_next isJ }
+  have more := later_ticks_lift_depth isI isS (ticks_compose isI isJ isS afterI later)
+  exists (S :: j) split
+  { exists (S :: j) split { exact isS } { split { exact isS }
+    { apply reporting_at_a_depth exists v exact more (enough run) } } }
+  { exact reversing_ticks (through_then_before isR isJ afterR) }
+qed
+
+theorem a_least_report_rules_out_halting :
+  forall c e r. bestIndex(down, triggered(c), e, r) -> not halts(c)
+proof
+  intro c e r least halting
+  cases least as [[i isI isR call] best]
+  cases halting_beats_every_report[c, e, r] halting isR as [s hit prior]
+  exact best hit prior
+qed
+
+theorem a_triggered_outcome_is_exactly_nonhalting :
+  forall c e. (indexOutcome(down, triggered(c), e) -> not halts(c)) /\
+    (not halts(c) -> indexOutcome(down, triggered(c), e))
+proof
+  intro c e split
+  { intro result cases result as [r best]
+    { exact a_least_report_rules_out_halting best }
+    { exfalso find missesIndex(triggered(c), e) as empty
+      apply empty exists 0 exact zero_is_always_reported[c, e] } }
+  { intro never left exists 0 exact a_loop_has_zero_as_its_least_report[c, e] never }
+qed
