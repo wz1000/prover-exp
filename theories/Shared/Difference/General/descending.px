@@ -1,0 +1,76 @@
+import transport
+import ../tracker
+import ../cost
+
+def down = fun i j -> less j i
+
+theorem reversing_ticks :
+  forall i j w. returns2(less, j, i, w) -> returns2(down, i, j, w)
+proof
+  intro i j w result
+  cases result as [d call] symex call depth 2 evaluate
+qed
+
+theorem reading_reversed_ticks :
+  forall i j. precedes(down, i, j) -> before(j, i)
+proof
+  intro i j result
+  cases result as [d call] symex call depth 4 opaque less evaluate
+qed
+
+theorem the_reverse_order_is_linear : linear(down)
+proof
+  split
+  { intro i isI prior exact no_tick_precedes_itself isI (reading_reversed_ticks prior) }
+  { split
+    { intro i j k isI isJ isK first second
+      exact reversing_ticks (ticks_chain isI isK isJ
+        (reading_reversed_ticks second) (reading_reversed_ticks first)) }
+    { intro i j isI isJ
+      cases less_always_returns[i, j] as [w call]
+      exists w split { exact reversing_ticks call }
+      { intro bad
+        have never : not before(j, i) { intro prior exact bad (evaluates_one_value call prior) }
+        cases a_failed_comparison_reverses_the_bound isJ isI never as [k run]
+        { left symmetry assumption }
+        { right apply reversing_ticks exists k exact run } }
+    }
+  }
+qed
+
+theorem reversing_costs : costLaws(isNumber, down, add)
+proof
+  split { exact total_cost }
+  { split
+    { intro m i j x y isM isI isJ first second prior
+      exact reversing_ticks (an_improvement_on_the_left_lowers_the_cost isM isJ isI second first
+        (reading_reversed_ticks prior)) }
+    { intro m i j x y isM isI isJ first second prior
+      exact reversing_ticks (an_improvement_on_the_right_lowers_the_cost isM isJ isI second first
+        (reading_reversed_ticks prior)) } }
+qed
+
+theorem reversing_scores : prices(isNumber, down, down, parity, score)
+proof
+  split
+  { intro i v number
+    cases every_cost_has_a_score[i, v] number as [r call valid]
+    exists r split { exact call } { split { exact valid }
+      { intro bit exact the_parity_of_a_score_is_its_vote number bit call } } }
+  { intro i j v w r s isI isJ prior first second
+    exact reversing_ticks (lower_cost_beats_either_vote isI isJ (reading_reversed_ticks prior) second first) }
+qed
+
+notation descendingStack() := [(ownCost(parity) :: isNumber :: down :: add) :: Power :: score]
+
+theorem presenting_the_reverse_naturals : presentation(descendingStack(), down, parity)
+proof
+  have colours : binaryColours(parity) {
+    intro i number cases every_numeral_has_a_parity number as [[v computed bit] next]
+    cases bit
+    { left rewrite bit1 in computed exact computed }
+    { right rewrite bit1 in computed exact computed }
+  }
+  exact presenting_one_power the_reverse_order_is_linear colours reversing_costs
+    (a_rank_can_be_its_own_cost[down, parity] colours) reversing_scores
+qed
