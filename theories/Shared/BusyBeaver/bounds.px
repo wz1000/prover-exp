@@ -1,0 +1,86 @@
+import schedule
+
+define lateBell(stock, n, i, k, b) :=
+  exists r s. address(r, S :: i, s) /\ rings(stock, n, i, s) /\ byTick(k, s) /\ byTick(b, r)
+
+theorem a_recurrent_bell_has_late_stages :
+  forall k stock n i. tick(k) -> tick(n) -> recurs(diary(stock, n), Bell :: i) ->
+    forall b. tick(b) -> lateBell(stock, n, i, k, b)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro stock n i number isN often bound ok
+    cases number as [d run] symex run depth 5 opaque isNumber
+    cases often ok as [stage event high]
+    cases event as [isR seen]
+    cases reading_a_bell isN isR seen as [round cell beep]
+    cases cell as [valid next isS read write]
+    exists stage round split { exact cell }
+    { split { exact beep } { split { exact the_initial_lower_bound isS } { exact high } } } }
+  { intro stock n i number isN often bound ok
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases ih prior isN often ok as [stage round cell beep level high]
+    cases cell as [isR next isS read write]
+    cases level as [fuel call]
+    { cases ih prior isN often (next_tick isR) as [later other nextCell again greater after]
+      cases nextCell as [isL nextI isO actual output]
+      have strict := a_successor_bound_is_strict isR isL after
+      cases greater as [limit test]
+      { rewrite <- level1 in write rewrite <- greater1 in output
+        rewrite (evaluates_one_value output write) in strict
+        exfalso exact no_tick_precedes_itself isR strict }
+      { have more : before(rest, other) { exists limit exact test }
+        have further : byTick(stage, later) { right exact strict }
+        exists later other split { exact nextCell }
+        { split { exact again }
+          { split { exact stepping_under_a_strict_bound prior isO more }
+            { exact ticks_compose ok isR isL high further } } } } }
+    { have more : before(rest, round) { exists fuel exact call }
+      exists stage round split { exact cell }
+      { split { exact beep }
+        { split { exact stepping_under_a_strict_bound prior isS more } { exact high } } } } }
+qed
+
+define lastRing(c, s) :=
+  tick(s) /\ Eval s [s] c True /\ (forall m. tick(m) -> before(s, m) -> not Eval m [m] c True)
+
+theorem a_last_ring_is_bounded_by_the_beeping_score :
+  forall stock n t i s c. tick(n) -> beepingScore(stock, n, t) ->
+    tick(i) -> slot(n, stock, i, Some c) -> lastRing(c, s) -> byTick(s, t)
+proof
+  intro stock n t i s c isN best isI entry last
+  cases best as [final repeats] cases final as [isT stopped]
+  cases last as [isS result never]
+  cases every_pair_has_a_code (next_tick isI) isS as [r cell]
+  cases cell as [isR next time read write]
+  cases a_grid_address_bounds_both_coordinates cell as [first high]
+  have seen := a_true_evaluation_rings cell entry result
+  have level : byTick(r, t) {
+    cases tick_comparison isR isT as [d run]
+    { left exact h } { right exists d exact run }
+    { have later : before(t, r) { exists d exact run }
+      cases repeats isR later as [x event often]
+      rewrite (evaluates_one_value event seen) in often
+      cases a_recurrent_bell_has_late_stages (next_tick isS) isN often first_tick
+        as [j m nextCell bell above bound]
+      cases nextCell as [isJ nextI isM actual codeOf]
+      cases bell as [program occupied beep]
+      cases (evaluates_one_value occupied entry) as [same spare]
+      rewrite same in beep
+      exfalso exact never isM (a_successor_bound_is_strict isS isM above) beep } }
+  exact ticks_compose isS isR isT high level
+qed
+
+theorem every_fixed_guest_is_eventually_bounded :
+  forall c stock. hasStock(stock, c) ->
+    exists b. tick(b) /\ (forall n t s. tick(n) -> byTick(b, n) -> beepingScore(stock, n, t) ->
+      lastRing(c, s) -> byTick(s, t))
+proof
+  intro c stock enough
+  cases every_program_over_the_stock_has_a_permanent_slot enough as [i b permanent]
+  cases permanent as [isI isB entry]
+  exists b split { exact isB }
+  { intro n t s isN large best last
+    exact a_last_ring_is_bounded_by_the_beeping_score isN best isI (entry isN large) last }
+qed
