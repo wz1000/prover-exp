@@ -1,0 +1,69 @@
+import observations
+
+def rec included = fun xs ys -> case xs of
+  { x :: rest -> if member x ys then included rest ys else False
+  ; _ -> True
+  }
+
+theorem inclusion_preserves_coverage :
+  forall xs ys e. returns2(included, xs, ys, True) -> covers(e, ys) -> covers(e, xs)
+proof
+  intro xs
+  induction xs as head rest forHead ih
+  { intro ys e success safe x found
+    cases found as [limit call] symex call depth 5 opaque member
+  }
+  { intro ys e success safe x found
+    cases success as [limit run] symex run depth 7 opaque member included
+    have first : oneOf(head, ys) { evaluate }
+    have more : returns2(included, rest, ys, True) { evaluate }
+    by_cases x = head as same
+    { rewrite same exact safe first }
+    { exact ih[ys, e] more safe (what_is_among_is_the_first_or_among_the_rest found same) }
+  }
+qed
+
+theorem all_finite_demands_eventually_appear_together :
+  forall xs e. covers(e, xs) ->
+    exists q. tick(q) /\ (forall s ys. tick(s) -> byTick(q, s) ->
+      applies(view(e), s, ys) -> returns2(included, xs, ys, True))
+proof
+  intro xs
+  induction xs as head rest forHead ih
+  { intro e covered
+    exists 0 split { exact first_tick }
+    { intro s ys number later call evaluate_by_cases closed included }
+  }
+  { intro e covered
+    have first := covered (the_first_is_among[head, rest])
+    have more : covers(e, rest) {
+      intro x found exact covered (what_is_among_the_rest_is_among[x, head, rest] found)
+    }
+    cases each_observation_eventually_persists first as [i isI always]
+    cases ih[e] more as [j isJ includes]
+    cases ticks_meet isI isJ as [q isQ afterI afterJ]
+    exists q split { exact isQ }
+    { intro s ys number later call
+      cases always number (ticks_compose isI isQ number afterI later) as [zs also found]
+      have same := evaluates_one_value also call
+      rewrite same in found
+      have restSeen := includes number (ticks_compose isJ isQ number afterJ later) call
+      evaluate
+    }
+  }
+qed
+
+theorem coverage_has_a_finite_witness :
+  forall xs e. covers(e, xs) ->
+    exists s ys. tick(s) /\ applies(view(e), s, ys) /\ returns2(included, xs, ys, True)
+proof
+  intro xs e covered
+  cases all_finite_demands_eventually_appear_together[xs, e] covered as [s isS always]
+  cases a_view_always_returns[e, s] isS as [ys call safe]
+  exists s ys split { exact isS }
+  { split { exact call }
+    { have now : byTick(s, s) { left reflexivity }
+      exact always isS now call
+    }
+  }
+qed
