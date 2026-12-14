@@ -33,6 +33,7 @@ import Base.Levels.LevelBounded as LevelBounded
 open import Base.Levels.LevelFormulas as LevelFormulas
 import Base.Levels.LevelKernel as LevelKernel
 import Base.Levels.LevelNumerals as LevelNumerals
+import Base.Levels.LevelRaising as LevelRaising
 import Base.Levels.LevelTranslation as LevelTranslation
 open import Shared.Kernel.Step as Step using (Proof; check; _⊦_)
 import Shared.Kernel.Syntax as S
@@ -44,9 +45,11 @@ open import Shared.Ordinals.VeblenArithmetic as VeblenArithmetic using (𝟘; φ
 import Shared.ProofTheory.CutElimination as CutElimination
 import Data.Fin
 
--- The raising hypothesis, at every choice of trees for the names.
+-- The raising hypothesis for the clauses that ask for the members of a
+-- domain other than Nat and Tree, at every choice of trees for the names;
+-- for the others it is derived (`LevelRaising`).
 Raises : Set
-Raises = ∀ η → LevelKernel.Raising η
+Raises = ∀ η → LevelRaising.RaisingHard η
 
 private
   η₀ : Trees
@@ -56,7 +59,7 @@ private
     (LevelKernel.Fact η) (LevelKernel.Fiction η) (LevelKernel.never-both η) (LevelKernel.Complex η)
     (LevelKernel.complex? η) (LevelKernel.not-fact η) (LevelKernel.not-fiction η) (LevelKernel.clause η)
 
-  module Tr η (raises : Raises) = LevelTranslation η (raises η)
+  module Tr η (raises : Raises) = LevelTranslation η (LevelRaising.raising η (raises η))
 
 -- No falsity.
 
