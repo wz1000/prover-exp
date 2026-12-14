@@ -1,0 +1,89 @@
+import clock
+
+def rec score = fun n b -> case n of
+  { 0 -> if b == Odd then 1 else 0 ; S :: i -> S :: S :: score i b }
+
+def rec parity = fun r -> case r of
+  { 0 -> Even ; 1 -> Odd ; S :: S :: i -> parity i }
+
+theorem every_cost_has_a_score :
+  forall n b. tick(n) -> exists r. returns2(score, n, b, r) /\ tick(r)
+proof
+  intro n
+  induction n as tag rest ihTag ih
+  { intro b number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    by_cases b = Odd as odd
+    { rewrite odd exists 1 split { evaluate } { exact next_tick first_tick } }
+    { exists 0 split { evaluate } { exact first_tick } }
+  }
+  { intro b number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have smaller : tick(rest) { evaluate }
+    cases ih[b] smaller as [result computed isR]
+    exists (S :: S :: result)
+    split { evaluate } { exact next_tick (next_tick isR) }
+  }
+qed
+
+theorem the_parity_of_a_score_is_its_vote :
+  forall n b r. tick(n) -> b = Odd \/ b = Even -> returns2(score, n, b, r) ->
+    returns1(parity, r, b)
+proof
+  intro n
+  induction n as tag rest ihTag ih
+  { intro b result number bit computed
+    cases number as [d run] symex run depth 5 opaque isNumber
+    cases bit
+    { rewrite bit1 in computed rewrite bit1
+      cases computed as [limit call] symex call depth 6 opaque score evaluate
+    }
+    { rewrite bit1 in computed rewrite bit1
+      cases computed as [limit call] symex call depth 6 opaque score evaluate
+    }
+  }
+  { intro b result number bit computed
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have smaller : tick(rest) { evaluate }
+    cases computed as [limit call] symex call depth 6 opaque score
+    have form : result = result { reflexivity }
+    find (S :: S :: prior) = whole as parts
+    have part : returns2(score, rest, b, prior) { evaluate }
+    have colour := ih[b, prior] smaller bit part
+    evaluate
+  }
+qed
+
+theorem lower_cost_beats_either_vote :
+  forall n m b c r s. tick(n) -> tick(m) -> before(m, n) ->
+    returns2(score, m, b, r) -> returns2(score, n, c, s) -> before(r, s)
+proof
+  intro n
+  induction n as tag rest ihTag ih
+  { intro m b c first second isN isM less low high
+    cases isN as [d run] symex run depth 5 opaque isNumber
+    exfalso exact none_before_zero less
+  }
+  { intro m b c first second isN isM less low high
+    cases isN as [d run] symex run depth 5 opaque isNumber
+    have smaller : tick(rest) { evaluate }
+    cases high as [limit call] symex call depth 6 opaque score
+    have form : second = second { reflexivity }
+    find (S :: S :: prior) = whole as parts
+    have part : returns2(score, rest, c, prior) { evaluate }
+    cases tick_cases isM as [step shape number]
+    { rewrite h in low
+      cases low as [level check] symex check depth 6 opaque score
+      { evaluate }
+      { evaluate }
+    }
+    { rewrite shape in low rewrite shape in less
+      cases low as [level check] symex check depth 6 opaque score
+      have formF : first = first { reflexivity }
+      find (S :: S :: priorF) = first as partsF
+      have partF : returns2(score, step, b, priorF) { evaluate }
+      exact before_successors (before_successors
+        (ih[step, b, c, priorF, prior] smaller number (before_predecessors less) partF part))
+    }
+  }
+qed
