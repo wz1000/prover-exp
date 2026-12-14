@@ -1,0 +1,125 @@
+import bounds
+import scores
+
+def beeping = fun stock n -> lastBeep (schedule stock n)
+def higherBeaver = fun stock -> amplify (beeping stock)
+
+notation contest(stock) := Clo [stock] code[n, stock](lastBeep (schedule stock n))
+
+define allBudgetsScore(stock) :=
+  forall n. tick(n) -> exists t. beepingScore(stock, n, t)
+
+define scorePath(stock, k, xs, y) :=
+  returns2(skipAnswers, k, xs, [y]) /\
+  (forall i. tick(i) -> before(i, k) ->
+    exists a b rest. returns2(skipAnswers, i, xs, a :: b :: rest) /\ tick(a) /\ beepingScore(stock, a, b))
+
+theorem the_contest_program :
+  forall stock. applies(beeping, stock, contest(stock))
+proof
+  intro stock evaluate
+qed
+
+theorem the_contest_stream :
+  forall stock n. applies(contest(stock), n, beeper(diary(stock, n)))
+proof
+  intro stock n evaluate
+qed
+
+theorem the_contest_is_numerical :
+  forall stock. contestant(contest(stock))
+proof
+  intro stock n isN
+  exists beeper(diary(stock, n)) split { exact the_contest_stream[stock, n] }
+  { exact the_beeper_is_a_numerical_stream (schedules_are_total[stock, n] isN) }
+qed
+
+theorem the_score_is_the_sole_answer :
+  forall stock n t. tick(n) -> beepingScore(stock, n, t) ->
+    soleAnswer(beeper(diary(stock, n)), t)
+proof
+  intro stock n t isN best
+  exact the_latest_final_beep_is_the_sole_recurring_output (schedules_are_total[stock, n] isN) best
+qed
+
+theorem the_contest_is_decisive_if_all_budgets_score :
+  forall stock. allBudgetsScore(stock) -> decisive(contest(stock))
+proof
+  intro stock scores n isN
+  cases scores isN as [t best]
+  exists beeper(diary(stock, n)) t split { exact the_contest_stream[stock, n] }
+  { exact the_score_is_the_sole_answer isN best }
+qed
+
+theorem the_higher_beaver_always_produces_numbers :
+  forall stock. applies(higherBeaver, stock, amplified(contest(stock))) /\
+    contestant(amplified(contest(stock)))
+proof
+  intro stock split
+  { have first := the_contest_program[stock]
+    have next := the_amplified_program[contest(stock)]
+    evaluate }
+  { cases amplification_is_closed (the_contest_is_numerical[stock]) as [valid more]
+    exact valid }
+qed
+
+theorem inputs_on_a_priced_path_are_numbers :
+  forall n xs r i a rest. tick(n) -> priced(xs, r) -> tick(i) ->
+    returns2(skipAnswers, i, n :: xs, a :: rest) -> tick(a)
+proof
+  intro n xs r i a rest isN cost isI seen
+  cases tick_cases isI as [j shape isJ]
+  { have first : returns2(skipAnswers, 0, n :: xs, n :: xs) { evaluate }
+    rewrite h in seen
+    cases (evaluates_one_value seen first) as [fst snd]
+    rewrite fst exact isN }
+  { rewrite shape in seen
+    cases cost as [isR encode decode larger]
+    cases larger isJ (a_tail_after_one_step seen) as [isA smaller]
+    exact isA }
+qed
+
+theorem every_step_is_a_beeping_score :
+  forall stock n xs k y r. tick(n) -> priced(xs, r) -> route(contest(stock), k, n :: xs, y) ->
+    scorePath(stock, k, n :: xs, y)
+proof
+  intro stock n xs k y r isN cost way
+  cases way as [finish links]
+  split { exact finish }
+  { intro i isI prior
+    cases links isI prior as [a b rest seen edge]
+    have isA := inputs_on_a_priced_path_are_numbers isN cost isI seen
+    cases edge as [p start often]
+    rewrite (evaluates_one_value start (the_contest_stream[stock, a])) in often
+    exists a b rest split { exact seen }
+    { split { exact isA }
+      { exact a_recurring_output_is_the_latest_final_beep (schedules_are_total[stock, a] isA) often } } }
+qed
+
+theorem the_higher_beaver_beats_the_self_selected_iterate :
+  forall stock n a. allBudgetsScore(stock) -> tick(n) -> beepingScore(stock, n, a) ->
+    exists g t y r. applies(amplified(contest(stock)), n, g) /\ soleAnswer(g, r) /\
+      priced(a :: t, r) /\ scorePath(stock, a, n :: a :: t, y) /\ before(a, r) /\ before(y, r)
+proof
+  intro stock n a scores isN best
+  have valid := the_contest_is_numerical[stock]
+  have solves := the_contest_is_decisive_if_all_budgets_score scores
+  have answer := the_score_is_the_sole_answer isN best
+  cases the_diagonal_score_beats_the_last_answer valid solves isN (the_contest_stream[stock, n]) answer
+    as [k g t y r isK wanted build only way cost smaller]
+  have positive : a = S :: k {
+    cases wanted as [zero other]
+    { have high := the_beeping_score_exceeds_the_budget isN best
+      rewrite zero in high exfalso exact none_before_zero high }
+    { exact wanted1 } }
+  have path := every_step_is_a_beeping_score isN cost way
+  have finalPath : scorePath(stock, a, n :: a :: t, y) {
+    rewrite positive rewrite positive in path exact path }
+  cases cost as [isR encode decode larger]
+  have start : returns2(skipAnswers, 0, a :: t, a :: t) { evaluate }
+  cases larger first_tick start as [isA bound]
+  exists g t y r split { exact running_the_amplified_program build }
+  { split { exact only }
+    { split { exact cost }
+      { split { exact finalPath } { split { exact bound } { exact smaller } } } } }
+qed
