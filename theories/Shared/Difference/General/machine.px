@@ -1,0 +1,60 @@
+import trace
+import ../history
+
+define assigns(f) := forall n. tick(n) -> exists x. applies(f, n, x)
+
+def dispatch = fun args -> case args of
+  { lt :: p :: a :: f -> fun z -> case z of { [e, s] ->
+      let src = case orderedScan s (lt :: p :: e :: s) of { Some n -> f n ; _ -> a }
+      in fun j -> collect src j (S :: j) } }
+
+notation dispatching(lt, p, a, f) :=
+  Clo [lt, p, a, f] code[z, lt, p, a, f](case z of { [e, s] ->
+      let src = case orderedScan s (lt :: p :: e :: s) of { Some n -> f n ; _ -> a }
+      in fun j -> collect src j (S :: j) })
+
+def orderedMachine = fun args -> copySource (dispatch args)
+
+theorem copying_by_rank :
+  forall lt p a f. exists e. applies(orderedMachine, lt :: p :: a :: f, e) /\
+    follows(e, dispatching(lt, p, a, f))
+proof
+  intro lt p a f
+  let choice := dispatching(lt, p, a, f)
+  have made : applies(dispatch, lt :: p :: a :: f, choice) { evaluate }
+  cases computing_the_copier[choice] as [e compiled tracks]
+  exists e split { evaluate } { exact tracks }
+qed
+
+theorem copying_before_a_report :
+  forall lt p a f e. follows(e, dispatching(lt, p, a, f)) -> picks(lt, p, e, None, a)
+proof
+  intro lt p a f e tracks s number read
+  apply the_selected_source_is_copied_exactly[e, dispatching(lt, p, a, f), s, view(a)] tracks
+  evaluate
+qed
+
+theorem copying_the_assigned_source :
+  forall lt p a f e r d. follows(e, dispatching(lt, p, a, f)) -> applies(f, r, d) ->
+    picks(lt, p, e, Some r, d)
+proof
+  intro lt p a f e r d tracks source s number read
+  apply the_selected_source_is_copied_exactly[e, dispatching(lt, p, a, f), s, view(d)] tracks
+  cases source as [k call] symex call depth 1 evaluate
+qed
+
+theorem the_ordered_machine_returns :
+  forall lt p a f e. linear(lt) -> assigns(f) -> follows(e, dispatching(lt, p, a, f)) ->
+    totalStages(e)
+proof
+  intro lt p a f e order total tracks s number
+  cases scanning_with_a_supplied_order[s, lt, p, e, s] order number as [x read real bound]
+  cases a_real_report_is_an_option real as [n shape valid]
+  { rewrite h in read
+    exact copying_a_view_returns[s, e, a] number
+      (copying_before_a_report[lt, p, a, f, e] tracks number read) }
+  { rewrite shape in read
+    cases total valid as [d source]
+    exact copying_a_view_returns[s, e, d] number
+      (copying_the_assigned_source[lt, p, a, f, e, n, d] tracks source number read) }
+qed

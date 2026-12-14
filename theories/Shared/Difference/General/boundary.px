@@ -1,0 +1,74 @@
+import ../Costs/algebra
+import order
+
+define forms(a, c, l, op) :=
+  costLaws(c, l, op) /\
+  (forall r. tick(r) -> applies(a, r, None) \/
+    (exists k v. applies(a, r, k :: v) /\ eligible(c, k)))
+
+define boundary(b) :=
+  exists a c l op. b = a :: c :: l :: op /\ forms(a, c, l, op)
+
+define memberRank(b, r) :=
+  exists a rest k v. b = a :: rest /\ applies(a, r, k :: v)
+
+define includedIn(b, z) := forall r. tick(r) -> memberRank(b, r) -> memberRank(z, r)
+
+define interior(b, z, r) := memberRank(b, r) /\ not memberRank(z, r)
+
+define blockRules(a, c, l, op, z, mode, lt, paint) :=
+  forms(a, c, l, op) /\ boundary(z) /\ includedIn(z, a :: c :: l :: op) /\
+  (forall r k v. tick(r) -> applies(a, r, k :: v) ->
+    (memberRank(z, r) -> v = Even) /\
+    (not memberRank(z, r) ->
+      (mode = Power -> applies(paint, r, v)) /\
+      (not (mode = Power) -> applies(paint, r, mode)) /\
+      (forall m. tick(m) -> precedes(lt, m, r) ->
+        (mode = Power -> exists j w. applies(a, m, j :: w) /\ lowerCost(l, j, k))
+        /\ (not (mode = Power) -> memberRank(z, m)))))
+
+define scoring(a, c, l, op, z, mode, lt, paint, emit) :=
+  (forall k v. eligible(c, k) ->
+    exists r. returns2(emit, k, v, r) /\ tick(r) /\ interior(a :: c :: l :: op, z, r)
+      /\ (mode = Power -> v = Odd \/ v = Even -> applies(paint, r, v))
+      /\ (not (mode = Power) -> applies(paint, r, mode))
+      /\ (forall m. tick(m) -> memberRank(z, m) -> precedes(lt, m, r))) /\
+  (forall i j v w r s. mode = Power -> eligible(c, i) -> eligible(c, j) ->
+    lowerCost(l, i, j) -> returns2(emit, i, v, r) -> returns2(emit, j, w, s) -> precedes(lt, r, s))
+
+theorem every_boundary_contains_itself : forall b. includedIn(b, b)
+proof
+  intro b r number seen exact seen
+qed
+
+theorem nesting_boundaries :
+  forall b z u. includedIn(b, z) -> includedIn(z, u) -> includedIn(b, u)
+proof
+  intro b z u first second r number seen exact second number (first number seen)
+qed
+
+theorem a_projected_rank_is_in_range :
+  forall a rest r k v. applies(a, r, k :: v) -> memberRank(a :: rest, r)
+proof
+  intro a rest r k v read exists a rest k v split { reflexivity } { exact read }
+qed
+
+theorem reading_a_member_rank :
+  forall a rest r. memberRank(a :: rest, r) -> exists k v. applies(a, r, k :: v)
+proof
+  intro a rest r seen
+  cases seen as [other tail k v [same ends] read]
+  rewrite same exists k v exact read
+qed
+
+theorem a_projected_cost_is_eligible :
+  forall a c l op r k v. forms(a, c, l, op) -> tick(r) ->
+    applies(a, r, k :: v) -> eligible(c, k)
+proof
+  intro a c l op r k v laws number read
+  cases laws as [costs total]
+  cases total number as [i w given valid]
+  { have none : applies(a, r, None) { exists i exact h }
+    have clash := evaluates_one_value read none contradiction }
+  { cases evaluates_one_value read given as [same bit] rewrite same exact valid }
+qed
