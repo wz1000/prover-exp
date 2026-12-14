@@ -1,0 +1,33 @@
+import omega
+import tracker
+
+def forward = fun p -> let test = tracker p in fun u k -> translate test u k
+
+notation translated(p) :=
+  Clo [tracking(p)] code[u, test](fun k -> translate test u k)
+
+define familyCorrect(g, d, t) :=
+  forall u k. boundedName(u, k, d) ->
+    exists h. returns2(g, u, k, h) /\ classifies(h, d, t)
+
+theorem compiling_the_open_family : forall p. applies(forward, p, translated(p))
+proof
+  intro p
+  have computed := compiling_the_tracker[p]
+  evaluate
+qed
+
+theorem uniform_forward :
+  forall p. exists g. applies(forward, p, g) /\
+    (forall d t. t = Odd \/ t = Even -> indexCorrect(p, d, t) -> familyCorrect(g, d, t))
+proof
+  intro p
+  exists translated(p)
+  split { exact compiling_the_open_family[p] }
+  { intro d t bit correct u k bounded
+    cases uniform_omega_translation[tracking(p), u, k] as [h compiled result]
+    exists h split { evaluate }
+    { exact result[d, t] (tracking_counts_down[p]) (tracking_is_binary[p])
+        (tracking_preserves_index_correctness[p, d, t] correct) bounded bit }
+  }
+qed
