@@ -1,0 +1,120 @@
+import criterion
+
+notation productRank(a, op, emit) :=
+  Clo [a, op, emit] code[r, a, op, emit](fun s -> case a r of
+    { i :: v -> case a s of { j :: w -> emit (op i j) Even } })
+
+notation spreading(a, emit) :=
+  Clo [a, emit] code[r, a, emit](fun v -> case a r of { i :: w -> emit i v })
+
+theorem transporting_a_score :
+  forall a emit r i v w x. applies(a, r, i :: v) -> returns2(emit, i, w, x) ->
+    returns2(spreading(a, emit), r, w, x)
+proof
+  intro a emit r i v w x charge score
+  cases charge as [d run] cases score as [limit call] symex run depth 1 symex call depth 2 evaluate
+qed
+
+theorem transporting_a_sum :
+  forall a op emit r s i j v w k x. applies(a, r, i :: v) -> applies(a, s, j :: w) ->
+    returns2(op, i, j, k) -> returns2(emit, k, Even, x) -> returns2(productRank(a, op, emit), r, s, x)
+proof
+  intro a op emit r s i j v w k x first second sum score
+  cases first as [d1 run] cases second as [d2 read] cases sum as [d3 added] cases score as [d4 call]
+  symex run depth 1 symex read depth 1 symex added depth 2 symex call depth 2 evaluate
+qed
+
+theorem transporting_the_prices :
+  forall a c l lt paint emit. charges(a, c, l, lt, paint) -> prices(c, l, lt, paint, emit) ->
+    prices(isNumber, lt, lt, paint, spreading(a, emit))
+proof
+  intro a c l lt paint emit pricing outputs
+  cases pricing as [read improve] cases outputs as [produce strict]
+  split
+  { intro r v number
+    cases read number as [i x first isI colour]
+    cases produce[i, v] isI as [q computed valid correct]
+    exists q split { exact transporting_a_score first computed }
+    { split { exact valid } { exact correct } } }
+  { intro r s v w q u isR isS prior low high
+    cases read isR as [i x first isI colourR]
+    cases read isS as [j y second isJ colourS]
+    cases produce[i, v] isI as [p computedP restP]
+    cases produce[j, w] isJ as [n computedN restN]
+    rewrite (evaluates_one_value low (transporting_a_score first computedP))
+    rewrite (evaluates_one_value high (transporting_a_score second computedN))
+    exact strict isI isJ (improve isR isS first second prior) computedP computedN }
+qed
+
+define productTrace(op, emit, c, i, j, x) :=
+  exists k. returns2(op, i, j, k) /\ eligible(c, k) /\ returns2(emit, k, Even, x)
+
+theorem a_rank_product_computes :
+  forall a c l op lt paint emit r s i j v w.
+    costLaws(c, l, op) -> prices(c, l, lt, paint, emit) ->
+    applies(a, r, i :: v) -> applies(a, s, j :: w) -> eligible(c, i) -> eligible(c, j) ->
+    exists x. returns2(productRank(a, op, emit), r, s, x) /\ tick(x) /\ productTrace(op, emit, c, i, j, x)
+proof
+  intro a c l op lt paint emit r s i j v w costs prices first second isI isJ
+  cases costs as [total rest] cases prices as [produce strict]
+  cases total isI isJ as [k sum valid]
+  cases produce[k, Even] valid as [x score number bit]
+  exists x split { exact transporting_a_sum first second sum score }
+  { split { exact number }
+    { exists k split { exact sum } { split { exact valid } { exact score } } } }
+qed
+
+theorem transporting_the_cost_operation :
+  forall a c l op lt paint emit. costLaws(c, l, op) -> charges(a, c, l, lt, paint) ->
+    prices(c, l, lt, paint, emit) -> costLaws(isNumber, lt, productRank(a, op, emit))
+proof
+  intro a c l op lt paint emit costs pricing outputs
+  cases costs as [total onLeft onRight] cases pricing as [read improve] cases outputs as [produce strict]
+  split
+  { intro r s isR isS
+    cases read isR as [i v first isI colourR] cases read isS as [j w second isJ colourS]
+    cases a_rank_product_computes costs outputs first second isI isJ as [x call valid trace]
+    exists x split { exact call } { exact valid } }
+  { split
+    { intro b r s x y isB isR isS first second prior
+      cases read isB as [m z fixed isM colourB]
+      cases read isR as [i v low isI colourR] cases read isS as [j w high isJ colourS]
+      cases a_rank_product_computes costs outputs low fixed isI isM
+        as [q callQ numQ k sumK isK scoreK]
+      cases a_rank_product_computes costs outputs high fixed isJ isM
+        as [u callU numU n sumN isN scoreN]
+      rewrite (evaluates_one_value first callQ) rewrite (evaluates_one_value second callU)
+      have less := improve isR isS low high prior
+      exact strict isK isN (onLeft isM isI isJ sumK sumN less) scoreK scoreN }
+    { intro b r s x y isB isR isS first second prior
+      cases read isB as [m z fixed isM colourB]
+      cases read isR as [i v low isI colourR] cases read isS as [j w high isJ colourS]
+      cases a_rank_product_computes costs outputs fixed low isM isI
+        as [q callQ numQ k sumK isK scoreK]
+      cases a_rank_product_computes costs outputs fixed high isM isJ
+        as [u callU numU n sumN isN scoreN]
+      rewrite (evaluates_one_value first callQ) rewrite (evaluates_one_value second callU)
+      have less := improve isR isS low high prior
+      exact strict isK isN (onRight isM isI isJ sumK sumN less) scoreK scoreN }
+  }
+qed
+
+theorem one_power_requires_rank_arithmetic :
+  forall lt paint. onePower(lt, paint) -> rankArithmetic(lt, paint)
+proof
+  intro lt paint given
+  cases reading_one_power given as [a c l op emit costs pricing outputs]
+  exists productRank(a, op, emit) spreading(a, emit) split
+  { exact transporting_the_cost_operation costs pricing outputs }
+  { exact transporting_the_prices pricing outputs }
+qed
+
+theorem exact_single_power_criterion :
+  forall lt paint. linear(lt) -> binaryColours(paint) ->
+    (onePower(lt, paint) -> rankArithmetic(lt, paint)) /\
+    (rankArithmetic(lt, paint) -> onePower(lt, paint))
+proof
+  intro lt paint order colours
+  split { exact one_power_requires_rank_arithmetic[lt, paint] }
+  { exact arithmetic_gives_one_power order colours }
+qed

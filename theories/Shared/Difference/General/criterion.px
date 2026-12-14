@@ -1,0 +1,83 @@
+import power
+
+define onePower(lt, paint) :=
+  exists a c l op emit. presentation([(a :: c :: l :: op) :: Power :: emit], lt, paint)
+
+define rankArithmetic(lt, paint) :=
+  exists plus spread. costLaws(isNumber, lt, plus) /\ prices(isNumber, lt, lt, paint, spread)
+
+notation ownCost(paint) := Clo [paint] code[r, paint](r :: paint r)
+
+theorem a_rank_can_be_its_own_cost :
+  forall lt paint. binaryColours(paint) -> charges(ownCost(paint), isNumber, lt, lt, paint)
+proof
+  intro lt paint colours
+  split
+  { intro r number cases colours number as [k run]
+    { exists r Odd split { symex run depth 1 evaluate }
+      { split { exact number } { exists k exact run } } }
+    { exists r Even split { symex run depth 1 evaluate }
+      { split { exact number } { exists k exact run } } }
+  }
+  { intro r s i j v w isR isS first second prior
+    cases first as [limit run] symex run depth 3
+    cases second as [fuel call] symex call depth 3 exact prior }
+qed
+
+theorem arithmetic_gives_one_power :
+  forall lt paint. linear(lt) -> binaryColours(paint) -> rankArithmetic(lt, paint) ->
+    onePower(lt, paint)
+proof
+  intro lt paint order colours arithmetic
+  cases arithmetic as [plus spread costs room]
+  exists ownCost(paint) isNumber lt plus spread
+  exact presenting_one_power order colours costs (a_rank_can_be_its_own_cost[lt, paint] colours) room
+qed
+
+theorem identifying_the_boundaries :
+  forall b mode emit. applies(ceilingOf, [b :: mode :: emit], b) /\ applies(ceilingOf, Nil, bottomCut)
+proof
+  intro b mode emit split { evaluate } { evaluate }
+qed
+
+theorem reading_one_power :
+  forall lt paint. onePower(lt, paint) ->
+    exists a c l op emit. costLaws(c, l, op) /\ charges(a, c, l, lt, paint) /\
+      prices(c, l, lt, paint, emit)
+proof
+  intro lt paint given
+  cases given as [a c l op emit order colours layers root read all]
+  cases the_first_layer layers as [aa cc ll oo mode output z [ea ec el eo em es] top rules score]
+  cases identifying_the_boundaries[a :: c :: l :: op, Power, emit] as [atRoot bottom]
+  rewrite (evaluates_one_value read atRoot) in all
+  rewrite (evaluates_one_value top bottom) in rules
+  rewrite <- em in rules rewrite <- em in score
+  rewrite ea in all rewrite ec in all rewrite el in all rewrite eo in all
+  cases the_bottom_boundary as [bottomOK empty]
+  cases rules as [valid lower nested conditions]
+  cases valid as [costs total]
+  have power : Power = Power { reflexivity }
+  exists aa cc ll oo output split { exact costs }
+  { split
+    { split
+      { intro r number
+        cases reading_a_member_rank (all number) as [k v readR]
+        cases conditions number readR as [below inside]
+        cases inside (empty number) as [colour rest]
+        exists k v split { exact readR }
+        { split { exact a_projected_cost_is_eligible valid number readR } { exact colour power } } }
+      { intro r s i j v w isR isS first second prior
+        cases conditions isS second as [below inside]
+        cases inside (empty isS) as [colour fixed drop]
+        cases drop isR prior as [smaller single]
+        cases smaller power as [m b other less]
+        cases evaluates_one_value first other as [eq bits] rewrite eq exact less }
+    }
+    { cases score as [produce strict]
+      split
+      { intro k v eligibleK
+        cases produce[k, v] eligibleK as [r made number pos colour others]
+        exists r split { exact made } { split { exact number } { exact colour power } } }
+      { intro i j v w r s exact strict[i, j, v, w, r, s] power } }
+  }
+qed
