@@ -318,25 +318,24 @@ tests =
                 `Imp` (All "yes" . All "no")
                   (applies (bound I2) (bound I1) "True" `Imp` applies (bound I2) (bound IZ) "True")
         ]
-    , testGroup
-        "difference hierarchy"
-        [ rests checked "theories/Shared/Difference/copy.px" "one_triple_suffices_for_all_stages_at_omega"
-        , rests checked "theories/Shared/Difference/matrix.px" "a_colour_wins_exactly_when_it_is_the_answer"
-        , rests checked "theories/Shared/Difference/omega.px" "uniform_omega_translation"
-        , rests checked "theories/Shared/Difference/ranked.px" "scoring_preserves_both_outcomes"
-        , rests checked "theories/Shared/Difference/score.px" "lower_cost_beats_either_vote"
-        , rests checked "theories/Shared/Difference/slice.px" "no_slice_hit_gives_the_default"
-        , rests checked "theories/Shared/Difference/table.px" "computing_a_table"
-        , rests checked "theories/Shared/Difference/voting.px" "the_empty_vote"
-        , rests checked "theories/Shared/Difference/gate.px" "identical_votes_agree"
-        , rests checked "theories/Shared/Difference/cost.px" "an_improvement_on_the_left_lowers_the_cost"
-        , rests checked "theories/Shared/Difference/cell.px" "computing_a_cell"
-        , rests checked "theories/Shared/Difference/history.px" "compatibility_is_a_finite_positive_test"
-        , rests checked "theories/Shared/Difference/switching.px" "the_machine_always_returns"
-        , rests checked "theories/Shared/Difference/trace.px" "an_unbeaten_copy_forces_the_answer"
-        , rests checked "theories/Shared/Difference/observations.px" "bounded_simulation_preserves_the_name"
-        , rests checked "theories/Shared/Difference/catalog.px" "each_program_supplies_its_own_slice"
-        , rests checked "theories/Shared/Difference/clock.px" "a_tick_bounds_every_depth"
+    , sharing "difference hierarchy" $ \theories ->
+        [ rests theories "theories/Shared/Difference/copy.px" "one_triple_suffices_for_all_stages_at_omega"
+        , rests theories "theories/Shared/Difference/matrix.px" "a_colour_wins_exactly_when_it_is_the_answer"
+        , rests theories "theories/Shared/Difference/omega.px" "uniform_omega_translation"
+        , rests theories "theories/Shared/Difference/ranked.px" "scoring_preserves_both_outcomes"
+        , rests theories "theories/Shared/Difference/score.px" "lower_cost_beats_either_vote"
+        , rests theories "theories/Shared/Difference/slice.px" "no_slice_hit_gives_the_default"
+        , rests theories "theories/Shared/Difference/table.px" "computing_a_table"
+        , rests theories "theories/Shared/Difference/voting.px" "the_empty_vote"
+        , rests theories "theories/Shared/Difference/gate.px" "identical_votes_agree"
+        , rests theories "theories/Shared/Difference/cost.px" "an_improvement_on_the_left_lowers_the_cost"
+        , rests theories "theories/Shared/Difference/cell.px" "computing_a_cell"
+        , rests theories "theories/Shared/Difference/history.px" "compatibility_is_a_finite_positive_test"
+        , rests theories "theories/Shared/Difference/switching.px" "the_machine_always_returns"
+        , rests theories "theories/Shared/Difference/trace.px" "an_unbeaten_copy_forces_the_answer"
+        , rests theories "theories/Shared/Difference/observations.px" "bounded_simulation_preserves_the_name"
+        , rests theories "theories/Shared/Difference/catalog.px" "each_program_supplies_its_own_slice"
+        , rests theories "theories/Shared/Difference/clock.px" "a_tick_bounds_every_depth"
         ]
     , testGroup
         "interpreter"
