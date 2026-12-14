@@ -6,6 +6,7 @@ import AgdaSpec qualified
 import EvalSpec qualified
 import KernelSpec qualified
 import LevelSpec qualified
+import MachineSpec qualified
 import ScriptSpec qualified
 import SelfSpec qualified
 import SurfaceSpec qualified
@@ -23,6 +24,7 @@ main =
       , SurfaceSpec.tests
       , ScriptSpec.tests
       , LevelSpec.tests
+      , MachineSpec.tests
       , TheorySpec.tests
       , SelfSpec.tests
       , AgdaSpec.tests

@@ -54,6 +54,18 @@ library
     , text
     , transformers
 
+library px-binary
+  import:          lang
+  hs-source-dirs:  machine
+  exposed-modules: Binary Compiler Replay
+  build-depends:   array, base, containers, prover-exp, text
+
+executable px-machine
+  import:          lang
+  hs-source-dirs:  machine-app
+  main-is:         Main.hs
+  build-depends:   base, px-binary, text
+
 executable prover-exp
   import:         lang
   hs-source-dirs: app
@@ -77,6 +89,7 @@ test-suite spec
     EvalSpec
     KernelSpec
     LevelSpec
+    MachineSpec
     ScriptSpec
     SelfSpec
     SurfaceSpec
@@ -88,6 +101,7 @@ test-suite spec
     , containers
     , debruijn
     , prover-exp
+    , px-binary
     , tasty
     , tasty-hunit
     , text
