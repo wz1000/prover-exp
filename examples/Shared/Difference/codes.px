@@ -1,0 +1,22 @@
+import ../../../theories/Shared/Difference/Presentation/codes
+import ../../../theories/Shared/Difference/Presentation/forward
+
+def delayed = fun z -> case z of { [e, i] -> if i == 0 then 1 else 2 }
+def oneTest = presentedForward (readRank :: writeRank :: delayed) A 0
+
+def lowerSeed = fun s -> 0 :: 0 :: 0 :: 0 :: (s :: 0) :: 0
+def upperSeed = fun s -> S :: 0 :: ((((s :: 0) :: 0) :: 0) :: 0)
+
+def firstEvent = oneTest (upperSeed 5)
+def secondEvent = oneTest (upperSeed 7)
+def thirdEvent = oneTest (lowerSeed 7)
+
+def main =
+  [ firstEvent
+  , secondEvent
+  , thirdEvent
+  , rankOrder 6 1
+  , rankOrder 1 6
+  , rankParity 6
+  , rankParity 1
+  ]

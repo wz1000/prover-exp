@@ -367,6 +367,12 @@ tests =
             , rests theories "theories/Shared/Difference/Selection/least.px" "selecting_a_least_rank_gives_stream_lpo"
             , rests theories "theories/Shared/Difference/Selection/blocks.px" "selecting_two_blocks_gives_stream_lpo"
             , rests theories "theories/Shared/Difference/Selection/diagonal.px" "no_program_decides_total_streams"
+            , rests theories "theories/Shared/Difference/Presentation/interface.px" "changing_an_open_name"
+            , rests theories "theories/Shared/Difference/Presentation/coordinates.px" "a_projected_hit_has_an_original_rank"
+            , rests theories "theories/Shared/Difference/Presentation/split.px" "projecting_both_index_blocks"
+            , rests theories "theories/Shared/Difference/Presentation/merge.px" "packing_preserves_the_answer"
+            , rests theories "theories/Shared/Difference/Presentation/forward.px" "uniform_forward_with_coordinates"
+            , rests theories "theories/Shared/Difference/Presentation/codes.px" "interleaved_codes_present_omega_twice"
             , testCase "ordinal gates add both coefficients and join demands" $ do
                 example <- theories "examples/Shared/Difference/costs.px"
                 Map.lookup "main" example.context.globals
@@ -376,6 +382,20 @@ tests =
                         , numeral 2 :. numeral 11
                         , "True"
                         , "False"
+                        ]
+                    )
+            , testCase "interleaved codes use block order and offset parity" $ do
+                example <- theories "examples/Shared/Difference/codes.px"
+                Map.lookup "main" example.context.globals
+                  @?= Just
+                    ( list
+                        [ list [numeral 5]
+                        , list [numeral 1]
+                        , list [numeral 6]
+                        , "True"
+                        , "False"
+                        , "Odd"
+                        , "Even"
                         ]
                     )
             , testCase "a delayed lower report takes priority" $ do
@@ -403,6 +423,7 @@ tests =
         , sharing "reverse" $ \theories ->
             [ rests theories "theories/Shared/Difference/reverse.px" "uniform_reverse"
             , rests theories "theories/Shared/Difference/Blocks/backward.px" "uniform_reverse_at_omega_twice"
+            , rests theories "theories/Shared/Difference/Presentation/reverse.px" "uniform_reverse_for_any_presentation"
             , rests theories "theories/Shared/Difference/Selection/opens.px" "selecting_two_open_blocks_gives_stream_lpo"
             , rests theories "theories/Shared/Difference/pullback.px" "rank_search_returns_only_on_a_hit"
             ]
