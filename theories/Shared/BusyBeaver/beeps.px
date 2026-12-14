@@ -1,0 +1,119 @@
+import encoding
+import ../Checking/termination
+
+define echoAt(p, t, i) := before(t, i) /\ (exists x. applies(p, t, x) /\ applies(p, i, x))
+define finalAt(p, t) := tick(t) /\ (forall i. tick(i) -> not echoAt(p, t, i))
+define latestFinal(p, t) :=
+  finalAt(p, t) /\
+  (forall j. tick(j) -> before(t, j) -> exists x. applies(p, j, x) /\ recurs(p, x))
+
+def echoTest = fun p t i -> if less t i then p t == p i else False
+
+theorem testing_a_later_beep :
+  forall p t i. feeds(p) -> tick(t) -> tick(i) ->
+    (returns3(echoTest, p, t, i, True) /\ echoAt(p, t, i)) \/
+    (returns3(echoTest, p, t, i, False) /\ not echoAt(p, t, i))
+proof
+  intro p t i total isT isI
+  cases less_always_returns[i, t] as [v lessThan]
+  by_cases v = True as earlier
+  { rewrite earlier in lessThan
+    cases total isT as [x atT] cases total isI as [y atI]
+    by_cases x = y as same
+    { rewrite <- same in atI
+      left split
+      { cases atT as [d start] cases atI as [limit end]
+        symex start depth 1 symex end depth 1 evaluate }
+      { split { exact lessThan } { exists x split { exact atT } { exact atI } } } }
+    { right split
+      { cases atT as [d start] cases atI as [limit end]
+        symex start depth 1 symex end depth 1 evaluate }
+      { intro repeated cases repeated as [prior z first second]
+        apply same rewrite (evaluates_one_value atT first) exact evaluates_one_value second atI } } }
+  { right split { evaluate }
+    { intro repeated cases repeated as [prior rest]
+      exact earlier (evaluates_one_value lessThan prior) } }
+qed
+
+def rec quiet = fun r args -> case r of
+  { 0 -> True
+  ; S :: i -> case args of
+      { p :: t -> if echoTest p t i then False else quiet i args } }
+
+define unbroken(p, t, r) := forall i. tick(i) -> before(i, r) -> not echoAt(p, t, i)
+define stillFinal(p, t, r) := returns2(quiet, r, p :: t, True)
+
+theorem checking_a_prefix_for_another_beep :
+  forall r p t. tick(r) -> feeds(p) -> tick(t) ->
+    (stillFinal(p, t, r) /\ unbroken(p, t, r)) \/
+    (returns2(quiet, r, p :: t, False) /\ not unbroken(p, t, r))
+proof
+  intro r
+  induction r as tag rest forTag ih
+  { intro p t number total isT
+    cases number as [d run] symex run depth 5 opaque isNumber
+    left split { evaluate }
+    { intro i isI smaller exfalso exact none_before_zero smaller } }
+  { intro p t number total isT
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have isR : tick(rest) { evaluate }
+    cases testing_a_later_beep total isT isR as [tested result]
+    { right split { evaluate } { intro no exact no isR (before_next isR) result } }
+    { cases ih isR total isT as [checked earlier]
+      { left split { evaluate }
+        { intro i isI prior
+          cases before_a_successor isI isR prior as [fuel call]
+          { rewrite h exact result }
+          { have small : before(i, rest) { exists fuel exact call }
+            exact earlier isI small } } }
+      { right split { evaluate }
+        { intro no apply earlier intro i isI prior
+          have through : byTick(i, rest) { right exact prior }
+          exact no isI (through_then_before isI isR through) } } } }
+qed
+
+def advances = fun r args j -> case args of
+  { p :: t -> case readPair r of
+      { a :: s -> if a == t then (if quiet r args then echoTest p j s else False) else False } }
+
+define canAdvance(p, t, r, j) :=
+  unbroken(p, t, r) /\ (exists s. address(r, t, s) /\ echoAt(p, j, s))
+define advance(p, t, r, j) := returns3(advances, r, p :: t, j, True)
+define stay(p, t, r, j) := returns3(advances, r, p :: t, j, False)
+
+theorem testing_a_challenge :
+  forall p t r j. feeds(p) -> tick(t) -> tick(r) -> tick(j) ->
+    (advance(p, t, r, j) /\ canAdvance(p, t, r, j)) \/
+    (stay(p, t, r, j) /\ not canAdvance(p, t, r, j))
+proof
+  intro p t r j total isT isR isJ
+  cases every_number_reads_a_pair isR as [a s cell]
+  cases cell as [valid isA isS read write]
+  by_cases a = t as same
+  { rewrite same in cell rewrite same in read
+    cases checking_a_prefix_for_another_beep isR total isT as [test checked]
+    { cases testing_a_later_beep total isJ isS as [result repeated]
+      { left split { evaluate }
+        { split { exact checked } { exists s split { exact cell } { exact repeated } } } }
+      { right split { evaluate }
+        { intro won cases won as [alive b other past]
+          cases other as [number first second actual reverse]
+          cases (evaluates_one_value read actual) as [sameStage unused]
+          rewrite <- sameStage in past exact repeated past } } }
+    { right split { evaluate }
+      { intro won cases won as [alive rest] exact checked alive } } }
+  { right split { evaluate }
+    { intro won cases won as [alive b other past]
+      cases other as [number first second actual reverse]
+      cases (evaluates_one_value read actual) as [fst snd] exact same fst } }
+qed
+
+theorem passing_a_challenge :
+  forall p t r j. feeds(p) -> tick(t) -> tick(r) -> tick(j) -> canAdvance(p, t, r, j) ->
+    advance(p, t, r, j)
+proof
+  intro p t r j total isT isR isJ allowed
+  cases testing_a_challenge total isT isR isJ as [result checked]
+  { exact result }
+  { exfalso exact checked allowed }
+qed
