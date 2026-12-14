@@ -31,6 +31,8 @@ import Base.Programs.Uniqueness
 import Conditional.Continuity.Continuity
 import Markov.Kernel.Results
 import Markov.Ordinals.MarkovBounds
+import Shared.Accessibility.Encoding
+import Shared.Accessibility.Presentation
 import Shared.Agreement.Agreement
 import Shared.Agreement.SpareAgreement
 import Shared.Denotation.DenoteAgreement
