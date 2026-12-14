@@ -1,0 +1,69 @@
+import diagonalstock
+import sentence
+
+theorem a_proof_proves_each_instance :
+  forall proofs d q w p.
+    proves(proofs, d, All q) -> returns2(instantiate, Const w, q, p)
+    -> proves(proofs, AllE (Const w) d, p)
+proof
+  intro proofs d q w p proving filled
+  cases proving as [allOk allowed checked1]
+  cases checked1 as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [d, checkGiven, table, Nil] bodyA (Proved Nil (All q)) as lastRun
+  have ran : returns3(checkGiven, table, Nil, d, Proved Nil (All q)) { evaluate }
+  have built : returns2(checkAll, Nil, proofs, table) { evaluate }
+  split { exact allOk } { split { evaluate } { evaluate } }
+qed
+
+theorem every_base_diagonal_loops : forall w. not halts(goedel(w))
+proof
+  exact the_program_does_not_halt the_logic_of_trees_with_evaluation_is_right_about_halting
+qed
+
+notation diagonalSentence() := statementOf every_base_diagonal_loops
+
+theorem the_diagonal_sentence_is_true_and_undecided :
+  forall fs.
+    trueIn(Nil, fs, diagonalSentence())
+    /\ (forall proofs d. not proves(proofs, d, diagonalSentence()))
+    /\ (forall proofs d. not proves(proofs, d, Imp diagonalSentence() Bot))
+proof
+  intro fs
+  have same : diagonalSentence() = diagonalSentence() { reflexivity }
+  find All body = whole as parts
+  have shapedG : shaped(diagonalSentence()) { evaluate }
+  have shapedBody := the_body_of_a_universal_is_shaped[body] shapedG
+  have instances : forall w. returns2(instantiate, Const w, body, itLoops(goedel(w))) {
+    intro w
+    evaluate
+  }
+  have holding : trueIn(Nil, fs, diagonalSentence()) {
+    apply a_universal_with_true_constant_instances_is_true[body, fs] shapedBody
+    intro w
+    exists itLoops(goedel(w))
+    split
+    { exact instances[w] }
+    { cases what_says_a_program_loops_is_true_exactly_when_it_does[fs, goedel(w)]
+        as [forth back]
+      exact back every_base_diagonal_loops[w]
+    }
+  }
+  split
+  { exact holding }
+  { split
+    { intro proofs d proving
+      let w := ownStock(proofs, d)
+      have instance1 := a_proof_proves_each_instance proving instances[w]
+      have made := the_instance_is_made_of_its_own_stock[proofs, d, goedel(w)]
+      cases a_true_sentence_is_not_proved_by_its_atoms[w, fs] as [truth never unproved opposite]
+      exact unproved[proofs, AllE (Const w) d] made instance1
+    }
+    { intro proofs d proving
+      have refuting := what_is_proved_is_true[proofs, d, Imp diagonalSentence() Bot, fs] proving
+      have shapedBot : shaped(Bot) { evaluate }
+      exact what_is_false_is_not_true[Nil, fs]
+        (a_true_implication_passes_on shapedG shapedBot refuting holding)
+    }
+  }
+qed

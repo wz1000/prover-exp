@@ -1,0 +1,36 @@
+import atoms
+import reflecting
+
+notation ownStock(proofs, d) := [proofs, d] :: [AllE, Const]
+
+theorem the_instance_is_made_of_its_own_stock :
+  forall proofs d g.
+    returns2(madeOf, ownStock(proofs, d) :: g,
+      [proofs, AllE (Const ownStock(proofs, d)) d], True)
+proof
+  intro proofs d g
+  cases a_pair_is_made_of_the_atoms_of_its_parts[ownStock(proofs, d), g] as [stockMade gMade]
+  cases the_parts_are_made_of_the_atoms_the_pair_is stockMade as [bundleMade tagsMade]
+  cases the_parts_are_made_of_the_atoms_the_pair_is bundleMade as [proofsMade restMade]
+  cases the_parts_are_made_of_the_atoms_the_pair_is restMade as [dMade nilMade]
+  cases tagsMade as [level tagging]
+  symex tagging depth 12 opaque occurs
+  evaluate
+qed
+
+theorem a_universal_with_true_constant_instances_is_true :
+  forall q fs.
+    shaped(q)
+    -> (forall w. exists p. returns2(instantiate, Const w, q, p) /\ trueIn(Nil, fs, p))
+    -> trueIn(Nil, fs, All q)
+proof
+  intro q fs shapedQ each
+  apply what_is_true_of_each_is_a_true_universal[Nil, fs] shapedQ
+  intro w
+  cases each[w] as [p filled holding]
+  have valued : returns3(valueIn, Nil, fs, Const w, w) { evaluate }
+  have atZero : returns2(nth, 0, [w], w) { evaluate }
+  cases an_instance_is_true_alike[Const w, q, p, Nil, [w], fs, w]
+    shapedQ filled one_more_agrees_but_at_the_first[w] valued atZero as [pShaped forth back]
+  exact forth holding
+qed

@@ -532,6 +532,7 @@ tests =
         , rests theories "theories/markovchecker.px" "markov_checker_is_consistent_with_evaluation"
         , restsWith WithMarkov theories "examples/markovevaluation.px" "reflection_with_markov_for_evaluation"
         , restsWith WithMarkov theories "examples/markovincomplete.px" "conditional_second_incompleteness_with_markov"
+        , restsWith WithMarkov theories "examples/unrestricted.px" "the_markov_diagonal_sentence_is_true_and_undecided"
         , rests
             theories
             "theories/levels.px"
@@ -610,6 +611,7 @@ tests =
             "theories/reflecting.px"
             "no_program_finds_for_every_program_a_proof_of_whether_it_halts"
         , rests theories "theories/sentence.px" "a_true_sentence_is_not_proved_by_its_atoms"
+        , rests theories "theories/unrestricted.px" "the_diagonal_sentence_is_true_and_undecided"
         , rests
             theories
             "theories/inconsistency.px"
@@ -621,6 +623,7 @@ tests =
             "theories/derivability.px"
             "a_refutation_and_a_proof_made_of_some_atoms_make_a_contradiction_made_of_them"
         , rests theories "theories/markovincomplete.px" "no_program_finds_markov_proofs_settling_halting"
+        , rests theories "theories/markovstock.px" "a_true_sentence_has_no_markov_refutation"
         , rests theories "theories/markovsecond.px" "the_markov_consistency_sentence_is_not_proved_if_the_step_is"
         , rests theories "theories/finding.px" "what_the_search_finds_is_made_of_the_atoms"
         , rests
