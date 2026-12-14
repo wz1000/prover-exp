@@ -1,0 +1,94 @@
+import catalog
+import slice
+import ranked
+
+def translate = fun p u k -> rankEvents (slice (p :: shortPrograms u k))
+
+define boundedName(u, k, e) := exists d. shortAt(u, k, d) /\ sameName(d, e)
+
+theorem changing_the_reference_name :
+  forall p d e t. sameName(d, e) -> correctOn(p, e, t) -> correctOn(p, d, t)
+proof
+  intro p d e t equal correct f s r names isS stable
+  have same : sameName(f, e) {
+    intro x
+    cases names[x] as [toD fromD]
+    cases equal[x] as [toE fromE]
+    split
+    { intro seen exact toE (toD seen) }
+    { intro seen exact fromD (fromE seen) }
+  }
+  exact correct[f, s, r] same isS stable
+qed
+
+theorem open_hits_depend_only_on_observations :
+  forall h d e r. sameName(d, e) ->
+    (openHit(h, d, r) -> openHit(h, e, r)) /\ (openHit(h, e, r) -> openHit(h, d, r))
+proof
+  intro h d e r equal
+  split
+  { intro seen
+    cases seen as [seed xs codeSeed ran safe]
+    exists seed xs split { exact codeSeed }
+    { split { exact ran }
+      { intro x found
+        cases equal[x] as [forward backward]
+        exact forward (safe found)
+      }
+    }
+  }
+  { intro seen
+    cases seen as [seed xs codeSeed ran safe]
+    exists seed xs split { exact codeSeed }
+    { split { exact ran }
+      { intro x found
+        cases equal[x] as [forward backward]
+        exact backward (safe found)
+      }
+    }
+  }
+qed
+
+theorem a_classification_depends_only_on_observations :
+  forall h d e t. sameName(d, e) -> classifies(h, d, t) -> classifies(h, e, t)
+proof
+  intro h d e t equal correct
+  cases correct as [least missing]
+  split
+  { intro r seen best
+    cases open_hits_depend_only_on_observations[h, d, e, r] equal as [toE toD]
+    apply least (toD seen)
+    intro s offered
+    cases open_hits_depend_only_on_observations[h, d, e, s] equal as [forward backward]
+    exact best (forward offered)
+  }
+  { intro none
+    apply missing intro some
+    cases some as [r seen]
+    cases open_hits_depend_only_on_observations[h, d, e, r] equal as [toE toD]
+    apply none exists r exact toE seen
+  }
+qed
+
+theorem uniform_omega_translation :
+  forall p u k. exists h. returns3(translate, p, u, k, h) /\
+    (forall e t. countdown(p) -> binary(p) -> correctOn(p, e, t) ->
+      boundedName(u, k, e) -> t = Odd \/ t = Even -> classifies(h, e, t))
+proof
+  intro p u k
+  cases short_programs_return[u, k] as [xs listed]
+  have compiled := computing_a_slice[p, xs]
+  have scored := compiling_ranks[openSlice(p, xs)]
+  exists ranked(openSlice(p, xs))
+  split { evaluate }
+  { intro e t test two correct bounded bit
+    cases bounded as [d [ys also found] same]
+    have identical := evaluates_one_value also listed
+    rewrite identical in found
+    have respects := changing_the_reference_name[p, d, e, t] same correct
+    have vote := a_least_slice_hit_has_the_right_vote[p, xs, d, t] test two respects found bit
+    have fallback := no_slice_hit_gives_the_default[p, xs, d, t] test two respects found bit
+    have result := scoring_preserves_both_outcomes[openSlice(p, xs), d, t] bit vote fallback
+    exact a_classification_depends_only_on_observations[ranked(openSlice(p, xs)), d, e, t] same result
+  }
+qed
