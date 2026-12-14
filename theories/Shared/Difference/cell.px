@@ -1,23 +1,5 @@
 import history
-import ../Search/atoms
-
-define ticket(seed) := returns2(madeOf, S :: Z, seed, True)
-
-theorem unary_stages_are_tickets : forall s. tick(s) -> ticket(s)
-proof
-  intro s
-  induction s as tag rest ihTag ih
-  { intro number
-    cases number as [d run] symex run depth 5 opaque isNumber
-    evaluate
-  }
-  { intro number
-    cases number as [d run] symex run depth 5 opaque isNumber
-    have smaller : tick(rest) { evaluate }
-    have tailTicket := ih smaller
-    evaluate
-  }
-qed
+import interface
 
 define hit(g, d, n, b) :=
   exists seed xs. ticket(seed) /\ applies(g, seed, n :: b :: xs) /\ tick(n) /\ covers(d, xs)

@@ -1,5 +1,5 @@
 import demands
-import ranked
+import interface
 import ../Search/dovetail
 
 def snapshot = fun e s -> collect e s (S :: s)

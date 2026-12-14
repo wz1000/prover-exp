@@ -1,19 +1,11 @@
 import gate
-import score
+import interface
 
 def rankEvents = fun g -> fun seed -> case g seed of
   { n :: b :: xs -> case isNumber n of { True -> score n b :: xs } }
 
 notation ranked(g) := Clo [g] code[seed, g](case g seed of
   { n :: b :: xs -> case isNumber n of { True -> score n b :: xs } })
-
-define openHit(h, d, r) :=
-  exists seed xs. ticket(seed) /\ applies(h, seed, r :: xs) /\ tick(r) /\ covers(d, xs)
-
-define classifies(h, d, t) :=
-  (forall r. openHit(h, d, r) -> (forall s. openHit(h, d, s) -> not before(s, r)) ->
-     returns1(parity, r, t))
-  /\ (not (exists r. openHit(h, d, r)) -> t = Even)
 
 theorem compiling_ranks : forall g. applies(rankEvents, g, ranked(g))
 proof

@@ -1,5 +1,5 @@
 import minimum
-import ../Evaluation/deciding
+import interface
 
 define rawAt(p, e, k, i, r) := tick(r) /\ Eval k Nil (App (Quote p) (Quote [e, i])) r
 
@@ -124,8 +124,6 @@ proof
     }
   }
 qed
-
-define indexHit(p, e, n) := exists i. tick(i) /\ tick(n) /\ applies(p, [e, i], n)
 
 theorem each_finite_scan_result_is_a_hit :
   forall p e s n. tick(s) -> returns2(scan, s, p :: e :: s, Some n) -> indexHit(p, e, n)

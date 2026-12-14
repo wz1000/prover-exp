@@ -1,0 +1,96 @@
+import catalog
+import observations
+import score
+
+define indexHit(p, e, n) := exists i. tick(i) /\ tick(n) /\ applies(p, [e, i], n)
+
+define indexCorrect(p, d, t) :=
+  forall e. sameName(e, d) ->
+    (forall n. indexHit(p, e, n) -> (forall m. indexHit(p, e, m) -> not before(m, n)) ->
+       returns1(parity, n, t))
+    /\ (not (exists n. indexHit(p, e, n)) -> t = Even)
+
+define ticket(seed) := returns2(madeOf, S :: Z, seed, True)
+
+define boundedName(u, k, e) := exists d. shortAt(u, k, d) /\ sameName(d, e)
+
+define openHit(h, d, r) :=
+  exists seed xs. ticket(seed) /\ applies(h, seed, r :: xs) /\ tick(r) /\ covers(d, xs)
+
+define classifies(h, d, t) :=
+  (forall r. openHit(h, d, r) -> (forall s. openHit(h, d, s) -> not before(s, r)) ->
+     returns1(parity, r, t))
+  /\ (not (exists r. openHit(h, d, r)) -> t = Even)
+
+define familyCorrect(g, d, t) :=
+  forall u k. boundedName(u, k, d) ->
+    exists h. returns2(g, u, k, h) /\ classifies(h, d, t)
+
+theorem unary_stages_are_tickets : forall s. tick(s) -> ticket(s)
+proof
+  intro s
+  induction s as tag rest ihTag ih
+  { intro number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    evaluate
+  }
+  { intro number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have smaller : tick(rest) { evaluate }
+    have tailTicket := ih smaller
+    evaluate
+  }
+qed
+
+theorem open_hits_depend_only_on_observations :
+  forall h d e r. sameName(d, e) ->
+    (openHit(h, d, r) -> openHit(h, e, r)) /\ (openHit(h, e, r) -> openHit(h, d, r))
+proof
+  intro h d e r equal
+  split
+  { intro seen
+    cases seen as [seed xs codeSeed ran valid safe]
+    exists seed xs split { exact codeSeed }
+    { split { exact ran }
+      { split { exact valid }
+        { intro x found
+          cases equal[x] as [forward backward]
+          exact forward (safe found)
+        }
+      }
+    }
+  }
+  { intro seen
+    cases seen as [seed xs codeSeed ran valid safe]
+    exists seed xs split { exact codeSeed }
+    { split { exact ran }
+      { split { exact valid }
+        { intro x found
+          cases equal[x] as [forward backward]
+          exact backward (safe found)
+        }
+      }
+    }
+  }
+qed
+
+theorem a_classification_depends_only_on_observations :
+  forall h d e t. sameName(d, e) -> classifies(h, d, t) -> classifies(h, e, t)
+proof
+  intro h d e t equal correct
+  cases correct as [least missing]
+  split
+  { intro r seen best
+    cases open_hits_depend_only_on_observations[h, d, e, r] equal as [toE toD]
+    apply least (toD seen)
+    intro s offered
+    cases open_hits_depend_only_on_observations[h, d, e, s] equal as [forward backward]
+    exact best (forward offered)
+  }
+  { intro none
+    apply missing intro some
+    cases some as [r seen]
+    cases open_hits_depend_only_on_observations[h, d, e, r] equal as [toE toD]
+    apply none exists r exact toE seen
+  }
+qed

@@ -118,12 +118,6 @@ proof
   }
 qed
 
-define indexCorrect(p, d, t) :=
-  forall e. sameName(e, d) ->
-    (forall n. indexHit(p, e, n) -> (forall m. indexHit(p, e, m) -> not before(m, n)) ->
-       returns1(parity, n, t))
-    /\ (not (exists n. indexHit(p, e, n)) -> t = Even)
-
 define stays(p, e, s, r) :=
   forall j. tick(j) -> byTick(s, j) -> applies(tracking(p), [e, j], r)
 

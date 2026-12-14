@@ -6,10 +6,6 @@ def forward = fun p -> let test = tracker p in fun u k -> translate test u k
 notation translated(p) :=
   Clo [tracking(p)] code[u, test](fun k -> translate test u k)
 
-define familyCorrect(g, d, t) :=
-  forall u k. boundedName(u, k, d) ->
-    exists h. returns2(g, u, k, h) /\ classifies(h, d, t)
-
 theorem compiling_the_open_family : forall p. applies(forward, p, translated(p))
 proof
   intro p

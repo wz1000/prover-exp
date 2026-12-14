@@ -2,7 +2,7 @@
 
 [Language and implementation](../README.md) · [How the results fit together](METATHEORY.md) · [Design experiments and proposals](BOOTSTRAP.md) · [External proof details](../agda/README.md)
 
-The `theories/` library spans 169 files, 2,038 theorem declarations and about 59,000 lines. This is a map by mathematical dependency. Counts are source declarations, including helper lemmas, before instantiating any file at another level. Use `cabal run -v0 prover-exp -- --statements theories/Shared/Evaluation/determinism.px` for the exact statements in a group.
+The `theories/` library spans 170 files, 2,038 theorem declarations and about 59,000 lines. This is a map by mathematical dependency. Counts are source declarations, including helper lemmas, before instantiating any file at another level. Use `cabal run -v0 prover-exp -- --statements theories/Shared/Evaluation/determinism.px` for the exact statements in a group.
 
 The [two kernel modes](MARKOV-KERNEL.md) share the ordinary rules. The original results below are about base PX and the raw checker `checkBase`. New proofs for `checkMarkov` cover [termination and selection](../theories/Markov/Checking/markovtermination.px), [evaluation soundness](../theories/Conditional/Reflection/markovchecker.px), [the higher levels](../theories/Conditional/Reflection/markovhigh.px) and [their selector bounds](../theories/Conditional/Reflection/markovselection.px). [Reflection](../examples/WithMarkov/Reflection/markovreflection.px) supplies the Markov premise and the predicate equations through level two. [Incompleteness](../examples/WithMarkov/Incompleteness/markovincomplete.px) uses the extended checker for both searches.
 

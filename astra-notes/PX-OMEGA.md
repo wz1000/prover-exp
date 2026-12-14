@@ -7,11 +7,11 @@
 ## What the compilers take and return
 
 * A **name** `e` is any tree. At numerical input `i` it may return a batch `xs`. Its point $W_e$ consists of everything occurring in some successful batch. [`sameName(d,e)`](../theories/Shared/Difference/observations.px) means equality of these sets in both directions. An input can diverge, be stuck, return duplicates or end a batch with an improper tail. Only positive occurrences count.
-* An **index test** `p` takes `[e,i]`. A successful numerical result is a rank. [`indexCorrect(p,d,t)`](../theories/Shared/Difference/tracker.px) requires the right answer on every `e` with $W_e=W_d$. Each witnessed least rank must have parity `t`. If there is no hit, `t` must be `Even`.
+* An **index test** `p` takes `[e,i]`. A successful numerical result is a rank. [`indexCorrect(p,d,t)`](../theories/Shared/Difference/interface.px) requires the right answer on every `e` with $W_e=W_d$. Each witnessed least rank must have parity `t`. If there is no hit, `t` must be `Even`.
 * A **bound** consists of an atom stock `u` and a height `k`. [`shortPrograms u k`](../theories/Shared/Difference/catalog.px) starts with the leaves of `u`, repeatedly retains the previous list and adjoins all pairs. `boundedName(u,k,d)` means that some entry describes $W_d$. It need not be `d`. The count of forks of a description gives a sufficient height. Counting height alone over unrestricted PX atoms would fail to give a finite list.
-* A **family of opens** `g` takes `u` and `k`, producing a partial program `h`. A ticket is any binary tree over `S` and `Z`. If `h seed` returns `r :: xs`, with `r` numerical, the event at rank `r` requires every member of `xs` to belong to the point. [`classifies`](../theories/Shared/Difference/ranked.px) uses the same least-rank and no-hit rules. `familyCorrect(g,d,t)` requires a correct output on every slice containing the point.
+* A **family of opens** `g` takes `u` and `k`, producing a partial program `h`. A ticket is any binary tree over `S` and `Z`. If `h seed` returns `r :: xs`, with `r` numerical, the event at rank `r` requires every member of `xs` to belong to the point. [`classifies`](../theories/Shared/Difference/interface.px) uses the same least-rank and no-hit rules. `familyCorrect(g,d,t)` requires a correct output on every slice containing the point.
 
-In abbreviated form the proved implications are
+[The shared statements](../theories/Shared/Difference/interface.px) let the two compilers load independently. In abbreviated form the proved implications are
 
 ```text
 ∀ p. ∃ g. applies(forward, p, g) ∧
