@@ -1,6 +1,6 @@
 # What can be removed from a proof using Markov?
 
-The [Agda result](../agda/Markov/Results.agda) turns derivations into semantic evidence. This note asks for a **PX derivation** as output. The distinction is most visible for proofs about all inputs.
+The [Agda result](../agda/Markov/Kernel/Results.agda) turns derivations into semantic evidence. This note asks for a **PX derivation** as output. The distinction is most visible for proofs about all inputs.
 
 ## Closed positive consequences of full PX
 
@@ -11,11 +11,11 @@ Suppose that PX with the evaluation form of Markov's principle proves a closed f
 
 Then ordinary PX proves P. In particular, if ordinary PX proves `¬¬P`, then it proves P.
 
-Here is the metatheoretic proof. [`positive-sound` and `markov-rule`](../agda/Markov/Results.agda) respectively give ordinary evidence of P in the two cases. The following reification step is a paper argument for the rules, outside the Agda formalization.
+Here is the metatheoretic proof. [`positive-sound` and `markov-rule`](../agda/Markov/Kernel/Results.agda) respectively give ordinary evidence of P in the two cases. The following reification step is a paper argument for the rules, outside the Agda formalization.
 
 1. Follow the chosen branches and witnesses. Every semantic tree has a closed term, obtained with `embed`. At a binder substitute that closed tree. No free variable needs to stand for an unknown value.
 2. True ground equalities have identical normal trees. Use reflexivity. Ground unequal trees admit a finite refutation of equality. Repeated pair injectivity reaches a clash of two distinct atoms or of a pair and an atom.
-3. A natural membership fact gives identical numerals by [canonicity](../agda/Continuity.agda). Apply the zero clause and finitely many successor clauses at the requested level.
+3. A natural membership fact gives identical numerals by [canonicity](../agda/Conditional/Continuity/Continuity.agda). Apply the zero clause and finitely many successor clauses at the requested level.
 4. For an evaluation, traverse the finite `Evalᵣ` derivation. Each constructor specifies an evaluation disjunct, the values of its existential variables and the smaller derivations needed. Use the refutation of a ground equality in the different branch of `Eq`. For a split on an atom, that atom clashes with an arbitrary pair. Generalize the two fresh components. Build the disjunct and fold. This proof needs only the predicate rules and avoids any completeness assumption about the budgeted Haskell evaluator.
 5. Reassemble the positive formula with the introduction rules. A falsity case has no evidence.
 
@@ -25,7 +25,7 @@ The method also gives a uniform **external** procedure for each concrete instanc
 
 ## A syntactic result for the evaluation fragment
 
-The following proof on paper gives more for the fragment in [WithEvaluation](../agda/WithEvaluation.agda). The relevant restriction is on **folds**. Only `Evaluates` can be folded. Type atoms can still occur and can be unfolded.
+The following proof on paper gives more for the fragment in [WithEvaluation](../agda/Shared/Reflection/WithEvaluation.agda). The relevant restriction is on **folds**. Only `Evaluates` can be folded. Type atoms can still occur and can be unfolded.
 
 Let an evaluation-positive formula use equality, `Eval`, falsity, conjunction, disjunction and existence. If the fragment plus `raw-markov` proves
 

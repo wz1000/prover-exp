@@ -89,7 +89,7 @@ Now consider the observer `fun h -> h == identity`. It separates the two closure
 
 ### What is proved at which layer?
 
-[`Types.agda`](../agda/Types.agda) constructs type evidence and its member relation together. To see why, try defining `Pi D F` by recursion on its syntax. The computed fibre `F(x)` need not be a subtree. And the member relation of `D` occurs in the antecedent of an implication. A definition by ordinary positive inductive clauses runs into this negative occurrence. The model uses induction-recursion, then supplies the evidence changes needed when different derivations establish typehood of the same code.
+[`Types.agda`](../agda/Shared/Semantics/Types.agda) constructs type evidence and its member relation together. To see why, try defining `Pi D F` by recursion on its syntax. The computed fibre `F(x)` need not be a subtree. And the member relation of `D` occurs in the antecedent of an implication. A definition by ordinary positive inductive clauses runs into this negative occurrence. The model uses induction-recursion, then supplies the evidence changes needed when different derivations establish typehood of the same code.
 
 [`members.px`](../theories/members.px) proves specific PER laws and closure results under explicit hypotheses. For example, `steady` supplies a way to move membership between fibres at related arguments. Agda proves the general semantic transport. A kernel proof using that transport still needs its own derivation or an explicit premise. This distinction also matters for [the proposed stability rule](BOOTSTRAP.md#2-remove-the-premise-guard-locally-or-shrink-it-for-arbitrary-inputs).
 

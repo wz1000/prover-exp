@@ -5,10 +5,10 @@ Suppose a computation cannot fail to return a specified value. Can we exhibit th
 | Question | Result | Evidence |
 | --- | --- | --- |
 | Can the base rules prove the implication uniformly? | The two-world argument gives independence, even with all the current type equations. A rule acting on closed proofs behaves differently. | [Countermodel](MARKOV-MODEL.md), on paper in classical mathematics |
-| Can we justify consistency of the extension constructively? | Yes, for the full Agda transcription at every level. We also recover ordinary witnesses for a specified class of conclusions, including calls of proved total sequences. | [Safe Agda](../agda/Markov/Results.agda) |
-| Does the extension increase proof-theoretic strength? | The fresh-predicate induction test still gives ε₀. Closed positive theorems are preserved. There is a proof transformation for the evaluation fragment. General syntactic Π₂ conservation with type folds remains open here. | [Agda ordinal argument](../agda/MarkovBounds.agda) and [separate conservation arguments](MARKOV-CONSERVATION.md) |
+| Can we justify consistency of the extension constructively? | Yes, for the full Agda transcription at every level. We also recover ordinary witnesses for a specified class of conclusions, including calls of proved total sequences. | [Safe Agda](../agda/Markov/Kernel/Results.agda) |
+| Does the extension increase proof-theoretic strength? | The fresh-predicate induction test still gives ε₀. Closed positive theorems are preserved. There is a proof transformation for the evaluation fragment. General syntactic Π₂ conservation with type folds remains open here. | [Agda ordinal argument](../agda/Markov/Ordinals/MarkovBounds.agda) and [separate conservation arguments](MARKOV-CONSERVATION.md) |
 
-The [kernel extension](MARKOV-KERNEL.md) supplies the fixed-result axiom by default. Base PX (`--no-markov`) can still study the extension by taking that formula as a hypothesis. The [discharge theorem](../agda/Markov/Discharge.agda) translates a closed extended derivation of A to a base derivation of `markovNil() → A`. The Agda proofs apply to the transcribed rules and checker. The Haskell kernel checks the PX scripts independently.
+The [kernel extension](MARKOV-KERNEL.md) supplies the fixed-result axiom by default. Base PX (`--no-markov`) can still study the extension by taking that formula as a hypothesis. The [discharge theorem](../agda/Markov/Kernel/Discharge.agda) translates a closed extended derivation of A to a base derivation of `markovNil() → A`. The Agda proofs apply to the transcribed rules and checker. The Haskell kernel checks the PX scripts independently.
 
 ## How much search is covered?
 
@@ -45,11 +45,11 @@ Now give Agda an actual closed derivation of `¬¬W`. The function `markov-rule`
 
 ## Constructive consistency and witness extraction
 
-The ordinary Agda interpretation turns `∃n` into an actual witness. Its direct [soundness theorem for the extension](../agda/Continuity.agda) takes an external Markov parameter. To avoid that parameter, interpret a derivation once for **every possible final answer type R**. A proof can use intermediate results in a calculation that produces R. It need not be able to extract all its intermediate choices in advance.
+The ordinary Agda interpretation turns `∃n` into an actual witness. Its direct [soundness theorem for the extension](../agda/Conditional/Continuity/Continuity.agda) takes an external Markov parameter. To avoid that parameter, interpret a derivation once for **every possible final answer type R**. A proof can use intermediate results in a calculation that produces R. It need not be able to extract all its intermediate choices in advance.
 
 ### A small operation on evidence
 
-[Cover.agda](../agda/Markov/Cover.agda) defines a plan and a type of paths through it. A path lists the replies to the requests made on that branch. A plan can finish immediately, return a final answer, ask for a successful evaluation, or compose two plans with the second depending on the first reply. An evaluation request must provide a function
+[Cover.agda](../agda/Markov/Interpretation/Cover.agda) defines a plan and a type of paths through it. A path lists the replies to the requests made on that branch. A plan can finish immediately, return a final answer, ask for a successful evaluation, or compose two plans with the second depending on the first reply. An evaluation request must provide a function
 
 ```text
 (Hit(c,v) → R) → R
@@ -73,22 +73,22 @@ Why use plans when `(A → R) → R` already has the desired execution rule? The
 
 ### Interpreting the rules
 
-The [formula semantics](../agda/Markov/Semantics.agda) keeps equality, actual evaluation, falsity, conjunction, disjunction and existential witnesses direct. For implication and universal quantification it uses
+The [formula semantics](../agda/Markov/Interpretation/Semantics.agda) keeps equality, actual evaluation, falsity, conjunction, disjunction and existential witnesses direct. For implication and universal quantification it uses
 
 ```text
 ⟪P → Q⟫ = ⟪P⟫ → J_R ⟪Q⟫
 ⟪∀x. P⟫ = (x : Tree) → J_R ⟪P⟫.
 ```
 
-[Soundness](../agda/Markov/Soundness.agda) turns direct evidence for the hypotheses into `J_R` of the conclusion. Each elimination sequences the necessary plans. The induction rule recurses on the actual input tree. The [evaluation clauses](../agda/Markov/Evaluates.agda) check actual tree shapes and equality. If a negative premise conflicts with that check, it supplies `J_R ⊥`, which can be used in the computation.
+[Soundness](../agda/Markov/Interpretation/Soundness.agda) turns direct evidence for the hypotheses into `J_R` of the conclusion. Each elimination sequences the necessary plans. The induction rule recurses on the actual input tree. The [evaluation clauses](../agda/Markov/Interpretation/Evaluates.agda) check actual tree shapes and equality. If a negative premise conflicts with that check, it supplies `J_R ⊥`, which can be used in the computation.
 
-For a successful evaluation proposition W, a translated double negation is a function `h : (W → J_R ⊥) → J_R ⊥`. To request a run with continuation `k : Hit → R`, pass h the function that converts a W to a hit, calls k and uses `abort` on the resulting answer. Run the resulting `J_R ⊥` by empty elimination. This supplies precisely the justification required by `ask`. [`recover` and `valid`](../agda/Markov/Consistency.agda) implement the argument for both depth conventions.
+For a successful evaluation proposition W, a translated double negation is a function `h : (W → J_R ⊥) → J_R ⊥`. To request a run with continuation `k : Hit → R`, pass h the function that converts a W to a hit, calls k and uses `abort` on the resulting answer. Run the resulting `J_R ⊥` by empty elimination. This supplies precisely the justification required by `ask`. [`recover` and `valid`](../agda/Markov/Interpretation/Consistency.agda) implement the argument for both depth conventions.
 
 ### The difficult part is type equality
 
 Suppose `D` is a domain and `F` a family. At related inputs x and y, family equality used to give two actual calls and a proof that their outputs are equal types. Now it gives a **plan** for that evidence. Uniformly choosing a result from every plan would assume the very operation we are trying to account for.
 
-Instead [`Fibre`](../agda/Markov/Types.agda) defines membership at a family result by asking for each possible path i through the family plan r for
+Instead [`Fibre`](../agda/Markov/Interpretation/Types.agda) defines membership at a family result by asking for each possible path i through the family plan r for
 
 ```text
 J_R (El (type evidence returned by r on i) u v).
@@ -96,11 +96,11 @@ J_R (El (type evidence returned by r on i) u v).
 
 For transport between plans, fix a path on the destination side and request a source path inside `J_R`. Determinism of application identifies the common fibre code. Transport in the smaller type now suffices. This is how `atˡ` and `atʳ` work. Symmetry and lifting preserve the plan and map its output, so the same path can be reused. The resulting partial equivalence relations and preservation across levels are proved in Agda.
 
-The [typing equations](../agda/Markov/Typing.agda) also need the reverse direction. For example, a dependent pair contains evidence about its second component in a fibre. Unfolding needs an actual code for that fibre. `at-fibre` requests a path, obtains the code and the family application and turns the component evidence into ordinary membership **inside the plan**. Treating every unfold as a direct projection would lose this step.
+The [typing equations](../agda/Markov/Interpretation/Typing.agda) also need the reverse direction. For example, a dependent pair contains evidence about its second component in a fibre. Unfolding needs an actual code for that fibre. `at-fibre` requests a path, obtains the code and the family application and turns the component evidence into ordinary membership **inside the plan**. Treating every unfold as a direct projection would lose this step.
 
 ### What comes back out
 
-[Results.agda](../agda/Markov/Results.agda) gives the precise boundary of the current transfer.
+[Results.agda](../agda/Markov/Kernel/Results.agda) gives the precise boundary of the current transfer.
 
 * `consistent` and `never-false` exclude a derivation and an accepted proof respectively of falsity from any of the three extra hypotheses. `kernel-consistent` handles proofs using the leaf directly. There is no excluded-middle, Markov or bounded-persistence parameter.
 * `Positive` includes tree equality, evaluation, natural member equality at any level, falsity, conjunction, disjunction and existence. For such a goal choose its ordinary interpretation as R. The continuation reads the witnesses, yielding ordinary Agda evidence.
@@ -116,7 +116,7 @@ The implication itself adds a theorem according to the countermodel. It gives ne
 
 ### The fresh-predicate test
 
-[MarkovBounds.agda](../agda/MarkovBounds.agda) works with the same transfinite induction statement as [ExactEvaluation](../agda/ExactEvaluation.agda). The predicate being inducted on is a free unary atom that the type and evaluation equations cannot define. The order is the program order on Cantor notations.
+[MarkovBounds.agda](../agda/Markov/Ordinals/MarkovBounds.agda) works with the same transfinite induction statement as [ExactEvaluation](../agda/Base/Ordinals/ExactEvaluation.agda). The predicate being inducted on is a free unary atom that the type and evaluation equations cannot define. The order is the program order on Cantor notations.
 
 The upper-bound proof already embeds derivations in an infinitary **classical** calculus. In that calculus the three versions of the principle have derivations of height 10 and formula rank at most 7, independently of the interpretation of the atoms. Take an embedding of height h and cut rank r with the Markov hypothesis. Cut once against the small derivation and eliminate cuts. The explicit new height bound is
 
@@ -124,12 +124,12 @@ The upper-bound proof already embeds derivations in an infinitary **classical** 
 tower (max 8 r) ((10 ⊕ h) ⊕ 1).
 ```
 
-Here ⊕ is natural sum and `tower` iterates ordinal exponentiation as in [CutElimination](../agda/CutElimination.agda). This stays below ε₀. The existing boundedness argument can now exclude a climb through the entire ε₀ order.
+Here ⊕ is natural sum and `tower` iterates ordinal exponentiation as in [CutElimination](../agda/Shared/ProofTheory/CutElimination.agda). This stays below ε₀. The existing boundedness argument can now exclude a climb through the entire ε₀ order.
 
 * `kernel-limit-evaluation` and `Full.kernel-limit` cover proofs with a direct `MarkovNil` leaf. The embedding inserts the height-10 derivation at every occurrence.
 * `limit-evaluation` works constructively for the fragment with only evaluation folds. `consistent-evaluation` is also a check independent of the model with plans. The raw formula avoids any use of type predicates.
-* `Full.limit` uses the earlier [excluded-middle parameter for the full embedding](../agda/LevelDecided.agda). This parameter is used for the **ordinal** result. The full consistency and extraction theorems above have no such parameter.
-* The lower witnesses for every fixed finite ω-tower already [check without MP](../agda/ExactEvaluation.agda). The supremum on this test therefore stays ε₀.
+* `Full.limit` uses the earlier [excluded-middle parameter for the full embedding](../agda/Base/Levels/LevelDecided.agda). This parameter is used for the **ordinal** result. The full consistency and extraction theorems above have no such parameter.
+* The lower witnesses for every fixed finite ω-tower already [check without MP](../agda/Base/Ordinals/ExactEvaluation.agda). The supremum on this test therefore stays ε₀.
 
 The cut discharges the assumption **after embedding**. Its output is a cut-free infinitary proof. This explains why it does not yield a PX derivation of the principle, or a finitary translation for arbitrary conclusions. It gives no upper bound for [induction over represented type families](METATHEORY.md), where the existing lower results already extend much further.
 

@@ -38,7 +38,7 @@ This leaves three very different potential achievements.
 
 A level selector produces a numeral. A proof selector would have to produce derivations. Static level indices also mean that rechecking one script at several numerals gives several proofs. See [the limits of iterating reflection](BOOTSTRAP.md#where-a-chain-has-to-stop).
 
-Agda can look at the whole transcribed checker from outside. [`Consistency.checked`](../agda/Consistency.agda) proves validity at every level in its model, and `never-false` excludes an accepted empty-hypothesis proof of falsity. The semantic proof is constructive. It relies on Agda's ability to build the type model and on the definitions being faithful to the intended implementation. The [comparison with Haskell](RESULTS.md#how-closely-the-copies-track-one-another) identifies the remaining gap.
+Agda can look at the whole transcribed checker from outside. [`Consistency.checked`](../agda/Base/Consistency/Consistency.agda) proves validity at every level in its model, and `never-false` excludes an accepted empty-hypothesis proof of falsity. The semantic proof is constructive. It relies on Agda's ability to build the type model and on the definitions being faithful to the intended implementation. The [comparison with Haskell](RESULTS.md#how-closely-the-copies-track-one-another) identifies the remaining gap.
 
 ## The program that searches for its own refutation
 
@@ -64,13 +64,13 @@ Fix a tree `w` and let `g = goedel(w)`. The search enumerates proof bundles over
 
 [`sentence.px`](../theories/sentence.px) packages all three conclusions, including the truth of the negative sentence. [A separate theorem](../theories/settling.px) rules out a single PX program finding proofs that settle every halting question, without requiring its output to use a specified stock. [The extended checker](../examples/markovincomplete.px) has both results too. Its program searches a different proof relation, since candidates can cite the Markov axiom.
 
-Why specify a stock? The evaluator can copy an atom it encountered but cannot turn a numeral into an arbitrary new text atom. [`Support.preserves`](../agda/Boundaries.lagda.md) proves this invariant including the special closure tag. The program can change when the stock changes.
+Why specify a stock? The evaluator can copy an atom it encountered but cannot turn a numeral into an arbitrary new text atom. [`Support.preserves`](../agda/Shared/Semantics/Boundaries.lagda.md) proves this invariant including the special closure tag. The program can change when the stock changes.
 
 We can still exhibit **one fixed sentence** that no bundle in the fragment proves or refutes, even with arbitrary new names. Take `∀w. ¬halts(goedel(w))`. If a bundle proved this, instantiate it at a stock containing that bundle and the tags `AllE` and `Const`. The resulting proof of the instance uses only names in that stock. This contradicts the result for that stock. Truth and soundness exclude a refutation. See the [base theorem](../theories/unrestricted.px) and [Markov theorem](../examples/unrestricted.px).
 
 [Proof search up to renaming](RENAMING.md#one-program-in-the-empty-environment) gives the stronger computational form. One can fix a single closed program `g` for both fragments by searching the larger one. [Base proofs still check with Markov](../theories/markovextension.px), even in the presence of repeated citation keys. The joint result uses Markov in the reflecting logic. Base PX can handle its own evaluation fragment separately. Any proof of `itLoops(g)` supplies the very names needed to encode a successful candidate, so `g` would halt. Soundness refutes the alleged proof. No stock restriction or freshness premise occurs in this direction.
 
-To show that `g` actually has no result, we must reverse the argument. A successful search supplies numbers for the names. Turning those numbers back into a proof requires enough distinct atoms. [PX proves the converse](../theories/packetcorrect.px) assuming every tree omits some atom. Then `g` cannot halt and soundness excludes every proof of halting too. [Safe Agda](../agda/SpareAgreement.agda) verifies that precise premise for strings. The earlier universal sentence requires no such premise in PX.
+To show that `g` actually has no result, we must reverse the argument. A successful search supplies numbers for the names. Turning those numbers back into a proof requires enough distinct atoms. [PX proves the converse](../theories/packetcorrect.px) assuming every tree omits some atom. Then `g` cannot halt and soundness excludes every proof of halting too. [Safe Agda](../agda/Shared/Agreement/SpareAgreement.agda) verifies that precise premise for strings. The earlier universal sentence requires no such premise in PX.
 
 ## Turning a consistency proof into a forbidden proof
 
@@ -102,13 +102,13 @@ Restrict the quantifiers to the order's domain where appropriate. The key questi
 
 ### Test one — a fresh predicate
 
-The [Agda test](../agda/UpperBound.agda) uses a unary atom. The syntax admits it but no primitive predicate has arity one. No correct fold or unfold defines it. The argument can vary its reading independently of the kernel's type and evaluation clauses.
+The [Agda test](../agda/Base/Ordinals/UpperBound.agda) uses a unary atom. The syntax admits it but no primitive predicate has arity one. No correct fold or unfold defines it. The argument can vary its reading independently of the kernel's type and evaluation clauses.
 
-Consider the sequence `1, ω, ω^ω, ω^(ω^ω), …`. Its supremum is `ε₀`. For the evaluation fragment, [`ExactEvaluation`](../agda/ExactEvaluation.agda) constructs checked proofs for every fixed finite tower bound and rules out the corresponding induction along the full program order of type ε₀. The [pure first-order result](../agda/Exact.agda) assumes the defining equations of the order. For evaluation those equations are themselves [proved within the fragment](../agda/ProgramEquations.agda).
+Consider the sequence `1, ω, ω^ω, ω^(ω^ω), …`. Its supremum is `ε₀`. For the evaluation fragment, [`ExactEvaluation`](../agda/Base/Ordinals/ExactEvaluation.agda) constructs checked proofs for every fixed finite tower bound and rules out the corresponding induction along the full program order of type ε₀. The [pure first-order result](../agda/Base/Ordinals/Exact.agda) assumes the defining equations of the order. For evaluation those equations are themselves [proved within the fragment](../agda/Base/Programs/ProgramEquations.agda).
 
 The upper bound translates finite proofs to infinitary ones below ω² with a finite bound on cut rank. Cuts are uses of intermediate formulas. Eliminating them increases the bound by iterated exponentiation, which remains below ε₀ for any finite rank. A further boundedness argument uses the freedom to vary the unary atom to exclude a proof reaching the entire order. A bound on proof height by itself would not imply that last step. [The same test with Markov's principle](MARKOV.md#the-fresh-predicate-test) still has supremum ε₀.
 
-[`LevelExact`](../agda/LevelExact.agda) obtains the same exact result for this test over the whole transcribed kernel **with excluded middle in the external argument**. The order formulas in the general bound use atoms of their proper arities. The type clauses can be interpreted in the model while the fresh atom remains independent.
+[`LevelExact`](../agda/Base/Levels/LevelExact.agda) obtains the same exact result for this test over the whole transcribed kernel **with excluded middle in the external argument**. The order formulas in the general bound use atoms of their proper arities. The type clauses can be interpreted in the model while the fresh atom remains independent.
 
 ### Test two — a represented family
 
@@ -122,7 +122,7 @@ Why can't we substitute the fresh unary predicate into this theorem? We would ne
 
 ### The jump that spends a level
 
-The Veblen operation `φ(α,0)` names a common fixed point of earlier functions. The base is `φ(0,x) = ω^x` and `φ(1,0) = ε₀`. The notation program builds Veblen terms from an order of indices. [Agda identifies the transcribed construction](../agda/DenoteVeblen.agda) with the order below `φ(α,0)` when the indices represent the order below `α`.
+The Veblen operation `φ(α,0)` names a common fixed point of earlier functions. The base is `φ(0,x) = ω^x` and `φ(1,0) = ε₀`. The notation program builds Veblen terms from an order of indices. [Agda identifies the transcribed construction](../agda/Shared/Denotation/DenoteVeblen.agda) with the order below `φ(α,0)` when the indices represent the order below `α`.
 
 The internal argument has to show that at each index the corresponding jump works for **every** lower family. For natural indices tree induction suffices. For a general index order, the next level can represent that whole statement as a proposition. With the order and linearity hypotheses, [the descent theorem](../theories/phihigher.px) has the shape
 
@@ -139,6 +139,6 @@ Define `γ₀ = ε₀` and `δ₀ = ω`. For both sequences the next term is `φ
 | Through 2 | [`γ₂` and `δ₃`](../theories/phitwo.px) |
 | Through 3 | [`γ₃` and `δ₄`](../theories/phithree.px) |
 
-These are examples of what has been reached. They do not establish which levels are necessary. Agda [identifies the towers](../agda/DenoteTowers.agda) and [proves cofinality of the γ sequence in Γ₀](../agda/GammaZero.agda). Each internal descent currently uses a fixed number of levels. There is no single all-heights induction proof here, no induction theorem along Γ₀ itself and no matching upper bound for this family measure.
+These are examples of what has been reached. They do not establish which levels are necessary. Agda [identifies the towers](../agda/Shared/Denotation/DenoteTowers.agda) and [proves cofinality of the γ sequence in Γ₀](../agda/Shared/Ordinals/GammaZero.agda). Each internal descent currently uses a fixed number of levels. There is no single all-heights induction proof here, no induction theorem along Γ₀ itself and no matching upper bound for this family measure.
 
-The separate [staged calculation](../agda/LevelConsistent.agda) assumes `Raises`, a bounded proof of persistence needed for the negative occurrences of domain membership. Its obstruction at `φ(ε₀,0)` concerns the stated level-free orders and its particular induction test. It does not settle the strength of the family theorem above. The [research directions](DIRECTIONS.md) separate these open problems.
+The separate [staged calculation](../agda/Base/Levels/LevelConsistent.agda) assumes `Raises`, a bounded proof of persistence needed for the negative occurrences of domain membership. Its obstruction at `φ(ε₀,0)` concerns the stated level-free orders and its particular induction test. It does not settle the strength of the family theorem above. The [research directions](DIRECTIONS.md) separate these open problems.

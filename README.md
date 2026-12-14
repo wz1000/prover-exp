@@ -22,13 +22,13 @@ Two results give a sense of the scope.
 | Why were the proofs hard? Can the next level inherit the last one? | [Bootstrapping and the limits of reflection](astra-notes/BOOTSTRAP.md) |
 | Could a smaller truth language support both reflection and ordinal induction? | [The proposed operation and its limits](astra-notes/REFLECTION.md) |
 | What should we try next, and how would we tell whether it worked? | [Research directions](astra-notes/DIRECTIONS.md) |
-| How does the external proof work? | [Agda development and its hypotheses](agda/README.md), [simplifying the universe tables](agda/Successor.lagda.md) |
+| How does the external proof work? | [Agda development and its hypotheses](agda/README.md), [simplifying the universe tables](agda/Shared/Semantics/Successor.lagda.md) |
 | Can I try a small extension? | [Two new proof rules](examples/bootstrap.px), [truth for any certified chain](examples/bootstraptruth.px), [implication and stability](examples/stability.px), [induction over fields](examples/fields.px) |
 
-[Consistency](agda/Consistency.agda) covers base PX. [Markov.Results](agda/Markov/Results.agda) covers the Markov-enabled Agda transcription of the [Haskell checker](src/Kernel/Thm.hs). Two further notes are executable Agda modules and live with that development.
+[Consistency](agda/Base/Consistency/Consistency.agda) covers base PX. [Markov.Results](agda/Markov/Kernel/Results.agda) covers the Markov-enabled Agda transcription of the [Haskell checker](src/Kernel/Thm.hs). Two further notes are executable Agda modules and live with that development.
 
-* [Boundaries](agda/Boundaries.lagda.md) proves preservation of atom support, downward membership for a lower type in the model, and inheritance of earlier universe introductions.
-* [Successor](agda/Successor.lagda.md) uses folding at the preceding level to show that each successor table needs only the newest universe clause alongside the common clauses and `lower`. The shorter equations hold in the model.
+* [Boundaries](agda/Shared/Semantics/Boundaries.lagda.md) proves preservation of atom support, downward membership for a lower type in the model, and inheritance of earlier universe introductions.
+* [Successor](agda/Shared/Semantics/Successor.lagda.md) uses folding at the preceding level to show that each successor table needs only the newest universe clause alongside the common clauses and `lower`. The shorter equations hold in the model.
 
 ## Running it
 
@@ -113,7 +113,7 @@ Write `S(c) = ∃k. Eval k Nil c Nil`. The proof leaf `MarkovNil` supplies exact
 
 ### Types as data
 
-Write `Tₙ(A,B)` for `A = B type at n` and `Mₙ(A,x,y)` for `x = y in A at n`. Typehood and membership abbreviate the diagonal cases. A type code is just a tree. The [model](agda/Types.agda) interprets a well-formed code by a partial equivalence relation (PER). Its domain consists of the values related to themselves. This lets the logic express extensional equalities even though programs can distinguish the underlying trees.
+Write `Tₙ(A,B)` for `A = B type at n` and `Mₙ(A,x,y)` for `x = y in A at n`. Typehood and membership abbreviate the diagonal cases. A type code is just a tree. The [model](agda/Shared/Semantics/Types.agda) interprets a well-formed code by a partial equivalence relation (PER). Its domain consists of the values related to themselves. This lets the logic express extensional equalities even though programs can distinguish the underlying trees.
 
 | Type code | What relates two members |
 | --- | --- |
@@ -142,7 +142,7 @@ The evaluator, formula operations, clause generator and proof checker all have e
 | --- | --- | --- |
 | Haskell `Proof` | [`by`, `step`, `check`](src/Kernel/Thm.hs) on typed rule constructors, including `Cited name proof` | A sequent according to the running implementation. The name alone authorizes nothing. |
 | Raw PX tree | [`checkBase` or `checkMarkov`](self/check.px) checks earlier entries, then the main proof via `checkGiven`. A `Cite` looks up a prior verdict. | A program result `Proved hyps conclusion` or `Refused reason`. Termination, shape and fragment soundness are separate [internal theorems](astra-notes/RESULTS.md). |
-| Agda `ProofFor` | [`Step.check` or `Step.checkMarkov`](agda/Step.agda), then [derivability](agda/Rules.agda) | Neither checker accepts `Bot` without hypotheses. Ordinary-model validity for the extended checker assumes external Markov. [Extraction](agda/Markov/Results.agda) for the supported goals is constructive. |
+| Agda `ProofFor` | [`Step.check` or `Step.checkMarkov`](agda/Shared/Kernel/Step.agda), then [derivability](agda/Shared/Kernel/Rules.agda) | Neither checker accepts `Bot` without hypotheses. Ordinary-model validity for the extended checker assumes external Markov. [Extraction](agda/Markov/Kernel/Results.agda) for the supported goals is constructive. |
 
 [Encoding](src/Encode.hs) can preserve sharing using a table of cited proofs. The standalone `proofOf` construction instead discharges references to closed lemmas by implication introduction and application. `statementOf` exposes a formula. Quotation produces data. To assert that the checker **runs successfully on those data** takes another proof. This distinction matters for [second incompleteness](astra-notes/RESULTS.md#what-is-still-conditional).
 

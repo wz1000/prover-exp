@@ -4,7 +4,7 @@ The spelling of an auxiliary name matters only through the equality tests the pr
 
 [One closed program](#one-program-in-the-empty-environment) escapes **both** evaluation fragments. Neither the base fragment nor its Markov extension can prove that this program has no result, even with arbitrary names in the proof. This common example uses Markov in the reflecting logic. There is also a base-only construction for the base fragment. Both proofs of unprovability are independent of any assumption about fresh atoms.
 
-Proving that the program really has no result, and hence that the fragments cannot prove it halts either, uses one explicit premise about unused atoms. [Safe Agda](../agda/SpareAgreement.agda) verifies the exact premise in the string model. The program itself never calls a name generator.
+Proving that the program really has no result, and hence that the fragments cannot prove it halts either, uses one explicit premise about unused atoms. [Safe Agda](../agda/Shared/Agreement/SpareAgreement.agda) verifies the exact premise in the string model. The program itself never calls a name generator.
 
 ## Which names can move?
 
@@ -42,9 +42,9 @@ For a fixed shape with `n` leaves, choose which `j` positions hold extra names, 
 
 With no fixed names the counts for one through four leaves are 1, 2, 5 and 15. Up to height two there is one tree shape with one leaf, one with two, two with three and one with four. This predicts `1 + 2 + 2×5 + 15 = 28` representatives.
 
-[`AtomRenaming`](../agda/AtomRenaming.agda) transports an evaluation through an injective change of atoms. It preserves the depth and maps environment, code and result together. The two decisive cases are `Split`, which observes whether its argument is a pair, and the unequal branch of `Eq`, which needs injectivity. The proof applies to any PX closure. No separate induction on the rules of the checker is needed.
+[`AtomRenaming`](../agda/Shared/Search/AtomRenaming.agda) transports an evaluation through an injective change of atoms. It preserves the depth and maps environment, code and result together. The two decisive cases are `Split`, which observes whether its argument is a pair, and the unequal branch of `Eq`, which needs injectivity. The proof applies to any PX closure. No separate induction on the rules of the checker is needed.
 
-[`AtomSearch`](../agda/AtomSearch.agda) supplies the missing construction and search theorem.
+[`AtomSearch`](../agda/Shared/Search/AtomSearch.agda) supplies the missing construction and search theorem.
 
 * `spare` tries strings `A`, `AA`, and so on. Each failed attempt removes an occurrence from a finite list. Injectivity of Agda's string constructor suffices. This is an external operation on strings.
 * `canonical` processes leaves from left to right. When an unseen atom `a` needs to become `b`, swap `a` and `b` in the pending renaming. Simply replacing `a` by `b` would collapse them if `b` occurred later. Each swap fixes earlier choices. `rigid` proves that two representatives related by a permitted renaming coincide.
@@ -159,9 +159,9 @@ The hypothesis is a sentence of the existing logic.
 spareAtoms() = ∀u. ∃x. atomic(x) ∧ ¬returns2(occurs, x, u, True)
 ```
 
-Repeatedly include each chosen name in the next tree to avoid. [PX proves](../theories/realize.px) this gives as many distinct positions as a packet can address. The argument never extracts a PX function choosing a name. To see why a pure PX chooser is impossible, take a tree containing all the names in its code, its environment and the application wrapper, including `Clo`. [Support preservation](../agda/Boundaries.lagda.md) forces any output atom to occur in that tree.
+Repeatedly include each chosen name in the next tree to avoid. [PX proves](../theories/realize.px) this gives as many distinct positions as a packet can address. The argument never extracts a PX function choosing a name. To see why a pure PX chooser is impossible, take a tree containing all the names in its code, its environment and the application wrapper, including `Clo`. [Support preservation](../agda/Shared/Semantics/Boundaries.lagda.md) forces any output atom to occur in that tree.
 
-[Safe Agda](../agda/SpareAtoms.agda) takes an actual string outside the leaves of `u` and constructs an evaluation of the compiled `occurs` closure returning `False`. At a pair, raise the two child runs to a common depth. Determinism then rules out `True` at any depth. [The Haskell test](../test/TheorySpec.hs) extracts the premise from `two_fitting_packets_share_one_supply`. [The generated Agda module](../agda/SpareAgreement.agda) embeds that formula, including the closure, and checks its validity at every assignment by applying the Agda proof.
+[Safe Agda](../agda/Shared/Search/SpareAtoms.agda) takes an actual string outside the leaves of `u` and constructs an evaluation of the compiled `occurs` closure returning `False`. At a pair, raise the two child runs to a common depth. Determinism then rules out `True` at any depth. [The Haskell test](../test/TheorySpec.hs) extracts the premise from `two_fitting_packets_share_one_supply`. [The generated Agda module](../agda/Shared/Agreement/SpareAgreement.agda) embeds that formula, including the closure, and checks its validity at every assignment by applying the Agda proof.
 
 This verifies the premise for the string model. PX still displays it as an implication. There is no new kernel rule, no PX derivation of that premise here and no general verified translation of Haskell proof objects to Agda. For ordinary model validity of the Markov extension the usual [external Markov assumption](MARKOV-KERNEL.md) still applies.
 

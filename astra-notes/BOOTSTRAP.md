@@ -110,7 +110,7 @@ Local(S,R) ≡ every successful step of R on S-valid premises produces an S-vali
 Local(S,R) ∧ Check(R,d) = ok(s)  →  Valid(S,s)
 ```
 
-The second lemma is induction on the verifier's traversal. It talks only about premise access and successful steps. For the first lemma split the proof by **laws of the interpretation**, with parameters for equality, compositionality, instantiation, freshness, the atom table and its equations. This is very close to the organization of [Agda soundness](../agda/Soundness.agda) and the hypothesis of [PX higher soundness](../theories/soundhigh.px).
+The second lemma is induction on the verifier's traversal. It talks only about premise access and successful steps. For the first lemma split the proof by **laws of the interpretation**, with parameters for equality, compositionality, instantiation, freshness, the atom table and its equations. This is very close to the organization of [Agda soundness](../agda/Base/Consistency/Soundness.agda) and the hypothesis of [PX higher soundness](../theories/soundhigh.px).
 
 PX already has a particularly good example of choosing the weakest useful interface. [`sound_whatever_it_is_handed`](../theories/soundness.px) reasons about [`runWith`](../self/eval.px) with a parameter for the function that spends fuel. It assumes **nothing** about that function. On a successful run it only needs upper bounds from `max`, correctness of successful lookups and correct comparison answers. Fuel discipline matters to termination and completeness. Soundness of returned values is independent of how the fuel was managed. [`interpreter.px`](../theories/interpreter.px) instantiates the three laws. The same factoring would let the proof traversal ignore how a predecessor obtained a valid premise sequent.
 
@@ -146,16 +146,16 @@ At level `n+1` both type and member tables enumerate **every** universe `i ≤ n
 
 For example `M₂(U 0,a,b)` now follows from `T₀(a,b)` by introducing `M₁(U 0,a,b)` and lifting it once. In general induct on the distance from `i+1` up to the target. Every old universe introduction is recovered. In the other direction, when unfolding an old judgment, a deleted disjunct for `i < n` gives the judgment at `n` by that same induction, hence supplies the shorter `lower` disjunct. This reasoning applies to type equality as well as membership. No lowering of arbitrary members is required.
 
-**Checked here.** [`Universes.inherited`](../agda/Boundaries.lagda.md) proves the arbitrary-distance introduction lemma parametrically in Agda. [Two PX derivations](../examples/stability.px) use just those introductions for `U 0` at level 2.
+**Checked here.** [`Universes.inherited`](../agda/Shared/Semantics/Boundaries.lagda.md) proves the arbitrary-distance introduction lemma parametrically in Agda. [Two PX derivations](../examples/stability.px) use just those introductions for `U 0` at level 2.
 
-[`Successor`](../agda/Successor.lagda.md) proves a stronger result about the **actual generated formulas**. For either predicate, at any natural `n` and any assignment and arguments of the right arity, it proves
+[`Successor`](../agda/Shared/Semantics/Successor.lagda.md) proves a stronger result about the **actual generated formulas**. For either predicate, at any natural `n` and any assignment and arguments of the right arity, it proves
 
 ```text
 (unfoldₙ(args) → Atomₙ(args)) →
    (unfoldₙ₊₁(args) ↔ shortTableₙ₊₁(args))
 ```
 
-This works with arbitrary interpretations. Put the old universe disjunct into the previous table at the very same slot values, fold once, and use that as the witness for `lower`. In the reverse direction all shortened disjuncts are present in the full table. The module then instantiates this with [`Typing`](../agda/Typing.agda) to prove both shorter fixed point equations in the existing model, unconditionally. This is a concrete example of an extension depending on **one direction of one previous law**.
+This works with arbitrary interpretations. Put the old universe disjunct into the previous table at the very same slot values, fold once, and use that as the witness for `lower`. In the reverse direction all shortened disjuncts are present in the full table. The module then instantiates this with [`Typing`](../agda/Shared/Semantics/Typing.agda) to prove both shorter fixed point equations in the existing model, unconditionally. This is a concrete example of an extension depending on **one direction of one previous law**.
 
 The equivalence concerns meaning. Changing the literal output of `unfold` changes proof data, inversion case counts and the agreement fixtures. A safe first implementation is a derived, shorter case analysis with an expansion into today's proof format. A version change or translation would be needed before removing the longer format.
 
@@ -184,7 +184,7 @@ P ⇒ Q  = Isect (Box(P)) (const Q)
 
 `Box(P)` cannot be a type at 0, so its stability is immediate. Its high members are **exactly the original related pairs in `P`**. One direction returns the same pair at every index. For the other instantiate at `Tree in U 0`. The file proves formation, both transports, and the exact two-way law `boxed_implication` for arbitrary high types `P,Q` and arbitrary members `w,v`. The existing guard uses `Sigma highTrue (const P)` and changes the witnesses to `Refl :: x`. This alternative preserves them. It still uses a guard, and the proof here is for the 0-to-1 step. A higher-level implementation must prove the corresponding non-formation lemmas through repeated `lower` cases.
 
-The [Agda lemma `stable`](../agda/Boundaries.lagda.md) proves general stability in the model at every natural level. Adding that implication as a kernel rule would make elimination simpler for arbitrary PX codes. It is an **axiom extension** until internal derivability or conservativity is proved. Model soundness alone does not establish either, nor does it discharge the bounded `Raising` obligation in the staged analysis.
+The [Agda lemma `stable`](../agda/Shared/Semantics/Boundaries.lagda.md) proves general stability in the model at every natural level. Adding that implication as a kernel rule would make elimination simpler for arbitrary PX codes. It is an **axiom extension** until internal derivability or conservativity is proved. Model soundness alone does not establish either, nor does it discharge the bounded `Raising` obligation in the staged analysis.
 
 ### 3. Induct on what the checker actually sees
 

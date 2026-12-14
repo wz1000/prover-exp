@@ -1,6 +1,6 @@
 # The kernel's logic is sound, proved in Agda
 
-`Consistency.agda` ends in these theorems about the base mode of
+`Base/Consistency/Consistency.agda` ends in these theorems about the base mode of
 `src/Kernel/Thm.hs`:
 
 ```agda
@@ -14,15 +14,23 @@ distinct    : [] ⊢ EqType l TNat TTree → ⊥
 
 Nothing is postulated, and every module is checked with `--safe`.
 
+Proofs are grouped by their relation to Markov and then by topic.
+`Shared` contains the common kernel, mathematics and results usable in either mode.
+`Base` studies the original rules. `Conditional` includes results taking
+Markov as a hypothesis. `Markov` studies the extended checker and its
+interpretations. Theorems there can still be constructive. Check the type
+for the assumptions of a particular theorem. The tables below use short
+module names. [Everything](Everything.agda) imports the development.
+
 The Haskell default enables [`MarkovNil`](../astra-notes/MARKOV-KERNEL.md).
 `Step.check` specializes replay to `ProofFor withoutMP`. The second
 entry point `Step.checkMarkov` takes `ProofFor withMP`. The latter
-allows the fixed leaf. [Markov.Discharge](Markov/Discharge.agda) translates
+allows the fixed leaf. [Markov.Discharge](Markov/Kernel/Discharge.agda) translates
 a closed accepted theorem A to a base derivation of `Imp markovNil A`.
-[Markov.Results](Markov/Results.agda) proves consistency and extraction
+[Markov.Results](Markov/Kernel/Results.agda) proves consistency and extraction
 for `Goal` constructively. Its `kernel-sound` theorem for arbitrary
 sequents takes external Markov as a parameter. The ordinal bounds for
-both modes are in [MarkovBounds](MarkovBounds.agda).
+both modes are in [MarkovBounds](Markov/Ordinals/MarkovBounds.agda).
 
 ## Checking it
 
@@ -47,9 +55,9 @@ From nothing this takes about two minutes and 6 GB; most of both go to
 | `Semantics` | What a formula means, given a relation for each predicate; what substitution means. |
 | `Soundness` | One lemma for each rule: it takes sequents that hold to one that holds. Those of a predicate and of running a program ask that each predicate be a fixed point of its clauses and that the evaluator return evaluations; the others ask nothing of the predicates. |
 | `Evaluation`, `Evaluates` | Evaluation as the least relation closed under its clauses; it is deterministic, the evaluator is sound for it, and it is a fixed point. |
-| [AtomRenaming](AtomRenaming.agda) | An injective renaming fixing instruction tags preserves runs. Fixing the checker and verdict lets a proof bundle be renamed without changing the verdict. |
-| [AtomSearch](AtomSearch.agda) | Canonical representatives under renaming and a decidable finite search round. A fixed checker has a successful input exactly when some round succeeds. [Comparison with PX](../astra-notes/RENAMING.md) |
-| [SpareAtoms](SpareAtoms.agda), [SpareAgreement](SpareAgreement.agda) | Every tree omits an atom. The model validates the premise extracted from [packet realization](../theories/realize.px), including the compiled `occurs` closure. |
+| [AtomRenaming](Shared/Search/AtomRenaming.agda) | An injective renaming fixing instruction tags preserves runs. Fixing the checker and verdict lets a proof bundle be renamed without changing the verdict. |
+| [AtomSearch](Shared/Search/AtomSearch.agda) | Canonical representatives under renaming and a decidable finite search round. A fixed checker has a successful input exactly when some round succeeds. [Comparison with PX](../astra-notes/RENAMING.md) |
+| [SpareAtoms](Shared/Search/SpareAtoms.agda), [SpareAgreement](Shared/Agreement/SpareAgreement.agda) | Every tree omits an atom. The model validates the premise extracted from [packet realization](../theories/realize.px), including the compiled `occurs` closure. |
 | `Types` | The model of the type predicates, and that it is made of partial equivalence relations. |
 | `Model`, `Typing` | The two type predicates are fixed points of their clauses in the model. |
 | `Consistency` | The theorems. |
@@ -720,7 +728,7 @@ with it. They differ where it does not matter to what is accepted:
   but at the least `Int` the kernel's `n - 1` wraps around, and it has
   a clause for each of some 2⁶³ universes. That level is not covered.
 
-`Agreement.agda` closes part of this gap by computing. It is written by
+`Shared/Agreement/Agreement.agda` closes part of this gap by computing. It is written by
 the kernel's tests (`test/AgdaSpec.hs`) from what the kernel returns,
 and Agda checks that its own definitions return the same:
 

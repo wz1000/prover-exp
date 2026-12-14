@@ -47,7 +47,7 @@ The resulting theorems share that exact tree.
 | `explicit_run` | With the Markov premise, an a, an n, a run giving `H(f) = a` and a run giving `H(diag(h,f,j,a)) = a` at depth n. |
 | `explicit_modulus` | Without Markov, those two runs and the typing premises imply that every competing sequence agreeing below n has the same answer. |
 
-For a fixed h with an ordinary PX proof of membership, use that proof to discharge the higher-order premise before extraction. [`identity_runs_the_diagonal`](../examples/diagonal.px) does this for the identity. Its conclusion under `markovAtAnyDepth()` now fits [`Goal`](../agda/Markov/Results.agda). It has universal inputs, a sequence premise, a numeral premise and a positive existential conclusion. With the corresponding derivations available in Agda, `conditional` can extract the runs and ordinary soundness can interpret `explicit_modulus`. The same h, f, j and a determine the code in both.
+For a fixed h with an ordinary PX proof of membership, use that proof to discharge the higher-order premise before extraction. [`identity_runs_the_diagonal`](../examples/diagonal.px) does this for the identity. Its conclusion under `markovAtAnyDepth()` now fits [`Goal`](../agda/Markov/Kernel/Results.agda). It has universal inputs, a sequence premise, a numeral premise and a positive existential conclusion. With the corresponding derivations available in Agda, `conditional` can extract the runs and ordinary soundness can interpret `explicit_modulus`. The same h, f, j and a determine the code in both.
 
 The Haskell kernel checks this split. A checked import or reconstruction of those proofs in Agda is still needed for an end-to-end Agda result. The argument for a provably typed h does not automatically apply to every h that happens to be a member in the ordinary model.
 
@@ -93,6 +93,6 @@ The last two choices have the same logical strength if c can contain free variab
 
 The [kernel extension](MARKOV-KERNEL.md) uses the fixed axiom. The inference is `exact MarkovNil[c] possible`. There is no new evaluation case. In contrast to [`EvalRun`](../src/Kernel/Thm.hs), the axiom does no computation, supplies no literal depth in its proof node, and cannot determine whether a program halts. The existing elimination rule for existence lets the proof reason with a witness. Actual execution can still require unbounded search.
 
-The [self-checker](../self/check.px) gives the primitive a dedicated citation key. The internal proof shows that its verdict is sound given the axiom in the reflecting theory. [Agda](../agda/Markov/Discharge.agda) proves the translation to a derivation from the fixed hypothesis followed by discharge.
+The [self-checker](../self/check.px) gives the primitive a dedicated citation key. The internal proof shows that its verdict is sound given the axiom in the reflecting theory. [Agda](../agda/Markov/Kernel/Discharge.agda) proves the translation to a derivation from the fixed hypothesis followed by discharge.
 
 Run `cabal run -v0 prover-exp -- examples/diagonal.px` to check the example.

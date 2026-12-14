@@ -16,7 +16,7 @@ The items below are proposals. Each points to the existing evidence and a result
 
 ## 2. Make the next level inherit the previous table
 
-**Starting point.** [`Successor`](../agda/Successor.lagda.md) proves that at a successor, the newest universe and the preceding `lower` case suffice beside the common clauses. The equivalence needs only the preceding folding implication at the same arguments and valuation. [`Boundaries`](../agda/Boundaries.lagda.md) proves how any older universe introduction is obtained.
+**Starting point.** [`Successor`](../agda/Shared/Semantics/Successor.lagda.md) proves that at a successor, the newest universe and the preceding `lower` case suffice beside the common clauses. The equivalence needs only the preceding folding implication at the same arguments and valuation. [`Boundaries`](../agda/Shared/Semantics/Boundaries.lagda.md) proves how any older universe introduction is obtained.
 
 **Experiment.**
 
@@ -37,7 +37,7 @@ The items below are proposals. Each points to the existing evidence and a result
 | `Isect (U n) (const P)` as the premise | Preserves the original related pairs | Generalize the proof that the box cannot be formed lower and recover formation of `P` |
 | Bare `Isect P (const Q)` | Simplest truth code | Prove stability of every output of the modified translator, including computed fibres and malformed inputs |
 
-Port the higher implication truth law and a client that uses substitution. Compare generated proof nodes and evaluated tree sizes as well as source lines. If stability is enough for formulas but arbitrary ordinal families lack it, use the two interfaces in different places. Adding general downward membership as a primitive rule would require a new logical justification. Its [validity in the model](../agda/Boundaries.lagda.md) is a starting point.
+Port the higher implication truth law and a client that uses substitution. Compare generated proof nodes and evaluated tree sizes as well as source lines. If stability is enough for formulas but arbitrary ordinal families lack it, use the two interfaces in different places. Adding general downward membership as a primitive rule would require a new logical justification. Its [validity in the model](../agda/Shared/Semantics/Boundaries.lagda.md) is a starting point.
 
 ## 4. Test the smaller language on a task that could fail
 
@@ -88,11 +88,11 @@ Require a translation of old derivations to the extended format and a separate t
 
 **Implementation agreement.** Specify a relation between Haskell sequents, serialized PX verdicts and Agda sequents. Include hypothesis reordering and duplicate removal, canonical constants, binder scope and the distinction between citation lookup and a nested proof. Prove preservation of one step, then induction over citation tables. Separately relate the evaluator and definitions. The [current tests](RESULTS.md#how-closely-the-copies-track-one-another) are useful regression cases for each proposed relation.
 
-**Ordinal identification.** [The earlier ε-function grammar](../agda/DenoteEpsilonFunction.agda) admits multiple notations for one ordinal. Either restrict to canonical forms and prove normalization, order preservation and coverage, or use the later Veblen grammar as the reference. Identify the program order independently of proving induction on it.
+**Ordinal identification.** [The earlier ε-function grammar](../agda/Shared/Denotation/DenoteEpsilonFunction.agda) admits multiple notations for one ordinal. Either restrict to canonical forms and prove normalization, order preservation and coverage, or use the later Veblen grammar as the reference. Identify the program order independently of proving induction on it.
 
-**Staged analysis.** Isolate the positive cases of [`Raising`](../agda/LevelKernel.agda) before handling the negative domain occurrences. For the latter seek a simultaneous bounded proof of domain persistence, equality transport, symmetry and transitivity. The stage gap, derivation height and cut rank are part of the theorem. An unbounded semantic proof would leave this target open.
+**Staged analysis.** Isolate the positive cases of [`Raising`](../agda/Base/Levels/LevelKernel.agda) before handling the negative domain occurrences. For the latter seek a simultaneous bounded proof of domain persistence, equality transport, symmetry and transitivity. The stage gap, derivation height and cut rank are part of the theorem. An unbounded semantic proof would leave this target open.
 
-**Strength of represented induction.** Formulate an upper-bound test in which the varying predicate is a represented family. Check whether the boundedness argument can vary its interpretation consistently with all folding clauses. It was free to vary the unary atom in [the existing calculation](../agda/LevelDecided.agda). A candidate upper bound must accommodate the [explicit tower proofs](../theories/phithree.px). Neither that sequence of lower examples nor its external supremum settles the exact ordinal.
+**Strength of represented induction.** Formulate an upper-bound test in which the varying predicate is a represented family. Check whether the boundedness argument can vary its interpretation consistently with all folding clauses. It was free to vary the unary atom in [the existing calculation](../agda/Base/Levels/LevelDecided.agda). A candidate upper bound must accommodate the [explicit tower proofs](../theories/phithree.px). Neither that sequence of lower examples nor its external supremum settles the exact ordinal.
 
 ## Suggested order
 

@@ -94,7 +94,7 @@ Think of an infinite sequence of test results. We can read any individual bit. W
 
 PX uses the test “at depth `n`, does this code return this particular value?” The bounded test always terminates. The principle gives no way to decide in general whether the premise holds. In particular it cannot be applied to arbitrary looping code to obtain a successful depth. Conversely, a search for any PX-computable decidable predicate can be programmed to return a fixed success value when it finds a witness. The [checked PX reductions](../examples/markov.px) prove the equivalence for searches for a zero of any total PX sequence.
 
-The extension has a precise relative soundness argument in [Continuity.agda](../agda/Continuity.agda).
+The extension has a precise relative soundness argument in [Continuity.agda](../agda/Conditional/Continuity/Continuity.agda).
 
 * `classical-markov` derives Markov's principle from excluded middle in the metatheory.
 * `sound-with-markov` takes Markov's principle for decidable predicates on Agda naturals. For any context Γ and conclusion A, a derivation of A from Γ and the PX evaluation principle then gives semantic validity of A under Γ alone.
@@ -128,7 +128,7 @@ Let `Ω = (λx. x x)(λx. x x)`. The source language evaluates expressions and t
 
 ## Standard numerals and other models
 
-In the [Agda model](../agda/Continuity.agda), `canonical-numbers` takes evidence of `x = y in Nat` at any level and returns an Agda natural `i` together with proofs that `x` and `y` are literally its numeral. `numeral-member` proves the converse. Thus the intended `Nat` has precisely the finite trees `Z`, `S :: Z`, `S :: S :: Z` and so on. An arbitrary tree can serve as a depth bound without belonging to `Nat`. The [PX number inversion theorem](../theories/members.px) and tree induction support ordinary numeral induction internally.
+In the [Agda model](../agda/Conditional/Continuity/Continuity.agda), `canonical-numbers` takes evidence of `x = y in Nat` at any level and returns an Agda natural `i` together with proofs that `x` and `y` are literally its numeral. `numeral-member` proves the converse. Thus the intended `Nat` has precisely the finite trees `Z`, `S :: Z`, `S :: S :: Z` and so on. An arbitrary tree can serve as a depth bound without belonging to `Nat`. The [PX number inversion theorem](../theories/members.px) and tree induction support ordinary numeral induction internally.
 
 At function types many distinct trees can implement the same function. The domain still matters. A member of `Nat → Nat` may diverge on nonnumerals. Unlike `Nat`, a function type identifies different representations by their behaviour.
 
@@ -136,11 +136,11 @@ There is a separate model-theoretic sense of “nonstandard”. Take the ordinar
 
 ## What Agda checks
 
-[`Continuity.agda`](../agda/Continuity.agda) is a safe module. It proves the facts about numerals, totality, Ω and empty-domain functions directly. It also transcribes the formula of `continuity_with_markov` and proves two conditional theorems, `coordinates` and `prefixes`.
+[`Continuity.agda`](../agda/Conditional/Continuity/Continuity.agda) is a safe module. It proves the facts about numerals, totality, Ω and empty-domain functions directly. It also transcribes the formula of `continuity_with_markov` and proves two conditional theorems, `coordinates` and `prefixes`.
 
 1. Supply a derivation of that formula with no hypotheses in Agda's `Rules`, and Markov's principle for decidable predicates on Agda naturals.
-2. [`Decision.evaluates?`](../agda/Decision.agda) supplies decidability at each depth. Numeral canonicity relates the two conventions for natural witnesses.
-3. [`Consistency.sound`](../agda/Consistency.agda) interprets the derivation in the model. The proof translates lookup in the numeral spine to ordinary `i < n` and takes finite maxima for output prefixes.
+2. [`Decision.evaluates?`](../agda/Shared/Evaluation/Decision.agda) supplies decidability at each depth. Numeral canonicity relates the two conventions for natural witnesses.
+3. [`Consistency.sound`](../agda/Base/Consistency/Consistency.agda) interprets the derivation in the model. The proof translates lookup in the numeral spine to ordinary `i < n` and takes finite maxima for output prefixes.
 
 The Haskell kernel has checked the PX scripts. The Agda theorem takes the corresponding derivation as a parameter. A complete transfer still needs a checked import or reconstruction of that proof in Agda, or a direct Agda version of the program argument. The question concerns PX programs interpreted in Agda. It requires no principle saying that every Agda function of higher type is continuous. The [witness extraction theorem](MARKOV.md#what-this-changes-for-continuity) and [checked split of the diagonal proof](DIAGONAL.md) explain what else can be recovered constructively.
 
