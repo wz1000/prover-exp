@@ -98,5 +98,6 @@ import Shared.Search.AtomRenaming
 import Shared.Search.AtomSearch
 import Shared.Search.SpareAtoms
 import Shared.Semantics.Boundaries
+import Shared.Semantics.Signed.Agreement
 import Shared.Semantics.Signed.Formation
 import Shared.Semantics.Successor
