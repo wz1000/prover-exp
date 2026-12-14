@@ -335,6 +335,12 @@ tests =
         , rests theories "theories/Shared/Accessibility/intersection.px" "forming_a_node_with_equal_numbers"
         , rests theories "theories/Shared/Accessibility/intersectionhigh.px" "high_accessibility_implies_accessibility"
         , rests theories "theories/Shared/Accessibility/exact.px" "accessible_nodes_have_exactly_the_members_of_Nat"
+        , rests theories "theories/Shared/Accessibility/loop.px" "a_converse_would_rule_out_the_loop"
+        , testCase "the accessibility converse agrees with Agda" $ do
+            loaded <- theories "theories/Shared/Accessibility/loop.px"
+            case (.concl) <$> lookup "a_converse_would_rule_out_the_loop" loaded.proved of
+              Just (Imp premise consequence) -> AgdaSpec.accessibility premise consequence
+              _ -> assertFailure "expected an implication from the converse"
         , rests theories "examples/Shared/Accessibility/nodes.px" "the_constant_path_rules_out_accessibility"
         ]
     , sharing "higher beavers" $ \theories ->

@@ -1,0 +1,61 @@
+import intersectionhigh
+
+def sameNode = fun y x -> y == x
+
+notation repeatStep() := Clo Nil (Var 0)
+notation loopType() := node(repeatStep(), Nil)
+
+theorem repeating_gives_a_self_edge :
+  forall x. child(sameNode, x, x)
+proof
+  intro x evaluate
+qed
+
+theorem repeating_enumerates_only_self_edges :
+  enumeratesWithin(repeatStep(), sameNode)
+proof
+  split
+  { intro x i exists (x :: i) evaluate }
+  { intro y x edge
+    cases edge as [i t k ran]
+    symex ran depth 2
+    evaluate }
+qed
+
+theorem repeating_covers_every_self_edge :
+  forall y x. child(sameNode, y, x) -> enumerated(repeatStep(), y, x)
+proof
+  intro y x edge
+  cases edge as [k ran]
+  symex ran depth 4
+  exists Nil Nil evaluate
+qed
+
+theorem the_fibre_repeats_the_whole_type :
+  forall i. applies(fibres(repeatStep(), Nil), i, loopType())
+proof
+  intro i evaluate
+qed
+
+theorem the_loop_fails_both_accessibility_tests :
+  not accessible(sameNode, Nil) /\ not accessibleHigh(sameNode, Nil)
+proof
+  have bad := a_self_loop_is_inaccessible[sameNode, Nil] repeating_gives_a_self_edge[Nil]
+  split { exact bad }
+  { intro acc exact bad (high_accessibility_implies_accessibility[sameNode, Nil] acc) }
+qed
+
+define exactEnumeration(s, r) := enumeratesWithin(s, r) /\
+  (forall y x. child(r, y, x) -> enumerated(s, y, x))
+
+theorem a_converse_would_rule_out_the_loop :
+  (forall s r x. exactEnumeration(s, r) -> node(s, x) type at 0 -> accessible(r, x)) ->
+    not (loopType() type at 0)
+proof
+  intro converse formed
+  have enumeratedExactly : exactEnumeration(repeatStep(), sameNode) {
+    split { exact repeating_enumerates_only_self_edges } { exact repeating_covers_every_self_edge }
+  }
+  cases the_loop_fails_both_accessibility_tests as [bad badHigh]
+  exact bad (converse[repeatStep(), sameNode, Nil] enumeratedExactly formed)
+qed
