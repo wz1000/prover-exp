@@ -1,8 +1,10 @@
 # Uniform translation at the numerical difference level ω
 
-[Internal PX translation](PX-OMEGA.md) · [Agda entry point](../agda/Shared/Difference/Omega/Uniform.agda) · [Worked computations](../agda/Shared/Difference/Omega/Examples.agda) · [Proof idea](DIFFERENCE.md#the-calculation-at-ω) · [Other rank presentations](PRESENTATIONS.md)
+[Internal PX translation](PX-OMEGA.md) · [Agda entry point](../agda/Shared/Difference/Omega/Uniform.agda) · [For every numbering](../agda/Shared/Difference/Omega/Classes.agda) · [Worked computations](../agda/Shared/Difference/Omega/Examples.agda) · [Proof idea](DIFFERENCE.md#the-calculation-at-ω) · [Other rank presentations](PRESENTATIONS.md)
 
 The input test may change its answer arbitrarily many times before settling. Its first finite rank can arrive arbitrarily late. The output is a single effective family of positive tests for all description bounds. The translation never asks for a settling time or a genuine short index.
+
+The construction is proved for every numbering with the interface [Numbering](../agda/Shared/Difference/Omega/Numbering.agda). [General.uniform](../agda/Shared/Difference/Omega/General.agda) is the statement below for such a numbering, and [Classes](../agda/Shared/Difference/Omega/Classes.agda) turns it into the [answer at level ω](DIFFERENCE.md#the-question). The tree numbering described here is one instance.
 
 ## The executable statement
 
@@ -49,20 +51,22 @@ The machine and the checked theorems stand on their own. The following coding ar
 * To transport an input index test, compile each tree index into the external numbering before applying the external test. On the bounded side compile every external description up to the bound into a tree and take the maximum of their sizes, padding the empty list if necessary. Only preservation on valid names is needed. In reverse, the length of a compiled name supplies the required bound. No preservation of exact shortest lengths is assumed.
 * For a general effective basis, enumerate the intersection represented by each emitted list using the effective finite-intersection operation. For the reverse direction singleton demands already represent any enumeration of basic opens. This also works for a noncomputable name of a computable point.
 
-The transport to another programming system and the effective-basis conversion are paper arguments. The checked statements are for the concrete tree numbering and the finite-positive-observation presentation. They require no postulated universal interpreter, fixed-point equation, candidate-list oracle or correctness oracle for individual records.
+The effective-basis conversion is checked for any space with effective finite intersections ([Classes](../agda/Shared/Difference/Omega/Classes.agda)). The forward and reverse proofs use only the operations of [Numbering](../agda/Shared/Difference/Omega/Numbering.agda), so the transport to another programming system reduces to checking those operations for it. For a conventional numbering that is the universal function, the s-m-n theorem and the recursion theorem with parameters; it remains a paper argument. The tree instance requires no postulated universal interpreter, fixed-point equation, candidate-list oracle or correctness oracle for individual records.
 
 ## How the proof fits together
 
 | Module | Checked step |
 | --- | --- |
-| [Machine](../agda/Shared/Difference/Omega/Machine.agda) | `tracker` compiles the least reported rank through the previous stage. `collect` compiles every output of a specified candidate through that same prefix. `copy` branches on the tracker. Its own input supplies its index, while the selected candidate gets its own index. |
+| [Numbering](../agda/Shared/Difference/Omega/Numbering.agda) | The interface. Enumeration and index tests by stages, a length with a finite list of short codes, and a fixed point for the switching procedure. |
+| [Machine](../agda/Shared/Difference/Omega/Machine.agda), [Trees](../agda/Shared/Difference/Omega/Trees.agda) | `tracker` compiles the least reported rank through the previous stage. `collect` compiles every output of a specified candidate through that same prefix. `copy` branches on the tracker. Its own input supplies its index, while the selected candidate gets its own index. This is the fixed point the interface asks for. |
 | [Traces](../agda/Shared/Difference/Omega/Traces.agda) | Every simulated rank below the default is a real report. A report at stage $s$ bounds all minima from $s+1$ onwards. No validity assumption enters this fact. |
-| [Correctness](../agda/Shared/Difference/Omega/Correctness.agda) | The copied history and the enumerated set of the compiled program agree in both directions. This discharges the operational hypotheses of [Translation](../agda/Shared/Difference/Translation.agda). |
+| [Correctness](../agda/Shared/Difference/Omega/Correctness.agda) | The selected candidates and the enumerated set of the fixed point agree in both directions. This discharges the operational hypotheses of [Translation](../agda/Shared/Difference/Translation.agda). |
 | [Arrays](../agda/Shared/Difference/Omega/Arrays.agda), [Tables](../agda/Shared/Difference/Omega/Tables.agda) | Every finite matrix of stage and rank choices has a tree code. Decoding agrees pointwise. The ordinal sum and binary vote respect that agreement without assuming function extensionality. |
 | [Tickets](../agda/Shared/Difference/Omega/Tickets.agda) | A decision procedure validates the chosen drops. Flattening all lists from stages strictly before each drop gives exactly its required observations. |
 | [Enumerate](../agda/Shared/Difference/Omega/Enumerate.agda), [Forward](../agda/Shared/Difference/Omega/Forward.agda) | A single trial either fails or produces an event. Every event is justified by a valid ticket and every valid ticket has an emitting trial with the same rank and observations. |
-| [Uniform](../agda/Shared/Difference/Omega/Uniform.agda) | Running the trials on every tree of size at most $s$ gives finite rounds. Any emitting trial is reached by the round equal to its own size. |
+| [General](../agda/Shared/Difference/Omega/General.agda), [Uniform](../agda/Shared/Difference/Omega/Uniform.agda) | Running the trials on every certificate tree of size at most $s$ gives finite rounds. Any emitting trial is reached by the round equal to its own size. `Uniform` is the tree instance. |
 | [Reverse](../agda/Shared/Difference/Omega/Reverse.agda), [CompileBack](../agda/Shared/Difference/Omega/CompileBack.agda) | Every finite subset of an enumerated set has a common witnessing stage. The generated program tries all pairs of open and name stages and reports exactly the corresponding hits, rank by rank. |
+| [Levels](../agda/Shared/Difference/Omega/Levels.agda), [Classes](../agda/Shared/Difference/Omega/Classes.agda), [Scott](../agda/Shared/Difference/Omega/Scott.agda) | Hoyrup's definition of $D_\omega$ gives the two cases of `Correct`, and conversely with excluded middle. Demands and basic opens convert through effective finite intersections. The two classes of points and the translations between them. An instance with sets of trees. |
 
 The general score uses $2\sum_{ij}(r_{ij}+1)+b$. At bound zero the only candidate is the identity tree. An index test that immediately reports rank 1 yields a one-cell certificate at stage 1 with empty demands and score 5. With the same certificate a silent test yields no event. [Examples](../agda/Shared/Difference/Omega/Examples.agda) checks these computations, source switching and the first two relevant stages of a reverse translation by definitional equality.
 

@@ -37,8 +37,11 @@ both modes are in [MarkovBounds](Markov/Ordinals/MarkovBounds.agda).
 traces, [Opens](Shared/Difference/Opens.agda) characterizes positive finite
 observations and [Selection](Shared/Difference/Selection.agda) isolates the
 extra principle needed to choose a least hit or report its absence.
+[Classes](Shared/Difference/Omega/Classes.agda) proves both translations of [the question](../astra-notes/DIFFERENCE.md#the-question)
+at [level ω](Shared/Difference/Omega/Levels.agda) for every numbering with the interface
+[Numbering](Shared/Difference/Omega/Numbering.agda); the steps to the standard numbering are listed there.
 [Uniform](Shared/Difference/Omega/Uniform.agda) gives the [numerical ω construction](../astra-notes/OMEGA.md)
-for finite tree programs. [Histories](Shared/Difference/Histories.agda) and
+for finite tree programs, which [Trees](Shared/Difference/Omega/Trees.agda) shows satisfy the interface. [Histories](Shared/Difference/Histories.agda) and
 [Budget](Shared/Difference/Budget.agda) check parts of the [presentation arguments](../astra-notes/PRESENTATIONS.md).
 
 ## Checking it
