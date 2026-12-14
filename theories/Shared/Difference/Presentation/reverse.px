@@ -1,0 +1,28 @@
+import interface
+import ../reverse
+
+theorem uniform_reverse_for_any_presentation :
+  forall f. exists p. applies(backward, f, p)
+    /\ (forall lt paint defaultBit d t. presentedFamily(lt, paint, defaultBit, f, d, t) ->
+      presentedIndex(lt, paint, defaultBit, p, d, t))
+proof
+  intro f
+  exists pulled(f) split { exact compiling_the_index_test[f] }
+  { intro lt paint defaultBit d t correct e names
+    cases each_program_supplies_its_own_slice[e] as [k count valid short]
+    have bounded : boundedName(e, k, d) {
+      exists e split { exact short } { exact names }
+    }
+    cases correct[e, k] bounded as [h family result]
+    cases changing_an_open_name[lt, paint, defaultBit, h, d, e, t] names result as [least fallback]
+    split
+    { intro r seen best
+      apply least (every_reported_rank_is_covered[f, e, k, h, r] count family seen)
+      intro s other exact best (every_covered_rank_is_reported[f, e, k, h, s] count family other)
+    }
+    { intro silent apply fallback
+      intro some cases some as [r seen]
+      apply silent exists r exact every_covered_rank_is_reported[f, e, k, h, r] count family seen
+    }
+  }
+qed

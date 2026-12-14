@@ -1,0 +1,39 @@
+import ../interface
+
+define precedes(lt, i, j) := returns2(lt, i, j, True)
+
+define presentedIndex(lt, paint, defaultBit, p, d, t) :=
+  forall e. sameName(e, d) ->
+    (forall r. indexHit(p, e, r) -> (forall s. indexHit(p, e, s) -> not precedes(lt, s, r)) ->
+      applies(paint, r, t))
+    /\ (missesIndex(p, e) -> t = defaultBit)
+
+define presentedOpen(lt, paint, defaultBit, h, d, t) :=
+  (forall r. openHit(h, d, r) -> (forall s. openHit(h, d, s) -> not precedes(lt, s, r)) ->
+    applies(paint, r, t))
+  /\ (missesOpen(h, d) -> t = defaultBit)
+
+define presentedFamily(lt, paint, defaultBit, f, d, t) :=
+  forall u k. boundedName(u, k, d) ->
+    exists h. returns2(f, u, k, h) /\ presentedOpen(lt, paint, defaultBit, h, d, t)
+
+theorem changing_an_open_name :
+  forall lt paint defaultBit h d e t. sameName(e, d) ->
+    presentedOpen(lt, paint, defaultBit, h, d, t) -> presentedOpen(lt, paint, defaultBit, h, e, t)
+proof
+  intro lt paint defaultBit h d e t equal correct
+  cases correct as [least fallback]
+  split
+  { intro r seen best
+    cases open_hits_depend_only_on_observations[h, e, d, r] equal as [toD toE]
+    apply least (toD seen)
+    intro s other
+    cases open_hits_depend_only_on_observations[h, e, d, s] equal as [forward backward]
+    exact best (backward other)
+  }
+  { intro silent apply fallback
+    intro some cases some as [r seen]
+    cases open_hits_depend_only_on_observations[h, e, d, r] equal as [toD toE]
+    apply silent exists r exact toE seen
+  }
+qed
