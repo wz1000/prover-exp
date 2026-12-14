@@ -8,7 +8,7 @@ notation ranked(g) := Clo [g] code[seed, g](case g seed of
   { n :: b :: xs -> case isNumber n of { True -> score n b :: xs } })
 
 define openHit(h, d, r) :=
-  exists seed xs. ticket(seed) /\ applies(h, seed, r :: xs) /\ covers(d, xs)
+  exists seed xs. ticket(seed) /\ applies(h, seed, r :: xs) /\ tick(r) /\ covers(d, xs)
 
 define classifies(h, d, t) :=
   (forall r. openHit(h, d, r) -> (forall s. openHit(h, d, s) -> not before(s, r)) ->
@@ -25,8 +25,12 @@ theorem scoring_a_hit :
 proof
   intro g d n b r seen computed
   cases seen as [seed xs codeSeed call number safe]
+  cases every_cost_has_a_score[n, b] number as [s also valid]
+  rewrite (evaluates_one_value also computed) in valid
   exists seed xs split { exact codeSeed }
-  { split { cases call as [k run] symex run depth 1 evaluate } { exact safe } }
+  { split { cases call as [k run] symex run depth 1 evaluate }
+    { split { exact valid } { exact safe } }
+  }
 qed
 
 theorem every_open_hit_has_a_vote :
@@ -34,7 +38,7 @@ theorem every_open_hit_has_a_vote :
     exists n b. hit(g, d, n, b) /\ returns2(score, n, b, r)
 proof
   intro g d r seen
-  cases seen as [seed xs codeSeed [k run] safe]
+  cases seen as [seed xs codeSeed [k run] valid safe]
   symex run depth 8 opaque isNumber score
   find Eval limit (seed :: env) body (costN :: bit :: xs) as used
   exists costN bit

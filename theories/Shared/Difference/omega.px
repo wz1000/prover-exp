@@ -28,22 +28,26 @@ proof
   intro h d e r equal
   split
   { intro seen
-    cases seen as [seed xs codeSeed ran safe]
+    cases seen as [seed xs codeSeed ran valid safe]
     exists seed xs split { exact codeSeed }
     { split { exact ran }
-      { intro x found
-        cases equal[x] as [forward backward]
-        exact forward (safe found)
+      { split { exact valid }
+        { intro x found
+          cases equal[x] as [forward backward]
+          exact forward (safe found)
+        }
       }
     }
   }
   { intro seen
-    cases seen as [seed xs codeSeed ran safe]
+    cases seen as [seed xs codeSeed ran valid safe]
     exists seed xs split { exact codeSeed }
     { split { exact ran }
-      { intro x found
-        cases equal[x] as [forward backward]
-        exact backward (safe found)
+      { split { exact valid }
+        { intro x found
+          cases equal[x] as [forward backward]
+          exact backward (safe found)
+        }
       }
     }
   }
