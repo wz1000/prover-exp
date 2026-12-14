@@ -235,10 +235,11 @@ private
   listed {n = suc n} (fork l r) (s≤s le) =
     branches {n = n} (listed l (≤-trans (m≤m⊔n _ _) le)) (listed r (≤-trans (m≤n⊔m _ _) le))
 
-  names : Tree → Stock
-  names (atom a) = a ∷ []
-  names (x ∙ y) = names x ++ names y
+names : Tree → Stock
+names (atom a) = a ∷ []
+names (x ∙ y) = names x ++ names y
 
+private
   fixes : ∀ {ρ} t → (∀ a → a ∈ names t → ρ a ≡ a) → mapAtoms ρ t ≡ t
   fixes (atom a) h = cong atom (h a (here refl))
   fixes (x ∙ y) h = cong₂ _∙_
