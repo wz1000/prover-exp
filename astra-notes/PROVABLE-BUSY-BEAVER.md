@@ -1,6 +1,6 @@
 # How many Busy Beaver values can a theory determine?
 
-[Busy Beaver experiments](BUSY-BEAVER.md) · [PX program](../examples/Shared/BusyBeaver/consistency.px) · [Binary compiler](BINARY-BUSY-BEAVER.md#what-the-compiler-must-preserve) · [PX incompleteness](METATHEORY.md#the-program-that-searches-for-its-own-refutation)
+[PA, PX and ZFC thresholds](BUSY-BEAVER-THRESHOLDS.md) · [Busy Beaver experiments](BUSY-BEAVER.md) · [PX program](../examples/Shared/BusyBeaver/consistency.px) · [Binary compiler](BINARY-BUSY-BEAVER.md#what-the-compiler-must-preserve) · [PX incompleteness](METATHEORY.md#the-program-that-searches-for-its-own-refutation)
 
 A champion and a limit on provability have different jobs. A champion must halt. A successful limit argument can use a machine that, under consistency, never halts.
 
