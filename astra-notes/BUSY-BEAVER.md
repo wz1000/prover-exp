@@ -4,6 +4,8 @@
 
 The [higher PX contest](HIGHER-BUSY-BEAVER.md) now has executable programs and internal proofs of the recurrence and iteration arguments. Its beeping game counts serial rounds of a PX schedule. The [1,182-state binary entrant](BINARY-BUSY-BEAVER.md) uses the time and size conventions below.
 
+The [provability experiments](PROVABLE-BUSY-BEAVER.md) compile a ZFC contradiction search and a direct search for a proof of a numerical upper bound. The latter can use a finite counterexample even when the target theory has no compiler correctness proof.
+
 ## A five-state example
 
 In [Beeping Booping Busy Beaver](https://wiki.bbchallenge.org/wiki/Beeping_Busy_Beaver#Beeping_Booping_Busy_Beavers), count the beeps strictly between successive boops. The score is the step completing the **first** interval whose count occurs infinitely often. I use [the one-beep, one-boop convention](https://github.com/calr3/bbbb/blob/main/lean/Bbbb/Defs.lean), counting the initial transition as step 1.
