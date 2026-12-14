@@ -191,6 +191,7 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
         answer budget extended (list [Nil, quoted]) @?= Right (Encode.verdict (checkWith WithMarkov nested))
         answer budget base (list [Nil, quoted]) @?= Right (list ["Refused", "Cite"])
         answer budget extended (list [Nil, list ["MarkovNil", "Bot"]]) @?= Right (list ["Refused", "Proof"])
+    , theory self "examples/markovrule.px"
     , testGroup
         "accepts what the kernel accepts"
         [ accepted self "Assume" (assume aIsB)

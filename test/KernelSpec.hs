@@ -74,9 +74,9 @@ tests =
   testGroup
     "kernel"
     [ testGroup "MarkovNil"
-        [ testCase "enabled only in Markov mode" $ do
+        [ testCase "enabled by default and rejected in base mode" $ do
             rejects (byWith Base MarkovNil)
-            rejects (by MarkovNil)
+            by MarkovNil `proves` markovNil
             byWith WithMarkov MarkovNil `proves` markovNil
             let actual = Proof (AllE x (Proof (Cited "mp" (Proof MarkovNil))))
             assertBool "accepted a nested axiom" (isLeft (checkWith Base actual))

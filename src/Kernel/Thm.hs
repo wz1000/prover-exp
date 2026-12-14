@@ -35,7 +35,7 @@ data Logic = Base | WithMarkov
   deriving stock (Eq, Ord, Show)
 
 defaultLogic :: Logic
-defaultLogic = Base
+defaultLogic = WithMarkov
 
 -- | Intuitionistic first-order logic with equality, over trees.
 --

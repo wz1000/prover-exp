@@ -178,6 +178,7 @@ heaviest =
             "theories/typingtwo.px"
             "what_a_predicate_unfolds_to_is_true_at_level_two_exactly_when_it_is"
         , rests theories "theories/firstordertwo.px" "the_language_at_level_one_is_consistent"
+        , restsWith WithMarkov theories "examples/markovreflection.px" "consistency_with_markov_at_two"
         ]
     ]
 
@@ -199,6 +200,7 @@ tests =
             theorems <- theory computability
             mapM_ (\(_, thm) -> either (Left . show) (Right . (.concl)) (check thm.proof) @?= Right thm.concl) theorems
         ]
+    , restsWith WithMarkov checked "examples/markovkernel.px" "prefix_continuity"
     , testGroup
         "types"
         [ proves types "nat_is_a_type" (EqType 0 TNat TNat)
@@ -528,6 +530,8 @@ tests =
         , rests theories "theories/clauses.px" "unfold_returns_scoped"
         , rests theories "theories/folding.px" "running_is_sound"
         , rests theories "theories/markovchecker.px" "markov_checker_is_consistent_with_evaluation"
+        , restsWith WithMarkov theories "examples/markovevaluation.px" "reflection_with_markov_for_evaluation"
+        , restsWith WithMarkov theories "examples/markovincomplete.px" "conditional_second_incompleteness_with_markov"
         , rests
             theories
             "theories/levels.px"
