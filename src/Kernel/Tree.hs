@@ -24,14 +24,13 @@ import GHC.Exts (isTrue#, reallyUnsafePtrEquality#)
 
 -- | Trees with variables drawn from @v@. Substitution is '>>='.
 --
--- A tree without variables can be held 'Whole'. It is the same tree
--- either way, but what only concerns variables does not go into one held
--- whole, however large it is; and a pair of two such is made whole.
+-- A closed pair can be held 'Whole' so substitution can skip it.
+-- Leaves are already closed.
 data T v
   = Leaf !Text
   | Fork (T v) (T v)
   | Variable v
-  | -- | Of a 'Fork', always.
+  | -- | The payload is always a 'Fork'.
     Whole !Tree
   deriving stock (Functor, Foldable, Traversable)
 
@@ -41,7 +40,7 @@ pattern Atom a = Leaf a
 pattern (:.) :: T v -> T v -> T v
 pattern l :. r <- (halves -> Just (l, r))
   where
-    l :. r = case (whole l, whole r) of
+    l :. r = case (knownClosed l, knownClosed r) of
       (Just a, Just b) -> Whole (Fork a b)
       _ -> Fork l r
 
@@ -59,9 +58,9 @@ halves = \case
   _ -> Nothing
 {-# INLINE halves #-}
 
--- | A tree seen to have no variables, short of looking through it.
-whole :: T v -> Maybe Tree
-whole = \case
+-- | Recognise closed subtrees without descending into a 'Fork'.
+knownClosed :: T v -> Maybe Tree
+knownClosed = \case
   Leaf a -> Just (Leaf a)
   Whole t -> Just t
   _ -> Nothing
