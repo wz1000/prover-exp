@@ -318,6 +318,18 @@ tests =
                 `Imp` (All "yes" . All "no")
                   (applies (bound I2) (bound I1) "True" `Imp` applies (bound I2) (bound IZ) "True")
         ]
+    , sharing "higher beavers" $ \theories ->
+        [ rests theories "theories/Shared/BusyBeaver/visits.px" "a_recurring_answer_receives_every_visit"
+        , rests theories "theories/Shared/BusyBeaver/composition.px" "the_composite_has_one_recurring_transcript"
+        , rests theories "theories/Shared/BusyBeaver/journeys.px" "an_answer_can_choose_the_iteration_count"
+        , rests theories "theories/Shared/BusyBeaver/encoding.px" "pricing_a_nonempty_transcript"
+        , rests theories "theories/Shared/BusyBeaver/scores.px" "amplification_is_closed"
+        , testCase "a transient zero gives way to a two-step transcript" $ do
+            example <- theories "examples/Shared/BusyBeaver/amplification.px"
+            let word = list [numeral 2, numeral 0]
+            Map.lookup "main" example.context.globals
+              @?= Just (list [list [numeral 0], word, word, numeral 1, numeral 9, numeral 9, word])
+        ]
     , testGroup
         "difference hierarchy"
         [ sharing "forward" $ \theories ->

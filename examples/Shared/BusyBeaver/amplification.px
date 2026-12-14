@@ -1,0 +1,7 @@
+import ../../../theories/Shared/BusyBeaver/scores
+
+def trial = fun x i -> if x == 0 then (if i == 0 then 0 else 2) else 0
+def words = diagonalTrip trial 0
+def scores = amplify trial 0
+
+def main = [words 0, words 1, words 2, scores 0, scores 1, scores 2, decodeTrip 9]
