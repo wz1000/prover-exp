@@ -85,6 +85,7 @@ import Shared.Difference.Pullback
 import Shared.Difference.Score
 import Shared.Difference.Selection
 import Shared.Difference.Translation
+import Shared.Evaluation.Certificate
 import Shared.Evaluation.Completeness
 import Shared.Evaluation.Decision
 import Shared.Evaluation.Depth
