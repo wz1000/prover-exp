@@ -1,0 +1,404 @@
+-- Non-halting by a closed tape language: two automata read the cells left
+-- and right of the head from the far end inwards, and a finite set of
+-- (state, left automaton state, scanned bit, right automaton state) holds
+-- the start and is closed under a step. A certificate is
+-- [dl, il, sl, dr, ir, sr, set]: for each side an automaton (a table read
+-- through tmSlot), its initial state and a list of its states.
+
+import machines
+import ../Mathematics/among
+
+-- The state an automaton is in after reading a list from its far end.
+def rec runDfa = fun dfa i l -> case l of
+  { x :: rest -> tmSlot dfa (runDfa dfa i rest) x
+  ; [] -> i }
+
+-- Where the automaton goes from p on x to the target, the configuration
+-- built from p and x is in the set.
+def predOk = fun ctx p x -> case ctx of
+  { [dfa, target, side, t, fixed, set] ->
+      if tmSlot dfa p x == target
+      then member (if side == L then [t, p, x, fixed] else [t, fixed, x, p]) set
+      else True }
+
+def rec predsOk = fun ctx ps -> case ps of
+  { p :: more -> if predOk ctx p 0 then (if predOk ctx p 1 then predsOk ctx more else False) else False
+  ; _ -> True }
+
+def rec statesClosed = fun dfa ps all -> case ps of
+  { p :: more ->
+      if member (tmSlot dfa p 0) all
+      then (if member (tmSlot dfa p 1) all then statesClosed dfa more all else False)
+      else False
+  ; _ -> True }
+
+def ctlCfgOk = fun m cert cfg -> case cert of
+  { [dl, il, sl, dr, ir, sr, set] -> (case cfg of
+      { [q, a, s, b] -> (case tmSlot m q s of
+          { Act w d t -> if t == H then False else (if d == L
+              then predsOk [dl, a, L, t, tmSlot dr b w, set] sl
+              else predsOk [dr, b, R, t, tmSlot dl a w, set] sr)
+          ; _ -> False }) }) }
+
+def rec ctlAllOk = fun m cert cfgs -> case cfgs of
+  { cfg :: more -> if ctlCfgOk m cert cfg then ctlAllOk m cert more else False
+  ; _ -> True }
+
+def ctlCheck = fun m cert -> case cert of
+  { [dl, il, sl, dr, ir, sr, set] ->
+      if member [0, il, 0, ir] set then
+      if tmSlot dl il 0 == il then
+      if tmSlot dr ir 0 == ir then
+      if member il sl then
+      if member ir sr then
+      if statesClosed dl sl sl then
+      if statesClosed dr sr sr then ctlAllOk m cert set
+      else False else False else False else False else False else False else False
+  ; _ -> False }
+
+-- The property the certificate claims of every configuration reached.
+def ctlHolds = fun cert c -> case cert of
+  { [dl, il, sl, dr, ir, sr, set] -> (case c of
+      { Conf q l s r -> member [q, runDfa dl il l, bitOf s, runDfa dr ir r] set }) }
+
+theorem bit_zero : returns1(bitOf, 0, 0)
+proof
+  evaluate
+qed
+
+theorem bit_one : returns1(bitOf, 1, 1)
+proof
+  evaluate
+qed
+
+theorem every_symbol_reads_as_a_bit : forall x. returns1(bitOf, x, 0) \/ returns1(bitOf, x, 1)
+proof
+  intro x
+  by_cases x = 0 as zero
+  { left rewrite zero evaluate }
+  { right evaluate }
+qed
+
+theorem every_listed_state_passes :
+  forall ps ctx p. returns2(predsOk, ctx, ps, True) -> oneOf(p, ps) ->
+    returns3(predOk, ctx, p, 0, True) /\ returns3(predOk, ctx, p, 1, True)
+proof
+  intro ps
+  induction ps as head tail forHead ih
+  { intro ctx p passing isIn
+    cases isIn as [n looking]
+    symex looking depth 6 opaque member
+  }
+  { intro ctx p passing isIn
+    cases passing as [n testing]
+    symex testing depth 6 opaque predsOk predOk
+    by_cases p = head as same
+    { rewrite same split { evaluate } { evaluate } }
+    { have rest : returns2(predsOk, ctx, tail, True) { evaluate }
+      exact ih rest (what_is_among_is_the_first_or_among_the_rest isIn same)
+    }
+  }
+qed
+
+theorem every_listed_configuration_passes :
+  forall cfgs m cert cfg. returns3(ctlAllOk, m, cert, cfgs, True) -> oneOf(cfg, cfgs) ->
+    returns3(ctlCfgOk, m, cert, cfg, True)
+proof
+  intro cfgs
+  induction cfgs as head tail forHead ih
+  { intro m cert cfg passing isIn
+    cases isIn as [n looking]
+    symex looking depth 6 opaque member
+  }
+  { intro m cert cfg passing isIn
+    cases passing as [n testing]
+    symex testing depth 7 opaque ctlAllOk ctlCfgOk
+    by_cases cfg = head as same
+    { rewrite same evaluate }
+    { have rest : returns3(ctlAllOk, m, cert, tail, True) { evaluate }
+      exact ih rest (what_is_among_is_the_first_or_among_the_rest isIn same)
+    }
+  }
+qed
+
+theorem a_closed_state_list_holds_every_step :
+  forall ps dfa all p x a. returns3(statesClosed, dfa, ps, all, True) -> oneOf(p, ps) ->
+    slotOf(dfa, p, x, a) -> oneOf(a, all)
+proof
+  intro ps
+  induction ps as head tail forHead ih
+  { intro dfa all p x a passing isIn step
+    cases isIn as [n looking]
+    symex looking depth 6 opaque member
+  }
+  { intro dfa all p x a passing isIn step
+    cases passing as [n testing]
+    symex testing depth 7 opaque statesClosed member closed tmSlot
+    by_cases p = head as same
+    { rewrite same in step
+      find Eval zeroDepth [0, dfa, head] zeroCode zeroValue as zeroBody
+      find Eval oneDepth [1, dfa, head] oneCode oneValue as oneBody
+      have zeroStep : slotOf(dfa, head, 0, zeroValue) { evaluate }
+      have oneStep : slotOf(dfa, head, 1, oneValue) { evaluate }
+      by_cases x = 0 as isZero
+      { have bit : returns1(bitOf, x, 0) { rewrite isZero evaluate }
+        have sameValue := evaluates_one_value (a_slot_reads_a_bit step bit bit_zero) zeroStep
+        rewrite sameValue
+        evaluate
+      }
+      { have bit : returns1(bitOf, x, 1) { evaluate }
+        have sameValue := evaluates_one_value (a_slot_reads_a_bit step bit bit_one) oneStep
+        rewrite sameValue
+        evaluate
+      }
+    }
+    { have rest : returns3(statesClosed, dfa, tail, all, True) { evaluate }
+      exact ih rest (what_is_among_is_the_first_or_among_the_rest isIn same) step
+    }
+  }
+qed
+
+theorem what_a_passed_predecessor_says :
+  forall dfa target side t fixed set p x. returns3(predOk, [dfa, target, side, t, fixed, set], p, x, True) ->
+    slotOf(dfa, p, x, target) ->
+    (side = L -> oneOf([t, p, x, fixed], set)) /\ (not (side = L) -> oneOf([t, fixed, x, p], set))
+proof
+  intro dfa target side t fixed set p x passing step
+  cases passing as [n testing]
+  symex testing depth 6 opaque tmSlot member
+  { split { intro yes evaluate } { intro no contradiction } }
+  { split { intro yes contradiction } { intro no evaluate } }
+  { find Eval slotDepth [x, dfa, p] slotCode slotValue as slotBody
+    cases step as [stepDepth stepRun]
+    symex stepRun depth 3 closed tmSlot
+    find Eval targetDepth [x, dfa, p] slotCode target as targetBody
+    have same := evaluation_has_one_value slotBody targetBody
+    contradiction
+  }
+qed
+
+theorem what_a_passed_configuration_says :
+  forall m dl il sl dr ir sr set q a s b.
+    returns3(ctlCfgOk, m, [dl, il, sl, dr, ir, sr, set], [q, a, s, b], True) ->
+    exists w d t. slotOf(m, q, s, Act w d t) /\ not (t = H) /\
+      ((d = L /\ (exists nb. slotOf(dr, b, w, nb) /\
+          returns2(predsOk, [dl, a, L, t, nb, set], sl, True))) \/
+       (not (d = L) /\ (exists na. slotOf(dl, a, w, na) /\
+          returns2(predsOk, [dr, b, R, t, na, set], sr, True))))
+proof
+  intro m dl il sl dr ir sr set q a s b passing
+  cases passing as [n testing]
+  symex testing depth 7 opaque tmSlot predsOk
+  { find Eval actDepth [s, m, q] actCode (Act writeSym L targetState) as actBody
+    find Eval nbDepth [writeSym, dr, b] nbCode nbValue as nbBody
+    exists writeSym L targetState
+    split { evaluate }
+    { split { assumption }
+      { left split { reflexivity } { exists nbValue split { evaluate } { evaluate } } }
+    }
+  }
+  { find Eval actDepth [s, m, q] actCode (Act writeSym moveDir targetState) as actBody
+    find Eval naDepth [writeSym, dl, a] naCode naValue as naBody
+    exists writeSym moveDir targetState
+    split { evaluate }
+    { split { assumption }
+      { right split { assumption } { exists naValue split { evaluate } { evaluate } } }
+    }
+  }
+qed
+
+theorem what_a_passed_certificate_says :
+  forall m cert. returns2(ctlCheck, m, cert, True) ->
+    exists dl il sl dr ir sr set. cert = [dl, il, sl, dr, ir, sr, set] /\
+      oneOf([0, il, 0, ir], set) /\ slotOf(dl, il, 0, il) /\ slotOf(dr, ir, 0, ir) /\
+      oneOf(il, sl) /\ oneOf(ir, sr) /\ returns3(statesClosed, dl, sl, sl, True) /\
+      returns3(statesClosed, dr, sr, sr, True) /\ returns3(ctlAllOk, m, cert, set, True)
+proof
+  intro m cert passing
+  cases passing as [n testing]
+  symex testing depth 6 opaque member tmSlot statesClosed ctlAllOk
+  have isCert : cert = cert { reflexivity }
+  find [leftDfa, leftStart, leftStates, rightDfa, rightStart, rightStates, cfgs] = whole as parts
+  exists leftDfa leftStart leftStates rightDfa rightStart rightStates cfgs
+  split { reflexivity }
+  { split { evaluate }
+    { split { evaluate }
+      { split { evaluate }
+        { split { evaluate }
+          { split { evaluate }
+            { split { evaluate }
+              { split { evaluate } { evaluate } }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem how_an_automaton_reads :
+  forall dfa i l a. returns3(runDfa, dfa, i, l, a) ->
+    (l = Nil /\ a = i) \/
+    (exists x rest p. l = x :: rest /\ returns3(runDfa, dfa, i, rest, p) /\ slotOf(dfa, p, x, a))
+proof
+  intro dfa i l a reading
+  cases reading as [n running]
+  symex running depth 7 opaque runDfa tmSlot
+  { find Eval slotDepth [nearest, dfa, innerState] slotCode a as slotBody
+    find Eval runDepth [further, i, dfa, self] runCode innerState as runBody
+    right
+    exists nearest further innerState
+    split { reflexivity } { split { evaluate } { evaluate } }
+  }
+  { left split { reflexivity } { reflexivity } }
+qed
+
+theorem an_automaton_stays_among_its_states :
+  forall l dfa i ss a. returns3(statesClosed, dfa, ss, ss, True) -> oneOf(i, ss) ->
+    returns3(runDfa, dfa, i, l, a) -> oneOf(a, ss)
+proof
+  intro l
+  induction l as head tail forHead ih
+  { intro dfa i ss a kept start reading
+    cases reading as [n running]
+    symex running depth 7 opaque runDfa tmSlot
+    exact start
+  }
+  { intro dfa i ss a kept start reading
+    cases reading as [n running]
+    symex running depth 7 opaque runDfa tmSlot
+    find Eval slotDepth [head, dfa, innerState] slotCode a as slotBody
+    have inner : returns3(runDfa, dfa, i, tail, innerState) { evaluate }
+    have stepOn : slotOf(dfa, innerState, head, a) { evaluate }
+    exact a_closed_state_list_holds_every_step kept (ih kept start inner) stepOn
+  }
+qed
+
+-- What the set claims of a configuration on a list, the automaton on its
+-- side finds of the list one cell shorter.
+theorem the_shorter_list_is_in_the_set :
+  forall dfa i ss l ctx target t fixed set side.
+    returns3(statesClosed, dfa, ss, ss, True) -> oneOf(i, ss) -> slotOf(dfa, i, 0, i) ->
+    ctx = [dfa, target, side, t, fixed, set] -> returns2(predsOk, ctx, ss, True) ->
+    returns3(runDfa, dfa, i, l, target) ->
+    (l = Nil /\ (side = L -> oneOf([t, i, 0, fixed], set)) /\
+      (not (side = L) -> oneOf([t, fixed, 0, i], set))) \/
+    (exists x rest p xb. l = x :: rest /\ returns3(runDfa, dfa, i, rest, p) /\
+      returns1(bitOf, x, xb) /\
+      (side = L -> oneOf([t, p, xb, fixed], set)) /\
+      (not (side = L) -> oneOf([t, fixed, xb, p], set)))
+proof
+  intro dfa i ss l ctx target t fixed set side kept start fixedStart isCtx preds reading
+  rewrite isCtx in preds
+  cases how_an_automaton_reads reading as [nearest further innerState shape inner stepIn]
+  { cases every_listed_state_passes preds start as [atZero atOne]
+    rewrite h in atZero
+    left split { exact nearest } { exact what_a_passed_predecessor_says atZero fixedStart }
+  }
+  { have isIn := an_automaton_stays_among_its_states kept start inner
+    cases every_listed_state_passes preds isIn as [atZero atOne]
+    right
+    exists nearest further innerState
+    by_cases nearest = 0 as isZero
+    { have bit : returns1(bitOf, nearest, 0) { rewrite isZero evaluate }
+      have onBit := a_slot_reads_a_bit stepIn bit bit_zero
+      exists 0
+      split { exact shape }
+      { split { exact inner }
+        { split { exact bit } { exact what_a_passed_predecessor_says atZero onBit } }
+      }
+    }
+    { have bit : returns1(bitOf, nearest, 1) { evaluate }
+      have onBit := a_slot_reads_a_bit stepIn bit bit_one
+      exists 1
+      split { exact shape }
+      { split { exact inner }
+        { split { exact bit } { exact what_a_passed_predecessor_says atOne onBit } }
+      }
+    }
+  }
+qed
+
+theorem a_bit_is_its_own_bit : forall s b. returns1(bitOf, s, b) -> returns1(bitOf, b, b)
+proof
+  intro s b bit
+  cases bit as [n bitting]
+  symex bitting depth 3
+  { evaluate }
+  { evaluate }
+qed
+
+theorem a_passed_certificate_is_closed :
+  forall m cert. returns2(ctlCheck, m, cert, True) -> closedUnder(m, ctlHolds, cert)
+proof
+  intro m cert passing c holds
+  cases what_a_passed_certificate_says passing
+    as [dl il sl dr ir sr set shape inStart leftFixed rightFixed leftIn rightIn leftClosed rightClosed allOk]
+  rewrite shape in holds
+  rewrite shape in allOk
+  rewrite shape
+  cases holds as [n testing]
+  symex testing depth 7 opaque member runDfa bitOf
+  have isC : c = c { reflexivity }
+  find (Conf cq cl cs cr) = whole as parts
+  find Eval leftDepth [cl, il, dl, leftSelf] leftCode leftState as leftBody
+  find Eval rightDepth [cr, ir, dr, rightSelf] rightCode rightState as rightBody
+  find Eval bitDepth [cs] bitCode bitValue as bitBody
+  have leftRun : returns3(runDfa, dl, il, cl, leftState) { evaluate }
+  have rightRun : returns3(runDfa, dr, ir, cr, rightState) { evaluate }
+  have bit : returns1(bitOf, cs, bitValue) { evaluate }
+  have inSet : oneOf([cq, leftState, bitValue, rightState], set) { evaluate }
+  have cfgOk := every_listed_configuration_passes allOk inSet
+  cases what_a_passed_configuration_says cfgOk as [wsym dmove tnext action notHalt sides]
+  have acting := a_slot_reads_a_bit action (a_bit_is_its_own_bit bit) bit
+  cases sides as [isL nb nbStep preds]
+  { rewrite isL in acting
+    have ctxEq : [dl, leftState, L, tnext, nb, set] = [dl, leftState, L, tnext, nb, set] { reflexivity }
+    have yes : L = L { reflexivity }
+    cases the_shorter_list_is_in_the_set leftClosed leftIn leftFixed ctxEq preds leftRun
+      as [nearest further innerState nearBit shape inner bitIn toSet otherSide]
+    { have inNext := further yes
+      rewrite nearest
+      exists (Conf tnext Nil 0 (wsym :: cr))
+      split { evaluate } { evaluate }
+    }
+    { have inNext := toSet yes
+      rewrite shape
+      exists (Conf tnext further nearest (wsym :: cr))
+      split { evaluate } { evaluate }
+    }
+  }
+  { have notL : not (R = L) { intro same contradiction }
+    have ctxEq : [dr, rightState, R, tnext, nb, set] = [dr, rightState, R, tnext, nb, set] { reflexivity }
+    cases the_shorter_list_is_in_the_set rightClosed rightIn rightFixed ctxEq preds rightRun
+      as [nearest further innerState nearBit shape inner bitIn toSet otherSide]
+    { have inNext := h notL
+      rewrite nearest
+      exists (Conf tnext (wsym :: cl) 0 Nil)
+      split { evaluate } { evaluate }
+    }
+    { have inNext := otherSide notL
+      rewrite shape
+      exists (Conf tnext (wsym :: cl) nearest further)
+      split { evaluate } { evaluate }
+    }
+  }
+qed
+
+theorem a_passed_certificate_holds_at_the_start :
+  forall m cert. returns2(ctlCheck, m, cert, True) -> returns2(ctlHolds, cert, startConf, True)
+proof
+  intro m cert passing
+  cases what_a_passed_certificate_says passing
+    as [dl il sl dr ir sr set shape inStart leftFixed rightFixed leftIn rightIn leftClosed rightClosed allOk]
+  rewrite shape
+  evaluate
+qed
+
+theorem a_passed_certificate_never_halts :
+  forall m cert. returns2(ctlCheck, m, cert, True) -> neverHalts(m)
+proof
+  intro m cert passing
+  exact a_closed_property_at_the_start_never_halts (a_passed_certificate_is_closed passing)
+    (a_passed_certificate_holds_at_the_start passing)
+qed
