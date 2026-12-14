@@ -420,6 +420,50 @@ tests =
                         ]
                     )
             ]
+        , sharing "general" $ \theories ->
+            [ rests theories "theories/Shared/Difference/General/boundary.px" "a_projected_cost_is_eligible"
+            , rests theories "theories/Shared/Difference/General/builder.px" "solving_every_finite_stack"
+            , rests theories "theories/Shared/Difference/General/criterion.px" "reading_one_power"
+            , rests theories "theories/Shared/Difference/General/force.px" "no_leaf_ticket_below_the_bottom"
+            , rests theories "theories/Shared/Difference/General/forward.px" "uniform_forward_for_finite_blocks"
+            , rests theories "theories/Shared/Difference/General/grid.px" "every_pair_has_a_code"
+            , rests theories "theories/Shared/Difference/General/join.px" "boards_combine_evidence"
+            , rests theories "theories/Shared/Difference/General/last.px" "uniform_forward_at_omega_plus_one"
+            , rests theories "theories/Shared/Difference/General/lex.px" "the_grid_is_linearly_ordered"
+            , rests theories "theories/Shared/Difference/General/machine.px" "the_ordered_machine_returns"
+            , rests theories "theories/Shared/Difference/General/matrix.px" "a_table_of_panels"
+            , rests theories "theories/Shared/Difference/General/order.px" "comparing_reports"
+            , rests theories "theories/Shared/Difference/General/panels.px" "two_panels_agree"
+            , rests theories "theories/Shared/Difference/General/policy.px" "higher_assignments_survive_a_revision"
+            , rests theories "theories/Shared/Difference/General/power.px" "presenting_one_power"
+            , rests theories "theories/Shared/Difference/General/publish.px" "adding_a_correct_block"
+            , rests theories "theories/Shared/Difference/General/scan.px" "later_ordered_scans_respect_previous_bounds"
+            , rests theories "theories/Shared/Difference/General/slice.px" "computing_a_bounded_slice"
+            , rests theories "theories/Shared/Difference/General/solution.px" "one_choice_of_sources"
+            , rests theories "theories/Shared/Difference/General/square.px" "uniform_forward_at_omega_squared"
+            , rests theories "theories/Shared/Difference/General/stack.px" "adding_a_layer"
+            , rests theories "theories/Shared/Difference/General/tickets.px" "coverage_reaches_a_leaf_board"
+            , rests theories "theories/Shared/Difference/General/trace.px" "stable_rank_is_forced"
+            , rests theories "theories/Shared/Difference/General/transport.px" "exact_single_power_criterion"
+            , rests theories "theories/Shared/Difference/General/union.px" "taking_the_union_below_a_cut"
+            , rests theories "theories/Shared/Difference/General/votes.px" "protection_survives_a_join"
+            , testCase "a square score carries the sum and the selected colour" $ do
+                example <- theories "examples/Shared/Difference/square.px"
+                Map.lookup "main" example.context.globals
+                  @?= Just
+                    ( list
+                        [ numeral 1 :. numeral 1
+                        , numeral 0 :. numeral 3
+                        , "True"
+                        , list [numeral 95]
+                        , numeral 4 :. numeral 9
+                        ]
+                    )
+            , testCase "a finite score beats the final singleton" $ do
+                example <- theories "examples/Shared/Difference/successor.px"
+                Map.lookup "main" example.context.globals
+                  @?= Just (list [list [numeral 0], list [numeral 10], "True", "Even", "Odd"])
+            ]
         , sharing "reverse" $ \theories ->
             [ rests theories "theories/Shared/Difference/reverse.px" "uniform_reverse"
             , rests theories "theories/Shared/Difference/Blocks/backward.px" "uniform_reverse_at_omega_twice"

@@ -1,0 +1,14 @@
+import ../../../theories/Shared/Difference/General/square
+
+def upperReport = fun z -> 4
+def upperTest = compileBlocks (square :: gridOrder :: gridParity :: upperReport) A 0
+def oneTable = (1 :: 1) :: (1 :: 1)
+def squareEvent = upperTest (0 :: S :: oneTable)
+
+def main =
+  [ readPair 4
+  , readPair 6
+  , gridOrder 6 4
+  , squareEvent
+  , case squareEvent of { r :: demands -> readPair r }
+  ]

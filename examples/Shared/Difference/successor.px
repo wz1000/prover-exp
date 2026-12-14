@@ -1,0 +1,16 @@
+import ../../../theories/Shared/Difference/General/last
+
+def descending = fun z -> case z of { [e, i] -> if i == 0 then 0 else 2 }
+def oneSlice = compileBlocks (successorStack :: lastOrder :: lastParity :: descending) A 0
+def four = fun x -> (x :: x) :: (x :: x)
+
+def lastEvent = oneSlice (0 :: S :: four (four 1))
+def lowerEvent = oneSlice (0 :: 0 :: 0 :: 0 :: S :: four 2)
+
+def main =
+  [ lastEvent
+  , lowerEvent
+  , lastOrder 10 0
+  , lastParity 0
+  , lastParity 10
+  ]
