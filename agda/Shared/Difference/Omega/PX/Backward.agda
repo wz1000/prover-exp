@@ -180,10 +180,6 @@ Found : Tree → Tree → ℕ → Set
 Found u e q = ∃ λ i → ∃ λ d → ∃ λ t → ∃ λ v →
   ev d Nil (CApp (CQuote u) (CQuote (query e q i))) ≡ just v × v ∈ Read.history e t
 
-number-numeral : ∀ q → number (numeral q) ≡ just q
-number-numeral zero = refl
-number-numeral (suc q) rewrite number-numeral q = refl
-
 private
   found-at : ∀ u e q q′ i d t → number (outAt u e (q′ , i) (d , t)) ≡ just q → Found u e q
   found-at u e q q′ i d t eq with ev d Nil (CApp (CQuote u) (CQuote (query e q′ i))) in ran | eq

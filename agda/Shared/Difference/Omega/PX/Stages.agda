@@ -57,6 +57,17 @@ number (h ∙ t) | no _ with h ≟ᵗʳᵉᵉ atom "S"
 ...   | nothing = nothing
 ...   | just q = just (suc q)
 
+number-numeral : ∀ q → number (numeral q) ≡ just q
+number-numeral zero = refl
+number-numeral (suc q) rewrite number-numeral q = refl
+
+number-sound : ∀ v {q} → number v ≡ just q → v ≡ numeral q
+number-sound v eq with v ≟ᵗʳᵉᵉ Zero
+number-sound v refl | yes refl = refl
+number-sound (h ∙ t) eq | no _ with h ≟ᵗʳᵉᵉ atom "S"
+... | yes refl with number t in found
+number-sound (h ∙ t) refl | no _ | yes refl | just q = cong (atom "S" ∙_) (number-sound t found)
+
 answer : Maybe Tree → Maybe ℕ
 answer nothing = nothing
 answer (just v) = number v
