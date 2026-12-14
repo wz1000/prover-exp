@@ -1,0 +1,130 @@
+import machine
+import ../gate
+
+define upperLaws(g, h, a, i, j, d, t) :=
+  (a = d -> t = Odd -> possible(h, d)) /\
+  (i = d -> t = Odd -> forall n b. leastCost(h, d, n, b) -> b = Odd \/ active(g, d)) /\
+  (j = d -> t = Even -> votesFor(h, d, Even))
+
+define lowerLaws(g, k, l, d, t) :=
+  (k = d -> t = Odd -> votesFor(g, d, Odd)) /\ (l = d -> t = Even -> votesFor(g, d, Even))
+
+theorem the_lower_cell_laws :
+  forall p q a i j k l e d t. twoTraces(p, q, d, t) -> totalStages(e) ->
+    follows(e, route(p, q, a, i, j, k, l)) -> lowerLaws(trialFor(p, e), k, l, d, t)
+proof
+  intro p q a i j k l e d t tests total tracks
+  cases tests as [low high bitsP bitsQ reliableP rest]
+  split
+  { intro selected odd n b least
+    cases least as [offered best]
+    cases each_cell_hit_is_a_finite_record[p, d, e, n, b] total offered as [s number report safe]
+    cases bitsP number report
+    { assumption }
+    { rewrite h in least
+      have chosen := copies_lower_even[p, q, a, i, j, k, l, e, n] tracks
+      rewrite selected in chosen
+      have answer := forcing_a_finite_vote[p, d, e, n, Even, t]
+        low (reliableP[Even, n]) total chosen least
+      rewrite odd in answer contradiction
+    }
+  }
+  { intro selected even n b least
+    cases least as [offered best]
+    cases each_cell_hit_is_a_finite_record[p, d, e, n, b] total offered as [s number report safe]
+    cases bitsP number report
+    { rewrite h in least
+      have chosen := copies_lower_odd[p, q, a, i, j, k, l, e, n] tracks
+      rewrite selected in chosen
+      have answer := forcing_a_finite_vote[p, d, e, n, Odd, t]
+        low (reliableP[Odd, n]) total chosen least
+      rewrite even in answer contradiction
+    }
+    { assumption }
+  }
+qed
+
+theorem the_upper_cell_laws :
+  forall p q a i j k l e d t. twoTraces(p, q, d, t) -> totalStages(e) ->
+    follows(e, route(p, q, a, i, j, k, l)) ->
+    upperLaws(trialFor(p, e), trialFor(clipped(p, q), e), a, i, j, d, t)
+proof
+  intro p q a i j k l e d t tests total tracks
+  cases tests as [low high bitsP bitsQ reliableP reliableQ initial]
+  have drops := the_upper_projection_counts_down low high
+  split
+  { intro selected odd silent
+    have chosen := copies_initial[p, q, a, i, j, k, l, e] low high tracks
+    rewrite selected in chosen
+    have answer := forcing_the_initial_vote[clipped(p, q), d, e, t] drops initial total chosen silent
+    rewrite odd in answer contradiction
+  }
+  { split
+    { intro selected odd n b least
+      cases least as [offered best]
+      cases tick_cases (each_hit_has_a_cost offered) as [m shape valid]
+      { rewrite h in offered
+        cases zero_charge_is_a_lower_ticket[p, q, e, d, b] low high total offered as [bit lower]
+        right exact lower
+      }
+      { rewrite shape in offered rewrite shape in least
+        cases each_cell_hit_is_a_finite_record[clipped(p, q), d, e, S :: m, b] total offered
+          as [s number report safe]
+        cases decoding_a_positive_cost[p, q, e, s, b, m] low high number report as [none upper]
+        cases bitsQ number upper
+        { left assumption }
+        { rewrite h in least
+          have chosen := copies_upper_even[p, q, a, i, j, k, l, e, m] low high tracks
+          rewrite selected in chosen
+          have answer := forcing_a_finite_vote[clipped(p, q), d, e, S :: m, Even, t]
+            drops (reliableQ[Even, m]) total chosen least
+          rewrite odd in answer contradiction
+        }
+      }
+    }
+    { intro selected even n b least
+      cases least as [offered best]
+      cases tick_cases (each_hit_has_a_cost offered) as [m shape valid]
+      { rewrite h in offered
+        cases zero_charge_is_a_lower_ticket[p, q, e, d, b] low high total offered as [bit lower]
+        exact bit
+      }
+      { rewrite shape in offered rewrite shape in least
+        cases each_cell_hit_is_a_finite_record[clipped(p, q), d, e, S :: m, b] total offered
+          as [s number report safe]
+        cases decoding_a_positive_cost[p, q, e, s, b, m] low high number report as [none upper]
+        cases bitsQ number upper
+        { rewrite h in least
+          have chosen := copies_upper_odd[p, q, a, i, j, k, l, e, m] low high tracks
+          rewrite selected in chosen
+          have answer := forcing_a_finite_vote[clipped(p, q), d, e, S :: m, Odd, t]
+            drops (reliableQ[Odd, m]) total chosen least
+          rewrite even in answer contradiction
+        }
+        { assumption }
+      }
+    }
+  }
+qed
+
+def strategy = fun params -> case params of
+  { p :: q :: rest -> let e = twoMachine params in cell (p :: e) :: cell (clip p q :: e) }
+
+theorem computing_one_strategy :
+  forall p q a i j k l d t. twoTraces(p, q, d, t) ->
+    exists g h. applies(strategy, p :: q :: a :: i :: j :: k :: l, g :: h) /\
+      lowerLaws(g, k, l, d, t) /\ upperLaws(g, h, a, i, j, d, t)
+proof
+  intro p q a i j k l d t tests
+  cases a_machine_with_five_sources[p, q, a, i, j, k, l] as [e made tracks]
+  have total := the_two_block_machine_is_total[p, q, a, i, j, k, l, e, d, t] tests tracks
+  have upper := compiling_the_upper_cost[p, q]
+  have first := making_a_cell[p, e]
+  have second := making_a_cell[clipped(p, q), e]
+  exists trialFor(p, e) trialFor(clipped(p, q), e)
+  split { evaluate }
+  { split
+    { exact the_lower_cell_laws[p, q, a, i, j, k, l, e, d, t] tests total tracks }
+    { exact the_upper_cell_laws[p, q, a, i, j, k, l, e, d, t] tests total tracks }
+  }
+qed

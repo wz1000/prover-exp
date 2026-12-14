@@ -1,0 +1,119 @@
+import records
+
+def twoSources = fun params -> case params of
+  { p :: q :: a :: i :: j :: k :: l -> fun z ->
+      let source = case p z of
+        { Default -> case q z of { Default -> a ; b :: n -> if b == Odd then j else i }
+        ; c :: m -> if c == Odd then l else k }
+      in fun s -> collect source s (S :: s) }
+
+notation route(p, q, a, i, j, k, l) :=
+  Clo [p, l, k, q, j, i, a] code[z, p, l, k, q, j, i, a](
+      let source = case p z of
+        { Default -> case q z of { Default -> a ; b :: n -> if b == Odd then j else i }
+        ; c :: m -> if c == Odd then l else k }
+      in fun s -> collect source s (S :: s))
+
+def twoMachine = fun params -> copySource (twoSources params)
+
+theorem a_machine_with_five_sources :
+  forall p q a i j k l. exists e. applies(twoMachine, p :: q :: a :: i :: j :: k :: l, e)
+    /\ follows(e, route(p, q, a, i, j, k, l))
+proof
+  intro p q a i j k l
+  let next := route(p, q, a, i, j, k, l)
+  have choice : applies(twoSources, p :: q :: a :: i :: j :: k :: l, next) { evaluate }
+  cases computing_the_copier[next] as [e fixed tracks]
+  exists e split { evaluate } { exact tracks }
+qed
+
+theorem copies_initial :
+  forall p q a i j k l e. countdown(p) -> countdown(q) ->
+    follows(e, route(p, q, a, i, j, k, l)) ->
+    selects(clipped(p, q), e, Default, a)
+proof
+  intro p q a i j k l e low high tracks s number given
+  apply the_selected_source_is_copied_exactly[e, route(p, q, a, i, j, k, l), s, view(a)] tracks
+  cases decoding_a_default[p, q, e, s] low high number given as [first second]
+  cases first as [d call] cases second as [limit read]
+  symex call depth 1 symex read depth 1 evaluate
+qed
+
+theorem copies_upper_even :
+  forall p q a i j k l e n. countdown(p) -> countdown(q) ->
+    follows(e, route(p, q, a, i, j, k, l)) ->
+    selects(clipped(p, q), e, Even :: S :: n, i)
+proof
+  intro p q a i j k l e n low high tracks s number given
+  apply the_selected_source_is_copied_exactly[e, route(p, q, a, i, j, k, l), s, view(i)] tracks
+  cases decoding_a_positive_cost[p, q, e, s, Even, n] low high number given as [first second]
+  cases first as [d call] cases second as [limit read]
+  symex call depth 1 symex read depth 1 evaluate
+qed
+
+theorem copies_upper_odd :
+  forall p q a i j k l e n. countdown(p) -> countdown(q) ->
+    follows(e, route(p, q, a, i, j, k, l)) ->
+    selects(clipped(p, q), e, Odd :: S :: n, j)
+proof
+  intro p q a i j k l e n low high tracks s number given
+  apply the_selected_source_is_copied_exactly[e, route(p, q, a, i, j, k, l), s, view(j)] tracks
+  cases decoding_a_positive_cost[p, q, e, s, Odd, n] low high number given as [first second]
+  cases first as [d call] cases second as [limit read]
+  symex call depth 1 symex read depth 1 evaluate
+qed
+
+theorem copies_lower_even :
+  forall p q a i j k l e n. follows(e, route(p, q, a, i, j, k, l)) ->
+    selects(p, e, Even :: n, k)
+proof
+  intro p q a i j k l e n tracks s number given
+  apply the_selected_source_is_copied_exactly[e, route(p, q, a, i, j, k, l), s, view(k)] tracks
+  cases given as [d call] symex call depth 1 evaluate
+qed
+
+theorem copies_lower_odd :
+  forall p q a i j k l e n. follows(e, route(p, q, a, i, j, k, l)) ->
+    selects(p, e, Odd :: n, l)
+proof
+  intro p q a i j k l e n tracks s number given
+  apply the_selected_source_is_copied_exactly[e, route(p, q, a, i, j, k, l), s, view(l)] tracks
+  cases given as [d call] symex call depth 1 evaluate
+qed
+
+theorem the_two_block_machine_is_total :
+  forall p q a i j k l e d t. twoTraces(p, q, d, t) ->
+    follows(e, route(p, q, a, i, j, k, l)) -> totalStages(e)
+proof
+  intro p q a i j k l e d t tests tracks s number
+  cases tests as [low high bitsP bitsQ rest]
+  cases reading_the_upper_cost[p, q, e, s] low high number as [r read parts]
+  cases parts as [x y info]
+  { rewrite x in read
+    exact copying_a_view_returns[s, e, a] number
+      (copies_initial[p, q, a, i, j, k, l, e] low high tracks number read)
+  }
+  { cases info as [shape lower upper]
+    rewrite shape in read
+    cases bitsQ number upper
+    { rewrite h in read
+      exact copying_a_view_returns[s, e, j] number
+        (copies_upper_odd[p, q, a, i, j, k, l, e, y] low high tracks number read)
+    }
+    { rewrite h in read
+      exact copying_a_view_returns[s, e, i] number
+        (copies_upper_even[p, q, a, i, j, k, l, e, y] low high tracks number read)
+    }
+  }
+  { cases info as [shape valid lower]
+    cases bitsP number lower
+    { rewrite h in lower
+      exact copying_a_view_returns[s, e, l] number
+        (copies_lower_odd[p, q, a, i, j, k, l, e, y] tracks number lower)
+    }
+    { rewrite h in lower
+      exact copying_a_view_returns[s, e, k] number
+        (copies_lower_even[p, q, a, i, j, k, l, e, y] tracks number lower)
+    }
+  }
+qed
