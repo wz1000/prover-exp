@@ -1,0 +1,152 @@
+import linear
+
+def tryDepth = fun c input -> case input of
+  { k :: i -> if evalAt k Nil c == None then (S :: k) :: Nil else Nil
+  ; _ -> Nil }
+
+notation searchStep(c) := Clo [c] code[input, c](tryDepth c input)
+
+theorem a_successful_search_exits :
+  forall c k v i. returns3(evalAt, k, Nil, c, Some v) -> applies(searchStep(c), k :: i, Nil)
+proof
+  intro c k v i found evaluate
+qed
+
+theorem an_unsuccessful_search_continues :
+  forall c k i. returns3(evalAt, k, Nil, c, None) -> applies(searchStep(c), k :: i, (S :: k) :: Nil)
+proof
+  intro c k i failed evaluate
+qed
+
+theorem every_search_step_answers : forall c k. answers(searchStep(c), k)
+proof
+  intro c k i
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[k, c, Nil]) as [v found ran]
+  { exists Nil exact a_successful_search_exits[c, k, v, i] found }
+  { find returns3(evalAt, k, Nil, c, None) as failed
+    exists ((S :: k) :: Nil) exact an_unsuccessful_search_continues[c, k, i] failed }
+qed
+
+theorem search_is_linear : forall c. linearGraph(searchStep(c))
+proof
+  intro c
+  split
+  { intro k v step exact every_search_step_answers[c, k] }
+  { intro k y edge
+    cases edge as [i t call]
+    cases evaluated_or_not (the_evaluator_at_a_depth_decides[k, c, Nil]) as [v found ran]
+    { have clash := a_program_returns_one_value call (a_successful_search_exits[c, k, v, i] found)
+      contradiction }
+    { find returns3(evalAt, k, Nil, c, None) as failed
+      cases a_program_returns_one_value call (an_unsuccessful_search_continues[c, k, i] failed)
+        as [next payload]
+      rewrite next
+      exists Nil exact an_unsuccessful_search_continues[c, k, Nil] failed } }
+qed
+
+theorem an_exit_from_search_supplies_a_run :
+  forall c k v. applies(searchStep(c), k :: Nil, v) -> atomic(v) -> halts(c)
+proof
+  intro c k v call atom
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[k, c, Nil]) as [w found ran]
+  { exists k w exact ran }
+  { find returns3(evalAt, k, Nil, c, None) as failed
+    cases atom[S :: k, Nil] (a_program_returns_one_value call (an_unsuccessful_search_continues[c, k, Nil] failed)) }
+qed
+
+define finished(c, k) := applies(walk(searchStep(c)), k, Nil)
+
+theorem a_single_search_step_back :
+  forall c k. finished(c, S :: k) -> finished(c, k)
+proof
+  intro c k later
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[k, c, Nil]) as [v found ran]
+  { have atom : atomic(Nil) { intro a b eq contradiction }
+    exact walking_stops_at_an_atom (a_successful_search_exits[c, k, v, Nil] found) atom }
+  { find returns3(evalAt, k, Nil, c, None) as failed
+    exact walking_continues_at_a_successor (an_unsuccessful_search_continues[c, k, Nil] failed) later }
+qed
+
+theorem search_eventually_covers_every_depth :
+  forall k c. (forall m. within(k, m) -> finished(c, m)) -> forall n. finished(c, n)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro c enough n
+    apply enough[n]
+    apply within_any_depth[k, n]
+    intro j eq cases atom[S, j] eq }
+  { intro c enough
+    by_cases head = S as isS
+    { rewrite isS in enough
+      apply forTail[c]
+      intro m lower
+      exact a_single_search_step_back (enough[S :: m] (within_under_successors lower)) }
+    { intro n apply enough[n]
+      apply within_any_depth[head :: tail, n]
+      intro j eq cases eq as [same rest]
+      exact isS same }
+  }
+qed
+
+theorem halting_finishes_search :
+  forall c. halts(c) -> forall n. finished(c, n)
+proof
+  intro c halt
+  cases halt as [k v ran]
+  apply search_eventually_covers_every_depth[k, c]
+  intro m lower
+  have found := the_evaluator_finds_each_evaluation (lower[c, Nil, v] ran)
+  have atom : atomic(Nil) { intro a b eq contradiction }
+  exact walking_stops_at_an_atom (a_successful_search_exits[c, m, v, Nil] found) atom
+qed
+
+theorem finishing_search_supplies_a_run :
+  forall c n. terminatesAt(walk(searchStep(c)), n) -> halts(c)
+proof
+  intro c n result
+  cases a_walk_requires_an_exit result as [k v step atom]
+  exact an_exit_from_search_supplies_a_run step atom
+qed
+
+theorem halting_gives_graph_accessibility :
+  forall c n. halts(c) -> graphAccessible(searchStep(c), n)
+proof
+  intro c n halt
+  apply a_linear_walk_gives_accessibility[searchStep(c), n] search_is_linear[c]
+  exists Nil exact (halting_finishes_search halt)[n]
+qed
+
+theorem graph_accessibility_gives_halting :
+  forall c n. graphAccessible(searchStep(c), n) -> halts(c)
+proof
+  intro c n acc
+  apply finishing_search_supplies_a_run[c, n]
+  exact (graph_accessibility_justifies_recursion[searchStep(c), walk(searchStep(c))]
+    walking_is_progressive[searchStep(c)])[n] acc
+qed
+
+theorem halting_forms_a_type :
+  forall c n. halts(c) -> node(searchStep(c), n) type at 0
+proof
+  intro c n halt
+  exact graph_accessibility_gives_formation[searchStep(c), n]
+    (halting_gives_graph_accessibility[c, n] halt)
+qed
+
+theorem search_type_formation_implies_halting :
+  linearTermination() -> forall c n. node(searchStep(c), n) type at 0 -> halts(c)
+proof
+  intro rule c n formed
+  exact finishing_search_supplies_a_run[c, n] (rule[searchStep(c), n] search_is_linear[c] formed)
+qed
+
+theorem formation_and_halting_agree_under_graph_induction :
+  graphInduction() -> forall c n.
+    (halts(c) -> node(searchStep(c), n) type at 0) /\
+    (node(searchStep(c), n) type at 0 -> halts(c))
+proof
+  intro rule c n
+  split { exact halting_forms_a_type[c, n] }
+  { exact (search_type_formation_implies_halting (graph_induction_gives_linear_termination rule))[c, n] }
+qed

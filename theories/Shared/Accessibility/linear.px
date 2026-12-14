@@ -119,3 +119,10 @@ proof
   intro rule formed
   exact the_repeating_walk_diverges (rule[repeatStep(), Nil] repeating_is_linear formed)
 qed
+
+theorem graph_induction_gives_linear_termination :
+  graphInduction() -> linearTermination()
+proof
+  intro rule s x linear formed
+  exact (walking_terminates_on_formed_nodes (graph_induction_justifies_recursion rule))[s, x] formed
+qed
