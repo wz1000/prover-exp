@@ -1,0 +1,264 @@
+import finding
+import reflecting
+import markovchecker
+import markovtermination
+
+define provesWithMarkov(proofs, d, p) :=
+  returns1(areWithEvaluation, proofs, True)
+  /\ returns1(withEvaluation, d, True)
+  /\ returns1(checkMarkov, [proofs, d], Proved Nil p)
+
+theorem markov_proofs_are_right_about_halting :
+  markovNil() -> forall proofs d c.
+    (provesWithMarkov(proofs, d, itHalts(c)) -> halts(c))
+    /\ (provesWithMarkov(proofs, d, itLoops(c)) -> not halts(c))
+proof
+  intro mp proofs d c
+  split
+  { intro proving
+    cases proving as [allOk allowed checked1]
+    cases what_says_a_program_halts_is_true_exactly_when_it_does[Nil, c] as [forth back]
+    exact forth (markov_checker_is_sound_with_evaluation[proofs, d, itHalts(c), Nil]
+      mp allOk allowed checked1)
+  }
+  { intro proving
+    cases proving as [allOk allowed checked1]
+    cases what_says_a_program_loops_is_true_exactly_when_it_does[Nil, c] as [forth back]
+    exact forth (markov_checker_is_sound_with_evaluation[proofs, d, itLoops(c), Nil]
+      mp allOk allowed checked1)
+  }
+qed
+
+def testsMarkovProof = fun p t ->
+  case t of
+    { [proofs, d] ->
+        if both (areWithEvaluation proofs) (withEvaluation d)
+          then (if checkMarkov t == Proved [] p then Some True else None)
+          else None
+    ; _ -> None
+    }
+
+def searchMarkov = fun u p ->
+  case search (testsMarkovProof p) u of
+    { t :: a -> case testsMarkovProof p t of { Some b -> b } }
+
+theorem testing_markov_proofs_terminates :
+  forall p t. exists a. returns2(testsMarkovProof, p, t, a)
+proof
+  intro p t
+  cases a_tree_is_a_pair_or_not[t] as [proofs rest first]
+  { cases a_tree_is_a_pair_or_not[rest] as [d tail second]
+    { cases areWithEvaluation_returns[proofs] as [w1 ran1]
+      cases withEvaluation_returns[d] as [w2 ran2]
+      cases the_markov_checker_always_returns[t] as [w3 ran3 result3]
+      rewrite second in first
+      rewrite first in ran3
+      rewrite first
+      evaluate_by_cases closed testsMarkovProof areWithEvaluation withEvaluation checkMarkov
+    }
+    { rewrite first
+      evaluate_by_cases closed testsMarkovProof
+    }
+  }
+  { evaluate_by_cases closed testsMarkovProof }
+qed
+
+theorem a_successful_markov_test_finds_a_proof :
+  forall p t b. returns2(testsMarkovProof, p, t, Some b)
+    -> exists proofs d. t = [proofs, d] /\ b = True /\ provesWithMarkov(proofs, d, p)
+proof
+  intro p t b ran
+  cases ran as [level running]
+  symex running depth 8 opaque areWithEvaluation withEvaluation checkMarkov
+  have isT : t = t { reflexivity }
+  find [proofs1, d1] = whole as parts
+  exists proofs1 d1
+  split
+  { reflexivity }
+  { split
+    { reflexivity }
+    { split { evaluate } { split { evaluate } { evaluate } } }
+  }
+qed
+
+theorem a_successful_markov_search_finds_a_proof :
+  forall u p b. returns2(searchMarkov, u, p, b)
+    -> exists proofs d. returns2(madeOf, u, [proofs, d], True)
+       /\ b = True /\ provesWithMarkov(proofs, d, p)
+proof
+  intro u p b ran
+  cases ran as [k run]
+  symex run depth 6 opaque search testsMarkovProof
+  find Eval levelR [tree1, p] bodyR (Some b) as refuted
+  have found : returns2(testsMarkovProof, p, tree1, Some b) { evaluate }
+  find Eval levelS [stock1, test1] bodyS (tree1 :: answer1) as searched
+  have searching : returns2(search, test1, stock1, tree1 :: answer1) { evaluate }
+  have made := what_the_search_finds_is_made_of_the_atoms searching
+  cases a_successful_markov_test_finds_a_proof found as [proofs d isT isB proving]
+  rewrite isT in made
+  exists proofs d
+  split { exact made } { split { exact isB } { exact proving } }
+qed
+
+theorem a_stocked_markov_proof_makes_the_search_succeed :
+  forall u proofs d p.
+    returns2(madeOf, u, [proofs, d], True) -> provesWithMarkov(proofs, d, p)
+    -> exists b. returns2(searchMarkov, u, p, b)
+proof
+  intro u proofs d p isMade proving
+  cases proving as [allOk allowed checked1]
+  have found : returns2(testsMarkovProof, p, [proofs, d], Some True) { evaluate }
+  have made : exists test. returns1(testsMarkovProof, p, test) { evaluate }
+  cases made as [test making]
+  have relating := a_function_given_its_first_argument making
+  have total : answers(test) {
+    intro t
+    cases testing_markov_proofs_terminates[p, t] as [a ran]
+    cases relating[t, a] as [forth back]
+    exists a
+    exact forth ran
+  }
+  cases relating[[proofs, d], Some True] as [forth back]
+  cases the_search_finds_a_tree_made_of_the_atoms total isMade (forth found)
+    as [t b searching tested]
+  cases relating[t, Some b] as [toTest fromTest]
+  have ran := fromTest tested
+  cases making as [level calling]
+  symex calling depth 2
+  exists b
+  evaluate
+qed
+
+notation markovRefuter(w) :=
+  Clo [w] code[x, w](let c = App (Quote x) (Quote x) in searchMarkov (w :: c) (loopsFormula c))
+notation markovGoedel(w) := App (Quote markovRefuter(w)) (Quote markovRefuter(w))
+
+theorem the_markov_program_halts_only_on_a_stocked_refutation :
+  forall w g u k v.
+    g = markovGoedel(w) -> u = w :: g -> Eval k Nil g v
+    -> exists proofs d. returns2(madeOf, u, [proofs, d], True)
+       /\ v = True /\ provesWithMarkov(proofs, d, itLoops(g))
+proof
+  intro w g u k v isG isU run
+  rewrite isU
+  rewrite isG
+  rewrite isG in run
+  symex run depth 10 opaque searchMarkov
+  have found : returns2(searchMarkov, w :: markovGoedel(w), itLoops(markovGoedel(w)), v) { evaluate }
+  exact a_successful_markov_search_finds_a_proof found
+qed
+
+theorem the_markov_program_does_not_halt :
+  markovNil() -> forall w. not halts(markovGoedel(w))
+proof
+  intro mp w halting1
+  cases halting1 as [k v run]
+  have isG : markovGoedel(w) = markovGoedel(w) { reflexivity }
+  have isU : (w :: markovGoedel(w)) = (w :: markovGoedel(w)) { reflexivity }
+  cases the_markov_program_halts_only_on_a_stocked_refutation[w] isG isU run
+    as [proofs d made isTrue proving]
+  cases (markov_proofs_are_right_about_halting mp)[proofs, d, markovGoedel(w)] as [yes no]
+  exact no proving halting1
+qed
+
+theorem a_stocked_markov_refutation_makes_the_program_halt :
+  forall w proofs d.
+    returns2(madeOf, w :: markovGoedel(w), [proofs, d], True)
+    -> provesWithMarkov(proofs, d, itLoops(markovGoedel(w))) -> halts(markovGoedel(w))
+proof
+  intro w proofs d isMade proving
+  cases a_stocked_markov_proof_makes_the_search_succeed isMade proving as [b ran]
+  have whole : evaluates(Nil, markovGoedel(w), b) { evaluate }
+  cases whole as [k run]
+  exists k b
+  exact run
+qed
+
+theorem the_markov_program_is_not_settled_by_its_atoms :
+  markovNil() -> forall w proofs d.
+    returns2(madeOf, w :: markovGoedel(w), [proofs, d], True)
+    -> not (provesWithMarkov(proofs, d, itHalts(markovGoedel(w)))
+            \/ provesWithMarkov(proofs, d, itLoops(markovGoedel(w))))
+proof
+  intro mp w proofs d isMade settled
+  apply (the_markov_program_does_not_halt mp)[w]
+  cases settled as [allOk allowed checked1]
+  { cases (markov_proofs_are_right_about_halting mp)[proofs, d, markovGoedel(w)] as [yes no]
+    apply yes
+    split { exact allOk } { split { exact allowed } { exact checked1 } }
+  }
+  { apply a_stocked_markov_refutation_makes_the_program_halt[w, proofs, d] isMade
+    split { exact allOk } { split { exact allowed } { exact checked1 } }
+  }
+qed
+
+def readMarkovProof = fun f c ->
+  case checkMarkov (f c) of
+    { Proved [] p -> if p == haltsFormula c then True else False
+    ; _ -> None
+    }
+
+theorem the_answer_reads_what_a_markov_proof_says :
+  forall f c proofs d.
+    applies(f, c, [proofs, d])
+    -> (returns1(checkMarkov, [proofs, d], Proved Nil itHalts(c)) -> returns2(readMarkovProof, f, c, True))
+       /\ (returns1(checkMarkov, [proofs, d], Proved Nil itLoops(c)) -> returns2(readMarkovProof, f, c, False))
+proof
+  intro f c proofs d found
+  cases found as [level calling]
+  symex calling depth 1
+  split { intro checked1 evaluate } { intro checked1 evaluate }
+qed
+
+theorem no_program_finds_markov_proofs_settling_halting :
+  markovNil() -> forall f.
+    not (forall c. exists proofs d.
+      applies(f, c, [proofs, d])
+      /\ (provesWithMarkov(proofs, d, itHalts(c)) \/ provesWithMarkov(proofs, d, itLoops(c))))
+proof
+  intro mp f finder
+  have made : exists h. returns1(readMarkovProof, f, h) { evaluate }
+  cases made as [h making]
+  have relating := a_function_given_its_first_argument making
+  apply halting[h]
+  intro c
+  cases finder[c] as [proofs d found either]
+  cases (markov_proofs_are_right_about_halting mp)[proofs, d, c] as [yes no]
+  cases the_answer_reads_what_a_markov_proof_says found as [positive negative]
+  cases either as [allOk allowed checked1]
+  { have runs := positive checked1
+    cases relating[c, True] as [forth back]
+    have applied := forth runs
+    split
+    { exists True exact applied }
+    { intro v ran
+      split
+      { intro same
+        apply yes
+        split { exact allOk } { split { exact allowed } { exact checked1 } }
+      }
+      { intro halting1
+        exact evaluates_one_value ran applied
+      }
+    }
+  }
+  { have runs := negative checked1
+    cases relating[c, False] as [forth back]
+    have applied := forth runs
+    split
+    { exists False exact applied }
+    { intro v ran
+      split
+      { intro same
+        have wrong := evaluates_one_value ran applied
+        rewrite same in wrong
+        contradiction
+      }
+      { intro halting1
+        exfalso
+        apply no
+        split { exact allOk } { split { exact allowed } { exact checked1 } }
+      }
+    }
+  }
+qed
