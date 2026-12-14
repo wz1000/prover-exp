@@ -32,6 +32,7 @@ import Base.Programs.Transport
 import Base.Programs.Unfolded
 import Base.Programs.Uniqueness
 import Conditional.Continuity.Continuity
+import Markov.Accessibility.Conservation
 import Markov.Accessibility.Converse
 import Markov.Accessibility.Independence
 import Markov.Accessibility.Induction
