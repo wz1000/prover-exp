@@ -363,6 +363,10 @@ tests =
             , rests theories "theories/Shared/Difference/Costs/ordinal.px" "a_lower_ordinal_cost_beats_either_vote"
             , rests theories "theories/Shared/Difference/Costs/pairs.px" "a_minimal_ordinal_gate_uses_two_minimal_tickets"
             , rests theories "theories/Shared/Difference/Costs/obstruction.px" "no_strict_gate_at_omega_twice"
+            , rests theories "theories/Shared/Difference/Selection/streams.px" "deciding_hits_gives_stream_lpo"
+            , rests theories "theories/Shared/Difference/Selection/least.px" "selecting_a_least_rank_gives_stream_lpo"
+            , rests theories "theories/Shared/Difference/Selection/blocks.px" "selecting_two_blocks_gives_stream_lpo"
+            , rests theories "theories/Shared/Difference/Selection/diagonal.px" "no_program_decides_total_streams"
             , testCase "ordinal gates add both coefficients and join demands" $ do
                 example <- theories "examples/Shared/Difference/costs.px"
                 Map.lookup "main" example.context.globals
@@ -399,6 +403,7 @@ tests =
         , sharing "reverse" $ \theories ->
             [ rests theories "theories/Shared/Difference/reverse.px" "uniform_reverse"
             , rests theories "theories/Shared/Difference/Blocks/backward.px" "uniform_reverse_at_omega_twice"
+            , rests theories "theories/Shared/Difference/Selection/opens.px" "selecting_two_open_blocks_gives_stream_lpo"
             , rests theories "theories/Shared/Difference/pullback.px" "rank_search_returns_only_on_a_hit"
             ]
         ]
