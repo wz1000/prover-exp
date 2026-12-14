@@ -1,0 +1,115 @@
+import intersection
+import ../Ordinals/orderhigh
+
+define closedHigh(r, f) :=
+  forall x. (forall y. child(r, y, x) -> holdsAtHigh(f, y)) -> holdsAtHigh(f, x)
+
+define accessibleHigh(r, x) :=
+  forall f. propositionsHigh(f) -> closedHigh(r, f) -> holdsAtHigh(f, x)
+
+define enumeratesWithin(s, r) :=
+  (forall x. answers(s, x)) /\ (forall y x. enumerated(s, y, x) -> child(r, y, x))
+
+notation memberClaim(s, x, a, b) := holdsLow(always(Id node(s, x) a b), Nil)
+
+notation memberClaims(s, a, b) :=
+  Clo [builder(), s, a, b] code[x, build, s, a, b](holdsLowAt (Clo [Id (build (s :: x)) a b] (Var 1)) Nil)
+
+theorem making_a_node_claim :
+  forall s a b x. applies(memberClaims(s, a, b), x, memberClaim(s, x, a, b))
+proof
+  intro s a b x evaluate
+qed
+
+theorem node_claims_are_propositions :
+  forall s a b. propositionsHigh(memberClaims(s, a, b))
+proof
+  intro s a b x
+  exists memberClaim(s, x, a, b)
+  split { exact making_a_node_claim[s, a, b, x] }
+  { exact holding_low_is_a_proposition_at_level_one[always(Id node(s, x) a b), Nil] }
+qed
+
+theorem a_node_claim_gives_formation_and_membership :
+  forall s x a b. holdsAtHigh(memberClaims(s, a, b), x) ->
+    node(s, x) type at 0 /\ a = b in node(s, x) at 0
+proof
+  intro s x a b claim
+  cases claim as [p made standing]
+  rewrite (a_program_returns_one_value made making_a_node_claim[s, a, b, x]) in standing
+  cases what_stands_high_holds_low[always(Id node(s, x) a b), Nil] standing as [t w ran valid member]
+  have computed : applies(always(Id node(s, x) a b), Nil, Id node(s, x) a b) { evaluate }
+  have same := a_program_returns_one_value ran computed
+  rewrite same in valid
+  rewrite same in member
+  split
+  { invert valid exact valid1 }
+  { exact the_ends_of_an_identity_with_a_member_are_equal_at_level_zero[node(s, x), a, b, w, w] member }
+qed
+
+theorem formation_and_membership_give_a_node_claim :
+  forall s x a b. node(s, x) type at 0 -> a = b in node(s, x) at 0 ->
+    holdsAtHigh(memberClaims(s, a, b), x)
+proof
+  intro s x a b formed member
+  have valid : Id node(s, x) a b type at 0 {
+    constructor id { right reflexivity } { right reflexivity }
+  }
+  have refl : Refl in Id node(s, x) a b at 0 { constructor id }
+  have ran : applies(always(Id node(s, x) a b), Nil, Id node(s, x) a b) { evaluate }
+  exists memberClaim(s, x, a, b)
+  split { exact making_a_node_claim[s, a, b, x] }
+  { exact what_holds_low_stands_high ran valid refl }
+qed
+
+theorem node_claims_are_progressive :
+  forall s r a b. enumeratesWithin(s, r) -> a = b in Nat at 0 -> closedHigh(r, memberClaims(s, a, b))
+proof
+  intro s r a b enumerates numbers x below
+  cases enumerates as [total sound]
+  have children : forall y. enumerated(s, y, x) -> node(s, y) type at 0 /\ a = b in node(s, y) at 0 {
+    intro y edge
+    exact a_node_claim_gives_formation_and_membership[s, y, a, b] (below[y] (sound[y, x] edge))
+  }
+  cases forming_a_node_with_equal_numbers[s, x, a, b] total[x] numbers children as [formed member]
+  exact formation_and_membership_give_a_node_claim formed member
+qed
+
+theorem accessible_nodes_contain_the_numbers :
+  forall s r x a b. enumeratesWithin(s, r) -> accessibleHigh(r, x) -> a = b in Nat at 0 ->
+    node(s, x) type at 0 /\ a = b in node(s, x) at 0
+proof
+  intro s r x a b enumerates acc numbers
+  have progress := node_claims_are_progressive[s, r, a, b] enumerates numbers
+  exact a_node_claim_gives_formation_and_membership[s, x, a, b]
+    (acc[memberClaims(s, a, b)] node_claims_are_propositions[s, a, b] progress)
+qed
+
+theorem accessible_nodes_form_types :
+  forall s r x. enumeratesWithin(s, r) -> accessibleHigh(r, x) -> node(s, x) type at 0
+proof
+  intro s r x enumerates acc
+  have zero : 0 in Nat at 0 { constructor zero }
+  cases accessible_nodes_contain_the_numbers[s, r, x, 0, 0] enumerates acc zero as [formed member]
+  exact formed
+qed
+
+theorem high_accessibility_implies_accessibility :
+  forall r x. accessibleHigh(r, x) -> accessible(r, x)
+proof
+  intro r x acc f props progress
+  have high : propositionsHigh(saidLow(f)) {
+    intro v
+    exists holdsLow(f, v)
+    split { exact what_saidLow_makes[f, v] }
+    { exact holding_low_is_a_proposition_at_level_one[f, v] }
+  }
+  have higherStep : closedHigh(r, saidLow(f)) {
+    intro v below
+    apply what_a_family_says_at_level_zero_it_says_at_level_one[f, v] props
+    apply progress[v]
+    intro y edge
+    exact what_a_family_says_at_level_one_it_says_at_level_zero[f, y] props (below[y] edge)
+  }
+  exact what_a_family_says_at_level_one_it_says_at_level_zero[f, x] props (acc[saidLow(f)] high higherStep)
+qed
