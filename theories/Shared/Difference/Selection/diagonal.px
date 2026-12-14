@@ -1,0 +1,69 @@
+import streams
+
+define decidesReports(f) :=
+  forall p. (applies(f, p, True) /\ (exists n. indexHit(p, A, n)))
+    \/ (applies(f, p, False) /\ missesIndex(p, A))
+
+notation selfReport(x) := Clo [x] code[z, x](x x)
+notation opposite(f) := Clo [f] code[x, f](case f (fun z -> x x) of { False -> 0 })
+
+theorem a_self_report_needs_a_negative_answer :
+  forall f n. indexHit(selfReport(opposite(f)), A, n) -> applies(f, selfReport(opposite(f)), False)
+proof
+  intro f n seen
+  cases seen as [i isI isN [depth1 call]]
+  symex call depth 6
+  evaluate
+qed
+
+theorem a_negative_answer_makes_the_self_report :
+  forall f. applies(f, selfReport(opposite(f)), False) -> indexHit(selfReport(opposite(f)), A, 0)
+proof
+  intro f no
+  exists 0 split { exact first_tick }
+  { split { exact first_tick }
+    { cases no as [depth1 call] symex call depth 1 evaluate } }
+qed
+
+theorem no_program_decides_reports : forall f. not decidesReports(f)
+proof
+  intro f decide
+  cases decide[selfReport(opposite(f))] as [answer result]
+  { cases result as [n seen]
+    have no := a_self_report_needs_a_negative_answer[f, n] seen
+    have clash := evaluates_one_value answer no contradiction
+  }
+  { apply result exists 0 exact a_negative_answer_makes_the_self_report[f] answer }
+qed
+
+define decidesStreams(f) :=
+  forall s. totalBits(s) ->
+    (applies(f, s, True) /\ everTrue(s)) \/ (applies(f, s, False) /\ not everTrue(s))
+
+def detector = fun p e -> fun i ->
+  case scan i (p :: e :: i) of { Some n -> True ; _ -> False }
+
+notation reportDecision(f) := Clo [f] code[p, f](f (detector p A))
+
+theorem compiling_the_detector :
+  forall p e. returns2(detector, p, e, detects(p, e))
+proof
+  intro p e evaluate
+qed
+
+theorem no_program_decides_total_streams : forall f. not decidesStreams(f)
+proof
+  intro f choose
+  apply no_program_decides_reports[reportDecision(f)]
+  intro p
+  have build := compiling_the_detector[p, A]
+  cases choose (detections_are_total[p, A]) as [answer result]
+  { left split
+    { cases answer as [k run] symex run depth 1 evaluate }
+    { exact a_detection_confirms_a_hit[p, A] result }
+  }
+  { right split
+    { cases answer as [k run] symex run depth 1 evaluate }
+    { exact no_detection_excludes_every_hit[p, A] result }
+  }
+qed
