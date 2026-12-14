@@ -1,0 +1,100 @@
+import gate
+import cost
+
+theorem a_least_gate_hit_uses_two_least_hits :
+  forall key f g d k v. leastCost(paired(key, f, g), d, k, v) ->
+    exists m n b c. leastCost(f, d, m, b) /\ leastCost(g, d, n, c)
+      /\ returns3(chooseBit, key, b, c, v)
+proof
+  intro key f g d k v least
+  cases least as [seen best]
+  cases a_gate_hit_uses_two_hits[key, f, g, d, k, v] seen as [m n b c first second sum choice]
+  have isM := each_hit_has_a_cost first
+  have isN := each_hit_has_a_cost second
+  exists m n b c
+  split
+  { split { exact first }
+    { intro i a improved lower
+      have isI := each_hit_has_a_cost improved
+      cases total_cost isI isN as [j smaller isJ]
+      cases two_hits_give_a_gate_hit[key, f, g, d, i, n, a, c, j] improved second smaller isJ
+        as [w cheaperHit]
+      exact best cheaperHit (an_improvement_on_the_left_lowers_the_cost isN isI isM smaller sum lower)
+    }
+  }
+  { split
+    { split { exact second }
+      { intro i a improved lower
+        have isI := each_hit_has_a_cost improved
+        cases total_cost isM isI as [j smaller isJ]
+        cases two_hits_give_a_gate_hit[key, f, g, d, m, i, b, a, j] first improved smaller isJ
+          as [w cheaperHit]
+        exact best cheaperHit (an_improvement_on_the_right_lowers_the_cost isM isI isN smaller sum lower)
+      }
+    }
+    { exact choice }
+  }
+qed
+
+theorem either_input_can_force_the_key :
+  forall key f g d. votesFor(f, d, key) \/ votesFor(g, d, key) ->
+    votesFor(paired(key, f, g), d, key)
+proof
+  intro key f g d either k v least
+  cases a_least_gate_hit_uses_two_least_hits[key, f, g, d, k, v] least
+    as [m n b c first second choice]
+  apply a_vote_for_the_key_wins choice
+  cases either
+  { left exact either1 first }
+  { right exact either1 second }
+qed
+
+theorem agreement_forces_the_gate :
+  forall key f g d t. votesFor(f, d, t) -> votesFor(g, d, t) -> votesFor(paired(key, f, g), d, t)
+proof
+  intro key f g d t voteF voteG k v least
+  cases a_least_gate_hit_uses_two_least_hits[key, f, g, d, k, v] least
+    as [m n b c first second choice]
+  exact identical_votes_agree choice (voteF first) (voteG second)
+qed
+
+theorem possible_inputs_give_a_possible_gate :
+  forall key f g d. possible(f, d) -> possible(g, d) -> possible(paired(key, f, g), d)
+proof
+  intro key f g d possibleF possibleG silent
+  apply possibleF
+  intro someF
+  cases someF as [m b first]
+  apply possibleG
+  intro someG
+  cases someG as [n c second]
+  cases total_cost (each_hit_has_a_cost first) (each_hit_has_a_cost second) as [k sum isK]
+  cases two_hits_give_a_gate_hit[key, f, g, d, m, n, b, c, k] first second sum isK as [v seen]
+  apply silent exists k v exact seen
+qed
+
+def neutral = fun b -> fun seed -> 0 :: b :: Nil
+
+notation unitVote(b) := Clo [b] code[seed, b](0 :: b :: Nil)
+
+theorem the_empty_vote :
+  forall b d. applies(neutral, b, unitVote(b)) /\ possible(unitVote(b), d)
+    /\ votesFor(unitVote(b), d, b)
+proof
+  intro b d
+  split { evaluate }
+  { split
+    { intro silent apply silent
+      exists 0 b 0 Nil
+      split { evaluate }
+      { split { evaluate }
+        { split { exact first_tick } { exact nothing_is_required[d] } }
+      }
+    }
+    { intro n v least
+      cases least as [[seed xs codeSeed call number safe] best]
+      cases call as [limit run]
+      symex run depth 3 reflexivity
+    }
+  }
+qed
