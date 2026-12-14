@@ -1,0 +1,112 @@
+import table
+
+def rec sourceAt = fun xs i -> case xs of
+  { a :: rest -> case i of { S :: j -> sourceAt rest j ; _ -> a }
+  ; _ -> Nil
+  }
+
+theorem any_candidate_can_be_the_initial_source :
+  forall xs d. oneOf(d, xs) -> exists i. tick(i) /\ returns2(sourceAt, xs, i, d)
+proof
+  intro xs
+  induction xs as head rest forHead ih
+  { intro d found cases found as [k run] symex run depth 6 opaque member }
+  { intro d found
+    by_cases d = head as same
+    { exists 0 split { exact first_tick } { rewrite same evaluate } }
+    { cases ih (what_is_among_is_the_first_or_among_the_rest found same) as [i number chosen]
+      exists (S :: i) split { exact next_tick number } { evaluate }
+    }
+  }
+qed
+
+def slice = fun input -> case input of
+  { p :: xs -> fun z -> case z of
+      { i :: seed -> let a = sourceAt xs i in table xs (p :: a :: xs) seed } }
+
+notation openSlice(p, xs) :=
+  Clo [xs, p] code[z, xs, p](case z of
+    { i :: seed -> let a = sourceAt xs i in table xs (p :: a :: xs) seed })
+
+theorem computing_a_slice :
+  forall p xs. applies(slice, p :: xs, openSlice(p, xs))
+proof
+  intro p xs evaluate
+qed
+
+theorem a_slice_hit_comes_from_a_table :
+  forall p xs d n b. hit(openSlice(p, xs), d, n, b) ->
+    exists i a g. ticket(i) /\ returns2(sourceAt, xs, i, a)
+      /\ returns2(table, xs, p :: a :: xs, g) /\ hit(g, d, n, b)
+proof
+  intro p xs d n b given
+  cases given as [z demands codeZ [k run] number safe]
+  symex run depth 8 opaque sourceAt table
+  have shape : z = z { reflexivity }
+  find (index :: arg) = whole as parts
+  find Eval limit ((p :: source :: xs) :: env) body compiled as tableRun
+  cases the_parts_are_made_of_the_atoms_the_pair_is codeZ as [codeI codeArg]
+  exists index source compiled
+  split { exact codeI }
+  { split { evaluate }
+    { split { evaluate }
+      { exists arg demands split { exact codeArg }
+        { split { evaluate } { split { exact number } { exact safe } } }
+      }
+    }
+  }
+qed
+
+theorem a_table_hit_gives_a_slice_hit :
+  forall p xs d n b i a g. ticket(i) -> returns2(sourceAt, xs, i, a) ->
+    returns2(table, xs, p :: a :: xs, g) -> hit(g, d, n, b) -> hit(openSlice(p, xs), d, n, b)
+proof
+  intro p xs d n b i a g codeI chosen compiled given
+  cases given as [seed demands codeSeed call number safe]
+  exists (i :: seed) demands
+  split { evaluate }
+  { split { cases call as [k run] symex run depth 1 evaluate }
+    { split { exact number } { exact safe } }
+  }
+qed
+
+theorem a_least_slice_hit_has_the_right_vote :
+  forall p xs d t. countdown(p) -> binary(p) -> correctOn(p, d, t) ->
+    oneOf(d, xs) -> t = Odd \/ t = Even -> votesFor(openSlice(p, xs), d, t)
+proof
+  intro p xs d t test two correct found bit n b least
+  cases least as [seen best]
+  cases a_slice_hit_comes_from_a_table[p, xs, d, n, b] seen as [i a other codeI chosen ran offered]
+  cases computing_a_table[xs, p, a, xs, d, t] test two correct as [g made available odd even]
+  have same := evaluates_one_value ran made
+  rewrite same in offered
+  have smallest : leastCost(g, d, n, b) {
+    split { exact offered }
+    { intro m c improved
+      exact best (a_table_hit_gives_a_slice_hit[p, xs, d, m, c, i, a, g] codeI chosen made improved)
+    }
+  }
+  cases bit
+  { rewrite bit1 exact odd found bit1 smallest }
+  { rewrite bit1 exact even found bit1 smallest }
+qed
+
+theorem no_slice_hit_gives_the_default :
+  forall p xs d t. countdown(p) -> binary(p) -> correctOn(p, d, t) ->
+    oneOf(d, xs) -> t = Odd \/ t = Even -> not active(openSlice(p, xs), d) -> t = Even
+proof
+  intro p xs d t test two correct found bit silent
+  cases bit
+  { cases any_candidate_can_be_the_initial_source found as [i number chosen]
+    cases computing_a_table[xs, p, d, xs, d, t] test two correct as [g made available odd even]
+    have self : d = d { reflexivity }
+    have possibleTable := available self bit1
+    exfalso apply possibleTable
+    intro activeTable
+    cases activeTable as [n b seen]
+    apply silent exists n b
+    exact a_table_hit_gives_a_slice_hit[p, xs, d, n, b, i, d, g]
+      (unary_stages_are_tickets number) chosen made seen
+  }
+  { exact bit1 }
+qed
