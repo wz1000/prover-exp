@@ -344,6 +344,24 @@ tests =
             , rests theories "theories/Shared/Difference/observations.px" "bounded_simulation_preserves_the_name"
             , rests theories "theories/Shared/Difference/catalog.px" "each_program_supplies_its_own_slice"
             , rests theories "theories/Shared/Difference/clock.px" "a_tick_bounds_every_depth"
+            , rests theories "theories/Shared/Difference/Blocks/priority.px" "two_blocks_depend_only_on_observations"
+            , rests theories "theories/Shared/Difference/Blocks/clip.px" "after_a_finite_rank"
+            , rests theories "theories/Shared/Difference/Blocks/descent.px" "the_upper_projection_counts_down"
+            , rests theories "theories/Shared/Difference/Blocks/stable.px" "tracking_both_blocks"
+            , rests theories "theories/Shared/Difference/Blocks/records.px" "lower_tickets_have_zero_upper_charge"
+            , rests theories "theories/Shared/Difference/Blocks/machine.px" "the_two_block_machine_is_total"
+            , rests theories "theories/Shared/Difference/Blocks/strategy.px" "computing_one_strategy"
+            , rests theories "theories/Shared/Difference/Blocks/inner.px" "empty_completions_are_covered_below"
+            , rests theories "theories/Shared/Difference/Blocks/bottom.px" "computing_a_bottom_table"
+            , rests theories "theories/Shared/Difference/Blocks/choice.px" "an_empty_choice_votes_vacuously"
+            , rests theories "theories/Shared/Difference/Blocks/outer.px" "computing_an_upper_table"
+            , rests theories "theories/Shared/Difference/Blocks/initial.px" "computing_both_choices"
+            , rests theories "theories/Shared/Difference/Blocks/compiled.px" "compiling_both_trackers"
+            , rests theories "theories/Shared/Difference/Blocks/forward.px" "uniform_forward_at_omega_twice"
+            , testCase "a delayed lower report takes priority" $ do
+                example <- theories "examples/Shared/Difference/blocks.px"
+                Map.lookup "main" example.context.globals
+                  @?= Just (list [list [numeral 2], list [numeral 0], list [numeral 3]])
             , testCase "observations, rank changes and finite tickets" $ do
                 example <- theories "examples/Shared/Difference/omega.px"
                 Map.lookup "main" example.context.globals
@@ -364,6 +382,7 @@ tests =
             ]
         , sharing "reverse" $ \theories ->
             [ rests theories "theories/Shared/Difference/reverse.px" "uniform_reverse"
+            , rests theories "theories/Shared/Difference/Blocks/backward.px" "uniform_reverse_at_omega_twice"
             , rests theories "theories/Shared/Difference/pullback.px" "rank_search_returns_only_on_a_hit"
             ]
         ]

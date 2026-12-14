@@ -1,0 +1,15 @@
+import ../../../theories/Shared/Difference/Blocks/forward
+
+def lateOdd = fun z -> case z of { [e, i] -> if i == 0 then Invalid else 1 }
+def earlyEven = fun z -> 0
+def channels = twoForward (lateOdd :: earlyEven) A 0
+
+def lowerTicket = fun s -> 0 :: 0 :: 0 :: (s :: 0) :: 0
+def upperTicket = fun s -> 0 :: ((((s :: 0) :: 0) :: 0) :: 0)
+
+def main = case channels of
+  { low :: high ->
+      [ high (upperTicket 1)
+      , high (upperTicket 2)
+      , low (lowerTicket 2)
+      ] }
