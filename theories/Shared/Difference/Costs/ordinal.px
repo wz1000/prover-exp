@@ -1,0 +1,104 @@
+import ../cost
+import ../score
+
+define lex(i, m, j, n) := before(i, j) \/ (i = j /\ before(m, n))
+
+def naturalSum = fun x y -> case x of
+  { i :: m -> case y of { j :: n -> add i j :: add m n } }
+
+def colourCost = fun x b -> case x of { i :: m -> i :: score m b }
+
+define combines(f, i, m, j, n, u, v) := returns2(f, i :: m, j :: n, u :: v)
+
+theorem total_natural_sum :
+  forall i m j n. tick(i) -> tick(m) -> tick(j) -> tick(n) ->
+    exists u v. tick(u) /\ tick(v) /\ combines(naturalSum, i, m, j, n, u, v)
+proof
+  intro i m j n isI isM isJ isN
+  cases total_cost isI isJ as [u high isU]
+  cases total_cost isM isN as [v low isV]
+  exists u v split { exact isU } { split { exact isV } { evaluate } }
+qed
+
+theorem reading_the_coefficients :
+  forall i m j n u v. combines(naturalSum, i, m, j, n, u, v) ->
+    returns2(add, i, j, u) /\ returns2(add, m, n, v)
+proof
+  intro i m j n u v result
+  cases result as [d run] symex run depth 10 opaque add
+  split { evaluate } { evaluate }
+qed
+
+theorem natural_sum_commutes :
+  forall i m j n u v. tick(i) -> tick(m) -> tick(j) -> tick(n) ->
+    combines(naturalSum, i, m, j, n, u, v) -> combines(naturalSum, j, n, i, m, u, v)
+proof
+  intro i m j n u v isI isM isJ isN result
+  cases reading_the_coefficients result as [high low]
+  have hi := addition_commutes isI isJ high
+  have lo := addition_commutes isM isN low
+  evaluate
+qed
+
+define improvesLeft(f, i, m, j, n, a, b) :=
+  forall u v x y. combines(f, i, m, a, b, u, v) -> combines(f, j, n, a, b, x, y) ->
+    lex(u, v, x, y)
+
+define improvesRight(f, i, m, j, n, a, b) :=
+  forall u v x y. combines(f, a, b, i, m, u, v) -> combines(f, a, b, j, n, x, y) ->
+    lex(u, v, x, y)
+
+theorem natural_sum_is_strict_on_the_left :
+  forall i m j n a b. tick(i) -> tick(m) -> tick(j) -> tick(n) -> tick(a) -> tick(b) ->
+    lex(i, m, j, n) -> improvesLeft(naturalSum, i, m, j, n, a, b)
+proof
+  intro i m j n a b isI isM isJ isN isA isB lower u v x y first second
+  cases reading_the_coefficients first as [high low]
+  cases reading_the_coefficients second as [hi lo]
+  cases lower as [same less]
+  { left
+    apply an_improvement_on_the_left_lowers_the_cost isA isI isJ high hi
+    exists same exact less
+  }
+  { right rewrite same in high
+    split { exact evaluates_one_value high hi }
+    { exact an_improvement_on_the_left_lowers_the_cost isB isM isN low lo less }
+  }
+qed
+
+theorem natural_sum_is_strict_on_the_right :
+  forall i m j n a b. tick(i) -> tick(m) -> tick(j) -> tick(n) -> tick(a) -> tick(b) ->
+    lex(i, m, j, n) -> improvesRight(naturalSum, i, m, j, n, a, b)
+proof
+  intro i m j n a b isI isM isJ isN isA isB lower u v x y first second
+  exact natural_sum_is_strict_on_the_left isI isM isJ isN isA isB lower
+    (natural_sum_commutes isA isB isI isM first)
+    (natural_sum_commutes isA isB isJ isN second)
+qed
+
+theorem colouring_the_finite_tail :
+  forall i m b. tick(i) -> tick(m) -> b = Odd \/ b = Even ->
+    exists r. returns2(colourCost, i :: m, b, i :: r) /\ tick(r) /\ returns1(parity, r, b)
+proof
+  intro i m b isI isM bit
+  cases every_cost_has_a_score[m, b] isM as [r cost number]
+  exists r split { evaluate }
+  { split { exact number } { exact the_parity_of_a_score_is_its_vote isM bit cost } }
+qed
+
+theorem a_lower_ordinal_cost_beats_either_vote :
+  forall i m j n b c r s. tick(m) -> tick(n) -> lex(i, m, j, n) ->
+    returns2(colourCost, i :: m, b, i :: r) -> returns2(colourCost, j :: n, c, j :: s) ->
+    lex(i, r, j, s)
+proof
+  intro i m j n b c r s isM isN lower first second
+  cases lower as [same less]
+  { left exists same exact less }
+  { cases first as [d run] symex run depth 8 opaque score
+    cases second as [fuel call] symex call depth 8 opaque score
+    right split { exact same }
+    { apply lower_cost_beats_either_vote[n, m, b, c, r, s] isN isM less
+      { evaluate } { evaluate }
+    }
+  }
+qed
