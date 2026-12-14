@@ -1,0 +1,141 @@
+import ../switching
+
+def clip = fun p q -> fun z -> case p z of
+  { Default -> case q z of { Default -> Default ; b :: n -> b :: S :: n }
+  ; _ -> Even :: 0
+  }
+
+notation clipped(p, q) := Clo [p, q] code[z, p, q](case p z of
+  { Default -> case q z of { Default -> Default ; b :: n -> b :: S :: n }
+  ; _ -> Even :: 0
+  })
+
+theorem compiling_the_upper_cost :
+  forall p q. returns2(clip, p, q, clipped(p, q))
+proof
+  intro p q evaluate
+qed
+
+theorem below_the_cut :
+  forall p q z b n. applies(p, z, b :: n) -> applies(clipped(p, q), z, Even :: 0)
+proof
+  intro p q z b n lower
+  cases lower as [limit call] symex call depth 1 evaluate
+qed
+
+theorem above_the_cut :
+  forall p q z b n. applies(p, z, Default) -> applies(q, z, b :: n) ->
+    applies(clipped(p, q), z, b :: S :: n)
+proof
+  intro p q z b n lower upper
+  cases lower as [limit call] cases upper as [fuelN read]
+  symex call depth 1 symex read depth 1 evaluate
+qed
+
+theorem neither_block_reports :
+  forall p q z. applies(p, z, Default) -> applies(q, z, Default) ->
+    applies(clipped(p, q), z, Default)
+proof
+  intro p q z lower upper
+  cases lower as [limit call] cases upper as [fuelN read]
+  symex call depth 1 symex read depth 1 evaluate
+qed
+
+define projection(p, q, z, r) :=
+    (r = Default /\ applies(p, z, Default) /\ applies(q, z, Default))
+    \/ (exists b n. r = b :: S :: n /\ applies(p, z, Default) /\ applies(q, z, b :: n))
+    \/ (exists c m. r = Even :: 0 /\ tick(m) /\ applies(p, z, c :: m))
+
+theorem reading_the_upper_cost :
+  forall p q e s. countdown(p) -> countdown(q) -> tick(s) ->
+    exists r. applies(clipped(p, q), [e, s], r) /\ projection(p, q, [e, s], r)
+proof
+  intro p q e s low high number
+  cases low as [start total step]
+  cases total[e, s] number as [l lower]
+  cases every_countdown_reading_is_well_formed number low lower as [c m shape valid]
+  { rewrite h in lower
+    cases high as [begin answers move]
+    cases answers[e, s] number as [u upper]
+    cases every_countdown_reading_is_well_formed number high upper as [b n tag good]
+    { rewrite h1 in upper
+      exists Default split { exact neither_block_reports lower upper }
+      { left split { reflexivity } { split { exact lower } { exact upper } } }
+    }
+    { rewrite tag in upper
+      exists (b :: S :: n) split { exact above_the_cut lower upper }
+      { right left exists b n split { reflexivity } { split { exact lower } { exact upper } } }
+    }
+  }
+  { rewrite shape in lower
+    exists (Even :: 0) split { exact below_the_cut[p, q, [e, s], c, m] lower }
+    { right right exists c m split { reflexivity } { split { exact valid } { exact lower } } }
+  }
+qed
+
+theorem decomposing_an_upper_reading :
+  forall p q e s r. countdown(p) -> countdown(q) -> tick(s) ->
+    applies(clipped(p, q), [e, s], r) -> projection(p, q, [e, s], r)
+proof
+  intro p q e s r low high number actual
+  cases reading_the_upper_cost[p, q, e, s] low high number as [x call parts]
+  rewrite (evaluates_one_value actual call) exact parts
+qed
+
+theorem decoding_a_default :
+  forall p q e s. countdown(p) -> countdown(q) -> tick(s) ->
+    applies(clipped(p, q), [e, s], Default) ->
+    applies(p, [e, s], Default) /\ applies(q, [e, s], Default)
+proof
+  intro p q e s low high number read
+  cases decomposing_an_upper_reading[p, q, e, s, Default] low high number read as [x y rest]
+  { split { exact y } { exact rest } }
+  { cases rest as [impossible more] contradiction }
+  { cases rest as [impossible more] contradiction }
+qed
+
+theorem decoding_a_positive_cost :
+  forall p q e s b n. countdown(p) -> countdown(q) -> tick(s) ->
+    applies(clipped(p, q), [e, s], b :: S :: n) ->
+    applies(p, [e, s], Default) /\ applies(q, [e, s], b :: n)
+proof
+  intro p q e s b n low high number read
+  cases decomposing_an_upper_reading[p, q, e, s, b :: S :: n] low high number read as [x y rest]
+  { contradiction }
+  { cases rest as [[bit cost] lower upper]
+    rewrite bit rewrite cost split { exact lower } { exact upper }
+  }
+  { cases rest as [[bit impossible] more] }
+qed
+
+theorem decoding_a_zero_cost :
+  forall p q e s b. countdown(p) -> countdown(q) -> tick(s) ->
+    applies(clipped(p, q), [e, s], b :: 0) ->
+    b = Even /\ (exists c m. tick(m) /\ applies(p, [e, s], c :: m))
+proof
+  intro p q e s b low high number read
+  cases decomposing_an_upper_reading[p, q, e, s, b :: 0] low high number read as [x y rest]
+  { contradiction }
+  { cases rest as [[bit impossible] more] }
+  { cases rest as [eq valid lower]
+    cases eq as [bit same]
+    split { exact bit } { exists x y split { exact valid } { exact lower } }
+  }
+qed
+
+theorem after_a_finite_rank :
+  forall p e s b n r. countdown(p) -> tick(s) ->
+    applies(p, [e, s], b :: n) -> applies(p, [e, S :: s], r) ->
+    r = b :: n \/ (exists c m. r = c :: m /\ tick(m) /\ before(m, n))
+proof
+  intro p e s b n r test number first second
+  cases test as [initial total moves]
+  cases moves number first second as [c m shape valid lower]
+  { left assumption }
+  { cases lower as [a l [label cost] less]
+    { contradiction }
+    { rewrite <- cost in less
+      right exists c m split { exact shape } { split { exact valid } { exact less } }
+    }
+  }
+qed

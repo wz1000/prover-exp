@@ -1,0 +1,89 @@
+import clip
+
+theorem a_finite_reading_cannot_revert_to_default :
+  forall p e s b n. countdown(p) -> tick(s) -> applies(p, [e, s], b :: n) ->
+    not applies(p, [e, S :: s], Default)
+proof
+  intro p e s b n test number read reverted
+  cases after_a_finite_rank test number read reverted as [c m shape valid lower]
+  { contradiction }
+  { contradiction }
+qed
+
+theorem positive_upper_costs_descend :
+  forall p q e s b n r. countdown(p) -> countdown(q) -> tick(s) ->
+    applies(q, [e, s], b :: n) -> applies(clipped(p, q), [e, S :: s], r) ->
+    r = b :: S :: n \/ cheaper(r, b :: S :: n)
+proof
+  intro p q e s b n r low high number now next
+  cases decomposing_an_upper_reading[p, q, e, S :: s, r] low high (next_tick number) next
+    as [x y info]
+  { exfalso exact a_finite_reading_cannot_revert_to_default high number now info }
+  { cases info as [tag lower upper]
+    cases after_a_finite_rank high number now upper as [c m [label cost] valid less]
+    { rewrite c in tag rewrite m in tag left exact tag
+    }
+    { rewrite label in tag rewrite cost in tag
+      right exists c (S :: m) split { exact tag }
+      { split { exact next_tick valid }
+        { right exists b (S :: n) split { reflexivity } { exact before_successors less } }
+      }
+    }
+  }
+  { cases info as [tag valid lower]
+    right exists Even 0 split { exact tag }
+    { split { exact first_tick }
+      { right exists b (S :: n) split { reflexivity } { evaluate } }
+    }
+  }
+qed
+
+theorem the_upper_projection_counts_down :
+  forall p q. countdown(p) -> countdown(q) -> countdown(clipped(p, q))
+proof
+  intro p q low high
+  split
+  { intro e cases low as [start total step] cases high as [begin answers moves]
+    exact neither_block_reports (start[e]) (begin[e])
+  }
+  { split
+    { intro e s number
+      cases reading_the_upper_cost[p, q, e, s] low high number as [r call parts]
+      exists r exact call
+    }
+    { intro e s r z number now next
+      cases decomposing_an_upper_reading[p, q, e, s, r] low high number now as [x y info]
+      { rewrite x
+        cases decomposing_an_upper_reading[p, q, e, S :: s, z] low high (next_tick number) next
+          as [c m detail]
+        { left exact c }
+        { cases detail as [tag lower upper]
+          cases every_countdown_reading_is_well_formed (next_tick number) high upper
+            as [a n [label cost] valid]
+          { contradiction }
+          { rewrite <- cost in valid
+            right exists c (S :: m) split { exact tag }
+            { split { exact next_tick valid } { left reflexivity } }
+          }
+        }
+        { cases detail as [tag valid lower]
+          right exists Even 0 split { exact tag }
+          { split { exact first_tick } { left reflexivity } }
+        }
+      }
+      { cases info as [tag lower upper]
+        rewrite tag exact positive_upper_costs_descend[p, q, e, s, x, y, z] low high number upper next
+      }
+      { cases info as [tag valid lower]
+        rewrite tag
+        cases decomposing_an_upper_reading[p, q, e, S :: s, z] low high (next_tick number) next
+          as [c m detail]
+        { exfalso exact a_finite_reading_cannot_revert_to_default low number lower m }
+        { cases detail as [shape reverted upper]
+          exfalso exact a_finite_reading_cannot_revert_to_default low number lower reverted
+        }
+        { cases detail as [shape good read] left exact shape }
+      }
+    }
+  }
+qed
