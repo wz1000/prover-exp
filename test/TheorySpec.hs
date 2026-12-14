@@ -747,6 +747,8 @@ tests =
             "theories/Shared/Ordinals/fixedpoints.px"
             "transfinite_induction_up_to_the_first_fixed_point_of_epsilon"
         , rests theories "theories/Shared/Ordinals/wellordering.px" "transfinite_induction_for_a_formula"
+        , rests theories "theories/Shared/Ordinals/hardy.px" "hardy_at_epsilon_zero_returns_a_numeral"
+        , rests theories "theories/Shared/Ordinals/hardyvalues.px" "hardy_at_omega_squared"
         , rests
             theories
             "theories/Shared/Reflection/liftedzero.px"

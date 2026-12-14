@@ -1,0 +1,664 @@
+-- The Hardy hierarchy along the notations below ε₀, and the theorem that
+-- each of its functions returns a numeral on every numeral.
+--
+-- A notation is a list of exponents in Cantor normal form, none greater
+-- than the one before it (see ordinals). It is a successor when its last
+-- exponent is 0 and a limit when that exponent is not. Only the last
+-- exponent x changes in a fundamental sequence: ω^(y+1) at n is ω^y
+-- taken n times, and ω^x for a limit x is ω^(x at n). Then
+-- H_0(n) = n, H_(a+1)(n) = H_a(n+1) and H_λ(n) = H_(λ at n)(n).
+
+import induction
+import ../Evaluation/deciding
+import ../Checking/substitution
+
+-- Whether the last exponent of a notation is 0.
+def rec isSuccessor = fun a ->
+  case a of
+    { x :: xs ->
+        case xs of
+          { y :: ys -> isSuccessor xs
+          ; _ -> (case x of { [] -> True ; _ -> False })
+          }
+    ; _ -> False
+    }
+
+-- x, n times over.
+def rec copies = fun x n -> case n of { S :: k -> x :: copies x k ; _ -> [] }
+
+-- What a notation steps down to at n: its predecessor if it is a
+-- successor, the member at n of its fundamental sequence if it is a
+-- limit, and 0 if it is 0.
+def rec lowered = fun a n ->
+  case a of
+    { x :: xs ->
+        case xs of
+          { y :: ys -> x :: lowered xs n
+          ; _ ->
+              case x of
+                { z :: zs -> if isSuccessor x then copies (lowered x n) n else [lowered x n]
+                ; _ -> []
+                }
+          }
+    ; _ -> []
+    }
+
+def rec hardy = fun a n ->
+  case a of
+    { x :: xs -> hardy (lowered a n) (if isSuccessor a then S :: n else n)
+    ; _ -> n
+    }
+
+-- At ε₀, whose fundamental sequence is the towers of ω.
+def hardyAtEpsilonZero = fun n -> hardy (tower n) n
+
+theorem hardy_at_omega_doubles_three : returns2(hardy, [[[]]], 3, 6)
+proof
+  evaluate
+qed
+
+theorem hardy_at_omega_squared_at_two : returns2(hardy, [[[], []]], 2, 8)
+proof
+  evaluate
+qed
+
+theorem hardy_at_epsilon_zero_at_two : returns1(hardyAtEpsilonZero, 2, 4)
+proof
+  evaluate
+qed
+
+theorem isSuccessor_returns : forall a. exists w. returns1(isSuccessor, a, w)
+proof
+  intro a
+  induction a as head tail forHead forTail
+  { evaluate_by_cases closed isSuccessor }
+  { cases forTail as [w ran]
+    evaluate_by_cases closed isSuccessor
+  }
+qed
+
+-- A notation taken n times over is a notation that starts with it, if
+-- with anything.
+theorem copies_of_an_ordinal :
+  forall n x.
+    ordinal(x) -> exists c. returns2(copies, x, n, c) /\ ordinal(c) /\ returns2(bounds, x, c, True)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro x xOk
+    exists Nil
+    split { evaluate_by_cases closed copies } { split { evaluate } { evaluate } }
+  }
+  { intro x xOk
+    by_cases head = S as isS
+    { cases forTail[x] xOk as [c ran cOk bounded]
+      rewrite isS
+      exists (x :: c)
+      split { evaluate } { split { evaluate } { evaluate } }
+    }
+    { exists Nil
+      split { evaluate } { split { evaluate } { evaluate } }
+    }
+  }
+qed
+
+theorem bounds_grow :
+  forall x y rest.
+    returns2(bounds, y, rest, True) -> notAbove(y, x) -> returns2(bounds, x, rest, True)
+proof
+  intro x y rest first second
+  cases a_tree_is_a_pair_or_not[rest] as [z zs isRest]
+  { rewrite isRest in first
+    rewrite isRest
+    have zNotAbove : notAbove(z, y) {
+      cases first as [level bounding]
+      symex bounding depth 6 opaque atMost
+      evaluate
+    }
+    have further := not_above_is_transitive zNotAbove second
+    evaluate
+  }
+  { evaluate_by_cases closed atMost }
+qed
+
+-- A notation whose first exponent, if any, is below x is below x with
+-- anything after it.
+theorem what_starts_below_an_exponent :
+  forall c x xs.
+    ordinal(c) -> (forall d ds. c = d :: ds -> below(d, x))
+    -> below(c, x :: xs) /\ returns2(bounds, x, c, True)
+proof
+  intro c x xs cOk starts
+  cases a_tree_is_a_pair_or_not[c] as [d ds isC]
+  { have dBelow := starts[d, ds] isC
+    have dNotAbove := what_is_below_is_not_above dBelow
+    rewrite isC
+    split { evaluate } { evaluate }
+  }
+  { cases cOk as [level testing]
+    symex testing depth 6 opaque isOrdinal
+    split { evaluate } { evaluate }
+  }
+qed
+
+-- At every n a notation steps down to a notation: below it if it is not
+-- 0, with a first exponent no greater than its own.
+theorem lowering_goes_below :
+  forall n a.
+    ordinal(a)
+    -> exists b.
+         returns2(lowered, a, n, b) /\ ordinal(b)
+         /\ (forall x xs. a = x :: xs -> below(b, a) /\ returns2(bounds, x, b, True))
+proof
+  intro n a
+  induction a as head tail forHead forTail
+  { intro aOk
+    exists Nil
+    split { evaluate_by_cases closed lowered }
+    { split { evaluate }
+      { intro x xs same
+        have never := atom same
+        contradiction
+      }
+    }
+  }
+  { intro aOk
+    cases the_parts_of_an_ordinal aOk as [headOk tailOk bounded]
+    cases a_tree_is_a_pair_or_not[tail] as [y ys isTail]
+    { cases forTail tailOk as [rest ranRest restOk restBelow]
+      rewrite isTail in restBelow
+      have sameTail : y :: ys = y :: ys { reflexivity }
+      cases restBelow[y, ys] sameTail as [restUnder restBounded]
+      rewrite isTail in ranRest
+      rewrite isTail in restUnder
+      rewrite isTail in bounded
+      rewrite isTail
+      have yNotAbove : notAbove(y, head) {
+        cases bounded as [level bounding]
+        symex bounding depth 6 opaque atMost
+        evaluate
+      }
+      have headBounds := bounds_grow restBounded yNotAbove
+      cases precedes_returns[head, head] as [w ran]
+      have notTrue : not (w = True) {
+        intro isTrue
+        rewrite isTrue in ran
+        exact nothing_is_below_itself[head] ran
+      }
+      exists (head :: rest)
+      split { evaluate }
+      { split { evaluate }
+        { intro x xs same
+          cases same as [sameHead sameRest]
+          rewrite <- sameHead
+          split { evaluate } { evaluate }
+        }
+      }
+    }
+    { cases a_tree_is_a_pair_or_not[head] as [z zs isHead]
+      { cases forHead headOk as [low ranLow lowOk lowBelow]
+        rewrite isHead in lowBelow
+        have sameHead : z :: zs = z :: zs { reflexivity }
+        cases lowBelow[z, zs] sameHead as [lowUnder lowBounded]
+        rewrite <- isHead in lowUnder
+        cases isSuccessor_returns[head] as [w ranW]
+        by_cases w = True as isSucc
+        { rewrite isSucc in ranW
+          cases copies_of_an_ordinal[n, low] lowOk as [c ranC cOk cBounded]
+          have starts : forall d ds. c = d :: ds -> below(d, head) {
+            intro d ds isC
+            rewrite isC in cBounded
+            have dNotAbove : notAbove(d, low) {
+              cases cBounded as [level bounding]
+              symex bounding depth 6 opaque atMost
+              evaluate
+            }
+            exact below_what_is_not_above dNotAbove lowUnder
+          }
+          cases what_starts_below_an_exponent[c, head, tail] cOk starts as [cUnder cBounds]
+          exists c
+          split
+          { rewrite isHead in ranLow
+            rewrite isHead in ranW
+            rewrite isHead
+            evaluate_by_cases closed lowered
+          }
+          { split { exact cOk }
+            { intro x xs same
+              cases same as [sameX sameRest]
+              rewrite <- sameX
+              split { exact cUnder } { exact cBounds }
+            }
+          }
+        }
+        { have lowNotAbove := what_is_below_is_not_above lowUnder
+          exists [low]
+          split
+          { rewrite isHead in ranLow
+            rewrite isHead in ranW
+            rewrite isHead in isSucc
+            rewrite isHead
+            evaluate_by_cases closed lowered
+          }
+          { split { evaluate }
+            { intro x xs same
+              cases same as [sameX sameRest]
+              rewrite <- sameX
+              split { evaluate } { evaluate }
+            }
+          }
+        }
+      }
+      { exists Nil
+        split { evaluate_by_cases closed lowered }
+        { split { evaluate }
+          { intro x xs same
+            cases same as [sameX sameRest]
+            rewrite <- sameX
+            split { evaluate } { evaluate }
+          }
+        }
+      }
+    }
+  }
+qed
+
+-- That h a n has a value r with a property of n and r, for every
+-- numeral n, as a proposition: a type made by a program, with Refl for a
+-- member exactly when it holds. That a run returns is not a type, but
+-- that the bounded evaluator finds its value within k applications is
+-- one, and a run returns exactly when that holds of some k. The property
+-- is given by a program post that returns True of n and r when it holds.
+-- Here h is hardy, or any program of a and n that steps as it does.
+
+-- Whether the evaluator found a value r with post n r.
+def foundFor = fun post n x -> case x of { Some r -> post n r ; _ -> False }
+
+def hardyFoundWithin = fun post h a n k ->
+  Id Tree (foundFor post n (evalAt k [] (App (App (Quote h) (Quote a)) (Quote n)))) True
+
+-- If n is a numeral, some k finds such a value.
+def hardyHaltsOn = fun post h a n ->
+  implies (Id Tree (isNumber n) True)
+    (Set (Id Tree [] [])
+      (Clo
+        [Sigma Tree
+          (Clo [post, h, a, n]
+            (App (App (App (App (App (Quote hardyFoundWithin) (Var 1)) (Var 2)) (Var 3)) (Var 4))
+              (Var 0)))]
+        (Var 1)))
+
+-- That, of every n.
+def hardyHolds = fun post h a ->
+  Isect Tree
+    (Clo [post, h, a] (App (App (App (App (Quote hardyHaltsOn) (Var 1)) (Var 2)) (Var 3)) (Var 0)))
+
+notation hardyRun(h, a, n) := App (App (Quote h) (Quote a)) (Quote n)
+
+notation foundWithin(post, h, a, n) :=
+  Clo [post, h, a, n] code[k, post, h, a, n](hardyFoundWithin post h a n k)
+
+notation haltsWith(post, h, a, n) := some(foundWithin(post, h, a, n))
+
+notation haltsOnNumerals(post, h, a) :=
+  Clo [post, h, a] code[n, post, h, a](hardyHaltsOn post h a n)
+
+notation hardyFamily(post, h) := Clo [post, h] code[a, post, h](hardyHolds post h a)
+
+define answersOnPairs(post) := forall n r. exists w. returns2(post, n, r, w)
+
+define hardyHas(post, h, a, n) := exists r. returns2(h, a, n, r) /\ returns2(post, n, r, True)
+
+theorem foundFor_returns :
+  forall post n x. answersOnPairs(post) -> exists w. returns3(foundFor, post, n, x, w)
+proof
+  intro post n x answering
+  cases a_tree_is_a_pair_or_not[x] as [tag rest isX]
+  { cases a_tree_is_a_pair_or_not[rest] as [r more isRest]
+    { cases answering[n, r] as [w ran]
+      cases ran as [level call]
+      symex call depth 2
+      rewrite isX
+      rewrite isRest
+      evaluate_by_cases closed foundFor
+    }
+    { rewrite isX
+      evaluate_by_cases closed foundFor
+    }
+  }
+  { evaluate_by_cases closed foundFor }
+qed
+
+theorem a_found_value :
+  forall post n x.
+    returns3(foundFor, post, n, x, True) -> exists r. x = Some r /\ returns2(post, n, r, True)
+proof
+  intro post n x found
+  cases found as [level running]
+  symex running depth 4
+  find Eval fuel (inner :: env) body True as applied
+  exists inner
+  split { reflexivity } { evaluate }
+qed
+
+theorem what_is_found_within :
+  forall post h a n k x w.
+    returns3(evalAt, k, Nil, hardyRun(h, a, n), x) -> returns3(foundFor, post, n, x, w)
+    -> applies(foundWithin(post, h, a, n), k, Id Tree w True)
+proof
+  intro post h a n k x w ran found
+  evaluate
+qed
+
+theorem finding_within_is_a_family :
+  forall post h a n. answersOnPairs(post) -> family(foundWithin(post, h, a, n))
+proof
+  intro post h a n answering k
+  cases evalAt_returns[k, Nil, hardyRun(h, a, n)] as [x ran]
+  cases foundFor_returns[post, n, x] answering as [w found]
+  exists (Id Tree w True)
+  split { exact what_is_found_within ran found }
+  { exact an_identity_of_trees_is_a_type[w, True] }
+qed
+
+theorem halting_with_a_value_is_a_proposition :
+  forall post h a n. answersOnPairs(post) -> proposition(haltsWith(post, h, a, n))
+proof
+  intro post h a n answering
+  split { exact some_is_a_type (finding_within_is_a_family[post, h, a, n] answering) }
+  { intro w u member
+    exact what_is_inhabited_stands member
+  }
+qed
+
+theorem what_halts_with_a_value_has_one :
+  forall post h a n.
+    answersOnPairs(post) -> stands(haltsWith(post, h, a, n)) -> hardyHas(post, h, a, n)
+proof
+  intro post h a n answering standing
+  cases some_has_one standing as [k t w applying member]
+  cases evalAt_returns[k, Nil, hardyRun(h, a, n)] as [x ran]
+  cases foundFor_returns[post, n, x] answering as [answer found]
+  rewrite (a_program_returns_one_value applying (what_is_found_within ran found)) in member
+  have passed := a_test_that_stands_passed (an_identity_with_a_member_stands member)
+  rewrite passed in found
+  cases a_found_value found as [r isSome kept]
+  rewrite isSome in ran
+  exists r
+  split
+  { exists k
+    exact what_the_evaluator_finds_is_an_evaluation ran
+  }
+  { exact kept }
+qed
+
+theorem what_has_a_value_halts_with_one :
+  forall post h a n.
+    answersOnPairs(post) -> hardyHas(post, h, a, n) -> stands(haltsWith(post, h, a, n))
+proof
+  intro post h a n answering having
+  cases having as [r ran kept]
+  cases ran as [k run]
+  have found := the_evaluator_finds_each_evaluation run
+  have yes : returns3(foundFor, post, n, Some r, True) {
+    cases kept as [level call]
+    symex call depth 2
+    evaluate
+  }
+  exact some_stands (finding_within_is_a_family[post, h, a, n] answering)
+    (what_is_found_within found yes) an_equation_stands[True]
+qed
+
+theorem what_halting_on_numerals_makes :
+  forall post prog a n w.
+    returns1(isNumber, n, w)
+    -> applies(
+         haltsOnNumerals(post, prog, a), n, gives(Id Tree w True, haltsWith(post, prog, a, n)))
+proof
+  intro post prog a n w tested
+  evaluate
+qed
+
+theorem halting_on_numerals_makes_propositions :
+  forall post prog a. answersOnPairs(post) -> propositions(haltsOnNumerals(post, prog, a))
+proof
+  intro post prog a answering n
+  cases isNumber_always_returns[n] as [w tested]
+  exists gives(Id Tree w True, haltsWith(post, prog, a, n))
+  split { exact what_halting_on_numerals_makes[post, prog, a, n, w] tested }
+  { exact an_implication_is_a_proposition
+      an_identity_of_trees_is_a_type[w, True]
+      (halting_with_a_value_is_a_proposition[post, prog, a, n] answering)
+  }
+qed
+
+theorem halting_on_numerals_is_a_family :
+  forall post prog a. answersOnPairs(post) -> family(haltsOnNumerals(post, prog, a))
+proof
+  intro post prog a answering n
+  cases (halting_on_numerals_makes_propositions[post, prog, a] answering)[n]
+    as [t ran tType tCanon]
+  exists t
+  split { exact ran } { exact tType }
+qed
+
+theorem what_the_hardy_family_makes :
+  forall post prog a. applies(hardyFamily(post, prog), a, every(haltsOnNumerals(post, prog, a)))
+proof
+  intro post prog a
+  evaluate
+qed
+
+theorem the_hardy_family_makes_propositions :
+  forall post prog. answersOnPairs(post) -> propositions(hardyFamily(post, prog))
+proof
+  intro post prog answering a
+  exists every(haltsOnNumerals(post, prog, a))
+  split { exact what_the_hardy_family_makes[post, prog, a] }
+  { apply a_universal_is_a_proposition (halting_on_numerals_is_a_family[post, prog, a] answering)
+    intro n t ran
+    cases (halting_on_numerals_makes_propositions[post, prog, a] answering)[n]
+      as [u computed uProp]
+    rewrite (a_program_returns_one_value ran computed)
+    exact uProp
+  }
+qed
+
+theorem what_the_hardy_family_says :
+  forall post prog a.
+    answersOnPairs(post) -> holdsAt(hardyFamily(post, prog), a)
+    -> forall n. numeral(n) -> hardyHas(post, prog, a, n)
+proof
+  intro post prog a answering holding n isN
+  cases holding as [t ran standing]
+  rewrite (a_program_returns_one_value ran what_the_hardy_family_makes[post, prog, a]) in standing
+  have applying := what_halting_on_numerals_makes[post, prog, a, n, True] isN
+  have inImplication := every_holds_of_each standing applying
+  exact what_halts_with_a_value_has_one answering
+    (gives_passes_on inImplication an_equation_stands[True])
+qed
+
+theorem the_hardy_family_holds_of_what_it_says :
+  forall post prog a.
+    answersOnPairs(post) -> (forall n. numeral(n) -> hardyHas(post, prog, a, n))
+    -> holdsAt(hardyFamily(post, prog), a)
+proof
+  intro post prog a answering having
+  exists every(haltsOnNumerals(post, prog, a))
+  split { exact what_the_hardy_family_makes[post, prog, a] }
+  { apply every_stands (halting_on_numerals_is_a_family[post, prog, a] answering)
+    intro n t ran
+    cases isNumber_always_returns[n] as [w tested]
+    rewrite (a_program_returns_one_value ran (what_halting_on_numerals_makes[post, prog, a, n, w] tested))
+    cases halting_with_a_value_is_a_proposition[post, prog, a, n] answering as [haltType haltCanon]
+    apply gives_stands an_identity_of_trees_is_a_type[w, True] haltType
+    intro x y member
+    have passed := a_test_that_stands_passed (an_identity_with_a_member_stands member)
+    rewrite passed in tested
+    exact what_has_a_value_halts_with_one answering (having[n] tested)
+  }
+qed
+
+-- A program of a notation and a numeral steps like H, keeping a
+-- property: at 0 it returns n, which has the property with n; at a
+-- notation that is not 0 it returns, at n, what it returns at the
+-- notation that one steps down to and some numeral m, and the property
+-- passes from m to n.
+define stepsLikeHardy(prog, post) :=
+  answersOnPairs(post)
+  /\ (forall n. numeral(n) -> returns2(prog, Nil, n, n) /\ returns2(post, n, n, True))
+  /\ (forall x xs n b.
+        numeral(n) -> returns2(lowered, x :: xs, n, b)
+        -> exists m.
+             numeral(m)
+             /\ (forall r.
+                   returns2(prog, b, m, r) -> returns2(post, m, r, True)
+                   -> returns2(prog, x :: xs, n, r) /\ returns2(post, n, r, True)))
+
+-- Such a program has a value with the property at a and n if it has one
+-- at every notation below a and every numeral.
+theorem the_hardy_family_is_progressive :
+  forall post prog. stepsLikeHardy(prog, post) -> progressive(hardyFamily(post, prog))
+proof
+  intro post prog steps a aOk lower
+  cases steps as [answering atZero atStep]
+  apply the_hardy_family_holds_of_what_it_says[post, prog, a] answering
+  intro n isN
+  cases a_tree_is_a_pair_or_not[a] as [x xs isA]
+  { cases lowering_goes_below[n, a] aOk as [b ranB bOk bBelow]
+    cases bBelow[x, xs] isA as [under bounded]
+    have props := the_hardy_family_makes_propositions[post, prog] answering
+    have holdsLower :=
+      (what_holds_below_holds_of_each[hardyFamily(post, prog), a] props lower)[b] bOk under
+    have lowerHas := what_the_hardy_family_says[post, prog, b] answering holdsLower
+    rewrite isA in ranB
+    cases atStep[x, xs, n, b] isN ranB as [m isM passing]
+    cases lowerHas[m] isM as [r ranR keptR]
+    rewrite isA
+    exists r
+    exact passing[r] ranR keptR
+  }
+  { cases aOk as [level testing]
+    symex testing depth 4 opaque isOrdinal
+    exists n
+    exact atZero[n] isN
+  }
+qed
+
+-- So it has one at every notation a below ε₀: by transfinite induction
+-- up to ε₀ for the family that says so.
+theorem what_steps_like_hardy_keeps_its_property_below_epsilon_zero :
+  forall post prog a n.
+    stepsLikeHardy(prog, post) -> ordinal(a) -> numeral(n) -> hardyHas(post, prog, a, n)
+proof
+  intro post prog a n steps aOk isN
+  cases steps as [answering atZero atStep]
+  have holding :=
+    transfinite_induction_up_to_epsilon_zero[hardyFamily(post, prog), a]
+      (the_hardy_family_makes_propositions[post, prog] answering)
+      (the_hardy_family_is_progressive[post, prog] steps)
+      aOk
+  exact (what_the_hardy_family_says[post, prog, a] answering holding)[n] isN
+qed
+
+-- A property that holds of n and n and passes from n + 1 and r to n and
+-- r is kept by every step of H: H_a(n) is H_b(m) for the notation b that
+-- a steps down to at n, where m is n + 1 or n.
+define keptByHardy(post) :=
+  answersOnPairs(post)
+  /\ (forall n. numeral(n) -> returns2(post, n, n, True))
+  /\ (forall n r. numeral(n) -> returns2(post, S :: n, r, True) -> returns2(post, n, r, True))
+
+theorem hardy_steps_like_hardy : forall post. keptByHardy(post) -> stepsLikeHardy(hardy, post)
+proof
+  intro post kept
+  cases kept as [answering atZero atStep]
+  split { exact answering }
+  { split
+    { intro n isN
+      split { evaluate } { exact atZero[n] isN }
+    }
+    { intro x xs n b isN ranB
+      cases isSuccessor_returns[x :: xs] as [w ranW]
+      by_cases w = True as isSucc
+      { rewrite isSucc in ranW
+        exists (S :: n)
+        split { evaluate }
+        { intro r ranR keptR
+          split { evaluate } { exact atStep[n, r] isN keptR }
+        }
+      }
+      { exists n
+        split { exact isN }
+        { intro r ranR keptR
+          split { evaluate } { exact keptR }
+        }
+      }
+    }
+  }
+qed
+
+theorem hardy_keeps_what_its_steps_keep :
+  forall post a n.
+    keptByHardy(post) -> ordinal(a) -> numeral(n)
+    -> exists r. returns2(hardy, a, n, r) /\ returns2(post, n, r, True)
+proof
+  intro post a n kept aOk isN
+  exact what_steps_like_hardy_keeps_its_property_below_epsilon_zero[post, hardy, a, n]
+    (hardy_steps_like_hardy[post] kept) aOk isN
+qed
+
+-- Whether r is a numeral.
+def returnsNumeral = fun n r -> isNumber r
+
+theorem a_numeral_is_kept_by_hardy : keptByHardy(returnsNumeral)
+proof
+  split
+  { intro n r
+    cases isNumber_always_returns[r] as [w ran]
+    exists w
+    evaluate
+  }
+  { split
+    { intro n isN
+      evaluate
+    }
+    { intro n r isN kept
+      cases kept as [level call]
+      symex call depth 4 opaque isNumber
+      evaluate
+    }
+  }
+qed
+
+-- Every H_a with a below ε₀ returns a numeral on every numeral: by
+-- transfinite induction up to ε₀ for the family of propositions that
+-- says so of each a.
+theorem hardy_returns_a_numeral_below_epsilon_zero :
+  forall a n. ordinal(a) -> numeral(n) -> exists r. returns2(hardy, a, n, r) /\ numeral(r)
+proof
+  intro a n aOk isN
+  cases hardy_keeps_what_its_steps_keep[returnsNumeral, a, n] a_numeral_is_kept_by_hardy aOk isN
+    as [r ran kept]
+  exists r
+  split { exact ran }
+  { cases kept as [level call]
+    symex call depth 4 opaque isNumber
+    evaluate
+  }
+qed
+
+-- The diagonal n ↦ H_(tower n)(n), the Hardy function at ε₀, returns a
+-- numeral on every numeral. Peano arithmetic does not prove that: the
+-- function eventually dominates every function Peano arithmetic proves
+-- total (E. A. Cichon, Proc. Amer. Math. Soc. 87 (1983) 704-706,
+-- doi:10.1090/S0002-9939-1983-0687646-0). That fact is not proved here.
+theorem hardy_at_epsilon_zero_returns_a_numeral :
+  forall n. numeral(n) -> exists r. returns1(hardyAtEpsilonZero, n, r) /\ numeral(r)
+proof
+  intro n isN
+  cases a_tower_is_an_ordinal[n] as [t ranT tOk]
+  cases hardy_returns_a_numeral_below_epsilon_zero[t, n] tOk isN as [r ranR isR]
+  exists r
+  split { evaluate } { exact isR }
+qed

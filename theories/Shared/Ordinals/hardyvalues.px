@@ -1,0 +1,430 @@
+-- What the Hardy functions return: never less than their argument, and
+-- exactly k + m, n + n, 2^k · m and 2^n · n at k, ω, ω·k and ω².
+
+import hardy
+import ../Mathematics/arithmetic
+import ../Difference/clock
+
+theorem no_tree_is_its_own_successor : forall n. not (n = S :: n)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro same
+    have never := atom same
+    contradiction
+  }
+  { intro same
+    cases same as [sameHead sameTail]
+    rewrite sameHead in sameTail
+    exact forTail sameTail
+  }
+qed
+
+-- Whether r is a numeral no less than n.
+def noLessThan = fun n r -> if isNumber r then (if n == r then True else less n r) else False
+
+theorem being_no_less_is_kept_by_hardy : keptByHardy(noLessThan)
+proof
+  split
+  { intro n r
+    cases isNumber_always_returns[r] as [w tested]
+    by_cases w = True as isNum
+    { rewrite isNum in tested
+      by_cases n = r as same
+      { exists True
+        rewrite same
+        evaluate
+      }
+      { cases less_always_returns[r, n] as [v compared]
+        exists v
+        evaluate
+      }
+    }
+    { exists False
+      evaluate
+    }
+  }
+  { split
+    { intro n isN
+      evaluate
+    }
+    { intro n r isN kept
+      cases kept as [level call]
+      symex call depth 6 opaque isNumber less
+      { have differs := no_tree_is_its_own_successor[n]
+        have isNext := before_next isN
+        evaluate
+      }
+      { have later : before(S :: n, r) { evaluate }
+        have isR : tick(r) { evaluate }
+        have further := ticks_chain[r, n, S :: n] isR isN (next_tick isN) (before_next isN) later
+        by_cases n = r as same
+        { rewrite same
+          evaluate
+        }
+        { evaluate }
+      }
+    }
+  }
+qed
+
+-- H_a(n) ≥ n for every a below ε₀ and every numeral n.
+theorem hardy_is_no_less_than_its_argument :
+  forall a n.
+    ordinal(a) -> numeral(n) -> exists r. returns2(hardy, a, n, r) /\ numeral(r) /\ byTick(n, r)
+proof
+  intro a n aOk isN
+  cases hardy_keeps_what_its_steps_keep[noLessThan, a, n] being_no_less_is_kept_by_hardy aOk isN
+    as [r ran kept]
+  exists r
+  split { exact ran }
+  { cases kept as [level call]
+    symex call depth 6 opaque isNumber less
+    { split { evaluate } { left reflexivity } }
+    { split { evaluate } { right evaluate } }
+  }
+qed
+
+-- The finite notations: 0 taken k times, k. Each is a successor of the
+-- one before it.
+theorem a_finite_notation_steps_down_to_the_one_before :
+  forall k f m.
+    returns2(copies, Nil, k, f)
+    -> returns2(lowered, Nil :: f, m, f) /\ returns1(isSuccessor, Nil :: f, True)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro f m made
+    cases made as [level call]
+    symex call depth 4 opaque copies
+    split { evaluate } { evaluate }
+  }
+  { intro f m made
+    by_cases head = S as isS
+    { rewrite isS in made
+      cases made as [level call]
+      symex call depth 4 opaque copies
+      find Eval fuel env body shorter as rest
+      have restMade : returns2(copies, Nil, tail, shorter) { evaluate }
+      cases forTail[shorter, m] restMade as [restLowered restSucc]
+      split { evaluate } { evaluate }
+    }
+    { cases made as [level call]
+      symex call depth 4 opaque copies
+      split { evaluate } { evaluate }
+    }
+  }
+qed
+
+-- H_k(m) = k + m.
+theorem hardy_adds_at_the_finite_notations :
+  forall k m.
+    numeral(k) -> numeral(m)
+    -> exists f s. returns2(copies, Nil, k, f) /\ returns2(add, k, m, s) /\ returns2(hardy, f, m, s)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro m kOk mOk
+    cases kOk as [level testing]
+    symex testing depth 4 opaque isNumber
+    exists Nil m
+    split { evaluate } { split { evaluate } { evaluate } }
+  }
+  { intro m kOk mOk
+    cases kOk as [level testing]
+    symex testing depth 4 opaque isNumber
+    have tailOk : numeral(tail) { evaluate }
+    cases forTail[m] tailOk mOk as [shorter sum made added ran]
+    cases forTail[S :: m] tailOk (next_tick mOk) as [shorter2 sum2 made2 added2 ran2]
+    rewrite (evaluates_one_value made2 made) in ran2
+    have addedNext := adding_a_successor tailOk added
+    rewrite (evaluates_one_value added2 addedNext) in ran2
+    cases a_finite_notation_steps_down_to_the_one_before[tail, shorter, m] made as [low succ]
+    exists (Nil :: shorter) (S :: sum)
+    split { evaluate } { split { evaluate } { evaluate } }
+  }
+qed
+
+-- H_ω(n) = n + n.
+theorem hardy_at_omega_doubles :
+  forall n. numeral(n) -> exists s. returns2(add, n, n, s) /\ returns2(hardy, [[[]]], n, s)
+proof
+  intro n isN
+  cases hardy_adds_at_the_finite_notations[n, n] isN isN as [finite sum made added ran]
+  exists sum
+  split { exact added } { evaluate }
+qed
+
+-- Exponents put before a notation that is not 0 change neither what is
+-- left of it when it steps down nor whether it is a successor.
+
+theorem appending_a_pair_makes_a_pair :
+  forall p y ys u. returns2(append, p, y :: ys, u) -> exists z zs. u = z :: zs
+proof
+  intro p y ys u appended
+  cases appended as [level running]
+  symex running depth 4 opaque append
+  { exists y ys reflexivity }
+  { have isU : u = u { reflexivity }
+    find (first :: others) = whole as uParts
+    exists first others
+    reflexivity
+  }
+qed
+
+theorem lowering_after_exponents :
+  forall p y ys m t u v.
+    returns2(append, p, y :: ys, u) -> returns2(lowered, y :: ys, m, t) -> returns2(append, p, t, v)
+    -> returns2(lowered, u, m, v)
+proof
+  intro p
+  induction p as head tail forHead forTail
+  { intro y ys m t u v first lowering second
+    cases first as [level1 running1]
+    symex running1 depth 4 opaque append
+    cases second as [level2 running2]
+    symex running2 depth 4 opaque append
+    exact lowering
+  }
+  { intro y ys m t u v first lowering second
+    cases first as [level1 running1]
+    symex running1 depth 4 opaque append
+    have isU : u = u { reflexivity }
+    find (first1 :: others1) = whole1 as uParts
+    have tailFirst : returns2(append, tail, y :: ys, others1) { evaluate }
+    cases second as [level2 running2]
+    symex running2 depth 4 opaque append
+    have isV : v = v { reflexivity }
+    find (first2 :: others2) = whole2 as vParts
+    have tailSecond : returns2(append, tail, t, others2) { evaluate }
+    have tailLowered := forTail[y, ys, m, t, others1, others2] tailFirst lowering tailSecond
+    cases appending_a_pair_makes_a_pair tailFirst as [z zs isOthers]
+    rewrite isOthers in tailLowered
+    rewrite isOthers
+    evaluate
+  }
+qed
+
+theorem a_successor_after_exponents :
+  forall p y ys u w.
+    returns2(append, p, y :: ys, u) -> returns1(isSuccessor, y :: ys, w) -> returns1(isSuccessor, u, w)
+proof
+  intro p
+  induction p as head tail forHead forTail
+  { intro y ys u w first testing
+    cases first as [level running]
+    symex running depth 4 opaque append
+    exact testing
+  }
+  { intro y ys u w first testing
+    cases first as [level running]
+    symex running depth 4 opaque append
+    have isU : u = u { reflexivity }
+    find (first1 :: others1) = whole1 as uParts
+    have tailFirst : returns2(append, tail, y :: ys, others1) { evaluate }
+    have tailTesting := forTail[y, ys, others1, w] tailFirst testing
+    cases appending_a_pair_makes_a_pair tailFirst as [z zs isOthers]
+    rewrite isOthers in tailTesting
+    rewrite isOthers
+    evaluate
+  }
+qed
+
+theorem appending_nothing : forall p u. returns2(append, p, Nil, u) -> u = p
+proof
+  intro p
+  induction p as head tail forHead forTail
+  { intro u appended
+    cases appended as [level running]
+    symex running depth 4 opaque append
+    reflexivity
+  }
+  { intro u appended
+    cases appended as [level running]
+    symex running depth 4 opaque append
+    have isU : u = u { reflexivity }
+    find (first1 :: others1) = whole1 as uParts
+    have tailAppended : returns2(append, tail, Nil, others1) { evaluate }
+    rewrite (forTail[others1] tailAppended)
+    reflexivity
+  }
+qed
+
+-- x taken k + 1 times is x taken k times with x after it.
+theorem one_more_copy_goes_last :
+  forall k x c d. returns2(copies, x, k, c) -> returns2(copies, x, S :: k, d) -> returns2(append, c, [x], d)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro x c d first second
+    cases first as [level1 running1]
+    symex running1 depth 4 opaque copies
+    cases second as [level2 running2]
+    symex running2 depth 6 opaque copies
+    find Eval fuel env body rest as restRun
+    symex restRun depth 4 opaque copies
+    evaluate
+  }
+  { intro x c d first
+    by_cases head = S as isS
+    { rewrite isS in first
+      rewrite isS
+      cases first as [level1 running1]
+      symex running1 depth 4 opaque copies
+      find Eval fuel1 (tail :: env1) body1 rest1 as restRun1
+      have restMade1 : returns2(copies, x, tail, rest1) { evaluate }
+      have appended := forTail[x, rest1, c] restMade1 first
+      have secondAgain : returns2(copies, x, S :: S :: tail, x :: c) { evaluate }
+      intro second
+      rewrite (evaluates_one_value second secondAgain)
+      evaluate
+    }
+    { intro second
+      cases first as [level1 running1]
+      symex running1 depth 4 opaque copies
+      cases second as [level2 running2]
+      symex running2 depth 6 opaque copies
+      find Eval fuel env body rest as restRun
+      symex restRun depth 4 opaque copies
+      evaluate
+    }
+  }
+qed
+
+-- H_(p + j)(m) = H_p(m + j), for j finite put after the exponents of p.
+theorem hardy_after_a_finite_notation :
+  forall j p m f u s r.
+    numeral(j) -> ordinal(p) -> returns2(copies, Nil, j, f) -> returns2(append, p, f, u)
+    -> returns2(add, j, m, s) -> returns2(hardy, p, s, r) -> returns2(hardy, u, m, r)
+proof
+  intro j
+  induction j as head tail forHead forTail
+  { intro p m f u s r jOk pOk made appended added ran
+    cases jOk as [level testing]
+    symex testing depth 4 opaque isNumber
+    cases made as [level1 running1]
+    symex running1 depth 4 opaque copies
+    rewrite (appending_nothing appended)
+    cases added as [level2 running2]
+    symex running2 depth 4 opaque add
+    exact ran
+  }
+  { intro p m f u s r jOk pOk made appended added ran
+    cases tick_cases jOk as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead in made
+      rewrite isHead in added
+      rewrite <- isTail in tailOk
+      cases made as [level1 running1]
+      symex running1 depth 4 opaque copies
+      find Eval fuel1 (tail :: env1) body1 shorter as shorterRun
+      have shorterMade : returns2(copies, Nil, tail, shorter) { evaluate }
+      cases appending_to_an_ordinal_returns[p, shorter] pOk as [fewer appended2]
+      cases a_finite_notation_steps_down_to_the_one_before[tail, shorter, m] shorterMade
+        as [low succ]
+      have lowU :=
+        lowering_after_exponents[p, Nil, shorter, m, shorter, u, fewer] appended low appended2
+      have succU := a_successor_after_exponents[p, Nil, shorter, u, True] appended succ
+      cases added as [level2 running2]
+      symex running2 depth 4 opaque add
+      find Eval fuel2 (m :: tail :: env2) body2 partial as partialRun
+      have partialAdded : returns2(add, tail, m, partial) { evaluate }
+      have addedNext := adding_a_successor tailOk partialAdded
+      have ranTail :=
+        forTail[p, S :: m, shorter, fewer, S :: partial, r]
+          tailOk pOk shorterMade appended2 addedNext ran
+      cases appending_a_pair_makes_a_pair appended as [z zs isU]
+      rewrite isU in lowU
+      rewrite isU in succU
+      rewrite isU
+      evaluate
+    }
+  }
+qed
+
+theorem a_sum_of_numerals_is_a_numeral :
+  forall m n. numeral(m) -> numeral(n) -> exists s. returns2(add, m, n, s) /\ numeral(s)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro n mOk nOk
+    cases mOk as [level testing]
+    symex testing depth 4 opaque isNumber
+    exists n
+    split { evaluate } { exact nOk }
+  }
+  { intro n mOk nOk
+    cases tick_cases mOk as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      cases forTail[n] tailOk nOk as [s added sOk]
+      exists (S :: s)
+      split { evaluate } { exact next_tick sOk }
+    }
+  }
+qed
+
+-- m doubled k times: 2^k · m.
+def rec doubled = fun k m -> case k of { S :: j -> doubled j (add m m) ; _ -> m }
+
+-- H_(ω·k)(m) = 2^k · m, where ω·k is 1 taken k times.
+theorem hardy_at_omega_times_a_numeral_doubles_repeatedly :
+  forall k m.
+    numeral(k) -> numeral(m)
+    -> exists q r. returns2(copies, [Nil], k, q) /\ returns2(doubled, k, m, r) /\ returns2(hardy, q, m, r)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro m kOk mOk
+    cases kOk as [level testing]
+    symex testing depth 4 opaque isNumber
+    exists Nil m
+    split { evaluate } { split { evaluate } { evaluate } }
+  }
+  { intro m kOk mOk
+    cases tick_cases kOk as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      cases a_sum_of_numerals_is_a_numeral[m, m] mOk mOk as [twice added twiceOk]
+      cases forTail[twice] tailOk twiceOk as [p r made doubling ran]
+      have oneOk : ordinal([Nil]) { evaluate }
+      cases copies_of_an_ordinal[tail, [Nil]] oneOk as [p2 made2 pOk pBounds]
+      rewrite (evaluates_one_value made2 made) in pOk
+      cases copies_of_an_ordinal[S :: tail, [Nil]] oneOk as [q madeQ qOk qBounds]
+      have last := one_more_copy_goes_last[tail, [Nil], p, q] made madeQ
+      cases copies_of_an_ordinal[m, Nil] zero_is_an_ordinal as [t madeT tOk tBounds]
+      have lowOmega : returns2(lowered, [[Nil]], m, t) { evaluate }
+      cases appending_to_an_ordinal_returns[p, t] pOk as [v appendedV]
+      have lowQ := lowering_after_exponents[p, [Nil], Nil, m, t, q, v] last lowOmega appendedV
+      have notSucc : returns1(isSuccessor, [[Nil]], False) { evaluate }
+      have succQ := a_successor_after_exponents[p, [Nil], Nil, q, False] last notSucc
+      have ranV :=
+        hardy_after_a_finite_notation[m, p, m, t, v, twice, r] mOk pOk madeT appendedV added ran
+      cases appending_a_pair_makes_a_pair last as [z zs isQ]
+      exists q r
+      split { exact madeQ }
+      { split { evaluate }
+        { rewrite isQ in lowQ
+          rewrite isQ in succQ
+          rewrite isQ
+          evaluate
+        }
+      }
+    }
+  }
+qed
+
+-- H_(ω²)(n) = 2^n · n.
+theorem hardy_at_omega_squared :
+  forall n. numeral(n) -> exists r. returns2(doubled, n, n, r) /\ returns2(hardy, [[Nil, Nil]], n, r)
+proof
+  intro n isN
+  cases hardy_at_omega_times_a_numeral_doubles_repeatedly[n, n] isN isN as [q r made doubling ran]
+  exists r
+  split { exact doubling } { evaluate }
+qed
