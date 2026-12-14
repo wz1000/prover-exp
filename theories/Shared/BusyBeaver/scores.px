@@ -1,0 +1,231 @@
+import encoding
+
+define records(p) := feeds(p) /\ (forall i xs. emits(p, i, xs) -> exists r. priced(xs, r))
+define recorder(g) := forall x. tick(x) -> exists p. applies(g, x, p) /\ records(p)
+
+theorem weaving_transcripts :
+  forall p g. digitsOnly(p) -> recorder(g) -> records(weave(p, g))
+proof
+  intro p g digits family
+  cases digits as [total numbers]
+  split
+  { apply weaving_total_streams[p, g] split { exact total }
+    { intro i x event
+      cases family (numbers event) as [q build stream]
+      cases stream as [all costs]
+      exists q split { exact build } { exact all } } }
+  { intro i xs event
+    cases event as [isI result]
+    cases reading_a_visit[p, g, i, xs] result as [a n q t shape outer count choose inner]
+    have hit : emits(p, i, a) { split { exact isI } { exact outer } }
+    have isA := numbers hit
+    cases family isA as [child build stream]
+    cases stream as [all costs]
+    rewrite (evaluates_one_value choose build) in inner
+    cases each_prefix_has_a_history[i, p, a] isI total as [m past]
+    cases past as [isM small actual prior every]
+    rewrite (evaluates_one_value actual count) in isM
+    have seen : emits(child, n, t) { split { exact isM } { exact inner } }
+    cases costs seen as [r pricedTail]
+    rewrite shape exact pricing_a_nonempty_transcript isA pricedTail }
+qed
+
+theorem recording_nothing : recorder(emptyTrip)
+proof
+  intro x isX
+  exists (Clo [] code[i]([])) split { evaluate }
+  { split { intro i isI exists [] evaluate }
+    { intro i xs event cases event as [isI seen]
+      cases seen as [d run] symex run depth 3
+      exists 0 exact an_empty_transcript_costs_zero } }
+qed
+
+theorem every_iteration_is_recorded :
+  forall k f. tick(k) -> contestant(f) -> exists g. returns2(trips, k, f, g) /\ recorder(g)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro f number valid
+    cases number as [d run] symex run depth 5 opaque isNumber
+    exists emptyTrip split { evaluate } { exact recording_nothing } }
+  { intro f number valid
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have smaller : tick(rest) { evaluate }
+    cases ih smaller valid as [sub build family]
+    exists longerTrip(f, sub) split { exact building_a_longer_trip build }
+    { intro input ok
+      cases valid ok as [p start digits]
+      exists weave(p, sub) split
+      { exact beginning_a_longer_trip[f, input, sub, p] start }
+      { exact weaving_transcripts digits family } } }
+qed
+
+theorem recording_requests :
+  forall f. contestant(f) -> recorder(requested(f))
+proof
+  intro f valid a isA
+  cases tick_cases isA as [m shape isM]
+  { rewrite h
+    cases recording_nothing first_tick as [p start done]
+    exists p split { evaluate } { exact done } }
+  { rewrite shape
+    cases every_iteration_is_recorded isM valid as [g build family]
+    cases family (next_tick isM) as [p start done]
+    exists p split { cases start as [d run] symex run depth 1 evaluate } { exact done } }
+qed
+
+theorem recording_the_diagonal :
+  forall f x. contestant(f) -> tick(x) ->
+    exists p. returns2(diagonalTrip, f, x, p) /\ records(p)
+proof
+  intro f x valid isX
+  cases valid isX as [q start digits]
+  exists weave(q, requested(f)) split
+  { have make := preparing_a_request[f]
+    cases start as [d run] symex run depth 1 evaluate }
+  { exact weaving_transcripts digits (recording_requests valid) }
+qed
+
+notation printing(p) := Clo [p] code[i, p](encodeTrip (p i))
+
+def amplify = fun f x -> let p = diagonalTrip f x in fun i -> encodeTrip (p i)
+
+theorem preparing_the_printer :
+  forall f x p. returns2(diagonalTrip, f, x, p) -> returns2(amplify, f, x, printing(p))
+proof
+  intro f x p start evaluate
+qed
+
+theorem printing_one_transcript :
+  forall p i xs r. applies(p, i, xs) -> applies(encodeTrip, xs, r) -> applies(printing(p), i, r)
+proof
+  intro p i xs r event codeOf
+  cases event as [d run] symex run depth 1 evaluate
+qed
+
+theorem each_printed_number_decodes :
+  forall p i r. records(p) -> emits(printing(p), i, r) -> exists xs. emits(p, i, xs) /\ priced(xs, r)
+proof
+  intro p i r stream event
+  cases stream as [total codes] cases event as [isI seen]
+  cases total isI as [xs trial]
+  have hit : emits(p, i, xs) { split { exact isI } { exact trial } }
+  cases codes hit as [m cost]
+  cases cost as [isM encode decode larger]
+  rewrite (evaluates_one_value seen (printing_one_transcript trial encode))
+  exists xs split { exact hit } { exact cost }
+qed
+
+theorem the_printer_produces_numbers :
+  forall p. records(p) -> digitsOnly(printing(p))
+proof
+  intro p stream
+  cases stream as [total codes]
+  split
+  { intro i isI
+    cases total isI as [xs trial]
+    have hit : emits(p, i, xs) { split { exact isI } { exact trial } }
+    cases codes hit as [m cost]
+    cases cost as [isM encode decode larger]
+    exists m exact printing_one_transcript trial encode }
+  { intro i r event
+    cases each_printed_number_decodes stream event as [xs hit cost]
+    cases cost as [isR encode decode larger] exact isR }
+qed
+
+theorem a_recurring_printout_decodes_to_a_recurring_transcript :
+  forall p r. records(p) -> recurs(printing(p), r) ->
+    exists xs. recurs(p, xs) /\ priced(xs, r)
+proof
+  intro p r stream often
+  cases often first_tick as [i event level]
+  cases each_printed_number_decodes stream event as [xs hit cost]
+  cases cost as [isR encode decode larger]
+  exists xs split
+  { intro b isB
+    cases often isB as [j again after]
+    cases each_printed_number_decodes stream again as [ys seen price]
+    cases price as [number written read bound]
+    rewrite (evaluates_one_value decode read)
+    exists j split { exact seen } { exact after } }
+  { exact cost }
+qed
+
+theorem the_printer_preserves_a_sole_answer :
+  forall p xs. records(p) -> soleAnswer(p, xs) ->
+    exists r. priced(xs, r) /\ soleAnswer(printing(p), r)
+proof
+  intro p xs stream answer
+  cases stream as [total codes] cases answer as [ready often unique]
+  cases often first_tick as [i event level]
+  cases codes event as [r cost]
+  cases cost as [isR encode decode larger]
+  cases the_printer_produces_numbers stream as [runs numbers]
+  exists r split { exact cost }
+  { split { exact runs }
+    { split
+      { intro b isB
+        cases often isB as [j again after]
+        cases again as [isJ hit]
+        exists j split
+        { split { exact isJ } { exact printing_one_transcript hit encode } }
+        { exact after } }
+      { intro m repeats
+        cases a_recurring_printout_decodes_to_a_recurring_transcript stream repeats
+          as [ys infinite price]
+        cases price as [isM written read bound]
+        rewrite (unique infinite) in written exact evaluates_one_value written encode } } }
+qed
+
+theorem the_diagonal_score_beats_the_last_answer :
+  forall f x p a. contestant(f) -> decisive(f) -> tick(x) -> applies(f, x, p) -> soleAnswer(p, a) ->
+    exists k g t y r. tick(k) /\ requests(a, k) /\ returns2(amplify, f, x, g) /\
+      soleAnswer(g, r) /\ route(f, S :: k, x :: a :: t, y) /\ priced(a :: t, r) /\ before(y, r)
+proof
+  intro f x p a valid solves isX start answer
+  cases an_answer_can_choose_the_iteration_count valid solves isX start answer
+    as [k stream t y isK wanted build only way]
+  cases recording_the_diagonal valid isX as [q actual ready]
+  rewrite (evaluates_one_value actual build) in ready
+  cases the_printer_preserves_a_sole_answer ready only as [r cost result]
+  cases cost as [isR encode decode larger]
+  cases way as [finish links]
+  cases larger isK (a_tail_after_one_step finish) as [isY smaller]
+  exists k printing(stream) t y r
+  split { exact isK }
+  { split { exact wanted }
+    { split { exact preparing_the_printer build }
+      { split { exact result }
+        { split { exact way } { split { exact cost } { exact smaller } } } } } }
+qed
+
+notation amplified(f) :=
+  Clo [f] code[x, f](let p = diagonalTrip f x in fun i -> encodeTrip (p i))
+
+theorem the_amplified_program :
+  forall f. applies(amplify, f, amplified(f))
+proof
+  intro f evaluate
+qed
+
+theorem running_the_amplified_program :
+  forall f x g. returns2(amplify, f, x, g) -> applies(amplified(f), x, g)
+proof
+  intro f x g run cases run as [d call] symex call depth 2 opaque diagonalTrip evaluate
+qed
+
+theorem amplification_is_closed :
+  forall f. contestant(f) -> contestant(amplified(f)) /\ (decisive(f) -> decisive(amplified(f)))
+proof
+  intro f valid split
+  { intro x isX
+    cases recording_the_diagonal valid isX as [p build stream]
+    exists printing(p) split
+    { exact running_the_amplified_program (preparing_the_printer build) }
+    { exact the_printer_produces_numbers stream } }
+  { intro solves x isX
+    cases solves isX as [p a start answer]
+    cases the_diagonal_score_beats_the_last_answer valid solves isX start answer
+      as [k g t y r isK wanted build only way cost smaller]
+    exists g r split { exact running_the_amplified_program build } { exact only } }
+qed
