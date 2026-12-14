@@ -43,10 +43,11 @@ private
   nth-sem (t ∷ ts) zero otherwise η = refl
   nth-sem (t ∷ ts) (suc i) otherwise η = nth-sem ts i otherwise η
 
-  place-sem : ∀ actual (η : Env 0) x → ⟦ place actual x ⟧ᵗ η ≡ fill (⟦ actual ⟧ˢ η) η x
-  place-sem actual η (free (slot i)) = nth-sem actual i (var (free (slot i))) η
-  place-sem actual η (free (named x)) = refl
+place-sem : ∀ actual (η : Env 0) x → ⟦ place actual x ⟧ᵗ η ≡ fill (⟦ actual ⟧ˢ η) η x
+place-sem actual η (free (slot i)) = nth-sem actual i (var (free (slot i))) η
+place-sem actual η (free (named x)) = refl
 
+private
   either→ : ∀ ps (ρ : Env 0) → ⟦ fold1 Or ps ⟧ ρ → Any (λ p → ⟦ p ⟧ ρ) ps
   either→ (p ∷ []) ρ h = here h
   either→ (p ∷ q ∷ ps) ρ (inj₁ h) = here h
