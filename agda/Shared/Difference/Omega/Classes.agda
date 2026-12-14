@@ -62,6 +62,12 @@ Represents p r = ∀ e q → Iff (Test p e q) (Reports r e q)
 coded : Code → Code → Tree → Maybe ℕ
 coded p e z = report p e (nat z)
 
+-- From basic opens to demands, one index at a time.
+demands : Opens → Family
+demands U k z with U k (nat (left z)) (right z)
+... | nothing = nothing
+... | just v = just (nat (left z) , v ∷ [])
+
 represents : ∀ p → Represents p (coded p)
 represents p e q =
   (λ { (s , hit) → num s , subst (λ n → report p e n ≡ just q) (sym (decode s)) hit }) ,
@@ -80,12 +86,6 @@ module Over (S : Space) where
   ... | just (r , F) with r ≟ℕ q
   ...   | yes _ = meet F (right z)
   ...   | no _ = nothing
-
-  -- From basic opens to demands, one index at a time.
-  demands : Opens → Family
-  demands U k z with U k (nat (left z)) (right z)
-  ... | nothing = nothing
-  ... | just v = just (nat (left z) , v ∷ [])
 
   basic-sound : ∀ V k x q → InOpen (basic V) k x q → Covers (V k) (E x) q
   basic-sound V k x q (z , v , hit , ev) with V k (left z) in found

@@ -72,6 +72,7 @@ import Shared.Difference.Omega.Arrays
 import Shared.Difference.Omega.Classes
 import Shared.Difference.Omega.CompileBack
 import Shared.Difference.Omega.Correctness
+import Shared.Difference.Omega.Effective
 import Shared.Difference.Omega.Enumerate
 import Shared.Difference.Omega.Examples
 import Shared.Difference.Omega.Forward
@@ -79,6 +80,8 @@ import Shared.Difference.Omega.General
 import Shared.Difference.Omega.Levels
 import Shared.Difference.Omega.Machine
 import Shared.Difference.Omega.Numbering
+import Shared.Difference.Omega.PX.Backward
+import Shared.Difference.Omega.PX.Classes
 import Shared.Difference.Omega.PX.Codes
 import Shared.Difference.Omega.PX.Evaluator
 import Shared.Difference.Omega.PX.Fixed

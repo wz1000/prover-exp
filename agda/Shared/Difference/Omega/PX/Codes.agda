@@ -18,7 +18,8 @@ open import Data.Product using (Σ; _×_; _,_; proj₁; proj₂)
 open import Data.String using (String)
 open import Data.String.Properties using () renaming (_≟_ to _≟ˢ_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; cong₂; subst)
-open import Relation.Nullary using (Dec; yes; no; does; _×-dec_)
+open import Relation.Nullary using (Dec; yes; no; does)
+open import Relation.Nullary.Decidable using (_×?_)
 
 open import Shared.Kernel.Syntax
 
@@ -41,7 +42,7 @@ small? : ∀ t → Dec (Small t)
 small? (atom s) with member s alphabet
 ... | true = yes _
 ... | false = no λ ()
-small? (x ∙ y) = small? x ×-dec small? y
+small? (x ∙ y) = small? x ×? small? y
 
 small-irrelevant : ∀ t (p q : Small t) → p ≡ q
 small-irrelevant (atom s) p q = T-irrelevant p q

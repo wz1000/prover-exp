@@ -34,11 +34,11 @@ reportᶜ p e s = report (proj₁ p) (proj₁ e) s
 
 module C = Stages stageᶜ reportᶜ
 
-private
-  histories : ∀ e s → C.history e s ≡ Read.history (proj₁ e) s
-  histories e zero = refl
-  histories e (suc s) = cong (stage (proj₁ e) s ++_) (histories e s)
+histories : ∀ e s → C.history e s ≡ Read.history (proj₁ e) s
+histories e zero = refl
+histories e (suc s) = cong (stage (proj₁ e) s ++_) (histories e s)
 
+private
   bests : ∀ p e s → C.best p e s ≡ Read.best (proj₁ p) (proj₁ e) s
   bests p e zero = refl
   bests p e (suc s) = cong (λ b → better b (report (proj₁ p) (proj₁ e) s)) (bests p e s)

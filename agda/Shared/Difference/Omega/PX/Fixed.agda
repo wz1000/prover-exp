@@ -61,13 +61,13 @@ module Switching (p a i j : Tree) where
 
   within : ∀ n d x → x ∈ elements (batch (run d e (numeral n))) → Read.Switch p e a i j x
   within n d x seen with run d e (numeral n) in found | seen
-  ... | just v | there rewrite unique (numeral d , sound d Nil _ found) (fixes p a i j n) =
-    n , subst (x ∈_) (elements-history (chosen-at n) n) there
+  ... | just v | member rewrite unique (numeral d , sound d Nil _ found) (fixes p a i j n) =
+    n , subst (x ∈_) (elements-history (chosen-at n) n) member
 
   to : ∀ x → Read.W e x → Read.Switch p e a i j x
   to x w with Read.appears e x w
   ... | s , seen with diagonal s | seen
-  ...   | n , d | there = within n d x there
+  ...   | n , d | member = within n d x member
 
   from : ∀ x → Read.Switch p e a i j x → Read.W e x
   from x (n , mem) with fixes p a i j n
