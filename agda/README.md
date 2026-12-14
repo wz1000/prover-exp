@@ -110,7 +110,8 @@ needs to be told how much heap it may use, for instance `+RTS -M11g -RTS`.
 | `LevelFormulas`, `LevelStages`, `LevelBounded`, `LevelLemmas` | The type predicates of level 0 read at stages below Γ₀, in a calculus given abstractly: its cuts eliminated predicatively, it is consistent and bounded by φ(ε₀, 0); a formula beside its negation, and stages moved. |
 | `LevelEmbedding` | The proofs of level 0 as derivations of `Tait` beside four closure axioms of the type predicates of level 0, which are left open. |
 | `LevelKernel`, `LevelNumerals` | The calculus with stages for the kernel: members of Nat decided, the other atoms of level 0 complex with the kernel's clauses; the raising hypothesis; the clauses of members of Nat true or false. |
-| `LevelTranslation`, `LevelConsistent` | Those derivations read at stages; so, given the raising hypothesis, the proofs of level 0 are consistent, prove induction along no order as long as φ(ε₀, 0), and find types only below the stage ε₀. |
+| `LevelInstances`, `LevelRaising` | Derivations of that calculus built along a formula at trees; the raising hypothesis derived for every clause but the families over a domain other than Nat and Tree, for some of which it is false in the model of the stages. |
+| `LevelTranslation`, `LevelConsistent` | Those derivations read at stages; so, given the raising hypothesis for the families left, the proofs of level 0 are consistent, prove induction along no order as long as φ(ε₀, 0), and find types only below the stage ε₀. |
 | `DenoteLists`, `DenoteCantor`, `DenoteVeblen`, `DenotePowers`, `DenoteTowers`, `DenoteEpsilon`, `DenoteSums`, `DenoteEpsilonFunction`, `DenoteAgreement` | The notation programs of the language's ordinal theorems as functions on trees, and the ordinals their orders are laid along. |
 
 The clauses of the type predicates are not an inductive definition:
@@ -590,11 +591,13 @@ height (`identity`, `restage`).
 
 ### The proofs of level 0, at stages
 
-`LevelEmbedding`, `LevelKernel`, `LevelTranslation`, `LevelNumerals`
-and `LevelConsistent` apply the calculus with stages to the kernel. The
-fragment (`level-zero`) has every rule, a predicate folded only when it
-is evaluation or a type predicate of level 0. Excluded middle and the
-model of the types are not used; one lemma is a hypothesis.
+`LevelEmbedding`, `LevelKernel`, `LevelTranslation`, `LevelNumerals`,
+`LevelInstances`, `LevelRaising` and `LevelConsistent` apply the
+calculus with stages to the kernel. The fragment (`level-zero`) has
+every rule, a predicate folded only when it is evaluation or a type
+predicate of level 0. Excluded middle and the model of the types are
+not used; one lemma is a hypothesis for some of the clauses, and for
+some of those it is false.
 
 First the proofs become derivations of `Tait` (`LevelEmbedding`). An
 atom of evaluation is decided by evaluating, one of a type predicate of
@@ -634,21 +637,65 @@ Raising = ∀ k ts → Complex k ts → ∀ δ₁ δ₂ γ θ → δ₁ ⊕ gap 
 What an atom unfolds to at a pair of stages gives its clause with what
 the clause assumes read at any stage above. The only things a clause of
 level 0 assumes are members of the domain of a family, in the clauses of
-the four types that bind and in those of members of Pi and Isect; the
-other disjuncts read the same at every such stage, or are false by their
-equations. For a family, the hypothesis says that a member of a domain
-found a type at δ₁, at whatever stage it was found a member, is one at
-δ₁ + 1. In the model of the stages that is so because at each stage the
-types are partial equivalence relations, as `Types` proves them in the
-model; as derivations with stages this is not proved here. The clauses
-of members of Nat are true or false outright (`LevelNumerals`).
+the four types that bind and in those of members of Pi and Isect. The
+clauses of members of Nat are true or false outright (`LevelNumerals`).
+
+`LevelRaising` writes the two clauses out (they are the kernel's by
+`refl`) and derives the hypothesis for every other clause: there each
+disjunct reads the same at the two stages, having no negative atom of
+level 0, or is false by an equation, the arguments not matching its
+pattern. `LevelInstances` builds such derivations along a formula whose
+variables are given trees, at heights that do not depend on the stages.
+For a family, the hypothesis says that a member of a domain found a
+type at δ₁, at whatever stage it was found a member, is one at δ₁ + 1
+(at δ₁ for members of Pi and Isect, whose type is found at δ₁). For Nat
+and Tree that is derived too: a numeral is a member of Nat at every
+stage, a tree one of Tree at every stage from 1, and nothing else is.
+What is left is the hypothesis for the families over other domains:
+
+```agda
+data Hard : Kind → List (Term 0) → Set where
+  type-hard : Binder s → ∀ d f d′ f′ → ¬ Base d → Hard type (lift (former′ s d f) ∷ lift (former′ s d′ f′) ∷ [])
+  member-hard : Pointwise s → ∀ d f a b → ¬ Base d → Hard member (lift (former′ s d f) ∷ lift a ∷ lift b ∷ [])
+
+RaisingHard = ∀ k ts → Hard k ts → RaisingAt k ts
+raising : RaisingHard → Raising
+```
+
+where `Binder` holds of Pi, Isect, Sigma and Set, `Pointwise` of Pi and
+Isect, `Base` of Nat and Tree, and `RaisingAt k ts` is the body of
+`Raising` at `k` and `ts`.
+
+For the families of types that hypothesis is false in the model of the
+stages, in which an atom holds at a stage when what it unfolds to holds
+at some pair below and every derivation's sequent holds; so it has no
+derivation. The argument is on paper, not in Agda. An identity type
+reads the members of its first type, and a member is found only at a
+stage above that at which its type is found equal to itself. Let B be
+Pi Nat (λ_. Tree), found a type at 4 with its members at 5, f and g two
+programs giving the same trees at the numerals, and h a program giving
+at each x a program that gives what f gives and is different for each x.
+Then t = Pi B (λ_. Id B f f) is found equal to itself at 7, while
+t′ = Pi B (λx. Id B (h x) (h x)) is found equal to itself, to t and t
+to it only at 8, as `Id B (h x) (h x)` is found equal to
+`Id B (h y) (h y)` only once `h x` and `h y` are found one member of B;
+the members of t come at 8 and those of t′ at 9. For c and u two programs giving Refl,
+`Id t c c` is found equal to `Id t′ u u` at 10 but `Id t′ u u` to
+`Id t c c` only at 11: symmetry fails at a stage. With G giving
+`Id t′ u u` at f and `Id t c c` elsewhere, d = Pi B G is found equal to
+d′ = Pi B (λ_. Id t′ u u) at 11 but to itself only at 12, so d has no
+member at 12 and has members at 13. The clause of
+T(Pi d (λ_. Nat), Pi d′ (λ_. Tree)) read at (0, 11) and at (12, 12)
+holds, as d has no member there, and read at (13, 12) does not: the
+hypothesis for δ₁ = 11, δ₂ = 12 and γ = θ = 13 is false. Whether it holds
+for the members of Pi and Isect over other domains is not settled.
 
 All the stages are β + x with x below ω^α; from 0 they stay below ε₀,
 the heights below ω^ω^τ and the cuts below ω^τ, for τ = ω^α. With
 `LevelBounded` (`LevelConsistent`):
 
 ```agda
-Raises = ∀ η → LevelKernel.Raising η
+Raises = ∀ η → LevelRaising.RaisingHard η
 
 consistent-level-zero : Raises → ∀ π → level-zero π ≡ true → check π ≡ just ([] ⊦ Bot) → ⊥
 not-along-φ-ε₀-level-zero :
@@ -678,13 +725,15 @@ the stages relative to the set out of reach.
 
 What this does not say:
 
-- `Raising` is a hypothesis, derived for no atom. For atoms of the types
-  Nat, Tree and Id and of members of Tree, Sigma, Set and Id it asks
-  only that the disjunct that can hold be read beside itself, the others
-  being false by their equations; for the binding types and members of
-  Pi and Isect it asks for the persistence of membership, which needs
-  the partial equivalences at each stage as derivations, as `Types` has
-  them in the model.
+- The three theorems assume `RaisingHard`, which is false for some
+  families of types; until the calculus is changed they give nothing.
+  A change would have to make a domain found a type have all its
+  members by the next stage: for instance fold a family over d only
+  when T(d, d) has been found, and show that a type found equal to
+  itself has all its members at the next stage (not established), with
+  the translation deriving T(d, d) from the T(d, d′) a proof gives at
+  some higher stage. That needs the symmetry and transitivity of the
+  stages up to a rise in stage, as derivations; not done.
 - The bound on induction is for orders with no atom of level 0.
 - The checker of the whole logic is not covered: only proofs that fold
   no type predicate of another level.

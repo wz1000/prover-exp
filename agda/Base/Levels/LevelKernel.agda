@@ -199,11 +199,10 @@ open import Base.Levels.LevelLemmas
 
 -- What a complex atom unfolds to at two stages, read at a third with what
 -- it assumes at any stage above: what it assumes of the members of a type
--- found at δ₁ is assumed at δ₁ + 1 and holds there, whatever stage they
--- were found members at. This is what reading a clause twice is for; it
--- holds in the model of the stages because a member of a type at any stage
--- is one at the stage after the type's, which is proved from the types
--- being partial equivalence relations at each stage, as in `Types`.
+-- found at δ₁ is assumed at δ₁ + 1, and the hypothesis is that it then
+-- holds whatever stage they were found members at. `LevelRaising` derives
+-- it for every clause but the families over domains other than Nat and
+-- Tree; for some of those it is false in the model of the stages.
 Raising : Set
 Raising =
   ∀ k ts → Complex k ts → ∀ δ₁ δ₂ γ θ → δ₁ ⊕ gap k ≤ δ₂ → δ₂ ≤ γ → δ₂ < θ
