@@ -1,8 +1,8 @@
--- | Derived rules of the logic. Nothing here is trusted: every theorem is
--- made by 'Kernel.Thm.by'.
+-- | Derived rules. Every theorem is made by 'Kernel.Thm.byWith'.
 module Tactic
   ( Tactic
   , runTactic
+  , runTacticWith
   , Failure (..)
   , failure
   , failWith
@@ -71,7 +71,8 @@ failure = \case
   Reported message -> pretty message
 
 data Progress = Progress
-  { names :: Set Name
+  { logic :: Logic
+  , names :: Set Name
   -- ^ The variable names in use.
   , counted :: Int
   , kept :: Map Text Thm
@@ -86,7 +87,10 @@ instance MonadFail Tactic where
   fail = failWith . Text.pack
 
 runTactic :: Tactic a -> Either Failure a
-runTactic (Tactic m) = evalStateT m (Progress mempty 0 mempty)
+runTactic = runTacticWith defaultLogic
+
+runTacticWith :: Logic -> Tactic a -> Either Failure a
+runTacticWith logic (Tactic m) = evalStateT m (Progress logic mempty 0 mempty)
 
 -- | A theorem that depends on nothing around it, proved the first time
 -- it is asked for under the name and kept for the times after. Its proof
@@ -170,7 +174,9 @@ locally (Tactic m) = Tactic $ do
   pure result
 
 rule :: Rule Thm -> Tactic Thm
-rule = Tactic . lift . first Rejected . by
+rule r = Tactic $ do
+  s <- get
+  lift (first Rejected (byWith s.logic r))
 
 assume :: Fm0 -> Tactic Thm
 assume = rule . Assume

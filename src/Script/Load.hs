@@ -1,4 +1,4 @@
--- | Files: definitions to evaluate, names to give, theorems to prove, and
+-- | Files with definitions to evaluate, names to give, theorems to prove, and
 -- other files to take all of those from.
 --
 -- A file written for a level can be imported at another: every level in
@@ -12,7 +12,9 @@ module Script.Load
   , Loader
   , load
   , loadAt
+  , loadAtWith
   , loadMore
+  , loadMoreWith
   , loadSource
   ) where
 
@@ -30,7 +32,7 @@ import Data.Text.Read qualified as Text
 import System.FilePath (normalise, takeDirectory, (<.>), (</>))
 
 import Encode qualified
-import Kernel.Thm (Rule (Cited), Thm, by)
+import Kernel.Thm (Logic, Rule (Cited), Thm, byWith, defaultLogic)
 import Script.Elaborate (Scope (..))
 import Script.Elaborate qualified as Elaborate
 import Script.Run
@@ -48,11 +50,10 @@ data Loaded = Loaded
   -- ^ The file's own theorems, latest first.
   }
 
--- | The files read, and those checked, by file and the number of levels
--- it is raised.
+-- | Parsed files are shared. Checked files also depend on the logic and level.
 data Loader = Loader
   { parsed :: Map FilePath [Decl]
-  , checked :: Map (FilePath, Int) Loaded
+  , checked :: Map (Logic, FilePath, Int) Loaded
   }
 
 instance Semigroup Loader where
@@ -72,7 +73,11 @@ load textOf budget = loadAt textOf budget Nothing
 -- | Check a file as 'load' does, or at the given level if it is written
 -- for one.
 loadAt :: Monad m => (FilePath -> m (Maybe Text)) -> Int -> Maybe Int -> FilePath -> m (Either Text Loaded)
-loadAt textOf budget at path = evalStateT (runExceptT (checking textOf budget at (normalise path))) mempty
+loadAt = loadAtWith defaultLogic
+
+loadAtWith :: Monad m => Logic -> (FilePath -> m (Maybe Text)) -> Int -> Maybe Int -> FilePath -> m (Either Text Loaded)
+loadAtWith logic textOf budget at path =
+  evalStateT (runExceptT (checking logic textOf budget at (normalise path))) mempty
 
 -- | Check a file as 'load' does, but for what is already read and
 -- checked; return it, and what is read and checked now.
@@ -83,14 +88,24 @@ loadMore
   -> Loader
   -> FilePath
   -> m (Either Text (Loaded, Loader))
-loadMore textOf budget before path = do
-  (outcome, after) <- runStateT (runExceptT (checking textOf budget Nothing (normalise path))) before
+loadMore = loadMoreWith defaultLogic
+
+loadMoreWith
+  :: Monad m
+  => Logic
+  -> (FilePath -> m (Maybe Text))
+  -> Int
+  -> Loader
+  -> FilePath
+  -> m (Either Text (Loaded, Loader))
+loadMoreWith logic textOf budget before path = do
+  (outcome, after) <- runStateT (runExceptT (checking logic textOf budget Nothing (normalise path))) before
   pure ((,after) <$> outcome)
 
 -- | Check a file, at a level if given, and the files it imports, unless
 -- checked already.
-checking :: forall m. Monad m => (FilePath -> m (Maybe Text)) -> Int -> Maybe Int -> FilePath -> Loading m Loaded
-checking textOf budget at path = case at of
+checking :: forall m. Monad m => Logic -> (FilePath -> m (Maybe Text)) -> Int -> Maybe Int -> FilePath -> Loading m Loaded
+checking logic textOf budget at path = case at of
   Nothing -> file [] (path, 0)
   Just n -> written path >>= maybe (throwE (noLevel path)) (\(w, _) -> file [] (path, n - w))
   where
@@ -114,7 +129,7 @@ checking textOf budget at path = case at of
     file importers key@(path', raised)
       | key `elem` importers = throwE (Text.pack path' <> " imports itself, directly or not")
       | otherwise =
-          lift (gets (Map.lookup key . (.checked))) >>= \case
+          lift (gets (Map.lookup (logic, path', raised) . (.checked))) >>= \case
             Just loaded -> pure loaded
             Nothing -> do
               decls <- declarations path'
@@ -125,7 +140,7 @@ checking textOf budget at path = case at of
                 _ -> except (first ((Text.pack path' <> ": ") <>) (traverse (raise raised) decls))
               seen <- foldM (declare (key : importers) path' raised (maybe 0 fst level)) nothing decls'
               loaded <- renamed raised seen
-              lift (modify (\s -> s{checked = Map.insert key loaded s.checked}))
+              lift (modify (\s -> s{checked = Map.insert (logic, path', raised) loaded s.checked}))
               pure loaded
 
     nothing = Loaded (Context mempty mempty mempty mempty mempty) mempty []
@@ -169,8 +184,8 @@ checking textOf budget at path = case at of
         declared "define" name (Context globals notations (Map.insert name abbreviation abbreviations) theorems encoded)
       Theorem name written' script -> do
         statement <- about name (Elaborate.formula closed written')
-        unnamed <- about name (prove loaded.context statement script)
-        thm <- about name (first (const "cannot be named") (by (Cited (atLevel name (level + raised) level) unnamed)))
+        unnamed <- about name (proveWith logic loaded.context statement script)
+        thm <- about name (first (const "cannot be named") (byWith logic (Cited (atLevel name (level + raised) level) unnamed)))
         let withIt = Context globals notations abbreviations (Map.insert name thm theorems)
         added <- declared "theorem" name (withIt (Map.insert name (Encode.theorem thm) encoded))
         pure (Loaded added.context added.origins ((name, thm) : loaded.proved))

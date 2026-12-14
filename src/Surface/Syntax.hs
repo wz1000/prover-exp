@@ -87,6 +87,7 @@ data Formula
 -- | Something already proved, or what follows from such things.
 data Fact
   = Known Name
+  | MarkovAxiom
   | -- | The hypothesis of this shape, or else a theorem of it.
     The Formula
   | -- | A universal fact at particular trees.

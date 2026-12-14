@@ -1,7 +1,5 @@
 import markov
-
-define markovNil() :=
-  forall c. not (not evaluates(Nil, c, Nil)) -> evaluates(Nil, c, Nil)
+import ../theories/markovnil
 
 theorem nil_from_raw :
   markovAtAnyDepth() -> markovNil()

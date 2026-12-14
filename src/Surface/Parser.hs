@@ -293,7 +293,12 @@ fact :: Parser Fact
 fact = foldl1 From <$> some simpleFact
   where
     simpleFact = do
-      base <- choice [Known <$> name, The <$ keyword "the" <*> parens formula, parens fact]
+      base <- choice
+        [ Known <$> name
+        , MarkovAxiom <$ keyword "MarkovNil"
+        , The <$ keyword "the" <*> parens formula
+        , parens fact
+        ]
       foldl At base <$> many (brackets (term `sepBy1` symbol ","))
 
 step :: Parser Step
