@@ -1,0 +1,62 @@
+import higher
+
+define contends(stock, n, r) :=
+  exists i f g. tick(i) /\ slot(n, stock, i, Some f) /\ applies(f, n, g) /\
+    digitsOnly(g) /\ soleAnswer(g, r)
+
+define champion(stock, n, w) :=
+  contends(stock, n, w) /\ (forall r. contends(stock, n, r) -> byTick(r, w))
+
+theorem a_contender_prints_a_number :
+  forall stock n r. contends(stock, n, r) -> tick(r)
+proof
+  intro stock n r entry
+  cases entry as [i f g isI present call digits answer]
+  cases answer as [ready often unique]
+  exact recurring_digits_are_numerals digits often
+qed
+
+theorem the_amplifier_competes :
+  forall stock n a i. allBudgetsScore(stock) -> tick(n) -> beepingScore(stock, n, a) ->
+    tick(i) -> slot(n, stock, i, Some amplified(contest(stock))) ->
+    exists xs y r. contends(stock, n, r) /\ scorePath(stock, a, n :: xs, y) /\
+      tick(y) /\ before(y, r)
+proof
+  intro stock n a i scores isN best isI present
+  cases the_higher_beaver_beats_the_self_selected_iterate scores isN best
+    as [g t y r call answer cost way high larger]
+  cases the_higher_beaver_always_produces_numbers[stock] as [made valid]
+  cases valid isN as [p program digits]
+  rewrite (evaluates_one_value program call) in digits
+  cases way as [finish links]
+  cases best as [last guests] cases last as [isA never]
+  have isY := inputs_on_a_priced_path_are_numbers isN cost isA finish
+  exists (a :: t) y r split
+  { exists i amplified(contest(stock)) g split { exact isI }
+    { split { exact present }
+      { split { exact call } { split { exact digits } { exact answer } } } } }
+  { split { exact way } { split { exact isY } { exact larger } } }
+qed
+
+theorem every_larger_champion_beats_the_self_selected_iterate :
+  forall stock. hasStock(stock, amplified(contest(stock))) ->
+    exists b. tick(b) /\
+      (forall n a w. allBudgetsScore(stock) -> tick(n) -> byTick(b, n) ->
+        beepingScore(stock, n, a) -> champion(stock, n, w) ->
+        exists xs y. scorePath(stock, a, n :: xs, y) /\ before(y, w))
+proof
+  intro stock enough
+  cases every_program_over_the_stock_has_a_permanent_slot enough as [i b program]
+  cases program as [isI isB present]
+  exists b split { exact isB }
+  { intro n a w scores isN large best winner
+    cases winner as [entry beats]
+    cases the_amplifier_competes scores isN best isI (present isN large)
+      as [xs y r contender path isY lower]
+    exists xs y split { exact path }
+    { cases beats contender as [d run]
+      { rewrite <- h exact lower }
+      { have strict : before(r, w) { exists d exact run }
+        exact ticks_chain (a_contender_prints_a_number entry) isY
+          (a_contender_prints_a_number contender) lower strict } } }
+qed
