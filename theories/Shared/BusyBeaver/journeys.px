@@ -1,0 +1,198 @@
+import composition
+
+def rec skipAnswers = fun k xs -> case k of
+  { 0 -> xs
+  ; S :: n -> case xs of { x :: rest -> skipAnswers n rest } }
+
+define follows(f, a, b) := exists p. applies(f, a, p) /\ recurs(p, b)
+
+define route(f, k, xs, y) :=
+  returns2(skipAnswers, k, xs, [y]) /\
+  (forall i. tick(i) -> before(i, k) ->
+    exists a b rest. returns2(skipAnswers, i, xs, a :: b :: rest) /\ follows(f, a, b))
+
+theorem following_an_empty_route :
+  forall f x. route(f, 0, [x], x)
+proof
+  intro f x split { evaluate }
+  { intro i isI prior exfalso exact none_before_zero prior }
+qed
+
+theorem one_more_stop :
+  forall f k x a rest y. follows(f, x, a) -> route(f, k, a :: rest, y) ->
+    route(f, S :: k, x :: a :: rest, y)
+proof
+  intro f k x a rest y edge way
+  cases way as [finish links]
+  split { evaluate }
+  { intro i isI prior
+    cases tick_cases isI as [j shape isJ]
+    { rewrite h exists x a rest split { evaluate } { exact edge } }
+    { rewrite shape in prior rewrite shape
+      cases links isJ (before_predecessors prior) as [u v more seen step]
+      exists u v more split { evaluate } { exact step } } }
+qed
+
+def emptyTrip = fun x i -> []
+notation longerTrip(f, sub) :=
+  Clo [f, sub] code[x, f, sub](composeStreams (f x) sub)
+
+def rec trips = fun k f -> case k of
+  { 0 -> emptyTrip
+  ; S :: n -> let sub = trips n f in fun x -> composeStreams (f x) sub }
+
+theorem building_a_longer_trip :
+  forall k f sub. returns2(trips, k, f, sub) -> returns2(trips, S :: k, f, longerTrip(f, sub))
+proof
+  intro k f sub prior evaluate
+qed
+
+theorem beginning_a_longer_trip :
+  forall f x sub p. applies(f, x, p) -> applies(longerTrip(f, sub), x, weave(p, sub))
+proof
+  intro f x sub p start cases start as [d run] symex run depth 1 evaluate
+qed
+
+define digitsOnly(p) := feeds(p) /\ (forall i x. emits(p, i, x) -> tick(x))
+define contestant(f) := forall x. tick(x) -> exists p. applies(f, x, p) /\ digitsOnly(p)
+define decisive(f) := forall x. tick(x) -> exists p y. applies(f, x, p) /\ soleAnswer(p, y)
+
+define tours(f, k, g) :=
+  returns2(trips, k, f, g) /\
+  (forall x. tick(x) -> exists p t y. applies(g, x, p) /\ soleAnswer(p, t) /\ route(f, k, x :: t, y))
+
+theorem the_empty_trip_is_a_stream :
+  forall f. tours(f, 0, emptyTrip)
+proof
+  intro f split { evaluate }
+  { intro x isX
+    exists (Clo [] code[i]([])) [] x
+    split { evaluate }
+    { split
+      { split { intro i isI exists [] evaluate }
+        { split
+          { intro b isB exists b split { split { exact isB } { evaluate } } { left reflexivity } }
+          { intro y often
+            cases often first_tick as [i event level]
+            cases event as [isI result]
+            cases result as [d run] symex run depth 3 reflexivity } } }
+      { exact following_an_empty_route[f, x] } } }
+qed
+
+theorem recurring_digits_are_numerals :
+  forall p x. digitsOnly(p) -> recurs(p, x) -> tick(x)
+proof
+  intro p x digits often cases digits as [total numbers]
+  cases often first_tick as [i event level] exact numbers event
+qed
+
+theorem continuing_the_journey :
+  forall f k sub. contestant(f) -> decisive(f) -> tours(f, k, sub) ->
+    tours(f, S :: k, longerTrip(f, sub))
+proof
+  intro f k sub wellDefined solves shorter
+  cases shorter as [prior runs]
+  split { exact building_a_longer_trip prior }
+  { intro x isX
+    cases wellDefined isX as [p start digits]
+    cases digits as [total numbers]
+    cases solves isX as [q a choose answer]
+    rewrite (evaluates_one_value choose start) in answer
+    cases answer as [ready often unique]
+    have isA := recurring_digits_are_numerals digits often
+    cases runs isA as [child t y select done path]
+    have compose : composable(p, sub) {
+      split { exact total }
+      { intro i u seen
+        cases runs (numbers seen) as [g word end make only way]
+        cases only as [stream again single]
+        exists g split { exact make } { exact stream } } }
+    exists weave(p, sub) (a :: t) y
+    split { exact beginning_a_longer_trip[f, x, sub, p] start }
+    { split { exact the_composite_has_one_recurring_transcript compose answer select done }
+      { have next : follows(f, x, a) { exists p split { exact start } { exact often } }
+        exact one_more_stop next path } } }
+qed
+
+theorem iterating_a_contestant :
+  forall k f. tick(k) -> contestant(f) -> decisive(f) -> exists g. tours(f, k, g)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro f number valid solves
+    cases number as [d run] symex run depth 5 opaque isNumber
+    exists emptyTrip exact the_empty_trip_is_a_stream[f] }
+  { intro f number valid solves
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have smaller : tick(rest) { evaluate }
+    cases ih[f] smaller valid solves as [sub shorter]
+    exists longerTrip(f, sub) exact continuing_the_journey valid solves shorter }
+qed
+
+def request = fun f a -> case a of
+  { 0 -> emptyTrip a
+  ; S :: m -> trips m f a }
+
+notation requested(f) :=
+  Clo [f] code[a, f](case a of { 0 -> emptyTrip a ; S :: m -> trips m f a })
+
+theorem preparing_a_request : forall f. applies(request, f, requested(f))
+proof
+  intro f evaluate
+qed
+
+def diagonalTrip = fun f x -> composeStreams (f x) (request f)
+
+define requests(a, k) := (a = 0 /\ k = 0) \/ a = S :: k
+
+theorem a_requested_journey :
+  forall f sub a. contestant(f) -> decisive(f) -> applies(request, f, sub) -> tick(a) ->
+    exists k p t y. tick(k) /\ requests(a, k) /\ applies(sub, a, p) /\
+      soleAnswer(p, t) /\ route(f, k, a :: t, y)
+proof
+  intro f sub a valid solves make isA
+  rewrite (evaluates_one_value make (preparing_a_request[f]))
+  cases tick_cases isA as [m shape isM]
+  { rewrite h
+    cases the_empty_trip_is_a_stream[f] as [build runs]
+    cases runs first_tick as [p t y start done way]
+    exists 0 p t y split { exact first_tick }
+    { split { left split { reflexivity } { reflexivity } }
+      { split { evaluate } { split { exact done } { exact way } } } } }
+  { rewrite shape
+    cases iterating_a_contestant isM valid solves as [g journey]
+    cases journey as [build runs]
+    cases runs (next_tick isM) as [p t y start done way]
+    exists m p t y split { exact isM }
+    { split { right reflexivity }
+      { split { cases start as [d run] symex run depth 1 evaluate }
+        { split { exact done } { exact way } } } } }
+qed
+
+theorem an_answer_can_choose_the_iteration_count :
+  forall f x p a. contestant(f) -> decisive(f) -> tick(x) -> applies(f, x, p) -> soleAnswer(p, a) ->
+    exists k stream t y. tick(k) /\ requests(a, k) /\ returns2(diagonalTrip, f, x, stream) /\
+      soleAnswer(stream, a :: t) /\ route(f, S :: k, x :: a :: t, y)
+proof
+  intro f x p a valid solves isX start answer
+  cases valid isX as [q choose digits]
+  rewrite (evaluates_one_value choose start) in digits
+  cases digits as [total numbers]
+  cases answer as [ready often unique]
+  let sub := requested(f)
+  have make := preparing_a_request[f]
+  have tripsFor := a_requested_journey valid solves make
+  cases tripsFor (recurring_digits_are_numerals digits often) as [k g t y isK wanted child done path]
+  have compose : composable(p, sub) {
+    split { exact total }
+    { intro i u seen
+      cases tripsFor (numbers seen) as [m r word end isM count ask only way]
+      cases only as [stream again single]
+      exists r split { exact ask } { exact stream } } }
+  exists k weave(p, sub) t y split { exact isK }
+  { split { exact wanted }
+    { split { cases start as [d run] symex run depth 1 evaluate }
+      { split { exact the_composite_has_one_recurring_transcript compose answer child done }
+        { have next : follows(f, x, a) { exists p split { exact start } { exact often } }
+          exact one_more_stop next path } } } }
+qed
