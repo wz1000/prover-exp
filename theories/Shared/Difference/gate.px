@@ -1,27 +1,15 @@
-import cell
+import Costs/algebra
 
-def chooseBit = fun key b c -> if b == key then key else c
+def gate = fun parts -> productGate (isNumber :: add :: parts)
 
-def gate = fun parts -> case parts of
-  { key :: f :: g -> fun seed -> case seed of { x :: y ->
-      case f x of { m :: b :: us ->
-        case g y of { n :: c :: vs ->
-          case isNumber m of { True ->
-            case isNumber n of { True ->
-              add m n :: chooseBit key b c :: joined us vs } } } } } }
-
-notation paired(key, f, g) :=
-  Clo [f, g, key] code[seed, f, g, key](case seed of { x :: y ->
-      case f x of { m :: b :: us ->
-        case g y of { n :: c :: vs ->
-          case isNumber m of { True ->
-            case isNumber n of { True ->
-              add m n :: chooseBit key b c :: joined us vs } } } } })
+notation paired(key, f, g) := productOf(isNumber, add, key, f, g)
 
 theorem making_a_gate :
   forall key f g. applies(gate, key :: f :: g, paired(key, f, g))
 proof
-  intro key f g evaluate
+  intro key f g
+  have made := making_a_product[isNumber, add, key, f, g]
+  evaluate
 qed
 
 theorem gate_execution :
@@ -31,26 +19,8 @@ theorem gate_execution :
       /\ returns2(add, m, n, k) /\ returns3(chooseBit, key, b, c, v)
       /\ returns2(joined, us, vs, xs)
 proof
-  intro key f g seed k v xs call
-  cases call as [level run]
-  symex run depth 13 opaque isNumber add chooseBit joined
-  have shape : seed = seed { reflexivity }
-  find (argF :: argG) = whole as parts
-  find Eval fuelF (argF :: envF) bodyF (costF :: bitF :: listF) as usedF
-  find Eval fuelG (argG :: envG) bodyG (costG :: bitG :: listG) as usedG
-  exists argF argG costF costG bitF bitG listF listG
-  split { reflexivity }
-  { split { evaluate }
-    { split { evaluate }
-      { split { evaluate }
-        { split { evaluate }
-          { split { evaluate }
-            { split { evaluate } { evaluate } }
-          }
-        }
-      }
-    }
-  }
+  intro key f g seed k v xs
+  exact product_execution[isNumber, add, key, f, g, seed, k, v, xs]
 qed
 
 theorem a_gate_hit_uses_two_hits :
@@ -58,39 +28,15 @@ theorem a_gate_hit_uses_two_hits :
     exists m n b c. hit(f, d, m, b) /\ hit(g, d, n, c)
       /\ returns2(add, m, n, k) /\ returns3(chooseBit, key, b, c, v)
 proof
-  intro key f g d k v seen
-  cases seen as [seed xs codeSeed call number safe]
-  cases gate_execution[key, f, g, seed, k, v, xs] call
-    as [x y m n b c us vs shape first second isM isN sum choice join]
-  rewrite shape in codeSeed
-  cases the_parts_are_made_of_the_atoms_the_pair_is codeSeed as [codeX codeY]
-  exists m n b c
-  split
-  { exists x us split { exact codeX }
-    { split { exact first }
-      { split { exact isM }
-        { intro u found exact safe (what_is_in_the_first_is_joined join found) }
-      }
-    }
-  }
-  { split
-    { exists y vs split { exact codeY }
-      { split { exact second }
-        { split { exact isN }
-          { intro u found exact safe (what_is_in_the_second_is_joined join found) }
-        }
-      }
-    }
-    { split { exact sum } { exact choice } }
-  }
+  intro key f g d k v
+  exact a_product_uses_two_tickets[isNumber, add, key, f, g, d, k, v]
 qed
 
 theorem each_hit_has_a_cost :
   forall g d n b. hit(g, d, n, b) -> tick(n)
 proof
-  intro g d n b seen
-  cases seen as [seed xs codeSeed call number safe]
-  exact number
+  intro g d n b
+  exact an_offer_has_an_eligible_cost[isNumber, g, d, n, b]
 qed
 
 theorem two_hits_give_a_gate_hit :
@@ -98,38 +44,6 @@ theorem two_hits_give_a_gate_hit :
     returns2(add, m, n, k) -> tick(k) ->
     exists v. hit(paired(key, f, g), d, k, v)
 proof
-  intro key f g d m n b c k first second sum isK
-  cases first as [x us codeX runF isM safeF]
-  cases second as [y vs codeY runG isN safeG]
-  cases joined_returns[us, vs] as [xs join]
-  have chosen : exists v. returns3(chooseBit, key, b, c, v) { evaluate_by_cases }
-  cases chosen as [v choice]
-  exists v (x :: y) xs
-  split { evaluate }
-  { split
-    { cases runF as [d1 callF] cases runG as [d2 callG]
-      symex callF depth 1 symex callG depth 1 evaluate
-    }
-    { split { exact isK } { exact covering_a_join join safeF safeG } }
-  }
-qed
-
-theorem a_vote_for_the_key_wins :
-  forall key b c v. returns3(chooseBit, key, b, c, v) -> b = key \/ c = key -> v = key
-proof
-  intro key b c v choice either
-  cases choice as [k run]
-  symex run depth 4
-  { reflexivity }
-  { cases either { contradiction } { assumption } }
-qed
-
-theorem identical_votes_agree :
-  forall key b c v t. returns3(chooseBit, key, b, c, v) -> b = t -> c = t -> v = t
-proof
-  intro key b c v t choice first second
-  cases choice as [k run]
-  symex run depth 4
-  { assumption }
-  { assumption }
+  intro key f g d m n b c k
+  exact two_tickets_give_a_product[isNumber, add, key, f, g, d, m, n, b, c, k]
 qed

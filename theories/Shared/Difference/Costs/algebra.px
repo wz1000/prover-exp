@@ -1,0 +1,53 @@
+import gate
+
+define lowerCost(lt, m, n) := returns2(lt, m, n, True)
+
+define costLaws(test, lt, op) :=
+  (forall i j. eligible(test, i) -> eligible(test, j) ->
+    exists k. returns2(op, i, j, k) /\ eligible(test, k))
+  /\ (forall m i j x y. eligible(test, m) -> eligible(test, i) -> eligible(test, j) ->
+    returns2(op, i, m, x) -> returns2(op, j, m, y) -> lowerCost(lt, i, j) -> lowerCost(lt, x, y))
+  /\ (forall m i j x y. eligible(test, m) -> eligible(test, i) -> eligible(test, j) ->
+    returns2(op, m, i, x) -> returns2(op, m, j, y) -> lowerCost(lt, i, j) -> lowerCost(lt, x, y))
+
+define minimal(test, lt, f, d, n, b) :=
+  offered(test, f, d, n, b) /\
+    (forall m c. offered(test, f, d, m, c) -> not lowerCost(lt, m, n))
+
+theorem a_minimal_product_uses_two_minimal_tickets :
+  forall test lt op key f g d k v. costLaws(test, lt, op) ->
+    minimal(test, lt, productOf(test, op, key, f, g), d, k, v) ->
+    exists m n b c. minimal(test, lt, f, d, m, b) /\ minimal(test, lt, g, d, n, c)
+      /\ returns3(chooseBit, key, b, c, v)
+proof
+  intro test lt op key f g d k v laws least
+  cases laws as [total onLeft onRight]
+  cases least as [seen best]
+  cases a_product_uses_two_tickets[test, op, key, f, g, d, k, v] seen
+    as [m n b c first second sum choice]
+  have isM := an_offer_has_an_eligible_cost first
+  have isN := an_offer_has_an_eligible_cost second
+  exists m n b c
+  split
+  { split { exact first }
+    { intro i a improved lower
+      have isI := an_offer_has_an_eligible_cost improved
+      cases total isI isN as [j smaller isJ]
+      cases two_tickets_give_a_product[test, op, key, f, g, d, i, n, a, c, j] improved second smaller isJ
+        as [w cheaperHit]
+      exact best cheaperHit (onLeft isN isI isM smaller sum lower)
+    }
+  }
+  { split
+    { split { exact second }
+      { intro i a improved lower
+        have isI := an_offer_has_an_eligible_cost improved
+        cases total isM isI as [j smaller isJ]
+        cases two_tickets_give_a_product[test, op, key, f, g, d, m, i, b, a, j] first improved smaller isJ
+          as [w cheaperHit]
+        exact best cheaperHit (onRight isM isI isN smaller sum lower)
+      }
+    }
+    { exact choice }
+  }
+qed

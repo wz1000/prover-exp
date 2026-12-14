@@ -1,0 +1,142 @@
+import ../cell
+
+define eligible(test, x) := applies(test, x, True)
+
+define offered(test, g, d, n, b) :=
+  exists seed xs. ticket(seed) /\ applies(g, seed, n :: b :: xs) /\ eligible(test, n) /\ covers(d, xs)
+
+def chooseBit = fun key b c -> if b == key then key else c
+
+def productGate = fun parts -> case parts of
+  { test :: op :: key :: f :: g -> fun seed -> case seed of { x :: y ->
+      case f x of { m :: b :: us ->
+        case g y of { n :: c :: vs ->
+          case test m of { True ->
+            case test n of { True ->
+              op m n :: chooseBit key b c :: joined us vs } } } } } }
+
+notation productOf(test, op, key, f, g) :=
+  Clo [f, g, test, op, key] code[seed, f, g, test, op, key](case seed of { x :: y ->
+      case f x of { m :: b :: us ->
+        case g y of { n :: c :: vs ->
+          case test m of { True ->
+            case test n of { True ->
+              op m n :: chooseBit key b c :: joined us vs } } } } })
+
+theorem making_a_product :
+  forall test op key f g. applies(productGate, test :: op :: key :: f :: g, productOf(test, op, key, f, g))
+proof
+  intro test op key f g evaluate
+qed
+
+theorem product_execution :
+  forall test op key f g seed k v xs. applies(productOf(test, op, key, f, g), seed, k :: v :: xs) ->
+    exists x y m n b c us vs. seed = x :: y /\ applies(f, x, m :: b :: us)
+      /\ applies(g, y, n :: c :: vs) /\ eligible(test, m) /\ eligible(test, n)
+      /\ returns2(op, m, n, k) /\ returns3(chooseBit, key, b, c, v)
+      /\ returns2(joined, us, vs, xs)
+proof
+  intro test op key f g seed k v xs call
+  cases call as [level run]
+  symex run depth 13 opaque chooseBit joined
+  have shape : seed = seed { reflexivity }
+  find (argF :: argG) = whole as parts
+  find Eval fuelF (argF :: envF) bodyF (costF :: bitF :: listF) as usedF
+  find Eval fuelG (argG :: envG) bodyG (costG :: bitG :: listG) as usedG
+  exists argF argG costF costG bitF bitG listF listG
+  split { reflexivity }
+  { split { evaluate }
+    { split { evaluate }
+      { split { evaluate }
+        { split { evaluate }
+          { split { evaluate }
+            { split { evaluate } { evaluate } }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem a_product_uses_two_tickets :
+  forall test op key f g d k v. offered(test, productOf(test, op, key, f, g), d, k, v) ->
+    exists m n b c. offered(test, f, d, m, b) /\ offered(test, g, d, n, c)
+      /\ returns2(op, m, n, k) /\ returns3(chooseBit, key, b, c, v)
+proof
+  intro test op key f g d k v seen
+  cases seen as [seed xs codeSeed call number safe]
+  cases product_execution[test, op, key, f, g, seed, k, v, xs] call
+    as [x y m n b c us vs shape first second isM isN sum choice join]
+  rewrite shape in codeSeed
+  cases the_parts_are_made_of_the_atoms_the_pair_is codeSeed as [codeX codeY]
+  exists m n b c
+  split
+  { exists x us split { exact codeX }
+    { split { exact first }
+      { split { exact isM }
+        { intro u found exact safe (what_is_in_the_first_is_joined join found) }
+      }
+    }
+  }
+  { split
+    { exists y vs split { exact codeY }
+      { split { exact second }
+        { split { exact isN }
+          { intro u found exact safe (what_is_in_the_second_is_joined join found) }
+        }
+      }
+    }
+    { split { exact sum } { exact choice } }
+  }
+qed
+
+theorem an_offer_has_an_eligible_cost :
+  forall test g d n b. offered(test, g, d, n, b) -> eligible(test, n)
+proof
+  intro test g d n b seen
+  cases seen as [seed xs codeSeed call number safe]
+  exact number
+qed
+
+theorem two_tickets_give_a_product :
+  forall test op key f g d m n b c k. offered(test, f, d, m, b) -> offered(test, g, d, n, c) ->
+    returns2(op, m, n, k) -> eligible(test, k) ->
+    exists v. offered(test, productOf(test, op, key, f, g), d, k, v)
+proof
+  intro test op key f g d m n b c k first second sum isK
+  cases first as [x us codeX runF isM safeF]
+  cases second as [y vs codeY runG isN safeG]
+  cases joined_returns[us, vs] as [xs join]
+  have chosen : exists v. returns3(chooseBit, key, b, c, v) { evaluate_by_cases }
+  cases chosen as [v choice]
+  exists v (x :: y) xs
+  split { evaluate }
+  { split
+    { cases runF as [d1 callF] cases runG as [d2 callG]
+      cases isM as [km legalM] cases isN as [kn legalN] cases sum as [ks result]
+      symex callF depth 1 symex callG depth 1
+      symex legalM depth 1 symex legalN depth 1 symex result depth 2 evaluate
+    }
+    { split { exact isK } { exact covering_a_join join safeF safeG } }
+  }
+qed
+
+theorem a_vote_for_the_key_wins :
+  forall key b c v. returns3(chooseBit, key, b, c, v) -> b = key \/ c = key -> v = key
+proof
+  intro key b c v choice either
+  cases choice as [k run]
+  symex run depth 4
+  { reflexivity }
+  { cases either { contradiction } { assumption } }
+qed
+
+theorem identical_votes_agree :
+  forall key b c v t. returns3(chooseBit, key, b, c, v) -> b = t -> c = t -> v = t
+proof
+  intro key b c v t choice first second
+  cases choice as [k run]
+  symex run depth 4
+  { assumption }
+  { assumption }
+qed

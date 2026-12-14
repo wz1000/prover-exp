@@ -1,39 +1,21 @@
 import gate
 import cost
 
+theorem numerical_cost_laws : costLaws(isNumber, less, add)
+proof
+  split { exact total_cost }
+  { split { exact an_improvement_on_the_left_lowers_the_cost }
+    { exact an_improvement_on_the_right_lowers_the_cost } }
+qed
+
 theorem a_least_gate_hit_uses_two_least_hits :
   forall key f g d k v. leastCost(paired(key, f, g), d, k, v) ->
     exists m n b c. leastCost(f, d, m, b) /\ leastCost(g, d, n, c)
       /\ returns3(chooseBit, key, b, c, v)
 proof
-  intro key f g d k v least
-  cases least as [seen best]
-  cases a_gate_hit_uses_two_hits[key, f, g, d, k, v] seen as [m n b c first second sum choice]
-  have isM := each_hit_has_a_cost first
-  have isN := each_hit_has_a_cost second
-  exists m n b c
-  split
-  { split { exact first }
-    { intro i a improved lower
-      have isI := each_hit_has_a_cost improved
-      cases total_cost isI isN as [j smaller isJ]
-      cases two_hits_give_a_gate_hit[key, f, g, d, i, n, a, c, j] improved second smaller isJ
-        as [w cheaperHit]
-      exact best cheaperHit (an_improvement_on_the_left_lowers_the_cost isN isI isM smaller sum lower)
-    }
-  }
-  { split
-    { split { exact second }
-      { intro i a improved lower
-        have isI := each_hit_has_a_cost improved
-        cases total_cost isM isI as [j smaller isJ]
-        cases two_hits_give_a_gate_hit[key, f, g, d, m, i, b, a, j] first improved smaller isJ
-          as [w cheaperHit]
-        exact best cheaperHit (an_improvement_on_the_right_lowers_the_cost isM isI isN smaller sum lower)
-      }
-    }
-    { exact choice }
-  }
+  intro key f g d k v
+  exact a_minimal_product_uses_two_minimal_tickets[isNumber, less, add, key, f, g, d, k, v]
+    numerical_cost_laws
 qed
 
 theorem either_input_can_force_the_key :
