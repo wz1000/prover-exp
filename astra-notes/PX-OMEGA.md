@@ -1,6 +1,6 @@
 # The numerical difference hierarchy inside PX
 
-[Project catalogue](RESULTS.md) · [The mathematical argument](DIFFERENCE.md) · [Separate Agda construction](OMEGA.md)
+[Project catalogue](RESULTS.md) · [Two blocks in PX](PX-BLOCKS.md) · [The mathematical argument](DIFFERENCE.md) · [Separate Agda construction](OMEGA.md)
 
 [`uniform_forward`](../theories/Shared/Difference/forward.px) and [`uniform_reverse`](../theories/Shared/Difference/reverse.px) are object-language theorems in base PX. They quantify over PX programs and assert successful evaluations of two specific compiler programs. The kernel checks the proofs with Markov's principle disabled. No extension to the kernel or to the evaluator is needed.
 
@@ -56,7 +56,7 @@ cabal test -v0 spec --test-option=-p --test-option='/difference hierarchy/' --te
 
 The commands above check proofs with the Haskell kernel. With `--recheck`, [the PX checker](../self/check.px) also evaluates the encoded proof of each theorem in the named file, including its citations. The driver compares its verdict with the kernel sequent. A successful replay tests the concrete proof and its dependencies. The general soundness and implementation agreement questions are separate.
 
-Both entry files passed this replay with Markov disabled. Measurements from one sequential run on Linux with GHC 9.10.3 include loading and checking the imports.
+Both entry files passed this replay with Markov disabled before the generalization of the cost gates. Measurements from that sequential run on Linux with GHC 9.10.3 include loading and checking the imports.
 
 | Entry file | Proofs replayed | Peak resident memory | Elapsed time |
 | --- | ---: | ---: | ---: |
@@ -82,6 +82,6 @@ The process has a 1 GiB address-space ceiling and the runtime has a 640 MiB heap
 
 This is a theorem about PX names, PX index tests and finite positive observations at numerical $D_\omega$. Correctness is conditional on a least hit or absence of hits. The proof supplies no selector deciding these alternatives. Nothing here requires that a stage bound the work of the whole search. The raw program may be partial and bounded simulations recover the successful applications.
 
-The Agda construction uses a separate language of tree programs and finite rounds. PX uses partial evaluation on a finite-alphabet space of tickets. It can search that space using its verified dovetailer. The PX construction gives a direct account of self-application, delays, divergence and atom stocks. The finite gate proof also isolates the reason an additive score suffices. The general block and ordinal results remain in Agda. An interpretation over arbitrary noncomputable names or a transport theorem between the two numberings would require additional arguments.
+The Agda construction uses a separate language of tree programs and finite rounds. PX uses partial evaluation on a finite-alphabet space of tickets. It can search that space using its verified dovetailer. The PX construction gives a direct account of self-application, delays, divergence and atom stocks. The finite gate proof also isolates the reason an additive score suffices. The [two-block extension](PX-BLOCKS.md) proves both uniform translations at $\omega\cdot2$ and abstracts the gate proof over a cost system. The general construction for arbitrary finite lists of Cantor blocks remains in Agda. An interpretation over arbitrary noncomputable names or a transport theorem between the two numberings would require additional arguments.
 
 These are existence and correctness results. Repeatedly adjoining all pairs causes extremely fast growth even at modest bounds. The reverse search also enumerates increasingly large trees. Use tiny bounds for concrete runs.

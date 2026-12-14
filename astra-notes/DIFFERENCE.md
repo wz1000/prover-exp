@@ -21,7 +21,7 @@ Under those assumptions, for the rank presentations described below, the two des
 
 The corresponding finite-colour claim assigns an answer to each singleton, colours an infinite block by the finite tail of its residual modulo $m>0$, and specifies a default answer. Compute the colour of the first hit, or use the default. For $m=2$, every infinite Cantor block starts at an even ordinal. Use the actual parities of the singletons and default, then compare the resulting bit with the default for acceptance.
 
-**What is checked.** [The uniform numerical ω translation](OMEGA.md) builds and verifies finite batches of ranked observations and a reverse compiler in a concrete tree numbering. For general blocks Agda proves correctness for supplied traces, positive observations and both outcome cases. [PX proves both directions at numerical ω](PX-OMEGA.md) with executable compilers for partial PX programs. Transport between numberings and the interpretation of an arbitrary block presentation as an ordinal remain mathematical arguments. [Rank presentations](PRESENTATIONS.md) compares three ways of choosing the order and gives a proposed separation when the order must stay fixed.
+**What is checked.** [The uniform numerical ω translation](OMEGA.md) builds and verifies finite batches of ranked observations and a reverse compiler in a concrete tree numbering. For general blocks Agda proves correctness for supplied traces, positive observations and both outcome cases. PX proves both directions at [numerical ω](PX-OMEGA.md) and [ω·2](PX-BLOCKS.md) with executable compilers for partial PX programs. Transport between numberings and the interpretation of an arbitrary block presentation as an ordinal remain mathematical arguments. [Rank presentations](PRESENTATIONS.md) compares three ways of choosing the order and gives a proposed separation when the order must stay fixed.
 
 ## Why the switch works
 
@@ -126,7 +126,7 @@ The formal construction accepts an explicit finite sequence of blocks. For ordin
 
 Two implementation boundaries matter.
 
-* [PX](PX-OMEGA.md) computes a fixed point, dovetails partial names, proves the switching implication and compiles the binary table into a program on finite tickets. Its [general finite-colour matrix lemma](../theories/Shared/Difference/matrix.px) takes the local hypotheses separately. The Agda translation for general blocks works with supplied traces.
+* [PX](PX-OMEGA.md) computes a fixed point, dovetails partial names, proves the switching implication and compiles the binary table into a program on finite tickets. Its [general finite-colour matrix lemma](../theories/Shared/Difference/matrix.px) takes the local hypotheses separately. The [PX compiler at ω·2](PX-BLOCKS.md) builds its own two traces and a five-source program. The Agda translation for general blocks works with supplied traces.
 * The size of a literal PX tree over unbounded atom names need not give finitely many programs of bounded size. Use an actual finite-alphabet description length, or supply the finite candidate list explicitly. [Proof search up to renaming](RENAMING.md) preserves the observations of a fixed checker under suitable renamings. That does not establish that two renamed enumerators name the same point.
 
 ## Exactly where a decision principle enters
@@ -137,6 +137,8 @@ A **uniform selector** would be a different theorem. For a stream of optional ra
 
 * Even with one rank, emit it at stage $j$ precisely when the predicate holds at $j$. A selector decides the existential.
 * With LPO, decide whether any hit occurs. Given a hit, decide whether a strictly lower hit occurs anywhere and descend on accessibility. When none occurs the current hit is least.
+
+The [internal PX equivalences](PX-BLOCKS.md#what-a-selector-would-cost) cover numerical and two-block index tests and open tickets. They quantify over total PX bit streams. The separate diagonal theorem excludes an executable decider even for these streams.
 
 Markov's principle takes **double-negated existence** to existence for the relevant predicates. The selector would have to settle existence without that premise. The finite double-negation shift used here does neither search nor elimination of double negation on an unbounded witness. It combines a finite family of negative arguments into one contradiction.
 
