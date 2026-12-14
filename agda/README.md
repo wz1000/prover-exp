@@ -69,6 +69,9 @@ From nothing this takes about two minutes and 6 GB; most of both go to
 | [SpareAtoms](Shared/Search/SpareAtoms.agda), [SpareAgreement](Shared/Agreement/SpareAgreement.agda) | Every tree omits an atom. The model validates the premise extracted from [packet realization](../theories/Shared/Search/realize.px), including the compiled `occurs` closure. |
 | `Types` | The model of the type predicates, and that it is made of partial equivalence relations. |
 | `Model`, `Typing` | The two type predicates are fixed points of their clauses in the model. |
+| [Signed membership](../astra-notes/SIGNED-MEMBERSHIP.md#checked-part-of-the-argument) | Two positive definitions per level. Their agreement with the ordinary interpretation and the two checker theorems take excluded middle explicitly. |
+| [Accessibility](Shared/Accessibility/Encoding.agda), [converse](Shared/Accessibility/Converse.agda) | A computed intersection presents inductive accessibility in the standard model. The [formula exported from PX](Shared/Agreement/Accessibility.agda) holds there. |
+| [Countermodels](Shared/Accessibility/Countermodels.agda), [independence](Markov/Accessibility/Converse.agda) | A self-returning intersection may instead be assigned any partial equivalence relation. Neither checker proves or refutes the converse. [Proof guide](../astra-notes/ACCESSIBILITY.md) |
 | `Consistency` | The theorems. |
 | `Agreement` | The definitions held to the kernel's, by computing. |
 | `Examples` | A few of the kernel's own test derivations, made with these rules. |

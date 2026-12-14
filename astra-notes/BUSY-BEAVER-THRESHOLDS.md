@@ -58,6 +58,8 @@ Here ZFC can interpret second-order variables by subsets of the ordinary natural
 
 The fresh-predicate $\varepsilon_0$ result does not identify $Y$ with $X$. The [larger represented-family induction results](METATHEORY.md#test-two--a-represented-family) do not force strictness either. These are different tests of what a theory can express and prove.
 
+Agda now checks [agreement with signed membership](SIGNED-MEMBERSHIP.md#checked-part-of-the-argument) assuming excluded middle. The arithmetic transfer above remains a paper argument. In the other direction there is a concrete obstruction to reading a lower bound off this model. [A recursive intersection](ACCESSIBILITY.md) captures accessibility in the standard semantics, yet its induction principle for represented families is independent of both checkers. That sentence involves type predicates. Separating the Busy Beaver thresholds would require a difference on specific arithmetic statements.
+
 ## Bounds and the status of the evidence
 
 As of 15 December 2026, taking the cited mathematical arguments and the usual consistency assumptions gives

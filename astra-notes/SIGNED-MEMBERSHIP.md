@@ -6,6 +6,24 @@
 
 The idea is to compute partial answers to member questions before asking which type codes are valid. A negative fact is explicit evidence in a second relation. Absence of a positive fact is insufficient. Only after formation do we know every membership question at that type has exactly one answer in the classical model.
 
+## Checked part of the argument
+
+Agda checks the construction on trees and its agreement with the existing model. The second-order arithmetic coding and the strength comparison below are paper arguments.
+
+| Step | Checked result | Assumption |
+| --- | --- | --- |
+| [Raw](../agda/Shared/Semantics/Signed/Raw.agda) | `Step` takes a signed table as a parameter. `least` places `Raw` inside every closed table. `clash` rules out opposing answers even on malformed inputs. | None |
+| [Formation](../agda/Shared/Semantics/Signed/Formation.agda) | `Rule` consults the fixed raw table. `least-form` proves leastness. `Lower` builds the tower solely from the earlier signed levels. | None |
+| [Agreement](../agda/Shared/Semantics/Signed/Agreement.agda) | Given agreement below, `decode` and `refute` turn answers at a formed code into evidence for and against membership in the original model. | None beyond the stated hypotheses |
+| [Agreement](../agda/Shared/Semantics/Signed/Agreement.agda) | `encode`, `exclude`, `exhaustive` and `Towers.AtLevel` give the reverse implications, both directions of formation and agreement at every finite level. | Excluded middle for Agda's `Set` |
+| [Formula semantics](../agda/Shared/Semantics/Signed/Model.agda), [base checker](../agda/Base/Consistency/Signed.agda), [Markov checker](../agda/Markov/Kernel/Signed.agda) | `agree` compares every formula under every valuation. Each `checked` theorem validates accepted sequents in the signed interpretation. | The same explicit parameter |
+
+There are two separate uses of induction here. The definitions build the signed tables without a recursive appeal to the original model. The *comparison proof* inducts over the original model's formation evidence and transports its established equations. This explains why checking the comparison in Agda still leaves work to formalize the arithmetic interpretation.
+
+The classical step is visible in a failed function test. From the failure of a universal condition we extract a particular related pair on which the condition fails. Conversely, to build a positive answer at each input pair we split on whether the domain relates it. A PX procedure that decides those questions would be a much stronger demand.
+
+The [recursive intersection experiment](ACCESSIBILITY.md#what-the-signs-detect) gives a concrete case where raw answers are incomplete. For that class of types the characterizations of both signs are constructive.
+
 ## Available machinery
 
 Number trees, finite sequences, environments, names and finite derivations. Use ordinary equality and the existence of a finite evaluation derivation for `Eval`. This is arithmetic. Last-rule inversion and joining finite derivations prove its equations. Induction on a run, comparing the corresponding premises of another, proves determinism across depth bounds. Use the same approach for evaluation in the [evaluation-only fragment](../self/firstorder.px).
