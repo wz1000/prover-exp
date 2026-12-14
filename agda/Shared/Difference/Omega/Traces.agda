@@ -9,23 +9,21 @@ open import Shared.Difference.Score using (module Power)
 open import Data.Empty using (⊥)
 open import Data.Fin using (Fin)
 open import Data.List using ([]; length; lookup)
-open import Data.List.Membership.Propositional.Properties using (∈-lookup; ∈-++⁺ˡ)
+open import Data.List.Membership.Propositional.Properties using (∈-lookup)
 open import Data.Maybe using (Maybe; nothing; just)
-open import Data.Nat using (ℕ; zero; suc; _<?_; _≤_; _≤′_; ≤′-step; ≤′-refl; z≤n)
+open import Data.Nat using (ℕ; zero; suc; _<?_; _≤_; _≤′_; ≤′-step; ≤′-refl)
 open import Data.Nat.DivMod using (_mod_)
-open import Data.Nat.Properties using (≤⇒≤′; <⇒≤; ≮⇒≥; ≤-refl; ≤-trans; ≤⇒≯)
-open import Data.Product using (∃; _,_; proj₂)
+open import Data.Nat.Properties using (≤⇒≤′; <⇒≤; ≮⇒≥; ≤-refl; ≤-trans)
+open import Data.Product using (∃; _,_)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
-open import Relation.Binary.PropositionalEquality using (_≡_; refl; subst; sym; cong; trans)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; trans)
 open import Relation.Nullary using (yes; no)
 
-open Power ⊥ (λ ()) (λ ()) using (low; high)
+open Power ⊥ (λ ()) (λ ()) using (low)
 
-module Compile (p : Tree) (k : ℕ) where
-  n = length (short k)
-  candidate = lookup (short k)
-  open Binary n using (module Omega; module OpenOmega; triple)
+module Simulation (p : Tree) (n : ℕ) (candidate : Fin n → Tree) where
+  open Binary n using (module Omega; module OpenOmega)
   open Omega public using (module T; module L; Strategy)
 
   finite : ℕ → L.Rank
@@ -116,3 +114,5 @@ module Compile (p : Tree) (k : ℕ) where
     (λ _ _ _ → locate)
 
   module Stages = Open.Stages rank
+
+module Compile (p : Tree) (k : ℕ) = Simulation p (length (short k)) (lookup (short k))
