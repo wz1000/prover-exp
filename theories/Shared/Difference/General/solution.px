@@ -1,0 +1,103 @@
+import policy
+import publish
+
+define solved(g, y, b, lt, paint, base, f, i, d, t) :=
+  soundBelow(g, b, d, lt, paint, t) /\ pending(y, b, lt, paint, base, f, i, d, t)
+    /\ (missesOpen(g, d) -> not shines(y, b, d))
+
+define solves(next, b, lt, paint, base, p, xs, d, t) :=
+  forall f i. assigns(f) -> exists g y. applies(next, lt :: paint :: p :: xs :: i :: f, g :: y)
+    /\ solved(g, y, b, lt, paint, base, f, i, d, t)
+
+def startAtBottom = fun args -> case args of
+  { lt :: paint :: p :: xs :: i :: f ->
+      absent :: leafBoard (lt :: p :: orderedMachine (lt :: p :: i :: f)) }
+
+theorem the_empty_open_is_silent : forall d. missesOpen(absent, d)
+proof
+  intro d some cases some as [r x xs ticket [limit run] number safe]
+  symex run depth 1
+qed
+
+theorem the_empty_open_is_sound :
+  forall b d lt paint t. soundBelow(absent, b, d, lt, paint, t)
+proof
+  intro b d lt paint t
+  split
+  { intro r seen exfalso apply the_empty_open_is_silent[d] exists r exact seen }
+  { intro r seen best exfalso apply the_empty_open_is_silent[d] exists r exact seen }
+qed
+
+theorem starting_the_induction :
+  forall b lt paint base p xs d t. linear(lt) -> presentedIndex(lt, paint, base, p, d, t) -> vacant(b) ->
+    solves(startAtBottom, b, lt, paint, base, p, xs, d, t)
+proof
+  intro b lt paint base p xs d t order correct empty f i total
+  cases copying_by_rank[lt, p, i, f] as [e made tracks]
+  have running := the_ordered_machine_returns order total tracks
+  have built := compiling_a_board[lt, p, e]
+  exists absent records(lt, p, e) split { evaluate }
+  { split { exact the_empty_open_is_sound[b, d, lt, paint, t] }
+    { split
+      { split { exact a_leaf_board_is_total[lt, p, e] }
+        { split
+          { intro root valid all same silent rewrite same in tracks
+            exact initial_silence_forces_the_default order correct tracks running valid all silent }
+          { intro u z mode higher
+            exact a_leaf_protects_every_assigned_block[lt, paint, base, p, d, t, i, f, e, u, z, mode]
+              order correct tracks running }
+        }
+      }
+      { intro silent exact no_leaf_ticket_below_the_bottom[lt, p, d, e, b] order running empty }
+    }
+  }
+qed
+
+define panel(g, y, h, a, c, l, op, z, lt, paint, base, f, i, d, t) :=
+  soundBelow(g, z, d, lt, paint, t) /\ pending(y, a :: c :: l :: op, lt, paint, base, f, i, d, t) /\
+  (shines(y, a :: c :: l :: op, d) -> lit(c, h, d))
+
+define decidesBlock(g, h, mode, c, l, d, t) :=
+  missesOpen(g, d) -> wins(mode, c, l, h, d, t)
+
+def onePanel = fun args -> case args of
+  { (a :: c :: l :: op) :: next :: lt :: paint :: p :: xs :: start :: f :: i :: j ->
+      case next (lt :: paint :: p :: xs :: start :: revise (a :: paint :: f :: i :: j)) of
+        { g :: y -> g :: y :: y (a :: c :: l :: op) } }
+
+theorem one_choice_of_sources :
+  forall a c l op z mode lt paint base p xs start f i j d t next.
+    blockRules(a, c, l, op, z, mode, lt, paint) -> binaryColours(paint) -> assigns(f) ->
+    solves(next, z, lt, paint, base, p, xs, d, t) ->
+    exists g y h. applies(onePanel,
+      (a :: c :: l :: op) :: next :: lt :: paint :: p :: xs :: start :: f :: i :: j, g :: y :: h)
+      /\ panel(g, y, h, a, c, l, op, z, lt, paint, base, f, start, d, t)
+      /\ (selected(i, j, d, t) -> decidesBlock(g, h, mode, c, l, d, t))
+proof
+  intro a c l op z mode lt paint base p xs start f i j d t next rules colours assign lower
+  cases rules as [valid below nested conditions]
+  have live : boundary(a :: c :: l :: op) {
+    exists a c l op split { reflexivity } { exact valid } }
+  let updated := revised(a, paint, f, i, j)
+  have new := compiling_a_revision[a, paint, f, i, j]
+  cases lower[updated, start] (revising_preserves_totality[a, c, l, op, paint, f, i, j] valid colours assign)
+    as [g y made low ready cover]
+  cases ready as [total initial protect]
+  cases total live as [h table]
+  exists g y h
+  split
+  { cases made as [depth1 run] cases table as [depth2 call]
+    symex run depth 1 symex call depth 1 evaluate }
+  { split
+    { split { exact low }
+      { split { exact higher_assignments_survive_a_revision valid nested ready }
+        { intro hit exact reading_board_evidence table hit } } }
+    { intro choice silent k v best
+      have aimedHere := a_selected_revision_is_aimed[a, c :: l :: op, z, paint, f, i, j, d, t] colours choice
+      have guarded := protect[a :: c :: l :: op, z, mode] (every_boundary_contains_itself[z])
+      have same : (a :: c :: l :: op) = (a :: c :: l :: op) { reflexivity }
+      cases guarded[a, c, l, op, h] same rules aimedHere table best as [even obligation]
+      exact obligation (cover silent)
+    }
+  }
+qed

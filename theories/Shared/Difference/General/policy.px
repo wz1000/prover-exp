@@ -1,0 +1,120 @@
+import force
+import votes
+
+def revise = fun args -> case args of
+  { a :: paint :: f :: i :: j -> fun r ->
+      case a r of { k :: v -> if paint r == Odd then j else i ; _ -> f r } }
+
+notation revised(a, paint, f, i, j) :=
+  Clo [a, f, paint, j, i] code[r, a, f, paint, j, i](
+    case a r of { k :: v -> if paint r == Odd then j else i ; _ -> f r })
+
+theorem compiling_a_revision :
+  forall a paint f i j. applies(revise, a :: paint :: f :: i :: j, revised(a, paint, f, i, j))
+proof
+  intro a paint f i j evaluate
+qed
+
+theorem a_revision_outside_the_block :
+  forall a rest paint f i j r x c l op. forms(a, c, l, op) -> tick(r) ->
+    not memberRank(a :: rest, r) -> applies(f, r, x) -> applies(revised(a, paint, f, i, j), r, x)
+proof
+  intro a rest paint f i j r x c l op laws number outside source
+  cases laws as [costs total]
+  cases total number as [k v read valid]
+  { have none : applies(a, r, None) { exists k exact h }
+    cases none as [fuel call] cases source as [depth1 run]
+    symex call depth 1 symex run depth 1 evaluate }
+  { exfalso exact outside (a_projected_rank_is_in_range[a, rest, r, k, v] read) }
+qed
+
+theorem revising_preserves_totality :
+  forall a c l op paint f i j. forms(a, c, l, op) -> binaryColours(paint) -> assigns(f) ->
+    assigns(revised(a, paint, f, i, j))
+proof
+  intro a c l op paint f i j laws colours total r number
+  cases laws as [costs read]
+  cases read number as [k v call valid]
+  { cases total number as [x given]
+    have none : applies(a, r, None) { exists k exact h }
+    exists x cases none as [fuel check] cases given as [depth1 run]
+    symex check depth 1 symex run depth 1 evaluate }
+  { cases call as [fuel check] symex check depth 1
+    cases colours number as [depth1 run]
+    { exists j symex run depth 1 evaluate }
+    { exists i symex run depth 1 evaluate }
+  }
+qed
+
+define selected(i, j, d, t) := (i = d /\ t = Odd) \/ (j = d /\ t = Even)
+
+theorem a_selected_revision_is_aimed :
+  forall a rest z paint f i j d t. binaryColours(paint) -> selected(i, j, d, t) ->
+    aimed(revised(a, paint, f, i, j), a :: rest, z, paint, d, t)
+proof
+  intro a rest z paint f i j d t colours choice r number pos wrong
+  cases pos as [seen above]
+  cases reading_a_member_rank seen as [k v [fuel call]]
+  symex call depth 1
+  cases colours number as [limit run]
+  { cases choice as [same bit]
+    { exfalso apply wrong rewrite bit exists limit exact run }
+    { rewrite <- same symex run depth 1 evaluate }
+  }
+  { cases choice as [same bit]
+    { rewrite <- same symex run depth 1 evaluate }
+    { exfalso apply wrong rewrite bit exists limit exact run }
+  }
+qed
+
+define pending(y, b, lt, paint, base, f, i, d, t) :=
+  totalBoard(y) /\
+  (forall root. boundary(root) -> universal(root) -> i = d -> not shines(y, root, d) -> t = base) /\
+  (forall u z mode. includedIn(b, z) -> protects(y, u, z, mode, lt, paint, f, d, t))
+
+theorem pending_obligations_combine :
+  forall y w b lt paint base f i d t. t = Odd \/ t = Even ->
+    pending(y, b, lt, paint, base, f, i, d, t) -> pending(w, b, lt, paint, base, f, i, d, t) ->
+    pending(combined(y, w), b, lt, paint, base, f, i, d, t)
+proof
+  intro y w b lt paint base f i d t bit first second
+  cases first as [totalY topY protectY] cases second as [totalW topW protectW]
+  split { exact total_boards_combine totalY totalW }
+  { split
+    { intro root valid all same silent
+      by_cases t = base as good
+      { exact good }
+      { apply topY valid all same intro leftHit
+        have noRight : not shines(w, root, d) {
+          intro rightHit exact silent (boards_combine_evidence valid leftHit rightHit) }
+        exact good (topW valid all same noRight) }
+    }
+    { intro u z mode higher
+      exact protection_survives_a_join totalY totalW bit
+        (protectY[u, z, mode] higher) (protectW[u, z, mode] higher) }
+  }
+qed
+
+theorem higher_assignments_survive_a_revision :
+  forall y a c l op z lt paint base f i j start d t.
+    forms(a, c, l, op) -> includedIn(z, a :: c :: l :: op) ->
+    pending(y, z, lt, paint, base, revised(a, paint, f, i, j), start, d, t) ->
+    pending(y, a :: c :: l :: op, lt, paint, base, f, start, d, t)
+proof
+  intro y a c l op z lt paint base f i j start d t valid lower ready
+  cases ready as [total top protect]
+  split { exact total } { split { exact top }
+    { intro u m mode higher au cu lu opu h shape laws target read
+      have current := protect[u, m, mode] (nesting_boundaries lower higher)
+      have new : aimed(revised(a, paint, f, i, j), u, m, paint, d, t) {
+        intro r number pos wrong
+        cases pos as [inside above]
+        have outside : not memberRank(a :: c :: l :: op, r) {
+          intro seen exact above (higher number seen) }
+        exact a_revision_outside_the_block[a, c :: l :: op, paint, f, i, j, r, d, c, l, op]
+          valid number outside (target number pos wrong)
+      }
+      exact current[au, cu, lu, opu, h] shape laws new read
+    }
+  }
+qed
