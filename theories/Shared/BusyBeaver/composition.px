@@ -1,0 +1,128 @@
+import visits
+
+notation weave(p, f) :=
+  Clo [p, f] code[i, p, f](let x = p i in x :: f x (visits i (p :: x)))
+
+def composeStreams = fun p f i -> let x = p i in x :: f x (visits i (p :: x))
+
+define composable(p, f) :=
+  feeds(p) /\ (forall i x. emits(p, i, x) -> exists g. applies(f, x, g) /\ feeds(g))
+
+theorem building_a_composite_stream :
+  forall p f. returns2(composeStreams, p, f, weave(p, f))
+proof
+  intro p f evaluate
+qed
+
+theorem weaving_a_visit :
+  forall p f i x n g y. applies(p, i, x) -> countAt(p, x, i, n) ->
+    applies(f, x, g) -> applies(g, n, y) -> applies(weave(p, f), i, x :: y)
+proof
+  intro p f i x n g y outer count child inner
+  cases outer as [a start] symex start depth 1
+  cases child as [limit choose] symex choose depth 1
+  cases inner as [d finish] symex finish depth 1
+  evaluate
+qed
+
+theorem reading_a_visit :
+  forall p f i z. applies(weave(p, f), i, z) ->
+    exists x n g y. z = x :: y /\ applies(p, i, x) /\ countAt(p, x, i, n) /\
+      applies(f, x, g) /\ applies(g, n, y)
+proof
+  intro p f i z result
+  cases result as [d run] symex run depth 7 opaque visits
+  find Eval lim (answer :: captured) body (Clo env program) as choose
+  find Eval fuel (rank :: env) program resultY as finish
+  exists answer rank (Clo env program) resultY
+  split { reflexivity }
+  { split { evaluate } { split { evaluate } { split { evaluate } { evaluate } } } }
+qed
+
+theorem identifying_both_outputs :
+  forall p f i x g y. applies(f, x, g) -> applies(weave(p, f), i, x :: y) ->
+    applies(p, i, x) /\ (exists n. countAt(p, x, i, n) /\ applies(g, n, y))
+proof
+  intro p f i x g y child result
+  cases reading_a_visit[p, f, i, x :: y] result as [a n q b shape outer count choose inner]
+  cases shape as [fst snd]
+  rewrite <- fst in choose rewrite <- fst in outer rewrite <- fst in count rewrite <- snd in inner
+  rewrite (evaluates_one_value choose child) in inner
+  split { exact outer } { exists n split { exact count } { exact inner } }
+qed
+
+theorem weaving_total_streams :
+  forall p f. composable(p, f) -> feeds(weave(p, f))
+proof
+  intro p f ready i isI
+  cases ready as [total next]
+  cases total isI as [x outer]
+  have event : emits(p, i, x) { split { exact isI } { exact outer } }
+  cases next event as [g child stream]
+  cases each_prefix_has_a_history[i, p, x] isI total as [n past]
+  cases past as [isN small count prior all]
+  cases stream isN as [y inner]
+  exists (x :: y) exact weaving_a_visit outer count child inner
+qed
+
+theorem two_recurring_answers_compose :
+  forall p f x g y. feeds(p) -> applies(f, x, g) -> recurs(p, x) -> recurs(g, y) ->
+    recurs(weave(p, f), x :: y)
+proof
+  intro p f x g y total child parentOften childOften b isB
+  cases childOften isB as [n event level]
+  cases event as [isN inner]
+  cases a_recurring_answer_receives_every_visit isN total parentOften as [i seen count]
+  cases seen as [isI outer]
+  cases each_prefix_has_a_history[i, p, x] isI total as [m past]
+  cases past as [isM small actual prior all]
+  rewrite (evaluates_one_value actual count) in small
+  exists i split
+  { split { exact isI } { exact weaving_a_visit outer count child inner } }
+  { exact ticks_compose isB isN isI level small }
+qed
+
+theorem a_recurring_pair_requires_both_answers :
+  forall p f x g y. feeds(p) -> applies(f, x, g) -> recurs(weave(p, f), x :: y) ->
+    recurs(p, x) /\ recurs(g, y)
+proof
+  intro p f x g y total child often
+  have parent : recurs(p, x) {
+    intro b isB
+    cases often isB as [i event level]
+    cases event as [isI result]
+    cases identifying_both_outputs child result as [outer rest]
+    exists i split { split { exact isI } { exact outer } } { exact level } }
+  split { exact parent }
+  { intro b isB
+    cases a_recurring_answer_receives_every_visit isB total parent as [i seen count]
+    cases seen as [isI outer]
+    cases often isI as [j event level]
+    cases event as [isJ result]
+    cases identifying_both_outputs child result as [again n actual inner]
+    cases each_prefix_has_a_history[j, p, x] isJ total as [m past]
+    cases past as [isM small found prior all]
+    rewrite (evaluates_one_value found actual) in isM
+    exists n split { split { exact isM } { exact inner } }
+    { exact counts_increase isI isJ isB total level count actual } }
+qed
+
+theorem the_composite_has_one_recurring_transcript :
+  forall p f x g y. composable(p, f) -> soleAnswer(p, x) -> applies(f, x, g) ->
+    soleAnswer(g, y) -> soleAnswer(weave(p, f), x :: y)
+proof
+  intro p f x g y ready parent child next
+  cases parent as [total parentOften unique]
+  cases next as [stream childOften only]
+  split { exact weaving_total_streams ready }
+  { split { exact two_recurring_answers_compose total child parentOften childOften }
+    { intro z often
+      cases often first_tick as [i event level]
+      cases event as [isI result]
+      cases reading_a_visit[p, f, i, z] result as [a n q b shape outer count choose inner]
+      rewrite shape in often
+      cases a_recurring_pair_requires_both_answers total choose often as [leftOften rightOften]
+      have same := unique leftOften
+      rewrite same in choose rewrite (evaluates_one_value choose child) in rightOften
+      rewrite shape rewrite same rewrite (only rightOften) reflexivity } }
+qed
