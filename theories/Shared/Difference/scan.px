@@ -1,0 +1,188 @@
+import minimum
+import ../Evaluation/deciding
+
+define rawAt(p, e, k, i, r) := tick(r) /\ Eval k Nil (App (Quote p) (Quote [e, i])) r
+
+def reportAt = fun p k z ->
+  case evalAt k [] (App (Quote p) (Quote z)) of
+    { Some r -> if isNumber r then Some r else None ; _ -> None }
+
+theorem a_bounded_report_is_exact :
+  forall p e k i. exists x. returns3(reportAt, p, k, [e, i], x)
+    /\ (x = None \/ (exists r. x = Some r /\ rawAt(p, e, k, i, r)))
+    /\ (forall r. rawAt(p, e, k, i, r) -> atMost(x, r))
+proof
+  intro p e k i
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[k, App (Quote p) (Quote [e, i]), Nil])
+    as [value ran again]
+  { cases isNumber_always_returns[value] as [answer test]
+    by_cases answer = True as yes
+    { rewrite yes in test
+      exists (Some value) split { evaluate }
+      { split
+        { right exists value split { reflexivity } { split { exact test } { exact again } } }
+        { intro r given
+          cases given as [number read]
+          rewrite (evaluation_has_one_value read again)
+          exact at_its_own_bound test
+        }
+      }
+    }
+    { exists None split { evaluate }
+      { split { left reflexivity }
+        { intro r given
+          cases given as [number read]
+          rewrite (evaluation_has_one_value read again) in number
+          exfalso exact yes (evaluates_one_value test number)
+        }
+      }
+    }
+  }
+  { find not (exists v. Eval k Nil (App (Quote p) (Quote [e, i])) v) as never
+    exists None split { evaluate }
+    { split { left reflexivity }
+      { intro r given cases given as [number read] exfalso apply never exists r exact read }
+    }
+  }
+qed
+
+define realReport(p, e, k, s, x) :=
+  x = None \/ (exists i r. x = Some r /\ tick(i) /\ before(i, s) /\ rawAt(p, e, k, i, r))
+
+define boundsReports(p, e, k, s, x) :=
+  forall i r. tick(i) -> before(i, s) -> rawAt(p, e, k, i, r) -> atMost(x, r)
+
+theorem a_real_report_is_an_option :
+  forall p e k s x. realReport(p, e, k, s, x) -> option(x)
+proof
+  intro p e k s x genuine
+  cases genuine as [i r shape number prior valid read]
+  { left assumption }
+  { right exists r split { exact shape } { exact valid } }
+qed
+
+theorem a_report_stays_real :
+  forall p e k i x. tick(i) -> realReport(p, e, k, i, x) -> realReport(p, e, k, S :: i, x)
+proof
+  intro p e k i x number genuine
+  cases genuine as [j r shape isJ prior read]
+  { left assumption }
+  { right exists j r split { exact shape }
+    { split { exact isJ }
+      { split { exact ticks_chain (next_tick number) isJ number prior (before_next number) } { exact read } }
+    }
+  }
+qed
+
+def rec scan = fun s params -> case s of
+  { S :: i -> case params of
+      { p :: e :: k -> prefer (reportAt p k [e, i]) (scan i params) }
+  ; _ -> None
+  }
+
+theorem the_scan_finds_the_least_bounded_report :
+  forall s p e k. tick(s) -> exists x. returns2(scan, s, p :: e :: k, x)
+    /\ realReport(p, e, k, s, x) /\ boundsReports(p, e, k, s, x)
+proof
+  intro s
+  induction s as tag rest ihTag ih
+  { intro p e fuelS number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    exists None split { evaluate }
+    { split { left reflexivity }
+      { intro position rank valid prior read exfalso exact none_before_zero prior }
+    }
+  }
+  { intro p e fuelS number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have isI : tick(rest) { evaluate }
+    cases ih[p, e, fuelS] isI as [past listed genuine bounded]
+    cases a_bounded_report_is_exact[p, e, fuelS, rest] as [now called latest exactNow]
+    have new : realReport(p, e, fuelS, S :: rest, now) {
+      cases latest as [rank shape read]
+      { left assumption }
+      { right exists rest rank split { exact shape }
+        { split { exact isI } { split { exact before_next isI } { exact read } } }
+      }
+    }
+    cases taking_the_smaller_option (a_real_report_is_an_option new) (a_real_report_is_an_option genuine)
+      as [result compared which overNow overPast]
+    exists result split { evaluate }
+    { split
+      { cases which
+        { rewrite which1 exact new }
+        { rewrite which1 exact a_report_stays_real isI genuine }
+      }
+      { intro position rank isJ prior read
+        cases read as [valid call]
+        cases before_a_successor isJ isI prior as [limit test]
+        { rewrite h in read exact overNow valid (exactNow read) }
+        { have old : before(position, rest) { exists limit exact test }
+          exact overPast valid (bounded isJ old read)
+        }
+      }
+    }
+  }
+qed
+
+define indexHit(p, e, n) := exists i. tick(i) /\ tick(n) /\ applies(p, [e, i], n)
+
+theorem each_finite_scan_result_is_a_hit :
+  forall p e s n. tick(s) -> returns2(scan, s, p :: e :: s, Some n) -> indexHit(p, e, n)
+proof
+  intro p e s n number computed
+  cases the_scan_finds_the_least_bounded_report[s, p, e, s] number as [x also genuine bounded]
+  rewrite (evaluates_one_value also computed) in genuine
+  cases genuine as [i r [same rest] isI prior valid read]
+  { contradiction }
+  { rewrite same
+    exists i split { exact isI } { split { exact valid } { exists s exact read } }
+  }
+qed
+
+theorem every_index_hit_eventually_bounds_the_scan :
+  forall p e n. indexHit(p, e, n) ->
+    exists q. tick(q) /\ (forall s x. tick(s) -> byTick(q, s) ->
+      returns2(scan, s, p :: e :: s, x) -> atMost(x, n))
+proof
+  intro p e n seen
+  cases seen as [i isI valid [fuelN read]]
+  cases a_tick_bounds_every_depth[fuelN] as [k isK lifts]
+  cases ticks_meet (next_tick isI) isK as [q isQ afterI afterK]
+  exists q split { exact isQ }
+  { intro s x isS later computed
+    cases the_scan_finds_the_least_bounded_report[s, p, e, s] isS as [y also genuine bounded]
+    rewrite (evaluates_one_value also computed) in bounded
+    have enough := later_ticks_lift_depth isK isS (ticks_compose isK isQ isS afterK later)
+    have after := ticks_compose (next_tick isI) isQ isS afterI later
+    have prior : before(i, s) {
+      cases after as [limit test]
+      { rewrite <- after1 exact before_next isI }
+      { have more : before(S :: i, s) { exists limit exact test }
+        exact ticks_chain isS isI (next_tick isI) (before_next isI) more
+      }
+    }
+    apply bounded[i, n] isI prior
+    split { exact valid } { exact enough (lifts read) }
+  }
+qed
+
+theorem each_new_scan_respects_the_previous_minimum :
+  forall p e s n y. tick(s) -> returns2(scan, s, p :: e :: s, Some n) ->
+    returns2(scan, S :: s, p :: e :: (S :: s), y) -> atMost(y, n)
+proof
+  intro p e s n y number current next
+  cases the_scan_finds_the_least_bounded_report[s, p, e, s] number as [x also genuine bounded]
+  rewrite (evaluates_one_value also current) in genuine
+  cases the_scan_finds_the_least_bounded_report[S :: s, p, e, S :: s] (next_tick number)
+    as [z again real least]
+  rewrite (evaluates_one_value again next) in least
+  cases genuine as [i r [same rest] isI prior valid read]
+  { contradiction }
+  { rewrite same
+    have later : byTick(s, S :: s) { right exact before_next number }
+    have lifts := later_ticks_lift_depth number (next_tick number) later
+    have below := ticks_chain (next_tick number) isI number prior (before_next number)
+    apply least[i, r] isI below split { exact valid } { exact lifts read }
+  }
+qed

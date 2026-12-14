@@ -321,6 +321,7 @@ tests =
     , sharing "difference hierarchy" $ \theories ->
         [ rests theories "theories/Shared/Difference/copy.px" "one_triple_suffices_for_all_stages_at_omega"
         , rests theories "theories/Shared/Difference/matrix.px" "a_colour_wins_exactly_when_it_is_the_answer"
+        , rests theories "theories/Shared/Difference/scan.px" "each_new_scan_respects_the_previous_minimum"
         , rests theories "theories/Shared/Difference/minimum.px" "a_bound_rules_out_a_lower_report"
         , rests theories "theories/Shared/Difference/omega.px" "uniform_omega_translation"
         , rests theories "theories/Shared/Difference/ranked.px" "scoring_preserves_both_outcomes"
