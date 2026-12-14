@@ -48,6 +48,7 @@ import Shared.Difference.Finite
 import Shared.Difference.Matrix
 import Shared.Difference.PowerBlock
 import Shared.Difference.Score
+import Shared.Difference.Translation
 import Shared.Evaluation.Decision
 import Shared.Ordinals.Cantor
 import Shared.Ordinals.GammaZero
