@@ -5,6 +5,7 @@ module Everything where
 
 import Agreement
 import Applied
+import Boundaries
 import Cantor
 import Closing
 import Consistency
