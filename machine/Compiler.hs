@@ -1,5 +1,6 @@
 module Compiler
-  ( Lane (..), Sound (..), Proc (..), Op (..), Program, compile, parseStream
+  ( Lane (..), Sound (..), Proc (..), Op (..), Program
+  , Driver (..), compile, parseMachine, parseStream
   ) where
 
 import Control.Monad (foldM, unless)
@@ -12,6 +13,7 @@ import Data.Text qualified as Text
 import Surface.Parser (parseProgram)
 import Surface.Syntax (Decl (..), Exp (..), Name, Pat (..))
 
+data Driver = Stream | Once deriving stock (Eq, Show)
 data Lane = A | B | C deriving stock (Eq, Ord, Enum, Show)
 data Sound = Beep | Boop deriving stock (Eq, Ord, Show)
 data Proc
@@ -27,9 +29,9 @@ leaf = Push A False
 pair = Push A True
 
 -- A tree is its preorder word, with 0 for a leaf and 1 for a fork.
-runtime :: Name -> Int -> Program
-runtime entry depth = Map.fromList $
-  [ (Start, [leaf, Call Loop])
+runtime :: Driver -> Name -> Int -> Program
+runtime driver entry depth = Map.fromList $
+  [ (Start, [leaf, Call (if driver == Once then User entry else Loop)])
   , (Loop, [Mark Boop, pick 0, Call (User entry), Call Emit, leaf, pair, Call Loop])
   , (Emit, [Pop A [] [Mark Beep, discard, Call Emit]])
   , (Discard, [Pop A [] [discard, discard]])
@@ -53,14 +55,17 @@ runtime entry depth = Map.fromList $
     restore l = [Pop l [] [Pop l [leaf, Call (Restore l)] [pair, Call (Restore l)]]]
 
 parseStream :: FilePath -> Text -> Name -> Either Text Program
-parseStream path source entry = parseProgram path source >>= compile entry
+parseStream = parseMachine Stream
 
-compile :: Name -> [Decl] -> Either Text Program
-compile entry declarations = do
+parseMachine :: Driver -> FilePath -> Text -> Name -> Either Text Program
+parseMachine driver path source entry = parseProgram path source >>= compile driver entry
+
+compile :: Driver -> Name -> [Decl] -> Either Text Program
+compile driver entry declarations = do
   (arities, code) <- foldM define (Map.empty, Map.empty) declarations
-  unless (Map.lookup entry arities == Just 1) (Left "Expected a unary stream")
+  unless (Map.lookup entry arities == Just 1) (Left "Expected a unary entry function")
   let depth = maximum (3 : concatMap sizes (Map.elems code))
-  pure (code <> runtime entry depth)
+  pure (code <> runtime driver entry depth)
   where
     define (arities, code) (Def rec name body) = do
       let (args, expr) = params body

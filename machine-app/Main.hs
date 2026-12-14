@@ -8,32 +8,45 @@ import Text.Read (readMaybe)
 
 import Binary
 import Compiler
-import Replay (replay)
+import Replay (haltTime, replay)
 
 main :: IO ()
 main = getArgs >>= \case
-  [file, entry] -> load file entry >>= summary
-  ["--table", file, entry] -> load file entry >>= putStrLn . json
-  ["--replay", readMaybe -> Just count, readMaybe -> Just limit, file, entry]
-    | count > 0 && limit > 0 -> do
-        m <- load file entry
-        either die (mapM_ print) (replay limit count m)
-  _ -> die "usage: px-machine [--table | --replay COUNT LIMIT] FILE STREAM"
+  "--halt" : args -> dispatch Once args
+  args -> dispatch Stream args
   where
-    load file entry = do
-      src <- Text.readFile file
-      either (die . Text.unpack) (pure . assemble) (parseStream file src (Text.pack entry))
+    dispatch driver args = case args of
+      [file, entry] -> load file entry >>= summary
+      ["--table", file, entry] -> load file entry >>= putStrLn . json
+      ["--replay", readMaybe -> Just count, readMaybe -> Just limit, file, entry]
+        | driver == Stream && count > 0 && limit > 0 ->
+            load file entry >>= either die (mapM_ print) . replay limit count
+      ["--replay", readMaybe -> Just limit, file, entry]
+        | driver == Once && limit > 0 ->
+            load file entry >>= either die print . haltTime limit
+      _ -> die $ unlines
+        [ "usage: px-machine [--table | --replay COUNT LIMIT] FILE STREAM"
+        , "       px-machine --halt [--table | --replay LIMIT] FILE ENTRY" ]
+      where
+        load file entry = do
+          src <- Text.readFile file
+          let prog = parseMachine driver file src (Text.pack entry)
+          either (die . Text.unpack) (pure . assemble) prog
     summary m = do
       putStrLn (show (length m.table) <> " states")
-      putStrLn ("beep " <> show (slot m.beep))
-      putStrLn ("boop " <> show (slot m.boop))
+      case m.output of
+        Halting h -> putStrLn ("halt " <> show (slot h))
+        Booping beep boop -> do
+          putStrLn ("beep " <> show (slot beep))
+          putStrLn ("boop " <> show (slot boop))
 
-slot :: (Int, Bit) -> [Int]
+slot :: Slot -> [Int]
 slot (q, b) = [q, fromEnum b]
 
 json :: Machine -> String
-json m =
-  "{\"beep\":" <> show (slot m.beep) <> ",\"boop\":" <> show (slot m.boop)
-    <> ",\"table\":" <> show [[encode z, encode o] | (z, o) <- m.table] <> "}"
+json m = "{" <> marks <> ",\"table\":" <> show [[encode z, encode o] | (z, o) <- m.table] <> "}"
   where
+    marks = case m.output of
+      Halting h -> "\"halt\":" <> show (slot h)
+      Booping beep boop -> "\"beep\":" <> show (slot beep) <> ",\"boop\":" <> show (slot boop)
     encode (b, dir, q) = [fromEnum b, if dir == R then 1 else -1, q]

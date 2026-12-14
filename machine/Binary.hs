@@ -1,4 +1,4 @@
-module Binary (Bit, Move (..), Edge, Machine (..), assemble) where
+module Binary (Bit, Move (..), Edge, Slot, Output (..), Machine (..), assemble) where
 
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -10,10 +10,11 @@ import Compiler
 type Bit = Bool
 data Move = L | R deriving stock (Eq, Ord, Show)
 type Edge = (Bit, Move, Int)
+type Slot = (Int, Bit)
+data Output = Booping Slot Slot | Halting Slot deriving stock (Eq, Show)
 data Machine = Machine
   { table :: [(Edge, Edge)]
-  , beep :: (Int, Bit)
-  , boop :: (Int, Bit)
+  , output :: Output
   }
 
 data Action = Enter Proc | Put Lane Bit | Read Lane | Signal Sound
@@ -23,7 +24,8 @@ type PC = (Proc, [Op])
 type Targets = (PC, PC)
 
 data State
-  = Write Action Int | Begin Action | Return Proc
+  = Finish | Halted
+  | Write Action Int | Begin Action | Return Proc
   | Decode Action Bit Int | Across Action Bit | Back Action Bit Bit
   | Forward Lane Bit | End Lane | Backward Lane Bit | Home Lane
   | Cell Lane Move Bit | Skip Int State
@@ -78,7 +80,7 @@ assemble prog = enumerate (begin Start) transition
     begin f = pc (f, prog Map.! f)
     -- A single possible return address needs no frame.
     direct f = Map.size (book Map.! Enter f) == 1
-    pc (Start, []) = begin Start
+    pc (Start, []) = Finish
     pc p@(f, _)
       | tailLoop prog p = begin f
       | otherwise = case site p of
@@ -97,6 +99,8 @@ assemble prog = enumerate (begin Start) transition
 
     transition :: State -> Bit -> (Bit, Move, State)
     transition s b = case s of
+      Finish -> (True, R, if b then Finish else Halted)
+      Halted -> error "halt has no outgoing transitions"
       Skip n dest -> (b, if n < 0 then L else R, skip (n - signum n) dest)
       Write a n -> (True, L, if n == 1 then Begin a else Write a (n - 1))
       Begin (Enter f) -> (False, L, begin f)
@@ -130,15 +134,18 @@ assemble prog = enumerate (begin Start) transition
         | otherwise -> back (Put x False) False
 
 enumerate :: State -> (State -> Bit -> (Bit, Move, State)) -> Machine
-enumerate initial step = Machine (map row states) (mark Beep) (mark Boop)
+enumerate initial step = Machine (map row states) output
   where
+    output = case Map.lookup Finish ids of
+      Just q -> Halting (q, False)
+      Nothing -> Booping (mark Beep) (mark Boop)
     order = reachable (Set.singleton initial) (Seq.singleton initial)
     reachable _ Seq.Empty = []
     reachable seen (q Seq.:<| queue) =
       let (!seen', !queue') = foldl' discover (seen, queue) [step q False, step q True]
        in q : reachable seen' queue'
     discover (seen, queue) (_, _, dest)
-      | Set.member dest seen = (seen, queue)
+      | dest == Halted || Set.member dest seen = (seen, queue)
       | otherwise = (Set.insert dest seen, queue Seq.|> dest)
 
     -- A frame starts on blank and its decoder starts on one.
@@ -147,6 +154,7 @@ enumerate initial step = Machine (map row states) (mark Beep) (mark Boop)
     share = Map.fromList [(d, w) | (w, d) <- pairs]
     states = filter (\q -> Map.notMember q share) order
     ids = Map.fromList (zip states [0 ..])
+    index Halted = -1
     index q = ids Map.! Map.findWithDefault q q share
     row q = (edge (step q False), edge (step (Map.findWithDefault q q onOne) True))
     edge (b, dir, dest) = (b, dir, index dest)

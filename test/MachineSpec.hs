@@ -24,6 +24,10 @@ compileMachine :: Text -> Text -> IO Machine
 compileMachine src name =
   either (assertFailure . Text.unpack) (pure . assemble) (parseStream "source" src name)
 
+compileOnce :: Text -> Text -> IO Machine
+compileOnce src name =
+  either (assertFailure . Text.unpack) (pure . assemble) (parseMachine Once "source" src name)
+
 asPX :: Text -> Text -> [Int] -> Assertion
 asPX src name expected = do
   let check = either (assertFailure . Text.unpack) pure
@@ -112,7 +116,7 @@ tests = testGroup "binary backend"
   , testCase "the closed binary contestant" $ do
       src <- amplifier
       m <- compileMachine src "stream"
-      (length m.table, m.beep, m.boop) @?= (1182, (989, False), (25, False))
+      (length m.table, m.output) @?= (1182, Booping (989, False) (25, False))
       forM_ m.table $ \(zero, one) ->
         forM_ [zero, one] $ \(_, _, q) ->
           assertBool "transition target" (q >= 0 && q < 1182)
@@ -122,6 +126,19 @@ tests = testGroup "binary backend"
       forM_ [4, 5, 6, 7, 10, 20, 40] $ \d -> do
         m <- compileMachine (Text.replace (seed 4) (seed d) src) "stream"
         length m.table @?= 1182 + 2 * (d - 4)
+  , testCase "return from a unary call on Nil halts at one slot" $ do
+      m <- compileOnce (Text.unlines
+        [ "def rec forever = fun x -> forever x"
+        , "def run = fun x -> if x == [] then [x] else forever x" ]) "run"
+      let halts = [(q, b) | (q, row) <- zip [0 ..] m.table
+                          , (b, (_, _, dest)) <- [(False, fst row), (True, snd row)], dest == -1]
+      map Halting halts @?= [m.output]
+      n <- either assertFailure pure (haltTime 1000000 m)
+      haltTime n m @?= Right n
+      haltTime (n - 1) m @?= Left "Step limit"
+  , testCase "bounded replay of a divergent call" $ do
+      m <- compileOnce "def rec run = fun x -> run x" "run"
+      haltTime 1000000 m @?= Left "Step limit"
   , testCase "reject programs outside the fragment" $
       forM_ ["fun x -> Y", "fun x -> fun y -> x", "fun x -> x x", "fun x -> f x"] $ \body ->
         assertBool "bad program compiled" $
