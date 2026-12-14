@@ -1,0 +1,103 @@
+import builder
+
+def initialPolicy = fun r -> Nil
+
+def rec startFrom = fun names args -> case names of
+  { i :: rest -> case args of
+      { next :: lt :: paint :: p :: xs ->
+          case next (lt :: paint :: p :: xs :: i :: initialPolicy) of
+            { g :: y -> eitherTest (g :: startFrom rest args) } }
+  ; _ -> absent }
+
+theorem a_solution_at_the_top :
+  forall next b lt paint base p xs d t names.
+    boundary(b) -> universal(b) -> solves(next, b, lt, paint, base, p, xs, d, t) ->
+    exists h. returns2(startFrom, names, next :: lt :: paint :: p :: xs, h)
+      /\ rightColour(h, d, lt, paint, t) /\ (oneOf(d, names) -> missesOpen(h, d) -> t = base)
+proof
+  intro next b lt paint base p xs d t names
+  induction names as i rest forI ih
+  { intro valid all solution
+    cases the_empty_open_is_sound[b, d, lt, paint, t] as [under correct]
+    exists absent split { evaluate_by_cases closed startFrom }
+    { split { exact correct }
+      { intro found silent cases found as [limit run] symex run depth 6 opaque member } }
+  }
+  { intro valid all solution
+    have assign : assigns(initialPolicy) { intro r number exists Nil evaluate }
+    cases solution[initialPolicy, i] assign as [g y made [under correct] [total initial protect] cover]
+    cases ih valid all solution as [u more rightU fallback]
+    have together := making_a_choice[g, u]
+    exists alternative(g, u) split { cases made as [k call] symex call depth 1 evaluate }
+    { split { exact a_union_preserves_the_answer correct rightU }
+      { intro found silent
+        cases a_silent_union_has_silent_parts silent as [noG noU]
+        by_cases d = i as here
+        { have same : i = d { symmetry exact here }
+          exact initial valid all same (cover noG) }
+        { exact fallback (what_is_among_is_the_first_or_among_the_rest found here) noU }
+      }
+    }
+  }
+qed
+
+define presentation(layers, lt, paint) :=
+  linear(lt) /\ binaryColours(paint) /\ stack(layers, lt, paint)
+    /\ (exists root. applies(ceilingOf, layers, root) /\ universal(root))
+
+def atSlice = fun params -> case params of
+  { layers :: lt :: paint :: p :: xs -> startFrom xs (buildStack layers :: lt :: paint :: p :: xs) }
+
+theorem a_finite_list_suffices :
+  forall layers lt paint p xs d t base. presentation(layers, lt, paint) ->
+    presentedIndex(lt, paint, base, p, d, t) -> oneOf(d, xs) -> t = Odd \/ t = Even ->
+    exists h. applies(atSlice, layers :: lt :: paint :: p :: xs, h)
+      /\ presentedOpen(lt, paint, base, h, d, t)
+proof
+  intro layers lt paint p xs d t base valid correct short bit
+  cases valid as [order binary wellformed root top all]
+  cases solving_every_finite_stack wellformed order binary short bit correct
+    as [b next called live built solution]
+  rewrite (evaluates_one_value top called) in all
+  cases a_solution_at_the_top[next, b, lt, paint, base, p, xs, d, t, xs] live all solution
+    as [h made rightH fallback]
+  exists h split { evaluate }
+  { split { exact rightH } { exact fallback short } }
+qed
+
+def compileBlocks = fun params -> fun stock bound ->
+  case params of { layers :: lt :: paint :: p -> atSlice (layers :: lt :: paint :: p :: shortPrograms stock bound) }
+
+notation byBlocks(params) := Clo [params] code[stock, params](fun bound ->
+  case params of { layers :: lt :: paint :: p -> atSlice (layers :: lt :: paint :: p :: shortPrograms stock bound) })
+
+theorem compiling_a_stack : forall params. applies(compileBlocks, params, byBlocks(params))
+proof
+  intro params evaluate
+qed
+
+theorem changing_the_index_reference :
+  forall lt paint base p e d t. sameName(d, e) -> presentedIndex(lt, paint, base, p, e, t) ->
+    presentedIndex(lt, paint, base, p, d, t)
+proof
+  intro lt paint base p e d t equal correct x names
+  apply correct[x] intro a
+  cases names[a] as [toD toX] cases equal[a] as [toE fromE]
+  split { intro seen exact toE (toD seen) } { intro seen exact toX (fromE seen) }
+qed
+
+theorem computing_a_bounded_slice :
+  forall layers lt paint p base d t u k. presentation(layers, lt, paint) ->
+    presentedIndex(lt, paint, base, p, d, t) -> t = Odd \/ t = Even -> boundedName(u, k, d) ->
+    exists h. returns2(byBlocks(layers :: lt :: paint :: p), u, k, h)
+      /\ presentedOpen(lt, paint, base, h, d, t)
+proof
+  intro layers lt paint p base d t u k laws correct bit bounded
+  cases bounded as [e [xs listed found] names]
+  have local := changing_the_index_reference names correct
+  cases a_finite_list_suffices laws local found bit as [h compiled result]
+  have reverse : sameName(d, e) {
+    intro x cases names[x] as [toD toE] split { exact toE } { exact toD } }
+  exists h split { evaluate }
+  { exact changing_an_open_name reverse result }
+qed

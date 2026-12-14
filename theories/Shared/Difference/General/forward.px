@@ -1,0 +1,13 @@
+import slice
+
+theorem uniform_forward_for_finite_blocks :
+  forall layers lt paint p. exists f. applies(compileBlocks, layers :: lt :: paint :: p, f)
+    /\ (forall base d t. presentation(layers, lt, paint) -> t = Odd \/ t = Even ->
+        presentedIndex(lt, paint, base, p, d, t) -> presentedFamily(lt, paint, base, f, d, t))
+proof
+  intro layers lt paint p
+  exists byBlocks(layers :: lt :: paint :: p)
+  split { exact compiling_a_stack[layers :: lt :: paint :: p] }
+  { intro base d t laws bit correct u k bounded
+    exact computing_a_bounded_slice laws correct bit bounded }
+qed
