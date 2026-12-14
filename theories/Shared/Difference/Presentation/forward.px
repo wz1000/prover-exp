@@ -1,0 +1,42 @@
+import split
+import merge
+import ../Blocks/forward
+
+def presentedForward = fun params -> case params of
+  { dec :: enc :: p ->
+      let low = projectRank (dec :: Low :: p) in
+      let high = projectRank (dec :: High :: p) in
+      let f = twoForward (low :: high) in
+      fun u k -> pack (enc :: f u k) }
+
+notation repacked(enc, f) := Clo [enc, f] code[u, enc, f](fun k -> pack (enc :: f u k))
+
+theorem compiling_with_coordinates :
+  forall dec enc p f.
+    applies(twoForward, projection(dec, Low, p) :: projection(dec, High, p), f) ->
+    applies(presentedForward, dec :: enc :: p, repacked(enc, f))
+proof
+  intro dec enc p f translated
+  have low := compiling_a_projection[dec, Low, p]
+  have high := compiling_a_projection[dec, High, p]
+  evaluate
+qed
+
+theorem uniform_forward_with_coordinates :
+  forall dec enc p. exists f. applies(presentedForward, dec :: enc :: p, f)
+    /\ (forall lt paint d t. blockPresentation(dec, enc, lt, paint) -> t = Odd \/ t = Even ->
+        presentedIndex(lt, paint, Even, p, d, t) -> presentedFamily(lt, paint, Even, f, d, t))
+proof
+  intro dec enc p
+  cases uniform_forward_at_omega_twice[projection(dec, Low, p), projection(dec, High, p)]
+    as [f built result]
+  exists repacked(enc, f) split { exact compiling_with_coordinates[dec, enc, p, f] built }
+  { intro lt paint d t laws bit correct u k bound
+    have translated := projecting_both_index_blocks laws correct
+    cases result[d, t] bit translated bound as [g h generated both]
+    have merge := compiling_the_packed_test[enc, g, h]
+    exists packed(enc, g, h) split
+    { cases generated as [limit run] symex run depth 2 evaluate }
+    { exact packing_preserves_the_answer laws both }
+  }
+qed

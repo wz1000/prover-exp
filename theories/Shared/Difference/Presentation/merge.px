@@ -1,0 +1,137 @@
+import coordinates
+
+def encodeEvent = fun enc j value -> case value of
+  { n :: xs -> case isNumber n of { True -> enc (j :: n) :: xs } }
+
+def pack = fun params -> case params of
+  { enc :: g :: h -> fun seed -> case seed of
+      { 0 :: x -> encodeEvent enc Low (g x)
+      ; S :: y -> encodeEvent enc High (h y) } }
+
+notation packed(enc, g, h) :=
+  Clo [enc, h, g] code[seed, enc, h, g](case seed of
+      { 0 :: x -> encodeEvent enc Low (g x)
+      ; S :: y -> encodeEvent enc High (h y) })
+
+theorem compiling_the_packed_test :
+  forall enc g h. applies(pack, enc :: g :: h, packed(enc, g, h))
+proof
+  intro enc g h evaluate
+qed
+
+theorem repacking_a_lower_hit :
+  forall dec enc g h d n. writesBlocks(dec, enc) -> openHit(g, d, n) ->
+    exists r. openHit(packed(enc, g, h), d, r) /\ coordinate(dec, r, Low, n)
+proof
+  intro dec enc g h d n write seen
+  cases seen as [x xs codeX [fuel run] isN safe]
+  have tag : side(Low) { left reflexivity }
+  cases write tag isN as [r [limit call] position]
+  cases position as [valid rest]
+  exists r split
+  { exists (0 :: x) xs split { evaluate }
+    { split { symex run depth 1 symex call depth 1 evaluate }
+      { split { exact valid } { exact safe } }
+    }
+  }
+  { exact position }
+qed
+
+theorem repacking_an_upper_hit :
+  forall dec enc g h d n. writesBlocks(dec, enc) -> openHit(h, d, n) ->
+    exists r. openHit(packed(enc, g, h), d, r) /\ coordinate(dec, r, High, n)
+proof
+  intro dec enc g h d n write seen
+  cases seen as [x xs codeX [fuel run] isN safe]
+  have tag : side(High) { right reflexivity }
+  cases write tag isN as [r [limit call] position]
+  cases position as [valid rest]
+  exists r split
+  { exists (S :: x) xs split { evaluate }
+    { split { symex run depth 1 symex call depth 1 evaluate }
+      { split { exact valid } { exact safe } }
+    }
+  }
+  { exact position }
+qed
+
+theorem a_packed_hit_comes_from_one_block :
+  forall dec enc g h d r. writesBlocks(dec, enc) -> openHit(packed(enc, g, h), d, r) ->
+    (exists n. openHit(g, d, n) /\ coordinate(dec, r, Low, n))
+    \/ (exists n. openHit(h, d, n) /\ coordinate(dec, r, High, n))
+proof
+  intro dec enc g h d r write seen
+  cases seen as [seed xs codeSeed [limit run] valid safe]
+  symex run depth 12 opaque isNumber
+  { have shape : seed = seed { reflexivity }
+    find (0 :: arg) = whole as parts
+    find Eval bound (arg :: env) body (rankN :: demands) as used
+    cases the_parts_are_made_of_the_atoms_the_pair_is codeSeed as [tag rest]
+    have number : tick(rankN) { evaluate }
+    have sideLow : side(Low) { left reflexivity }
+    cases write sideLow number as [original call position]
+    have back : applies(enc, Low :: rankN, r) { evaluate }
+    left exists rankN split
+    { exists arg xs split { exact rest }
+      { split { evaluate } { split { exact number } { exact safe } } } }
+    { rewrite (evaluates_one_value back call) exact position }
+  }
+  { have shape : seed = seed { reflexivity }
+    find (S :: arg) = whole as parts
+    find Eval bound (arg :: env) body (rankN :: demands) as used
+    cases the_parts_are_made_of_the_atoms_the_pair_is codeSeed as [tag rest]
+    have number : tick(rankN) { evaluate }
+    have sideHigh : side(High) { right reflexivity }
+    cases write sideHigh number as [original call position]
+    have back : applies(enc, High :: rankN, r) { evaluate }
+    right exists rankN split
+    { exists arg xs split { exact rest }
+      { split { evaluate } { split { exact number } { exact safe } } } }
+    { rewrite (evaluates_one_value back call) exact position }
+  }
+qed
+
+theorem packing_preserves_the_answer :
+  forall dec enc lt paint g h d t. blockPresentation(dec, enc, lt, paint) -> twoOpen(g, h, d, t) ->
+    presentedOpen(lt, paint, Even, packed(enc, g, h), d, t)
+proof
+  intro dec enc lt paint g h d t laws correct
+  cases laws as [read write order colour]
+  cases correct as [low higher]
+  split
+  { intro r seen best
+    cases a_packed_hit_comes_from_one_block[dec, enc, g, h, d, r] write seen as [n hit point]
+    { cases colour[r, Low, n, t] point as [decode encode]
+      apply encode apply low hit
+      intro m other less
+      cases repacking_a_lower_hit[dec, enc, g, h, d, m] write other as [s offered pos]
+      cases order pos point as [fromCode toCode]
+      apply best offered apply toCode right split { reflexivity } { exact less }
+    }
+    { have silent : missesOpen(g, d) {
+        intro some cases some as [m other]
+        cases repacking_a_lower_hit[dec, enc, g, h, d, m] write other as [s offered pos]
+        cases order pos point as [fromCode toCode]
+        apply best offered apply toCode left split { reflexivity } { reflexivity }
+      }
+      cases higher silent as [high fallback]
+      cases colour[r, High, n, t] point as [decode encode]
+      apply encode apply high hit
+      intro m other less
+      cases repacking_an_upper_hit[dec, enc, g, h, d, m] write other as [s offered pos]
+      cases order pos point as [fromCode toCode]
+      apply best offered apply toCode right split { reflexivity } { exact less }
+    }
+  }
+  { intro none
+    have silent : missesOpen(g, d) {
+      intro some cases some as [m other]
+      cases repacking_a_lower_hit[dec, enc, g, h, d, m] write other as [s offered pos]
+      apply none exists s exact offered
+    }
+    cases higher silent as [high fallback]
+    apply fallback intro some cases some as [n seen]
+    cases repacking_an_upper_hit[dec, enc, g, h, d, n] write seen as [r offered pos]
+    apply none exists r exact offered
+  }
+qed
