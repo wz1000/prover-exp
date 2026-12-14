@@ -324,11 +324,28 @@ tests =
         , rests theories "theories/Shared/BusyBeaver/journeys.px" "an_answer_can_choose_the_iteration_count"
         , rests theories "theories/Shared/BusyBeaver/encoding.px" "pricing_a_nonempty_transcript"
         , rests theories "theories/Shared/BusyBeaver/scores.px" "amplification_is_closed"
+        , rests theories "theories/Shared/BusyBeaver/beeps.px" "passing_a_challenge"
+        , rests theories "theories/Shared/BusyBeaver/challenges.px" "a_repeated_winner_is_the_latest_final_beep"
+        , rests theories "theories/Shared/BusyBeaver/last.px" "the_latest_final_beep_is_the_sole_recurring_output"
+        , rests theories "theories/Shared/BusyBeaver/guests.px" "every_program_over_the_stock_has_a_permanent_slot"
+        , rests theories "theories/Shared/BusyBeaver/schedule.px" "the_beeping_score_exceeds_the_budget"
+        , rests theories "theories/Shared/BusyBeaver/bounds.px" "every_fixed_guest_is_eventually_bounded"
+        , rests theories "theories/Shared/BusyBeaver/higher.px" "the_higher_beaver_beats_the_self_selected_iterate"
         , testCase "a transient zero gives way to a two-step transcript" $ do
             example <- theories "examples/Shared/BusyBeaver/amplification.px"
             let word = list [numeral 2, numeral 0]
             Map.lookup "main" example.context.globals
               @?= Just (list [list [numeral 0], word, word, numeral 1, numeral 9, numeral 9, word])
+        , testCase "a scheduled guest rings once and an empty contest amplifies" $ do
+            example <- theories "examples/Shared/BusyBeaver/higher.px"
+            Map.lookup "main" example.context.globals
+              @?= Just
+                ( list
+                    [ list ["Seed", "Clock", "Bell" :. numeral 0, "Clock"]
+                    , list (map numeral [0, 1, 2, 1, 1, 1, 23])
+                    , list (map numeral [3, 3, 3, 3])
+                    ]
+                )
         ]
     , testGroup
         "difference hierarchy"

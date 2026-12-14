@@ -1,0 +1,12 @@
+import ../../../theories/Shared/BusyBeaver/higher
+
+def once = Eq (Var 0) (Quote 2) (Quote True) (Quote False)
+def bell = schedule [once] 0
+def blank = beeping [] 0
+def larger = higherBeaver [] 0
+
+def main =
+  [ [bell 1, bell 4, bell 7, bell 11]
+  , [blank 0, blank 1, blank 2, blank 11, blank 16, blank 22, blank 23]
+  , [larger 1, larger 11, larger 16, larger 22]
+  ]
