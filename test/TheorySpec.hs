@@ -533,6 +533,7 @@ tests =
         , restsWith WithMarkov theories "examples/markovevaluation.px" "reflection_with_markov_for_evaluation"
         , restsWith WithMarkov theories "examples/markovincomplete.px" "conditional_second_incompleteness_with_markov"
         , restsWith WithMarkov theories "examples/unrestricted.px" "the_markov_diagonal_sentence_is_true_and_undecided"
+        , restsWith WithMarkov theories "examples/packetresult.px" "a_fixed_diagonal_for_evaluation_with_markov"
         , rests
             theories
             "theories/levels.px"
@@ -606,6 +607,7 @@ tests =
         , rests theories "theories/packetdiagonal.px" "no_proof_over_any_names_proves_the_packet_diagonal_loops"
         , rests theories "theories/realize.px" "two_fitting_packets_share_one_supply"
         , rests theories "theories/packetcorrect.px" "the_fixed_diagonal"
+        , rests theories "theories/packetresult.px" "a_fixed_diagonal_under_markov"
         , rests theories "theories/orbits.px" "recoding_preserves_the_proof_test"
         , rests theories "theories/orbitproof.px" "recoding_preserves_both_proof_tests"
         , rests theories "theories/orbitdiagonal.px" "running_the_orbit_diagonal_runs_its_search"

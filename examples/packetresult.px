@@ -1,0 +1,9 @@
+import ../theories/packetresult
+
+theorem a_fixed_diagonal_for_evaluation_with_markov :
+  exists g. returns1(packetGoedel, checkMarkov, g)
+    /\ (forall proofs d. not provesWithMarkov(proofs, d, itLoops(g)))
+    /\ (spareAtoms() -> not halts(g) /\ (forall proofs d. not provesWithMarkov(proofs, d, itHalts(g))))
+proof
+  exact a_fixed_diagonal_under_markov MarkovNil
+qed
