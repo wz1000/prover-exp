@@ -1,0 +1,89 @@
+def fst = fun p -> case p of { x :: _ -> x ; [] -> [] }
+def snd = fun p -> case p of { _ :: y -> y ; [] -> [] }
+def succ = fun n -> [] :: n
+
+def rec column = fun x ys zs -> case ys of
+  { [] -> zs
+  ; y :: rest -> column x rest ((x :: y) :: zs) }
+
+def rec square = fun xs ys zs -> case xs of
+  { [] -> [] :: zs
+  ; x :: rest -> square rest ys (column x ys zs) }
+
+def rec catalogue = fun height -> case height of
+  { [] -> [[]]
+  ; _ :: h -> let xs = catalogue h in square xs xs [] }
+
+def branch = fun bit node -> case bit of
+  { [] -> fst node ; _ :: _ -> snd node }
+
+def rec lookup = fun path table -> case path of
+  { [] -> table
+  ; bit :: rest -> lookup rest (branch bit table) }
+
+-- A rule is (beep, write, direction, target).
+def rec simulate = fun fuel table state left right ->
+  let rule = branch (fst right) (lookup state table) in
+  case fuel of
+    { [] -> fst rule
+    ; _ :: rest ->
+        let write = fst (snd rule) in
+        let move = snd (snd rule) in
+        let next = snd move in
+        case fst move of
+          { [] -> simulate rest table next (write :: left) (snd right)
+          ; _ :: _ -> simulate rest table next (snd left) (fst left :: write :: snd right) } }
+
+def rings = fun machine fuel -> simulate fuel (snd machine) (fst machine) [] []
+
+-- Return the remaining history and the next older timestamp.
+def rec withdraw = fun machine history fallback -> case history of
+  { [] -> [] :: fallback
+  ; entry :: rest ->
+      if fst entry == machine then
+        case rest of
+          { [] -> [] :: fallback
+          ; older :: _ -> rest :: snd older }
+      else
+        let result = withdraw machine rest fallback in
+        (entry :: fst result) :: snd result }
+
+-- Reports through the requested beep, newest first.
+def rec reports = fun index fuel all pending history prior ->
+  case pending of
+    { [] -> reports index (succ fuel) all all history prior
+    ; machine :: rest -> case rings machine fuel of
+        { [] -> reports index fuel all rest history prior
+        ; _ :: _ ->
+            let time = succ fuel in
+            let result = withdraw machine history time in
+            let output = snd result :: prior in
+            case index of
+              { [] -> output
+              ; _ :: i -> reports i fuel all rest ((machine :: time) :: fst result) output } } }
+
+def rec visits = fun x xs -> case xs of
+  { [] -> []
+  ; y :: rest ->
+      let n = visits x rest in
+      if x == y then succ n else n }
+
+def observe = fun height index ->
+  let guests = catalogue height in
+  let prefix = reports index height guests guests [] [] in
+  let guess = fst prefix in
+  guess :: visits guess (snd prefix)
+
+def rec iterate = fun depth height index -> case depth of
+  { [] -> height
+  ; _ :: rest ->
+      let answer = observe height index in
+      iterate rest (fst answer) (snd answer) }
+
+def amplify = fun height index ->
+  let answer = observe height index in
+  let first = fst answer in
+  iterate first first (snd answer)
+
+def seed = catalogue (succ (succ (succ (succ []))))
+def stream = fun i -> amplify seed i

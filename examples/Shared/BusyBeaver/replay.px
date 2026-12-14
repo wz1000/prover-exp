@@ -1,0 +1,8 @@
+import amplifier
+
+def one = succ []
+def two = succ one
+def always = [] :: ((one :: []) :: (one :: []))
+def once = [one] :: ([] :: ((one :: []) :: []))
+def rounds = reports (succ (succ two)) [] [once, always] [once, always] [] []
+def main = [rings once [], rings once one, rings always two, rounds, visits one rounds]
