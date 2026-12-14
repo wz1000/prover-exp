@@ -1,0 +1,52 @@
+import coordinates
+
+theorem the_projected_minimum_has_the_right_parity :
+  forall dec enc lt paint p d t e j. blockPresentation(dec, enc, lt, paint) ->
+    presentedIndex(lt, paint, Even, p, d, t) -> sameName(e, d) -> side(j) ->
+    (j = High -> missesIndex(projection(dec, Low, p), e)) ->
+    leastIndex(projection(dec, j, p), e, t)
+proof
+  intro dec enc lt paint p d t e j laws correct names tag earlier n seen best
+  cases laws as [read write order colour]
+  cases correct[e] names as [least fallback]
+  cases a_projected_hit_has_an_original_rank[dec, j, p, e, n] tag seen as [r report coord]
+  cases colour[r, j, n, t] coord as [toBit fromBit]
+  apply toBit apply least report
+  intro s other smaller
+  cases other as [k isK isS run]
+  cases read isS as [i m position]
+  cases order position coord as [decode encode]
+  have projected := projecting_an_index_rank other position
+  cases decode smaller as [same less]
+  { rewrite same in projected apply earlier less exists m exact projected }
+  { rewrite same in projected exact best projected less }
+qed
+
+theorem projecting_both_index_blocks :
+  forall dec enc lt paint p d t. blockPresentation(dec, enc, lt, paint) ->
+    presentedIndex(lt, paint, Even, p, d, t) ->
+    twoIndex(projection(dec, Low, p), projection(dec, High, p), d, t)
+proof
+  intro dec enc lt paint p d t laws correct e names
+  have low : side(Low) { left reflexivity }
+  have high : side(High) { right reflexivity }
+  split
+  { apply the_projected_minimum_has_the_right_parity laws correct names low
+    intro impossible contradiction }
+  { intro noLow split
+    { apply the_projected_minimum_has_the_right_parity laws correct names high
+      intro upper exact noLow }
+    { intro noHigh
+      cases laws as [read rest]
+      cases correct[e] names as [least fallback]
+      apply fallback intro some cases some as [r seen]
+      cases seen as [k isK isR run]
+      cases read isR as [j n position]
+      have projected := projecting_an_index_rank seen position
+      cases position as [valid call tag isN]
+      cases tag
+      { rewrite tag1 in projected apply noLow exists n exact projected }
+      { rewrite tag1 in projected apply noHigh exists n exact projected }
+    }
+  }
+qed

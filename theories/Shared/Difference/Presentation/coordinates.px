@@ -1,0 +1,66 @@
+import interface
+import ../Blocks/priority
+
+define side(j) := j = Low \/ j = High
+
+define coordinate(dec, r, j, n) :=
+  tick(r) /\ applies(dec, r, j :: n) /\ side(j) /\ tick(n)
+
+define earlierBlock(i, m, j, n) := (i = Low /\ j = High) \/ (i = j /\ before(m, n))
+
+define readsBlocks(dec) := forall r. tick(r) -> exists j n. coordinate(dec, r, j, n)
+
+define writesBlocks(dec, enc) :=
+  forall j n. side(j) -> tick(n) -> exists r. applies(enc, j :: n, r) /\ coordinate(dec, r, j, n)
+
+define respectsOrder(dec, lt) :=
+  forall r s i m j n. coordinate(dec, r, i, m) -> coordinate(dec, s, j, n) ->
+    (precedes(lt, r, s) -> earlierBlock(i, m, j, n))
+    /\ (earlierBlock(i, m, j, n) -> precedes(lt, r, s))
+
+define respectsParity(dec, paint) :=
+  forall r j n t. coordinate(dec, r, j, n) ->
+    (applies(paint, r, t) -> returns1(parity, n, t))
+    /\ (returns1(parity, n, t) -> applies(paint, r, t))
+
+define blockPresentation(dec, enc, lt, paint) :=
+  readsBlocks(dec) /\ writesBlocks(dec, enc) /\ respectsOrder(dec, lt) /\ respectsParity(dec, paint)
+
+def projectRank = fun params -> case params of
+  { dec :: j :: p -> fun z ->
+      let r = p z in case isNumber r of { True -> case dec r of { i :: n -> case i == j of { True -> n } } } }
+
+notation projection(dec, j, p) :=
+  Clo [p, dec, j] code[z, p, dec, j](
+      let r = p z in case isNumber r of { True -> case dec r of { i :: n -> case i == j of { True -> n } } })
+
+theorem compiling_a_projection :
+  forall dec j p. applies(projectRank, dec :: j :: p, projection(dec, j, p))
+proof
+  intro dec j p evaluate
+qed
+
+theorem projecting_an_index_rank :
+  forall dec j p e r n. indexHit(p, e, r) -> coordinate(dec, r, j, n) ->
+    indexHit(projection(dec, j, p), e, n)
+proof
+  intro dec j p e r n seen coord
+  cases seen as [i number valid [k run]]
+  cases coord as [isR [limit call] tag isN]
+  exists i split { exact number }
+  { split { exact isN } { symex run depth 1 symex call depth 1 evaluate } }
+qed
+
+theorem a_projected_hit_has_an_original_rank :
+  forall dec j p e n. side(j) -> indexHit(projection(dec, j, p), e, n) ->
+    exists r. indexHit(p, e, r) /\ coordinate(dec, r, j, n)
+proof
+  intro dec j p e n tag seen
+  cases seen as [i number isN [limit run]]
+  symex run depth 12 opaque isNumber
+  find Eval fuel (rawRank :: saved) progBody (tagOut :: nOut) as used
+  have isR : tick(rawRank) { evaluate }
+  exists rawRank split
+  { exists i split { exact number } { split { exact isR } { evaluate } } }
+  { split { exact isR } { split { evaluate } { split { exact tag } { exact isN } } } }
+qed
