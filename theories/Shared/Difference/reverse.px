@@ -1,0 +1,112 @@
+import forward
+import pullback
+
+def confirm = fun input -> case input of { h :: e :: r -> seekRank h e r }
+
+def backward = fun g -> fun z -> case z of
+  { [e, r] -> let k = budget e 0 in let h = g e k in
+              let verified = confirm (h :: e :: r) in r }
+
+notation pulled(g) :=
+  Clo [g] code[z, g](case z of
+    { [e, r] -> let k = budget e 0 in let h = g e k in
+                let verified = confirm (h :: e :: r) in r })
+
+theorem compiling_the_index_test :
+  forall g. applies(backward, g, pulled(g))
+proof
+  intro g evaluate
+qed
+
+theorem every_covered_rank_is_reported :
+  forall g e k h r. returns2(budget, e, 0, k) -> returns2(g, e, k, h) ->
+    openHit(h, e, r) -> indexHit(pulled(g), e, r)
+proof
+  intro g e k h r count family seen
+  cases seen as [seed xs codeSeed call valid safe]
+  have success := rank_search_finds_every_open_hit[h, e, r] seen
+  have checked : applies(confirm, h :: e :: r, True) { evaluate }
+  exists r split { exact valid }
+  { split { exact valid }
+    { cases family as [limit run] symex run depth 2 evaluate }
+  }
+qed
+
+theorem confirmed_ranks_are_covered :
+  forall h e r v. tick(r) -> applies(confirm, h :: e :: r, v) -> openHit(h, e, r)
+proof
+  intro h e r v valid checked
+  cases checked as [k run]
+  symex run depth 6 opaque seekRank
+  have searched : returns3(seekRank, h, e, r, v) { evaluate }
+  exact rank_search_returns_only_on_a_hit[h, e, r, v] valid searched
+qed
+
+theorem reading_a_pullback :
+  forall g e r. indexHit(pulled(g), e, r) ->
+    exists k h. returns2(budget, e, 0, k) /\ returns2(g, e, k, h) /\ openHit(h, e, r)
+proof
+  intro g e r seen
+  cases seen as [i number valid [limit run]]
+  symex run depth 6 opaque budget confirm
+  find Eval levelB [0, e, budget] bodyB sizeB as counted
+  find Eval levelC [openTest :: e :: r] bodyC outcome as verified
+  have computed : returns2(budget, e, 0, sizeB) { evaluate }
+  have compiled : returns2(g, e, sizeB, openTest) { evaluate }
+  have accepted : applies(confirm, openTest :: e :: r, outcome) { evaluate }
+  exists sizeB openTest split { exact computed }
+  { split { exact compiled }
+    { exact confirmed_ranks_are_covered[openTest, e, r, outcome] valid accepted }
+  }
+qed
+
+theorem every_reported_rank_is_covered :
+  forall g e k h r. returns2(budget, e, 0, k) -> returns2(g, e, k, h) ->
+    indexHit(pulled(g), e, r) -> openHit(h, e, r)
+proof
+  intro g e k h r count family seen
+  cases reading_a_pullback[g, e, r] seen as [j f computed compiled covered]
+  rewrite (evaluates_one_value computed count) in compiled
+  rewrite (evaluates_one_value compiled family) in covered exact covered
+qed
+
+theorem pulling_back_preserves_classification :
+  forall g e k h t. returns2(budget, e, 0, k) -> returns2(g, e, k, h) -> classifies(h, e, t) ->
+    (forall n. indexHit(pulled(g), e, n) ->
+      (forall m. indexHit(pulled(g), e, m) -> not before(m, n)) -> returns1(parity, n, t))
+    /\ (not (exists n. indexHit(pulled(g), e, n)) -> t = Even)
+proof
+  intro g e k h t count family result
+  cases result as [least fallback]
+  split
+  { intro n seen best
+    have covered := every_reported_rank_is_covered[g, e, k, h, n] count family seen
+    apply least[n] covered
+    intro m other
+    exact best (every_covered_rank_is_reported[g, e, k, h, m] count family other)
+  }
+  { intro silent apply fallback
+    intro some cases some as [n seen]
+    apply silent exists n exact every_covered_rank_is_reported[g, e, k, h, n] count family seen
+  }
+qed
+
+theorem uniform_reverse :
+  forall g. exists p. applies(backward, g, p) /\
+    (forall d t. familyCorrect(g, d, t) -> indexCorrect(p, d, t))
+proof
+  intro g
+  exists pulled(g) split { exact compiling_the_index_test[g] }
+  { intro d t correct e names
+    cases each_program_supplies_its_own_slice[e] as [k count valid short]
+    have bounded : boundedName(e, k, d) {
+      exists e split { exact short } { exact names }
+    }
+    cases correct[e, k] bounded as [h family result]
+    have reverseNames : sameName(d, e) {
+      intro x cases names[x] as [toD toE] split { exact toE } { exact toD }
+    }
+    have agrees := a_classification_depends_only_on_observations[h, d, e, t] reverseNames result
+    exact pulling_back_preserves_classification[g, e, k, h, t] count family agrees
+  }
+qed
