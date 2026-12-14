@@ -1,0 +1,25 @@
+import least
+
+define indexOutcome(p, e) := (exists n. isLeast(p, e, n)) \/ missesIndex(p, e)
+
+define selectsTwo() :=
+  forall p q e. (exists n. isLeast(p, e, n)) \/ (missesIndex(p, e) /\ indexOutcome(q, e))
+
+theorem stream_lpo_selects_two_blocks : streamLPO() -> selectsTwo()
+proof
+  intro principle p q e
+  have choose := stream_lpo_selects_a_least_rank principle
+  cases choose[p, e] as [n least]
+  { left exists n exact least }
+  { right split { exact h } { exact choose[q, e] } }
+qed
+
+theorem selecting_two_blocks_gives_stream_lpo : selectsTwo() -> streamLPO()
+proof
+  intro choose
+  apply selecting_a_least_rank_gives_stream_lpo
+  intro p e
+  cases choose[p, p, e] as [n least]
+  { left exists n exact least }
+  { right exact n }
+qed

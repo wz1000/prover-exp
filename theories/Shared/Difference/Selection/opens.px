@@ -1,0 +1,68 @@
+import blocks
+import ../reverse
+
+define earliest(h, e, n) :=
+  openHit(h, e, n) /\ (forall m. openHit(h, e, m) -> not before(m, n))
+
+define openOutcome(h, e) := (exists n. earliest(h, e, n)) \/ missesOpen(h, e)
+
+define selectsOpens() := forall h e. openOutcome(h, e)
+
+define selectsTwoOpens() :=
+  forall g h e. (exists n. earliest(g, e, n)) \/ (missesOpen(g, e) /\ openOutcome(h, e))
+
+notation fixedFamily(h) := Clo [h] code[u, h](fun k -> h)
+
+theorem stream_lpo_selects_open_hits : streamLPO() -> selectsOpens()
+proof
+  intro principle g e
+  have decide := stream_lpo_selects_a_least_rank principle
+  cases each_program_supplies_its_own_slice[e] as [k count valid short]
+  have family : returns2(fixedFamily(g), e, k, g) { evaluate }
+  cases decide[pulled(fixedFamily(g)), e] as [n seen best]
+  { left exists n
+    split { exact every_reported_rank_is_covered[fixedFamily(g), e, k, g, n] count family seen }
+    { intro m other exact best (every_covered_rank_is_reported[fixedFamily(g), e, k, g, m] count family other) }
+  }
+  { right intro some cases some as [n seen]
+    apply h exists n exact every_covered_rank_is_reported[fixedFamily(g), e, k, g, n] count family seen }
+qed
+
+notation positiveTickets(s) :=
+  Clo [s] code[i, s](case isNumber i of { True -> case s i of { True -> [0] } })
+
+theorem selecting_open_hits_gives_stream_lpo : selectsOpens() -> streamLPO()
+proof
+  intro choose s total
+  cases choose[positiveTickets(s), A] as [n seen best]
+  { cases seen as [i xs codeSeed [limit run] valid safe]
+    symex run depth 8 opaque isNumber
+    left exists i split { evaluate } { evaluate }
+  }
+  { right intro yes cases yes as [i number [limit run]]
+    apply h exists 0 i Nil
+    split { exact unary_stages_are_tickets number }
+    { split { symex run depth 1 evaluate }
+      { split { exact first_tick } { exact nothing_is_required[A] } }
+    }
+  }
+qed
+
+theorem stream_lpo_selects_two_open_blocks : streamLPO() -> selectsTwoOpens()
+proof
+  intro principle g f e
+  have choose := stream_lpo_selects_open_hits principle
+  cases choose[g, e] as [n least]
+  { left exists n exact least }
+  { right split { exact h } { exact choose[f, e] } }
+qed
+
+theorem selecting_two_open_blocks_gives_stream_lpo : selectsTwoOpens() -> streamLPO()
+proof
+  intro choose
+  apply selecting_open_hits_gives_stream_lpo
+  intro f e
+  cases choose[f, f, e] as [n least]
+  { left exists n exact least }
+  { right exact n }
+qed
