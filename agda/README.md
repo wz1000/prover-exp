@@ -53,7 +53,8 @@ cd agda && agda Everything.agda
 ```
 
 From nothing this takes about two minutes and 6 GB; most of both go to
-`Unfolded` and `Applied`.
+`Unfolded` and `Applied`. Under an address-space limit of 16 GB, GHC's runtime
+needs to be told how much heap it may use, for instance `+RTS -M11g -RTS`.
 
 ## How it goes
 

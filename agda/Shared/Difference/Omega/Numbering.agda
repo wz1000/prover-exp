@@ -2,10 +2,15 @@
 
 -- The setting of M. Hoyrup and C. Rojas, "On the information carried by
 -- programs about the objects they compute", arXiv:1409.6977, §§2–3, with only
--- the operations used at level ω. Points are read as the set E_x = {u : x ∈ B_u}
--- of their basic neighbourhoods; an index e names x when W_e = E_x; the
--- complexity bound is the length of some such index. Indices, observations and
--- ranks are abstract; the paper's are natural numbers.
+-- the operations used at level ω:
+--   W_e[s], "the finite subset of [W_e] enumerated by stage s"   stage, history, W
+--   the uniformly c.e. sets I_n of an index test, by stages       report, Test
+--   K(x) ≤ k, by "a finite list of programs" (their Remark 2)     len, upto, listed, Bounded
+--   the recursion theorem, as used for Theorem 4                  fix, fixed
+-- Points are read as E_x = {u : x ∈ B_u}, and e names x when W_e = E_x (their
+-- admissible numbering η). Codes and basis indices are abstract. A test reports
+-- at most one rank per index and stage. The fixed point is asked only for the
+-- switching procedure, and only with the same enumerated set.
 module Shared.Difference.Omega.Numbering where
 
 open import Shared.Difference.Omega.Programs using (better; select)
