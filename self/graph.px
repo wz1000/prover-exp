@@ -1,0 +1,36 @@
+import check
+import graphnode
+
+def graphStatement =
+  let each = fun x p -> All (abstract x p) in
+  let some = fun x p -> Ex (abstract x p) in
+  let s = Free Step in
+  let x = Free Root in
+  let y = Free Child in
+  let i = Free Key in
+  let f = Free Family in
+  let t = Free Type in
+  let body = Const graphNodeBody in
+  let node = tisect ttree (clo (listTerm [s, x, body]) body) in
+  let stands = sameMember 1 t trefl trefl in
+  let holdsAt = fun z -> some Type (And (applies f z t) stands) in
+  let prop = And (sameType 1 t t)
+        (each A (each B (Imp (sameMember 1 t (Free A) (Free B)) stands))) in
+  let family = each Root (some Type (And (applies f x t) prop)) in
+  let answers = each Key (some Reply (applies s (pair x i) (Free Reply))) in
+  let edge = some Key (some Tag (applies s (pair x i) (pair y (Free Tag)))) in
+  let below = each Child (Imp edge (holdsAt y)) in
+  let progress = each Root (Imp answers (Imp below (holdsAt x))) in
+  let accessible = each Family (Imp family (Imp progress (holdsAt x))) in
+  each Step (each Root (Imp (sameType 0 node node) accessible))
+
+def dischargeGraph = fun checker bundle ->
+  case checker bundle of
+    { Proved [] (Imp premise conclusion) ->
+        if premise == graphStatement then Proved [] conclusion else Refused GraphInduction
+    ; Refused rule -> Refused rule
+    ; _ -> Refused GraphInduction
+    }
+
+def checkGraphBase = dischargeGraph checkBase
+def checkGraphMarkov = dischargeGraph checkMarkov

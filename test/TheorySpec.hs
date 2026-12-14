@@ -23,10 +23,12 @@ import Test.Tasty (TestName, TestTree, testGroup, withResource)
 import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
 
 import AgdaSpec qualified
+import Encode qualified
 import Kernel.Code
 import Kernel.Formula
 import Kernel.Thm
 import Kernel.Tree
+import Recheck (recheck)
 import Script.Load
 import Script.Run (Context (..))
 
@@ -337,10 +339,32 @@ tests =
         , rests theories "theories/Shared/Accessibility/exact.px" "accessible_nodes_have_exactly_the_members_of_Nat"
         , rests theories "theories/Shared/Accessibility/loop.px" "a_converse_would_rule_out_the_loop"
         , rests theories "theories/Shared/Accessibility/induction.px" "graph_induction_excludes_the_loop"
+        , rests theories "theories/Shared/Accessibility/checker.px" "graph_markov_checks_exactly_the_implications"
         , rests theories "theories/Shared/Accessibility/termination.px" "graph_induction_justifies_recursion"
         , rests theories "theories/Shared/Accessibility/walk.px" "a_walk_requires_an_exit"
         , rests theories "theories/Shared/Accessibility/linear.px" "graph_induction_gives_linear_termination"
         , rests theories "theories/Shared/Accessibility/halting.px" "formation_and_halting_agree_under_graph_induction"
+        , testCase "graph checkers discharge only closed implications from the fixed rule" $ do
+            wrappers <- (.context.globals) <$> theories "self/graph.px"
+            file <- theories "theories/Shared/Accessibility/induction.px"
+            let base = wrappers Map.! "checkGraphBase"
+                extended = wrappers Map.! "checkGraphMarkov"
+                refused = Right (list ["Refused", "GraphInduction"])
+                proved p = Right (Encode.verdict (Right (Sequent mempty p)))
+            case lookup "graph_induction_excludes_the_loop" file.proved of
+              Just thm | Imp rule result <- thm.concl -> do
+                let given = Proof . ImpI rule
+                    leaf = given (Proof MarkovNil)
+                Map.lookup "graphStatement" wrappers @?= Just (Encode.formula rule)
+                recheck maxBound base thm.proof @?= proved result
+                recheck budget base leaf @?= Right (list ["Refused", "Cite"])
+                recheck budget extended leaf @?= proved markovNil
+                forM_ [base, extended] $ \checker -> do
+                  recheck budget checker (given (Proof (Assume rule))) @?= proved rule
+                  recheck budget checker (given (Proof (Assume Bot))) @?= refused
+                  recheck budget checker (Proof (ImpI Bot (Proof (Assume Bot)))) @?= refused
+                  recheck budget checker (Proof (Refl Nil)) @?= refused
+              _ -> assertFailure "missing graph induction implication"
         , testCase "the accessibility converse agrees with Agda" $ do
             loaded <- theories "theories/Shared/Accessibility/loop.px"
             rule <- theories "theories/Shared/Accessibility/induction.px"

@@ -1,14 +1,11 @@
+import ../../../self/graphnode
 import traps
 import ../Reflection/liftedzero
 
 notation tripleCode(a, b, c) := Pair a (Pair b (Pair c (Quote Nil)))
 
-notation nextCode() :=
-  tripleCode(Quote Isect, Quote Tree,
-    tripleCode(Quote Clo, tripleCode(Var 3, Var 0, Var 5), Var 5))
-
-notation nodeBody() :=
-  Split (App (Var 1) (Pair (Var 2) (Var 0))) nextCode() (Quote Nat)
+notation nextCode() := graphChildCode
+notation nodeBody() := graphNodeBody
 
 notation fibres(s, x) := Clo [s, x, nodeBody()] nodeBody()
 notation node(s, x) := every(fibres(s, x))

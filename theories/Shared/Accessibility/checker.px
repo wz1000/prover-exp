@@ -1,0 +1,51 @@
+import induction
+import ../../../self/graph
+
+theorem graph_statement_is_the_induction_premise :
+  exists p. statementOf graph_induction_excludes_the_loop = Imp graphStatement p
+proof
+  exists (Imp (Atomic (SameType 0) [Const loopType(), Const loopType()]) Bot)
+  reflexivity
+qed
+
+define projectsGraph(checker, wrapper) :=
+  forall bundle p.
+    (applies(checker, bundle, Proved [] (Imp graphStatement p)) -> applies(wrapper, bundle, Proved [] p))
+    /\ (forall g. applies(wrapper, bundle, Proved g p) ->
+          g = [] /\ applies(checker, bundle, Proved [] (Imp graphStatement p)))
+
+theorem graph_checker_specification :
+  forall checker wrapper. applies(dischargeGraph, checker, wrapper) -> projectsGraph(checker, wrapper)
+proof
+  intro checker wrapper made bundle p
+  cases made as [k making] symex making depth 1
+  split
+  { intro checked
+    cases checked as [j run] symex run depth 1
+    evaluate }
+  { intro g result
+    cases result as [j run] symex run depth 6
+    split { reflexivity } { evaluate } }
+qed
+
+theorem graph_checker_preserves_termination :
+  forall checker wrapper. applies(dischargeGraph, checker, wrapper) ->
+    forall bundle v. applies(checker, bundle, v) -> exists w. applies(wrapper, bundle, w)
+proof
+  intro checker wrapper made bundle v checked
+  cases made as [k making] symex making depth 1
+  cases checked as [j run] symex run depth 1
+  evaluate_by_cases
+qed
+
+theorem graph_base_checks_exactly_the_implications : projectsGraph(checkBase, checkGraphBase)
+proof
+  apply graph_checker_specification[checkBase, checkGraphBase]
+  evaluate
+qed
+
+theorem graph_markov_checks_exactly_the_implications : projectsGraph(checkMarkov, checkGraphMarkov)
+proof
+  apply graph_checker_specification[checkMarkov, checkGraphMarkov]
+  evaluate
+qed

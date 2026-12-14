@@ -1,0 +1,7 @@
+def graphChildCode =
+  let triple = fun a b c -> Pair a (Pair b (Pair c (Quote Nil))) in
+  triple (Quote Isect) (Quote Tree)
+    (triple (Quote Clo) (triple (Var 3) (Var 0) (Var 5)) (Var 5))
+
+def graphNodeBody =
+  Split (App (Var 1) (Pair (Var 2) (Var 0))) graphChildCode (Quote Nat)
