@@ -1,0 +1,39 @@
+import initial
+import ../ranked
+
+def finish = fun traces xs -> case traces of
+  { p :: q -> case initials xs (p :: q :: xs) of { g :: h -> rankEvents g :: rankEvents h } }
+
+theorem scoring_both_blocks :
+  forall p q xs d t. twoTraces(p, q, d, t) -> oneOf(d, xs) -> t = Odd \/ t = Even ->
+    exists g h. returns2(finish, p :: q, xs, g :: h) /\ twoOpen(g, h, d, t)
+proof
+  intro p q xs d t tests short bit
+  cases computing_both_choices[xs, p, q, xs, d, t] tests short bit
+    as [g h both low high]
+  have first := compiling_ranks[g]
+  have second := compiling_ranks[h]
+  exists ranked(g) ranked(h)
+  split { evaluate }
+  { split { exact scoring_preserves_a_least_vote[g, d, t] bit low }
+    { intro none
+      cases high (missing_all_scores_excludes_every_vote[g, d] none) as [vote fallback]
+      exact scoring_preserves_both_outcomes[h, d, t] bit vote (fallback short)
+    }
+  }
+qed
+
+def twoForward = fun params -> case params of
+  { p :: q -> let traces = tracker p :: tracker q in fun u k -> finish traces (shortPrograms u k) }
+
+notation twoTranslated(p, q) :=
+  Clo [tracking(p) :: tracking(q)] code[u, traces](fun k -> finish traces (shortPrograms u k))
+
+theorem compiling_both_trackers :
+  forall p q. applies(twoForward, p :: q, twoTranslated(p, q))
+proof
+  intro p q
+  have first := compiling_the_tracker[p]
+  have second := compiling_the_tracker[q]
+  evaluate
+qed

@@ -1,0 +1,21 @@
+import compiled
+
+theorem uniform_forward_at_omega_twice :
+  forall p q. exists f. applies(twoForward, p :: q, f) /\
+    (forall d t. t = Odd \/ t = Even -> twoIndex(p, q, d, t) -> twoFamily(f, d, t))
+proof
+  intro p q
+  exists twoTranslated(p, q)
+  split { exact compiling_both_trackers[p, q] }
+  { intro e t bit correct u k bounded
+    cases bounded as [d [xs listed short] same]
+    have local : twoIndex(p, q, d, t) {
+      intro z names exact correct[z] (same_name_transitive[z, d, e] names same)
+    }
+    have tests := tracking_both_blocks[p, q, d, t] local
+    cases scoring_both_blocks[tracking(p), tracking(q), xs, d, t] tests short bit
+      as [g h compiled result]
+    exists g h split { evaluate }
+    { exact two_blocks_depend_only_on_observations[g, h, d, e, t] same result }
+  }
+qed
