@@ -1,4 +1,5 @@
 import loop
+import descent
 
 define graphInduction() :=
   forall s x. node(s, x) type at 0 -> graphAccessible(s, x)
@@ -23,6 +24,17 @@ proof
   cases enumeration as [within covers]
   exact high_accessibility_implies_accessibility[r, x]
     (graph_accessibility_covers_subrelations[s, r, x] covers (rule[s, x] formed))
+qed
+
+theorem formed_nodes_exclude_infinite_program_descents :
+  graphInduction() -> forall s r x.
+    (forall y v. child(r, y, v) -> enumerated(s, y, v)) ->
+    node(s, x) type at 0 -> forall path. applies(path, 0, x) -> not descendingPath(r, path)
+proof
+  intro rule s r x covers formed
+  have acc := graph_accessibility_covers_subrelations[s, r, x] covers (rule[s, x] formed)
+  exact no_infinite_descent_from_an_accessible_node[r, x]
+    (high_accessibility_implies_accessibility[r, x] acc)
 qed
 
 theorem graph_induction_excludes_the_loop :

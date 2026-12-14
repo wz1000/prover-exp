@@ -100,12 +100,12 @@ proof
     contradiction }
 qed
 
-define descends(r, path) :=
+define descendingPath(r, path) :=
   forall n. tick(n) -> exists x y.
     applies(path, n, x) /\ applies(path, S :: n, y) /\ child(r, y, x)
 
 theorem an_infinite_descent_forms_a_trap :
-  forall r path. descends(r, path) -> trap(r, visitedNodes(path))
+  forall r path. descendingPath(r, path) -> trap(r, visitedNodes(path))
 proof
   intro r path descent x here
   cases the_family_supplies_a_visit here as [n number reached]
@@ -117,7 +117,7 @@ proof
 qed
 
 theorem an_infinite_descent_avoids_accessible_nodes :
-  forall r path. descends(r, path) -> forall n x. tick(n) -> applies(path, n, x) ->
+  forall r path. descendingPath(r, path) -> forall n x. tick(n) -> applies(path, n, x) ->
     not accessible(r, x)
 proof
   intro r path descent n x number reached acc
@@ -128,7 +128,7 @@ proof
 qed
 
 theorem no_infinite_descent_from_an_accessible_node :
-  forall r x. accessible(r, x) -> forall path. applies(path, 0, x) -> not descends(r, path)
+  forall r x. accessible(r, x) -> forall path. applies(path, 0, x) -> not descendingPath(r, path)
 proof
   intro r x acc path start descent
   exact (an_infinite_descent_avoids_accessible_nodes[r, path] descent)[0, x] first_tick start acc

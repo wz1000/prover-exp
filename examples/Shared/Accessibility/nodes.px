@@ -22,7 +22,7 @@ proof
   exact a_self_loop_is_inaccessible the_root_has_a_self_loop
 qed
 
-theorem the_constant_path_descends : descends(loopEdges, stayAtRoot)
+theorem the_constant_path_descends : descendingPath(loopEdges, stayAtRoot)
 proof
   intro n number
   exists Root Root
