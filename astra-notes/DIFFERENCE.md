@@ -1,0 +1,153 @@
+# Difference tests from a finite list of possible names
+
+[Catalogue](RESULTS.md) · [Agda proofs](../agda/Shared/Difference/) · [PX proofs](../theories/Shared/Difference/)
+
+A test receives a program naming a point. Can we instead give it an arbitrary name of the point and an upper bound on the length of a shortest program for that point? At level ω the useful fact is that **the same two candidate programs can be reused at every finite rank**, however high the first rank is. One further program handles the time before the first hit.
+
+The construction below works for finite sequences of singleton and infinite Cantor blocks. It also handles any fixed finite number of answers. Its main simplification is to **improve a single entry of one covering witness**. The proof never selects a minimum for each simulated program, computes a maximum over completions, or decides that the simulations have stopped changing.
+
+A *Markov description* here supplies an index. [Markov's principle](MARKOV.md) is a separate axiom about double negation. All the Agda results here check in safe mode. Both PX scripts check in base mode.
+
+## Statement and scope
+
+Write $E_x=\{u:x\in B_u\}$ for the basic neighbourhoods of a point. An index $e$ is valid for $x$ when $W_e=E_x$. Assume a uniform enumeration of programs, a parameterized fixed point for enumeration, and an effective basis with effective finite intersections. Given $k$, we can compute a finite nonempty list $L_k$ of programs containing some valid index for every $x$ with $K(x)\le k$. Compile all descriptions up to length $k$, including invalid ones. There is no test of validity. In the other direction we can compute the length of a description compiled from $e$.
+
+For the binary difference level $D_\alpha$, take the least rank $\xi<\alpha$ whose test succeeds. With no hit use $\alpha$. Accept if and only if its finite-tail parity differs from that of $\alpha$. Replacing each test by the union through its rank preserves this convention.
+
+Under those assumptions, for the rank presentations described below, the two descriptions give the same classifications of computable points.
+
+* The index description is a uniformly c.e. family $I_\xi$ on program indices. The answer must be correct on **every** valid index.
+* The bounded description is a uniformly effective family of opens $V_{k,\xi}$. For fixed $k$ it need only be correct at points with $K(x)\le k$. The supplied name need not be computable.
+
+The corresponding finite-colour claim assigns an answer to each singleton, colours an infinite block by the finite tail of its residual modulo $m>0$, and specifies a default answer. Compute the colour of the first hit, or use the default. For $m=2$, every infinite Cantor block starts at an even ordinal. Use the actual parities of the singletons and default, then compare the resulting bit with the default for acceptance.
+
+**What is checked.** Agda proves the translation for the given interfaces, its positive observations and its correctness in each outcome case. It also checks the reverse implication on valid indices. PX proves an operational fixed point for the switching procedure and the local matrix argument. The uniform compilation of descriptions, effective enumeration of the opens, and interpretation of the rank presentation as a particular ordinal are mathematical arguments here. There is no formalization of a universal machine for Kolmogorov complexity or an identification of its numbering with raw PX trees.
+
+## Why the switch works
+
+Fix a point and a slice. Choose a position $d$ in $L_k$ that names this point **in the proof only**. Write $t$ for the correct answer. Every complete strategy gives a program with its own index $e$. At stage zero its rank is the default. At later stages it follows the least rank yet seen for $e$ by finite dovetailing of the index tests.
+
+1. At the initial stage and on each strict drop, record the rank and **all earlier emissions**.
+2. Select the source for the current rank. Emit its entire finite approximation through the current stage.
+
+The entire approximation matters. A source entered late may have reported an essential neighbourhood long before it was selected. Only the union of the outputs of the procedure must equal $W_e$. The compiled fixed point can have different timing.
+
+A record is *compatible* if all its earlier emissions belong to $E_x$. Suppose it selects $d$ and there is no compatible record of smaller rank for this strategy. Until the next drop, copying $d$ can only add elements of $E_x$. Thus a next drop would itself give a smaller compatible record. The rank stays fixed. The previous prefix is safe and the procedure eventually emits all of $E_x$. Correctness on the resulting valid index forces the current colour to be $t$.
+
+[Trace.forced](../agda/Shared/Difference/Copy.agda) proves this by induction on later stages. [Translation](../agda/Shared/Difference/Translation.agda) derives correctness on a stable trace from the index test. Every observed rank below the default must be genuine. Every hit must eventually rule out all strictly higher observed ranks. These requirements permit arbitrary finite delays.
+
+## The calculation at ω
+
+Use one program per triple $(a,i,j)$, with $a,i,j\in L_k$.
+
+| Current rank | Source |
+| --- | --- |
+| No finite hit yet | $a$ |
+| Finite even | $i$ |
+| Finite odd | $j$ |
+
+Fix $a$. Choose a finite record for each pair $(i,j)$. Intersect the positive tests for their prefixes. With $R$ the matrix of chosen ranks, put this open at
+
+$$
+2\sum_{i,j}R_{ij} + b(R), \qquad
+b(R)=1 \iff \exists i\ \forall j\quad R_{ij}\text{ is odd}.
+$$
+
+Take the union for each score over all choices and all $a$. If a globally least covering witness exists, **none of its entries admits a smaller compatible record**. One replacement would decrease twice the sum by at least two, while the bit could increase by at most one.
+
+* If $t=1$, an even entry on row $d$ would copy $d$ and force $t=0$. The entire row is odd.
+* If $t=0$, an odd entry on column $d$ would copy $d$ and force $t=1$. No row can be all odd.
+
+With no covering witness, assume $t=1$ and take $a=d$. For each pair the absence of any compatible finite record would force the initial colour 0. Hence for every pair there is a compatible finite record under double negation. Finite [double-negation shift](../agda/Shared/Difference/Finite.agda) gives a covering table under double negation, contradicting no hit. This proves the default case without extracting a table.
+
+The general implementation charges $R_{ij}+1$ at the bottom block. That adds $2|L_k|^2$ to every score on the slice and leaves the classification unchanged. For two candidates and the matrix $((1,1),(0,0))$ the original score is 5 and the general score is 13. [Examples](../agda/Shared/Difference/Examples.agda) checks the latter by computation.
+
+## Multiple blocks and more than two answers
+
+Expand the Cantor normal form of $\alpha$, repeating powers according to coefficients. Add a conceptual default singleton at the top. Read the blocks from highest to lowest when making a strategy. For $\omega\cdot2+1$ these positions are the default, the singleton at $\omega\cdot2$, the second ω block, and the first ω block. Jumps can skip positions. Every strategy still specifies them all.
+
+A singleton takes one candidate index. An infinite block takes a proposed colour $b$ other than zero and two indices $i,j$. The procedure copies $j$ when the current colour equals $b$ and $i$ otherwise. Thus for two colours there is just one proposal and the ordinary even/odd pair suffices. Zero is the fallback of this local decision. The default at the very top can be any colour.
+
+### Generating a covering test
+
+Fix the choices for all strictly higher blocks. In the current block $[\delta,\delta+\beta)$, choose one record **below the upper endpoint** for every completion. Records below $\delta$ are allowed. The test is the intersection of all the finite prefix tests. For a singleton, put that open at $\delta$. The default singleton is implicit and emits no open.
+
+In an infinite block $\beta=\omega^\gamma$, let $m$ be the number of colours. The cells are $(b,i,j,k)$ where $k$ now ranges over lower-block completions. The following table defines the charge and the contribution to the colour test.
+
+| Chosen rank | Charge | Colour available |
+| --- | --- | --- |
+| $r<\delta$ | $0$ | None |
+| $r=\delta+\xi$ | $\xi+1$ | Tail of $\xi$ modulo $m$ |
+
+Let $H$ be the Hessenberg natural sum of the charges of **all cells**. A proposal $b$ wins when
+
+$$
+\exists i\ \forall j\ \exists k\quad
+\text{the cell } (b,i,j,k)\text{ is inside this block and has colour } b .
+$$
+
+Choose a winning colour if one exists and zero otherwise. Denote the result by $v$. Both the search and the fallback are finite computations on the chosen records. Put the open at
+
+$$
+\delta + m\cdot H + v.
+$$
+
+Multiplication by $m$ is on the **left**. It leaves the positive-exponent coefficients unchanged and multiplies the finite tail by $m$. Every score remains in the block. The extra one in $\xi+1$ distinguishes a record at the very start of the block from a record below it. Clipping both to zero would break the one-entry improvement argument. A proof based on maxima can use a different clipping convention.
+
+[Score](../agda/Shared/Difference/Score.agda) stores positive exponents in a finite list with repetition and stores the finite tail separately. Concatenation adds multiplicities. A strict comparison exhibits a coefficient that increases with no decrease above it. For finite support in a linear order this agrees with comparing at the highest differing exponent. Adding the same coefficients preserves that witness. Furthermore, if $H<H'$, then for *all* colour codes $v,v'<m$,
+
+$$
+m\cdot H+v < m\cdot H'+v'.
+$$
+
+At a positive exponent the witness is unchanged. At the finite tail this is elementary multiplication of naturals. Since all high labels belong to the allowed exponent set for the block, no operation introduces an out-of-range exponent. To obtain canonical notation sort the finite list. The Agda representation allows permutations of the same multiset. In the external presentation take the union of the opens assigned to equal ordinals.
+
+### Why a least covering witness is right
+
+Work at its block, with its fixed prefix of higher choices.
+
+1. **Each current choice needs an inside completion.** If all its chosen records lay below the block, fix that choice in the prefix. The same records would supply every remaining completion in the lower part. [Code.cover](../agda/Shared/Difference/Blocks.agda) would give a lower covering test. At the bottom there is no lower rank.
+2. **Every chosen inside record is locally minimal.** Any smaller compatible record for that cell would still be below the upper endpoint. Replace just that entry. Its charge strictly decreases, even if the replacement falls below this block. By the calculation above the score decreases regardless of the new colour. [PowerBlock](../agda/Shared/Difference/PowerBlock.agda) constructs this replacement.
+3. **The colour is forced.** If $t\ne0$, use $b=t$ and $i=d$. For each $j$ some completion is inside. Any such cell of a different colour would copy $d$, an impossibility. So $t$ wins. Conversely, take any winning $b$ and look at column $j=d$ of its winning row. Its inside witness has colour $b$ and copies $d$, so $b=t$. This also rules out all winners when $t=0$. [Matrix](../agda/Shared/Difference/Matrix.agda) implements the decision and proves these implications.
+
+**Singletons require a different proof.** There is no room to improve their score within the block. Fix the current choice to $d$. Suppose the singleton's colour is wrong. For each lower completion, a chosen record below the singleton is already suitable for a lower test. If the chosen record is at the singleton, ruling out all lower compatible records would force the allegedly wrong colour. In either case a lower record exists under double negation. Combine the finitely many double negations and contradict the absence of a lower covering test. The same proof applies to the default, whose initial empty record is always available.
+
+This trades the smaller matrices of a maxima-based construction for direct sums over more cells. It simplifies the proof and can increase the numerical scores and the size of the enumerated tests.
+
+## Effectivity and what the interfaces assume
+
+[Patterns](../agda/Shared/Difference/Patterns.agda) and [Opens](../agda/Shared/Difference/Opens.agda) unpack a hit as a finite certificate. It specifies the initial source, the block and higher choices, a rank for every required cell, and an actual stage for every requested record. The stage and rank checks are independent of $E_x$. The only requirements on $E_x$ are membership of individual outputs at stages strictly before the selected stages. Every stage has a supplied finite listing. The two directions `to-open` and `from-open` preserve the rank exactly.
+
+With computable stage data and a decidable rank presentation, enumerate patterns, rank arrays and stage arrays by dovetailing. Their dimensions are finite and known from the slice and block data. Check the rank and drop constraints, then enumerate the finite intersection of basic opens at the computed score. This enumerates the required family without querying a negative fact about the supplied name. There is no complexity bound on how long one must wait for a covering test.
+
+For the reverse direction take the compiled description length $k(e)$. At rank $r$, wait for a basis index in both the description of $V_{k(e),r}$ and $W_e$. On a valid index this is equivalent to membership at that rank. [Pullback](../agda/Shared/Difference/Pullback.agda) checks transfer of the least-hit and missing-hit cases assuming the bound is valid.
+
+The formal construction accepts an explicit finite sequence of blocks. For ordinary Cantor notation below $\varepsilon_0$, each block supplies its positive exponent labels below $\gamma$. The argument also works given a computable presentation of the necessary exponent orders and block endpoints. For an arbitrary fixed computable ordinal one can choose such a presentation by giving a computable copy of its largest exponent with a top adjoined, the least label, and the finite list of exponent cutoffs for its Cantor terms. The construction takes each cutoff as a parameter. No algorithm for finding this decomposition in an arbitrary computable copy is established here.
+
+Two implementation boundaries matter.
+
+* The [PX copier](../theories/Shared/Difference/copy.px) proves a statement about successful applications in both directions. The selector gets the program itself and a stage. Its selected source is applied to that stage. Instantiating it with `Default`, `Even` and `Odd` gives the triple. The [PX matrix lemma](../theories/Shared/Difference/matrix.px) assumes presence and the local implication for a valid index. The passage from stage traces to those conditions is in Agda.
+* The size of a literal PX tree over unbounded atom names need not give finitely many programs of bounded size. Use an actual finite-alphabet description length, or supply the finite candidate list explicitly. [Proof search up to renaming](RENAMING.md) preserves the observations of a fixed checker under suitable renamings. That does not establish that two renamed enumerators name the same point.
+
+## Exactly where a decision principle enters
+
+A correctness proof conditional on a least hit or on no hit is enough for the ordinary external argument. A nonempty set of ordinals has a least element in the classical interpretation. The safe Agda translation takes the two cases separately. A hypothetical witness of a smaller score suffices to contradict minimality. The proof never has to decide that there is no smaller score.
+
+A **uniform selector** would be a different theorem. For a stream of optional ranks, return a witnessed least hit or a proof there is no hit. [Selection](../agda/Shared/Difference/Selection.agda) proves that for any inhabited well-founded order with decidable comparison, this operation is equivalent to the limited principle of omniscience (LPO), formulated as decidability of existence for every decidable predicate on the naturals.
+
+* Even with one rank, emit it at stage $j$ precisely when the predicate holds at $j$. A selector decides the existential.
+* With LPO, decide whether any hit occurs. Given a hit, decide whether a strictly lower hit occurs anywhere and descend on accessibility. When none occurs the current hit is least.
+
+Markov's principle takes **double-negated existence** to existence for the relevant predicates. The selector would have to settle existence without that premise. The finite double-negation shift used here does neither search nor elimination of double negation on an unbounded witness. It combines a finite family of negative arguments into one contradiction.
+
+## Checking the results
+
+From the repository root, with the checkout-local Agda library list if present,
+
+```sh
+(cd agda && agda --library-file=../vendor/libraries Everything.agda)
+cabal run -v0 prover-exp -- --no-markov --recheck self/check.px theories/Shared/Difference/copy.px
+cabal run -v0 prover-exp -- --no-markov --recheck self/check.px theories/Shared/Difference/matrix.px
+```
+
+[Examples](../agda/Shared/Difference/Examples.agda) instantiates the binary construction at $\omega$, $\omega\cdot2+1$ and $\omega^\omega$. It checks the source choices and computes scores for an odd row, a table with half its entries in a lower block, and an infinite residual with repeated exponents.

@@ -17,6 +17,7 @@ Two results give a sense of the scope.
 | What are `Eval`, PER equality and the lower-level assertion encoding? | [Evaluation, equality and truth](astra-notes/SEMANTICS.md) |
 | How can PX prove consistency, incompleteness and induction beyond ε₀? | [What can PX prove about PX?](astra-notes/METATHEORY.md) |
 | Can a program search for proofs using names it cannot generate? | [Proof search up to renaming and one program for both evaluation fragments](astra-notes/RENAMING.md#one-program-in-the-empty-environment) |
+| Can a short-description bound replace an index for a difference test? | [The switching construction, finite colours and the role of LPO](astra-notes/DIFFERENCE.md) |
 | Which results hold, with which quantifiers? | [Catalogue of PX and Agda results](astra-notes/RESULTS.md) |
 | What can we prove about higher-order programs? | [Continuity](astra-notes/CONTINUITY.md), [Markov’s principle](astra-notes/MARKOV.md), [kernel modes and their proofs](astra-notes/MARKOV-KERNEL.md), [the explicit diagonal](astra-notes/DIAGONAL.md) |
 | Why were the proofs hard? Can the next level inherit the last one? | [Bootstrapping and the limits of reflection](astra-notes/BOOTSTRAP.md) |
@@ -25,7 +26,7 @@ Two results give a sense of the scope.
 | How does the external proof work? | [Agda development and its hypotheses](agda/README.md), [simplifying the universe tables](agda/Shared/Semantics/Successor.lagda.md) |
 | Can I try a small extension? | [Two new proof rules](examples/Shared/Reflection/bootstrap.px), [truth for any certified chain](examples/Shared/Reflection/bootstraptruth.px), [implication and stability](examples/Shared/Types/stability.px), [induction over fields](examples/Shared/Reflection/fields.px) |
 
-[Consistency](agda/Base/Consistency/Consistency.agda) covers base PX. [Markov.Results](agda/Markov/Kernel/Results.agda) covers the Markov-enabled Agda transcription of the [Haskell checker](src/Kernel/Thm.hs). Two further notes are executable Agda modules and live with that development.
+[Consistency](agda/Base/Consistency/Consistency.agda) covers base PX. [Markov.Kernel.Results](agda/Markov/Kernel/Results.agda) covers the Markov-enabled Agda transcription of the [Haskell checker](src/Kernel/Thm.hs). Two further notes are executable Agda modules and live with that development.
 
 * [Boundaries](agda/Shared/Semantics/Boundaries.lagda.md) proves preservation of atom support, downward membership for a lower type in the model, and inheritance of earlier universe introductions.
 * [Successor](agda/Shared/Semantics/Successor.lagda.md) uses folding at the preceding level to show that each successor table needs only the newest universe clause alongside the common clauses and `lower`. The shorter equations hold in the model.

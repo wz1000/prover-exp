@@ -25,12 +25,18 @@ module names. [Everything](Everything.agda) imports the development.
 The Haskell default enables [`MarkovNil`](../astra-notes/MARKOV-KERNEL.md).
 `Step.check` specializes replay to `ProofFor withoutMP`. The second
 entry point `Step.checkMarkov` takes `ProofFor withMP`. The latter
-allows the fixed leaf. [Markov.Discharge](Markov/Kernel/Discharge.agda) translates
+allows the fixed leaf. [Markov.Kernel.Discharge](Markov/Kernel/Discharge.agda) translates
 a closed accepted theorem A to a base derivation of `Imp markovNil A`.
-[Markov.Results](Markov/Kernel/Results.agda) proves consistency and extraction
+[Markov.Kernel.Results](Markov/Kernel/Results.agda) proves consistency and extraction
 for `Goal` constructively. Its `kernel-sound` theorem for arbitrary
 sequents takes external Markov as a parameter. The ordinal bounds for
 both modes are in [MarkovBounds](Markov/Ordinals/MarkovBounds.agda).
+
+[Difference tests](../astra-notes/DIFFERENCE.md) live in [Shared/Difference](Shared/Difference/).
+[Translation](Shared/Difference/Translation.agda) proves correctness from fair index
+traces, [Opens](Shared/Difference/Opens.agda) characterizes positive finite
+observations and [Selection](Shared/Difference/Selection.agda) isolates the
+extra principle needed to choose a least hit or report its absence.
 
 ## Checking it
 
