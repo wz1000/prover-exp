@@ -1,6 +1,6 @@
 # Naming the diagonal and choosing a Markov primitive
 
-The [worked example](../examples/diagonal.px) uses the existing kernel. It splits the continuity argument into two PX theorems that refer to the very same program. It also derives the evaluation form of Markov's principle from a version with one argument and one designated success value.
+The [worked example](../examples/diagonal.px) checks in base mode with `--no-markov`. It splits the continuity argument into two PX theorems that refer to the very same program. It also derives the evaluation form of Markov's principle from a version with one argument and one designated success value.
 
 ## A run that certifies a prefix
 
@@ -91,8 +91,8 @@ Why is one result enough? The wrapper `Let c (Quote Nil)` returns `Nil` whenever
 
 The last two choices have the same logical strength if c can contain free variables and Γ can contain assumptions. To recover the axiom from the rule, assume the premise at a fresh c, apply the rule, discharge the assumption and generalize. A metatheoretic operation restricted to assumption-free proofs of closed instances would not justify this derivation.
 
-For a permanent extension I would use the fixed axiom and offer the inference rule as a derived tactic. There is no new evaluation case. In contrast to [`EvalRun`](../src/Kernel/Thm.hs), the axiom does no computation, supplies no literal depth in its proof node, and cannot determine whether a program halts. The existing elimination rule for existence lets the proof reason with a witness. Actual execution can still require unbounded search.
+The [kernel extension](MARKOV-KERNEL.md) uses the fixed axiom. The inference is `exact MarkovNil[c] possible`. There is no new evaluation case. In contrast to [`EvalRun`](../src/Kernel/Thm.hs), the axiom does no computation, supplies no literal depth in its proof node, and cannot determine whether a program halts. The existing elimination rule for existence lets the proof reason with a witness. Actual execution can still require unbounded search.
 
-A primitive proof node would need a representation in the Haskell kernel and proof encoding, a matching case in [the self-checker](../self/check.px), an explicit policy for [which fragments allow it](../self/firstorder.px), and corresponding [Agda rules](../agda/Rules.agda) and [checker cases](../agda/Step.agda). To reuse the old development, translate each use back to a derivation from the fixed hypothesis and discharge it at the boundary. An internal soundness theorem for a fragment admitting the new axiom must justify its truth in the reflecting theory or retain that truth as a premise. The external consistency argument alone cannot discharge it inside PX.
+The [self-checker](../self/check.px) gives the primitive a dedicated citation key. The internal proof shows that its verdict is sound given the axiom in the reflecting theory. [Agda](../agda/Markov/Discharge.agda) proves the translation to a derivation from the fixed hypothesis followed by discharge.
 
 Run `cabal run -v0 prover-exp -- examples/diagonal.px` to check the example.

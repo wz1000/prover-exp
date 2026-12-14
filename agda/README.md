@@ -1,6 +1,6 @@
 # The kernel's logic is sound, proved in Agda
 
-`Consistency.agda` ends in these theorems about the checker of
+`Consistency.agda` ends in these theorems about the base mode of
 `src/Kernel/Thm.hs`:
 
 ```agda
@@ -13,6 +13,16 @@ distinct    : [] ⊢ EqType l TNat TTree → ⊥
 ```
 
 Nothing is postulated, and every module is checked with `--safe`.
+
+The Haskell default enables [`MarkovNil`](../astra-notes/MARKOV-KERNEL.md).
+`Step.check` specializes replay to `ProofFor withoutMP`. The second
+entry point `Step.checkMarkov` takes `ProofFor withMP`. The latter
+allows the fixed leaf. [Markov.Discharge](Markov/Discharge.agda) translates
+a closed accepted theorem A to a base derivation of `Imp markovNil A`.
+[Markov.Results](Markov/Results.agda) proves consistency and extraction
+for `Goal` constructively. Its `kernel-sound` theorem for arbitrary
+sequents takes external Markov as a parameter. The ordinal bounds for
+both modes are in [MarkovBounds](MarkovBounds.agda).
 
 ## Checking it
 
@@ -37,6 +47,8 @@ From nothing this takes about two minutes and 6 GB; most of both go to
 | `Semantics` | What a formula means, given a relation for each predicate; what substitution means. |
 | `Soundness` | One lemma for each rule: it takes sequents that hold to one that holds. Those of a predicate and of running a program ask that each predicate be a fixed point of its clauses and that the evaluator return evaluations; the others ask nothing of the predicates. |
 | `Evaluation`, `Evaluates` | Evaluation as the least relation closed under its clauses; it is deterministic, the evaluator is sound for it, and it is a fixed point. |
+| [AtomRenaming](AtomRenaming.agda) | An injective renaming fixing instruction tags preserves runs. Fixing the checker and verdict lets a proof bundle be renamed without changing the verdict. |
+| [AtomSearch](AtomSearch.agda) | Canonical representatives under renaming and a decidable finite search round. A fixed checker has a successful input exactly when some round succeeds. [Comparison with PX](../astra-notes/RENAMING.md) |
 | `Types` | The model of the type predicates, and that it is made of partial equivalence relations. |
 | `Model`, `Typing` | The two type predicates are fixed points of their clauses in the model. |
 | `Consistency` | The theorems. |
@@ -105,6 +117,12 @@ induction-recursion.
 first-order-true       : first-order π ≡ true → check π ≡ just ([] ⊦ p) → ∀ η → ⟦ p ⟧ η
 first-order-consistent : first-order π ≡ true → check π ≡ just ([] ⊦ Bot) → ⊥
 ```
+
+`FirstOrder.WithMarkov` also allows the Markov leaf. Since this model
+interprets every evaluation atom as false, a witness of a run gives a
+contradiction. A double negation of the existence of a run therefore
+also gives a contradiction. This proves the leaf valid here without
+external Markov. The fragment excludes `EvalRun`, `Fold` and `Unfold`.
 
 ## The ordinal of the fragment: ε₀
 

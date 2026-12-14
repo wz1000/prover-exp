@@ -4,11 +4,11 @@ Suppose a computation cannot fail to return a specified value. Can we exhibit th
 
 | Question | Result | Evidence |
 | --- | --- | --- |
-| Can the present rules prove the implication uniformly? | The two-world argument gives independence, even with all the current type equations. A rule acting on closed proofs behaves differently. | [Countermodel](MARKOV-MODEL.md), on paper in classical mathematics |
+| Can the base rules prove the implication uniformly? | The two-world argument gives independence, even with all the current type equations. A rule acting on closed proofs behaves differently. | [Countermodel](MARKOV-MODEL.md), on paper in classical mathematics |
 | Can we justify consistency of the extension constructively? | Yes, for the full Agda transcription at every level. We also recover ordinary witnesses for a specified class of conclusions, including calls of proved total sequences. | [Safe Agda](../agda/Markov/Results.agda) |
 | Does the extension increase proof-theoretic strength? | The fresh-predicate induction test still gives ε₀. Closed positive theorems are preserved. There is a proof transformation for the evaluation fragment. General syntactic Π₂ conservation with type folds remains open here. | [Agda ordinal argument](../agda/MarkovBounds.agda) and [separate conservation arguments](MARKOV-CONSERVATION.md) |
 
-The kernel is unchanged. The extension is represented by adding the formula to the hypotheses, or by proving an implication with that antecedent. The Agda proofs apply to the transcribed rules and checker. The Haskell kernel checks the PX scripts independently.
+The [kernel extension](MARKOV-KERNEL.md) supplies the fixed-result axiom by default. Base PX (`--no-markov`) can still study the extension by taking that formula as a hypothesis. The [discharge theorem](../agda/Markov/Discharge.agda) translates a closed extended derivation of A to a base derivation of `markovNil() → A`. The Agda proofs apply to the transcribed rules and checker. The Haskell kernel checks the PX scripts independently.
 
 ## How much search is covered?
 
@@ -102,7 +102,7 @@ The [typing equations](../agda/Markov/Typing.agda) also need the reverse directi
 
 [Results.agda](../agda/Markov/Results.agda) gives the precise boundary of the current transfer.
 
-* `consistent` and `never-false` exclude a derivation and an accepted proof respectively of falsity from either extra hypothesis. There is no excluded-middle, Markov or bounded-persistence parameter.
+* `consistent` and `never-false` exclude a derivation and an accepted proof respectively of falsity from any of the three extra hypotheses. `kernel-consistent` handles proofs using the leaf directly. There is no excluded-middle, Markov or bounded-persistence parameter.
 * `Positive` includes tree equality, evaluation, natural member equality at any level, falsity, conjunction, disjunction and existence. For such a goal choose its ordinary interpretation as R. The continuation reads the witnesses, yielding ordinary Agda evidence.
 * `Goal` also permits leading universal quantifiers and implications from positive hypotheses. Specialize at an input or supply a premise **before** choosing the answer. A theorem `∀x. ∃y. P(x,y)` in this class therefore yields a function returning the witness and its evidence for each input.
 * `Goal` separately permits equality in `Nat → Nat` both as a premise and as a conclusion. An ordinary sequence gives a plan that immediately performs its required calls. Conversely, for each related pair of numeral inputs choose the answer to be the two calls with numerically equal outputs. `total` specializes this to a proof of `f ∈ Nat → Nat` and returns a numeral and evaluation evidence on every numeral.
@@ -118,7 +118,7 @@ The implication itself adds a theorem according to the countermodel. It gives ne
 
 [MarkovBounds.agda](../agda/MarkovBounds.agda) works with the same transfinite induction statement as [ExactEvaluation](../agda/ExactEvaluation.agda). The predicate being inducted on is a free unary atom that the type and evaluation equations cannot define. The order is the program order on Cantor notations.
 
-The upper-bound proof already embeds derivations in an infinitary **classical** calculus. In that calculus the two versions of the principle have derivations of height 10 and formula rank at most 7, independently of the interpretation of the atoms. Take an embedding of height h and cut rank r with the Markov hypothesis. Cut once against the small derivation and eliminate cuts. The explicit new height bound is
+The upper-bound proof already embeds derivations in an infinitary **classical** calculus. In that calculus the three versions of the principle have derivations of height 10 and formula rank at most 7, independently of the interpretation of the atoms. Take an embedding of height h and cut rank r with the Markov hypothesis. Cut once against the small derivation and eliminate cuts. The explicit new height bound is
 
 ```text
 tower (max 8 r) ((10 ⊕ h) ⊕ 1).
@@ -126,6 +126,7 @@ tower (max 8 r) ((10 ⊕ h) ⊕ 1).
 
 Here ⊕ is natural sum and `tower` iterates ordinal exponentiation as in [CutElimination](../agda/CutElimination.agda). This stays below ε₀. The existing boundedness argument can now exclude a climb through the entire ε₀ order.
 
+* `kernel-limit-evaluation` and `Full.kernel-limit` cover proofs with a direct `MarkovNil` leaf. The embedding inserts the height-10 derivation at every occurrence.
 * `limit-evaluation` works constructively for the fragment with only evaluation folds. `consistent-evaluation` is also a check independent of the model with plans. The raw formula avoids any use of type predicates.
 * `Full.limit` uses the earlier [excluded-middle parameter for the full embedding](../agda/LevelDecided.agda). This parameter is used for the **ordinal** result. The full consistency and extraction theorems above have no such parameter.
 * The lower witnesses for every fixed finite ω-tower already [check without MP](../agda/ExactEvaluation.agda). The supremum on this test therefore stays ε₀.
@@ -150,7 +151,7 @@ With d fixed by code, [the new PX proof](../examples/diagonal.px) splits the arg
 1. From the membership proof for F, a sequence f and a coordinate j, prove under MP that the actual answer a and a successful depth n for this specific diagonal exist. After inlining the code, the witness part uses evaluation, natural membership and existence. This fits `Goal` with a sequence premise. Determinism identifies a across interpretations.
 2. Without MP prove that **any** such run on that d gives a modulus. Use ordinary soundness on this implication. Apply it to the extracted run.
 
-The Haskell kernel checks both PX statements and a specialization of the first to the identity functional. For the constructive external result for provably typed F, the remaining step is to reconstruct or import the derivations into Agda and apply the two interpretations to the common code. Neither nonderivability of MP nor the new consistency theorem settles whether the unrestricted positive continuity statement follows in PX.
+The Haskell kernel checks both PX statements and a specialization of the first to the identity functional. For the constructive external result for provably typed F, the remaining step is to reconstruct or import the derivations into Agda and apply the two interpretations to the common code. Neither nonderivability of MP nor the new consistency theorem settles whether the unrestricted positive continuity statement follows in base PX.
 
 ## Rechecking
 

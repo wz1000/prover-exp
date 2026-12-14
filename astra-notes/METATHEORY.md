@@ -4,6 +4,8 @@
 
 Three claims sound as though they might conflict. PX proves its own checker sound on increasingly large fragments. It constructs sentences that a fragment cannot settle. Its ordinal induction theorems also reach far beyond an ε₀ upper bound proved in Agda. The way to reconcile them is to track **which proofs**, **whose notion of truth**, and **which predicates** each theorem quantifies over.
 
+The original proofs described here use `checkBase`. The default [Markov extension](MARKOV-KERNEL.md) has a separate checker `checkMarkov`. It starts with one certified formula. [Truth of that formula](../theories/markovtruth.px) requires Markov in the reflecting theory, and lets the [same level argument](../examples/markovreflection.px) apply to the new checker.
+
 ## Soundness from one level up
 
 Call the logic of trees with evaluation `E`. Write `Tₙ` for the fragment also allowing type and membership folds through `n`. A fold introduces a judgment from the disjunction of its defining clauses. Fragment tests inspect those introduction steps, including in the proofs supplied for citation. They need not prohibit every mention of a higher predicate. Such an atom can be interpreted as false when the fragment cannot introduce it. Unfolding from a false premise is then vacuously sound.
@@ -60,9 +62,13 @@ Fix a tree `w` and let `g = goedel(w)`. The search enumerates proof bundles over
 * If a bundle over those atoms proves that `g` has no result, completeness of the search makes `g` halt. This contradicts the first conclusion.
 * Any proof of halting in `E`, over any atoms, would imply that `g` halts. That too is impossible.
 
-[`sentence.px`](../theories/sentence.px) packages all three conclusions, including the truth of the negative sentence. [A separate theorem](../theories/settling.px) rules out a single PX program finding proofs that settle every halting question, without requiring its output to use a specified stock.
+[`sentence.px`](../theories/sentence.px) packages all three conclusions, including the truth of the negative sentence. [A separate theorem](../theories/settling.px) rules out a single PX program finding proofs that settle every halting question, without requiring its output to use a specified stock. [The extended checker](../examples/markovincomplete.px) has both results too. Its program searches a different proof relation, since candidates can cite the Markov axiom.
 
-Why specify a stock? The evaluator can copy an atom it encountered but cannot turn a numeral into an arbitrary new text atom. [`Support.preserves`](../agda/Boundaries.lagda.md) proves this invariant including the special closure tag. So the universal statement here is **for each stock there is a corresponding program**. Enlarging the stock can change the program. This argument does not exhibit one fixed negative assertion whose every possible proof over arbitrary strings has been excluded.
+Why specify a stock? The evaluator can copy an atom it encountered but cannot turn a numeral into an arbitrary new text atom. [`Support.preserves`](../agda/Boundaries.lagda.md) proves this invariant including the special closure tag. The program can change when the stock changes.
+
+We can still exhibit **one fixed sentence** that no bundle in the fragment proves or refutes, even with arbitrary new names. Take `∀w. ¬halts(goedel(w))`. If a bundle proved this, instantiate it at a stock containing that bundle and the tags `AllE` and `Const`. The resulting proof of the instance uses only names in that stock. This contradicts the result for that stock. Truth and soundness exclude a refutation. See the [base theorem](../theories/unrestricted.px) and [Markov theorem](../examples/unrestricted.px).
+
+[Proof search up to renaming](RENAMING.md) aims at the stronger computational form, a **single fixed program** escaping both answers over all names. Agda proves completeness for an enumeration using fresh strings. PX proves that numbered placeholders preserve both proof tests on recoded bundles. Proving the complete PX search correct remains open.
 
 ## Turning a consistency proof into a forbidden proof
 
@@ -79,6 +85,8 @@ If `g` halts, it has found a proof of its non-halting. Its successful run also g
 Now suppose the required stock proof of the implication is available. A purported stock proof of `Con(u)` could be combined with it to derive `¬halts(g)` in the fragment, exactly the result the first argument excludes.
 
 **What remains open is one change of representation.** The [step theorem](../theories/steps.px) has a checked PX derivation. The [candidate witness](../theories/stockedproof.px) quotes that derivation and its statement. To use this candidate in the [conditional theorem](../theories/accepted.px), PX still needs evidence of the closed claim `proves(Nil, theProof(), theStep())`. That means passing the fragment test and successfully replaying the quoted derivation. The source estimates about twelve million rules. Merely knowing that the checker is sound gives an implication from acceptance, with no way to infer acceptance from truth.
+
+For the [Markov version](MARKOV-KERNEL.md#what-the-new-checker-cannot-prove), both searches use `checkMarkov`. Base PX proves the corresponding implication from the diagonal run to the contradiction search. The proof tree hypothesis uses `checkBase` with an empty citation list, so the implication can be used under any table built by the extended checker.
 
 ## Why two ordinal calculations coexist
 

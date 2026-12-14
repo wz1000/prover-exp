@@ -16,15 +16,16 @@ Two results give a sense of the scope.
 | What is the language and what runs? | [Programs](#programs), [logic](#logic), [self-hosting](#what-self-hosts) below |
 | What are `Eval`, PER equality and the lower-level assertion encoding? | [Evaluation, equality and truth](astra-notes/SEMANTICS.md) |
 | How can PX prove consistency, incompleteness and induction beyond ε₀? | [What can PX prove about PX?](astra-notes/METATHEORY.md) |
+| Can a program search for proofs using names it cannot generate? | [Proof search up to renaming and a fixed undecided sentence](astra-notes/RENAMING.md) |
 | Which results hold, with which quantifiers? | [Catalogue of PX and Agda results](astra-notes/RESULTS.md) |
-| What can we prove about higher-order programs? | [Continuity](astra-notes/CONTINUITY.md), [Markov’s principle](astra-notes/MARKOV.md), [the explicit diagonal](astra-notes/DIAGONAL.md) |
+| What can we prove about higher-order programs? | [Continuity](astra-notes/CONTINUITY.md), [Markov’s principle](astra-notes/MARKOV.md), [kernel modes and their proofs](astra-notes/MARKOV-KERNEL.md), [the explicit diagonal](astra-notes/DIAGONAL.md) |
 | Why were the proofs hard? Can the next level inherit the last one? | [Bootstrapping and the limits of reflection](astra-notes/BOOTSTRAP.md) |
 | Could a smaller truth language support both reflection and ordinal induction? | [The proposed operation and its limits](astra-notes/REFLECTION.md) |
 | What should we try next, and how would we tell whether it worked? | [Research directions](astra-notes/DIRECTIONS.md) |
 | How does the external proof work? | [Agda development and its hypotheses](agda/README.md), [simplifying the universe tables](agda/Successor.lagda.md) |
 | Can I try a small extension? | [Two new proof rules](examples/bootstrap.px), [truth for any certified chain](examples/bootstraptruth.px), [implication and stability](examples/stability.px), [induction over fields](examples/fields.px) |
 
-The external soundness result in [Consistency](agda/Consistency.agda) concerns the Agda transcription of the [Haskell checker](src/Kernel/Thm.hs). Two further notes are executable Agda modules and live with that development.
+[Consistency](agda/Consistency.agda) covers base PX. [Markov.Results](agda/Markov/Results.agda) covers the Markov-enabled Agda transcription of the [Haskell checker](src/Kernel/Thm.hs). Two further notes are executable Agda modules and live with that development.
 
 * [Boundaries](agda/Boundaries.lagda.md) proves preservation of atom support, downward membership for a lower type in the model, and inheritance of earlier universe introductions.
 * [Successor](agda/Successor.lagda.md) uses folding at the preceding level to show that each successor table needs only the newest universe clause alongside the common clauses and `lower`. The shorter equations hold in the model.
@@ -35,6 +36,9 @@ From the repository root, with GHC and Cabal, try these in order.
 
 ```sh
 cabal run -v0 prover-exp -- examples/code.px
+cabal run -v0 prover-exp -- --no-markov examples/diagonal.px
+cabal run -v0 prover-exp -- --recheck self/check.px examples/markovrule.px
+cabal run -v0 prover-exp -- --statements examples/markovkernel.px
 cabal run -v0 prover-exp -- --statements theories/computability.px
 cabal run -v0 prover-exp -- examples/fields.px
 cabal run -v0 prover-exp -- --recheck self/check.px examples/stability.px
@@ -42,6 +46,8 @@ cabal run -v0 prover-exp -- examples/bootstrap.px
 cabal run -v0 prover-exp -- examples/bootstraptruth.px
 cabal test
 ```
+
+The default kernel adds the fixed [`MarkovNil` axiom](astra-notes/MARKOV-KERNEL.md) to base PX. Use `--no-markov` to require base proofs throughout the import graph or `--markov` to select the extension explicitly. `--statements` marks each theorem whose proof uses the axiom, including through citations.
 
 The [driver](app/Main.hs) loads imports, checks declarations, displays the file's own theorem names and prints `main` if in scope. `--statements` expands the names into their statements, abbreviating large trees. `--recheck` also runs the specified PX checker on each of those theorems with its dependencies and compares the resulting sequents. The larger theories can take minutes even without replay.
 
@@ -91,7 +97,7 @@ Use `def` for a computed value, `def rec` for a recursive program, `code(...)` t
 
 ## Logic
 
-The kernel implements intuitionistic natural deduction over trees. [`step`](src/Kernel/Thm.hs) computes a sequent from the sequents of the premises. Hypotheses form a set, discharged by formula. Binders use indices for bound variables and names for free ones. [Abstraction and instantiation](src/Kernel/Formula.hs) and eigenvariable freshness matter when the proof being checked also contains names. The rules include falsity elimination, substitution of equals, pair injectivity, clashes, decidable **tree equality**, and induction. To prove `∀t. P(t)` prove it for every non-pair and for `x :: y` from `P(x)` and `P(y)`.
+Base PX implements intuitionistic natural deduction over trees. [`step`](src/Kernel/Thm.hs) computes a sequent from the sequents of the premises. Hypotheses form a set, discharged by formula. Binders use indices for bound variables and names for free ones. [Abstraction and instantiation](src/Kernel/Formula.hs) and eigenvariable freshness matter when the proof being checked also contains names. The rules include falsity elimination, substitution of equals, pair injectivity, clashes, decidable **tree equality**, and induction. To prove `∀t. P(t)` prove it for every non-pair and for `x :: y` from `P(x)` and `P(y)`.
 
 Three predicate families have [fixed clauses](src/Kernel/Definition.hs). `Fold` and `Unfold` connect a correctly applied predicate to a disjunction of the forms
 
@@ -100,6 +106,10 @@ Three predicate families have [fixed clauses](src/Kernel/Definition.hs). `Fold` 
 ```
 
 The arities are 4 for `Eval`, 2 for `SameType n` and 3 for `SameMember n`. Evaluation has eleven clauses for eight instructions. The kernel also accepts a successful closed computation via `EvalRun` at its reported depth. The equations alone give no general induction on proofs of a predicate and no least-fixed-point axiom. Much of the development finds a different tree to induct on.
+
+### The Markov rule
+
+Write `S(c) = ∃k. Eval k Nil c Nil`. The proof leaf `MarkovNil` supplies exactly `∀c. ¬¬S(c) → S(c)`. Under a hypothesis `possible` of type `¬¬S(c)`, use `exact MarkovNil[c] possible`. The leaf has no arguments and runs no code. [Reductions in PX](examples/diagonal.px) connect it to other search principles. [Coordinate and prefix continuity](examples/markovkernel.px) use those reductions.
 
 ### Types as data
 
@@ -131,8 +141,8 @@ The evaluator, formula operations, clause generator and proof checker all have e
 | Object | How it is checked | What follows |
 | --- | --- | --- |
 | Haskell `Proof` | [`by`, `step`, `check`](src/Kernel/Thm.hs) on typed rule constructors, including `Cited name proof` | A sequent according to the running implementation. The name alone authorizes nothing. |
-| Raw PX tree | [`check`](self/check.px) checks earlier entries, then the main proof via `checkGiven`. A `Cite` looks up a prior verdict. | A program result `Proved hyps conclusion` or `Refused reason`. Termination, shape and fragment soundness are separate [internal theorems](astra-notes/RESULTS.md). |
-| Agda `Proof` | [`Step.check`](agda/Step.agda) on a hand transcription, [derivability](agda/Rules.agda), then [validity](agda/Consistency.agda) | All accepted sequents hold in the Agda model. In particular, the transcription cannot accept `Bot` from no hypotheses. |
+| Raw PX tree | [`checkBase` or `checkMarkov`](self/check.px) checks earlier entries, then the main proof via `checkGiven`. A `Cite` looks up a prior verdict. | A program result `Proved hyps conclusion` or `Refused reason`. Termination, shape and fragment soundness are separate [internal theorems](astra-notes/RESULTS.md). |
+| Agda `ProofFor` | [`Step.check` or `Step.checkMarkov`](agda/Step.agda), then [derivability](agda/Rules.agda) | Neither checker accepts `Bot` without hypotheses. Ordinary-model validity for the extended checker assumes external Markov. [Extraction](agda/Markov/Results.agda) for the supported goals is constructive. |
 
 [Encoding](src/Encode.hs) can preserve sharing using a table of cited proofs. The standalone `proofOf` construction instead discharges references to closed lemmas by implication introduction and application. `statementOf` exposes a formula. Quotation produces data. To assert that the checker **runs successfully on those data** takes another proof. This distinction matters for [second incompleteness](astra-notes/RESULTS.md#what-is-still-conditional).
 

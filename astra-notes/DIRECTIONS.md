@@ -82,7 +82,7 @@ Require a translation of old derivations to the extended format and a separate t
 * Investigate an evaluator with bounded retained state or checked traces assembled from subcomputations. A successful native benchmark is useful evidence about cost. The mathematical deliverable is still a PX derivation of the required successful computation.
 * Preserve sharing by proving an assembly theorem. The current witness cites nothing. Either prove that conversion back to standalone form preserves the statement, support and acceptance, or generalize the incompleteness argument to compatible tables. In the latter case prove that weakening and combining tables cannot change what a name denotes.
 
-For the separate alphabet issue, compare two approaches. Encode all names over a finite alphabet with a simulation of the existing atomic operations, or prove a normalization theorem about proof support. Renaming alone cannot put arbitrarily many pairwise distinct fresh names into a fixed finite stock. Replacing an atom by a raw pair changes the result of `Split`. A proof-support argument must address these observations, or state a smaller fragment for which they are irrelevant.
+For the separate alphabet issue, [proof search up to renaming](RENAMING.md) gives a working simulation. The next step is to prove coverage of the PX generator and decide how to interpret every generated branch. Compare an explicit supply of distinct atoms with proving soundness in an extended atom domain. The [universal sentence](RENAMING.md#one-undecided-sentence-without-any-bound-on-names) already escapes all proofs of the fragment without either construction.
 
 ## 8. Close the external gaps
 

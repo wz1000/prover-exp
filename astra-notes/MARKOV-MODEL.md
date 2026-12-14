@@ -1,6 +1,6 @@
 # A two-node countermodel for Markov's principle in PX
 
-This is a mathematical argument in a classical metatheory, not a machine-checked result. Its target is the intuitionistic [rule relation](../agda/Rules.agda) with the current [predicate equations](../agda/Definition.agda), at all finite levels. The nontrivial step is extending a countermodel for arithmetic to the equations for type and member equality. In particular a naive restriction of the type relations of a nonstandard model to the standard trees need not work.
+This is a mathematical argument in a classical metatheory, not a machine-checked result. Its target is the base (`withoutMP`) intuitionistic [rule relation](../agda/Rules.agda) with the current [predicate equations](../agda/Definition.agda), at all finite levels. The nontrivial step is extending a countermodel for arithmetic to the equations for type and member equality. In particular a naive restriction of the type relations of a nonstandard model to the standard trees need not work.
 
 Write `W(c,v)` for `∃n. n ∈ Nat at 0 ∧ Eval n Nil c v` and `MP` for `∀c v. ¬¬W(c,v) → W(c,v)`. The construction below shows that there is even a **fixed pair of finite trees** for which the implication fails at the root. It does not compute which pair. The ordinary classical finite-tree model validates MP. Thus the claim is independence for the stated first-order rules.
 

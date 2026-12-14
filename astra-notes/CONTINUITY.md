@@ -8,7 +8,7 @@ Write `B` for `Nat → Nat`. A member of `B` is a program that produces a numera
 Mod(F,f,j,n) = ∀ g ∈ B.  f ≡ₙ g  →  F(f)(j) = F(g)(j).
 ```
 
-[The PX development](../examples/continuity.px) proves the following at level 0. The default logic is intuitionistic. The Markov premise in the last two rows is part of the statement, so the kernel has no new axiom.
+[The PX development](../examples/continuity.px) proves the following at level 0. These proofs check in base PX with `--no-markov`. The last two rows take Markov as an explicit premise. The [enabled example](../examples/markovkernel.px) discharges it.
 
 | Theorem | Conclusion for every `F ∈ B → B` and `f ∈ B` |
 | --- | --- |
@@ -76,7 +76,7 @@ To extend the bound `n` to a total `g` with `f ≡ₙ g`, suppose `H(g) = b ≠ 
 
 The proof uses it to get a successful depth for the first diagonal computation. It never asks for a decision of unbounded halting or for double-negation elimination on the whole modulus formula, which quantifies over all total programs.
 
-The missing unconditional theorem is a positive existence result. The [countermodel for the Markov premise](MARKOV-MODEL.md) leaves the independence of continuity itself open. [Beeson's analysis of effective operations](https://www.cambridge.org/core/journals/journal-of-symbolic-logic/article/abs/derived-rules-of-inference-related-to-the-continuity-of-effective-operations/74E4806E41B4E867DADF070B3EEBFE5A) distinguishes sufficiency from necessity in Heyting arithmetic. There, Markov's principle suffices for the continuity theorem, the base theory alone does not prove it, and continuity does not imply the full principle. PX has additional predicates and different rules. Transferring a nonderivability result requires a separate argument.
+It remains open here whether base PX can prove the positive existence result without this premise. The [countermodel for the Markov premise](MARKOV-MODEL.md) leaves the independence of continuity itself open. [Beeson's analysis of effective operations](https://www.cambridge.org/core/journals/journal-of-symbolic-logic/article/abs/derived-rules-of-inference-related-to-the-continuity-of-effective-operations/74E4806E41B4E867DADF070B3EEBFE5A) distinguishes sufficiency from necessity in Heyting arithmetic. There, Markov's principle suffices for the continuity theorem, the base theory alone does not prove it, and continuity does not imply the full principle. PX has additional predicates and different rules. Transferring a nonderivability result requires a separate argument.
 
 A useful next experiment is to isolate just the evaluations produced by `the_diagonal_observation`. A termination argument for those particular calls would suffice. Another route is to define a restricted interface where the client can only query `f` and prove a finite replay theorem by induction on traces. Extending that result to arbitrary current PX members would still require proving that all extensional clients admit such a representation.
 
