@@ -600,6 +600,7 @@ tests =
         ]
     , sharing "incompleteness" $ \theories ->
         [ rests theories "theories/search.px" "the_search_finds_a_tree_made_of_the_atoms"
+        , rests theories "theories/dovetail.px" "dovetail_only_returns_on_success"
         , rests theories "theories/orbits.px" "recoding_preserves_the_proof_test"
         , rests theories "theories/orbitproof.px" "recoding_preserves_both_proof_tests"
         , rests theories "theories/orbitdiagonal.px" "running_the_orbit_diagonal_runs_its_search"

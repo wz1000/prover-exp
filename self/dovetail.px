@@ -1,0 +1,13 @@
+import meaning
+import search
+
+-- A candidate supplies both the argument and the depth for a partial test.
+def trial = fun f candidate ->
+  case candidate of
+    { k :: x -> if evalAt k [] (App (Quote f) (Quote x)) == Some True then Some True else None
+    ; _ -> None
+    }
+
+def dovetail = fun u f ->
+  case search (trial f) (u :: S :: Z) of
+    { t :: a -> case trial f t of { Some b -> b } }

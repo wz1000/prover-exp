@@ -416,6 +416,33 @@ proof
   }
 qed
 
+-- A function of two, given its first, is a function of one.
+theorem a_function_given_its_first_argument :
+  forall f a g.
+    returns1(f, a, g)
+    -> forall b w.
+         (returns2(f, a, b, w) -> returns1(g, b, w)) /\ (returns1(g, b, w) -> returns2(f, a, b, w))
+proof
+  intro f a g made b w
+  split
+  { intro whole
+    cases evaluated_app whole as [saved body u function argument running]
+    have same := evaluates_one_value function made
+    have isB := evaluated_quote argument
+    rewrite isB in running
+    rewrite <- same
+    exact evaluates_app (evaluates_quote[Nil, Clo saved body]) (evaluates_quote[Nil, b]) running
+  }
+  { intro called
+    cases evaluated_app called as [saved body u function argument running]
+    have isG := evaluated_quote function
+    have isB := evaluated_quote argument
+    rewrite isB in running
+    rewrite <- isG in made
+    exact evaluates_app made (evaluates_quote[Nil, b]) running
+  }
+qed
+
 -- The test answers, one way or another, on every tree.
 define answers(test) := forall t. exists a. returns1(test, t, a)
 
