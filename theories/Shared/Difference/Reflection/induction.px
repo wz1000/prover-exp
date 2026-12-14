@@ -1,0 +1,67 @@
+import switch
+
+define rankStep(lt, p) :=
+  forall i. tick(i) ->
+    (forall j. tick(j) -> precedes(lt, j, i) -> applies(p, j, True)) -> applies(p, i, True)
+
+define programInduction(lt) :=
+  forall p. rankStep(lt, p) -> forall i. tick(i) -> applies(p, i, True)
+
+theorem induction_through_a_numeral :
+  forall p i. rankStep(less, p) -> tick(i) ->
+    forall j. tick(j) -> byTick(j, i) -> applies(p, j, True)
+proof
+  intro p i
+  induction i as tag rest forTag ih
+  { intro step isI j isJ bound
+    cases isI as [d run] symex run depth 5 opaque isNumber
+    cases bound as [limit call]
+    { rewrite bound1 apply step first_tick
+      intro m isK less exfalso exact none_before_zero less }
+    { exfalso apply none_before_zero[j] exists limit exact call } }
+  { intro step isI j isJ bound
+    cases isI as [d run] symex run depth 5 opaque isNumber
+    have valid : tick(rest) { evaluate }
+    have upto := ih step valid
+    cases bound as [limit call]
+    { rewrite bound1 apply step (next_tick valid)
+      intro m isK less exact upto isK (before_a_successor isK valid less) }
+    { apply upto isJ apply before_a_successor isJ valid exists limit exact call } }
+qed
+
+theorem looping_gives_program_induction :
+  forall c. not halts(c) -> programInduction(switched(c))
+proof
+  intro c never p step i isI
+  have ordinary : rankStep(less, p) {
+    intro j isJ prior apply step isJ
+    intro k isK below
+    cases looping_preserves_the_natural_order[c, k, j] never as [read write]
+    exact prior isK (read below) }
+  apply induction_through_a_numeral ordinary isI isI left reflexivity
+qed
+
+def rejects = fun i -> False
+
+theorem induction_rejects_a_predecessor_everywhere :
+  forall lt. programInduction(lt) ->
+    not (forall i. tick(i) -> exists j. tick(j) /\ precedes(lt, j, i))
+proof
+  intro lt inductionRule lower
+  have step : rankStep(lt, rejects) {
+    intro i isI prior cases lower isI as [j isJ earlier]
+    have no : applies(rejects, j, False) { evaluate }
+    have bad := evaluates_one_value (prior isJ earlier) no contradiction }
+  have no : applies(rejects, 0, False) { evaluate }
+  have bad := evaluates_one_value (inductionRule step first_tick) no contradiction
+qed
+
+theorem induction_on_the_switched_order_is_exactly_nonhalting :
+  forall c. (programInduction(switched(c)) -> not halts(c)) /\
+    (not halts(c) -> programInduction(switched(c)))
+proof
+  intro c split
+  { intro rule halting apply induction_rejects_a_predecessor_everywhere rule
+    intro i isI exact halting_removes_every_minimum_of_the_order halting isI }
+  { exact looping_gives_program_induction[c] }
+qed
