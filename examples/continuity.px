@@ -1,0 +1,638 @@
+import continuitycore
+
+def rec unary = fun t -> case t of { _ :: rest -> S :: unary rest ; _ -> 0 }
+
+def table = fun xs i -> case fetch xs i of { Some v -> unary v ; _ -> 0 }
+
+notation tab(xs) := Clo [xs] code[i, xs](case fetch xs i of { Some v -> unary v ; _ -> 0 })
+
+theorem table_gives_tab : forall xs. applies(table, xs, tab(xs))
+proof
+  intro xs
+  evaluate
+qed
+
+theorem unary_returns_a_number : forall t. exists n. returns1(unary, t, n) /\ n in Nat at 0
+proof
+  intro t
+  induction t as x xs one rest
+  { exists 0
+    split { evaluate } { exact zero_is_a_number }
+  }
+  { cases rest as [n ran number]
+    exists (S :: n)
+    split { evaluate } { exact successor_is_a_number[n] number }
+  }
+qed
+
+theorem a_number_is_its_own_unary_length :
+  forall n. n in Nat at 0 -> returns1(unary, n, n) /\ returns2(madeOf, [S, Z], n, True)
+proof
+  intro n
+  induction n
+  { intro number
+    invert number
+    split { evaluate } { evaluate }
+  }
+  { intro number
+    invert number
+    cases ih1 number1 as [ran made]
+    split { evaluate } { evaluate }
+  }
+qed
+
+theorem total_numeric_programs_are_sequences :
+  forall f. (forall i. i in Nat at 0 -> exists v. applies(f, i, v) /\ v in Nat at 0)
+    -> f in natToNat at 0
+proof
+  intro f total
+  constructor pi
+  { exact functions_on_numbers_form_a_type }
+  { intro i j same
+    have identical := equal_numbers_are_identical[i, j] same
+    rewrite <- identical
+    rewrite <- identical in same
+    cases total[i] same as [v call number]
+    exists Nat v v
+    split { evaluate } { split { exact call } { split { exact call } { exact number } } }
+  }
+qed
+
+theorem sequences_return_numbers :
+  forall f i. f in natToNat at 0 -> i in Nat at 0 -> exists v. applies(f, i, v) /\ v in Nat at 0
+proof
+  intro f i sequence number
+  cases a_function_takes_members_to_members sequence number as [t a b family first second agree]
+  have numberType : applies(Clo [Nat] (Var 1), i, Nat) { evaluate }
+  have isNat := evaluates_one_value family numberType
+  rewrite isNat in agree
+  have same := equal_numbers_are_identical[a, b] agree
+  rewrite <- same in agree
+  exists a
+  split { exact first } { exact agree }
+qed
+
+theorem tables_are_sequences : forall xs. tab(xs) in natToNat at 0
+proof
+  intro xs
+  apply total_numeric_programs_are_sequences
+  intro i number
+  cases fetching_finds_a_variable[xs, i, 0] as [w ran found]
+  cases found as [v some entryHere]
+  { rewrite some in ran
+    cases unary_returns_a_number[v] as [a call natural]
+    exists a
+    split { evaluate } { exact natural }
+  }
+  { find w = None as none
+    rewrite none in ran
+    exists 0
+    split { evaluate } { exact zero_is_a_number }
+  }
+qed
+
+theorem tables_copy_their_numeric_entries :
+  forall xs i v. entry(xs, i, v) -> v in Nat at 0 -> applies(tab(xs), i, v)
+proof
+  intro xs i v place number
+  cases fetching_finds_a_variable[xs, i, 0] as [w ran found]
+  cases found as [x some again]
+  { have same := evaluation_has_one_value again place
+    rewrite same in some
+    rewrite some in ran
+    cases a_number_is_its_own_unary_length[v] number as [call made]
+    evaluate
+  }
+  { find not (exists a. Eval 0 xs (Var i) a) as absent
+    exfalso
+    apply absent
+    exists v
+    exact place
+  }
+qed
+
+notation shift(g) := Clo [g] code[i, g](g (S :: i))
+
+theorem shift_is_a_sequence : forall g. g in natToNat at 0 -> shift(g) in natToNat at 0
+proof
+  intro g member
+  apply total_numeric_programs_are_sequences
+  intro i number
+  cases sequences_return_numbers member (successor_is_a_number[i] number) as [v call natural]
+  exists v
+  split
+  { cases call as [k run]
+    symex run depth 1
+    evaluate
+  }
+  { exact natural }
+qed
+
+theorem tabulating_a_prefix :
+  forall n g.
+    g in natToNat at 0
+    -> exists xs. returns2(madeOf, [S, Z], xs, True)
+       /\ (forall i. reaches(n, i) -> exists v. entry(xs, i, v) /\ v in Nat at 0 /\ applies(g, i, v))
+proof
+  intro n
+  induction n as tag rest forTag forRest
+  { intro g member
+    exists Nil
+    split { evaluate }
+    { intro i inside
+      cases inside as [x found]
+      invert found
+    }
+  }
+  { intro g member
+    cases forRest[shift(g)] (shift_is_a_sequence[g] member) as [xs made recorded]
+    cases sequences_return_numbers member zero_is_a_number as [v first number]
+    cases a_number_is_its_own_unary_length[v] number as [returned digits]
+    exists (v :: xs)
+    split { evaluate }
+    { intro i inside
+      cases inside as [x found]
+      invert found
+      { exists v
+        split { constructor var-here } { split { exact number } { exact first } }
+      }
+      { find entry(rest, pos, x) as later
+        have inRest : reaches(rest, pos) { exists x exact later }
+        cases recorded[pos] inRest as [y written natural call]
+        exists y
+        split { constructor var-there }
+        { split { exact natural }
+          { cases call as [limit run]
+            symex run depth 2
+            evaluate
+          }
+        }
+      }
+    }
+  }
+qed
+
+define asLongAs(l, n) := forall i. reaches(n, i) -> reaches(l, i)
+
+theorem one_more_place_on_each_side :
+  forall l n x. asLongAs(l, n) -> asLongAs(S :: l, x :: n)
+proof
+  intro l n x covers i inside
+  cases inside as [v found]
+  invert found
+  { exists S
+    constructor var-here
+  }
+  { find entry(n, pos, v) as later
+    have rest : reaches(n, pos) { exists v exact later }
+    cases covers[pos] rest as [item written]
+    exists item
+    constructor var-there
+  }
+qed
+
+theorem two_prefixes_have_a_common_bound :
+  forall n m. n in Nat at 0 -> m in Nat at 0 ->
+    exists l. l in Nat at 0 /\ asLongAs(l, n) /\ asLongAs(l, m)
+proof
+  intro n
+  induction n as tag rest forTag forRest
+  { intro m number other
+    exists m
+    split { exact other }
+    { split
+      { intro i inside
+        cases inside as [x found]
+        invert found
+      }
+      { intro i inside exact inside }
+    }
+  }
+  { intro m number other
+    invert number
+    invert other
+    { exists (S :: rest)
+      split { exact number }
+      { split
+        { intro i inside exact inside }
+        { intro i inside
+          cases inside as [x found]
+          invert found
+        }
+      }
+    }
+    { find more in Nat at 0 as smaller
+      cases forRest[more] number1 smaller as [l bound leftSide rightSide]
+      exists (S :: l)
+      split { exact successor_is_a_number[l] bound }
+      { split
+        { exact one_more_place_on_each_side[l, rest, S] leftSide }
+        { exact one_more_place_on_each_side[l, more, S] rightSide }
+      }
+    }
+  }
+qed
+
+theorem finite_tables_are_dense : denseSamples(table)
+proof
+  intro g n m member first second
+  cases two_prefixes_have_a_common_bound[n, m] first second as [l bound leftSide rightSide]
+  cases tabulating_a_prefix[l, g] member as [xs made recorded]
+  have agrees : agreesUpTo(tab(xs), g, l) {
+    intro i v number below answer
+    cases recorded[i] below as [x place natural call]
+    have again := tables_copy_their_numeric_entries place natural
+    have same := evaluates_one_value again answer
+    rewrite same in call
+    exact call
+  }
+  exists tab(xs)
+  split
+  { exists xs
+    split { exact made } { exact table_gives_tab[xs] }
+  }
+  { split { exact tables_are_sequences[xs] }
+    { split
+      { intro i v number below answer
+        exact agrees[i, v] number (leftSide[i] below) answer
+      }
+      { intro i v number below answer
+        exact agrees[i, v] number (rightSide[i] below) answer
+      }
+    }
+  }
+qed
+
+notation splice(n, f, s) :=
+  Clo [n, s, f] code[i, n, s, f](case fetch n i of { Some x -> f i ; _ -> s i })
+
+theorem splicing_uses_the_prefix_or_the_tail :
+  forall n f s i.
+    (reaches(n, i) /\ (forall v. applies(f, i, v) -> applies(splice(n, f, s), i, v)))
+    \/ (not reaches(n, i) /\ (forall v. applies(s, i, v) -> applies(splice(n, f, s), i, v)))
+proof
+  intro n f s i
+  cases fetching_finds_a_variable[n, i, 0] as [w ran found]
+  cases found as [x some place]
+  { rewrite some in ran
+    left
+    split
+    { exists x
+      exact place
+    }
+    { intro v call
+      cases call as [k run]
+      symex run depth 1
+      evaluate
+    }
+  }
+  { find w = None as none
+    rewrite none in ran
+    right
+    split
+    { exact the (not reaches(n, i)) }
+    { intro v call
+      cases call as [k run]
+      symex run depth 1
+      evaluate
+    }
+  }
+qed
+
+theorem splicing_gives_a_sequence_with_the_requested_prefix :
+  forall n f s.
+    f in natToNat at 0 -> s in natToNat at 0
+    -> splice(n, f, s) in natToNat at 0 /\ agreesUpTo(splice(n, f, s), f, n)
+proof
+  intro n f s member total
+  split
+  { apply total_numeric_programs_are_sequences
+    intro i number
+    cases splicing_uses_the_prefix_or_the_tail[n, f, s, i] as [below uses]
+    { cases sequences_return_numbers member number as [v answer natural]
+      exists v
+      split { exact uses[v] answer } { exact natural }
+    }
+    { find forall v. applies(s, i, v) -> applies(splice(n, f, s), i, v) as usesTail
+      cases sequences_return_numbers total number as [v answer natural]
+      exists v
+      split { exact usesTail[v] answer } { exact natural }
+    }
+  }
+  { intro i v number inside answer
+    cases splicing_uses_the_prefix_or_the_tail[n, f, s, i] as [below uses]
+    { cases sequences_return_numbers member number as [u call natural]
+      have same := evaluates_one_value (uses[u] call) answer
+      rewrite same in call
+      exact call
+    }
+    { cases (the (not reaches(n, i))) inside }
+  }
+qed
+
+theorem splicing_an_agreeing_sequence_preserves_it :
+  forall n f s.
+    s in natToNat at 0 -> agreesUpTo(s, f, n) -> s = splice(n, f, s) in natToNat at 0
+proof
+  intro n f s member prefix
+  apply copying_a_sequence_gives_an_equal_sequence
+  intro i v number answer
+  cases splicing_uses_the_prefix_or_the_tail[n, f, s, i] as [below uses]
+  { exact uses[v] (prefix[i, v] number below answer) }
+  { find forall u. applies(s, i, u) -> applies(splice(n, f, s), i, u) as usesTail
+    exact usesTail[v] answer
+  }
+qed
+
+def tryTable = fun h f j a d t ->
+  case t of
+    { b :: xs ->
+        let n = unary b in
+        if evalAt n [] (App (App (Quote h) (Quote d)) (Quote j)) == Some a
+          then let s = table xs in
+               let g = fun i -> case fetch n i of { Some x -> f i ; _ -> s i } in
+               if h g j == a then None else Some g
+          else None
+    ; _ -> None
+    }
+
+notation trial(h, f, j, a, d) :=
+  Clo [h, f, j, a, d] code[t, h, f, j, a, d](tryTable h f j a d t)
+
+notation selectTable(h, f, j, a) :=
+  Clo [h, f, j, a] code[d, h, f, j, a](
+    case search (fun t -> tryTable h f j a d t) [S, Z] of { t :: g -> g ; _ -> Nil })
+
+theorem selecting_returns_the_answer :
+  forall h f j a d t g.
+    returns2(search, trial(h, f, j, a, d), [S, Z], t :: g)
+    -> applies(selectTable(h, f, j, a), d, g)
+proof
+  intro h f j a d t g found
+  evaluate
+qed
+
+theorem the_test_on_a_pair :
+  forall h f j a d b xs n.
+    h in baireMap at 0 -> f in natToNat at 0 -> j in Nat at 0
+    -> returns1(unary, b, n) -> n in Nat at 0
+    -> (returns1(trial(h, f, j, a, d), b :: xs, None)
+        /\ (not (Eval n Nil observe(h, d, j) a) \/ returns2(h, splice(n, f, tab(xs)), j, a)))
+       \/ (returns1(trial(h, f, j, a, d), b :: xs, Some (splice(n, f, tab(xs))))
+           /\ counterexample(h, f, j, a, d, splice(n, f, tab(xs))))
+proof
+  intro h f j a d b xs n typed member coordinate parsed number
+  cases evalAt_returns[n, Nil, observe(h, d, j)] as [w ran]
+  by_cases w = Some a as found
+  { rewrite found in ran
+    cases splicing_gives_a_sequence_with_the_requested_prefix[n, f, tab(xs)] member (tables_are_sequences[xs])
+      as [total prefix]
+    cases equal_inputs_give_the_same_coordinate typed total coordinate as [v result again]
+    by_cases v = a as same
+    { rewrite same in result
+      left
+      split
+      { cases result as [k call]
+        symex call depth 2
+        evaluate
+      }
+      { right exact result }
+    }
+    { right
+      split
+      { cases result as [k call]
+        symex call depth 2
+        evaluate
+      }
+      { split { exact total }
+        { split
+          { intro also
+            exact same (evaluates_one_value result also)
+          }
+          { exists n
+            split
+            { split { exact number } { exact what_the_evaluator_finds_is_an_evaluation ran } }
+            { exact prefix }
+          }
+        }
+      }
+    }
+  }
+  { left
+    split { evaluate }
+    { left
+      intro seen
+      exact found (evaluates_one_value ran (the_evaluator_finds_each_evaluation seen))
+    }
+  }
+qed
+
+theorem each_trial_finishes_and_only_returns_counterexamples :
+  forall h f j a d t.
+    h in baireMap at 0 -> f in natToNat at 0 -> j in Nat at 0
+    -> exists w. returns1(trial(h, f, j, a, d), t, w)
+       /\ (forall g. w = Some g -> counterexample(h, f, j, a, d, g))
+proof
+  intro h f j a d t typed member coordinate
+  cases a_tree_is_a_pair_or_not[t] as [b xs pair]
+  { rewrite pair
+    cases unary_returns_a_number[b] as [n parsed number]
+    cases the_test_on_a_pair[h, f, j, a, d, b, xs, n] typed member coordinate parsed number
+      as [run rejected]
+    { exists None
+      split { exact run }
+      { intro g equal
+        contradiction
+      }
+    }
+    { let patched := splice(n, f, tab(xs))
+      find returns1(trial(h, f, j, a, d), b :: xs, Some patched) as hit
+      find counterexample(h, f, j, a, d, patched) as bad
+      exists (Some patched)
+      split { exact hit }
+      { intro g equal
+        cases equal as [same spare]
+        rewrite <- same
+        exact bad
+      }
+    }
+  }
+  { exists None
+    split { evaluate }
+    { intro g equal
+      contradiction
+    }
+  }
+qed
+
+theorem a_bad_table_gives_a_successful_trial :
+  forall h f j a d s.
+    h in baireMap at 0 -> f in natToNat at 0 -> j in Nat at 0
+    -> sample(table, s) -> counterexample(h, f, j, a, d, s)
+    -> exists t g. returns2(madeOf, [S, Z], t, True) /\ returns1(trial(h, f, j, a, d), t, Some g)
+proof
+  intro h f j a d s typed member coordinate sampleOf bad
+  cases sampleOf as [xs made given]
+  have same := evaluates_one_value given (table_gives_tab[xs])
+  rewrite same in bad
+  cases bad as [total wrong n seen prefix]
+  cases seen as [number ran]
+  cases a_number_is_its_own_unary_length[n] number as [parsed digits]
+  cases the_test_on_a_pair[h, f, j, a, d, n, xs, n] typed member coordinate parsed number
+    as [missed reason]
+  { cases reason
+    { contradiction }
+    { have correct : returns2(h, splice(n, f, tab(xs)), j, a) { exists k exact reason1 }
+      have equal := splicing_an_agreeing_sequence_preserves_it[n, f, tab(xs)] total prefix
+      cases equal_inputs_give_the_same_coordinate typed equal coordinate as [v first second]
+      have identical := evaluates_one_value second correct
+      rewrite identical in first
+      cases wrong first
+    }
+  }
+  { exists (n :: xs) (splice(n, f, tab(xs)))
+    split { evaluate }
+    { exact the (returns1(trial(h, f, j, a, d), n :: xs, Some (splice(n, f, tab(xs))))) }
+  }
+qed
+
+theorem finite_tables_can_be_searched :
+  forall h j. h in baireMap at 0 -> j in Nat at 0 -> searchesSamples(table, h, j)
+proof
+  intro h j typed coordinate f a member value
+  let testFor := selectTable(h, f, j, a)
+  exists testFor
+  intro d s sampleOf bad
+  let test := trial(h, f, j, a, d)
+  have terminates : answers(test) {
+    intro t
+    cases each_trial_finishes_and_only_returns_counterexamples[h, f, j, a, d, t] typed member coordinate
+      as [w result correct]
+    exists w
+    exact result
+  }
+  cases a_bad_table_gives_a_successful_trial[h, f, j, a, d, s] typed member coordinate sampleOf bad
+    as [t g made hit]
+  cases the_search_finds_a_tree_made_of_the_atoms[test, [S, Z], t, g] terminates made hit
+    as [u r found passed]
+  cases each_trial_finishes_and_only_returns_counterexamples[h, f, j, a, d, u] typed member coordinate
+    as [w result correct]
+  exists r
+  split
+  { exact selecting_returns_the_answer[h, f, j, a, d, u, r] found }
+  { exact correct[r] (evaluates_one_value result passed) }
+qed
+
+theorem a_modulus_cannot_be_ruled_out :
+  forall h f j.
+    h in baireMap at 0 -> f in natToNat at 0 -> j in Nat at 0
+    -> exists a. returns2(h, f, j, a) /\ not (not (exists n. fixesCoordinate(h, f, j, a, n)))
+proof
+  intro h f j typed sequence coordinate
+  exact double_negated_continuity_from_sample_search[table, h, f, j]
+    typed sequence coordinate finite_tables_are_dense (finite_tables_can_be_searched[h, j] typed coordinate)
+qed
+
+theorem continuity_with_markov :
+  markovForEvaluation() ->
+  forall h f j.
+    h in baireMap at 0 -> f in natToNat at 0 -> j in Nat at 0
+    -> exists a n. returns2(h, f, j, a) /\ fixesCoordinate(h, f, j, a, n)
+proof
+  intro markov h f j typed sequence coordinate
+  exact continuity_from_sample_search_and_markov[table, h, f, j]
+    typed sequence coordinate finite_tables_are_dense (finite_tables_can_be_searched[h, j] typed coordinate) markov
+qed
+
+theorem the_next_prefix_adds_one_place :
+  forall k j. k in Nat at 0 -> reaches(S :: k, j) -> j = k \/ reaches(k, j)
+proof
+  intro k
+  induction k as tag rest forTag forRest
+  { intro j number inside
+    invert number
+    cases inside as [v found]
+    invert found
+    { left reflexivity }
+    { invert found1 }
+  }
+  { intro j number inside
+    invert number
+    cases inside as [v found]
+    invert found
+    { right exists S constructor var-here }
+    { find entry(S :: rest, pos, v) as earlier
+      have there : reaches(S :: rest, pos) { exists v exact earlier }
+      cases forRest[pos] number1 there as [item written]
+      { left
+        rewrite the (pos = rest)
+        reflexivity
+      }
+      { right
+        exists item
+        constructor var-there
+      }
+    }
+  }
+qed
+
+theorem more_agreement_preserves_a_bound :
+  forall h f j a n m.
+    fixesCoordinate(h, f, j, a, n) -> m in Nat at 0 -> asLongAs(m, n)
+    -> fixesCoordinate(h, f, j, a, m)
+proof
+  intro h f j a n m fixed number covers
+  cases fixed as [natural works]
+  split { exact number }
+  { intro g member prefix
+    apply works[g]
+    intro i v atI below input
+    exact prefix[i, v] atI (covers[i] below) input
+  }
+qed
+
+define fixesPrefix(h, f, k, n) :=
+  n in Nat at 0
+  /\ (forall j. reaches(k, j) -> exists a. returns2(h, f, j, a) /\ fixesCoordinate(h, f, j, a, n))
+
+theorem prefix_continuity_with_markov :
+  markovForEvaluation() ->
+  forall h f k.
+    h in baireMap at 0 -> f in natToNat at 0 -> k in Nat at 0
+    -> exists n. fixesPrefix(h, f, k, n)
+proof
+  intro markov h f k typed member
+  have one := continuity_with_markov markov
+  induction k as tag rest forTag forRest
+  { intro number
+    exists 0
+    split { exact zero_is_a_number }
+    { intro j inside
+      cases inside as [v found]
+      invert found
+    }
+  }
+  { intro number
+    invert number
+    cases forRest number1 as [l first earlier]
+    cases one[h, f, rest] typed member number1 as [last r result fixed]
+    cases fixed as [second works]
+    cases two_prefixes_have_a_common_bound[l, r] first second as [n bound leftSide rightSide]
+    exists n
+    split { exact bound }
+    { intro j inside
+      cases the_next_prefix_adds_one_place[rest, j] number1 inside as [item written]
+      { rewrite the (j = rest)
+        exists last
+        split { exact result }
+        { exact more_agreement_preserves_a_bound[h, f, rest, last, r, n] fixed bound rightSide }
+      }
+      { have below : reaches(rest, j) { exists item exact written }
+        cases earlier[j] below as [v answer given]
+        exists v
+        split { exact answer }
+        { exact more_agreement_preserves_a_bound[h, f, j, v, l, n] given bound leftSide }
+      }
+    }
+  }
+qed
