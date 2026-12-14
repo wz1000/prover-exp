@@ -41,6 +41,22 @@ $$
 
 [Scoring](../theories/Shared/Difference/Costs/ordinal.px) leaves the leading coefficient alone and doubles the finite tail before adding the vote. A smaller cost beats either vote. These are verified operations and gate laws. A complete forward compiler at $\omega^2$ would also need traces, switching and a proof of their interaction with this order.
 
+### Exactly when one cost suffices for a product
+
+**External argument.** For a nonzero ordinal $\alpha$, a function $F:\alpha\times\alpha\to\alpha$ strictly increasing in each argument exists exactly when $\alpha=\omega^\gamma$ for some ordinal $\gamma$. These are the additively indecomposable ordinals. The claim concerns the cost operation alone. A singleton satisfies it vacuously and still needs a separate rule for voting.
+
+Fix $a,b<\alpha$. List the values $F(x,0)$ for $x<a$ in order, followed by $F(a,y)$ for $y<b$ in order. This embeds the ordinal sum $a+b$ strictly below $F(a,b)$. Thus
+
+$$
+a+b\le F(a,b)<\alpha.
+$$
+
+If the Cantor normal form of $\alpha$ has at least two terms after expanding coefficients, take $a$ to be its first term and $b$ the remaining sum. Both are smaller than $\alpha$ and $a+b=\alpha$, a contradiction.
+
+Conversely, below $\omega^\gamma$ natural sum merges the two finite lists of exponents, all still below $\gamma$. Increasing one operand increases the coefficient at the highest exponent where it changed, with no change above it. Adding the other operand preserves that comparison. This proves closure and strictness.
+
+The general argument is about order types. Computing the operation requires an effective presentation with enough structure. The [presentation problem](PRESENTATIONS.md) already arises at $\omega$. The checked PX obstruction above handles the particular two-block case.
+
 ## How two local costs suffice
 
 The proof uses two ordinary [trackers](../theories/Shared/Difference/tracker.px) and one [projection](../theories/Shared/Difference/Blocks/clip.px). Each tracker computes the minimum seen in a finite simulation. The projection gives the upper layer a numerical cost that can drop to zero.
@@ -91,7 +107,11 @@ The equivalences are object-language implications. The diagonal theorem rules ou
 
 ## What could generalize next
 
-Two extensions need different arguments. Both remain proposals.
+The natural endpoint is one PX compiler and one correctness theorem parameterized by a finite list of blocks. Each infinite block supplies comparison, colour, cost combination and scoring programs with their laws. The presentation also supplies block boundaries and conversion between global and local ranks. Singletons have their own rule. The compiler should construct the traces and open tests from raw reporters, as it does here. [Agda already proves the general argument given traces](../agda/Shared/Difference/Translation.agda). A useful completion test is whether a new Cantor expression needs just presentation data and proofs of the laws, with no changes to the compiler or its proof.
+
+The ordinal labelling a difference test measures the ranks available to the test. The [proof-theoretic strength of PX](METATHEORY.md) concerns which induction and soundness principles PX can justify. A proof that translates tests conditional on least hits or silence need never prove that every input order is well-founded. A larger instance alone therefore gives no new lower bound on the strength of PX.
+
+Two extensions would test different parts of that generalization. Both remain proposals.
 
 * For $\omega^2$, try a single table with pair costs. Parameterize the scanner by a valid-rank test, a total comparison on valid ranks and a total binary colour. The needed invariant says that a finite minimum is genuine and every report eventually bounds the scanner. In the switching proof a later change would give a cheaper compatible record. This uses only finite-stage induction. The gate and parity calculations are already available. The missing PX proofs must connect the new scanner to the copier, record compatibility and scoring. Well-foundedness enters when interpreting the outcome alternatives for arbitrary nonempty hit sets.
 * For $\omega\cdot k$ with finite $k$, try recursive block elimination. At each cut, a whole tuple of lower tests would take the place of a single lower test. The crucial induction step would turn the failure of an upper odd vote into a compatible hit somewhere below the cut. One must show how the lower tuples combine even when different completions supply hits in different blocks. The two-block proof only pairs witnesses in one lower block. Adding two more sources without proving that step would leave a gap.
