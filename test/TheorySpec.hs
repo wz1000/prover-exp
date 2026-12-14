@@ -422,6 +422,9 @@ tests =
                     ]
                 )
         ]
+    , sharing "ordinary beavers" $ \theories ->
+        [ rests theories "theories/Shared/BusyBeaver/machines.px" "a_slot_reads_a_bit"
+        ]
     , testGroup
         "difference hierarchy"
         [ sharing "forward" $ \theories ->

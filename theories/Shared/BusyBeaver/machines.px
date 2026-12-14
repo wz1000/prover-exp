@@ -1,0 +1,384 @@
+-- Turing machines with two symbols on a tape infinite both ways, started
+-- in state 0 on the blank tape.
+--
+-- A configuration Conf q l s r has the state, the cells left of the head
+-- nearest first, the scanned symbol and the cells to the right nearest
+-- first; cells past the end of either list are blank (0). A transition is
+-- Act w d t: write w, move d (L or R), go to state t, or halt if t is H.
+-- Any symbol other than 0 is read as 1. A machine is any tree: tmSlot
+-- reads it as a list of rows [a0, a1], or as Table :: entries, a list of
+-- (state :: bit) :: action; a slot holding no action is undefined.
+
+import ../Difference/clock
+import ../Mathematics/arithmetic
+
+def startConf = Conf 0 [] 0 []
+
+def bitOf = fun s -> if s == 0 then 0 else 1
+
+def rec lookupSlot = fun es key -> case es of
+  { (k :: a) :: rest -> if k == key then a else lookupSlot rest key
+  ; _ -> Undef }
+
+def rec rowSlot = fun m q s -> case m of
+  { row :: rest -> (case q of
+      { 0 -> (case row of { [a0, a1] -> if s == 0 then a0 else a1 ; _ -> Undef })
+      ; S :: p -> rowSlot rest p s
+      ; _ -> Undef })
+  ; _ -> Undef }
+
+def tmSlot = fun m q s -> case m of
+  { Table :: es -> lookupSlot es (q :: bitOf s)
+  ; _ -> rowSlot m q s }
+
+def tmResult = fun t c -> if t == H then Stops c else Going c
+
+def tmStep = fun m c -> case c of
+  { Conf q l s r -> (case tmSlot m q s of
+      { Act w d t -> (if d == L
+          then (case l of
+            { x :: rest -> tmResult t (Conf t rest x (w :: r))
+            ; [] -> tmResult t (Conf t [] 0 (w :: r)) })
+          else (case r of
+            { x :: rest -> tmResult t (Conf t (w :: l) x rest)
+            ; [] -> tmResult t (Conf t (w :: l) 0 []) }))
+      ; _ -> Stuck }) }
+
+-- Going after k steps, or Stops when the k-th step is the one into H.
+def rec tmRun = fun m k c -> case k of
+  { 0 -> Going c
+  ; S :: j -> (case tmStep m c of
+      { Going d -> tmRun m j d
+      ; Stops d -> (if j == 0 then Stops d else Early)
+      ; _ -> Stuck }) }
+
+def rec countOnes = fun n xs -> case xs of
+  { x :: rest -> countOnes (if x == 0 then n else S :: n) rest
+  ; _ -> n }
+
+def tmOnes = fun c -> case c of { Conf q l s r -> countOnes (countOnes 0 (s :: l)) r }
+
+define slotOf(m, q, s, a) := returns3(tmSlot, m, q, s, a)
+define steps(m, c, d) := returns2(tmStep, m, c, Going d)
+define stops(m, c, d) := returns2(tmStep, m, c, Stops d)
+define runs(m, k, c, d) := returns3(tmRun, m, k, c, Going d)
+define endsAfter(m, k, c, d) := returns3(tmRun, m, k, c, Stops d)
+
+-- Halts in exactly k steps with the configuration d, from the blank tape.
+define haltsAfter(m, k, d) := endsAfter(m, k, startConf, d)
+
+define neverHalts(m) := forall k. tick(k) -> exists d. runs(m, k, startConf, d)
+
+theorem no_steps_stay_put : forall m c. runs(m, 0, c, c)
+proof
+  intro m c
+  evaluate
+qed
+
+theorem no_steps_go_nowhere : forall m c d. runs(m, 0, c, d) -> d = c
+proof
+  intro m c d run
+  cases run as [k going]
+  symex going depth 4 opaque tmRun
+  reflexivity
+qed
+
+theorem a_step_then_a_run : forall m c d j e. steps(m, c, d) -> runs(m, j, d, e) -> runs(m, S :: j, c, e)
+proof
+  intro m c d j e first rest
+  evaluate
+qed
+
+theorem a_run_starts_with_a_step :
+  forall m j c e. runs(m, S :: j, c, e) -> exists d. steps(m, c, d) /\ runs(m, j, d, e)
+proof
+  intro m j c e run
+  cases run as [k going]
+  symex going depth 7 opaque tmRun tmStep
+  find Eval fuel (d :: saved) body (Going e) as rest
+  have one : steps(m, c, d) { evaluate }
+  have two : runs(m, j, d, e) { evaluate }
+  exists d split { exact one } { exact two }
+qed
+
+theorem how_a_run_ends :
+  forall m k c e. endsAfter(m, k, c, e) ->
+    (exists j d. k = S :: j /\ steps(m, c, d) /\ endsAfter(m, j, d, e)) \/
+    (k = S :: 0 /\ stops(m, c, e))
+proof
+  intro m k c e run
+  cases run as [n going]
+  symex going depth 7 opaque tmRun tmStep
+  { find Eval fuel (d :: j :: others) body (Stops e) as rest
+    left
+    exists j d split { reflexivity } { split { evaluate } { evaluate } }
+  }
+  { right split { reflexivity } { evaluate } }
+qed
+
+theorem a_run_counts_its_steps : forall k m c e. runs(m, k, c, e) -> tick(k)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro m c e run
+    cases run as [n going]
+    symex going depth 7 opaque tmRun tmStep
+    exact first_tick
+  }
+  { intro m c e run
+    cases run as [n going]
+    symex going depth 7 opaque tmRun tmStep
+    find Eval fuel (d :: j :: others) body (Going e) as more
+    have after : runs(m, rest, d, e) { evaluate }
+    exact next_tick (ih after)
+  }
+qed
+
+theorem an_ending_counts_its_steps : forall k m c e. endsAfter(m, k, c, e) -> tick(k)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro m c e run
+    cases run as [n going]
+    symex going depth 7 opaque tmRun tmStep
+  }
+  { intro m c e run
+    cases how_a_run_ends run as [j d shape first more]
+    { cases shape as [isS isRest]
+      rewrite <- isRest in more
+      rewrite isS
+      exact next_tick (ih more)
+    }
+    { rewrite j exact next_tick first_tick }
+  }
+qed
+
+-- Runs compose: a run of a steps, then whatever b more steps come to.
+theorem runs_compose :
+  forall a m c d b ab v.
+    runs(m, a, c, d) -> returns3(tmRun, m, b, d, v) -> returns2(add, a, b, ab) ->
+    returns3(tmRun, m, ab, c, v)
+proof
+  intro a
+  induction a as tag rest forTag ih
+  { intro m c d b ab v first second sum
+    cases first as [n going]
+    symex going depth 7 opaque tmRun tmStep
+    cases sum as [n2 adding]
+    symex adding depth 4 opaque add
+    exact second
+  }
+  { intro m c d b ab v first second sum
+    by_cases tag = S as isS
+    { rewrite isS in first
+      rewrite isS in sum
+      cases a_run_starts_with_a_step first as [c1 one more]
+      cases sum as [n2 adding]
+      symex adding depth 6 opaque add
+      have isAb : ab = ab { reflexivity }
+      find (S :: ab2) = whole as parts
+      have tailSum : returns2(add, rest, b, ab2) { evaluate }
+      have tailRun := ih more second tailSum
+      evaluate
+    }
+    { cases first as [n going]
+      symex going depth 7 opaque tmRun tmStep
+    }
+  }
+qed
+
+-- A run that ends does so at one time, in one configuration.
+theorem an_ending_is_unique :
+  forall k m c j d e. endsAfter(m, k, c, d) -> endsAfter(m, j, c, e) -> k = j /\ d = e
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro m c j d e first second
+    cases first as [n going]
+    symex going depth 7 opaque tmRun tmStep
+  }
+  { intro m c j d e first second
+    cases how_a_run_ends first as [j1 c1 shape1 step1 more1]
+    { cases how_a_run_ends second as [j2 c2 shape2 step2 more2]
+      { have same := evaluates_one_value step1 step2
+        cases same as [sameC unused]
+        rewrite <- sameC in more2
+        cases shape1 as [isS isRest]
+        rewrite <- isRest in more1
+        cases ih more1 more2 as [restSame ends]
+        split
+        { rewrite shape2 rewrite isS rewrite restSame reflexivity }
+        { exact ends }
+      }
+      { exfalso
+        find Eval n2 Nil (App (App (Quote tmStep) (Quote m)) (Quote c)) (Stops e) as late
+        cases step1 as [n1 early]
+        have same := evaluation_has_one_value early late
+        contradiction
+      }
+    }
+    { find Eval n1 Nil (App (App (Quote tmStep) (Quote m)) (Quote c)) (Stops d) as early
+      cases how_a_run_ends second as [j2 c2 shape2 step2 more2]
+      { exfalso
+        cases step2 as [n2 late]
+        have same := evaluation_has_one_value early late
+        contradiction
+      }
+      { find Eval n2 Nil (App (App (Quote tmStep) (Quote m)) (Quote c)) (Stops e) as late
+        have same := evaluation_has_one_value early late
+        cases same as [sameD unused]
+        split
+        { rewrite j1 rewrite j2 reflexivity }
+        { exact sameD }
+      }
+    }
+  }
+qed
+
+theorem a_machine_halts_at_one_time :
+  forall m k d j e. haltsAfter(m, k, d) -> haltsAfter(m, j, e) -> k = j /\ d = e
+proof
+  intro m k d j e first second
+  exact an_ending_is_unique first second
+qed
+
+theorem a_machine_that_never_halts_does_not_halt :
+  forall m k d. neverHalts(m) -> not haltsAfter(m, k, d)
+proof
+  intro m k d never halting
+  cases never (an_ending_counts_its_steps halting) as [e going]
+  have same := evaluates_one_value going halting
+  contradiction
+qed
+
+theorem a_run_then_a_step :
+  forall k m c d e. runs(m, k, c, d) -> steps(m, d, e) -> runs(m, S :: k, c, e)
+proof
+  intro k m c d e first next
+  have last : runs(m, S :: 0, d, e) { evaluate }
+  have isK := a_run_counts_its_steps first
+  have sum := adding_a_successor isK (adding_zero isK)
+  exact runs_compose first last sum
+qed
+
+theorem a_run_then_a_halt :
+  forall k m c d e. runs(m, k, c, d) -> stops(m, d, e) -> endsAfter(m, S :: k, c, e)
+proof
+  intro k m c d e first last
+  have halting : endsAfter(m, S :: 0, d, e) { evaluate }
+  have isK := a_run_counts_its_steps first
+  have sum := adding_a_successor isK (adding_zero isK)
+  exact runs_compose first halting sum
+qed
+
+-- A property, given by a program p with data x, that every configuration
+-- having it passes on to the next.
+define closedUnder(m, p, x) :=
+  forall c. returns2(p, x, c, True) -> exists d. steps(m, c, d) /\ returns2(p, x, d, True)
+
+theorem a_closed_property_keeps_the_machine_going :
+  forall k m p x c. tick(k) -> closedUnder(m, p, x) -> returns2(p, x, c, True) ->
+    exists d. runs(m, k, c, d)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro m p x c isK kept holds
+    exists c
+    cases isK as [n testing]
+    symex testing depth 5 opaque isNumber
+    exact no_steps_stay_put[m, c]
+  }
+  { intro m p x c isK kept holds
+    cases tick_cases isK as [j shape isJ]
+    { contradiction }
+    { cases shape as [isS isRest]
+      rewrite <- isRest in isJ
+      cases kept[c] holds as [d first next]
+      cases ih[m, p, x, d] isJ kept next as [e more]
+      exists e
+      rewrite isS
+      exact a_step_then_a_run first more
+    }
+  }
+qed
+
+theorem a_closed_property_at_the_start_never_halts :
+  forall m p x. closedUnder(m, p, x) -> returns2(p, x, startConf, True) -> neverHalts(m)
+proof
+  intro m p x kept start k isK
+  exact a_closed_property_keeps_the_machine_going isK kept start
+qed
+
+-- A slot is read by the bit of the symbol: any symbol but 0 reads as 1.
+theorem a_row_reads_a_bit :
+  forall m q s t b v. returns3(rowSlot, m, q, s, v) -> returns1(bitOf, s, b) ->
+    returns1(bitOf, t, b) -> returns3(rowSlot, m, q, t, v)
+proof
+  intro m
+  induction m as row rest forRow ih
+  { intro q s t b v reading bit other
+    cases reading as [n looking]
+    symex looking depth 7 opaque rowSlot
+    evaluate
+  }
+  { intro q s t b v reading bit other
+    cases bit as [n1 bitting]
+    cases other as [n2 otherBit]
+    cases reading as [n looking]
+    symex bitting depth 3
+    { symex otherBit depth 3
+      exists n exact looking
+    }
+    { symex otherBit depth 3
+      symex looking depth 7 opaque rowSlot
+      { evaluate }
+      { evaluate }
+      { evaluate }
+      { evaluate }
+      { find Eval fuel env inner v as recursive
+        have isQ : q = q { reflexivity }
+        find (S :: p1) = whole as parts
+        have tailRead : returns3(rowSlot, rest, p1, s, v) { evaluate }
+        have sBit : returns1(bitOf, s, 1) { evaluate }
+        have tBit : returns1(bitOf, t, 1) { evaluate }
+        have lifted := ih tailRead sBit tBit
+        evaluate
+      }
+      { evaluate }
+      { evaluate }
+    }
+  }
+qed
+
+theorem a_slot_reads_a_bit :
+  forall m q s t b v. slotOf(m, q, s, v) -> returns1(bitOf, s, b) ->
+    returns1(bitOf, t, b) -> slotOf(m, q, t, v)
+proof
+  intro m q s t b v reading bit other
+  cases bit as [n1 bitting]
+  cases other as [n2 otherBit]
+  symex bitting depth 3
+  { symex otherBit depth 3
+    exact reading
+  }
+  { symex otherBit depth 3
+    cases reading as [n looking]
+    symex looking depth 6 opaque rowSlot lookupSlot
+    { evaluate }
+    { find Eval fuel env inner v as rows
+      have row : returns3(rowSlot, m, q, s, v) { evaluate }
+      have sBit : returns1(bitOf, s, 1) { evaluate }
+      have tBit : returns1(bitOf, t, 1) { evaluate }
+      have moved := a_row_reads_a_bit row sBit tBit
+      evaluate
+    }
+    { find Eval fuel env inner v as rows
+      have row : returns3(rowSlot, m, q, s, v) { evaluate }
+      have sBit : returns1(bitOf, s, 1) { evaluate }
+      have tBit : returns1(bitOf, t, 1) { evaluate }
+      have moved := a_row_reads_a_bit row sBit tBit
+      evaluate
+    }
+  }
+qed
+
