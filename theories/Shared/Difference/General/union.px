@@ -1,0 +1,102 @@
+import ../Blocks/choice
+import boundary
+
+theorem opening_on_the_left :
+  forall f g d n. openHit(f, d, n) -> openHit(alternative(f, g), d, n)
+proof
+  intro f g d n seen
+  cases seen as [seed xs codeSeed call number safe]
+  exists (0 :: seed) xs split { evaluate }
+  { split { cases call as [limit run] symex run depth 1 evaluate }
+    { split { exact number } { exact safe } }
+  }
+qed
+
+theorem opening_on_the_right :
+  forall f g d n. openHit(g, d, n) -> openHit(alternative(f, g), d, n)
+proof
+  intro f g d n seen
+  cases seen as [seed xs codeSeed call number safe]
+  exists (S :: seed) xs split { evaluate }
+  { split { cases call as [limit run] symex run depth 1 evaluate }
+    { split { exact number } { exact safe } }
+  }
+qed
+
+theorem a_union_hit_has_a_side :
+  forall f g d n. openHit(alternative(f, g), d, n) -> openHit(f, d, n) \/ openHit(g, d, n)
+proof
+  intro f g d n seen
+  cases seen as [seed xs codeSeed [limit run] number safe]
+  symex run depth 8
+  { have shape : seed = seed { reflexivity }
+    find (0 :: arg) = whole as parts
+    cases the_parts_are_made_of_the_atoms_the_pair_is codeSeed as [tag rest]
+    left exists arg xs split { exact rest }
+    { split { evaluate } { split { exact number } { exact safe } } }
+  }
+  { have shape : seed = seed { reflexivity }
+    find (S :: arg) = whole as parts
+    cases the_parts_are_made_of_the_atoms_the_pair_is codeSeed as [tag rest]
+    right exists arg xs split { exact rest }
+    { split { evaluate } { split { exact number } { exact safe } } }
+  }
+qed
+
+define rightColour(g, d, lt, paint, t) :=
+  forall r. openHit(g, d, r) -> (forall m. openHit(g, d, m) -> not precedes(lt, m, r)) ->
+    applies(paint, r, t)
+
+define withinBoundary(g, d, b) := forall r. openHit(g, d, r) -> memberRank(b, r)
+
+define soundBelow(g, b, d, lt, paint, t) :=
+  withinBoundary(g, d, b) /\ rightColour(g, d, lt, paint, t)
+
+theorem a_silent_union_has_silent_parts :
+  forall g u d. missesOpen(alternative(g, u), d) -> missesOpen(g, d) /\ missesOpen(u, d)
+proof
+  intro g u d silent
+  split
+  { intro some cases some as [r hit] apply silent exists r exact opening_on_the_left[g, u, d, r] hit }
+  { intro some cases some as [r hit] apply silent exists r exact opening_on_the_right[g, u, d, r] hit }
+qed
+
+theorem a_union_preserves_the_answer :
+  forall g u d lt paint t. rightColour(g, d, lt, paint, t) -> rightColour(u, d, lt, paint, t) ->
+    rightColour(alternative(g, u), d, lt, paint, t)
+proof
+  intro g u d lt paint t first second r seen best
+  cases a_union_hit_has_a_side[g, u, d, r] seen as [x xs ticket call number safe]
+  { apply first[r]
+    { exists x xs split { exact ticket }
+      { split { exact call } { split { exact number } { exact safe } } } }
+    { intro m other exact best (opening_on_the_left[g, u, d, m] other) }
+  }
+  { apply second[r]
+    { exists x xs split { exact ticket }
+      { split { exact call } { split { exact number } { exact safe } } } }
+    { intro m other exact best (opening_on_the_right[g, u, d, m] other) }
+  }
+qed
+
+theorem a_union_respects_the_boundary :
+  forall g u b d. withinBoundary(g, d, b) -> withinBoundary(u, d, b) ->
+    withinBoundary(alternative(g, u), d, b)
+proof
+  intro g u b d first second r seen
+  cases a_union_hit_has_a_side[g, u, d, r] seen as [x xs ticket call number safe]
+  { apply first[r] exists x xs split { exact ticket }
+    { split { exact call } { split { exact number } { exact safe } } } }
+  { apply second[r] exists x xs split { exact ticket }
+    { split { exact call } { split { exact number } { exact safe } } } }
+qed
+
+theorem taking_the_union_below_a_cut :
+  forall g u b d lt paint t. soundBelow(g, b, d, lt, paint, t) ->
+    soundBelow(u, b, d, lt, paint, t) -> soundBelow(alternative(g, u), b, d, lt, paint, t)
+proof
+  intro g u b d lt paint t first second
+  cases first as [lowG rightG] cases second as [lowU rightU]
+  split { exact a_union_respects_the_boundary lowG lowU }
+  { exact a_union_preserves_the_answer rightG rightU }
+qed

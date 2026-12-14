@@ -1,0 +1,132 @@
+import union
+import votes
+
+def publish = fun args -> case args of
+  { c :: emit :: h -> fun seed -> case h seed of { k :: v :: xs ->
+      case c k of { True -> emit k v :: xs } } }
+
+notation published(c, emit, h) :=
+  Clo [h, c, emit] code[seed, h, c, emit](case h seed of { k :: v :: xs ->
+      case c k of { True -> emit k v :: xs } })
+
+theorem publish_a_vote_program :
+  forall c emit h. applies(publish, c :: emit :: h, published(c, emit, h))
+proof
+  intro c emit h evaluate
+qed
+
+theorem each_published_hit_has_a_ticket :
+  forall c emit h d r. openHit(published(c, emit, h), d, r) ->
+    exists k v. offered(c, h, d, k, v) /\ returns2(emit, k, v, r)
+proof
+  intro c emit h d r seen
+  cases seen as [x xs ticket [limit run] isR safe]
+  symex run depth 10
+  find Eval fuel (x :: env) body (costK :: voteV :: demands) as used
+  exists costK voteV split
+  { exists x xs split { exact ticket }
+    { split { evaluate } { split { evaluate } { exact safe } } } }
+  { evaluate }
+qed
+
+theorem publishing_a_ticket :
+  forall c emit h d k v r. offered(c, h, d, k, v) -> returns2(emit, k, v, r) -> tick(r) ->
+    openHit(published(c, emit, h), d, r)
+proof
+  intro c emit h d k v r seen result valid
+  cases seen as [x xs ticket [kh run] [kc call] safe]
+  exists x xs split { exact ticket }
+  { split
+    { cases result as [ke codeE] symex run depth 1 symex call depth 1 symex codeE depth 2 evaluate }
+    { split { exact valid } { exact safe } } }
+qed
+
+theorem a_published_program_stays_in_its_block :
+  forall a c l op z mode lt paint emit h d. scoring(a, c, l, op, z, mode, lt, paint, emit) ->
+    withinBoundary(published(c, emit, h), d, a :: c :: l :: op)
+proof
+  intro a c l op z mode lt paint emit h d laws r seen
+  cases laws as [score strict]
+  cases each_published_hit_has_a_ticket seen as [k v source result]
+  cases score[k, v] (an_offer_has_an_eligible_cost source) as [q computed number [member above] rest]
+  rewrite (evaluates_one_value result computed) exact member
+qed
+
+theorem a_silent_publication_excludes_all_tickets :
+  forall a c l op z mode lt paint emit h d. scoring(a, c, l, op, z, mode, lt, paint, emit) ->
+    missesOpen(published(c, emit, h), d) -> not lit(c, h, d)
+proof
+  intro a c l op z mode lt paint emit h d laws silent some
+  cases some as [k v seen] cases laws as [score strict]
+  cases score[k, v] (an_offer_has_an_eligible_cost seen) as [r computed number rest]
+  apply silent exists r exact publishing_a_ticket seen computed number
+qed
+
+theorem a_least_published_rank_forces_the_colour :
+  forall a c l op z mode lt paint emit h d t g r. scoring(a, c, l, op, z, mode, lt, paint, emit) ->
+    withinBoundary(g, d, z) -> (missesOpen(g, d) -> wins(mode, c, l, h, d, t)) ->
+    t = Odd \/ t = Even -> openHit(published(c, emit, h), d, r) ->
+    (forall m. openHit(alternative(g, published(c, emit, h)), d, m) -> not precedes(lt, m, r)) ->
+    applies(paint, r, t)
+proof
+  intro a c l op z mode lt paint emit h d t g r laws lower win bit seen best
+  cases laws as [score strict]
+  cases each_published_hit_has_a_ticket seen as [k v source result]
+  have valid := an_offer_has_an_eligible_cost source
+  cases score[k, v] valid as [q computed number position power fixed above]
+  have same := evaluates_one_value computed result
+  rewrite same in above
+  have quiet : missesOpen(g, d) {
+    intro some cases some as [m other]
+    cases other as [seed xs ticket run isM safe]
+    exact best (opening_on_the_left[g, published(c, emit, h), d, m] other)
+      (above isM (lower other))
+  }
+  have relevantTicket : relevant(mode, c, l, h, d, k, v) {
+    split { exact source }
+    { intro active split { exact source }
+      { intro j w cheaper less
+        have isJ := an_offer_has_an_eligible_cost cheaper
+        cases score[j, w] isJ as [s made isS rest]
+        have other := publishing_a_ticket cheaper made isS
+        exact best (opening_on_the_right[g, published(c, emit, h), d, s] other)
+          (strict active isJ valid less made result)
+      }
+    }
+  }
+  cases win quiet relevantTicket as [variable single]
+  rewrite <- same
+  by_cases mode = Power as large
+  { have yes := variable large rewrite yes in power exact power large bit }
+  { rewrite <- (single large) exact fixed large }
+qed
+
+theorem adding_a_correct_block :
+  forall a c l op z mode lt paint emit h d t g. blockRules(a, c, l, op, z, mode, lt, paint) ->
+    scoring(a, c, l, op, z, mode, lt, paint, emit) -> t = Odd \/ t = Even ->
+    soundBelow(g, z, d, lt, paint, t) -> (missesOpen(g, d) -> wins(mode, c, l, h, d, t)) ->
+    soundBelow(alternative(g, published(c, emit, h)), a :: c :: l :: op, d, lt, paint, t)
+proof
+  intro a c l op z mode lt paint emit h d t g rules laws bit low win
+  cases low as [under rightG]
+  cases rules as [valid lower included facts]
+  split
+  { apply a_union_respects_the_boundary
+    { intro r seen cases seen as [seed xs ticket call number safe]
+      exact included number (under seen) }
+    { exact a_published_program_stays_in_its_block[a, c, l, op, z, mode, lt, paint, emit, h, d] laws }
+  }
+  { intro r given best
+    cases a_union_hit_has_a_side given as [x xs ticket call number safe]
+    { apply rightG[r]
+      { exists x xs split { exact ticket }
+        { split { exact call } { split { exact number } { exact safe } } } }
+      { intro m other exact best (opening_on_the_left[g, published(c, emit, h), d, m] other) }
+    }
+    { apply a_least_published_rank_forces_the_colour[a, c, l, op, z, mode, lt, paint, emit, h, d, t, g, r]
+        laws under win bit
+      { exists x xs split { exact ticket }
+        { split { exact call } { split { exact number } { exact safe } } } }
+    }
+  }
+qed
