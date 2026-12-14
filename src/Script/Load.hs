@@ -29,7 +29,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Read qualified as Text
-import System.FilePath (normalise, takeDirectory, (<.>), (</>))
+import System.FilePath (isDrive, joinPath, normalise, splitDirectories, takeDirectory, (<.>), (</>))
 
 import Encode qualified
 import Kernel.Thm (Logic, Rule (Cited), Thm, byWith, defaultLogic)
@@ -62,6 +62,15 @@ instance Semigroup Loader where
 instance Monoid Loader where
   mempty = Loader mempty mempty
 
+-- Imports are logical paths, including when the source is an in-memory map.
+sourcePath :: FilePath -> FilePath
+sourcePath = joinPath . reverse . foldl' step [] . splitDirectories . normalise
+  where
+    step (dir : rest) ".."
+      | isDrive dir = dir : rest
+      | dir /= ".." = rest
+    step dirs dir = dir : dirs
+
 -- | Checking files, remembering those already checked.
 type Loading m = ExceptT Text (StateT Loader m)
 
@@ -77,7 +86,7 @@ loadAt = loadAtWith defaultLogic
 
 loadAtWith :: Monad m => Logic -> (FilePath -> m (Maybe Text)) -> Int -> Maybe Int -> FilePath -> m (Either Text Loaded)
 loadAtWith logic textOf budget at path =
-  evalStateT (runExceptT (checking logic textOf budget at (normalise path))) mempty
+  evalStateT (runExceptT (checking logic textOf budget at (sourcePath path))) mempty
 
 -- | Check a file as 'load' does, but for what is already read and
 -- checked; return it, and what is read and checked now.
@@ -99,7 +108,7 @@ loadMoreWith
   -> FilePath
   -> m (Either Text (Loaded, Loader))
 loadMoreWith logic textOf budget before path = do
-  (outcome, after) <- runStateT (runExceptT (checking logic textOf budget Nothing (normalise path))) before
+  (outcome, after) <- runStateT (runExceptT (checking logic textOf budget Nothing (sourcePath path))) before
   pure ((,after) <$> outcome)
 
 -- | Check a file, at a level if given, and the files it imports, unless
@@ -160,7 +169,7 @@ checking logic textOf budget at path = case at of
     declare :: [(FilePath, Int)] -> FilePath -> Int -> Int -> Loaded -> Decl -> Loading m Loaded
     declare importers path' raised level loaded = \case
       Import target at' -> do
-        let target' = normalise (takeDirectory path' </> Text.unpack target <.> "px")
+        let target' = sourcePath (takeDirectory path' </> Text.unpack target <.> "px")
         level' <- fmap fst <$> written target'
         delta <- case (level', at') of
           (Nothing, Nothing) -> pure 0
@@ -241,4 +250,4 @@ atLevel name k w
 loadSource :: Int -> FilePath -> Text -> Either Text Loaded
 loadSource budget path text = runIdentity (load only budget path)
   where
-    only asked = pure (if asked == normalise path then Just text else Nothing)
+    only asked = pure (if asked == sourcePath path then Just text else Nothing)

@@ -289,6 +289,17 @@ tests =
               , ("right_.px", ["import lemmas"])
               , ("lemmas.px", lemma)
               ]
+        , testCase "sibling topics share a common import" $
+            imports
+              [ ("main.px", ["import left/a", "import right/b"])
+              , ("left/a.px", ["import ../shared/lemma"])
+              , ("right/b.px", ["import ../shared/lemma"])
+              , ("shared/lemma.px", lemma)
+              ]
+        , testCase "a parent above the starting directory is retained" $
+            imports [("a.px", ["import ../lemma"]), ("../lemma.px", lemma)]
+        , testCase "a cycle through a parent directory is detected" $
+            clashes "imports itself" [("a.px", ["import sub/b"]), ("sub/b.px", ["import ../a"])]
         , testCase "only a file's own theorems are counted as its own" $
             fmap (map fst . (.proved)) (checkFiles [("main.px", ["import lemmas", "theorem t : A = A proof reflexivity qed"]), ("lemmas.px", lemma)])
               `gives` Right ["t"]
