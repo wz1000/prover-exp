@@ -43,13 +43,17 @@ site (f, op : rest) = case op of
   Pop l z o -> Just (Read l, ((f, z ++ rest), (f, o ++ rest)))
   where both = ((f, rest), (f, rest))
 
+tailLoop :: Program -> PC -> Bool
+tailLoop prog (p, [Call q]) = p == q && length (prog Map.! p) > 1
+tailLoop _ _ = False
+
 -- Only reachable suffixes need addresses.
 sites :: Program -> Map Action (Map Targets Int)
 sites prog = visit Set.empty Map.empty [(Start, prog Map.! Start)]
   where
     visit _ acc [] = acc
     visit seen acc (pc : todo)
-      | Set.member pc seen = visit seen acc todo
+      | Set.member pc seen || tailLoop prog pc = visit seen acc todo
       | otherwise = case site pc of
           Nothing -> visit known acc todo
           Just (action, ts@(zero, one)) ->
@@ -72,11 +76,16 @@ assemble prog = enumerate (begin Start) transition
     exits = Map.fromList
       [ ((a, n), ts) | (a, codes) <- Map.toList book, (ts, n) <- Map.toList codes ]
     begin f = pc (f, prog Map.! f)
+    -- A single possible return address needs no frame.
+    direct f = Map.size (book Map.! Enter f) == 1
     pc (Start, []) = begin Start
-    pc (f, [Call g]) | f == g, length (prog Map.! f) > 1 = begin g
-    pc p@(f, _) = case site p of
-      Nothing -> Return f
-      Just (a, ts) -> Write a (book Map.! group a Map.! ts)
+    pc p@(f, _)
+      | tailLoop prog p = begin f
+      | otherwise = case site p of
+          Nothing | direct f -> pc (fst (exits Map.! (Enter f, 1)))
+                  | otherwise -> Return f
+          Just (Enter g, _) | direct g -> begin g
+          Just (a, ts) -> Write a (book Map.! group a Map.! ts)
     stride = 4
     offset x = fromEnum x + 1
     enter (Put x b) = Forward x b
@@ -84,7 +93,6 @@ assemble prog = enumerate (begin Start) transition
     enter _ = error "not a stack operation"
     back a b = (False, L, skip (-2) (Back a b False))
     write x dir b = (True, R, skip (offset x - 1) (Cell x dir b))
-    advance x b = (False, L, skip (1 - stride) (Backward x b))
     home x live = (live, L, skip (1 - stride) (Home x))
 
     transition :: State -> Bit -> (Bit, Move, State)
@@ -111,7 +119,7 @@ assemble prog = enumerate (begin Start) transition
         | otherwise -> home x False
       End x
         | b -> (True, R, skip (stride - 1) (End x))
-        | otherwise -> advance x False
+        | otherwise -> (False, L, skip (1 - stride) (Backward x False))
       Backward x carry
         | b -> write x L carry
         | otherwise -> back (Read x) carry
@@ -122,17 +130,24 @@ assemble prog = enumerate (begin Start) transition
         | otherwise -> back (Put x False) False
 
 enumerate :: State -> (State -> Bit -> (Bit, Move, State)) -> Machine
-enumerate initial step = go (Map.singleton initial 0) (Seq.singleton initial) []
+enumerate initial step = Machine (map row states) (mark Beep) (mark Boop)
   where
-    go ids Seq.Empty rows =
-      let mark sound = (ids Map.! Begin (Signal sound), False)
-       in Machine (reverse rows) (mark Beep) (mark Boop)
-    go ids (q Seq.:<| queue) rows =
-      let z = step q False
-          o = step q True
-          (!ids', !queue') = foldl' discover (ids, queue) [z, o]
-          edge (bit, dir, dest) = (bit, dir, ids' Map.! dest)
-       in go ids' queue' ((edge z, edge o) : rows)
-    discover (ids, queue) (_, _, dest)
-      | Map.member dest ids = (ids, queue)
-      | otherwise = (Map.insert dest (Map.size ids) ids, queue Seq.|> dest)
+    order = reachable (Set.singleton initial) (Seq.singleton initial)
+    reachable _ Seq.Empty = []
+    reachable seen (q Seq.:<| queue) =
+      let (!seen', !queue') = foldl' discover (seen, queue) [step q False, step q True]
+       in q : reachable seen' queue'
+    discover (seen, queue) (_, _, dest)
+      | Set.member dest seen = (seen, queue)
+      | otherwise = (Set.insert dest seen, queue Seq.|> dest)
+
+    -- A frame starts on blank and its decoder starts on one.
+    pairs = zip [q | q@Write{} <- order] [q | q@(Decode _ _ 0) <- order]
+    onOne = Map.fromList pairs
+    share = Map.fromList [(d, w) | (w, d) <- pairs]
+    states = filter (\q -> Map.notMember q share) order
+    ids = Map.fromList (zip states [0 ..])
+    index q = ids Map.! Map.findWithDefault q q share
+    row q = (edge (step q False), edge (step (Map.findWithDefault q q onOne) True))
+    edge (b, dir, dest) = (b, dir, index dest)
+    mark sound = (index (Begin (Signal sound)), False)

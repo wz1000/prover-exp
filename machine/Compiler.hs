@@ -29,8 +29,8 @@ pair = Push A True
 -- A tree is its preorder word, with 0 for a leaf and 1 for a fork.
 runtime :: Name -> Int -> Program
 runtime entry depth = Map.fromList $
-  [ (Start, [Mark Boop, leaf, Call Loop])
-  , (Loop, [pick 0, Call (User entry), Call Emit, Mark Boop, leaf, pair, Call Loop])
+  [ (Start, [leaf, Call Loop])
+  , (Loop, [Mark Boop, pick 0, Call (User entry), Call Emit, leaf, pair, Call Loop])
   , (Emit, [Pop A [] [Mark Beep, discard, Call Emit]])
   , (Discard, [Pop A [] [discard, discard]])
   , (Save, transfer Save [B])
