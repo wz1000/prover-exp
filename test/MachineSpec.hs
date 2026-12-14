@@ -1,7 +1,9 @@
 module MachineSpec (tests) where
 
 import Control.Monad (forM, forM_)
+import Data.Bits (testBit)
 import Data.Either (isLeft)
+import Data.IntSet qualified as Set
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as Text
@@ -36,10 +38,45 @@ asPX src name expected = do
       Left reason -> assertFailure (show reason)
   actual @?= expected
   machine <- compileMachine src name
-  fmap (map snd) (replay 50000000 (length expected) machine) @?= Right expected
+  fmap (map snd) (replay 600000000 (length expected) machine) @?= Right expected
 
 amplifier :: IO Text
 amplifier = Text.readFile "examples/Shared/BusyBeaver/amplifier.px"
+
+-- Instruction 8 halts. State 2 is its silent sink.
+guest :: [Int] -> Tree
+guest table = path 0 :. ((row 0 :. row 1) :. (row 2 :. row 3))
+  where
+    bit True = list [Nil]
+    bit False = Nil
+    path :: Int -> Tree
+    path i = list [bit (testBit i 1), bit (testBit i 0)]
+    row i = rule (2 * i) :. rule (2 * i + 1)
+    rule i =
+      let k = if i < 4 then table !! i else 8
+       in bit (i == 0 || i == 3) :. bit (testBit k 0) :. bit (testBit k 1) :. path (k `div` 4)
+
+ringAt :: Int -> [Int] -> Bool
+ringAt n table = walk n 0 0 Set.empty
+  where
+    walk _ 2 _ _ = False
+    walk k state x ones =
+      let i = 2 * state + fromEnum (Set.member x ones)
+          rule = table !! i
+          tape = (if odd rule then Set.insert else Set.delete) x ones
+          to = if testBit rule 1 then x - 1 else x + 1
+       in if k == 0 then i == 0 || i == 3 else walk (k - 1) (rule `div` 4) to tape
+
+checkGuests :: Assertion
+checkGuests = do
+  src <- amplifier
+  loaded <- either (assertFailure . Text.unpack) pure (loadSource 10000000 "source" src)
+  let ring = CQuote (loaded.context.globals Map.! "rings")
+  forM_ (sequence (replicate 4 [0 .. 8])) $ \table -> do
+    let f = CApp ring (CQuote (guest table))
+    forM_ [0 .. 7] $ \fuel -> do
+      let actual = eval 50000 Nil (CApp f (CQuote (list (replicate fuel Nil))))
+      fmap ((/= Nil) . fst) actual @?= Right (ringAt fuel table)
 
 tests :: TestTree
 tests = testGroup "binary backend"
@@ -58,6 +95,28 @@ tests = testGroup "binary backend"
       src <- amplifier
       asPX (src <> "\ndef test = fun i -> rings ([[[]]] :: ([] :: (([[]] :: []) :: []))) i")
         "test" [1, 0]
+  , testCase "all two-state guests for eight stages" checkGuests
+  , testCase "an older neighbour supplies the next visit" $ do
+      src <- amplifier
+      asPX (src <> Text.unlines
+        [ "\ndef one = succ []"
+        , "def always = [] :: ((one :: []) :: [])"
+        , "def once = [one] :: ([] :: ((one :: []) :: []))"
+        , "def sample = fun i -> fst (reports i [] [once, always] [once, always] [] [])"
+        ]) "sample" [1, 1, 1]
+  , testCase "the closed binary contestant" $ do
+      src <- amplifier
+      m <- compileMachine src "stream"
+      (length m.table, m.beep, m.boop) @?= (1182, (989, False), (25, False))
+      forM_ m.table $ \(zero, one) ->
+        forM_ [zero, one] $ \(_, _, q) ->
+          assertBool "transition target" (q >= 0 && q < 1182)
+  , testCase "two states per further seed successor" $ do
+      src <- amplifier
+      let seed n = "def seed = catalogue " <> Text.replicate n "(succ " <> "[]" <> Text.replicate n ")"
+      forM_ [4, 5, 6, 7, 10, 20, 40] $ \d -> do
+        m <- compileMachine (Text.replace (seed 4) (seed d) src) "stream"
+        length m.table @?= 1182 + 2 * (d - 4)
   , testCase "reject programs outside the fragment" $
       forM_ ["fun x -> Y", "fun x -> fun y -> x", "fun x -> x x", "fun x -> f x"] $ \body ->
         assertBool "bad program compiled" $
