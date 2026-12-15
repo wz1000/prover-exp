@@ -17,6 +17,7 @@ Two results give a sense of the scope.
 | What are `Eval`, PER equality and the lower-level assertion encoding? | [Evaluation, equality and truth](astra-notes/SEMANTICS.md) |
 | How can PX prove consistency, incompleteness and induction beyond ε₀? | [What can PX prove about PX?](astra-notes/METATHEORY.md) |
 | Can a program search for proofs using names it cannot generate? | [Proof search up to renaming and one program for both evaluation fragments](astra-notes/RENAMING.md#one-program-in-the-empty-environment) |
+| What does proof sharing buy us? | [Numbered proofs, replay and memory measurements](astra-notes/SHARING.md), [fresh table keys](astra-notes/ATOMS.md#fresh-keys-in-the-present-logic) |
 | Can a short-description bound replace an index for a difference test? | [General PX compiler](astra-notes/PX-GENERAL.md), [induction and consistency](astra-notes/RANK-REFLECTION.md), [numerical ω](astra-notes/PX-OMEGA.md), [ω·2](astra-notes/PX-BLOCKS.md), [tree programs in Agda](astra-notes/OMEGA.md), [finite colours and Cantor blocks](astra-notes/DIFFERENCE.md), [changing the rank presentation](astra-notes/PRESENTATIONS.md) |
 | Which results hold, with which quantifiers? | [Catalogue of PX and Agda results](astra-notes/RESULTS.md) |
 | Can one program iterate a Busy Beaver score it cannot compute directly? | [Higher Busy Beaver in PX](astra-notes/HIGHER-BUSY-BEAVER.md), [binary-machine experiments](astra-notes/BUSY-BEAVER.md) |
