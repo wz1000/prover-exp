@@ -194,7 +194,19 @@ heaviest =
         , restsWith WithMarkov theories "examples/WithMarkov/Reflection/markovreflection.px" "consistency_with_markov_at_two"
         ]
     , sharing "truth at level three" $ \theories ->
-        [rests theories "theories/Base/Reflection/firstorderthree.px" "the_language_at_level_two_is_consistent"]
+        [ rests
+            theories
+            "theories/Base/Reflection/selectorthree.px"
+            "no_proof_checked_at_a_level_selected_up_to_three_proves_what_is_false"
+        , rests theories "theories/Base/Reflection/firstorderthree.px" "the_language_at_level_two_is_consistent"
+        ]
+    , sharing "truth at level four" $ \theories ->
+        [ rests
+            theories
+            "theories/Base/Reflection/selectorfour.px"
+            "no_proof_checked_at_a_level_selected_up_to_four_proves_what_is_false"
+        , rests theories "theories/Base/Reflection/firstorderfour.px" "the_language_at_level_three_is_consistent"
+        ]
     ]
 
 tests :: TestTree

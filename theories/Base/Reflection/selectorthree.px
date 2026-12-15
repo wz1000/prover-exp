@@ -1,0 +1,52 @@
+-- The selector with truth at level 3 (S. Artemov, "Provability of
+-- Consistency", arXiv:2611.31591, section 5): selectorhigh.px at level 3,
+-- with what each predicate unfolds to true there (firstorderthree.px).
+
+import selectorhigh at 3
+import firstorderthree
+
+theorem a_proof_selected_at_level_three_or_below_proves_what_is_true_at_level_three :
+  forall proofs d p fs m.
+    returns1(checkBase, [proofs, d], Proved Nil p) -> returns1(selectLevel, [proofs, d], Some m)
+    -> levelWithin(m, 3) -> trueHigh@3(Nil, fs, p)
+proof
+  intro proofs d p fs m proving selecting within
+  have isLevel : universeOf(3) = U 3 { reflexivity }
+  exact
+    (a_proof_selected_at_level_one_or_below_proves_what_is_true_at_level_one_if_unfolding_is_true@3
+        what_a_predicate_unfolds_to_is_true_at_level_two_exactly_when_it_is@3)[3, proofs, d, p, fs, m]
+      isLevel proving selecting within
+qed
+
+-- So for every proof the checker accepts a level is selected, and if it
+-- is at most 3, what the proof proves is true at level 3.
+theorem every_checked_proof_has_a_level_and_up_to_three_proves_what_is_true_at_level_three :
+  forall proofs d p.
+    returns1(checkBase, [proofs, d], Proved Nil p)
+    -> exists m.
+         returns1(selectLevel, [proofs, d], Some m)
+         /\ (levelWithin(m, 3) -> forall fs. trueHigh@3(Nil, fs, p))
+proof
+  intro proofs d p proving
+  cases a_level_is_selected_for_every_proof_the_checker_accepts proving as [m selecting]
+  exists m
+  split
+  { exact selecting }
+  { intro within fs
+    exact
+      a_proof_selected_at_level_three_or_below_proves_what_is_true_at_level_three[proofs, d, p, fs, m]
+        proving selecting within
+  }
+qed
+
+theorem no_proof_checked_at_a_level_selected_up_to_three_proves_what_is_false :
+  forall proofs d m.
+    returns1(selectLevel, [proofs, d], Some m) -> levelWithin(m, 3)
+    -> not returns1(checkBase, [proofs, d], Proved Nil Bot)
+proof
+  intro proofs d m selecting within proving
+  have botTrue :=
+    a_proof_selected_at_level_three_or_below_proves_what_is_true_at_level_three[proofs, d, Bot, Nil, m]
+      proving selecting within
+  exact what_is_false_is_not_true_at_level_one@3[Nil, Nil] botTrue
+qed
