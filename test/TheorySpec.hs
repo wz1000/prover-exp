@@ -701,6 +701,35 @@ tests =
     , sharing "what the checker's functions return for" $ \theories ->
         [ rests theories "theories/Shared/Checking/shapes.px" "pairedWith_returns"
         , rests theories "theories/Shared/Checking/sharing.px" "any_number_of_diamonds_preserves_a_closed_result"
+        , rests theories "theories/Shared/Checking/discharge.px" "a_free_variable_can_block_discharge"
+        , rests theories "theories/Markov/Checking/discharge.px" "discharging_markov_preserves_any_number_of_diamonds"
+        , testCase "discharge keeps shared entries, shadowing and refusals" $ do
+            shared <- theories "theories/Shared/Checking/discharge.px"
+            extended <- theories "theories/Markov/Checking/discharge.px"
+            mapM_ replay [shared, extended]
+            let globals = extended.context.globals
+                run name = Recheck.answer budget (globals Map.! name)
+                m = Encode.formula markovNil
+                key = list ["MarkovNil"]
+                seed = key :. list ["Assume", m]
+                twice = list ["AndI", citation, citation]
+                reflA = Encode.proof (Proof (Refl "A"))
+                shadow = key :. reflA
+                both = list ["And", m, m]
+                proved p = Right (list ["Proved", Nil, p])
+                refused = Right (list ["Refused", "Cite"])
+                checkCase entries root expected = do
+                  let input = list [entries, root]
+                      output = list [seed :. entries, list ["ImpI", m, root]]
+                  run "dischargeMarkov" input @?= Right output
+                  run "checkMarkov" input @?= maybe refused proved expected
+                  run "checkBase" output @?= maybe refused (\p -> proved (list ["Imp", m, p])) expected
+            checkCase Nil citation (Just m)
+            checkCase (list ["k" :. twice, shadow]) (list ["AndI", list ["Cite", "k"], citation])
+              (Just (list ["And", both, Encode.formula (Equal "A" "A")]))
+            checkCase (list [key :. list ["Cite", "missing"]]) citation Nothing
+            checkCase Nil (list ["AllI", "x", twice]) (Just (list ["All", both]))
+            checkCase Nil (list ["ImpI", m, citation]) (Just (list ["Imp", m, m]))
         , rests theories "theories/Shared/Search/keys.px" "a_fresh_key_preserves_every_successful_lookup"
         , testCase "the sharing and fresh key proofs replay" $ do
             theories "theories/Shared/Checking/sharing.px" >>= replay

@@ -1,0 +1,28 @@
+import ../../../self/discharge
+import ../../Shared/Checking/sharing
+theorem discharging_markov_preserves_any_number_of_diamonds :
+  forall n. exists es root.
+    returns1(diamonds, n, [es, root])
+    /\ returns1(checkMarkov, [(n :: Cite [MarkovNil]) :: es, root], Proved Nil markovStatement)
+    /\ (exists bundle.
+      returns1(dischargeMarkov, [(n :: Cite [MarkovNil]) :: es, root], bundle)
+      /\ returns1(checkBase, bundle, Proved Nil (Imp markovStatement markovStatement)))
+proof
+  intro n
+  cases diamonds_preserve_the_sequent[n] as [es root made kept]
+  exists es root
+  split { exact made }
+  { split
+    { have empty : returns2(union, Nil, Nil, Nil) { evaluate }
+      cases kept[markovStatement, markovTable, Nil, Nil] empty as [end built checked]
+      evaluate
+    }
+    { let m := markovStatement
+      let seed := [[MarkovNil] :: Proved [m] m]
+      have same : returns2(union, [m], [m], [m]) { evaluate }
+      cases kept[m, seed, [m], [m]] same as [end built checked]
+      exists [([MarkovNil] :: Assume m) :: (n :: Cite [MarkovNil]) :: es, ImpI m root]
+      split { evaluate } { evaluate }
+    }
+  }
+qed

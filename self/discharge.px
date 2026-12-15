@@ -1,0 +1,9 @@
+import check
+
+def discharge = fun key premise bundle ->
+  case bundle of
+    { [entries, root] -> [(key :: Assume premise) :: entries, ImpI premise root]
+    ; other -> other
+    }
+
+def dischargeMarkov = discharge [MarkovNil] markovStatement

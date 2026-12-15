@@ -1,0 +1,31 @@
+import ../../../self/discharge
+import substitution
+
+theorem discharge_checks_under_the_assumed_entry :
+  forall key p es d table g q rest.
+    returns2(isFormula, 0, p, True)
+    -> returns2(checkAll, [key :: Proved [p] p], es, table)
+    -> returns3(checkGiven, table, [p], d, Proved g q)
+    -> returns2(remove, p, g, rest)
+    -> exists bundle. returns3(discharge, key, p, [es, d], bundle)
+       /\ returns1(checkBase, bundle, Proved rest (Imp p q))
+proof
+  intro key p es d table g q rest valid built proved removed
+  exists [(key :: Assume p) :: es, ImpI p d]
+  split { evaluate } { evaluate }
+qed
+
+theorem a_free_variable_can_block_discharge :
+  forall key p x.
+    returns2(isFormula, 0, p, True) -> atomic(x) -> returns2(avoids, x, p, False)
+    -> exists q bundle.
+      returns2(checkFrom, [key :: Proved Nil p], [Nil, AllI x (Cite key)], Proved Nil (All q))
+      /\ returns3(discharge, key, p, [Nil, AllI x (Cite key)], bundle)
+      /\ returns1(checkBase, bundle, Refused AllI)
+proof
+  intro key p x valid leaf occurs
+  cases abstract_returns_shaped[x, p] (a_formula_is_shaped valid) as [q built shapedQ]
+  exists q [[key :: Assume p], ImpI p (AllI x (Cite key))]
+  split { evaluate }
+  { split { evaluate } { evaluate } }
+qed

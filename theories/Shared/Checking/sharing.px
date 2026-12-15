@@ -10,6 +10,33 @@ def rec diamonds = fun n ->
     ; _ -> [Nil, Cite n]
     }
 
+theorem diamonds_preserve_the_sequent :
+  forall n. exists es root.
+    returns1(diamonds, n, [es, root]) /\
+    (forall p table g known. returns2(union, g, g, g) -> exists final.
+      returns2(checkAll, (n :: Proved g p) :: table, es, final) /\
+      returns3(checkGiven, final, known, root, Proved g p))
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { exists Nil (Cite n)
+    split { evaluate }
+    { intro p table g known same
+      exists ((n :: Proved g p) :: table)
+      split { evaluate } { evaluate }
+    }
+  }
+  { cases forTail as [es root built kept]
+    exists ((tail :: AndE1 (AndI (Cite (head :: tail)) (Cite (head :: tail)))) :: es) root
+    split { evaluate }
+    { intro p table g known same
+      cases kept[p, ((head :: tail) :: Proved g p) :: table, g, known] same as [final ran accepted]
+      exists final
+      split { evaluate } { exact accepted }
+    }
+  }
+qed
+
 theorem diamonds_preserve_the_entry :
   forall n. exists es root.
     returns1(diamonds, n, [es, root]) /\
@@ -18,22 +45,12 @@ theorem diamonds_preserve_the_entry :
       returns3(checkGiven, final, Nil, root, Proved Nil p))
 proof
   intro n
-  induction n as head tail forHead forTail
-  { exists Nil (Cite n)
-    split { evaluate }
-    { intro p table
-      exists ((n :: Proved Nil p) :: table)
-      split { evaluate } { evaluate }
-    }
-  }
-  { cases forTail as [es root built kept]
-    exists ((tail :: AndE1 (AndI (Cite (head :: tail)) (Cite (head :: tail)))) :: es) root
-    split { evaluate }
-    { intro p table
-      cases kept[p, ((head :: tail) :: Proved Nil p) :: table] as [final ran accepted]
-      exists final
-      split { evaluate } { exact accepted }
-    }
+  cases diamonds_preserve_the_sequent[n] as [es root built kept]
+  exists es root
+  split { exact built }
+  { intro p table
+    apply kept[p, table, Nil, Nil]
+    evaluate
   }
 qed
 
