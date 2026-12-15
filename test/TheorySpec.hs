@@ -40,12 +40,16 @@ textOf = fmap Just . Text.readFile
 budget :: Int
 budget = 10000000
 
+-- Comparing the first generated ticket already visits over 20 million forks.
+ticketBudget :: Int
+ticketBudget = 300000000
+
 treeSize :: Tree -> (Int, Int, Set.Set Tree)
 treeSize (Atom a) = (0, 0, Set.singleton (Atom a))
 treeSize (l :. r) = (1 + max hl hr, 1 + fl + fr, al <> ar)
   where
-    (hl, fl, al) = treeSize l
-    (hr, fr, ar) = treeSize r
+    (!hl, !fl, !al) = treeSize l
+    (!hr, !fr, !ar) = treeSize r
 treeSize (Var v) = absurd v
 
 checked :: FilePath -> IO Loaded
@@ -995,6 +999,42 @@ tests =
             "a_proof_selected_at_level_zero_proves_what_is_true_at_level_zero"
         , rests theories "theories/Base/BusyBeaver/selected.px"
             "level_zero_challenges_execute_their_own_answer_many_more_times"
+        , rests theories "theories/Base/BusyBeaver/progression.px"
+            "the_next_stage_executes_the_new_program"
+        , testCase "a generated certificate crosses one stage" $ do
+            driver <- theories "theories/Base/BusyBeaver/progression.px"
+            let global name = maybe (assertFailure "missing program") pure $
+                  Map.lookup name driver.context.globals
+                call = Recheck.answer ticketBudget
+            axiom <- global "axiomAt"
+            packet <- global "newPacket"
+            stage <- global "makeStage"
+            let trial i = do
+                  first <- call axiom Zero
+                  entry <- call packet first
+                  hypothesis <- call axiom (numeral i)
+                  runner <- call stage hypothesis
+                  call runner (entry :. numeral 3)
+            trial 0 @?= Right Zero
+            trial 1 @?= Right (numeral 4)
+        , testCase "the height cost of one more stage" $ do
+            driver <- theories "theories/Base/BusyBeaver/progression.px"
+            let call name = Recheck.answer ticketBudget (driver.context.globals Map.! name)
+                measure :: Tree -> (Int, Maybe Int)
+                measure (Atom a) = (0, if a == "StageHole" then Just 0 else Nothing)
+                measure (l :. r) =
+                  let (!a, !left) = measure l
+                      (!b, !right) = measure r
+                   in (1 + max a b, (+ 1) <$> max left right)
+                measure (Var v) = absurd v
+            (measure <$> call "extend" "StageHole") @?= Right (736, Just 30)
+            (measure <$> call "newPacket" "StageHole") @?= Right (745, Just 39)
+            let stock = do
+                  h <- call "axiomAt" Zero
+                  p <- call "newPacket" h
+                  pure (Nil :. numeral 1 :. p)
+                dimensions t = let (h, f, a) = treeSize t in (h, f, Set.size a)
+            (dimensions <$> stock) @?= Right (747, 20277344, 86)
         , testCase "accepts no proof of what is false by the logic of trees with evaluation" $ do
             loaded <- theories "theories/Base/Reflection/firstorder.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved

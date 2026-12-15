@@ -1,0 +1,292 @@
+import selected
+import generator
+
+define holdsHere(h) := shaped(h) /\ trueIn(Nil, Nil, h)
+
+define licensedUnder(h, f, ps, d) :=
+  returns1(checkBase, [ps, d], Proved Nil (Imp h totalClaim(f)))
+  /\ (exists m. returns1(selectLevel, [ps, d], Some m) /\ levelWithin(m, 0))
+
+def underHypothesis = fun h request ->
+  case request of
+    { (f :: ps :: d) :: x ->
+        if checkBase [ps, d] == Proved Nil (Imp h (totalFormula f))
+          then (case selectLevel [ps, d] of
+            { Some m -> if levelAtMost m 0 then f x else 0
+            ; _ -> 0 })
+          else 0
+    ; _ -> 0 }
+
+def makeStage = fun hypothesis request -> underHypothesis hypothesis request
+
+notation stage(h) := Clo [h] code[request, hypothesis](underHypothesis hypothesis request)
+
+theorem totality_under_a_true_hypothesis :
+  forall h f ps d. holdsHere(h) -> licensedUnder(h, f, ps, d) -> everywhere(f)
+proof
+  intro h f ps d valid permit
+  cases valid as [form truth]
+  cases permit as [checked m selected within]
+  have sound :=
+    a_proof_selected_at_level_zero_proves_what_is_true_at_level_zero
+      [ps, d, Imp h totalClaim(f), Nil, m] checked selected within
+  have real := a_true_implication_passes_on form totality_is_a_shaped_sentence[f] sound truth
+  cases truth_of_a_totality_claim_is_exact[f] as [forth back]
+  exact forth real
+qed
+
+theorem a_program_proved_total_under_the_hypothesis_runs :
+  forall h f ps d x y. licensedUnder(h, f, ps, d) -> returns1(f, x, y)
+    -> returns1(stage(h), (f :: ps :: d) :: x, y)
+proof
+  intro h f ps d x y permit ran
+  cases permit as [checked m selected within]
+  cases ran as [fuel call] symex call depth 1
+  evaluate
+qed
+
+theorem a_true_hypothesis_gives_a_total_family :
+  forall h. holdsHere(h) -> allGuestsReturn(stage(h))
+proof
+  intro h valid t x
+  cases a_tree_is_a_pair_or_not[t] as [f rest pair]
+  { rewrite pair
+    cases a_tree_is_a_pair_or_not[rest] as [ps d bundle]
+    { rewrite bundle
+      cases the_checker_always_returns[[ps, d]] as [v checked result]
+      by_cases v = Proved Nil (Imp h totalClaim(f)) as ok
+      { rewrite ok in checked
+        cases a_level_is_selected_for_every_proof_the_checker_accepts checked as [m selected]
+        cases testing_the_level_always_finishes[m, 0] as [b comparison]
+        by_cases b = True as under
+        { rewrite under in comparison
+          have permit : licensedUnder(h, f, ps, d) {
+            split { exact checked }
+            { exists m split { exact selected } { exact comparison } }
+          }
+          cases (totality_under_a_true_hypothesis valid permit)[x] as [y ran]
+          exists y exact a_program_proved_total_under_the_hypothesis_runs permit ran
+        }
+        { exists 0 evaluate }
+      }
+      { exists 0 evaluate }
+    }
+    { exists 0 evaluate }
+  }
+  { exists 0 evaluate }
+qed
+
+theorem the_next_totality_claim_is_true_and_unavailable :
+  forall h. holdsHere(h) ->
+    trueIn(Nil, Nil, totalClaim(beyond(stage(h))))
+    /\ (forall ps d. not licensedUnder(h, beyond(stage(h)), ps, d))
+proof
+  intro h valid
+  have total := a_true_hypothesis_gives_a_total_family valid
+  cases a_generator_diagonal_escapes_its_own_rows total as [returns escapes]
+  split
+  { cases truth_of_a_totality_claim_is_exact[beyond(stage(h))] as [forth back]
+    apply back
+    intro arg
+    cases returns[arg] as [r ran isR]
+    exists r exact ran
+  }
+  { intro ps d permit
+    let f := beyond(stage(h))
+    apply escapes[f :: ps :: d]
+    intro arg ans
+    split
+    { intro ran exact a_program_proved_total_under_the_hypothesis_runs permit ran }
+    { intro ran
+      cases returns[arg] as [r actual isR]
+      have guest := a_program_proved_total_under_the_hypothesis_runs permit actual
+      rewrite (evaluates_one_value ran guest)
+      exact actual
+    }
+  }
+qed
+
+def escape = fun guest x -> race guest [x] x
+
+def extend = fun h -> And h (totalFormula (escape (makeStage h)))
+
+notation extended(h) := And h totalClaim(beyond(stage(h)))
+
+theorem the_extension_is_computed : forall h. returns1(extend, h, extended(h))
+proof
+  intro h evaluate
+qed
+
+theorem the_extension_preserves_truth : forall h. holdsHere(h) -> holdsHere(extended(h))
+proof
+  intro h valid
+  cases the_next_totality_claim_is_true_and_unavailable valid as [added outside]
+  cases valid as [form truth]
+  have shapedClaim := totality_is_a_shaped_sentence[beyond(stage(h))]
+  split { evaluate } { exact both_true_make_a_true_conjunction form shapedClaim truth added }
+qed
+
+define readyStage(h) := holdsHere(h) /\ returns2(isFormula, 0, h, True)
+
+theorem the_next_stage_is_ready : forall h. readyStage(h) -> readyStage(extended(h))
+proof
+  intro h ready
+  cases ready as [valid scoped]
+  split { exact the_extension_preserves_truth valid } { evaluate }
+qed
+
+notation takeNew(h) := ImpI h (AndE2 (Assume h))
+
+theorem the_new_claim_has_a_certificate_at_the_very_next_stage :
+  forall h. readyStage(h) -> licensedUnder(extended(h), beyond(stage(h)), Nil, takeNew(extended(h)))
+proof
+  intro h ready
+  cases the_next_stage_is_ready ready as [truth scoped]
+  split { evaluate } { exists 0 split { evaluate } { evaluate } }
+qed
+
+notation carried(h, f, d) :=
+  ImpE (ImpI (Imp h totalClaim(f))
+    (ImpI extended(h) (ImpE (Assume (Imp h totalClaim(f))) (AndE1 (Assume extended(h)))))) d
+
+theorem each_extension_preserves_all_previous_certificates :
+  forall h f ps d. readyStage(h) -> licensedUnder(h, f, ps, d)
+    -> licensedUnder(extended(h), f, ps, carried(h, f, d))
+proof
+  intro h f ps d ready old
+  cases the_next_stage_is_ready ready as [sound larger]
+  cases ready as [valid scoped]
+  cases old as [checked m selected within]
+  split
+  { cases checked as [fuel ran]
+    symex ran depth 12 opaque checkGiven checkAll
+    evaluate
+  }
+  { exists m
+    split
+    { cases selected as [fuel ran]
+      symex ran depth 12 opaque levelOfAll levelOf largerLevel
+      evaluate
+    }
+    { exact within }
+  }
+qed
+
+notation startStage() := Equal (Const Nil) (Const Nil)
+
+theorem the_initial_stage_accepts_level_zero_certificates :
+  forall f ps d. licensed(0, f, ps, d) ->
+    licensedUnder(startStage(), f, ps,
+      ImpE (ImpI totalClaim(f) (ImpI startStage() (Assume totalClaim(f)))) d)
+proof
+  intro f ps d permit
+  cases permit as [checked m selected within]
+  split
+  { cases checked as [fuel ran]
+    symex ran depth 12 opaque checkGiven checkAll
+    evaluate
+  }
+  { exists m
+    split
+    { cases selected as [fuel ran]
+      symex ran depth 12 opaque levelOfAll levelOf largerLevel
+      evaluate
+    }
+    { exact within }
+  }
+qed
+
+def rec axiomAt = fun i ->
+  case i of
+    { S :: j -> extend (axiomAt j)
+    ; _ -> Equal (Const Nil) (Const Nil) }
+
+theorem the_initial_stage_is_ready : readyStage(startStage())
+proof
+  split
+  { split { evaluate }
+    { have value : returns3(valueIn, Nil, Nil, Const Nil, Nil) { evaluate }
+      exact an_equation_with_equal_sides_is_true value value
+    }
+  }
+  { evaluate }
+qed
+
+theorem computing_the_next_stage :
+  forall i h. returns1(axiomAt, i, h) -> returns1(axiomAt, S :: i, extended(h))
+proof
+  intro i h built
+  have added := the_extension_is_computed[h]
+  evaluate
+qed
+
+theorem every_finite_stage_is_sound :
+  forall i. exists h. returns1(axiomAt, i, h) /\ readyStage(h)
+proof
+  intro i
+  induction i as tag rest forTag forRest
+  { exists (startStage())
+    split { evaluate } { exact the_initial_stage_is_ready }
+  }
+  { by_cases tag = S as yes
+    { rewrite yes
+      cases forRest as [h built ready]
+      exists extended(h)
+      split { exact computing_the_next_stage built } { exact the_next_stage_is_ready ready }
+    }
+    { exists (startStage())
+      split { evaluate } { exact the_initial_stage_is_ready }
+    }
+  }
+qed
+
+theorem every_finite_stage_strictly_extends_the_last :
+  forall i. exists h k. returns1(axiomAt, i, h) /\ returns1(axiomAt, S :: i, k)
+    /\ (forall f ps d. licensedUnder(h, f, ps, d) -> exists e. licensedUnder(k, f, ps, e))
+    /\ (exists g a. licensedUnder(k, g, Nil, a) /\ (forall qs b. not licensedUnder(h, g, qs, b)))
+proof
+  intro i
+  cases every_finite_stage_is_sound[i] as [h ran ready]
+  exists h extended(h)
+  split { exact ran }
+  { split { exact computing_the_next_stage ran }
+    { split
+      { intro f ps d old
+        exists carried(h, f, d)
+        exact each_extension_preserves_all_previous_certificates ready old
+      }
+      { exists beyond(stage(h)) takeNew(extended(h))
+        split { exact the_new_claim_has_a_certificate_at_the_very_next_stage ready }
+        { cases ready as [valid scoped]
+          cases the_next_totality_claim_is_true_and_unavailable valid as [truth outside]
+          exact outside
+        }
+      }
+    }
+  }
+qed
+
+def newPacket = fun h ->
+  let claim = extend h in
+  escape (makeStage h) :: Nil :: ImpI claim (AndE2 (Assume claim))
+
+theorem the_next_stage_executes_the_new_program :
+  forall h. readyStage(h) -> exists packet.
+    returns1(newPacket, h, packet) /\
+    (forall x. exists r. returns1(stage(extended(h)), packet :: x, r)
+      /\ tick(r) /\ (tick(x) -> before(x, r)))
+proof
+  intro h ready
+  have permit := the_new_claim_has_a_certificate_at_the_very_next_stage ready
+  cases ready as [valid scoped]
+  have total := a_true_hypothesis_gives_a_total_family valid
+  exists (beyond(stage(h)) :: Nil :: takeNew(extended(h)))
+  split { evaluate }
+  { intro x
+    cases the_race_beats_every_numeric_result[stage(h), [x], x] total as [r run isR above beats]
+    have called : returns1(beyond(stage(h)), x, r) { evaluate }
+    exists r
+    split { exact a_program_proved_total_under_the_hypothesis_runs permit called }
+    { split { exact isR } { exact above } }
+  }
+qed
