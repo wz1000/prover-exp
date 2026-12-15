@@ -1,11 +1,8 @@
 {-# OPTIONS --safe #-}
 
--- What "PX is an acceptable numbering" must mean for the theorem to pass to
--- another machine, such as the universal machine of M. Hoyrup and C. Rojas,
--- arXiv:1409.6977: translations of programs both ways that keep what the
--- programs compute, lengthen them by at most a constant (the invariance
--- theorem), and are computed by programs. From these alone, the Markov and
--- K classes of the other machine are those of PX, in the two-case form.
+-- Transfer of the Markov and K classes through program translations.
+-- Each direction needs a bound on compiled sizes that PX can use.
+-- The additive version is a special case.
 module Shared.Difference.Omega.PX.Transfer where
 
 open import Data.Empty using (⊥-elim)
@@ -88,7 +85,7 @@ small-numeral : ∀ n → Small (numeral n)
 small-numeral zero = _
 small-numeral (suc n) = _ , small-numeral n
 
--- On [x, i], run p on [c x, i].
+-- Change the first field and leave the rest of the input alone.
 following-body : Tree
 following-body = compile ("arg" ∷ "p" ∷ "c" ∷ [])
   (split (V "arg") "x" "rest" (bind "y" (V "c" ⋆ V "x") (V "p" ⋆ (V "y" ⊗ V "rest"))) (K Nil))
@@ -96,20 +93,24 @@ following-body = compile ("arg" ∷ "p" ∷ "c" ∷ [])
 following : Tree → Tree → Tree
 following p c = Clo (p ∙ c ∙ Nil) following-body
 
-follows : ∀ p c x i y → Gives (following p c) (x ∙ numeral i ∙ Nil) y ↔
-  (∃ λ x′ → Gives c x x′ × Gives p (x′ ∙ numeral i ∙ Nil) y)
-follows p c x i y = to , from
+change-first : ∀ p c x tail y → Gives (following p c) (x ∙ tail) y ↔
+  (∃ λ x′ → Gives c x x′ × Gives p (x′ ∙ tail) y)
+change-first p c x tail y = to , from
   where
-    to : Gives (following p c) (x ∙ numeral i ∙ Nil) y →
-      ∃ λ x′ → Gives c x x′ × Gives p (x′ ∙ numeral i ∙ Nil) y
+    to : Gives (following p c) (x ∙ tail) y →
+      ∃ λ x′ → Gives c x x′ × Gives p (x′ ∙ tail) y
     to (_ , app quote′ quote′ (split-pair var-here (let′ dc dp))) =
       _ , called (_ , dc) (computed refl) (computed refl) , called (_ , dp) (computed refl) (computed refl)
     to (_ , app quote′ quote′ (split-atom var-here atomic _)) = ⊥-elim (atomic _ _ refl)
 
-    from : (∃ λ x′ → Gives c x x′ × Gives p (x′ ∙ numeral i ∙ Nil) y) →
-      Gives (following p c) (x ∙ numeral i ∙ Nil) y
+    from : (∃ λ x′ → Gives c x x′ × Gives p (x′ ∙ tail) y) →
+      Gives (following p c) (x ∙ tail) y
     from (x′ , gc , gp) = gives $ step refl $
       letᵉ (callᵉ (computed refl) (computed refl) gc) (callᵉ (computed refl) (computed refl) gp)
+
+follows : ∀ p c x i y → Gives (following p c) (x ∙ numeral i ∙ Nil) y ↔
+  (∃ λ x′ → Gives c x x′ × Gives p (x′ ∙ numeral i ∙ Nil) y)
+follows p c x i = change-first p c x (numeral i ∙ Nil)
 
 small-following : ∀ {p c} → Small p → Small c → Small (following p c)
 small-following sp sc = _ , ((sp , sc , _) , (toWitness {a? = small? following-body} _ , _))
@@ -180,9 +181,80 @@ record Acceptable (M : Machine) : Set where
     out-program : Code
     out-computed : ∀ g → Gives (proj₁ out-program) (proj₁ g) (quoted (out g))
 
-module Transfer (M : Machine) (acc : Acceptable M) (S : Space) where
+record Scale : Set where
+  field
+    limit : ℕ → ℕ
+    adjust : Code → Code
+    adjusts : ∀ u k q i v →
+      Gives (proj₁ (adjust u)) (numeral k ∙ numeral q ∙ numeral i ∙ Nil) v ↔
+      Gives (proj₁ u) (numeral (limit k) ∙ numeral q ∙ numeral i ∙ Nil) v
+
+open Scale
+
+offset : ℕ → Scale
+offset c = record
+  { limit = c +_
+  ; adjust = shiftᶜ c
+  ; adjusts = λ u → shifts c (proj₁ u)
+  }
+
+-- Any PX-computable conversion of bounds can be used.
+computed-scale : ∀ (b : ℕ → ℕ) (p : Code) →
+  (∀ k → Gives (proj₁ p) (numeral k) (numeral (b k))) → Scale
+computed-scale b p runs = record
+  { limit = b
+  ; adjust = λ u → following (proj₁ u) (proj₁ p) ,
+      small-following {proj₁ u} {proj₁ p} (proj₂ u) (proj₂ p)
+  ; adjusts = λ u → correct (proj₁ u)
+  }
+  where
+    correct : ∀ u k q i v →
+      Gives (following u (proj₁ p)) (numeral k ∙ numeral q ∙ numeral i ∙ Nil) v ↔
+      Gives u (numeral (b k) ∙ numeral q ∙ numeral i ∙ Nil) v
+    correct u k q i v = to , λ run′ → proj₂ changes (_ , runs k , run′)
+      where
+        tail = numeral q ∙ numeral i ∙ Nil
+        changes = change-first u (proj₁ p) (numeral k) tail v
+        to : Gives (following u (proj₁ p)) (numeral k ∙ tail) v → Gives u (numeral (b k) ∙ tail) v
+        to ran with proj₁ changes ran
+        ... | x , made , hit with unique made (runs k)
+        ...   | refl = hit
+
+record BoundedTranslation (M : Machine) : Set where
+  open Machine M
+  field
+    into : Program → Code
+    out : Code → Program
+    into-runs : ∀ f x y → Runs f x y ↔ Gives (proj₁ (into f)) x y
+    out-runs : ∀ g x y → Gives (proj₁ g) x y ↔ Runs (out g) x y
+    into-scale out-scale : Scale
+    into-length : ∀ f k → length f ≤ k → len (into f) ≤ limit into-scale k
+    out-length : ∀ g k → len g ≤ k → length (out g) ≤ limit out-scale k
+    into-program : Program
+    into-computed : ∀ f → Runs into-program (quoted f) (proj₁ (into f))
+    out-program : Code
+    out-computed : ∀ g → Gives (proj₁ out-program) (proj₁ g) (quoted (out g))
+
+additive : ∀ {M} → Acceptable M → BoundedTranslation M
+additive acc = record
+  { into = into
+  ; out = out
+  ; into-runs = into-runs
+  ; out-runs = out-runs
+  ; into-scale = offset c-into
+  ; out-scale = offset c-out
+  ; into-length = λ f k le → ≤-trans (into-length f) (+-monoʳ-≤ c-into le)
+  ; out-length = λ g k le → ≤-trans (out-length g) (+-monoʳ-≤ c-out le)
+  ; into-program = into-program
+  ; into-computed = into-computed
+  ; out-program = out-program
+  ; out-computed = out-computed
+  }
+  where open Acceptable acc
+
+module WithBounds (M : Machine) (acc : BoundedTranslation M) (S : Space) where
   open Space S
-  open Acceptable acc
+  open BoundedTranslation acc
   open Over S using (Classification)
   module MM = Machine M
   module Mn = Notions M
@@ -204,13 +276,13 @@ module Transfer (M : Machine) (acc : Acceptable M) (S : Space) where
       (λ n → let x , r , ex = total n in x , proj₁ (out-runs g _ _) r , ex) ,
       (λ x ex → let n , r = onto x ex in n , proj₁ (out-runs g _ _) r)
 
-    short-into : ∀ k E → Mn.Short k E → Pn.Short (c-into + k) E
+    short-into : ∀ k E → Mn.Short k E → Pn.Short (limit into-scale k) E
     short-into k E (f , le , comp) =
-      into f , ≤-trans (into-length f) (+-monoʳ-≤ c-into le) , computes-into f E comp
+      into f , into-length f k le , computes-into f E comp
 
-    short-out : ∀ k E → Pn.Short k E → Mn.Short (c-out + k) E
+    short-out : ∀ k E → Pn.Short k E → Mn.Short (limit out-scale k) E
     short-out k E (g , le , comp) =
-      out g , ≤-trans (out-length g) (+-monoʳ-≤ c-out le) , computes-out g E comp
+      out g , out-length g k le , computes-out g E comp
 
   -- An index test of M read on PX programs, and conversely.
   test-in : MM.Program → Code
@@ -243,16 +315,16 @@ module Transfer (M : Machine) (acc : Acceptable M) (S : Space) where
       from (i , ran) = i , proj₂ (MM.runs-after (out p) into-program (MM.quoted f) i _)
         (_ , into-computed f , proj₁ (out-runs p _ _) ran)
 
-  -- A family of M read in PX with its bound shifted, and conversely.
-  hits-in : ∀ u k E q → Pn.Hits (shiftᶜ c-out (into u)) k E q ↔ Mn.Hits u (c-out + k) E q
+  -- A family of M read in PX with its bound converted, and conversely.
+  hits-in : ∀ u k E q → Pn.Hits (adjust out-scale (into u)) k E q ↔ Mn.Hits u (limit out-scale k) E q
   hits-in u k E q =
-    (λ { (i , v , ran , ev) → i , v , proj₂ (into-runs u _ _) (proj₁ (shifts c-out _ k q i v) ran) , ev }) ,
-    (λ { (i , v , ran , ev) → i , v , proj₂ (shifts c-out _ k q i v) (proj₁ (into-runs u _ _) ran) , ev })
+    (λ { (i , v , ran , ev) → i , v , proj₂ (into-runs u _ _) (proj₁ (adjusts out-scale (into u) k q i v) ran) , ev }) ,
+    (λ { (i , v , ran , ev) → i , v , proj₂ (adjusts out-scale (into u) k q i v) (proj₁ (into-runs u _ _) ran) , ev })
 
-  hits-out : ∀ w k E q → Mn.Hits (out (shiftᶜ c-into w)) k E q ↔ Pn.Hits w (c-into + k) E q
+  hits-out : ∀ w k E q → Mn.Hits (out (adjust into-scale w)) k E q ↔ Pn.Hits w (limit into-scale k) E q
   hits-out w k E q =
-    (λ { (i , v , ran , ev) → i , v , proj₁ (shifts c-into _ k q i v) (proj₂ (out-runs (shiftᶜ c-into w) _ _) ran) , ev }) ,
-    (λ { (i , v , ran , ev) → i , v , proj₁ (out-runs (shiftᶜ c-into w) _ _) (proj₂ (shifts c-into _ k q i v) ran) , ev })
+    (λ { (i , v , ran , ev) → i , v , proj₁ (adjusts into-scale w k q i v) (proj₂ (out-runs (adjust into-scale w) _ _) ran) , ev }) ,
+    (λ { (i , v , ran , ev) → i , v , proj₁ (out-runs (adjust into-scale w) _ _) (proj₂ (adjusts into-scale w k q i v) ran) , ev })
 
   -- The Markov and K classes of M are those of PX.
   markov-in : ∀ A → MO.Markov A → PO.Markov A
@@ -264,12 +336,14 @@ module Transfer (M : Machine) (acc : Acceptable M) (S : Space) where
     transport (λ q → flip (tested-out p f q)) (ok x (into f) (computes-into f (E x) comp))
 
   k-in : ∀ A → MO.Kolmogorov A → PO.Kolmogorov A
-  k-in A (u , ok) = shiftᶜ c-out (into u) , λ k x short →
-    transport (λ q → flip (hits-in u k (E x) q)) (ok (c-out + k) x (short-out k (E x) short))
+  k-in A (u , ok) = adjust out-scale (into u) , λ k x short →
+    transport (λ q → flip (hits-in u k (E x) q)) (ok (limit out-scale k) x (short-out k (E x) short))
 
   k-out : ∀ A → PO.Kolmogorov A → MO.Kolmogorov A
-  k-out A (w , ok) = out (shiftᶜ c-into w) , λ k x short →
-    transport (λ q → flip (hits-out w k (E x) q)) (ok (c-into + k) x (short-into k (E x) short))
+  k-out A (w , ok) = out (adjust into-scale w) , λ k x short →
+    transport (λ q → flip (hits-out w k (E x) q)) (ok (limit into-scale k) x (short-into k (E x) short))
 
   transfer : ∀ A → (MO.Markov A ↔ PO.Markov A) × (MO.Kolmogorov A ↔ PO.Kolmogorov A)
   transfer A = (markov-in A , markov-out A) , (k-in A , k-out A)
+
+module Transfer (M : Machine) (acc : Acceptable M) = WithBounds M (additive acc)

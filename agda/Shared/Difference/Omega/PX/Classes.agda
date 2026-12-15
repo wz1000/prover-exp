@@ -6,7 +6,7 @@
 -- computes from the family's code. On a space whose finite intersections of
 -- basic opens a PX program computes, the Markov classes are exactly the K
 -- classes whose family is a PX program, each code computed from the other by
--- a PX program; and so for every machine acceptable relative to PX.
+-- a PX program. The equality transfers along size-bounded translations.
 module Shared.Difference.Omega.PX.Classes where
 
 open import Data.Product using (∃; _×_; _,_; proj₁; proj₂)
@@ -20,7 +20,7 @@ open import Shared.Difference.Omega.PX.Backward using (effective; opens; backwar
 open import Shared.Difference.Omega.PX.Forward using (forwardᶜ; forwarder; forwarding)
 open import Shared.Difference.Omega.PX.Coverage using (Meets; covers)
 open import Shared.Difference.Omega.PX.Within using (inopen; markov-ν; markov-η; k-ν; k-η)
-open import Shared.Difference.Omega.PX.Transfer using (Machine; Acceptable; module Transfer)
+open import Shared.Difference.Omega.PX.Transfer using (Machine; Acceptable; BoundedTranslation; additive; module WithBounds)
 open import Shared.Difference.Omega.Classes numbering using (Space; module Over; transport)
 open import Shared.Difference.Omega.Effective numbering using (module Coded)
 open import Shared.Difference.Omega.Forward numbering using () renaming (forward to translated)
@@ -82,12 +82,13 @@ module Intersections (S : Space) (m : Code) (intersects : ∀ x → Meets (proj�
   covered : ∀ x → ∃ λ y → E x y
   covered x = let _ , v , _ , ev = proj₁ (intersects x Nil) (λ _ ()) in v , ev
 
-  -- For a machine acceptable relative to PX, its Markov classes over programs
-  -- computing Type-2 names are its K classes with coded families.
-  module Machines (M : Machine) (acc : Acceptable M) where
-    open Transfer M acc S using (module MO; markov-in; markov-out; k-in; k-out)
+  -- The two size bounds can use different units.
+  module BoundedMachines (M : Machine) (acc : BoundedTranslation M) where
+    open WithBounds M acc S using (module MO; markov-in; markov-out; k-in; k-out)
 
     transferred : ∀ A → (MO.Markov A → MO.Kolmogorov A) × (MO.Kolmogorov A → MO.Markov A)
     transferred A =
       (λ markov → k-out A (k-ν S A (proj₁ (equal₂ A) (markov-η S covered A (markov-in A markov))))) ,
       (λ coded → markov-out A (markov-ν S A (proj₂ (equal₂ A) (k-η S covered A (k-in A coded)))))
+
+  module Machines (M : Machine) (acc : Acceptable M) = BoundedMachines M (additive acc)
