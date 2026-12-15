@@ -80,6 +80,7 @@ import Shared.Difference.Levels.Presentation
 import Shared.Difference.Levels.PX
 import Shared.Difference.Levels.Reverse
 import Shared.Difference.Levels.Search
+import Shared.Difference.Levels.Separation
 import Shared.Difference.Levels.Theorem
 import Shared.Difference.Levels.Tracking
 import Shared.Difference.Levels.Trees
