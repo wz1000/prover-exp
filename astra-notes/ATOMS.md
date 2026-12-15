@@ -63,6 +63,8 @@ Suppose **no** tree covers all atoms. [Finite demand](../theories/Shared/Search/
 
 Thus base PX proves `¬¬∃c. unsettled(c)` and directly refutes `∀c. ¬halts(c) → ∃p. p proves in E that c loops`. There is no excluded-middle split, Markov rule or uniform proof finder here. This concerns a weaker proof relation inside base PX. The argument supplies a particular witness once either alphabet hypothesis is supplied.
 
+The size of an unsettled program is a [cutoff for provable Busy Beaver bounds](BUSY-BEAVER-THRESHOLDS.md#a-checked-threshold-for-px-programs) in the same fragment. The general cutoff inherits the double negation. If no tree covers every atom, the packet diagonal gives the explicit cutoff of 13,508,462 leaves.
+
 ## Representation and cost
 
 [Kernel.Atom](../src/Kernel/Atom.hs) gives the 23 common symbols dedicated constructors. The codes 0 through 13 follow the [Agda program alphabet](../agda/Shared/Difference/Omega/PX/Codes.agda). The rest of the names retain their exact text. Textual order, the printed syntax, evaluation costs and the number of leaves in a program are unchanged.
