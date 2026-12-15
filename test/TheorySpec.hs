@@ -781,7 +781,7 @@ tests =
         , rests theories "theories/Shared/Ordinals/hardy.px" "hardy_at_epsilon_zero_returns_a_numeral"
         , rests theories "theories/Shared/Ordinals/hardyvalues.px" "hardy_at_omega_squared"
         , rests theories "theories/Shared/Ordinals/hardyover.px" "the_climbing_diagonal_returns_a_numeral"
-        , rests theories "theories/Shared/Ordinals/hardygrowth.px" "reaching_under_omega"
+        , rests theories "theories/Shared/Ordinals/hardygrowth.px" "reached_at_n_is_reached_at_the_next"
         , rests theories "theories/Shared/Ordinals/phihardy.px" "phi_hardy_at_phi_omega_zero_returns_a_numeral"
         , rests
             theories

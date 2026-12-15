@@ -440,3 +440,187 @@ proof
     }
   }
 qed
+
+-- A limit a at n is reached from a at n + 1, by steps at n + 1.
+theorem a_limit_at_n_is_reached_from_it_at_the_next :
+  forall a n w.
+    ordinal(a) -> numeral(n) -> (exists x xs. a = x :: xs) -> returns1(isSuccessor, a, w)
+    -> not (w = True)
+    -> exists b c.
+         returns2(lowered, a, n, b) /\ returns2(lowered, a, S :: n, c) /\ reached(b, c, S :: n)
+proof
+  intro a
+  induction a as head tail forHead forTail
+  { intro n w aOk isN aPair
+    cases aPair as [x xs same]
+    have never := atom same
+    contradiction
+  }
+  { intro n w aOk isN aPair
+    cases the_parts_of_an_ordinal aOk as [hOk tOk bounded]
+    have hOne : ordinal([head]) { evaluate }
+    have nextN : numeral(S :: n) { evaluate }
+    cases a_tree_is_a_pair_or_not[tail] as [y ys isTail]
+    { cases isSuccessor_returns[tail] as [w2 ranW2]
+      have whole : returns1(isSuccessor, head :: tail, w2) {
+        rewrite isTail
+        rewrite isTail in ranW2
+        evaluate
+      }
+      intro ranW notSucc
+      rewrite (evaluates_one_value ranW whole) in notSucc
+      have tPair : exists x xs. tail = x :: xs {
+        exists y ys
+        exact isTail
+      }
+      cases forTail[n, w2] tOk isN tPair ranW2 notSucc as [b c ranB ranC reach]
+      cases lowering_goes_below[S :: n, tail] tOk as [c2 ranC2 cOk cBelow]
+      rewrite (evaluates_one_value ranC2 ranC) in cOk
+      cases reach as [j isJ ranJ]
+      have appendedC : returns2(append, [head], c, head :: c) { evaluate }
+      have appendedB : returns2(append, [head], b, head :: b) { evaluate }
+      exists (head :: b) (head :: c)
+      rewrite isTail in ranB
+      rewrite isTail in ranC
+      rewrite isTail
+      split { evaluate }
+      { split { evaluate }
+        { exact reaching_after_exponents[j, c, S :: n, b, [head], head :: c, head :: b]
+            isJ hOne cOk ranJ appendedC appendedB
+        }
+      }
+    }
+    { cases tOk as [levelT testingT]
+      symex testingT depth 4 opaque isOrdinal
+      cases a_tree_is_a_pair_or_not[head] as [z zs isHead]
+      { have hPair : exists x xs. head = x :: xs {
+          exists z zs
+          exact isHead
+        }
+        cases isSuccessor_returns[head] as [headAnswer ranV]
+        by_cases headAnswer = True as isSucc
+        { rewrite isSucc in ranV
+          cases a_successor_steps_down_alike[head, n, S :: n] ranV as [p ranP ranP2]
+          cases lowering_goes_below[n, head] hOk as [p2 ranP3 pOk pBelow]
+          rewrite (evaluates_one_value ranP3 ranP) in pOk
+          cases copies_of_an_ordinal[n, p] pOk as [cs1 ranCs cOk cBounds]
+          cases copies_of_an_ordinal[S :: n, p] pOk as [cs2 ranCs2 c2Ok c2Bounds]
+          have appendedP := one_more_copy_goes_last[n, p, cs1, cs2] ranCs ranCs2
+          have pOne : ordinal([p]) { evaluate }
+          cases every_notation_descends_to_zero[[p], S :: n] pOne nextN as [j isJ ranJ]
+          have appendedNil := appending_nothing_returns[cs1] cOk
+          intro ranW notSucc
+          exists cs1 cs2
+          rewrite isHead in ranV
+          rewrite isHead in ranP
+          rewrite isHead in ranP2
+          rewrite isHead
+          split { evaluate }
+          { split { evaluate }
+            { exact reaching_after_exponents[j, [p], S :: n, Nil, cs1, cs2, cs1]
+                isJ cOk pOne ranJ appendedP appendedNil
+            }
+          }
+        }
+        { cases forHead[n, headAnswer] hOk isN hPair ranV isSucc
+            as [headLow headHigh ranB ranC reach]
+          cases lowering_goes_below[S :: n, head] hOk as [c2 ranC2 cOk cBelow]
+          rewrite (evaluates_one_value ranC2 ranC) in cOk
+          cases reach as [j isJ ranJ]
+          have positive : exists k. S :: n = S :: k {
+            exists n
+            reflexivity
+          }
+          have lifted :=
+            reaching_under_omega[j, headHigh, headLow, S :: n] isJ nextN cOk ranJ positive
+          intro ranW notSucc
+          exists [headLow] [headHigh]
+          rewrite isHead in ranV
+          rewrite isHead in ranB
+          rewrite isHead in ranC
+          rewrite isHead
+          split { evaluate } { split { evaluate } { exact lifted } }
+        }
+      }
+      { cases hOk as [levelH testingH]
+        symex testingH depth 4 opaque isOrdinal
+        intro ranW notSucc
+        cases ranW as [levelW testingW]
+        symex testingW depth 6 opaque isSuccessor
+      }
+    }
+  }
+qed
+
+-- One step at n is reached by steps at n + 1.
+theorem one_step_at_n_is_reached_at_the_next :
+  forall a n a1.
+    ordinal(a) -> numeral(n) -> returns2(lowered, a, n, a1) -> reached(a1, a, S :: n)
+proof
+  intro a n a1 aOk isN ran1
+  cases a_tree_is_a_pair_or_not[a] as [x xs isA]
+  { have aPair : exists y ys. a = y :: ys {
+      exists x xs
+      exact isA
+    }
+    cases isSuccessor_returns[a] as [w ranW]
+    by_cases w = True as isSucc
+    { rewrite isSucc in ranW
+      cases a_successor_steps_down_alike[a, n, S :: n] ranW as [p ranP ranP2]
+      rewrite (evaluates_one_value ranP ran1) in ranP2
+      exact what_is_reached_after_one_step_is_reached[a, S :: n, a1, a1] ranP2
+        (each_is_reached_from_itself[a1, S :: n])
+    }
+    { cases a_limit_at_n_is_reached_from_it_at_the_next[a, n, w] aOk isN aPair ranW isSucc
+        as [b c ranB ranC reach]
+      rewrite (evaluates_one_value ranB ran1) in reach
+      exact what_is_reached_after_one_step_is_reached[a, S :: n, c, a1] ranC reach
+    }
+  }
+  { cases aOk as [levelA testingA]
+    symex testingA depth 4 opaque isOrdinal
+    cases ran1 as [levelL lowering]
+    symex lowering depth 4 opaque lowered
+    exact each_is_reached_from_itself[Nil, S :: n]
+  }
+qed
+
+-- What is reached at n is reached at n + 1.
+theorem reaching_at_n_is_reaching_at_the_next :
+  forall j a b n.
+    numeral(j) -> numeral(n) -> ordinal(a) -> returns3(stepsDown, a, n, j, b) -> reached(b, a, S :: n)
+proof
+  intro j
+  induction j as head tail forHead forTail
+  { intro a b n isJ isN aOk ran
+    cases isJ as [levelJ testingJ]
+    symex testingJ depth 4 opaque isNumber
+    cases ran as [level running]
+    symex running depth 4 opaque stepsDown
+    exact each_is_reached_from_itself[a, S :: n]
+  }
+  { intro a b n isJ isN aOk
+    cases tick_cases isJ as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      cases lowering_goes_below[n, a] aOk as [a1 ran1 a1Ok a1Below]
+      cases stepsDown_returns[tail, a1, n] as [b3 ran3]
+      have again : returns3(stepsDown, a, n, S :: tail, b3) { evaluate }
+      intro ran
+      rewrite (evaluates_one_value ran again)
+      have further := forTail[a1, b3, n] tailOk isN a1Ok ran3
+      exact reaching_is_transitive[a, a1, b3, S :: n] further
+        (one_step_at_n_is_reached_at_the_next[a, n, a1] aOk isN ran1)
+    }
+  }
+qed
+
+theorem reached_at_n_is_reached_at_the_next :
+  forall a b n. ordinal(a) -> numeral(n) -> reached(b, a, n) -> reached(b, a, S :: n)
+proof
+  intro a b n aOk isN reach
+  cases reach as [j isJ ranJ]
+  exact reaching_at_n_is_reaching_at_the_next[j, a, b, n] isJ isN aOk ranJ
+qed
