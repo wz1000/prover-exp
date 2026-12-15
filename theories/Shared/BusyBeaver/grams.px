@@ -1,0 +1,625 @@
+-- Non-halting by closed sets of n-grams. The machine is run on cells that
+-- remember the last h (state, symbol) pairs in which they were written: a
+-- cell is symbol :: history, and dropping the histories gives the plain
+-- run. A certificate is [h, n, left grams, right grams, local
+-- configurations]: a local configuration [q, left window, cell, right
+-- window] has the n cells on each side of the head, nearest first, blank
+-- past the end of the tape. From the blank tape the local configuration
+-- and every window of each side are listed, and every listed local
+-- configuration steps, for every way its window can be extended by a
+-- listed gram, to a listed one.
+
+import extension
+
+def blankCell = [0]
+def symOf = fun cell -> case cell of { x :: hist -> x ; _ -> 0 }
+def histOf = fun cell -> case cell of { x :: hist -> hist ; _ -> [] }
+def headCell = fun xs -> case xs of { x :: rest -> x ; _ -> blankCell }
+def tailCells = fun xs -> case xs of { x :: rest -> rest ; _ -> [] }
+
+def rec takeN = fun k xs -> case k of
+  { S :: j -> (case xs of { x :: rest -> x :: takeN j rest ; _ -> [] })
+  ; _ -> [] }
+
+-- The k nearest cells, blank past the end.
+def rec window = fun k xs -> case k of
+  { S :: j -> (case xs of { x :: rest -> x :: window j rest ; _ -> blankCell :: window j [] })
+  ; _ -> [] }
+
+def rec withoutLast = fun xs -> case xs of
+  { x :: more -> (case more of { y :: rest -> x :: withoutLast more ; _ -> [] })
+  ; _ -> [] }
+
+def rec startsWith = fun p xs -> case p of
+  { y :: more -> (case xs of { x :: rest -> if x == y then startsWith more rest else False ; _ -> False })
+  ; _ -> True }
+
+def rec symsOf = fun xs -> case xs of { x :: rest -> symOf x :: symsOf rest ; _ -> [] }
+def plainConf = fun c -> case c of { Conf q l s r -> Conf q (symsOf l) (symOf s) (symsOf r) }
+
+-- Every gram extending the prefix takes the step to a listed local
+-- configuration; job is [set, side, t, fixed window, cell, prefix].
+def rec agrees = fun job gs -> case job of
+  { [set, side, t, fixed, cell, prefix] -> (case gs of
+      { g :: more ->
+          if (if startsWith prefix g
+              then member (if side == L then [t, g, cell, fixed] else [t, fixed, cell, g]) set
+              else True)
+          then agrees job more else False
+      ; _ -> True }) }
+
+-- ctx is [m, h, left grams, right grams, set]. The written cell keeps the
+-- state and symbol read, before the history of the cell read.
+def localOk = fun ctx cfg -> case ctx of
+  { [m, h, ls, rs, set] -> (case cfg of
+      { [q, lw, s, rw] -> (case s of
+          { sx :: sh -> (case tmSlot m q sx of
+              { Act w d t -> if t == H then False else (let cell = w :: takeN h ((q :: sx) :: sh) in
+                  if d == L
+                  then (let newr = cell :: withoutLast rw in
+                    if member newr rs
+                    then (case lw of { x :: rest -> agrees [set, L, t, newr, x, rest] ls ; _ -> False })
+                    else False)
+                  else (let newl = cell :: withoutLast lw in
+                    if member newl ls
+                    then (case rw of { x :: rest -> agrees [set, R, t, newl, x, rest] rs ; _ -> False })
+                    else False))
+              ; _ -> False })
+          ; _ -> False }) }) }
+
+def rec allLocalsOk = fun ctx cfgs -> case cfgs of
+  { cfg :: more -> if localOk ctx cfg then allLocalsOk ctx more else False
+  ; _ -> True }
+
+def rec allWindows = fun n gs xs ->
+  if member (window n xs) gs then (case xs of { x :: rest -> allWindows n gs rest ; _ -> True }) else False
+
+-- What the certificate claims of every configuration reached.
+def gramsHold = fun cert c -> case cert of
+  { [h, n, ls, rs, set] -> (case c of
+      { Conf q l s r ->
+          if member [q, window n l, s, window n r] set
+          then (if allWindows n ls l then allWindows n rs r else False) else False }) }
+
+def gramsStart = Conf 0 [] blankCell []
+
+-- Finding a certificate: grow the gram sets and the local configurations
+-- from the blank tape until nothing new appears; a new gram sends every
+-- local configuration round again.
+def rec extendWith = fun job gs acc -> case job of
+  { [side, t, fixed, cell, prefix] -> (case gs of
+      { g :: more -> extendWith job more
+          (if startsWith prefix g
+           then (if side == L then [t, g, cell, fixed] else [t, fixed, cell, g]) :: acc
+           else acc)
+      ; _ -> acc }) }
+
+def gramsSucc = fun m h ls rs cfg -> case cfg of
+  { [q, lw, s, rw] -> (case s of
+      { sx :: sh -> (case tmSlot m q sx of
+          { Act w d t -> if t == H then Bad else (let cell = w :: takeN h ((q :: sx) :: sh) in
+              if d == L
+              then (let newr = cell :: withoutLast rw in (case lw of
+                { x :: rest -> [L, newr, extendWith [L, t, newr, x, rest] ls []] ; _ -> Bad }))
+              else (let newl = cell :: withoutLast lw in (case rw of
+                { x :: rest -> [R, newl, extendWith [R, t, newl, x, rest] rs []] ; _ -> Bad })))
+          ; _ -> Bad })
+      ; _ -> Bad }) }
+
+def rec addLocals = fun xs set todo -> case xs of
+  { x :: more -> if member x set then addLocals more set todo else addLocals more (x :: set) (x :: todo)
+  ; _ -> [set, todo] }
+
+def rec gramsClose = fun m h fuel ls rs set todo -> case fuel of
+  { S :: f -> (case todo of
+      { cfg :: more -> (case gramsSucc m h ls rs cfg of
+          { [side, gram, news] ->
+              if side == L
+              then (if member gram rs
+                then (case addLocals news set more of { [set2, todo2] -> gramsClose m h f ls rs set2 todo2 })
+                else gramsClose m h f ls (gram :: rs) set set)
+              else (if member gram ls
+                then (case addLocals news set more of { [set2, todo2] -> gramsClose m h f ls rs set2 todo2 })
+                else gramsClose m h f (gram :: ls) rs set set)
+          ; _ -> None })
+      ; _ -> Some [ls, rs, set] })
+  ; _ -> None }
+
+def gramsFind = fun m h n fuel ->
+  let blanks = window n [] in
+  let start = [0, blanks, blankCell, blanks] in
+  (case gramsClose m h fuel [blanks] [blanks] [start] [start] of
+    { Some found -> (case found of { [ls, rs, set] -> [h, n, ls, rs, set] })
+    ; _ -> None })
+
+def gramsCheck = fun m cert -> case cert of
+  { [h, n, ls, rs, set] -> (case n of
+      { S :: j ->
+          if gramsHold cert gramsStart then allLocalsOk [m, h, ls, rs, set] set else False
+      ; _ -> False })
+  ; _ -> False }
+
+-- A window of j + 1 cells without its last is the window of j cells.
+theorem dropping_the_last_of_a_window :
+  forall j xs w v. returns2(window, S :: j, xs, w) -> returns2(window, j, xs, v) ->
+    returns1(withoutLast, w, v)
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro xs w v long short
+    cases long as [n1 running1]
+    symex running1 depth 12
+    cases short as [n2 running2]
+    symex running2 depth 4
+    evaluate
+  }
+  { intro xs w v long short
+    by_cases tag = S as isS
+    { rewrite isS in long
+      rewrite isS in short
+      cases long as [n1 running1]
+      symex running1 depth 8 opaque window
+      find Eval wDepth [tailList, S :: rest, wSelf] wCode inner as innerBody
+      have innerW : returns2(window, S :: rest, tailList, inner) { evaluate }
+      cases short as [n2 running2]
+      symex running2 depth 8 opaque window
+      find Eval vDepth [tailList, rest, vSelf] vCode inner2 as inner2Body
+      have shortW : returns2(window, rest, tailList, inner2) { evaluate }
+      have dropped := ih innerW shortW
+      cases innerW as [n3 running3]
+      symex running3 depth 4 opaque window
+      evaluate
+    }
+    { cases long as [n1 running1]
+      symex running1 depth 12
+      cases short as [n2 running2]
+      symex running2 depth 4
+      evaluate
+    }
+  }
+qed
+
+-- A window of j cells begins the window of j + 1 cells.
+theorem a_window_begins_the_longer_window :
+  forall j xs a b. returns2(window, j, xs, a) -> returns2(window, S :: j, xs, b) ->
+    returns2(startsWith, a, b, True)
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro xs a b short long
+    cases short as [n1 running1]
+    symex running1 depth 4
+    evaluate
+  }
+  { intro xs a b short long
+    by_cases tag = S as isS
+    { rewrite isS in long
+      rewrite isS in short
+      cases long as [n1 running1]
+      symex running1 depth 8 opaque window
+      find Eval wDepth [tailList, S :: rest, wSelf] wCode inner as innerBody
+      have innerW : returns2(window, S :: rest, tailList, inner) { evaluate }
+      cases short as [n2 running2]
+      symex running2 depth 8 opaque window
+      find Eval vDepth [tailList, rest, vSelf] vCode inner2 as inner2Body
+      have shortW : returns2(window, rest, tailList, inner2) { evaluate }
+      have begins := ih shortW innerW
+      evaluate
+    }
+    { cases short as [n1 running1]
+      symex running1 depth 4
+      evaluate
+    }
+  }
+qed
+
+theorem a_gram_extending_on_the_right_agrees :
+  forall gs set t fixed cell prefix g.
+    returns2(agrees, [set, R, t, fixed, cell, prefix], gs, True) -> oneOf(g, gs) ->
+    returns2(startsWith, prefix, g, True) -> oneOf([t, fixed, cell, g], set)
+proof
+  intro gs
+  induction gs as head tail forHead ih
+  { intro set t fixed cell prefix g passing isIn begins
+    cases isIn as [n looking]
+    symex looking depth 6 opaque member
+  }
+  { intro set t fixed cell prefix g passing isIn
+    cases passing as [n testing]
+    by_cases g = head as same
+    { rewrite same
+      symex testing depth 8 opaque agrees member startsWith
+      { intro begins evaluate }
+      { find Eval sDepth [head, prefix, sSelf] sCode notTrue as sBody
+        have no : returns2(startsWith, prefix, head, notTrue) { evaluate }
+        intro begins
+        have both := evaluates_one_value begins no
+        have both2 : notTrue = True { symmetry exact both }
+        contradiction
+      }
+    }
+    { intro begins
+      symex testing depth 8 opaque agrees member startsWith
+      have rest : returns2(agrees, [set, R, t, fixed, cell, prefix], tail, True) { evaluate }
+      exact ih rest (what_is_among_is_the_first_or_among_the_rest isIn same) begins
+    }
+  }
+qed
+
+theorem a_gram_extending_on_the_left_agrees :
+  forall gs set t fixed cell prefix g.
+    returns2(agrees, [set, L, t, fixed, cell, prefix], gs, True) -> oneOf(g, gs) ->
+    returns2(startsWith, prefix, g, True) -> oneOf([t, g, cell, fixed], set)
+proof
+  intro gs
+  induction gs as head tail forHead ih
+  { intro set t fixed cell prefix g passing isIn begins
+    cases isIn as [n looking]
+    symex looking depth 6 opaque member
+  }
+  { intro set t fixed cell prefix g passing isIn
+    cases passing as [n testing]
+    by_cases g = head as same
+    { rewrite same
+      symex testing depth 8 opaque agrees member startsWith
+      { intro begins evaluate }
+      { find Eval sDepth [head, prefix, sSelf] sCode notTrue as sBody
+        have no : returns2(startsWith, prefix, head, notTrue) { evaluate }
+        intro begins
+        have both := evaluates_one_value begins no
+        have both2 : notTrue = True { symmetry exact both }
+        contradiction
+      }
+    }
+    { intro begins
+      symex testing depth 8 opaque agrees member startsWith
+      have rest : returns2(agrees, [set, L, t, fixed, cell, prefix], tail, True) { evaluate }
+      exact ih rest (what_is_among_is_the_first_or_among_the_rest isIn same) begins
+    }
+  }
+qed
+
+theorem every_listed_local_configuration_passes :
+  forall cfgs ctx cfg. returns2(allLocalsOk, ctx, cfgs, True) -> oneOf(cfg, cfgs) ->
+    returns2(localOk, ctx, cfg, True)
+proof
+  intro cfgs
+  induction cfgs as head tail forHead ih
+  { intro ctx cfg passing isIn
+    cases isIn as [n looking]
+    symex looking depth 6 opaque member
+  }
+  { intro ctx cfg passing isIn
+    cases passing as [n testing]
+    symex testing depth 7 opaque allLocalsOk localOk
+    by_cases cfg = head as same
+    { rewrite same evaluate }
+    { have rest : returns2(allLocalsOk, ctx, tail, True) { evaluate }
+      exact ih rest (what_is_among_is_the_first_or_among_the_rest isIn same)
+    }
+  }
+qed
+
+theorem every_window_is_found : forall k xs. exists w. returns2(window, k, xs, w)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro xs exists Nil evaluate }
+  { intro xs
+    by_cases tag = S as isS
+    { rewrite isS
+      induction xs as xh xt forXh ihX
+      { cases ih[Nil] as [w0 found0]
+        exists (blankCell :: w0)
+        evaluate
+      }
+      { cases ih[xt] as [w1 found1]
+        exists (xh :: w1)
+        evaluate
+      }
+    }
+    { exists Nil evaluate }
+  }
+qed
+
+theorem a_listed_window_is_a_gram :
+  forall n gs xs w. returns3(allWindows, n, gs, xs, True) -> returns2(window, n, xs, w) -> oneOf(w, gs)
+proof
+  intro n gs xs w listing
+  cases listing as [k running]
+  symex running depth 6 opaque member window allWindows
+  find Eval memDepth [gs, winValue, memSelf] memCode True as memBody
+  have isIn : oneOf(winValue, gs) { evaluate }
+  find Eval winDepth [winList, n, winSelf] winCode winValue as winBody
+  have found : returns2(window, n, xs, winValue) { evaluate }
+  intro windowed
+  have same := evaluates_one_value windowed found
+  rewrite same
+  exact isIn
+qed
+
+theorem the_rest_of_a_listed_tape_is_listed :
+  forall n gs x xs. returns3(allWindows, n, gs, x :: xs, True) -> returns3(allWindows, n, gs, xs, True)
+proof
+  intro n gs x xs listing
+  cases listing as [k running]
+  symex running depth 6 opaque member window allWindows
+  evaluate
+qed
+
+define stepsRight(m, j, ls, rs, set, q, sym, d, l, r, w, t, hist, lw2, x0, tl) :=
+  slotOf(m, q, sym, Act w d t) /\ not (d = L) /\ not (t = H) /\ oneOf((w :: hist) :: lw2, ls) /\
+  returns2(agrees, [set, R, t, (w :: hist) :: lw2, x0, tl], rs, True) /\
+  returns3(allWindows, S :: j, ls, l, True) /\ returns3(allWindows, S :: j, rs, r, True)
+
+-- A step to the right keeps the certificate.
+theorem a_step_right_keeps_the_grams :
+  forall r m h j ls rs set q sym d l w t hist lw lw2 rw x0 tl sl sr.
+    returns2(window, S :: j, l, lw) -> returns1(withoutLast, lw, lw2) ->
+    returns2(window, S :: j, r, rw) -> returns1(headCell, rw, x0) -> returns1(tailCells, rw, tl) ->
+    stepsRight(m, j, ls, rs, set, q, sym, d, l, r, w, t, hist, lw2, x0, tl) ->
+    returns1(symsOf, l, sl) -> returns1(symsOf, r, sr) ->
+    exists c2 b. returns1(plainConf, c2, b) /\ steps(m, Conf q sl sym sr, b) /\
+      returns2(gramsHold, [h, S :: j, ls, rs, set], c2, True)
+proof
+  intro r
+  induction r as rh rt forRh ihR
+  { intro m h j ls rs set q sym d l w t hist lw lw2 rw x0 tl sl sr windowL dropping windowR
+    intro heading tailing moving plainL plainR
+    cases moving as [slot notL notH inLs agreeing allL allR]
+    cases every_window_is_found[j, l] as [wl foundL]
+    have droppedL := dropping_the_last_of_a_window windowL foundL
+    have sameL := evaluates_one_value dropping droppedL
+    cases windowR as [kw runW]
+    symex runW depth 6 opaque window
+    find Eval vDepth [Nil, j, vSelf] vCode wr0 as vBody
+    have foundR0 : returns2(window, j, Nil, wr0) { evaluate }
+    cases heading as [kh runH]
+    symex runH depth 3
+    cases tailing as [kt runT]
+    symex runT depth 3
+    have gIs : returns2(window, S :: j, Nil, blankCell :: wr0) { evaluate }
+    have inRs0 := a_listed_window_is_a_gram allR windowR
+    have inRs : oneOf(blankCell :: wr0, rs) { exact inRs0 }
+    have begins := a_window_begins_the_longer_window foundR0 gIs
+    have agreed := a_gram_extending_on_the_right_agrees agreeing inRs begins
+    cases plainR as [kr runR]
+    symex runR depth 3
+    rewrite sameL in inLs
+    rewrite sameL in agreed
+    exists (Conf t ((w :: hist) :: l) blankCell Nil) (Conf t (w :: sl) 0 Nil)
+    split { evaluate } { split { evaluate } { evaluate } }
+  }
+  { intro m h j ls rs set q sym d l w t hist lw lw2 rw x0 tl sl sr windowL dropping windowR
+    intro heading tailing moving plainL plainR
+    cases moving as [slot notL notH inLs agreeing allL allR]
+    cases every_window_is_found[j, l] as [wl foundL]
+    have droppedL := dropping_the_last_of_a_window windowL foundL
+    have sameL := evaluates_one_value dropping droppedL
+    cases windowR as [kw runW]
+    symex runW depth 6 opaque window
+    find Eval vDepth [rt, j, vSelf] vCode wr as vBody
+    have foundR : returns2(window, j, rt, wr) { evaluate }
+    cases heading as [kh runH]
+    symex runH depth 3
+    cases tailing as [kt runT]
+    symex runT depth 3
+    cases every_window_is_found[S :: j, rt] as [g foundG]
+    have restAll := the_rest_of_a_listed_tape_is_listed allR
+    have inRs := a_listed_window_is_a_gram restAll foundG
+    have begins := a_window_begins_the_longer_window foundR foundG
+    have agreed := a_gram_extending_on_the_right_agrees agreeing inRs begins
+    cases plainR as [kr runR]
+    symex runR depth 4 opaque symsOf symOf
+    find Eval yDepth [rh] yCode headSym as yBody
+    find Eval zDepth [rt, zSelf] zCode restSyms as zBody
+    have headSyms : returns1(symOf, rh, headSym) { evaluate }
+    have restSymsOf : returns1(symsOf, rt, restSyms) { evaluate }
+    rewrite sameL in inLs
+    rewrite sameL in agreed
+    exists (Conf t ((w :: hist) :: l) rh rt) (Conf t (w :: sl) headSym restSyms)
+    split { evaluate } { split { evaluate } { evaluate } }
+  }
+qed
+
+define stepsLeft(m, j, ls, rs, set, q, sym, l, r, w, t, hist, rw2, x0, tl) :=
+  slotOf(m, q, sym, Act w L t) /\ not (t = H) /\ oneOf((w :: hist) :: rw2, rs) /\
+  returns2(agrees, [set, L, t, (w :: hist) :: rw2, x0, tl], ls, True) /\
+  returns3(allWindows, S :: j, ls, l, True) /\ returns3(allWindows, S :: j, rs, r, True)
+
+-- A step to the left keeps the certificate.
+theorem a_step_left_keeps_the_grams :
+  forall l m h j ls rs set q sym r w t hist rw rw2 lw x0 tl sl sr.
+    returns2(window, S :: j, r, rw) -> returns1(withoutLast, rw, rw2) ->
+    returns2(window, S :: j, l, lw) -> returns1(headCell, lw, x0) -> returns1(tailCells, lw, tl) ->
+    stepsLeft(m, j, ls, rs, set, q, sym, l, r, w, t, hist, rw2, x0, tl) ->
+    returns1(symsOf, l, sl) -> returns1(symsOf, r, sr) ->
+    exists c2 b. returns1(plainConf, c2, b) /\ steps(m, Conf q sl sym sr, b) /\
+      returns2(gramsHold, [h, S :: j, ls, rs, set], c2, True)
+proof
+  intro l
+  induction l as lh lt forLh ihL
+  { intro m h j ls rs set q sym r w t hist rw rw2 lw x0 tl sl sr windowR dropping windowL
+    intro heading tailing moving plainL plainR
+    cases moving as [slot notH inRs agreeing allL allR]
+    cases every_window_is_found[j, r] as [wr foundR]
+    have droppedR := dropping_the_last_of_a_window windowR foundR
+    have sameR := evaluates_one_value dropping droppedR
+    cases windowL as [kw runW]
+    symex runW depth 6 opaque window
+    find Eval vDepth [Nil, j, vSelf] vCode wl0 as vBody
+    have foundL0 : returns2(window, j, Nil, wl0) { evaluate }
+    cases heading as [kh runH]
+    symex runH depth 3
+    cases tailing as [kt runT]
+    symex runT depth 3
+    have gIs : returns2(window, S :: j, Nil, blankCell :: wl0) { evaluate }
+    have inLs0 := a_listed_window_is_a_gram allL windowL
+    have inLs : oneOf(blankCell :: wl0, ls) { exact inLs0 }
+    have begins := a_window_begins_the_longer_window foundL0 gIs
+    have agreed := a_gram_extending_on_the_left_agrees agreeing inLs begins
+    cases plainL as [kl runL]
+    symex runL depth 3
+    rewrite sameR in inRs
+    rewrite sameR in agreed
+    exists (Conf t Nil blankCell ((w :: hist) :: r)) (Conf t Nil 0 (w :: sr))
+    split { evaluate } { split { evaluate } { evaluate } }
+  }
+  { intro m h j ls rs set q sym r w t hist rw rw2 lw x0 tl sl sr windowR dropping windowL
+    intro heading tailing moving plainL plainR
+    cases moving as [slot notH inRs agreeing allL allR]
+    cases every_window_is_found[j, r] as [wr foundR]
+    have droppedR := dropping_the_last_of_a_window windowR foundR
+    have sameR := evaluates_one_value dropping droppedR
+    cases windowL as [kw runW]
+    symex runW depth 6 opaque window
+    find Eval vDepth [lt, j, vSelf] vCode wl as vBody
+    have foundL : returns2(window, j, lt, wl) { evaluate }
+    cases heading as [kh runH]
+    symex runH depth 3
+    cases tailing as [kt runT]
+    symex runT depth 3
+    cases every_window_is_found[S :: j, lt] as [g foundG]
+    have restAll := the_rest_of_a_listed_tape_is_listed allL
+    have inLs := a_listed_window_is_a_gram restAll foundG
+    have begins := a_window_begins_the_longer_window foundL foundG
+    have agreed := a_gram_extending_on_the_left_agrees agreeing inLs begins
+    cases plainL as [kl runL]
+    symex runL depth 4 opaque symsOf symOf
+    find Eval yDepth [lh] yCode headSym as yBody
+    find Eval zDepth [lt, zSelf] zCode restSyms as zBody
+    have headSyms : returns1(symOf, lh, headSym) { evaluate }
+    have restSymsOf : returns1(symsOf, lt, restSyms) { evaluate }
+    rewrite sameR in inRs
+    rewrite sameR in agreed
+    exists (Conf t lt lh ((w :: hist) :: r)) (Conf t restSyms headSym (w :: sr))
+    split { evaluate } { split { evaluate } { evaluate } }
+  }
+qed
+
+-- From a configuration the certificate holds of, the plain machine takes
+-- a step to one it holds of again.
+theorem a_held_certificate_takes_a_step :
+  forall m h n ls rs set c a. returns2(gramsCheck, m, [h, n, ls, rs, set], True) ->
+    returns2(gramsHold, [h, n, ls, rs, set], c, True) -> returns1(plainConf, c, a) ->
+    exists c2 b. returns1(plainConf, c2, b) /\ steps(m, a, b) /\
+      returns2(gramsHold, [h, n, ls, rs, set], c2, True)
+proof
+  intro m h n ls rs set c a checking holding
+  cases checking as [k1 run1]
+  symex run1 depth 8 opaque gramsHold allLocalsOk
+  find Eval okDepth [okList, okCtx, okSelf] okCode True as okBody
+  have allOk : returns2(allLocalsOk, [m, h, ls, rs, set], set, True) { evaluate }
+  cases holding as [holdDepth holdRun]
+  symex holdRun depth 8 opaque member window allWindows
+  have isC : c = c { reflexivity }
+  find (Conf cq cl cs cr) = whole as parts
+  have isN : n = n { reflexivity }
+  find (S :: j) = wholeN as partsN
+  find Eval wrDepth [cr, n, wrSelf] wrCode rwV as wrBody
+  have windowR : returns2(window, n, cr, rwV) { evaluate }
+  find Eval wlDepth [cl, n, wlSelf] wlCode lwV as wlBody
+  have windowL : returns2(window, n, cl, lwV) { evaluate }
+  have listed : oneOf([cq, lwV, cs, rwV], set) { evaluate }
+  have allL : returns3(allWindows, n, ls, cl, True) { evaluate }
+  have allR : returns3(allWindows, n, rs, cr, True) { evaluate }
+  have passes := every_listed_local_configuration_passes allOk listed
+  cases passes as [kp runP]
+  symex runP depth 12 opaque tmSlot member agrees withoutLast takeN
+  { find Eval slotDepth (slotSym :: m :: cq :: slotSelf) slotCode (Act ww L tt) as slotBody
+    have slot : slotOf(m, cq, slotSym, Act ww L tt) { evaluate }
+    find Eval tkDepth [tkList, h, tkSelf] tkCode histV as tkBody
+    find Eval dropDepth [rwV, dropSelf] dropCode rw2 as dropBody
+    have dropping : returns1(withoutLast, rwV, rw2) { evaluate }
+    have inRs : oneOf((ww :: histV) :: rw2, rs) { evaluate }
+    have isLw : lwV = lwV { reflexivity }
+    find (lwHead :: lwTail) = wholeLw as partsLw
+    have agreeing : returns2(agrees, [set, L, tt, (ww :: histV) :: rw2, lwHead, lwTail], ls, True)
+      { evaluate }
+    have heading : returns1(headCell, lwHead :: lwTail, lwHead) { evaluate }
+    have tailing : returns1(tailCells, lwHead :: lwTail, lwTail) { evaluate }
+    find not (tt = H) as notH
+    have moving : stepsLeft(m, j, ls, rs, set, cq, slotSym, cl, cr, ww, tt, histV, rw2, lwHead, lwTail)
+      { split { exact slot } { split { exact notH } { split { exact inRs }
+        { split { exact agreeing } { split { exact allL } { exact allR } } } } } }
+    intro plain
+    cases plain as [kpl runPl]
+    symex runPl depth 4 opaque symsOf
+    find Eval slDepth [cl, slSelf] slCode slV as slBody
+    find Eval srDepth [cr, srSelf] srCode srV as srBody
+    have plainL : returns1(symsOf, cl, slV) { evaluate }
+    have plainR : returns1(symsOf, cr, srV) { evaluate }
+    exact a_step_left_keeps_the_grams[cl, m, h] windowR dropping windowL heading tailing moving
+      plainL plainR
+  }
+  { find Eval slotDepth (slotSym :: m :: cq :: slotSelf) slotCode (Act ww dd tt) as slotBody
+    have slot : slotOf(m, cq, slotSym, Act ww dd tt) { evaluate }
+    find not (dd = L) as notL
+    find Eval tkDepth [tkList, h, tkSelf] tkCode histV as tkBody
+    find Eval dropDepth [lwV, dropSelf] dropCode lw2 as dropBody
+    have dropping : returns1(withoutLast, lwV, lw2) { evaluate }
+    have inLs : oneOf((ww :: histV) :: lw2, ls) { evaluate }
+    have isRw : rwV = rwV { reflexivity }
+    find (rwHead :: rwTail) = wholeRw as partsRw
+    have agreeing : returns2(agrees, [set, R, tt, (ww :: histV) :: lw2, rwHead, rwTail], rs, True)
+      { evaluate }
+    have heading : returns1(headCell, rwHead :: rwTail, rwHead) { evaluate }
+    have tailing : returns1(tailCells, rwHead :: rwTail, rwTail) { evaluate }
+    find not (tt = H) as notH
+    have moving :
+      stepsRight(m, j, ls, rs, set, cq, slotSym, dd, cl, cr, ww, tt, histV, lw2, rwHead, rwTail)
+      { split { exact slot } { split { exact notL } { split { exact notH } { split { exact inLs }
+        { split { exact agreeing } { split { exact allL } { exact allR } } } } } } }
+    intro plain
+    cases plain as [kpl runPl]
+    symex runPl depth 4 opaque symsOf
+    find Eval slDepth [cl, slSelf] slCode slV as slBody
+    find Eval srDepth [cr, srSelf] srCode srV as srBody
+    have plainL : returns1(symsOf, cl, slV) { evaluate }
+    have plainR : returns1(symsOf, cr, srV) { evaluate }
+    exact a_step_right_keeps_the_grams[cr, m, h] windowL dropping windowR heading tailing moving
+      plainL plainR
+  }
+qed
+
+theorem a_held_certificate_keeps_the_machine_going :
+  forall k m h n ls rs set c a. tick(k) -> returns2(gramsCheck, m, [h, n, ls, rs, set], True) ->
+    returns2(gramsHold, [h, n, ls, rs, set], c, True) -> returns1(plainConf, c, a) ->
+    exists d. runs(m, k, a, d)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro m h n ls rs set c a isK checking holding plain
+    exists a
+    cases isK as [nk testing]
+    symex testing depth 5 opaque isNumber
+    exact no_steps_stay_put[m, a]
+  }
+  { intro m h n ls rs set c a isK checking holding plain
+    cases tick_cases isK as [j shape isJ]
+    { contradiction }
+    { cases shape as [isS isRest]
+      rewrite <- isRest in isJ
+      cases a_held_certificate_takes_a_step checking holding plain as [c2 b plain2 stepping holding2]
+      cases ih isJ checking holding2 plain2 as [e more]
+      exists e
+      rewrite isS
+      exact a_step_then_a_run stepping more
+    }
+  }
+qed
+
+-- A machine passing a certificate of n-grams never halts.
+theorem a_passed_gram_certificate_never_halts :
+  forall m cert. returns2(gramsCheck, m, cert, True) -> neverHalts(m)
+proof
+  intro m cert checking k isK
+  cases checking as [k1 run1]
+  symex run1 depth 4 opaque gramsHold allLocalsOk
+  have isCert : cert = cert { reflexivity }
+  find [ch, cn, cls, crs, cset] = wholeCert as partsCert
+  have passing : returns2(gramsCheck, m, [ch, cn, cls, crs, cset], True) { evaluate }
+  have start : returns2(gramsHold, [ch, cn, cls, crs, cset], gramsStart, True) { evaluate }
+  have plainStart : returns1(plainConf, gramsStart, startConf) { evaluate }
+  exact a_held_certificate_keeps_the_machine_going isK passing start plainStart
+qed

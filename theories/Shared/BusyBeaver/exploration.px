@@ -8,6 +8,7 @@
 
 import symmetry
 import states
+import grams
 
 -- Finding a certificate: the closure of a configuration under two automata.
 def rec predsOf = fun dfa target side t fixed ps -> case ps of
@@ -44,9 +45,22 @@ def tryPair = fun m c pair -> case pair of { [[dl, il, sl], [dr, ir, sr]] -> (ca
       (case closeUp m dl sl dr sr 400 [start] [start] of
         { Some set -> Found [dl, il, sl, dr, ir, sr, set] ; _ -> None }) }) }
 
+-- A try is a pair of automata or Grams :: [h, n, fuel].
+def tryOne = fun m c try -> case try of
+  { Grams :: params -> (case params of { [h, n, fuel] -> (case gramsFind m h n fuel of
+      { [h2, n2, ls, rs, set] -> Found (Grams :: [h2, n2, ls, rs, set]) ; _ -> None }) })
+  ; _ -> tryPair m c try }
+
 def rec ctlFind = fun m pairs c -> case pairs of
-  { pair :: more -> (case tryPair m c pair of { Found cert -> cert ; _ -> ctlFind m more c })
+  { pair :: more -> (case tryOne m c pair of { Found cert -> cert ; _ -> ctlFind m more c })
   ; _ -> None }
+
+def isGrams = fun cert -> case cert of { Grams :: g -> True ; _ -> False }
+def gramsOf = fun cert -> case cert of { Grams :: g -> g ; _ -> None }
+
+-- Checking a certificate at a leaf: a closed set of n-grams from the blank
+-- tape, or a closed tape language from the configuration.
+def leafCheck = fun m cert c -> if isGrams cert then gramsCheck m (gramsOf cert) else ctlCheck m cert c
 
 -- Automata: one state; the k nearest cells and whether a 1 lies further
 -- away.
@@ -113,7 +127,7 @@ def exploreNode = fun self ctx g node -> case ctx of
 def rec explore = fun ctx f node -> case f of
   { S :: g -> (case ctx of { [n, bound, sigma, acts, trusted, pairs] -> (case node of { [j, c, es] ->
       if member node trusted then True
-      else if j == bound then ctlCheck (Table :: es) (ctlFind (Table :: es) pairs c) c
+      else if j == bound then leafCheck (Table :: es) (ctlFind (Table :: es) pairs c) c
       else exploreNode explore ctx g node }) })
   ; _ -> False }
 
@@ -342,6 +356,26 @@ proof
     forever2 halting
 qed
 
+theorem a_passed_leaf_covers_the_node :
+  forall n bound sigma es cert c j. returns3(leafCheck, Table :: es, cert, c, True) ->
+    runs(Table :: es, j, startConf, c) -> coveredBy(n, bound, sigma, es)
+proof
+  intro n bound sigma es cert c j checking running
+  cases checking as [k testing]
+  symex testing depth 6 opaque isGrams gramsOf gramsCheck ctlCheck
+  { find Eval gDepth [gCert, gSelf] gCode True as gBody
+    have passing : returns2(gramsCheck, Table :: es, gCert, True) { evaluate }
+    have never := a_passed_gram_certificate_never_halts passing
+    exact running_on_from_the_node_covers_it[n, bound, sigma] (no_steps_stay_put[Table :: es, startConf])
+      never
+  }
+  { find Eval checkDepth [c, cert, Table :: es] checkCode True as checkBody
+    have checked : returns3(ctlCheck, Table :: es, cert, c, True) { evaluate }
+    exact running_on_from_the_node_covers_it[n, bound, sigma] running
+      (a_passed_certificate_keeps_the_machine_running checked)
+  }
+qed
+
 theorem exploring_a_node :
   forall self n bound sigma acts trusted pairs g j c es.
     tick(bound) -> tick(sigma) -> listsActions(n, acts) ->
@@ -493,14 +527,13 @@ proof
       rewrite <- isRest in isG
       cases passing as [k testing]
       rewrite isS in testing
-      symex testing depth 6 opaque exploreNode member ctlCheck ctlFind
+      symex testing depth 6 opaque exploreNode member leafCheck ctlFind
       { have isTrusted : oneOf([j, c, es], trusted) { evaluate }
         exact trust isTrusted
       }
       { find Eval checkDepth [c, cert, Table :: es] checkCode True as checkBody
-        have checked : returns3(ctlCheck, Table :: es, cert, c, True) { evaluate }
-        exact running_on_from_the_node_covers_it[n, bound, sigma] running
-          (a_passed_certificate_keeps_the_machine_running checked)
+        have checked : returns3(leafCheck, Table :: es, cert, c, True) { evaluate }
+        exact a_passed_leaf_covers_the_node[n, bound, sigma] checked running
       }
       { have nodeRun : explores(explore, [n, bound, sigma, acts, trusted, pairs], rest, [j, c, es])
           { evaluate }
