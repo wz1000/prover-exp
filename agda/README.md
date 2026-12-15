@@ -45,14 +45,19 @@ for finite tree programs, which [Trees](Shared/Difference/Omega/Trees.agda) show
 [PX/Numbering](Shared/Difference/Omega/PX/Numbering.agda) shows that PX programs under the evaluation
 relation satisfy it too, through a PX self-interpreter proved to agree with a depth-bounded
 evaluator; [PX/Backward](Shared/Difference/Omega/PX/Backward.agda) gives the reverse translation as
-a PX program and [PX/Classes](Shared/Difference/Omega/PX/Classes.agda) the classes it yields
-([Effective](Shared/Difference/Omega/Effective.agda)); [PX/Complexity](Shared/Difference/Omega/PX/Complexity.agda)
+a PX program and [PX/Forward](Shared/Difference/Omega/PX/Forward.agda) the forward one, built from
+[PX/Cells](Shared/Difference/Omega/PX/Cells.agda), [PX/Grid](Shared/Difference/Omega/PX/Grid.agda),
+[PX/Score](Shared/Difference/Omega/PX/Score.agda) and [PX/Search](Shared/Difference/Omega/PX/Search.agda);
+[PX/Coverage](Shared/Difference/Omega/PX/Coverage.agda) proves that its family covers what the Agda
+translation emits, and [PX/Classes](Shared/Difference/Omega/PX/Classes.agda) gives the classes they yield
+([Effective](Shared/Difference/Omega/Effective.agda)): on a space whose finite intersections a PX program
+computes, the Markov classes are the K classes whose family is a PX program.
+[PX/Complexity](Shared/Difference/Omega/PX/Complexity.agda)
 bounds Kolmogorov complexity with PX as the machine and the length of names by each other, and
 [PX/Names](Shared/Difference/Omega/PX/Names.agda) carries Markov tests between the two kinds of names.
 [PX/Transfer](Shared/Difference/Omega/PX/Transfer.agda) proves that the classes pass to any machine
 with computable translations to and from PX that keep what programs compute and lengthen them
-by a constant, and [PX/Cells](Shared/Difference/Omega/PX/Cells.agda) gives the program-running
-parts of the forward translation as PX programs.
+by a constant.
 [Histories](Shared/Difference/Histories.agda) and
 [Budget](Shared/Difference/Budget.agda) check parts of the [presentation arguments](../astra-notes/PRESENTATIONS.md).
 [Levels/Presentation](Shared/Difference/Levels/Presentation.agda) defines level α of the hierarchy for an
