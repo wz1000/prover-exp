@@ -155,6 +155,7 @@ import Shared.Difference.Separation.Construction
 import Shared.Difference.Separation.Injury
 import Shared.Difference.Separation.Objects
 import Shared.Difference.Separation.Order
+import Shared.Difference.Separation.Reports
 import Shared.Difference.Translation
 import Shared.Evaluation.Certificate
 import Shared.Evaluation.Completeness

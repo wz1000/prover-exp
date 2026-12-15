@@ -87,16 +87,22 @@ lesser o (just q) r with O.State.key o r O.≺? O.State.key o q
 
 -- The least rank by stage t among the opens of family i at bound k whose
 -- demands the point meets.
-least : O.State → ℕ → ℕ → ℕ → (Obs → Bool) → Maybe ℕ
-least o t i k at = go (upTo t)
-  where
-    hit : Maybe Obs → Bool
-    hit nothing = false
-    hit (just v) = at v
+hitIn : (Obs → Bool) → Maybe Obs → Bool
+hitIn at nothing = false
+hitIn at (just v) = at v
 
-    go : List ℕ → Maybe ℕ
-    go [] = nothing
-    go (r ∷ rs) = if any (λ z → hit (family i k r z)) (short t) then lesser o (go rs) r else go rs
+-- Some z among zs gives an open of rank r whose demands the point meets.
+hits : ℕ → ℕ → (Obs → Bool) → ℕ → List Tree → Bool
+hits i k at r [] = false
+hits i k at r (z ∷ zs) = hitIn at (family i k r z) ∨ hits i k at r zs
+
+leastIn : O.State → ℕ → ℕ → (Obs → Bool) → List Tree → List ℕ → Maybe ℕ
+leastIn o i k at zs [] = nothing
+leastIn o i k at zs (r ∷ rs) =
+  if hits i k at r zs then lesser o (leastIn o i k at zs rs) r else leastIn o i k at zs rs
+
+least : O.State → ℕ → ℕ → ℕ → (Obs → Bool) → Maybe ℕ
+least o t i k at = leastIn o i k at (short t) (upTo t)
 
 oddly evenly : O.State → Maybe ℕ → Bool
 oddly o nothing = false
