@@ -7,9 +7,9 @@
 -- What this is: one selector, a program of the language, proved to
 -- select a level for every proof the checker accepts, with the reflection
 -- proved for the levels that have a theory of truth: level 0
--- (selectorzero.px), level 1 (here), level 2 (selectortwo.px), and levels
--- 3 and 4 (selectorthree.px, selectorfour.px, each selectorhigh.px
--- imported at its level). What it is not: the selector proof of section
+-- (selectorzero.px), level 1 (here), and any level above with its tables
+-- gone through, as selectorhigh.px imported there (level 2:
+-- selectortwo.px). What it is not: the selector proof of section
 -- 5 for every level. A level is a numeral of the kernel's predicates, not
 -- a term, so no formula of the language says "true at level n" for every
 -- n. The theory of truth and the going through the clause tables are

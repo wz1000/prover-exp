@@ -21,11 +21,13 @@ The items below are proposals. Each points to the existing evidence and a result
 **Experiment.**
 
 1. Derive short introduction and inversion lemmas over the current kernel. In the old-universe branches of the inversion proof, use the preceding fold to construct the `lower` branch.
-2. Factor the common binder and ground cases from [`typingone`](../theories/Shared/Reflection/typingone.px) and [`typingtwo`](../theories/Shared/Reflection/typingtwo.px). Package the previous unfolding theorem and the adjacent truth agreement lemma.
+2. Factor the common binder and ground cases from [`typingone`](../theories/Shared/Reflection/typingone.px) and the table of level 1. Package the previous unfolding theorem and the adjacent truth agreement lemma.
 3. Prove that older well-formed unfoldings stay in the vocabulary on which adjacent truth agrees. A bound on folds used in a proof does not give this syntactic fact.
 4. Produce the next table theorem and a truth-3 selector corollary. Try raising the same derivation one more time to expose assumptions specific to level 2.
 
 **Success criterion.** No hand-written branch per older universe in the successor proof. Each instance still has to check against the actual PX generator and existing proof encoding. A proof generator producing a derivation for each numeral and a single internal quantification over all levels are separate milestones.
+
+**Status.** [`typingsuccessor`](../theories/Shared/Reflection/typingsuccessor.px) meets the criterion for the tables. The same two steps close the older universes and `lower` at every level, and the table of level n+1 is read from what the same text proves one level down. Its instances for the tables of levels 1 and 2 are checked. The level-3 instance and the truth-3 selector did not fit in a 32 GB address space.
 
 ## 3. Compare three implications under the same obligations
 
