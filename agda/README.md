@@ -80,7 +80,9 @@ programs by splitting a test into its two blocks;
 [Levels/OmegaSquared](Shared/Difference/Levels/OmegaSquared.agda) gives ω² and its normal form, one power
 block with a single exponent. [Levels/Separation](Shared/Difference/Levels/Separation.agda) states the
 separation claimed for one presentation of ω, which is not proved, and shows that a presentation with a
-normal form cannot witness it.
+normal form cannot witness it. [Levels/TreeSwitching](Shared/Difference/Levels/TreeSwitching.agda) and
+[Levels/PXSwitching](Shared/Difference/Levels/PXSwitching.agda) give that fixed point as one tree program and
+one PX program for every presentation whose order and slots programs compute on codes.
 
 ## Checking it
 

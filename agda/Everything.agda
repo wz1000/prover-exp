@@ -79,12 +79,14 @@ import Shared.Difference.Levels.OmegaSquared
 import Shared.Difference.Levels.OmegaTwo
 import Shared.Difference.Levels.Presentation
 import Shared.Difference.Levels.PX
+import Shared.Difference.Levels.PXSwitching
 import Shared.Difference.Levels.Reverse
 import Shared.Difference.Levels.Search
 import Shared.Difference.Levels.Separation
 import Shared.Difference.Levels.Theorem
 import Shared.Difference.Levels.Tracking
 import Shared.Difference.Levels.Trees
+import Shared.Difference.Levels.TreeSwitching
 import Shared.Difference.Levels.TwoTests
 import Shared.Difference.Matrix
 import Shared.Difference.Omega.Arrays
