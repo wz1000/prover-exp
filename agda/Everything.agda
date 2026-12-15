@@ -202,6 +202,7 @@ import Shared.Search.AtomRenaming
 import Shared.Search.AtomSearch
 import Shared.Search.Identifiers
 import Shared.Search.SpareAtoms
+import Shared.Search.Support
 import Shared.Semantics.Boundaries
 import Shared.Semantics.Signed.Agreement
 import Shared.Semantics.Signed.Formation
