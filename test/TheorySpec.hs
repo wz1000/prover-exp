@@ -1179,12 +1179,16 @@ tests =
     , sharing "reflected beavers" $ \theories ->
         [ rests theories "theories/Base/BusyBeaver/reflected.px" "no_totality_certificate_for_the_diagonal"
         , rests theories "theories/Base/BusyBeaver/unbounded.px" "uniform_reflection_exhibits_its_own_limit"
+        , rests theories "theories/Base/BusyBeaver/climb.px"
+            "the_climb_eventually_outgrows_every_certified_numeric_program"
         , testCase "a certificate authorizes only its own program" $ do
-            driver <- theories "theories/Base/BusyBeaver/unbounded.px"
+            driver <- theories "theories/Base/BusyBeaver/climb.px"
             example <- theories "examples/Shared/BusyBeaver/trial.px"
             let global loaded name = maybe (assertFailure "missing program") pure $
                   Map.lookup name loaded.context.globals
             guest <- global driver "openTrial"
+            rising <- global driver "climbTrial"
+            climb <- global driver "climb"
             race <- global driver "race"
             f <- global example "entrant"
             loop <- global example "diverges"
@@ -1194,6 +1198,10 @@ tests =
                     run p = Recheck.answer budget guest (packet p :. numeral 3)
                 run f @?= Right (numeral 4)
                 run loop @?= Right Zero
+                Recheck.answer budget rising (packet f :. numeral 3) @?= Right (numeral 4)
+                Recheck.answer budget rising (packet loop :. numeral 3) @?= Right Zero
+                (Recheck.answer budget climb Nil >>= \start -> Recheck.answer budget start (numeral 1))
+                  @?= Right (numeral 4)
                 let entries = list [packet loop, Nil, packet f]
                 case Recheck.answer budget race guest >>= \r -> Recheck.answer budget r entries of
                   Right ready -> Recheck.answer budget ready (numeral 3) @?= Right (numeral 5)

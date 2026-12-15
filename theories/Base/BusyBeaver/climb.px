@@ -1,0 +1,152 @@
+import unbounded
+
+def makeRunner = fun ceiling request ->
+  case request of
+    { (f :: ps :: d) :: x ->
+        if checkBase [ps, d] == Proved Nil (totalFormula f)
+          then (case selectLevel [ps, d] of
+            { Some m -> if levelAtMost m ceiling then f x else 0
+            ; _ -> 0 })
+          else 0
+    ; _ -> 0 }
+
+theorem the_proof_level_is_runtime_data :
+  forall k. returns1(makeRunner, k, runner(k))
+proof
+  intro k evaluate
+qed
+
+def climbTrial = fun request ->
+  case request of { t :: x -> makeRunner x request ; _ -> 0 }
+
+def climb = fun stock n -> amplifyChallenge climbTrial stock n
+
+theorem running_at_the_input_level :
+  forall t x y. returns1(runner(x), t :: x, y) -> returns1(climbTrial, t :: x, y)
+proof
+  intro t x y run
+  have made := the_proof_level_is_runtime_data[x]
+  cases run as [fuel call] symex call depth 1
+  evaluate
+qed
+
+theorem every_stage_of_the_climb_returns :
+  uniformReflection() -> allGuestsReturn(climbTrial)
+proof
+  intro uniform t x
+  cases (checking_before_running_makes_every_trial_total uniform[x])[t, x] as [v run]
+  exists v exact running_at_the_input_level run
+qed
+
+theorem a_level_is_below_all_sufficiently_large_numbers :
+  forall m. exists i. tick(i) /\ (forall n. tick(n) -> byTick(i, n) -> levelWithin(m, n))
+proof
+  intro m
+  induction m as tag rest forTag forRest
+  { exists 0 split { exact first_tick }
+    { intro n isN enough evaluate }
+  }
+  { by_cases tag = S as succ
+    { rewrite succ
+      cases forRest as [i isI good]
+      exists (S :: i) split { exact next_tick isI }
+      { intro n isN enough
+        cases tick_cases isN as [j eq isJ]
+        { rewrite h in enough
+          cases enough as [d run]
+          { contradiction }
+          { exfalso
+            have impossible : before(S :: i, 0) { exists d exact run }
+            exact none_before_zero impossible
+          }
+        }
+        { rewrite eq in enough rewrite eq
+          have previous : byTick(i, j) {
+            cases enough as [d run]
+            { left exact d }
+            { right
+              have lt : before(S :: i, S :: j) { exists d exact run }
+              exact before_predecessors lt
+            }
+          }
+          have sub := good[j] isJ previous
+          evaluate
+        }
+      }
+    }
+    { exists 0 split { exact first_tick }
+      { intro n isN enough evaluate }
+    }
+  }
+qed
+
+theorem eventually_the_program_and_its_proof_level_both_fit :
+  forall u f ps d. acceptsTotal(f, ps, d) -> returns2(madeOf, u, f :: ps :: d, True)
+    -> exists i. tick(i) /\ (forall n. tick(n) -> byTick(i, n)
+      -> shortAt(u, n, f :: ps :: d) /\ licensed(n, f, ps, d))
+proof
+  intro u f ps d checked made
+  cases every_description_has_a_computable_bound made as [a size isA initial]
+  cases a_level_is_selected_for_every_proof_the_checker_accepts checked as [m selected]
+  cases a_level_is_below_all_sufficiently_large_numbers[m] as [b isB admits]
+  cases ticks_meet isA isB as [i isI fitsA fitsB]
+  exists i split { exact isI }
+  { intro n isN late
+    split { exact a_short_packet_stays_short isA isN (ticks_compose isA isI isN fitsA late) initial }
+    { split { exact checked }
+      { exists m
+        split { exact selected } { exact admits[n] isN (ticks_compose isB isI isN fitsB late) }
+      }
+    }
+  }
+qed
+
+theorem each_challenge_raises_the_proof_level_and_the_program_budget :
+  uniformReflection() -> forall u n. tick(n) -> exists r z.
+    returns3(challengeAt, climbTrial, u, n, r) /\ beatsAt(climbTrial, u, n, r)
+    /\ returns3(repeatChallenge, climbTrial, r, u :: r, z)
+    /\ returns2(climb, u, n, z) /\ tick(z) /\ byTick(r, z)
+proof
+  intro uniform u n isN
+  cases the_first_result_can_set_the_number_of_future_challenges[climbTrial, u, n]
+    (every_stage_of_the_climb_returns uniform) isN as [r z first beats many result isZ larger]
+  exists r z
+  split { exact first }
+  { split { exact beats }
+    { split { exact many } { split { evaluate } { split { exact isZ } { exact larger } } } }
+  }
+qed
+
+theorem the_climb_eventually_outgrows_every_certified_numeric_program :
+  uniformReflection() -> forall u f ps d. acceptsTotal(f, ps, d)
+    -> returns2(madeOf, u, f :: ps :: d, True)
+    -> exists i. tick(i) /\ (forall n. tick(n) -> byTick(i, n) -> exists y z.
+        returns1(f, n, y) /\ returns2(climb, u, n, z)
+        /\ tick(z) /\ (tick(y) -> before(y, z)))
+proof
+  intro uniform u f ps d checked made
+  cases eventually_the_program_and_its_proof_level_both_fit checked made as [i isI fits]
+  exists i split { exact isI }
+  { intro n isN late
+    cases fits[n] isN late as [present permit]
+    cases (uniform[n] permit)[n] as [y ran]
+    have guest := running_at_the_input_level (the_runner_executes_every_licensed_program permit ran)
+    cases (each_challenge_raises_the_proof_level_and_the_program_budget uniform)[u, n] isN
+      as [r z first best many answer isZ later]
+    cases best as [isR larger beats]
+    exists y z
+    split { exact ran }
+    { split { exact answer }
+      { split { exact isZ }
+        { intro isY
+          have prior := beats present guest isY
+          cases later as [fuel run]
+          { rewrite <- later1 exact prior }
+          { have less : before(r, z) { exists fuel exact run }
+            exact ticks_chain isZ isY isR prior less
+          }
+        }
+      }
+    }
+  }
+qed
