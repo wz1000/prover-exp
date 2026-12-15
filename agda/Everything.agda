@@ -137,6 +137,7 @@ import Shared.Difference.Omega.PX.Score
 import Shared.Difference.Omega.PX.Search
 import Shared.Difference.Omega.PX.Stages
 import Shared.Difference.Omega.PX.Transfer
+import Shared.Difference.Omega.PX.AlphabetCost
 import Shared.Difference.Omega.PX.Within
 import Shared.Difference.Omega.Programs
 import Shared.Difference.Omega.Reverse
