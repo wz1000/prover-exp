@@ -624,3 +624,413 @@ proof
   cases reach as [j isJ ranJ]
   exact reaching_at_n_is_reaching_at_the_next[j, a, b, n] isJ isN aOk ranJ
 qed
+
+theorem below_then_no_greater :
+  forall i j k. numeral(i) -> numeral(j) -> numeral(k) -> before(i, j) -> byTick(j, k) -> before(i, k)
+proof
+  intro i j k isI isJ isK first second
+  cases second as [levelJK runJK]
+  { rewrite <- second1
+    exact first
+  }
+  { have jk : before(j, k) {
+      exists levelJK
+      exact runJK
+    }
+    exact ticks_chain[k, i, j] isK isI isJ first jk
+  }
+qed
+
+-- H_a(n) < H_a(n + 1).
+define increasesAt(a, n) :=
+  exists r s.
+    returns2(hardy, a, n, r) /\ returns2(hardy, a, S :: n, s) /\ numeral(r) /\ numeral(s)
+    /\ before(r, s)
+
+def hardyTwice = fun a n -> [hardy a n, hardy a (S :: n)]
+
+def increases = fun n p -> case p of { [r, s] -> (if isNumber s then less r s else False) ; _ -> False }
+
+theorem increases_answers : answersOnPairs(increases)
+proof
+  intro n p
+  cases a_tree_is_a_pair_or_not[p] as [r rest isP]
+  { cases a_tree_is_a_pair_or_not[rest] as [s more isRest]
+    { cases isNumber_always_returns[s] as [w ranW]
+      cases less_always_returns[s, r] as [v ranV]
+      rewrite isP
+      rewrite isRest
+      evaluate_by_cases closed increases isNumber less
+    }
+    { rewrite isP
+      evaluate_by_cases closed increases
+    }
+  }
+  { evaluate_by_cases closed increases }
+qed
+
+theorem what_increasing_as_a_program_says :
+  forall a n. ordinal(a) -> numeral(n) -> hardyHas(increases, hardyTwice, a, n) -> increasesAt(a, n)
+proof
+  intro a n aOk isN
+  have nextN : numeral(S :: n) { evaluate }
+  cases hardy_returns_a_numeral_below_epsilon_zero[a, n] aOk isN as [r ranR isR]
+  cases hardy_returns_a_numeral_below_epsilon_zero[a, S :: n] aOk nextN as [s ranS isS]
+  have twice : returns2(hardyTwice, a, n, [r, s]) { evaluate }
+  cases less_always_returns[s, r] as [v ranV]
+  have answer : returns2(increases, n, [r, s], v) { evaluate }
+  intro having
+  cases having as [p ranP keptP]
+  rewrite (evaluates_one_value ranP twice) in keptP
+  rewrite (evaluates_one_value answer keptP) in ranV
+  exists r s
+  split { exact ranR }
+  { split { exact ranS } { split { exact isR } { split { exact isS } { exact ranV } } } }
+qed
+
+theorem increasing_as_a_program_has_it :
+  forall a n. increasesAt(a, n) -> hardyHas(increases, hardyTwice, a, n)
+proof
+  intro a n increasing
+  cases increasing as [r s ranR ranS isR isS less]
+  exists [r, s]
+  split { evaluate } { evaluate }
+qed
+
+-- Where b is reached from c at m, H_b(m) ≤ H_c(m), if every H_d with
+-- d no greater than c increases.
+theorem hardy_is_no_greater_where_it_is_reached :
+  forall j c b m.
+    numeral(j) -> numeral(m) -> ordinal(c) -> returns3(stepsDown, c, m, j, b)
+    -> (forall d. ordinal(d) -> notAbove(d, c) -> forall n. numeral(n) -> increasesAt(d, n))
+    -> exists r s. returns2(hardy, b, m, r) /\ returns2(hardy, c, m, s) /\ numeral(r) /\ numeral(s)
+         /\ byTick(r, s)
+proof
+  intro j
+  induction j as head tail forHead forTail
+  { intro c b m isJ isM cOk ran increasing
+    cases isJ as [levelJ testingJ]
+    symex testingJ depth 4 opaque isNumber
+    cases ran as [level running]
+    symex running depth 4 opaque stepsDown
+    cases hardy_returns_a_numeral_below_epsilon_zero[c, m] cOk isM as [val ranVal isVal]
+    exists val val
+    split { exact ranVal }
+    { split { exact ranVal } { split { exact isVal } { split { exact isVal } { left reflexivity } } } }
+  }
+  { intro c b m isJ isM cOk
+    cases tick_cases isJ as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      cases lowering_goes_below[m, c] cOk as [c1 ran1 c1Ok c1Below]
+      cases stepsDown_returns[tail, c1, m] as [b3 ran3]
+      have again : returns3(stepsDown, c, m, S :: tail, b3) { evaluate }
+      intro ran increasing
+      rewrite (evaluates_one_value ran again)
+      cases a_tree_is_a_pair_or_not[c] as [x xs isC]
+      { cases c1Below[x, xs] isC as [under bounded]
+        have c1NotAbove := what_is_below_is_not_above under
+        have lowerIncreasing :
+          forall d. ordinal(d) -> notAbove(d, c1) -> forall n. numeral(n) -> increasesAt(d, n) {
+          intro d dOk dNotAbove
+          exact increasing[d] dOk (not_above_is_transitive dNotAbove c1NotAbove)
+        }
+        cases forTail[c1, b3, m] tailOk isM c1Ok ran3 lowerIncreasing
+          as [val lowVal ranVal ranLow isVal isLow valLow]
+        cases isSuccessor_returns[c] as [w ranW]
+        by_cases w = True as isSucc
+        { rewrite isSucc in ranW
+          cases (increasing[c1] c1Ok c1NotAbove)[m] isM
+            as [lowVal2 nextVal ranLow2 ranNext isLow2 isNext lowNext]
+          rewrite (evaluates_one_value ranLow2 ranLow) in lowNext
+          have whole : returns2(hardy, c, m, nextVal) {
+            rewrite isC
+            rewrite isC in ran1
+            rewrite isC in ranW
+            evaluate
+          }
+          have valNext : before(val, nextVal) {
+            cases valLow as [levelV runV]
+            { rewrite valLow1
+              exact lowNext
+            }
+            { have earlier : before(val, lowVal) {
+                exists levelV
+                exact runV
+              }
+              exact ticks_chain[nextVal, val, lowVal] isNext isVal isLow earlier lowNext
+            }
+          }
+          exists val nextVal
+          split { exact ranVal }
+          { split { exact whole }
+            { split { exact isVal } { split { exact isNext } { right exact valNext } } }
+          }
+        }
+        { have whole : returns2(hardy, c, m, lowVal) {
+            rewrite isC
+            rewrite isC in ran1
+            rewrite isC in ranW
+            evaluate
+          }
+          exists val lowVal
+          split { exact ranVal }
+          { split { exact whole } { split { exact isVal } { split { exact isLow } { exact valLow } } } }
+        }
+      }
+      { cases cOk as [levelC testingC]
+        symex testingC depth 4 opaque isOrdinal
+        cases ran1 as [levelL lowering]
+        symex lowering depth 4 opaque lowered
+        rewrite (evaluates_one_value ran3 (zero_stays_zero[tail, m]))
+        cases hardy_returns_a_numeral_below_epsilon_zero[Nil, m] zero_is_an_ordinal isM
+          as [val ranVal isVal]
+        exists val val
+        split { exact ranVal }
+        { split { exact ranVal } { split { exact isVal } { split { exact isVal } { left reflexivity } } } }
+      }
+    }
+  }
+qed
+
+-- Every H_a below ε₀ is strictly increasing: by induction up to ε₀, with
+-- every H_b below a for the hypothesis. At a limit, H_a(n) = H_(a at n)(n)
+-- < H_(a at n)(n + 1) ≤ H_(a at n + 1)(n + 1), since a at n is reached from
+-- a at n + 1 by steps at n + 1.
+theorem hardy_is_strictly_increasing :
+  forall a n. ordinal(a) -> numeral(n) -> increasesAt(a, n)
+proof
+  have step :
+    forall a.
+      ordinal(a)
+      -> (forall b.
+            ordinal(b) -> below(b, a)
+            -> forall n. numeral(n) -> hardyHas(increases, hardyTwice, b, n))
+      -> forall n. numeral(n) -> hardyHas(increases, hardyTwice, a, n) {
+    intro a aOk lower n isN
+    have lowerIncreasing :
+      forall b. ordinal(b) -> below(b, a) -> forall k. numeral(k) -> increasesAt(b, k) {
+      intro b bOk bBelow k isK
+      exact what_increasing_as_a_program_says[b, k] bOk isK ((lower[b] bOk bBelow)[k] isK)
+    }
+    apply increasing_as_a_program_has_it[a, n]
+    have nextN : numeral(S :: n) { evaluate }
+    cases a_tree_is_a_pair_or_not[a] as [x xs isA]
+    { cases isSuccessor_returns[a] as [w ranW]
+      cases lowering_goes_below[n, a] aOk as [b ranB bOk bBelow]
+      cases bBelow[x, xs] isA as [under bounded]
+      by_cases w = True as isSucc
+      { rewrite isSucc in ranW
+        cases a_successor_steps_down_alike[a, n, S :: n] ranW as [p ranP ranP2]
+        rewrite (evaluates_one_value ranP ranB) in ranP2
+        cases (lowerIncreasing[b] bOk under)[S :: n] nextN as [first second ranF ranS isF isS less]
+        exists first second
+        rewrite isA in ranB
+        rewrite isA in ranP2
+        rewrite isA in ranW
+        rewrite isA
+        split { evaluate }
+        { split { evaluate } { split { exact isF } { split { exact isS } { exact less } } } }
+      }
+      { have aPair : exists y ys. a = y :: ys {
+          exists x xs
+          exact isA
+        }
+        cases a_limit_at_n_is_reached_from_it_at_the_next[a, n, w] aOk isN aPair ranW isSucc
+          as [b2 c ranB2 ranC reach]
+        rewrite (evaluates_one_value ranB2 ranB) in reach
+        cases lowering_goes_below[S :: n, a] aOk as [c2 ranC2 cOk cBelow]
+        rewrite (evaluates_one_value ranC2 ranC) in cOk
+        rewrite (evaluates_one_value ranC2 ranC) in cBelow
+        cases cBelow[x, xs] isA as [cUnder cBounded]
+        cases (lowerIncreasing[b] bOk under)[n] isN as [first middle ranF ranM isF isM fm]
+        cases reach as [j isJ ranJ]
+        have cIncreasing :
+          forall d. ordinal(d) -> notAbove(d, c) -> forall k. numeral(k) -> increasesAt(d, k) {
+          intro d dOk dNotAbove
+          exact lowerIncreasing[d] dOk (below_what_is_not_above dNotAbove cUnder)
+        }
+        cases hardy_is_no_greater_where_it_is_reached[j, c, b, S :: n] isJ nextN cOk ranJ cIncreasing
+          as [middle2 second ranM2 ranS isM2 isS ms]
+        rewrite (evaluates_one_value ranM2 ranM) in ms
+        exists first second
+        rewrite isA in ranB
+        rewrite isA in ranC
+        rewrite isA in ranW
+        rewrite isA
+        split { evaluate }
+        { split { evaluate }
+          { split { exact isF }
+            { split { exact isS } { exact below_then_no_greater[first, middle, second] isF isM isS fm ms } }
+          }
+        }
+      }
+    }
+    { cases aOk as [levelA testingA]
+      symex testingA depth 4 opaque isOrdinal
+      exists n (S :: n)
+      split { evaluate }
+      { split { evaluate } { split { exact isN } { split { exact nextN } { exact before_next isN } } } }
+    }
+  }
+  intro a n aOk isN
+  exact what_increasing_as_a_program_says[a, n] aOk isN
+    ((what_a_program_has_below_it_has_everywhere[increases, hardyTwice] increases_answers step)[a, n]
+      aOk isN)
+qed
+
+-- What is reached at n is reached at every m ≥ n.
+theorem reached_at_n_is_reached_later :
+  forall m n a b.
+    numeral(m) -> numeral(n) -> ordinal(a) -> reached(b, a, n) -> byTick(n, m) -> reached(b, a, m)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro n a b isM isN aOk reach order
+    cases isM as [levelM testingM]
+    symex testingM depth 4 opaque isNumber
+    cases order as [levelO runO]
+    { rewrite order1 in reach
+      exact reach
+    }
+    { have early : before(n, 0) {
+        exists levelO
+        exact runO
+      }
+      have never := none_before_zero[n] early
+      contradiction
+    }
+  }
+  { intro n a b isM isN aOk reach order
+    cases tick_cases isM as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite isHead in order
+      rewrite <- isTail in tailOk
+      cases order as [levelO runO]
+      { rewrite order1 in reach
+        exact reach
+      }
+      { have early : before(n, S :: tail) {
+          exists levelO
+          exact runO
+        }
+        have lower := before_a_successor[n, tail] isN tailOk early
+        exact reached_at_n_is_reached_at_the_next[a, b, tail] aOk tailOk
+          (forTail[n, a, b] tailOk isN aOk reach lower)
+      }
+    }
+  }
+qed
+
+-- Where b is reached from a at n, H_b(m) ≤ H_a(m) for every m ≥ n.
+theorem hardy_dominates_where_it_reaches :
+  forall a b n m.
+    ordinal(a) -> numeral(n) -> numeral(m) -> reached(b, a, n) -> byTick(n, m)
+    -> exists r s.
+         returns2(hardy, b, m, r) /\ returns2(hardy, a, m, s) /\ numeral(r) /\ numeral(s) /\ byTick(r, s)
+proof
+  intro a b n m aOk isN isM reach order
+  cases reached_at_n_is_reached_later[m, n, a, b] isM isN aOk reach order as [j isJ ranJ]
+  have increasing :
+    forall d. ordinal(d) -> notAbove(d, a) -> forall k. numeral(k) -> increasesAt(d, k) {
+    intro d dOk dNotAbove k isK
+    exact hardy_is_strictly_increasing[d, k] dOk isK
+  }
+  exact hardy_is_no_greater_where_it_is_reached[j, a, b, m] isJ isM aOk ranJ increasing
+qed
+
+theorem the_next_tower : forall k t. returns1(tower, k, t) -> returns1(tower, S :: k, [t])
+proof
+  intro k t ran
+  evaluate
+qed
+
+-- The tower of height k is reached from the tower of height n ≥ k at
+-- every m ≥ 1.
+theorem a_lower_tower_is_reached_from_a_higher :
+  forall k n m t u.
+    numeral(k) -> numeral(n) -> numeral(m) -> (exists i. m = S :: i) -> byTick(k, n)
+    -> returns1(tower, k, t) -> returns1(tower, n, u) -> reached(t, u, m)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro n m t u isK isN isM positive order ranT ranU
+    cases isK as [levelK testingK]
+    symex testingK depth 4 opaque isNumber
+    cases ranT as [levelT runT]
+    symex runT depth 4 opaque tower
+    cases a_tower_is_an_ordinal[n] as [highTower ranU2 uOk]
+    rewrite (evaluates_one_value ranU2 ranU) in uOk
+    exact every_notation_descends_to_zero[u, m] uOk isM
+  }
+  { intro n m t u isK isN isM positive order ranT ranU
+    cases tick_cases isK as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead in ranT
+      rewrite isHead in order
+      rewrite <- isTail in tailOk
+      cases tick_cases isN as [nPrev nShape nPrevOk]
+      { rewrite h in order
+        cases order as [levelO runO]
+        { contradiction }
+        { have early : before(S :: tail, 0) {
+            exists levelO
+            exact runO
+          }
+          have never := none_before_zero[S :: tail] early
+          contradiction
+        }
+      }
+      { rewrite nShape in order
+        rewrite nShape in ranU
+        have lower : byTick(tail, nPrev) {
+          cases order as [levelO runO]
+          { left
+            exact levelO
+          }
+          { have early : before(S :: tail, S :: nPrev) {
+              exists levelO
+              exact runO
+            }
+            right
+            exact before_predecessors early
+          }
+        }
+        cases a_tower_is_an_ordinal[tail] as [lowTower ranT2 tOk]
+        cases a_tower_is_an_ordinal[nPrev] as [highTower ranU2 uOk]
+        have further :=
+          forTail[nPrev, m, lowTower, highTower] tailOk nPrevOk isM positive lower ranT2 ranU2
+        cases further as [j isJ ranJ]
+        have lifted := reaching_under_omega[j, highTower, lowTower, m] isJ isM uOk ranJ positive
+        have sameT := the_next_tower[tail, lowTower] ranT2
+        have sameU := the_next_tower[nPrev, highTower] ranU2
+        rewrite (evaluates_one_value ranT sameT)
+        rewrite (evaluates_one_value ranU sameU)
+        exact lifted
+      }
+    }
+  }
+qed
+
+-- H_ε₀(n) ≥ H_(tower k)(n) for every n ≥ k and n ≥ 1.
+theorem the_hardy_function_at_epsilon_zero_is_eventually_above_each_tower :
+  forall k n t.
+    numeral(k) -> numeral(n) -> byTick(k, n) -> (exists i. n = S :: i) -> returns1(tower, k, t)
+    -> exists r s.
+         returns2(hardy, t, n, r) /\ returns1(hardyAtEpsilonZero, n, s) /\ numeral(r) /\ numeral(s)
+         /\ byTick(r, s)
+proof
+  intro k n t isK isN order positive ranT
+  cases a_tower_is_an_ordinal[n] as [u ranU uOk]
+  have reach := a_lower_tower_is_reached_from_a_higher[k, n, n, t, u] isK isN isN positive order ranT ranU
+  have same : byTick(n, n) { left reflexivity }
+  cases hardy_dominates_where_it_reaches[u, t, n, n] uOk isN isN reach same
+    as [r s ranR ranS isR isS rs]
+  exists r s
+  split { exact ranR } { split { evaluate } { split { exact isR } { split { exact isS } { exact rs } } } }
+qed
