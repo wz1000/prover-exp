@@ -113,6 +113,7 @@ import Shared.Difference.Omega.PX.Names
 import Shared.Difference.Omega.PX.Numbering
 import Shared.Difference.Omega.PX.Run
 import Shared.Difference.Omega.PX.Score
+import Shared.Difference.Omega.PX.Search
 import Shared.Difference.Omega.PX.Stages
 import Shared.Difference.Omega.PX.Transfer
 import Shared.Difference.Omega.PX.Within
