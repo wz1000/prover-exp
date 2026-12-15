@@ -38,6 +38,16 @@ citations and using `Step.replay`. Each entry sees only its predecessors.
 `Bundle.derives` gives derivability of the accepted sequent.
 Both consistency modules above prove `bundle-consistent` without axioms.
 
+[`ReplayNames.Replay.replay-names`](Shared/Kernel/ReplayNames.agda) proves exact
+replay under injective renaming of free variables, including rejection.
+[Identifiers](Shared/Search/Identifiers.agda) specializes the theorem to
+numbering by first occurrence. [Witnesses](Shared/Search/Witnesses.agda)
+shows why numbering still leaves a restriction on proof search. For
+each PX generator there is a provable existential for which it cannot
+output the literal witness of any direct proof. The [base](Base/Search/Witnesses.agda)
+and [Markov](Markov/Search/Witnesses.agda) results use the respective
+consistency theorems. See [the precise restriction](../astra-notes/ATOMS.md#when-even-one-direct-proof-needs-a-new-leaf).
+
 [Difference tests](../astra-notes/DIFFERENCE.md) live in [Shared/Difference](Shared/Difference/).
 [Translation](Shared/Difference/Translation.agda) proves correctness from fair index
 traces, [Opens](Shared/Difference/Opens.agda) characterizes positive finite
