@@ -689,6 +689,7 @@ tests =
         ]
     , sharing "what the checker's functions return for" $ \theories ->
         [ rests theories "theories/Shared/Checking/shapes.px" "pairedWith_returns"
+        , rests theories "theories/Shared/Checking/sharing.px" "any_number_of_diamonds_preserves_a_closed_result"
         , rests theories "theories/Shared/Checking/substitution.px" "avoiding_shaped_ones_returns"
         , rests theories "theories/Shared/Evaluation/running.px" "run_always_returns"
         , rests theories "theories/Shared/Checking/unfolding.px" "unfold_returns_shaped"

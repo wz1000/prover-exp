@@ -1,0 +1,55 @@
+import ../../../self/check
+import ../Evaluation/evaluation
+
+-- Each tail names the next entry. Each entry cites its predecessor twice.
+def rec diamonds = fun n ->
+  case n of
+    { x :: k ->
+        case diamonds k of
+          { [es, root] -> [(k :: AndE1 (AndI (Cite n) (Cite n))) :: es, root] }
+    ; _ -> [Nil, Cite n]
+    }
+
+theorem diamonds_preserve_the_entry :
+  forall n. exists es root.
+    returns1(diamonds, n, [es, root]) /\
+    (forall p table. exists final.
+      returns2(checkAll, (n :: Proved Nil p) :: table, es, final) /\
+      returns3(checkGiven, final, Nil, root, Proved Nil p))
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { exists Nil (Cite n)
+    split { evaluate }
+    { intro p table
+      exists ((n :: Proved Nil p) :: table)
+      split { evaluate } { evaluate }
+    }
+  }
+  { cases forTail as [es root built kept]
+    exists ((tail :: AndE1 (AndI (Cite (head :: tail)) (Cite (head :: tail)))) :: es) root
+    split { evaluate }
+    { intro p table
+      cases kept[p, ((head :: tail) :: Proved Nil p) :: table] as [final ran accepted]
+      exists final
+      split { evaluate } { exact accepted }
+    }
+  }
+qed
+
+theorem any_number_of_diamonds_preserves_a_closed_result :
+  forall n. exists es root.
+    returns1(diamonds, n, [es, root]) /\
+    (forall table d p.
+      returns3(checkGiven, table, Nil, d, Proved Nil p)
+      -> returns2(checkFrom, table, [(n :: d) :: es, root], Proved Nil p))
+proof
+  intro n
+  cases diamonds_preserve_the_entry[n] as [es root built kept]
+  exists es root
+  split { exact built }
+  { intro table d p checked
+    cases kept[p, table] as [final ran accepted]
+    evaluate
+  }
+qed
