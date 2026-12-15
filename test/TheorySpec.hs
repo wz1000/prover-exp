@@ -889,6 +889,8 @@ tests =
             theories
             "theories/Shared/Ordinals/hardyackermann.px"
             "hardy_at_omega_to_the_omega_is_above_the_ackermann_diagonal"
+        , rests theories "theories/Shared/BusyBeaver/growth.px"
+            "a_small_seed_reaches_a_fast_growing_proof_budget"
         , rests
             theories
             "theories/Shared/Ordinals/hardyreach.px"

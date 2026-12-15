@@ -1,0 +1,265 @@
+import generation
+import ../Ordinals/hardyackermann
+
+theorem every_stock_offers_a_row :
+  forall u x. tick(x) -> exists t. shortAt(u, x, t)
+proof
+  intro u x isX
+  have leaf : forall v. exists a. occursIn(a, v) {
+    intro v
+    induction v as l r leftPart rightPart
+    { exists v evaluate }
+    { cases leftPart as [a found]
+      exists a exact what_occurs_in_the_first_occurs_in_the_pair[a, l, r] found
+    }
+  }
+  cases leaf[u] as [a found]
+  cases atomsOf_returns[u] as [ts listed]
+  cases iterate_returns[x, ts] as [xs grown]
+  exists a xs
+  split { exact making_a_catalogue listed grown }
+  { exact iterating_keeps_what_there_was grown (what_occurs_is_among_the_atoms listed found) }
+qed
+
+define reachesFast(g, k) :=
+  forall u x. tick(x) -> exists y r.
+    returns3(fastIterate, k, 1, x, y) /\ tick(y)
+    /\ returns3(challengeAt, g, u, x, r) /\ tick(r) /\ byTick(y, r)
+
+theorem a_challenge_stays_strictly_ahead :
+  forall g k u x w. reachesFast(g, k) -> tick(k) -> tick(x) -> tick(w) -> before(x, w)
+    -> exists y r. fastStep(k, x, y) /\ returns3(challengeAt, g, u, w, r)
+      /\ tick(r) /\ before(y, r)
+proof
+  intro g k u x w bound isK isX isW less
+  cases fast_growing_steps[k, x] isK isX as [y step]
+  cases step as [once isY more higher]
+  have one := next_tick first_tick
+  cases iterates_increase[k, 1, x] isK one isX as [a b first next isA isB up]
+  cases iterates_are_monotone[w, k, 1, S :: x] isW isK one (next_tick isX)
+    (after_what_is_before isX isW less) as [c d low high isC isD order]
+  cases bound[u, w] isW as [e r last isE ran isR large]
+  rewrite (evaluates_one_value first once) in up
+  rewrite (evaluates_one_value low next) in order
+  rewrite (evaluates_one_value last high) in large
+  exists y r
+  split { exact step }
+  { split { exact ran }
+    { split { exact isR }
+      { exact below_then_no_greater isY isB isR up (ticks_compose isB isD isR order large) }
+    }
+  }
+qed
+
+theorem the_remaining_challenges_beat_the_remaining_iterates :
+  forall c. tick(c) -> forall g k u j x w. allGuestsReturn(g) -> reachesFast(g, k)
+    -> tick(k) -> tick(j) -> tick(x) -> tick(w) -> byTick(c, j) -> before(x, w)
+    -> exists y z. returns3(fastIterate, k, c, x, y) /\ tick(y)
+      /\ returns3(repeatChallenge, g, j, u :: w, z) /\ tick(z) /\ before(y, z)
+proof
+  intro c
+  induction c as tag rest forTag forRest
+  { intro isC g k u j x w safe bound isK isJ isX isW room ahead
+    cases isC as [fuel test] symex test depth 5 opaque isNumber
+    cases (the_challenge_can_renew_its_own_budget[g, j] safe isJ)[u, w] isW
+      as [z ran isZ later]
+    exists x z
+    split { evaluate }
+    { split { exact isX }
+      { split { exact ran }
+        { split { exact isZ } { exact below_then_no_greater isX isW isZ ahead later } }
+      }
+    }
+  }
+  { intro isC g k u j x w safe bound isK isJ isX isW room ahead
+    cases isC as [fuel test] symex test depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases tick_cases isJ as [prev eq valid]
+    { rewrite h in room exfalso exact nothing_after_zero_is_at_most_zero[rest] room }
+    { rewrite eq in room rewrite eq
+      cases a_challenge_stays_strictly_ahead[g, k, u, x, w] bound isK isX isW ahead
+        as [lo hi first ran isB less]
+      cases first as [once isA step up]
+      cases (forRest isRest)[g, k, u, prev, lo, hi] safe bound isK valid isA isB
+        (by_tick_on_predecessors[rest, prev] room) less as [answer winner fast isY more isZ larger]
+      exists answer winner
+      split { exact step[rest, answer] fast }
+      { split { exact isY }
+        { split { evaluate }
+          { split { exact isZ } { exact larger } }
+        }
+      }
+    }
+  }
+qed
+
+theorem each_promotion_beats_the_next_fast_function :
+  forall g k u x. allGuestsReturn(g) -> reachesFast(g, k) -> tick(k) -> tick(x)
+    -> exists y z. returns3(fastIterate, S :: k, 1, x, y) /\ tick(y)
+      /\ returns1(promoted(g), u :: x, z) /\ tick(z) /\ before(y, z)
+proof
+  intro g k u x safe bound isK isX
+  cases the_challenge_beats_every_guest_in_budget[g, u, x] safe isX as [r won isR larger beats]
+  have room : byTick(x, r) { right exact larger }
+  cases (the_remaining_challenges_beat_the_remaining_iterates[x] isX)[g, k, u, r, x, r]
+    safe bound isK isR isX isR room larger as [y z fast isY many isZ ahead]
+  exists y z
+  split { evaluate }
+  { split { exact isY }
+    { split { evaluate }
+      { split { exact isZ } { exact ahead } }
+    }
+  }
+qed
+
+theorem one_more_promotion_raises_the_index :
+  forall g k. allGuestsReturn(g) -> tick(k) -> reachesFast(g, k) -> reachesFast(promoted(g), S :: k)
+proof
+  intro g k safe isK bound u x isX
+  cases every_stock_offers_a_row[u, x] isX as [a found]
+  cases each_promotion_beats_the_next_fast_function[g, k, a, x] safe bound isK isX
+    as [y z fast isY ran isZ ahead]
+  cases the_challenge_beats_every_guest_in_budget[promoted(g), u, x]
+    (promotion_preserves_totality safe) isX as [r won isR larger beats]
+  exists y r
+  split { exact fast }
+  { split { exact isY }
+    { split { exact won }
+      { split { exact isR }
+        { right exact ticks_chain isR isY isZ ahead (beats found ran isZ) }
+      }
+    }
+  }
+qed
+
+theorem the_generated_family_reaches_the_matching_fast_function :
+  forall g k. allGuestsReturn(g) -> tick(k) ->
+    exists p. returns2(generate, k, g, p) /\ allGuestsReturn(p) /\ reachesFast(p, k)
+proof
+  intro g k
+  induction k as tag rest forTag forRest
+  { intro safe isK
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    exists g split { evaluate }
+    { split { exact safe }
+      { intro alphabet arg valid
+        cases the_challenge_beats_every_guest_in_budget[g, alphabet, arg] safe valid
+          as [winner won number larger beats]
+        exists (S :: arg) winner
+        split { evaluate }
+        { split { exact next_tick valid }
+          { split { exact won }
+            { split { exact number } { exact after_what_is_before valid number larger } }
+          }
+        }
+      }
+    }
+  }
+  { intro safe isK
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases forRest safe isRest as [p made total lower]
+    exists promoted(p)
+    split { exact generating_the_next_family made }
+    { split { exact promotion_preserves_totality total }
+      { exact one_more_promotion_raises_the_index total isRest lower }
+    }
+  }
+qed
+
+theorem the_first_family_is_still_in_the_race :
+  forall g k p u r. allGuestsReturn(g) -> tick(k) -> returns2(generate, k, g, p)
+    -> tick(r) -> shortAt(u, r, u) -> exists s.
+      returns3(challengeAt, p, u, r, s) /\ beatsAt(g, u, r, s)
+proof
+  intro g k p u r safe isK made isR self
+  have zero : returns2(generate, 0, g, g) { evaluate }
+  cases tick_cases isK as [j eq isJ]
+  { rewrite h in made
+    rewrite (evaluates_one_value made zero)
+    exact the_challenge_beats_every_guest_in_budget[g, u, r] safe isR
+  }
+  { rewrite eq in made
+    cases (raising_the_generation_keeps_every_earlier_win[j] isJ)[g, u, r] safe isR self
+      as [q z built total ran isZ up prior]
+    rewrite (evaluates_one_value made (generating_the_next_family built))
+    cases the_challenge_beats_every_guest_in_budget[promoted(q), u, r]
+      (promotion_preserves_totality total) isR as [s won isS larger beats]
+    exists s split { exact won }
+    { split { exact isS }
+      { split { exact larger }
+        { intro item score found row valid
+          have previous := prior first_tick (zero_is_no_greater isJ) zero found row valid
+          exact ticks_chain isS valid isZ previous (beats self ran isZ)
+        }
+      }
+    }
+  }
+qed
+
+theorem the_second_challenge_uses_the_new_budget :
+  forall g k p u n r z. allGuestsReturn(g) -> tick(k) -> returns2(generate, k, g, p) -> tick(n)
+    -> returns3(challengeAt, p, u, n, r) -> returns1(promoted(p), u :: n, z)
+    -> shortAt(u, r, u) -> forall t v. shortAt(u, r, t) -> returns1(g, t :: r, v)
+    -> tick(v) -> before(v, z)
+proof
+  intro g k p u n r z safe isK made isN won answer self t v found row isV
+  cases every_finite_generation_is_total[g, k] safe as [q built total]
+  rewrite (evaluates_one_value built made) in total
+  cases the_challenge_beats_every_guest_in_budget[p, u, n] total isN
+    as [w first isW larger beats]
+  rewrite (evaluates_one_value first won) in isW
+  rewrite (evaluates_one_value first won) in larger
+  cases the_first_family_is_still_in_the_race safe isK made isW self as [s next isS up above]
+  have previous := above found row isV
+  cases tick_cases isW as [j eq isJ]
+  { rewrite h in larger exfalso exact none_before_zero larger }
+  { rewrite eq in won rewrite eq in next
+    cases (the_challenge_can_renew_its_own_budget[p, j] total isJ)[u, s] isS
+      as [out rest isOut later]
+    have result : returns1(promoted(p), u :: n, out) { evaluate }
+    rewrite (evaluates_one_value answer result)
+    exact below_then_no_greater isV isS isOut previous later
+  }
+qed
+
+theorem a_small_seed_reaches_a_fast_growing_proof_budget :
+  forall g u n. allGuestsReturn(g) -> tick(n) ->
+    exists p a b r z.
+      returns2(generate, n, g, p)
+      /\ returns3(challengeAt, p, u, n, r) /\ tick(r)
+      /\ returns1(fastDiagonal, n, a) /\ byTick(a, r)
+      /\ returns3(diagonalGeneration, g, u, n, z) /\ tick(z)
+      /\ returns2(fastGrowing, S :: n, n, b) /\ before(b, z)
+      /\ (shortAt(u, r, u) -> forall t v. shortAt(u, r, t) -> returns1(g, t :: r, v)
+            -> tick(v) -> before(v, z))
+proof
+  intro g u n safe isN
+  cases the_generated_family_reaches_the_matching_fast_function safe isN as [p made total bound]
+  cases bound[u, n] isN as [a r low isA first isR room]
+  cases each_promotion_beats_the_next_fast_function[p, n, u, n] total bound isN isN
+    as [b z high isB ran isZ larger]
+  have after := the_second_challenge_uses_the_new_budget safe isN made isN first ran
+  have built := generating_the_next_family made
+  have diagonal : returns3(diagonalGeneration, g, u, n, z) {
+    cases ran as [fuel call] symex call depth 1
+    evaluate
+  }
+  exists p a b r z
+  split { exact made }
+  { split { exact first }
+    { split { exact isR }
+      { split { evaluate }
+        { split { exact room }
+          { split { exact diagonal }
+            { split { exact isZ }
+              { split { evaluate }
+                { split { exact larger } { exact after } }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
