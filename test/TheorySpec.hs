@@ -793,6 +793,7 @@ tests =
             theories
             "theories/Shared/Mathematics/hereditaryorder.px"
             "the_goodstein_function_counts_the_steps_to_zero"
+        , rests theories "theories/Shared/Ordinals/hydra.px" "a_cut_leaves_a_hydra_below"
         , rests
             theories
             "theories/Shared/Reflection/liftedzero.px"

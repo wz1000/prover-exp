@@ -1,0 +1,1111 @@
+-- The hydra game of Kirby and Paris: Hercules wins whatever he does.
+--
+-- A hydra is a finite rooted tree; its heads are the leaves other than
+-- the root. At step n Hercules cuts a head. If its parent is the root,
+-- that is all; otherwise the parent loses the head and the grandparent
+-- grows n further copies of what is left of the parent. The hydra is
+-- dead when only the root is left. Every way of choosing heads kills
+-- every hydra (L. Kirby and J. Paris, "Accessible independence results
+-- for Peano arithmetic", Bull. London Math. Soc. 14 (1982) 285-293),
+-- and Peano arithmetic does not prove it, which is not proved here.
+--
+-- A tree is the list of its subtrees, each again such a list, and a
+-- tree whose subtrees are listed from the greatest down in the order of
+-- ordinals is exactly a notation there: every finite rooted tree has
+-- one such listing. Hercules chooses a head by a path of positions; a
+-- position past the end means the last subtree. Cutting puts the
+-- subtrees that change back in order, and the hydra comes out below
+-- itself: so the battle ends, by transfinite induction up to ε₀.
+
+import goodstein
+
+-- x put into l before the first exponent below it.
+def rec insertExponent = fun x l ->
+  case l of { y :: ys -> if precedes y x then x :: l else y :: insertExponent x ys ; _ -> [x] }
+
+-- m copies of x put into l.
+def rec insertCopies = fun x m l -> case m of { S :: k -> insertExponent x (insertCopies x k l) ; _ -> l }
+
+-- The member of l at i, the last one if i is past the end.
+def rec memberAt = fun i l ->
+  case l of
+    { y :: ys -> (case ys of { z :: zs -> (case i of { S :: j -> memberAt j ys ; _ -> y }) ; _ -> y })
+    ; _ -> []
+    }
+
+-- l without that member.
+def rec removeAt = fun i l ->
+  case l of
+    { y :: ys -> (case ys of { z :: zs -> (case i of { S :: j -> y :: removeAt j ys ; _ -> ys }) ; _ -> ys })
+    ; _ -> l
+    }
+
+def firstChoice = fun path -> case path of { i :: rest -> i ; _ -> 0 }
+
+def laterChoices = fun path -> case path of { i :: rest -> rest ; _ -> [] }
+
+-- The hydra t after Hercules cuts, at step n, the head that path leads
+-- to.
+def rec cutHead = fun n path t ->
+  let i = firstChoice path in
+  let c = memberAt i t in
+  case c of
+    { [] -> removeAt i t
+    ; _ ->
+        let j = firstChoice (laterChoices path) in
+        case memberAt j c of
+          { [] -> insertCopies (removeAt j c) (S :: n) (removeAt i t)
+          ; _ -> insertExponent (cutHead n (laterChoices path) c) (removeAt i t)
+          }
+    }
+
+-- k steps of the battle from the hydra t at step n, as t :: n, with the
+-- strategy choosing each path from the hydra and the step.
+def rec battle = fun strategy state k ->
+  case k of
+    { S :: j ->
+        (case state of { t :: n -> battle strategy (cutHead n (strategy t n) t :: S :: n) j ; _ -> state })
+    ; _ -> state
+    }
+
+-- Cutting the middle head of a hydra with three heads in a row on a
+-- neck, at step 1: the neck keeps two heads and a copy grows beside it.
+theorem a_cut_at_step_one : returns3(cutHead, 1, [0, 1], [[[], [], []]], [[[], []], [[], []]])
+proof
+  evaluate
+qed
+
+-- The list programs return.
+
+theorem insertExponent_returns : forall l x. exists w. returns2(insertExponent, x, l, w)
+proof
+  intro l
+  induction l as head tail forHead forTail
+  { intro x
+    exists [x]
+    evaluate
+  }
+  { intro x
+    cases precedes_returns[x, head] as [p ranP]
+    cases forTail[x] as [w1 ran1]
+    by_cases p = True as isBelow
+    { rewrite isBelow in ranP
+      exists (x :: head :: tail)
+      evaluate
+    }
+    { exists (head :: w1)
+      evaluate
+    }
+  }
+qed
+
+theorem insertCopies_returns : forall m x l. exists w. returns3(insertCopies, x, m, l, w)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro x l
+    exists l
+    evaluate
+  }
+  { intro x l
+    cases forTail[x, l] as [w1 ran1]
+    cases insertExponent_returns[w1, x] as [w ran]
+    by_cases head = S as isS
+    { rewrite isS
+      exists w
+      evaluate
+    }
+    { exists l
+      evaluate
+    }
+  }
+qed
+
+theorem memberAt_returns : forall l i. exists c. returns2(memberAt, i, l, c)
+proof
+  intro l
+  induction l as y ys forY forYs
+  { intro i
+    exists Nil
+    evaluate
+  }
+  { intro i
+    cases a_tree_is_a_pair_or_not[ys] as [z zs isYs]
+    { cases a_tree_is_a_pair_or_not[i] as [iHead j isI]
+      { cases forYs[j] as [c ran]
+        rewrite isYs in ran
+        rewrite isYs
+        rewrite isI
+        by_cases iHead = S as isS
+        { rewrite isS
+          exists c
+          evaluate
+        }
+        { exists y
+          evaluate
+        }
+      }
+      { rewrite isYs
+        exists y
+        evaluate
+      }
+    }
+    { exists y
+      evaluate
+    }
+  }
+qed
+
+theorem removeAt_returns : forall l i. exists w. returns2(removeAt, i, l, w)
+proof
+  intro l
+  induction l as y ys forY forYs
+  { intro i
+    exists l
+    evaluate
+  }
+  { intro i
+    cases a_tree_is_a_pair_or_not[ys] as [z zs isYs]
+    { cases a_tree_is_a_pair_or_not[i] as [iHead j isI]
+      { cases forYs[j] as [w ran]
+        rewrite isYs in ran
+        rewrite isYs
+        rewrite isI
+        by_cases iHead = S as isS
+        { rewrite isS
+          exists (y :: w)
+          evaluate
+        }
+        { exists (z :: zs)
+          evaluate
+        }
+      }
+      { rewrite isYs
+        exists (z :: zs)
+        evaluate
+      }
+    }
+    { exists ys
+      evaluate
+    }
+  }
+qed
+
+-- Putting an exponent into a notation, or taking one out, leaves a
+-- notation.
+
+theorem of_two_notations_not_below_the_other_is_no_greater :
+  forall x z p. ordinal(x) -> ordinal(z) -> returns2(precedes, z, x, p) -> not (p = True) -> notAbove(x, z)
+proof
+  intro x z p xOk zOk ranP notBelow
+  have way := of_two_ordinals_one_is_below_or_they_are_the_same[x, z] xOk zOk
+  cases way
+  { have xBelow : below(x, z) {
+      exists k
+      exact way1
+    }
+    exact what_is_below_is_not_above xBelow
+  }
+  { rewrite way1
+    evaluate
+  }
+  { cases ranP as [level running]
+    have same := evaluation_has_one_value running way1
+    contradiction
+  }
+qed
+
+theorem insertion_keeps_a_notation :
+  forall l x w.
+    ordinal(l) -> ordinal(x) -> returns2(insertExponent, x, l, w)
+    -> ordinal(w) /\ (forall y. returns2(bounds, y, l, True) -> notAbove(x, y) -> returns2(bounds, y, w, True))
+proof
+  intro l
+  induction l as z zs forZ forZs
+  { intro x w lOk xOk
+    have computed : returns2(insertExponent, x, l, [x]) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    rewrite same
+    cases lOk as [level testing]
+    symex testing depth 4 opaque isOrdinal
+    split
+    { evaluate }
+    { intro top bounded xNotAbove
+      evaluate
+    }
+  }
+  { intro x w lOk xOk
+    cases the_parts_of_an_ordinal lOk as [zOk zsOk zBounds]
+    cases precedes_returns[x, z] as [p ranP]
+    by_cases p = True as isBelow
+    { rewrite isBelow in ranP
+      have computed : returns2(insertExponent, x, z :: zs, x :: z :: zs) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      have zNotAbove := what_is_below_is_not_above ranP
+      split
+      { evaluate }
+      { intro top bounded xNotAbove
+        evaluate
+      }
+    }
+    { cases insertExponent_returns[zs, x] as [w1 ran1]
+      have computed : returns2(insertExponent, x, z :: zs, z :: w1) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      cases forZs[x, w1] zsOk xOk ran1 as [w1Ok w1Keeps]
+      have xNotAbove := of_two_notations_not_below_the_other_is_no_greater[x, z, p] xOk zOk ranP isBelow
+      have zBoundsW1 := w1Keeps[z] zBounds xNotAbove
+      split
+      { evaluate }
+      { intro top bounded yNotAbove
+        cases bounded as [level bounding]
+        symex bounding depth 6 opaque atMost
+        evaluate
+      }
+    }
+  }
+qed
+
+theorem insertion_of_copies_keeps_a_notation :
+  forall m x l w. ordinal(l) -> ordinal(x) -> returns3(insertCopies, x, m, l, w) -> ordinal(w)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro x l w lOk xOk
+    have computed : returns3(insertCopies, x, m, l, l) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    rewrite same
+    exact lOk
+  }
+  { intro x l w lOk xOk
+    cases insertCopies_returns[tail, x, l] as [w1 ran1]
+    cases insertExponent_returns[w1, x] as [w2 ran2]
+    have w1Ok := forTail[x, l, w1] lOk xOk ran1
+    cases insertion_keeps_a_notation[w1, x, w2] w1Ok xOk ran2 as [w2Ok w2Keeps]
+    by_cases head = S as isS
+    { rewrite isS
+      have computed : returns3(insertCopies, x, S :: tail, l, w2) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      exact w2Ok
+    }
+    { have computed : returns3(insertCopies, x, head :: tail, l, l) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      exact lOk
+    }
+  }
+qed
+
+theorem removal_keeps_a_notation :
+  forall l i w.
+    ordinal(l) -> returns2(removeAt, i, l, w)
+    -> ordinal(w) /\ (forall y. returns2(bounds, y, l, True) -> returns2(bounds, y, w, True))
+proof
+  intro l
+  induction l as y ys forY forYs
+  { intro i w lOk
+    have computed : returns2(removeAt, i, l, l) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    rewrite same
+    split
+    { exact lOk }
+    { intro top bounded
+      exact bounded
+    }
+  }
+  { intro i w lOk
+    cases the_parts_of_an_ordinal lOk as [yOk ysOk yBounds]
+    cases a_tree_is_a_pair_or_not[ys] as [z zs isYs]
+    { rewrite isYs in ysOk
+      rewrite isYs in yBounds
+      rewrite isYs
+      have zNotAbove : notAbove(z, y) {
+        cases yBounds as [level bounding]
+        symex bounding depth 6 opaque atMost
+        evaluate
+      }
+      cases a_tree_is_a_pair_or_not[i] as [iHead j isI]
+      { rewrite isI
+        by_cases iHead = S as isS
+        { rewrite isS
+          cases removeAt_returns[z :: zs, j] as [w1 ran1]
+          have computed : returns2(removeAt, S :: j, y :: z :: zs, y :: w1) { evaluate }
+          intro ran
+          have same := evaluates_one_value ran computed
+          rewrite same
+          have yIsYs : ys = z :: zs { exact isYs }
+          rewrite yIsYs in forYs
+          cases forYs[j, w1] ysOk ran1 as [w1Ok w1Keeps]
+          have yBoundsW1 := w1Keeps[y] yBounds
+          split
+          { evaluate }
+          { intro top bounded
+            cases bounded as [level bounding]
+            symex bounding depth 6 opaque atMost
+            evaluate
+          }
+        }
+        { have computed : returns2(removeAt, iHead :: j, y :: z :: zs, z :: zs) { evaluate }
+          intro ran
+          have same := evaluates_one_value ran computed
+          rewrite same
+          split
+          { exact ysOk }
+          { intro top bounded
+            have yNotAbove : notAbove(y, top) {
+              cases bounded as [level bounding]
+              symex bounding depth 6 opaque atMost
+              evaluate
+            }
+            have further := not_above_is_transitive zNotAbove yNotAbove
+            evaluate
+          }
+        }
+      }
+      { have computed : returns2(removeAt, i, y :: z :: zs, z :: zs) { evaluate }
+        intro ran
+        have same := evaluates_one_value ran computed
+        rewrite same
+        split
+        { exact ysOk }
+        { intro top bounded
+          have yNotAbove : notAbove(y, top) {
+            cases bounded as [level bounding]
+            symex bounding depth 6 opaque atMost
+            evaluate
+          }
+          have further := not_above_is_transitive zNotAbove yNotAbove
+          evaluate
+        }
+      }
+    }
+    { have computed : returns2(removeAt, i, y :: ys, ys) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      split
+      { exact ysOk }
+      { intro top bounded
+        cases ysOk as [level testing]
+        symex testing depth 4 opaque isOrdinal
+        evaluate
+      }
+    }
+  }
+qed
+
+-- What changes goes below.
+
+theorem below_then_no_greater :
+  forall a b c. below(a, b) -> notAbove(b, c) -> below(a, c)
+proof
+  intro a b c first second
+  cases second as [level comparing]
+  symex comparing depth 6 opaque precedes
+  { exact first }
+  { have bBelow : below(b, c) { evaluate }
+    exact below_is_transitive first bBelow
+  }
+qed
+
+theorem a_member_of_a_notation :
+  forall ys y i c. ordinal(y :: ys) -> returns2(memberAt, i, y :: ys, c) -> ordinal(c) /\ notAbove(c, y)
+proof
+  intro ys
+  induction ys as z zs forZ forZs
+  { intro y i c lOk
+    have computed : returns2(memberAt, i, y :: ys, y) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    rewrite same
+    cases the_parts_of_an_ordinal lOk as [yOk ysOk yBounds]
+    split
+    { exact yOk }
+    { evaluate }
+  }
+  { intro y i c lOk
+    cases the_parts_of_an_ordinal lOk as [yOk zzsOk yBounds]
+    have zNotAbove : notAbove(z, y) {
+      cases yBounds as [level bounding]
+      symex bounding depth 6 opaque atMost
+      evaluate
+    }
+    cases a_tree_is_a_pair_or_not[i] as [iHead j isI]
+    { rewrite isI
+      by_cases iHead = S as isS
+      { rewrite isS
+        cases memberAt_returns[z :: zs, j] as [c1 ran1]
+        have computed : returns2(memberAt, S :: j, y :: z :: zs, c1) { evaluate }
+        intro ran
+        have same := evaluates_one_value ran computed
+        rewrite same
+        cases forZs[z, j, c1] zzsOk ran1 as [c1Ok c1NotAbove]
+        split
+        { exact c1Ok }
+        { exact not_above_is_transitive c1NotAbove zNotAbove }
+      }
+      { have computed : returns2(memberAt, iHead :: j, y :: z :: zs, y) { evaluate }
+        intro ran
+        have same := evaluates_one_value ran computed
+        rewrite same
+        split
+        { exact yOk }
+        { evaluate }
+      }
+    }
+    { have computed : returns2(memberAt, i, y :: z :: zs, y) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      split
+      { exact yOk }
+      { evaluate }
+    }
+  }
+qed
+
+theorem the_rest_of_a_notation_is_below_it : forall ys y. ordinal(y :: ys) -> below(ys, y :: ys)
+proof
+  intro ys
+  induction ys as z zs forZ forZs
+  { intro y lOk
+    evaluate
+  }
+  { intro y lOk
+    cases the_parts_of_an_ordinal lOk as [yOk zzsOk yBounds]
+    have zNotAbove : notAbove(z, y) {
+      cases yBounds as [level bounding]
+      symex bounding depth 6 opaque atMost
+      evaluate
+    }
+    cases zNotAbove as [level comparing]
+    symex comparing depth 6 opaque precedes
+    { exact below_after_the_same_exponent[z, zs, z :: zs] (forZs[z] zzsOk) }
+    { evaluate }
+  }
+qed
+
+theorem removal_goes_below :
+  forall ys y i w. ordinal(y :: ys) -> returns2(removeAt, i, y :: ys, w) -> below(w, y :: ys)
+proof
+  intro ys
+  induction ys as z zs forZ forZs
+  { intro y i w lOk
+    have computed : returns2(removeAt, i, y :: ys, ys) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    rewrite same
+    exact the_rest_of_a_notation_is_below_it[ys, y] lOk
+  }
+  { intro y i w lOk
+    cases the_parts_of_an_ordinal lOk as [yOk zzsOk yBounds]
+    cases a_tree_is_a_pair_or_not[i] as [iHead j isI]
+    { rewrite isI
+      by_cases iHead = S as isS
+      { rewrite isS
+        cases removeAt_returns[z :: zs, j] as [w1 ran1]
+        have computed : returns2(removeAt, S :: j, y :: z :: zs, y :: w1) { evaluate }
+        intro ran
+        have same := evaluates_one_value ran computed
+        rewrite same
+        exact below_after_the_same_exponent[y, w1, z :: zs] (forZs[z, j, w1] zzsOk ran1)
+      }
+      { have computed : returns2(removeAt, iHead :: j, y :: z :: zs, z :: zs) { evaluate }
+        intro ran
+        have same := evaluates_one_value ran computed
+        rewrite same
+        exact the_rest_of_a_notation_is_below_it[z :: zs, y] lOk
+      }
+    }
+    { have computed : returns2(removeAt, i, y :: z :: zs, z :: zs) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      exact the_rest_of_a_notation_is_below_it[z :: zs, y] lOk
+    }
+  }
+qed
+
+theorem inserting_after_a_greater_exponent :
+  forall m x z zs p w.
+    returns2(precedes, z, x, p) -> not (p = True) -> returns3(insertCopies, x, m, zs, w)
+    -> returns3(insertCopies, x, m, z :: zs, z :: w)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro x z zs p w ranP notBelow
+    have computed : returns3(insertCopies, x, m, zs, zs) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    rewrite same
+    evaluate
+  }
+  { intro x z zs p w ranP notBelow
+    cases insertCopies_returns[tail, x, zs] as [w1 ran1]
+    cases insertExponent_returns[w1, x] as [w2 ran2]
+    have further := forTail[x, z, zs, p, w1] ranP notBelow ran1
+    by_cases head = S as isS
+    { rewrite isS
+      have computed : returns3(insertCopies, x, S :: tail, zs, w2) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      evaluate
+    }
+    { have computed : returns3(insertCopies, x, head :: tail, zs, zs) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      evaluate
+    }
+  }
+qed
+
+theorem inserting_before_copies :
+  forall k x z zs.
+    returns2(precedes, z, x, True)
+    -> exists v. returns3(copiesBefore, x, k, z :: zs, v) /\ returns2(insertExponent, x, v, x :: v)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro x z zs ranP
+    exists (z :: zs)
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { intro x z zs ranP
+    cases forTail[x, z, zs] ranP as [v1 ranV1 inserted]
+    by_cases head = S as isS
+    { rewrite isS
+      cases precedes_returns[x, x] as [q ranQ]
+      have notTrue : not (q = True) {
+        intro isTrue
+        rewrite isTrue in ranQ
+        exact nothing_is_below_itself[x] ranQ
+      }
+      exists (x :: v1)
+      split
+      { evaluate }
+      { evaluate }
+    }
+    { exists (z :: zs)
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+qed
+
+theorem copies_go_before_a_lesser_exponent :
+  forall m x z zs.
+    returns2(precedes, z, x, True)
+    -> exists w. returns3(insertCopies, x, m, z :: zs, w) /\ returns3(copiesBefore, x, m, z :: zs, w)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro x z zs ranP
+    exists (z :: zs)
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { intro x z zs ranP
+    cases forTail[x, z, zs] ranP as [w1 ranIns1 ranCop1]
+    by_cases head = S as isS
+    { rewrite isS
+      cases inserting_before_copies[tail, x, z, zs] ranP as [v ranV inserted]
+      have same := evaluates_one_value ranV ranCop1
+      rewrite same in inserted
+      exists (x :: w1)
+      split
+      { evaluate }
+      { evaluate }
+    }
+    { exists (z :: zs)
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+qed
+
+theorem inserting_below_one_power :
+  forall l x y w. below(x, y) -> below(l, [y]) -> returns2(insertExponent, x, l, w) -> below(w, [y])
+proof
+  intro l x y w xBelow lBelow
+  cases a_tree_is_a_pair_or_not[l] as [v vs isL]
+  { rewrite isL in lBelow
+    rewrite isL
+    have vBelow : below(v, y) {
+      cases lBelow as [level comparing]
+      symex comparing depth 8 opaque precedes
+      { evaluate }
+      { have vsBelow : below(vs, Nil) { evaluate }
+        have never := nothing_is_below_zero[vs] vsBelow
+        contradiction
+      }
+    }
+    cases precedes_returns[x, v] as [p ranP]
+    by_cases p = True as isBelow
+    { rewrite isBelow in ranP
+      have computed : returns2(insertExponent, x, v :: vs, x :: v :: vs) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      evaluate
+    }
+    { cases insertExponent_returns[vs, x] as [w1 ran1]
+      have computed : returns2(insertExponent, x, v :: vs, v :: w1) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      evaluate
+    }
+  }
+  { have computed : returns2(insertExponent, x, l, [x]) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    rewrite same
+    evaluate
+  }
+qed
+
+theorem copies_into_nothing_are_below_one_power :
+  forall m x y w. below(x, y) -> returns3(insertCopies, x, m, Nil, w) -> below(w, [y])
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro x y w xBelow
+    have computed : returns3(insertCopies, x, m, Nil, Nil) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    rewrite same
+    evaluate
+  }
+  { intro x y w xBelow
+    cases insertCopies_returns[tail, x, Nil] as [w1 ran1]
+    have w1Below := forTail[x, y, w1] xBelow ran1
+    cases insertExponent_returns[w1, x] as [w2 ran2]
+    have w2Below := inserting_below_one_power[w1, x, y, w2] xBelow w1Below ran2
+    by_cases head = S as isS
+    { rewrite isS
+      have computed : returns3(insertCopies, x, S :: tail, Nil, w2) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      exact w2Below
+    }
+    { have computed : returns3(insertCopies, x, head :: tail, Nil, Nil) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      evaluate
+    }
+  }
+qed
+
+theorem copies_before_lesser_exponents_are_below :
+  forall m x z zs y ys w.
+    below(x, y) -> below(z, y) -> returns3(copiesBefore, x, m, z :: zs, w) -> below(w, y :: ys)
+proof
+  intro m x z zs y ys w xBelow zBelow
+  cases a_tree_is_a_pair_or_not[m] as [mHead k isM]
+  { rewrite isM
+    by_cases mHead = S as isS
+    { rewrite isS
+      cases copiesBefore_returns[k, x, z :: zs] as [w1 ran1]
+      have computed : returns3(copiesBefore, x, S :: k, z :: zs, x :: w1) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      evaluate
+    }
+    { have computed : returns3(copiesBefore, x, mHead :: k, z :: zs, z :: zs) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      evaluate
+    }
+  }
+  { have computed : returns3(copiesBefore, x, m, z :: zs, z :: zs) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    rewrite same
+    evaluate
+  }
+qed
+
+-- Copies of an exponent below the first of a notation, put into the
+-- rest, give a notation below it.
+theorem copies_of_a_lesser_exponent_go_below_a_notation :
+  forall l y x m w.
+    ordinal(y :: l) -> ordinal(x) -> below(x, y) -> returns3(insertCopies, x, m, l, w) -> below(w, y :: l)
+proof
+  intro l
+  induction l as z zs forZ forZs
+  { intro y x m w lOk xOk xBelow ran
+    cases the_parts_of_an_ordinal lOk as [yOk restOk yBounds]
+    cases restOk as [level testing]
+    symex testing depth 4 opaque isOrdinal
+    exact copies_into_nothing_are_below_one_power[m, x, y, w] xBelow ran
+  }
+  { intro y x m w lOk xOk xBelow
+    cases the_parts_of_an_ordinal lOk as [yOk zzsOk yBounds]
+    have zNotAbove : notAbove(z, y) {
+      cases yBounds as [level bounding]
+      symex bounding depth 6 opaque atMost
+      evaluate
+    }
+    cases precedes_returns[x, z] as [p ranP]
+    by_cases p = True as isBelow
+    { rewrite isBelow in ranP
+      cases copies_go_before_a_lesser_exponent[m, x, z, zs] ranP as [w2 ranIns ranCop]
+      intro ran
+      have same := evaluates_one_value ran ranIns
+      rewrite same
+      have zBelow := below_is_transitive ranP xBelow
+      exact copies_before_lesser_exponents_are_below[m, x, z, zs, y, z :: zs, w2] xBelow zBelow ranCop
+    }
+    { cases insertCopies_returns[m, x, zs] as [w1 ran1]
+      have passed := inserting_after_a_greater_exponent[m, x, z, zs, p, w1] ranP isBelow ran1
+      intro ran
+      have same := evaluates_one_value ran passed
+      rewrite same
+      cases zNotAbove as [level comparing]
+      symex comparing depth 6 opaque precedes
+      { exact below_after_the_same_exponent[z, w1, z :: zs] (forZs[z, x, m, w1] zzsOk xOk xBelow ran1) }
+      { evaluate }
+    }
+  }
+qed
+
+-- So do copies of an exponent below a member put in its place.
+theorem replacing_a_member_by_lesser_copies_goes_below :
+  forall ys y i c x m w1 w.
+    ordinal(y :: ys) -> ordinal(x) -> returns2(memberAt, i, y :: ys, c) -> below(x, c)
+    -> returns2(removeAt, i, y :: ys, w1) -> returns3(insertCopies, x, m, w1, w)
+    -> below(w, y :: ys)
+proof
+  intro ys
+  induction ys as z zs forZ forZs
+  { intro y i c x m w1 w lOk xOk
+    have computedC : returns2(memberAt, i, y :: ys, y) { evaluate }
+    have computedW1 : returns2(removeAt, i, y :: ys, ys) { evaluate }
+    intro ranC xBelow ranW1 ranW
+    have sameC := evaluates_one_value ranC computedC
+    have sameW1 := evaluates_one_value ranW1 computedW1
+    rewrite sameC in xBelow
+    rewrite sameW1 in ranW
+    exact copies_of_a_lesser_exponent_go_below_a_notation[ys, y, x, m, w] lOk xOk xBelow ranW
+  }
+  { intro y i c x m w1 w lOk xOk
+    cases the_parts_of_an_ordinal lOk as [yOk zzsOk yBounds]
+    have zNotAbove : notAbove(z, y) {
+      cases yBounds as [level bounding]
+      symex bounding depth 6 opaque atMost
+      evaluate
+    }
+    cases a_tree_is_a_pair_or_not[i] as [iHead j isI]
+    { rewrite isI
+      by_cases iHead = S as isS
+      { rewrite isS
+        cases memberAt_returns[z :: zs, j] as [c1 ranC1]
+        cases removeAt_returns[z :: zs, j] as [r1 ranR1]
+        have computedC : returns2(memberAt, S :: j, y :: z :: zs, c1) { evaluate }
+        have computedW1 : returns2(removeAt, S :: j, y :: z :: zs, y :: r1) { evaluate }
+        intro ranC xBelow ranW1 ranW
+        have sameC := evaluates_one_value ranC computedC
+        have sameW1 := evaluates_one_value ranW1 computedW1
+        rewrite sameC in xBelow
+        rewrite sameW1 in ranW
+        cases a_member_of_a_notation[zs, z, j, c1] zzsOk ranC1 as [c1Ok c1NotAbove]
+        have xBelowZ := below_then_no_greater xBelow c1NotAbove
+        have xBelowY := below_then_no_greater xBelowZ zNotAbove
+        cases precedes_returns[x, y] as [p ranP]
+        have notTrue : not (p = True) {
+          intro isTrue
+          rewrite isTrue in ranP
+          have bad := below_is_transitive ranP xBelowY
+          exact nothing_is_below_itself[y] bad
+        }
+        cases insertCopies_returns[m, x, r1] as [w2 ranW2]
+        have passed := inserting_after_a_greater_exponent[m, x, y, r1, p, w2] ranP notTrue ranW2
+        have sameW := evaluates_one_value ranW passed
+        rewrite sameW
+        have lower := forZs[z, j, c1, x, m, r1, w2] zzsOk xOk ranC1 xBelow ranR1 ranW2
+        exact below_after_the_same_exponent[y, w2, z :: zs] lower
+      }
+      { have computedC : returns2(memberAt, iHead :: j, y :: z :: zs, y) { evaluate }
+        have computedW1 : returns2(removeAt, iHead :: j, y :: z :: zs, z :: zs) { evaluate }
+        intro ranC xBelow ranW1 ranW
+        have sameC := evaluates_one_value ranC computedC
+        have sameW1 := evaluates_one_value ranW1 computedW1
+        rewrite sameC in xBelow
+        rewrite sameW1 in ranW
+        exact copies_of_a_lesser_exponent_go_below_a_notation[z :: zs, y, x, m, w] lOk xOk xBelow ranW
+      }
+    }
+    { have computedC : returns2(memberAt, i, y :: z :: zs, y) { evaluate }
+      have computedW1 : returns2(removeAt, i, y :: z :: zs, z :: zs) { evaluate }
+      intro ranC xBelow ranW1 ranW
+      have sameC := evaluates_one_value ranC computedC
+      have sameW1 := evaluates_one_value ranW1 computedW1
+      rewrite sameC in xBelow
+      rewrite sameW1 in ranW
+      exact copies_of_a_lesser_exponent_go_below_a_notation[z :: zs, y, x, m, w] lOk xOk xBelow ranW
+    }
+  }
+qed
+
+-- A cut always returns, and on a hydra that is not dead it leaves a
+-- hydra below it. Both by induction on the hydra, for it and for each
+-- of its subtrees at once.
+
+theorem choices_return :
+  forall path. exists i rest. returns1(firstChoice, path, i) /\ returns1(laterChoices, path, rest)
+proof
+  intro path
+  cases a_tree_is_a_pair_or_not[path] as [i rest isPath]
+  { rewrite isPath
+    exists i rest
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { exists 0 Nil
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+define cutReturns(t) := forall n path. exists w. returns3(cutHead, n, path, t, w)
+
+define everyMemberCutReturns(t) := forall i c. returns2(memberAt, i, t, c) -> cutReturns(c)
+
+theorem the_members_of_a_pair :
+  forall x xs i c.
+    returns2(memberAt, i, x :: xs, c) -> c = x \/ (exists j. returns2(memberAt, j, xs, c))
+proof
+  intro x xs i c
+  cases a_tree_is_a_pair_or_not[xs] as [z zs isXs]
+  { rewrite isXs
+    cases a_tree_is_a_pair_or_not[i] as [iHead j isI]
+    { rewrite isI
+      by_cases iHead = S as isS
+      { rewrite isS
+        cases memberAt_returns[z :: zs, j] as [c1 ran1]
+        have computed : returns2(memberAt, S :: j, x :: z :: zs, c1) { evaluate }
+        intro ran
+        have same := evaluates_one_value ran computed
+        rewrite same
+        right
+        exists j
+        exact ran1
+      }
+      { have computed : returns2(memberAt, iHead :: j, x :: z :: zs, x) { evaluate }
+        intro ran
+        have same := evaluates_one_value ran computed
+        left
+        exact same
+      }
+    }
+    { have computed : returns2(memberAt, i, x :: z :: zs, x) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      left
+      exact same
+    }
+  }
+  { have computed : returns2(memberAt, i, x :: xs, x) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    left
+    exact same
+  }
+qed
+
+theorem cutHead_returns : forall t. cutReturns(t) /\ everyMemberCutReturns(t)
+proof
+  intro t
+  induction t as x xs forX forXs
+  { split
+    { intro n path
+      cases choices_return[path] as [i rest ranI ranRest]
+      exists t
+      evaluate
+    }
+    { intro i c
+      have computed : returns2(memberAt, i, t, Nil) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      intro n path
+      cases choices_return[path] as [i2 rest ranI ranRest]
+      exists Nil
+      evaluate
+    }
+  }
+  { cases forX as [xReturns xMembers]
+    cases forXs as [xsReturns xsMembers]
+    have members : everyMemberCutReturns(x :: xs) {
+      intro i c ran
+      have which := the_members_of_a_pair[x, xs, i, c] ran
+      cases which
+      { rewrite which1
+        exact xReturns
+      }
+      { have inTail : returns2(memberAt, j, xs, c) {
+          exists k
+          exact which1
+        }
+        exact xsMembers[j, c] inTail
+      }
+    }
+    split
+    { intro n path
+      cases choices_return[path] as [i rest ranI ranRest]
+      cases memberAt_returns[x :: xs, i] as [c ranC]
+      cases removeAt_returns[x :: xs, i] as [r ranR]
+      by_cases c = Nil as isNil
+      { rewrite isNil in ranC
+        exists r
+        evaluate
+      }
+      { cases choices_return[rest] as [j rest2 ranJ ranRest2]
+        cases memberAt_returns[c, j] as [d ranD]
+        by_cases d = Nil as dNil
+        { rewrite dNil in ranD
+          cases removeAt_returns[c, j] as [c2 ranC2]
+          cases insertCopies_returns[S :: n, c2, r] as [w ranW]
+          exists w
+          evaluate
+        }
+        { cases (members[i, c] ranC)[n, rest] as [c3 ranC3]
+          cases insertExponent_returns[r, c3] as [w ranW]
+          exists w
+          evaluate
+        }
+      }
+    }
+    { exact members }
+  }
+qed
+
+define cutGoesBelow(t) :=
+  forall n path w.
+    ordinal(t) -> not (t = Nil) -> returns3(cutHead, n, path, t, w) -> below(w, t) /\ ordinal(w)
+
+define everyMemberCuts(t) := forall i c. returns2(memberAt, i, t, c) -> cutGoesBelow(c)
+
+theorem a_cut_leaves_a_hydra_below : forall t. cutGoesBelow(t) /\ everyMemberCuts(t)
+proof
+  intro t
+  induction t as x xs forX forXs
+  { split
+    { intro n path w tOk notNil
+      cases tOk as [level testing]
+      symex testing depth 4 opaque isOrdinal
+    }
+    { intro i c
+      have computed : returns2(memberAt, i, t, Nil) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      intro n path w cOk notNil
+      have refl : Nil = Nil { reflexivity }
+      have never := notNil refl
+      contradiction
+    }
+  }
+  { cases forX as [xCuts xMembers]
+    cases forXs as [xsCuts xsMembers]
+    have members : everyMemberCuts(x :: xs) {
+      intro i c ran
+      have which := the_members_of_a_pair[x, xs, i, c] ran
+      cases which
+      { rewrite which1
+        exact xCuts
+      }
+      { have inTail : returns2(memberAt, j, xs, c) {
+          exists k
+          exact which1
+        }
+        exact xsMembers[j, c] inTail
+      }
+    }
+    split
+    { intro n path w tOk notNil
+      cases choices_return[path] as [i rest ranI ranRest]
+      cases memberAt_returns[x :: xs, i] as [c ranC]
+      cases removeAt_returns[x :: xs, i] as [r ranR]
+      cases removal_keeps_a_notation[x :: xs, i, r] tOk ranR as [rOk rKeeps]
+      cases a_member_of_a_notation[xs, x, i, c] tOk ranC as [cOk cNotAbove]
+      by_cases c = Nil as isNil
+      { rewrite isNil in ranC
+        have computed : returns3(cutHead, n, path, x :: xs, r) { evaluate }
+        intro ran
+        have same := evaluates_one_value ran computed
+        rewrite same
+        split
+        { exact removal_goes_below[xs, x, i, r] tOk ranR }
+        { exact rOk }
+      }
+      { cases a_tree_is_a_pair_or_not[c] as [cHead cTail isC]
+        { cases choices_return[rest] as [j rest2 ranJ ranRest2]
+          cases memberAt_returns[c, j] as [d ranD]
+          by_cases d = Nil as dNil
+          { rewrite dNil in ranD
+            cases removeAt_returns[c, j] as [c2 ranC2]
+            cases insertCopies_returns[S :: n, c2, r] as [w2 ranW2]
+            have computed : returns3(cutHead, n, path, x :: xs, w2) { evaluate }
+            intro ran
+            have same := evaluates_one_value ran computed
+            rewrite same
+            rewrite isC in cOk
+            rewrite isC in ranC2
+            rewrite isC in ranC
+            have c2Below := removal_goes_below[cTail, cHead, j, c2] cOk ranC2
+            cases removal_keeps_a_notation[cHead :: cTail, j, c2] cOk ranC2 as [c2Ok c2Keeps]
+            split
+            { exact replacing_a_member_by_lesser_copies_goes_below[xs, x, i, cHead :: cTail, c2, S :: n, r, w2]
+                tOk c2Ok ranC c2Below ranR ranW2
+            }
+            { exact insertion_of_copies_keeps_a_notation[S :: n, c2, r, w2] rOk c2Ok ranW2 }
+          }
+          { cases cutHead_returns[c] as [cReturns cMembersReturn]
+            cases cReturns[n, rest] as [c3 ranC3]
+            cases insertExponent_returns[r, c3] as [w2 ranW2]
+            have computed : returns3(cutHead, n, path, x :: xs, w2) { evaluate }
+            intro ran
+            have same := evaluates_one_value ran computed
+            rewrite same
+            cases (members[i, c] ranC)[n, rest, c3] cOk isNil ranC3 as [c3Below c3Ok]
+            have asCopies : returns3(insertCopies, c3, 1, r, w2) { evaluate }
+            split
+            { exact replacing_a_member_by_lesser_copies_goes_below[xs, x, i, c, c3, 1, r, w2]
+                tOk c3Ok ranC c3Below ranR asCopies
+            }
+            { cases insertion_keeps_a_notation[r, c3, w2] rOk c3Ok ranW2 as [wOk wKeeps]
+              exact wOk
+            }
+          }
+        }
+        { cases cOk as [level testing]
+          symex testing depth 4 opaque isOrdinal
+        }
+      }
+    }
+    { exact members }
+  }
+qed
