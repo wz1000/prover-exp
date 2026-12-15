@@ -146,6 +146,7 @@ import Shared.Difference.Pullback
 import Shared.Difference.Requirement
 import Shared.Difference.Score
 import Shared.Difference.Selection
+import Shared.Difference.Separation.Order
 import Shared.Difference.Translation
 import Shared.Evaluation.Certificate
 import Shared.Evaluation.Completeness
