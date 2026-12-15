@@ -143,10 +143,11 @@ open Completion
 First : ∀ {R} → Completion R → Set
 First {R} C = (∀ s → s < decided C → ¬ BothOdd R s) × (∀ s → decided C ≤ s → s < completed C → ¬ EvenAt R s)
 
--- The next round's reports lie at or below the even rank that completed a round.
+-- The next round's reports, once it reports, lie at or below the even rank
+-- that completed a round.
 Chained : (ℕ → Round) → Set
 Chained R = ∀ k (C : Completion (R k)) → First C →
-  ∀ i s → ∃ λ a → report (R (suc k)) i s ≡ just a × a ≤ evenRank C
+  ∀ i s a → report (R (suc k)) i s ≡ just a → a ≤ evenRank C
 
 -- With excluded middle, a completion gives a first one.
 private
@@ -175,9 +176,9 @@ firstOf lem {R} C with least lem (BothOdd R) (decided C) (odds C)
 private
   chain : ∀ {R} → Chained R → ∀ k (C : Completion (R k)) → First C → (C′ : Completion (R (suc k))) →
     suc (suc (oddRank C′)) ≤ oddRank C
-  chain {R} ch k C f C′ with ch k C f (negative (R (suc k))) (decided C′)
-  ... | a , ea , ae with trans (sym ea) (proj₁ (proj₂ (odds C′ (negative (R (suc k))))))
-  ...   | refl = ≤-trans (s≤s (≤∧≢⇒< ae odd≢)) (falls C)
+  chain {R} ch k C f C′ with ch k C f (negative (R (suc k))) (decided C′) _
+    (proj₁ (proj₂ (odds C′ (negative (R (suc k))))))
+  ... | ae = ≤-trans (s≤s (≤∧≢⇒< ae odd≢)) (falls C)
     where
       odd≢ : oddRank C′ ≢ evenRank C
       odd≢ = differ (proj₂ (proj₂ (odds C′ (negative (R (suc k)))))) (proj₂ (proj₂ (evens C)))
