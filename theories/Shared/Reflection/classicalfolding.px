@@ -1,0 +1,557 @@
+-- The rules of evaluation are classically sound. What evaluation unfolds
+-- to is made of equations, evaluations, denials, conjunctions,
+-- disjunctions, existentials and universals of denials; on such a formula
+-- classical truth is truth not being false. So it is classically true
+-- exactly when evaluation does not fail to hold.
+
+import classicalsequents
+import folding
+
+-- A formula denied, under any universals.
+def rec isDenial = fun p -> case p of { Imp a b -> b == Bot ; All a -> isDenial a ; _ -> False }
+
+-- A formula of the shape of what evaluation unfolds to.
+def rec isClausal = fun p ->
+  case p of
+    { Equal s t -> True
+    ; Atomic q ts -> True
+    ; Imp a b -> both (isClausal a) (b == Bot)
+    ; And a b -> both (isClausal a) (isClausal b)
+    ; Or a b -> both (isClausal a) (isClausal b)
+    ; All a -> both (isClausal a) (isDenial a)
+    ; Ex a -> isClausal a
+    ; Bot -> True
+    ; _ -> False
+    }
+
+-- A denial is true when it is not false.
+
+define deniedStably(p) :=
+  returns1(isDenial, p, True) -> shaped(p)
+  -> forall bs fs. not not trueIn(bs, fs, p) -> trueIn(bs, fs, p)
+
+define deniedStablyWithin(t) :=
+  deniedStably(t)
+  /\ (forall a r. t = a :: r -> deniedStably(a))
+  /\ (forall a b r. t = a :: b :: r -> deniedStably(b))
+
+theorem a_denial_is_stable_within : forall t. deniedStablyWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro denial hasShape bs fs notNot
+      cases denial as [level testing]
+      symex testing depth 8 opaque isDenial
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headStable headFirst headSecond]
+    cases forTail as [tailStable tailFirst tailSecond]
+    split
+    { intro denial hasShape bs fs notNot
+      cases denial as [level testing]
+      symex testing depth 8 opaque isDenial
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases the_parts_of_an_implication_are_shaped hasShape as [shapedOne shapedTwo]
+        cases a_denial_is_true_when_the_formula_is_not[bs, fs, one] shapedOne as [deny undeny]
+        apply undeny
+        intro trueOne
+        apply notNot
+        intro denied
+        exact deny denied trueOne
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne := the_body_of_a_universal_is_shaped hasShape
+        have denialOne : returns1(isDenial, one, True) { evaluate }
+        have stableOne := (tailFirst isTail) denialOne shapedOne
+        have each : forall any. trueIn(any :: bs, fs, one) {
+          intro any
+          apply stableOne[any :: bs, fs]
+          intro notOne
+          apply notNot
+          intro allTrue
+          exact notOne (a_true_universal_is_true_of_each shapedOne allTrue)[any]
+        }
+        exact what_is_true_of_each_is_a_true_universal shapedOne each
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headStable
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem a_denial_is_stable :
+  forall p bs fs.
+    returns1(isDenial, p, True) -> shaped(p) -> not not trueIn(bs, fs, p) -> trueIn(bs, fs, p)
+proof
+  intro p bs fs denial shapedP
+  cases a_denial_is_stable_within[p] as [whole first second]
+  exact (whole denial shapedP)[bs, fs]
+qed
+
+-- Such a formula is classically true exactly when it is not false.
+
+define clausallyTrue(p) :=
+  returns1(isClausal, p, True) -> shaped(p)
+  -> forall bs fs.
+       (classicallyTrue(bs, fs, p) -> not not trueIn(bs, fs, p))
+       /\ (not not trueIn(bs, fs, p) -> classicallyTrue(bs, fs, p))
+
+define clausallyTrueWithin(t) :=
+  clausallyTrue(t)
+  /\ (forall a r. t = a :: r -> clausallyTrue(a))
+  /\ (forall a b r. t = a :: b :: r -> clausallyTrue(b))
+
+theorem a_clausal_formula_is_classically_true_when_it_is_not_false_within :
+  forall t. clausallyTrueWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro clausal hasShape bs fs
+      cases clausal as [level testing]
+      symex testing depth 10 opaque isClausal isDenial
+      split
+      { intro claimed
+        have never := what_is_false_is_not_classically_true[bs, fs] claimed
+        contradiction
+      }
+      { intro notNot
+        have never := notNot what_is_false_is_not_true[bs, fs]
+        contradiction
+      }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headTrue headFirst headSecond]
+    cases forTail as [tailTrue tailFirst tailSecond]
+    split
+    { intro clausal hasShape bs fs
+      cases clausal as [level testing]
+      symex testing depth 10 opaque isClausal isDenial
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        exact an_equation_is_classically_true_when_it_is_not_false[bs, fs, one, two]
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        exact a_predicate_is_classically_true_when_it_is_not_false[bs, fs, one, two] hasShape
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases the_parts_of_an_implication_are_shaped hasShape as [shapedOne botShaped]
+        have clausalOne : returns1(isClausal, one, True) { evaluate }
+        have truthOne := (tailFirst isTail) clausalOne shapedOne
+        cases an_implication_is_classically_true_when_it_passes_on[bs, fs, one, Bot]
+            shapedOne botShaped
+          as [forthImp backImp]
+        cases a_denial_is_true_when_the_formula_is_not[bs, fs, one] shapedOne as [deny undeny]
+        cases truthOne[bs, fs] as [forthOne backOne]
+        split
+        { intro claimed notDenied
+          apply notDenied
+          apply undeny
+          intro trueOne
+          have claimedOne : classicallyTrue(bs, fs, one) {
+            apply backOne
+            intro notOne
+            exact notOne trueOne
+          }
+          exact what_is_false_is_not_classically_true[bs, fs] (forthImp claimed claimedOne)
+        }
+        { intro notNotDenied
+          apply backImp
+          intro claimedOne
+          have notDenied : not trueIn(bs, fs, Imp one Bot) {
+            intro denied
+            apply forthOne claimedOne
+            intro trueOne
+            exact deny denied trueOne
+          }
+          have never := notNotDenied notDenied
+          contradiction
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases the_parts_of_a_conjunction_are_shaped hasShape as [shapedOne shapedTwo]
+        have clausalOne : returns1(isClausal, one, True) { evaluate }
+        have clausalTwo : returns1(isClausal, two, True) { evaluate }
+        have truthOne := (tailFirst isTail) clausalOne shapedOne
+        have truthTwo := (tailSecond isTail) clausalTwo shapedTwo
+        cases a_conjunction_is_classically_true_when_both_are[bs, fs, one, two] shapedOne shapedTwo
+          as [forthAnd backAnd]
+        cases truthOne[bs, fs] as [forthOne backOne]
+        cases truthTwo[bs, fs] as [forthTwo backTwo]
+        split
+        { intro claimed notBoth
+          cases forthAnd claimed as [claimedOne claimedTwo]
+          apply forthOne claimedOne
+          intro trueOne
+          apply forthTwo claimedTwo
+          intro trueTwo
+          exact notBoth (both_true_make_a_true_conjunction shapedOne shapedTwo trueOne trueTwo)
+        }
+        { intro notNot
+          have claimedOne : classicallyTrue(bs, fs, one) {
+            apply backOne
+            intro notOne
+            apply notNot
+            intro bothTrue
+            cases a_true_conjunction_has_both shapedOne shapedTwo bothTrue as [trueOne trueTwo]
+            exact notOne trueOne
+          }
+          have claimedTwo : classicallyTrue(bs, fs, two) {
+            apply backTwo
+            intro notTwo
+            apply notNot
+            intro bothTrue
+            cases a_true_conjunction_has_both shapedOne shapedTwo bothTrue as [trueOne trueTwo]
+            exact notTwo trueTwo
+          }
+          exact backAnd claimedOne claimedTwo
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases the_parts_of_a_disjunction_are_shaped hasShape as [shapedOne shapedTwo]
+        have clausalOne : returns1(isClausal, one, True) { evaluate }
+        have clausalTwo : returns1(isClausal, two, True) { evaluate }
+        have truthOne := (tailFirst isTail) clausalOne shapedOne
+        have truthTwo := (tailSecond isTail) clausalTwo shapedTwo
+        cases
+            a_disjunction_is_classically_true_when_the_two_are_not_both_false[bs, fs, one, two]
+              shapedOne shapedTwo
+          as [forthOr backOr]
+        cases truthOne[bs, fs] as [forthOne backOne]
+        cases truthTwo[bs, fs] as [forthTwo backTwo]
+        split
+        { intro claimed notOr
+          apply forthOr claimed
+          split
+          { intro claimedOne
+            apply forthOne claimedOne
+            intro trueOne
+            exact notOr (the_first_true_makes_a_true_disjunction shapedOne shapedTwo trueOne)
+          }
+          { intro claimedTwo
+            apply forthTwo claimedTwo
+            intro trueTwo
+            exact notOr (the_second_true_makes_a_true_disjunction shapedOne shapedTwo trueTwo)
+          }
+        }
+        { intro notNot
+          apply backOr
+          intro neither
+          cases neither as [notOne notTwo]
+          apply notNot
+          intro orTrue
+          cases a_true_disjunction_has_one shapedOne shapedTwo orTrue as [type1 ran1 standing1]
+          { have trueOne : trueIn(bs, fs, one) {
+              exists type1
+              split
+              { exact ran1 }
+              { exact standing1 }
+            }
+            apply notOne
+            apply backOne
+            intro notTrueOne
+            exact notTrueOne trueOne
+          }
+          { have trueTwo : trueIn(bs, fs, two) {
+              exists type1
+              split
+              { exact ran1 }
+              { exact standing1 }
+            }
+            apply notTwo
+            apply backTwo
+            intro notTrueTwo
+            exact notTrueTwo trueTwo
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne := the_body_of_a_universal_is_shaped hasShape
+        have clausalOne : returns1(isClausal, one, True) { evaluate }
+        have denialOne : returns1(isDenial, one, True) { evaluate }
+        have truthOne := (tailFirst isTail) clausalOne shapedOne
+        cases a_universal_is_classically_true_when_its_body_is_of_each[bs, fs, one] shapedOne
+          as [forthAll backAll]
+        split
+        { intro claimed notAll
+          apply notAll
+          have each : forall any. trueIn(any :: bs, fs, one) {
+            intro any
+            cases truthOne[any :: bs, fs] as [forthOne backOne]
+            apply a_denial_is_stable[one, any :: bs, fs] denialOne shapedOne
+            exact forthOne (forthAll claimed)[any]
+          }
+          exact what_is_true_of_each_is_a_true_universal shapedOne each
+        }
+        { intro notNot
+          apply backAll
+          intro any
+          cases truthOne[any :: bs, fs] as [forthOne backOne]
+          apply backOne
+          intro notOne
+          apply notNot
+          intro allTrue
+          exact notOne (a_true_universal_is_true_of_each shapedOne allTrue)[any]
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne := the_body_of_an_existential_is_shaped hasShape
+        have clausalOne : returns1(isClausal, one, True) { evaluate }
+        have truthOne := (tailFirst isTail) clausalOne shapedOne
+        cases
+            an_existential_is_classically_true_when_its_body_is_not_false_of_each[bs, fs, one]
+              shapedOne
+          as [forthEx backEx]
+        split
+        { intro claimed notEx
+          apply forthEx claimed
+          intro any claimedOne
+          cases truthOne[any :: bs, fs] as [forthOne backOne]
+          apply forthOne claimedOne
+          intro trueOne
+          exact notEx (what_is_true_of_one_is_a_true_existential[bs, fs, one, any] shapedOne trueOne)
+        }
+        { intro notNot
+          apply backEx
+          intro none
+          apply notNot
+          intro exTrue
+          cases a_true_existential_is_true_of_one shapedOne exTrue as [any trueOne]
+          cases truthOne[any :: bs, fs] as [forthOne backOne]
+          apply none[any]
+          apply backOne
+          intro notOne
+          exact notOne trueOne
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headTrue
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem a_clausal_formula_is_classically_true_when_it_is_not_false :
+  forall p bs fs.
+    returns1(isClausal, p, True) -> shaped(p)
+    -> (classicallyTrue(bs, fs, p) -> not not trueIn(bs, fs, p))
+       /\ (not not trueIn(bs, fs, p) -> classicallyTrue(bs, fs, p))
+proof
+  intro p bs fs clausal shapedP
+  cases a_clausal_formula_is_classically_true_when_it_is_not_false_within[p]
+    as [whole first second]
+  exact (whole clausal shapedP)[bs, fs]
+qed
+
+-- What evaluation unfolds to, worked out at four terms, is of that shape.
+theorem what_evaluation_unfolds_to_is_clausal :
+  forall args h. returns1(length, args, 4) -> returns2(unfold, Evaluates, args, h)
+    -> returns1(isClausal, h, True)
+proof
+  intro args h counted
+  cases counted as [level counting]
+  symex counting depth 12
+  have isArgs : args = args { reflexivity }
+  find [term1, term2, term3, term4] = wholeArgs as argsParts
+  have computed :
+    exists w.
+      returns2(unfold, Evaluates, [term1, term2, term3, term4], w)
+      /\ returns1(isClausal, w, True) {
+    evaluate
+    evaluate
+  }
+  intro unfolded
+  cases computed as [w ran clausal]
+  have same := evaluates_one_value unfolded ran
+  rewrite same
+  exact clausal
+qed
+
+-- What evaluation unfolds to at closed arguments is classically true
+-- exactly when evaluation of what they stand for does not fail.
+theorem evaluation_unfolds_to_what_is_classically_true_when_it_does_not_fail :
+  forall args h fs k r c v.
+    termsScoped(0, args) -> returns1(length, args, 4) -> returns2(unfold, Evaluates, args, h)
+    -> returns3(valuesIn, Nil, fs, args, [k, r, c, v]) -> shaped(h)
+    -> (classicallyTrue(Nil, fs, h) -> not not Eval k r c v)
+       /\ (not not Eval k r c v -> classicallyTrue(Nil, fs, h))
+proof
+  intro args h fs k r c v closedArgs counted unfolded valued shapedH
+  have clausal := what_evaluation_unfolds_to_is_clausal counted unfolded
+  cases a_clausal_formula_is_classically_true_when_it_is_not_false[h, Nil, fs] clausal shapedH
+    as [forthH backH]
+  cases evaluation_unfolds_to_what_is_true_when_it_holds closedArgs counted unfolded valued
+    as [forth back]
+  split
+  { intro claimed notRun
+    apply forthH claimed
+    intro hTrue
+    exact notRun (forth hTrue)
+  }
+  { intro notNotRun
+    apply backH
+    intro notH
+    apply notNotRun
+    intro run
+    exact notH (back run)
+  }
+qed
+
+-- The rules of evaluation take classically sound sequents to classically
+-- sound ones.
+
+theorem folding_is_classically_sound :
+  forall args p g.
+    classicallySound(g, p) -> returns2(areTerms, 0, args, True) -> returns1(length, args, 4)
+    -> returns2(unfold, Evaluates, args, p) -> classicallySound(g, Atomic Evaluates args)
+proof
+  intro args p g premise areArgs counted unfolded
+  cases premise as [pGood gGood gFollows]
+  cases pGood as [pShaped pScoped]
+  have argsScoped := terms_are_scoped areArgs
+  have argsListed := terms_are_a_list areArgs
+  have atomShaped : shaped(Atomic Evaluates args) { evaluate }
+  split
+  { split
+    { evaluate }
+    { evaluate }
+  }
+  { split
+    { exact gGood }
+    { intro fs trueAll
+      have pTrue := gFollows[fs] trueAll
+      cases four_values[args, Nil, fs] counted as [k r c v valued]
+      cases evaluation_unfolds_to_what_is_classically_true_when_it_does_not_fail
+          argsScoped counted unfolded valued pShaped
+        as [forth back]
+      cases a_predicate_is_classically_true_when_it_is_not_false[Nil, fs, Evaluates, args]
+          atomShaped
+        as [atomForth atomBack]
+      cases an_evaluation_is_true_when_it_holds valued as [evalForth evalBack]
+      apply atomBack
+      intro notAtom
+      apply forth pTrue
+      intro run
+      exact notAtom (evalBack run)
+    }
+  }
+qed
+
+theorem unfolding_is_classically_sound :
+  forall q args a p g.
+    classicallySound(g, Atomic q args) -> returns1(arity, q, a) -> returns1(length, args, a)
+    -> returns2(unfold, q, args, p) -> classicallySound(g, p)
+proof
+  intro q args a p g premise takes counted unfolded
+  cases premise as [atomGood gGood gFollows]
+  cases atomGood as [atomShaped atomScoped]
+  cases a_shaped_atom_has_a_predicate_and_a_list atomShaped as [accepted argsListed]
+  have argsScoped := the_terms_of_a_scoped_atom atomScoped
+  cases unfold_returns_shaped accepted takes counted as [made ranMade pShaped]
+  have same := evaluates_one_value ranMade unfolded
+  rewrite same in pShaped
+  have pScoped := unfold_returns_scoped accepted takes counted argsScoped unfolded
+  split
+  { split
+    { exact pShaped }
+    { exact pScoped }
+  }
+  { split
+    { exact gGood }
+    { intro fs trueAll
+      have atomTrue := gFollows[fs] trueAll
+      by_cases q = Evaluates as isEvaluates
+      { rewrite isEvaluates in takes
+        rewrite isEvaluates in unfolded
+        rewrite isEvaluates in atomTrue
+        rewrite isEvaluates in atomShaped
+        cases a_predicate_is_classically_true_when_it_is_not_false[Nil, fs, Evaluates, args]
+            atomShaped
+          as [atomForth atomBack]
+        have four : returns1(arity, Evaluates, 4) { evaluate }
+        have sameArity := evaluates_one_value takes four
+        rewrite sameArity in counted
+        cases four_values[args, Nil, fs] counted as [k r c v valued]
+        cases evaluation_unfolds_to_what_is_classically_true_when_it_does_not_fail
+            argsScoped counted unfolded valued pShaped
+          as [forth back]
+        cases an_evaluation_is_true_when_it_holds valued as [evalForth evalBack]
+        apply back
+        intro notRun
+        apply atomForth atomTrue
+        intro trueAtom
+        exact notRun (evalForth trueAtom)
+      }
+      { cases a_predicate_is_classically_true_when_it_is_not_false[Nil, fs, q, args] atomShaped
+          as [atomForth atomBack]
+        have never := atomForth atomTrue (another_predicate_is_not_true[Nil, fs, q, args] isEvaluates)
+        contradiction
+      }
+    }
+  }
+qed
+
+theorem running_is_classically_sound :
+  forall budget env1 code1 value1 depth1 rest1.
+    returns3(run, budget, env1, code1, Done value1 depth1 rest1)
+    -> classicallySound(Nil, Atomic Evaluates [Const depth1, Const env1, Const code1, Const value1])
+proof
+  intro budget env1 code1 value1 depth1 rest1 ran
+  cases running_is_sound ran as [atomGood noneGood follows1]
+  split
+  { exact atomGood }
+  { split
+    { exact none_are_good }
+    { intro fs trueAll
+      cases atomGood as [atomShaped atomScoped]
+      cases
+          a_predicate_is_classically_true_when_it_is_not_false[
+            Nil, fs, Evaluates, [Const depth1, Const env1, Const code1, Const value1]]
+            atomShaped
+        as [atomForth atomBack]
+      have noneTrue : allTrue(fs, Nil) {
+        intro one isIn
+        have never := nothing_is_among_none[one] isIn
+        contradiction
+      }
+      have atomTrue := follows1[fs] noneTrue
+      apply atomBack
+      intro notAtom
+      exact notAtom atomTrue
+    }
+  }
+qed
