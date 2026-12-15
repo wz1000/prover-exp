@@ -1,0 +1,174 @@
+-- Lambda can introduce Clo. Every other leaf comes from the input.
+import atoms
+
+theorem a_variable_uses_only_the_environment :
+  forall i k r v u. Eval k r (Var i) v -> builtFrom(u, r) -> builtFrom(u, v)
+proof
+  intro i
+  induction i as tag rest leftSide smaller
+  { intro k r v u run env
+    invert run
+    cases the_parts_are_made_of_the_atoms_the_pair_is env as [top more]
+    exact top
+  }
+  { intro k r v u run env
+    invert run
+    cases the_parts_are_made_of_the_atoms_the_pair_is env as [top more]
+    exact smaller run1 more
+  }
+qed
+
+define supportedAt(u, k, c) :=
+  forall r v. Eval k r c v -> builtFrom(u, r) -> builtFrom(u, c) -> builtFrom(u, v)
+
+theorem support_by_the_depth_below :
+  forall u k. builtFrom(u, Clo) ->
+    (forall j. k = S :: j -> forall c. supportedAt(u, j, c)) ->
+    forall c. supportedAt(u, k, c)
+proof
+  intro u k closure below
+  have both : forall c. supportedAt(u, k, c) /\ (forall i x. entry(c, i, x) -> supportedAt(u, k, x)) {
+    intro c
+    induction c as head tail forHead forTail
+    { split
+      { intro r v run env source invert run }
+      { intro i x found invert found }
+    }
+    { cases forHead as [onHead headParts]
+      cases forTail as [onTail parts]
+      split
+      { intro r v run env source
+        cases the_parts_are_made_of_the_atoms_the_pair_is source as [tag fields]
+        have field : forall i t. entry(tail, i, t) ->
+            forall e w. Eval k e t w -> builtFrom(u, e) -> builtFrom(u, w) {
+          intro i t found e w ran fromEnv
+          exact parts found ran fromEnv (a_variable_uses_only_the_environment found fields)
+        }
+        invert run
+        { cases the_parts_are_made_of_the_atoms_the_pair_is env as [top more]
+          exact top
+        }
+        { cases the_parts_are_made_of_the_atoms_the_pair_is env as [top more]
+          exact a_variable_uses_only_the_environment run1 more
+        }
+        { cases the_parts_are_made_of_the_atoms_the_pair_is fields as [quoted end]
+          exact quoted
+        }
+        { find Eval k r (Pair one two) v as whole
+          have p : entry(tail, 0, one) { evaluate }
+          have q : entry(tail, 1, two) { evaluate }
+          have a := field p run1 env
+          have b := field q run2 env
+          evaluate
+        }
+        { find Eval k r (Lam captured body) v as whole
+          cases the_parts_are_made_of_the_atoms_the_pair_is fields as [expr suffix]
+          have p : entry(tail, 0, captured) { evaluate }
+          have saved := parts p run1 env expr
+          evaluate
+        }
+        { find Eval (S :: j) r (App fn arg) v as whole
+          have same : S :: j = S :: j { reflexivity }
+          cases the_parts_are_made_of_the_atoms_the_pair_is fields as [operator rest]
+          cases the_parts_are_made_of_the_atoms_the_pair_is rest as [operand end]
+          have fnValue := below same run1 env operator
+          have argValue := below same run2 env operand
+          cases the_parts_are_made_of_the_atoms_the_pair_is fnValue as [mark contents]
+          cases the_parts_are_made_of_the_atoms_the_pair_is contents as [captured suffix]
+          cases the_parts_are_made_of_the_atoms_the_pair_is suffix as [body done]
+          find Eval j (input :: saved) program v as called
+          have inner : builtFrom(u, input :: saved) { evaluate }
+          exact below same called inner body
+        }
+        { find Eval k r (Let bound body) v as whole
+          have p : entry(tail, 0, bound) { evaluate }
+          have q : entry(tail, 1, body) { evaluate }
+          have value := field p run1 env
+          find Eval k (input :: r) body v as called
+          have inner : builtFrom(u, input :: r) { evaluate }
+          exact field q called inner
+        }
+        { find Eval k r (Split scrutinee onPair onAtom) v as whole
+          have p : entry(tail, 0, scrutinee) { evaluate }
+          have q : entry(tail, 1, onPair) { evaluate }
+          have value := field p run1 env
+          cases the_parts_are_made_of_the_atoms_the_pair_is value as [first second]
+          find Eval k (x :: y :: r) onPair v as called
+          have inner : builtFrom(u, x :: y :: r) { evaluate }
+          exact field q called inner
+        }
+        { find Eval k r (Split scrutinee onPair onAtom) v as whole
+          have p : entry(tail, 2, onAtom) { evaluate }
+          exact field p run3 env
+        }
+        { find Eval k r (Eq a b yes no) v as whole
+          have p : entry(tail, 2, yes) { evaluate }
+          exact field p run3 env
+        }
+        { find Eval k r (Eq a b yes no) v as whole
+          have p : entry(tail, 3, no) { evaluate }
+          exact field p run4 env
+        }
+      }
+      { intro i x found
+        invert found
+        { exact onHead }
+        { exact parts found1 }
+      }
+    }
+  }
+  intro c
+  cases both[c] as [whole parts]
+  exact whole
+qed
+
+theorem evaluation_preserves_support :
+  forall u k. builtFrom(u, Clo) -> forall c. supportedAt(u, k, c)
+proof
+  intro u k
+  induction k as tag rest first smaller
+  { intro closure
+    apply support_by_the_depth_below
+    intro j same
+    cases atom[S, j] same
+  }
+  { intro closure
+    apply support_by_the_depth_below
+    intro j same
+    cases same as [isS isJ]
+    rewrite <- isJ
+    exact smaller closure
+  }
+qed
+
+-- In a call the closure itself already supplies Clo.
+theorem calls_preserve_support :
+  forall f a v u. returns1(f, a, v) -> builtFrom(u, f) -> builtFrom(u, a) -> builtFrom(u, v)
+proof
+  intro f a v u call known input
+  cases call as [k run]
+  invert run
+  find Eval j (a :: saved) program v as body
+  cases the_parts_are_made_of_the_atoms_the_pair_is known as [tag contents]
+  cases the_parts_are_made_of_the_atoms_the_pair_is contents as [captured suffix]
+  cases the_parts_are_made_of_the_atoms_the_pair_is suffix as [source end]
+  have inner : builtFrom(u, a :: saved) { evaluate }
+  exact evaluation_preserves_support tag body inner source
+qed
+
+theorem a_supported_atom_occurs :
+  forall x u. atomic(x) -> builtFrom(u, x) -> occursIn(x, u)
+proof
+  intro x u leaf made
+  have here : occursIn(x, x) { evaluate }
+  exact what_occurs_in_what_is_made_of_atoms_occurs_among_them made here
+qed
+
+theorem no_program_chooses_a_spare_atom :
+  forall f. not (forall u. exists x. returns1(f, u, x) /\ atomic(x) /\ not occursIn(x, u))
+proof
+  intro f choose
+  cases choose[f] as [x run leaf away]
+  have here := a_tree_is_made_of_its_atoms[f]
+  exact away (a_supported_atom_occurs leaf (calls_preserve_support run here here))
+qed
