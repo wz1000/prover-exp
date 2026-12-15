@@ -1,8 +1,8 @@
--- The bound on the scores of closed PX programs (see hardybound) from the
--- Hardy function at φ(ω, 0).
+-- The bounds on the scores of closed PX programs (see hardybound) from
+-- the Hardy functions at φ(ω, 0) and at φ(ε₀, 0).
 
 import hardybound
-import ../Ordinals/phihardy
+import ../Ordinals/phihardyhigh
 
 theorem the_size_of_the_hardy_function_at_phi_omega_zero :
   returns2(budget, Quote phiHardyAtPhiOmegaZero, 5, 25737)
@@ -21,4 +21,25 @@ theorem the_hardy_function_at_phi_omega_zero_bounds_the_scores :
 proof
   exact a_total_program_bounds_the_scores_with_its_own_size[phiHardyAtPhiOmegaZero, 25737]
     the_size_of_the_hardy_function_at_phi_omega_zero phi_hardy_at_phi_omega_zero_returns_a_numeral
+qed
+
+theorem the_size_of_the_hardy_function_at_phi_epsilon_zero_zero :
+  returns2(budget, Quote phiHardyAtPhiEpsilonZeroZero, 5, 30713)
+proof
+  evaluate
+qed
+
+-- For every numeral n, a closed program of size n + 30713 returns
+-- H_(φ(tower n, 0))(n): the greatest score of the closed programs of size
+-- at most n + 30713 is at least the Hardy function at φ(ε₀, 0) at n.
+theorem the_hardy_function_at_phi_epsilon_zero_zero_bounds_the_scores :
+  forall n.
+    numeral(n)
+    -> exists m r.
+         returns2(add, n, 30713, m) /\ scoredAtSize(m, r)
+         /\ returns1(phiHardyAtPhiEpsilonZeroZero, n, r)
+proof
+  exact a_total_program_bounds_the_scores_with_its_own_size[phiHardyAtPhiEpsilonZeroZero, 30713]
+    the_size_of_the_hardy_function_at_phi_epsilon_zero_zero
+    phi_hardy_at_phi_epsilon_zero_zero_returns_a_numeral
 qed

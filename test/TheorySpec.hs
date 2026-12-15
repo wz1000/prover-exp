@@ -422,12 +422,14 @@ tests =
         , rests
             theories
             "theories/Shared/BusyBeaver/phibound.px"
-            "the_hardy_function_at_phi_omega_zero_bounds_the_scores"
-        , testCase "the calls of the total diagonals have 5035, 20685 and 25737 forks more than their argument" $ do
+            "the_hardy_function_at_phi_epsilon_zero_zero_bounds_the_scores"
+        , testCase "the calls of the total diagonals have 5035, 20685, 25737 and 30713 more forks" $ do
             beaver <- theories "theories/Shared/BusyBeaver/phibound.px"
             let forksOf name = let (_, forks, _) = treeSize (beaver.context.globals Map.! name) in forks + 7
-            (forksOf "hardyAtEpsilonZero", forksOf "climbingDiagonal", forksOf "phiHardyAtPhiOmegaZero")
-              @?= (5035, 20685, 25737)
+            map
+              forksOf
+              ["hardyAtEpsilonZero", "climbingDiagonal", "phiHardyAtPhiOmegaZero", "phiHardyAtPhiEpsilonZeroZero"]
+              @?= [5035, 20685, 25737, 30713]
         , testCase "the higher entrant fits its own alphabet at height 306" $ do
             example <- theories "examples/Shared/BusyBeaver/entry.px"
             let (height, forks, alphabet) = treeSize (example.context.globals Map.! "entryProgram")
@@ -778,6 +780,10 @@ tests =
         , rests theories "theories/Shared/Ordinals/hardyvalues.px" "hardy_at_omega_squared"
         , rests theories "theories/Shared/Ordinals/hardyover.px" "the_climbing_diagonal_returns_a_numeral"
         , rests theories "theories/Shared/Ordinals/phihardy.px" "phi_hardy_at_phi_omega_zero_returns_a_numeral"
+        , rests
+            theories
+            "theories/Shared/Ordinals/phihardyhigh.px"
+            "phi_hardy_at_phi_epsilon_zero_zero_returns_a_numeral"
         , rests
             theories
             "theories/Shared/Reflection/liftedzero.px"

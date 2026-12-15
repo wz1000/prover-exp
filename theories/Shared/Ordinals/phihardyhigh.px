@@ -1,0 +1,138 @@
+-- The Hardy hierarchy along the Veblen terms over the notations below
+-- ε₀, and the theorem that each of its functions below φ(ε₀, 0) returns
+-- a numeral on every numeral.
+--
+-- Every statement here is of level 0 and the family that the induction
+-- is applied to is of level 0. The induction itself, along the terms up
+-- to φ(ε₀, 0), is proved in phihigh from induction at level 1 along the
+-- indices.
+
+import phihardy
+import phihigh
+
+-- Of an index a below ε₀ that is not 0, at n: its predecessor and n if
+-- it is a successor, and the member at n of its fundamental sequence and
+-- 1 if it is a limit. So φ(a + 1, x) at n applies φ(a, ·) n times, and
+-- φ(λ, x) at n applies φ(λ at n, ·) once.
+def ordinalStep = fun a n -> [lowered a n, (if isSuccessor a then n else S :: 0)]
+
+def rec phiHardyHigh = fun t n ->
+  case t of
+    { p :: rest -> phiHardyHigh (phiLowered precedes ordinalStep t n) (if endsInOne t then S :: n else n)
+    ; _ -> n
+    }
+
+-- At φ(ε₀, 0), whose fundamental sequence is φ(tower n, 0).
+def phiHardyAtPhiEpsilonZeroZero = fun n -> phiHardyHigh [tower n :: []] n
+
+theorem the_high_phi_hardy_function_at_phi_epsilon_zero_zero_at_one :
+  returns1(phiHardyAtPhiEpsilonZeroZero, 1, 2)
+proof
+  evaluate
+qed
+
+theorem the_atomic_notation_is_least : atomsAreLeast(isOrdinal, precedes)
+proof
+  intro c d cIn cAtom dIn differs
+  cases cIn as [levelC testingC]
+  symex testingC depth 4 opaque isOrdinal
+  cases a_tree_is_a_pair_or_not[d] as [dHead dTail isD]
+  { rewrite isD
+    exact zero_is_below_what_has_an_exponent[dHead, dTail]
+  }
+  { cases dIn as [levelD testingD]
+    symex testingD depth 4 opaque isOrdinal
+  }
+qed
+
+theorem the_notations_step_down : phiSteps(isOrdinal, precedes, ordinalStep)
+proof
+  intro a n aIn aPair
+  cases aPair as [c cs isA]
+  cases lowering_goes_below[n, a] aIn as [b ranB bIn bBelow]
+  cases bBelow[c, cs] isA as [under bounded]
+  cases isSuccessor_returns[a] as [w ranW]
+  by_cases w = True as isSucc
+  { rewrite isSucc in ranW
+    exists b n
+    split { evaluate } { split { exact bIn } { exact under } }
+  }
+  { exists b (S :: 0)
+    split { evaluate } { split { exact bIn } { exact under } }
+  }
+qed
+
+theorem the_high_hardy_function_is_hardy_like : phiHardyLike(phiHardyHigh, precedes, ordinalStep)
+proof
+  split
+  { intro t n tAtom
+    evaluate_by_cases closed phiHardyHigh
+  }
+  { intro x xs n u r ranU
+    split
+    { intro ranW ranR
+      evaluate
+    }
+    { intro notEnd ranR
+      cases notEnd as [w ranW isNot]
+      evaluate
+    }
+  }
+qed
+
+-- Every H_t with t a term over the notations below ε₀, below φ(ε₀, 0),
+-- returns a numeral on every numeral: by the induction along those
+-- terms of phihigh, for the family of propositions of level 0 that says
+-- so of each t.
+theorem phi_hardy_returns_a_numeral_below_phi_epsilon_zero_zero :
+  forall t n.
+    returns1(phiTerms(isOrdinal, precedes), t, True) -> numeral(n)
+    -> exists r. returns2(phiHardyHigh, t, n, r) /\ numeral(r)
+proof
+  intro t n tIn isN
+  have steps :=
+    the_hardy_function_steps_along_the_terms
+      [isOrdinal, precedes, ordinalStep, phiHardyHigh, returnsNumeral]
+      the_notations_below_epsilon_zero_are_an_order
+      the_notations_below_epsilon_zero_are_linearly_ordered
+      the_atomic_notation_is_least the_notations_step_down the_high_hardy_function_is_hardy_like
+      a_numeral_is_kept_by_hardy
+  cases (what_steps_along_an_inductive_order_keeps_its_property
+      [phiTerms(isOrdinal, precedes), phiTermOrder(isOrdinal, precedes), phiHardyHigh, returnsNumeral]
+      transfinite_induction_up_to_phi_epsilon_zero_zero steps)[t, n] tIn isN
+    as [r ran kept]
+  exists r
+  split { exact ran }
+  { cases kept as [level call]
+    symex call depth 4 opaque isNumber
+    evaluate
+  }
+qed
+
+theorem phi_of_a_tower_and_zero_is_a_term :
+  forall a. ordinal(a) -> returns1(phiTerms(isOrdinal, precedes), [[a]], True)
+proof
+  intro a aOk
+  have unfixedA : returns3(unfixed, precedes, a, Nil, True) { evaluate }
+  have pIn :=
+    a_principal_term_of_its_parts[isOrdinal, precedes, a, Nil] aOk
+      the_empty_list_descends[phiMember(isOrdinal, precedes), phiOrd(isOrdinal, precedes)]
+      unfixedA
+  exact lists_of_answer_as_isDescending
+    [phiMember(isOrdinal, precedes), phiOrd(isOrdinal, precedes), [[a]], True]
+    (one_principal_term_is_a_term[isOrdinal, precedes, [a]] pIn)
+qed
+
+-- The diagonal n ↦ H_(φ(tower n, 0))(n), the Hardy function at
+-- φ(ε₀, 0), returns a numeral on every numeral.
+theorem phi_hardy_at_phi_epsilon_zero_zero_returns_a_numeral :
+  forall n. numeral(n) -> exists r. returns1(phiHardyAtPhiEpsilonZeroZero, n, r) /\ numeral(r)
+proof
+  intro n isN
+  cases a_tower_is_an_ordinal[n] as [t ranT tOk]
+  cases phi_hardy_returns_a_numeral_below_phi_epsilon_zero_zero[[[t]], n]
+    (phi_of_a_tower_and_zero_is_a_term[t] tOk) isN
+    as [r ran isR]
+  exists r
+  split { evaluate } { exact isR }
+qed
