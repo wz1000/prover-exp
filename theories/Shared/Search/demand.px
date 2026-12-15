@@ -1,0 +1,56 @@
+import packetcorrect
+
+-- Failure to find enough names would force a finite cover, under double negation.
+theorem an_inexhaustible_alphabet_cannot_fail_a_finite_demand :
+  (not (exists u. coversAtoms(u))) -> forall width fixed. not not supply(width, fixed)
+proof
+  intro unbounded width
+  induction width as tag n first smaller
+  { intro fixed denied
+    apply denied
+    apply an_empty_supply
+    intro i below
+    cases below as [k run] symex run depth 5 opaque less
+  }
+  { intro fixed denied
+    by_cases tag = S as succ
+    { rewrite succ in denied
+      apply unbounded
+      exists fixed
+      intro a leaf
+      cases occurs_returns[fixed, a] as [b tested]
+      by_cases b = True as found
+      { rewrite found in tested exact tested }
+      { have away : not occursIn(a, fixed) {
+          intro seen exact found (evaluates_one_value tested seen)
+        }
+        exfalso
+        apply smaller[a :: fixed]
+        intro fewer
+        exact denied (extending_a_supply leaf away fewer)
+      }
+    }
+    { apply denied
+      apply an_empty_supply
+      intro i below
+      cases below as [k run] symex run depth 6 opaque less
+    }
+  }
+qed
+
+theorem the_packet_diagonal_loops_unless_there_is_a_finite_cover :
+  forall checker g. rightOnHalting(checker) -> faithfulTests(checker)
+    -> returns1(packetGoedel, checker, g)
+    -> (not (exists u. coversAtoms(u))) -> not halts(g)
+proof
+  intro checker g sound faithful made unbounded halting
+  cases halting as [k v run]
+  have execution : evaluates(Nil, g, v) { exists k exact run }
+  cases (running_the_packet_diagonal_runs_its_search made)[v] as [forth back]
+  cases searching_for_proofs_runs_the_packet_search (forth execution) as [test built hit]
+  cases a_hit_needs_only_finitely_many_names faithful built hit as [width fixed realize]
+  apply (an_inexhaustible_alphabet_cannot_fail_a_finite_demand unbounded)[width, fixed]
+  intro enough
+  cases realize enough as [proofs d accepted]
+  exact (no_proof_over_any_names_proves_the_packet_diagonal_loops sound made)[proofs, d] accepted
+qed

@@ -134,24 +134,7 @@ proof
   exact calls_preserve_support run fn (numerical_inputs_need_two_atoms number succMade zeroMade)
 qed
 
-define coversAtoms(u) := forall x. atomic(x) -> occursIn(x, u)
 define listsAll(f) := totalStream(f) /\ (forall t. streamOutput(f, t))
-
-theorem a_stock_covering_the_atoms_covers_every_tree :
-  forall t u. coversAtoms(u) -> builtFrom(u, t)
-proof
-  intro t
-  induction t as l r onLeft onRight
-  { intro u allAtoms
-    have seen := allAtoms[t] atom
-    evaluate
-  }
-  { intro u allAtoms
-    have first := onLeft allAtoms
-    have second := onRight allAtoms
-    evaluate
-  }
-qed
 
 theorem all_trees_can_be_listed_exactly_for_a_finite_alphabet :
   ((exists u. coversAtoms(u)) -> exists f. listsAll(f)) /\

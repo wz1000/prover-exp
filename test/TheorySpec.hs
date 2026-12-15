@@ -1017,6 +1017,10 @@ tests =
               Just (Imp premise _) -> AgdaSpec.spareAtoms premise
               _ -> assertFailure "expected the realization theorem with its premise"
         , rests theories "theories/Shared/Search/packetcorrect.px" "the_fixed_diagonal"
+        , rests
+            theories
+            "theories/Shared/Search/demand.px"
+            "the_packet_diagonal_loops_unless_there_is_a_finite_cover"
         , rests theories "theories/Conditional/Incompleteness/packetresult.px" "a_fixed_diagonal_under_markov"
         , rests theories "theories/Shared/Search/orbits.px" "recoding_preserves_the_proof_test"
         , rests theories "theories/Shared/Search/orbitproof.px" "recoding_preserves_both_proof_tests"
