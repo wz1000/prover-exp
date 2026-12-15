@@ -987,6 +987,7 @@ tests =
             theories
             "theories/Base/Incompleteness/unprovedconsistency.px"
             "the_consistency_sentence_is_true_and_not_proved_if_the_steps_are"
+        , rests theories "theories/Base/BusyBeaver/bound.px" "the_bound_at_a_program"
         ]
     ]
   where

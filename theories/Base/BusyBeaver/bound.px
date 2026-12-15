@@ -1,0 +1,117 @@
+-- A bound on the Busy Beaver function of closed programs, as a formula
+-- of the logic of trees with evaluation.
+--
+-- The programs are code of the language run with nothing around it, not
+-- Turing machines; a program's size is the number of atoms in its tree,
+-- counted with repetition, and its time the depth of nested applications
+-- at which it has its value. That b bounds the function at size s says
+-- that every program of size at most s that halts has its value at depth
+-- b. Since evalAt decides evaluation at a depth, this is the same as
+-- saying that every program of size at most s on which evalAt at depth b
+-- finds no value does not halt: the form the logic can use from proofs of
+-- halting computations alone.
+
+import ../../Shared/Evaluation/deciding
+import ../Incompleteness/proving
+
+-- The atoms of a tree, counted onto a number.
+def rec atomsOnto = fun t n -> case t of { l :: r -> atomsOnto r (atomsOnto l n) ; _ -> S :: n }
+
+def treeSize = fun t -> atomsOnto t 0
+
+def rec noMoreThan = fun m n ->
+  case m of
+    { 0 -> True
+    ; S :: i -> case n of { S :: j -> noMoreThan i j ; _ -> False }
+    ; _ -> False
+    }
+
+-- True when c has at most s atoms and no value at depth b.
+def quietWithin = fun s b c ->
+  if noMoreThan (treeSize c) s then (case evalAt b [] c of { None -> True ; _ -> False }) else False
+
+define sizeAtMost(c, s) := exists n. returns1(treeSize, c, n) /\ returns2(noMoreThan, n, s, True)
+
+-- b bounds the function at size s.
+define boundsHalting(s, b) := forall c. sizeAtMost(c, s) -> halts(c) -> exists v. Eval b Nil c v
+
+-- What the formula below says.
+define boundsQuiet(s, b) := forall c. returns3(quietWithin, s, b, c, True) -> not halts(c)
+
+theorem a_quiet_program_is_small_and_has_no_value_at_the_depth :
+  forall s b c.
+    returns3(quietWithin, s, b, c, True) -> sizeAtMost(c, s) /\ returns3(evalAt, b, Nil, c, None)
+proof
+  intro s b c quiet
+  cases quiet as [level running]
+  symex running depth 6 opaque treeSize noMoreThan evalAt
+  find Eval levelS [c] bodyS n as sizing
+  split
+  { exists n
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { evaluate }
+qed
+
+theorem a_small_program_without_a_value_at_the_depth_is_quiet :
+  forall s b c.
+    sizeAtMost(c, s) -> returns3(evalAt, b, Nil, c, None) -> returns3(quietWithin, s, b, c, True)
+proof
+  intro s b c sized nothing
+  cases sized as [n sizing fitting]
+  evaluate
+qed
+
+-- The two say the same.
+theorem a_quiet_bound_bounds_halting : forall s b. boundsQuiet(s, b) -> boundsHalting(s, b)
+proof
+  intro s b bounding c sized halting1
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[b, c, Nil]) as [v found run]
+  { exists v
+    exact run
+  }
+  { find returns3(evalAt, b, Nil, c, None) as nothing
+    have quiet := a_small_program_without_a_value_at_the_depth_is_quiet sized nothing
+    have never := bounding[c] quiet halting1
+    contradiction
+  }
+qed
+
+theorem a_bound_on_halting_is_a_quiet_bound : forall s b. boundsHalting(s, b) -> boundsQuiet(s, b)
+proof
+  intro s b bounding c quiet halting1
+  cases a_quiet_program_is_small_and_has_no_value_at_the_depth quiet as [sized nothing]
+  cases bounding[c] sized halting1 as [v run]
+  have found := the_evaluator_finds_each_evaluation run
+  have same := evaluates_one_value nothing found
+  contradiction
+qed
+
+-- The term for the code that applies quietWithin to s, to b and to the
+-- value of a term.
+notation quietCall(s, b, x) :=
+  Pair (Const App)
+    (Pair (Const (App (App (Quote quietWithin) (Quote s)) (Quote b)))
+      (Pair (Pair (Const Quote) (Pair x (Const Nil))) (Const Nil)))
+
+-- boundsQuiet(s, b), as a formula of the logic.
+notation boundBody(s, b) :=
+  Imp (Ex (Atomic Evaluates [Bound 0, Const Nil, quietCall(s, b, Bound 1), Const True]))
+    (Imp (Ex (Ex (Atomic Evaluates [Bound 1, Const Nil, Bound 2, Bound 0]))) Bot)
+
+notation boundFormula(s, b) := All boundBody(s, b)
+
+notation quietCode(s, b, c) := App (App (App (Quote quietWithin) (Quote s)) (Quote b)) (Quote c)
+
+-- At a program, the formula says that if the program is quiet it does
+-- not halt.
+theorem the_bound_at_a_program :
+  forall s b c.
+    returns2(
+      instantiate, Const c, boundBody(s, b), Imp evaluatesSomewhere(Nil, quietCode(s, b, c), True) itLoops(c))
+proof
+  intro s b c
+  evaluate
+qed
