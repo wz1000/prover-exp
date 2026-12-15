@@ -106,6 +106,12 @@ def hereditaryBaseTwo = fun n -> countDown 1 (tower n) (monus (baseValue 2 (towe
 -- what it is in base k + 2.
 def goodstein = fun n k -> baseValue (add k 2) (goodsteinAfter (hereditaryBaseTwo n) 2 k)
 
+-- The steps from t in base b until 0, and the Goodstein function: the
+-- steps the sequence from n takes to reach 0.
+def rec stepsToZero = fun t b -> case t of { [] -> 0 ; _ -> S :: stepsToZero (goodsteinStep t b) (S :: b) }
+
+def goodsteinLength = fun n -> stepsToZero (hereditaryBaseTwo n) 2
+
 theorem the_goodstein_sequence_from_three :
   returns2(goodstein, 3, 0, 3) /\ returns2(goodstein, 3, 1, 3) /\ returns2(goodstein, 3, 2, 3)
   /\ returns2(goodstein, 3, 3, 2) /\ returns2(goodstein, 3, 4, 1) /\ returns2(goodstein, 3, 5, 0)
@@ -125,6 +131,11 @@ proof
       }
     }
   }
+qed
+
+theorem the_goodstein_sequence_from_three_takes_five_steps : returns1(goodsteinLength, 3, 5)
+proof
+  evaluate
 qed
 
 theorem the_goodstein_sequence_from_four_begins :
@@ -986,6 +997,86 @@ proof
       cases added as [level2 running2]
       symex running2 depth 6 opaque add
     }
+  }
+qed
+
+-- The Goodstein function returns on every numeral, the steps after
+-- which the sequence is 0.
+
+theorem what_reaches_zero_counts_its_steps :
+  forall k t b.
+    returns3(goodsteinAfter, t, b, k, Nil)
+    -> exists m. returns2(stepsToZero, t, b, m) /\ numeral(m) /\ returns3(goodsteinAfter, t, b, m, Nil)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro t b
+    have computed : returns3(goodsteinAfter, t, b, k, t) { evaluate }
+    intro reached
+    have same := evaluates_one_value computed reached
+    rewrite same
+    exists 0
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { evaluate }
+    }
+  }
+  { intro t b
+    by_cases t = Nil as isNil
+    { rewrite isNil
+      intro reached
+      exists 0
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { evaluate }
+      }
+    }
+    { cases a_goodstein_step_returns[t, b] as [next ranNext]
+      cases goodsteinAfter_returns[tail, next, S :: b] as [w ranW]
+      by_cases head = S as isS
+      { rewrite isS
+        have computed : returns3(goodsteinAfter, t, b, S :: tail, w) { evaluate }
+        intro reached
+        have same := evaluates_one_value reached computed
+        rewrite <- same in ranW
+        cases forTail[next, S :: b] ranW as [m ranM mNumeral reachedM]
+        exists (S :: m)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { evaluate }
+        }
+      }
+      { have computed : returns3(goodsteinAfter, t, b, head :: tail, t) { evaluate }
+        intro reached
+        have same := evaluates_one_value computed reached
+        contradiction
+      }
+    }
+  }
+qed
+
+theorem the_goodstein_function_is_total :
+  forall n.
+    numeral(n) -> exists k. returns1(goodsteinLength, n, k) /\ numeral(k) /\ returns2(goodstein, n, k, 0)
+proof
+  intro n isNumeral
+  cases the_hereditary_base_two_notation_is_a_notation[n] as [t ranT tOk]
+  cases every_goodstein_sequence_from_a_notation_ends[t, 2] tOk as [k kNumeral reached]
+  cases what_reaches_zero_counts_its_steps[k, t, 2] reached as [m ranM mNumeral reachedM]
+  have two : numeral(2) { evaluate }
+  cases adding_numerals[m, 2] mNumeral two as [base ranBase baseNumeral]
+  exists m
+  split
+  { evaluate }
+  { split
+    { exact mNumeral }
+    { evaluate }
   }
 qed
 
