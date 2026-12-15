@@ -40,7 +40,7 @@ matchTerm shape actual found = case (shape, actual) of
       Just t' | t' == t -> Just found
       Just _ -> Nothing
   (Var v, Var w) | v == w -> Just found
-  (Atom a, Atom b) | a == b -> Just found
+  (Symbol a, Symbol b) | a == b -> Just found
   (l :. r, l' :. r') -> matchTerm l l' found >>= matchTerm r r'
   _ -> Nothing
 

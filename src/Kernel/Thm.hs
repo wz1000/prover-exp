@@ -174,7 +174,7 @@ stepWith logic = \case
     bad rule ps = Left (Error rule ps)
 
 clash :: Tm0 -> Tm0 -> Bool
-clash (Atom a) (Atom b) = a /= b
+clash (Symbol a) (Symbol b) = a /= b
 clash (Atom _) (_ :. _) = True
 clash (_ :. _) (Atom _) = True
 clash _ _ = False

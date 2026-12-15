@@ -24,6 +24,7 @@ library
   hs-source-dirs:  src
   exposed-modules:
     Encode
+    Kernel.Atom
     Kernel.Code
     Kernel.Definition
     Kernel.Eval

@@ -2,7 +2,7 @@
 
 -- | The one datatype: binary trees with named leaves.
 module Kernel.Tree
-  ( T (Atom, (:.), Var)
+  ( T (Atom, Symbol, (:.), Var)
   , Tree
   , embed
   , bare
@@ -22,13 +22,14 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Void (Void, absurd)
 import GHC.Exts (isTrue#, reallyUnsafePtrEquality#)
+import Kernel.Atom qualified as A
 
 -- | Trees with variables drawn from @v@. Substitution is '>>='.
 --
 -- A closed pair can be held 'Whole' so substitution can skip it.
 -- Leaves are already closed.
 data T v
-  = Leaf !Text
+  = Symbol !A.Atom
   | Fork (T v) (T v)
   | Variable v
   | -- | The payload is always a 'Fork'.
@@ -36,7 +37,9 @@ data T v
   deriving stock (Functor, Foldable, Traversable)
 
 pattern Atom :: Text -> T v
-pattern Atom a = Leaf a
+pattern Atom a <- Symbol (A.toText -> a)
+  where
+    Atom a = Symbol (A.fromText a)
 
 pattern (:.) :: T v -> T v -> T v
 pattern l :. r <- (halves -> Just (l, r))
@@ -49,6 +52,7 @@ pattern Var :: v -> T v
 pattern Var v = Variable v
 
 {-# COMPLETE Atom, (:.), Var #-}
+{-# COMPLETE Symbol, (:.), Var #-}
 
 infixr 5 :.
 
@@ -62,7 +66,7 @@ halves = \case
 -- | Recognise closed subtrees without descending into a 'Fork'.
 knownClosed :: T v -> Maybe Tree
 knownClosed = \case
-  Leaf a -> Just (Leaf a)
+  Symbol a -> Just (Symbol a)
   Whole t -> Just t
   _ -> Nothing
 
@@ -76,7 +80,7 @@ identical s t = isTrue# (reallyUnsafePtrEquality# s t)
 instance Eq v => Eq (T v) where
   s == t =
     identical s t || case (s, t) of
-      (Leaf a, Leaf b) -> a == b
+      (Symbol a, Symbol b) -> a == b
       (Fork a b, Fork c d) -> a == c && b == d
       (Variable a, Variable b) -> a == b
       (Whole a, Whole b) -> a == b
@@ -89,9 +93,9 @@ instance Ord v => Ord (T v) where
   compare s t
     | identical s t = EQ
     | otherwise = case (s, t) of
-        (Leaf a, Leaf b) -> compare a b
-        (Leaf _, _) -> LT
-        (_, Leaf _) -> GT
+        (Symbol a, Symbol b) -> compare a b
+        (Symbol _, _) -> LT
+        (_, Symbol _) -> GT
         (Variable a, Variable b) -> compare a b
         (Variable _, _) -> GT
         (_, Variable _) -> LT
@@ -112,7 +116,7 @@ instance Applicative T where
   (<*>) = ap
 
 instance Monad T where
-  Leaf a >>= _ = Leaf a
+  Symbol a >>= _ = Symbol a
   Fork l r >>= f = (l >>= f) :. (r >>= f)
   Variable v >>= f = f v
   Whole t >>= _ = Whole t
@@ -125,7 +129,7 @@ type Tree = T Void
 
 embed :: Tree -> T v
 embed = \case
-  Leaf a -> Leaf a
+  Symbol a -> Symbol a
   t@(Fork _ _) -> Whole t
   Variable v -> absurd v
   Whole t -> Whole t
@@ -138,13 +142,13 @@ bare = \case
   t -> t
 
 pattern Nil :: T v
-pattern Nil = Atom "Nil"
+pattern Nil = Symbol A.Nil
 
 pattern Zero :: T v
-pattern Zero = Atom "Z"
+pattern Zero = Symbol A.Z
 
 pattern Succ :: T v -> T v
-pattern Succ n = Atom "S" :. n
+pattern Succ n = Symbol A.S :. n
 
 list :: [T v] -> T v
 list = foldr (:.) Nil

@@ -300,7 +300,7 @@ replace s z = go
     open = not (null s)
     -- The same tree, which one with a bound variable is not.
     is :: Tm0 -> Tm c -> Bool
-    is (Atom a) (Atom b) = a == b
+    is (Symbol a) (Symbol b) = a == b
     is (l :. r) (l' :. r') = is l l' && is r r'
     is (Var (Free x)) (Var (Free y)) = x == y
     is _ _ = False

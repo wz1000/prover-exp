@@ -179,7 +179,7 @@ casesOfForm evaluation goal use = case evaluation.concl of
       Or p q | n > 1 -> p : spread (n - 1) q
       p -> [p]
     clashes :: Tm0 -> Tm0 -> Bool
-    clashes (Atom a) (Atom b) = a /= b
+    clashes (Symbol a) (Symbol b) = a /= b
     clashes (Atom _) (_ :. _) = True
     clashes (_ :. _) (Atom _) = True
     clashes (a :. b) (c :. d) = clashes a c || clashes b d

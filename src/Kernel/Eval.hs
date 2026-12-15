@@ -97,5 +97,5 @@ lookupVar _ _ = Nothing
 equal :: Tree -> Tree -> E Bool
 equal (a :. b) (c :. d) =
   tick *> (equal a c >>= \same -> if same then equal b d else pure False)
-equal (Atom a) (Atom b) = tick $> (a == b)
+equal (Symbol a) (Symbol b) = tick $> (a == b)
 equal _ _ = tick $> False

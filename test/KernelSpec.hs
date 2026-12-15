@@ -4,11 +4,13 @@ import Control.Monad (forM_)
 import Data.Either (isLeft)
 import Data.List (sort)
 import Data.Set qualified as Set
+import Data.Text qualified as Text
 import Data.Void (absurd)
 import DeBruijn (pattern IZ)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (Assertion, assertBool, assertFailure, testCase, (@?=))
 
+import Kernel.Atom qualified as A
 import Kernel.Code
 import Kernel.Definition (arity)
 import Kernel.Formula
@@ -73,7 +75,24 @@ tests :: TestTree
 tests =
   testGroup
     "kernel"
-    [ testGroup "MarkovNil"
+    [ testGroup "atom numbering"
+        [ testCase "the reserved codes have fixed spellings" $
+            map (A.toText . A.fromNatural) [0 .. 22]
+              @?= [ "Nil", "Z", "S", "Var", "Quote", "Pair", "Lam", "App", "Let", "Split", "Eq", "Clo", "True", "False"
+                  , "Nat", "Tree", "Pi", "Isect", "Sigma", "Set", "Id", "U", "Refl"
+                  ]
+        , testCase "all codes round trip, including beyond a machine word" $
+            forM_ ([0 .. 255] <> [2 ^ (513 :: Int), 10 ^ (1000 :: Int) - 1]) $ \n ->
+              A.toNatural (A.fromNatural n) @?= n
+        , testCase "spelling, equality and order survive numbering" $ do
+            let names = ["", "Nil", "Z", "S", "nil", "Eq", "Eq ", "U", "x", "π", "🌿", "é", "e\x301", "a\0b"]
+                  <> map Text.singleton (['\0' .. '\x7f'] <> ['\xd7ff', '\xe000', '\x10ffff'])
+                labels = map A.fromText names
+            map (A.toText . A.fromNatural . A.toNatural) labels @?= names
+            map A.toText (sort labels) @?= sort names
+            Set.size (Set.fromList labels) @?= Set.size (Set.fromList names)
+        ]
+    , testGroup "MarkovNil"
         [ testCase "enabled by default and rejected in base mode" $ do
             rejects (byWith Base MarkovNil)
             by MarkovNil `proves` markovNil
