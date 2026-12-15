@@ -33,7 +33,7 @@ import Shared.Difference.Separation.Order as O
 open import Shared.Difference.Separation.Injury using (module Priority)
 open import Shared.Difference.Levels.Presentation using (Presentation)
 import Shared.Difference.Levels.Separation N as Sep
-open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_; T)
+open import Data.Bool using (Bool; true; false; _∧_; _∨_; not; if_then_else_; T; T?)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Bool.ListAction using (any; all)
 open import Data.Fin using (Fin; zero; suc)
@@ -41,6 +41,9 @@ open import Data.List using ([]; _∷_; _++_; upTo; length; replicate; filterᵇ
 open import Data.Maybe using (just; nothing; maybe′; is-nothing)
 open import Data.Nat using (zero; suc; _+_; _*_; _∸_; _/_; _<ᵇ_; _≤ᵇ_; _≡ᵇ_; _<_; _≤_; z≤n; s≤s)
 import Data.Nat.Properties as ℕₚ
+open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Membership.Propositional.Properties using (∈-filter⁺; ∈-upTo⁺)
+open import Data.List.Relation.Unary.Any using (here; there)
 open import Data.Product using (∃; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Function using (id)
@@ -304,6 +307,17 @@ private
   ...   | refl = let n , l = position-nth i xs px in n , s≤s l
   position-nth i (x ∷ xs) eq | false | nothing = ⊥-elim (nothing≢just eq)
 
+  position-complete : ∀ i xs → i ∈ xs → ∃ λ k → position i xs ≡ just k
+  position-complete i (x ∷ xs) m with i ≡ᵇ x in ix
+  ... | true = 0 , refl
+  ... | false with m
+  ...   | here refl = ⊥-elim (true≢false (trans (sym (≡ᵇ-refl i)) ix))
+    where
+      true≢false : true ≡ false → ⊥
+      true≢false ()
+  ...   | there m′ with position-complete i xs m′
+  ...     | k , p = suc k , cong (maybe′ (λ k → just (suc k)) nothing) p
+
 -- An attempt of requirement i is the requirement's current one.
 Inv : State → Set
 Inv s = ∀ {i τ} → current s i ≡ just τ → τ < made s × req (attempts s τ) ≡ i
@@ -397,6 +411,21 @@ module Facts (s : State) (t : ℕ) where
         (maybe′ (λ i → just (attempt i (base + k * 2) 0 positive true nothing)) nothing m)) ≡ i
       onNth (just _) refl = refl
 
+  -- A requirement before the stage has an attempt after it.
+  attended : ∀ i → i < t → ∃ λ τ → current′ i ≡ just τ
+  attended i lt = cases (kept i) refl
+    where
+      launch : ∀ {n} → kept i ≡ nothing → position i missing ≡ just n → current′ i ≡ just (made s + n)
+      launch eq p with kept i
+      ... | just _ = ⊥-elim (nothing≢just (sym eq))
+      ... | nothing = cong (maybe′ (λ k → just (made s + k)) nothing) p
+
+      cases : ∀ m → kept i ≡ m → ∃ λ τ → current′ i ≡ just τ
+      cases (just τ) k = τ , current′-kept i k
+      cases nothing k with position-complete i missing
+        (∈-filter⁺ (λ j → T? (is-nothing (kept j))) (∈-upTo⁺ lt) (subst (λ m → T (is-nothing m)) (sym k) _))
+      ... | n , p = made s + n , launch k p
+
   invariant : Inv s → Inv next
   invariant I {i} {τ} eq with current′-new i eq
   ... | inj₁ k with I (kept-current i k)
@@ -488,3 +517,19 @@ module Injured = Priority.Cancelling Acts once Cancels cancelled
 lastAttempt : ∀ i → ¬ ¬ ∃ λ S → ∀ t {τ} → S ℕ.≤ t → current (states t) i ≡ just τ →
   current (states (suc t)) i ≡ just τ
 lastAttempt i k = Injured.last i λ { (S , never) → k (S , λ t le c → keeps i t c (never t le)) }
+
+-- So every requirement has a last attempt.
+last : ∀ i → ¬ ¬ ∃ λ τ → ∃ λ S → ∀ t → S ℕ.≤ t → current (states t) i ≡ just τ
+last i k = lastAttempt i λ { (S , stays) → k (from S stays) }
+  where
+    from : ∀ S → (∀ t {τ} → S ℕ.≤ t → current (states t) i ≡ just τ → current (states (suc t)) i ≡ just τ) →
+      ∃ λ τ → ∃ λ S′ → ∀ t → S′ ℕ.≤ t → current (states t) i ≡ just τ
+    from S stays with Facts.attended (states (suc (S ℕ.⊔ i))) (suc (S ℕ.⊔ i)) i (s≤s (ℕₚ.m≤n⊔m S i))
+    ... | τ , c = τ , suc (suc (S ℕ.⊔ i)) , go
+      where
+        go : ∀ t → suc (suc (S ℕ.⊔ i)) ℕ.≤ t → current (states t) i ≡ just τ
+        go t le with ℕₚ.m≤n⇒m<n∨m≡n le
+        ... | inj₂ refl = c
+        ... | inj₁ (s≤s {n = t′} lt) = stays t′
+          (ℕₚ.≤-trans (ℕₚ.m≤m⊔n S i) (ℕₚ.≤-trans (ℕₚ.n≤1+n (S ℕ.⊔ i)) (ℕₚ.≤-trans (ℕₚ.n≤1+n _) lt)))
+          (go t′ lt)
