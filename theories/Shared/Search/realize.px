@@ -1,7 +1,5 @@
 import packetsearch
 
-define spareAtoms() := forall u. exists x. atomic(x) /\ not occursIn(x, u)
-
 define assignsSlots(names, width) :=
   forall i. returns2(less, i, width, True)
     -> exists x. atomic(x) /\ returns2(position, names, x, Some i)

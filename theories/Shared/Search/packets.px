@@ -2,7 +2,6 @@ import orbits
 import dovetail
 
 define absentFrom(names, x) := returns2(position, names, x, None)
-define occursIn(x, t) := returns2(occurs, x, t, True)
 define outside(names, fixed) := forall x. occursIn(x, fixed) -> absentFrom(names, x)
 define coversTree(names, fixed, t) :=
   forall x. occursIn(x, t) -> absentFrom(names, x) -> occursIn(x, fixed)

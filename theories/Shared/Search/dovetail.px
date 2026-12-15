@@ -3,8 +3,6 @@ import ../Evaluation/deciding
 import search
 import atoms
 
-define builtFrom(u, x) := returns2(madeOf, u, x, True)
-
 theorem a_depth_can_be_built_from_the_digits :
   forall k u. builtFrom(u, S) -> builtFrom(u, Z) -> exists n. builtFrom(u, n) /\ within(k, n)
 proof
