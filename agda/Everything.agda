@@ -191,6 +191,7 @@ import Shared.ProofTheory.VeblenPredicative
 import Shared.Reflection.Derivations
 import Shared.Reflection.FirstOrder
 import Shared.Reflection.WithEvaluation
+import Shared.Search.Alphabet
 import Shared.Search.AtomRenaming
 import Shared.Search.AtomSearch
 import Shared.Search.SpareAtoms
