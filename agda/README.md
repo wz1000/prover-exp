@@ -1,7 +1,7 @@
 # The kernel's logic is sound, proved in Agda
 
-`Base/Consistency/Consistency.agda` ends in these theorems about the base mode of
-`src/Kernel/Thm.hs`:
+`Base/Consistency/Consistency.agda` proves the following properties of the Agda
+transcription of `src/Kernel/Thm.hs`.
 
 ```agda
 checked     : check π ≡ just (g ⊦ p) → Valid g p    -- what an accepted proof proves holds wherever its hypotheses do
@@ -15,22 +15,24 @@ distinct    : [] ⊢ EqType l TNat TTree → ⊥
 Nothing is postulated, and every module is checked with `--safe`.
 
 Proofs are grouped by their relation to Markov and then by topic.
-`Shared` contains the common kernel, mathematics and results usable in either mode.
+`Shared` contains the common kernel, mathematics and results usable with or without Markov.
 `Base` studies the original rules. `Conditional` includes results taking
 Markov as a hypothesis. `Markov` studies the extended checker and its
 interpretations. Theorems there can still be constructive. Check the type
 for the assumptions of a particular theorem. The tables below use short
 module names. [Everything](Everything.agda) imports the development.
 
-The Haskell default enables [`MarkovNil`](../astra-notes/MARKOV-KERNEL.md).
-`Step.check` specializes replay to `ProofFor withoutMP`. The second
+The Haskell kernel corresponds to `Step.check` on `ProofFor withoutMP`.
+[Markov](../astra-notes/MARKOV-KERNEL.md) is an ordinary premise. The experimental
 entry point `Step.checkMarkov` takes `ProofFor withMP`. The latter
 allows the fixed leaf. [Markov.Kernel.Discharge](Markov/Kernel/Discharge.agda) translates
 a closed accepted theorem A to a base derivation of `Imp markovNil A`.
+[Markov.Kernel.Certificates](Markov/Kernel/Certificates.agda) translates accepted
+proofs in both directions and checks that the new certificates replay.
 [Markov.Kernel.Results](Markov/Kernel/Results.agda) proves consistency and extraction
 for `Goal` constructively. Its `kernel-sound` theorem for arbitrary
 sequents takes external Markov as a parameter. The ordinal bounds for
-both modes are in [MarkovBounds](Markov/Ordinals/MarkovBounds.agda).
+both systems are in [MarkovBounds](Markov/Ordinals/MarkovBounds.agda).
 
 [`Bundle.exact`](Shared/Kernel/Bundle.agda) proves that checking a table
 of numbered proofs and its root gives exactly the outcome of expanding
