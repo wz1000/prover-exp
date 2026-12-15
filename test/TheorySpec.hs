@@ -994,6 +994,10 @@ tests =
             theories
             "theories/Base/BusyBeaver/threshold.px"
             "no_bound_is_proved_from_the_stock_at_the_size_of_its_diagonal"
+        , rests
+            theories
+            "theories/Base/BusyBeaver/least.px"
+            "no_bound_is_proved_by_the_atoms_of_the_least_diagonal_from_its_size_on"
         , rests theories "theories/Base/BusyBeaver/names.px" "no_bound_over_any_names_from_13508462_atoms_on"
         ]
     ]

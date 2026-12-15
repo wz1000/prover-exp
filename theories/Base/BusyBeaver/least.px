@@ -1,0 +1,45 @@
+-- The size from which the logic of trees with evaluation proves no bound
+-- on the Busy Beaver function of closed programs, by proofs made of the
+-- atoms of goedel(Nil): 26886310 atoms, counted by running treeSize on
+-- it. A stock w gives goedel(w) with twice the atoms of w in place of two
+-- copies of Nil, so no stock gives a smaller one; goedel(Nil) has the
+-- atoms the argument needs. That goedel(Nil) does not halt PX proves.
+
+import ../Incompleteness/reflecting
+import threshold
+
+theorem the_least_diagonal_has_26886310_atoms : returns1(treeSize, goedel(Nil), 26886310)
+proof
+  evaluate within 4000000000
+qed
+
+theorem the_least_diagonal_has_the_atoms_the_argument_needs :
+  returns2(madeOf, Nil :: goedel(Nil), boundTags(), True)
+proof
+  evaluate within 4000000000
+qed
+
+theorem the_least_diagonal_does_not_halt : not halts(goedel(Nil))
+proof
+  exact (the_program_does_not_halt the_logic_of_trees_with_evaluation_is_right_about_halting)[Nil]
+qed
+
+theorem no_bound_is_proved_by_the_atoms_of_the_least_diagonal_from_its_size_on :
+  forall s b proofs d.
+    returns1(isNumber, s, True) -> returns2(noMoreThan, 26886310, s, True)
+    -> returns1(isNumber, b, True)
+    -> returns2(madeOf, Nil :: goedel(Nil), [proofs, d], True)
+    -> not proves(proofs, d, boundFormula(s, b))
+proof
+  intro s b proofs d sNumber large bNumber made
+  have sized : sizeAtMost(goedel(Nil), s) {
+    exists 26886310
+    split
+    { exact the_least_diagonal_has_26886310_atoms }
+    { exact large }
+  }
+  exact
+    (no_bound_is_proved_from_the_stock_at_the_size_of_its_diagonal
+      the_logic_of_trees_with_evaluation_is_right_about_halting)[Nil, s, b, proofs, d]
+      the_least_diagonal_has_the_atoms_the_argument_needs sNumber bNumber sized made
+qed
