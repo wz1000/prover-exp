@@ -1,0 +1,98 @@
+-- The bound is about application depth. Size counts leaves with repetitions.
+import ../Incompleteness/alphabet
+import threshold
+
+theorem counting_atoms_adds_to_a_numeral :
+  forall c n. returns1(isNumber, n, True) ->
+    exists m. returns2(atomsOnto, c, n, m) /\ returns1(isNumber, m, True)
+proof
+  intro c
+  induction c as l r onLeft onRight
+  { intro n valid
+    exists (S :: n)
+    split { evaluate_by_cases closed atomsOnto } { evaluate }
+  }
+  { intro n valid
+    cases onLeft valid as [i countedLeft isI]
+    cases onRight isI as [m countedRight isM]
+    exists m
+    split { evaluate } { exact isM }
+  }
+qed
+
+theorem an_unsettled_program_has_no_proof_of_nonhalting :
+  forall c proofs d. unsettled(c) -> not proves(proofs, d, itLoops(c))
+proof
+  intro c proofs d unknown proving
+  cases unknown as [never undecided]
+  apply undecided[[proofs, d]]
+  exists proofs d
+  split { reflexivity } { right exact proving }
+qed
+
+theorem an_unsettled_program_precludes_a_provable_bound :
+  forall c. unsettled(c) -> forall s b proofs d.
+    sizeAtMost(c, s) -> not proves(proofs, d, boundFormula(s, b))
+proof
+  intro c unknown s b proofs d sized proving
+  have loops : not halts(c) { cases unknown as [never undecided] exact never }
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[b, c, Nil]) as [v found run]
+  { apply loops
+    exists b v exact run
+  }
+  { find returns3(evalAt, b, Nil, c, None) as nothing
+    have quiet := a_small_program_without_a_value_at_the_depth_is_quiet sized nothing
+    cases quiet as [k run]
+    cases every_evaluation_is_proved_to_be_at_some_depth run as [height count proving1]
+    have premised := what_is_proved_citing_nothing_is_proved_whatever_is_cited proving1
+    have concluded :=
+      an_instance_and_a_proof_of_its_premise_prove_its_conclusion proving
+        the_bound_at_a_program[s, b, c] premised
+    exact an_unsettled_program_has_no_proof_of_nonhalting unknown concluded
+  }
+qed
+
+define ceiling(n) :=
+  returns1(isNumber, n, True) /\
+  (forall s b proofs d.
+     returns2(noMoreThan, n, s, True) -> not proves(proofs, d, boundFormula(s, b)))
+
+theorem the_size_of_an_unsettled_program_is_a_ceiling :
+  forall c. unsettled(c) -> exists n. returns1(treeSize, c, n) /\ ceiling(n)
+proof
+  intro c unknown
+  have zero : returns1(isNumber, 0, True) { evaluate }
+  cases counting_atoms_adds_to_a_numeral[c, 0] zero as [n counted valid]
+  have size : returns1(treeSize, c, n) { evaluate }
+  exists n
+  split { exact size }
+  { split { exact valid }
+    { intro s b proofs d large
+      have sized : sizeAtMost(c, s) { exists n split { exact size } { exact large } }
+      exact (an_unsettled_program_precludes_a_provable_bound unknown)[s, b, proofs, d] sized
+    }
+  }
+qed
+
+theorem there_cannot_be_no_ceiling : not not (exists n. ceiling(n))
+proof
+  intro none
+  apply there_cannot_be_no_unsettled_program
+  intro some
+  cases some as [c unknown]
+  cases the_size_of_an_unsettled_program_is_a_ceiling unknown as [n counted cap]
+  apply none
+  exists n exact cap
+qed
+
+theorem the_evaluation_fragment_cannot_prove_bounds_at_arbitrarily_large_sizes :
+  not (forall n. returns1(isNumber, n, True) ->
+    exists s b proofs d. returns2(noMoreThan, n, s, True) /\ proves(proofs, d, boundFormula(s, b)))
+proof
+  intro arbitrary
+  apply there_cannot_be_no_ceiling
+  intro some
+  cases some as [n valid cap]
+  cases arbitrary[n] valid as [s b proofs d large proving]
+  exact cap[s, b, proofs, d] large proving
+qed

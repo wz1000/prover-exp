@@ -1112,6 +1112,10 @@ tests =
             theories
             "theories/Base/Incompleteness/alphabet.px"
             "the_evaluation_fragment_cannot_settle_halting_even_with_arbitrary_names"
+        , rests
+            theories
+            "theories/Base/BusyBeaver/ceiling.px"
+            "the_evaluation_fragment_cannot_prove_bounds_at_arbitrarily_large_sizes"
         , rests theories "theories/Base/BusyBeaver/names.px" "no_bound_over_any_names_from_13508462_atoms_on"
         , rests
             theories
