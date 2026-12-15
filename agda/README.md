@@ -49,6 +49,10 @@ a PX program and [PX/Classes](Shared/Difference/Omega/PX/Classes.agda) the class
 ([Effective](Shared/Difference/Omega/Effective.agda)); [PX/Complexity](Shared/Difference/Omega/PX/Complexity.agda)
 bounds Kolmogorov complexity with PX as the machine and the length of names by each other, and
 [PX/Names](Shared/Difference/Omega/PX/Names.agda) carries Markov tests between the two kinds of names.
+[PX/Transfer](Shared/Difference/Omega/PX/Transfer.agda) proves that the classes pass to any machine
+with computable translations to and from PX that keep what programs compute and lengthen them
+by a constant, and [PX/Cells](Shared/Difference/Omega/PX/Cells.agda) gives the program-running
+parts of the forward translation as PX programs.
 [Histories](Shared/Difference/Histories.agda) and
 [Budget](Shared/Difference/Budget.agda) check parts of the [presentation arguments](../astra-notes/PRESENTATIONS.md).
 
