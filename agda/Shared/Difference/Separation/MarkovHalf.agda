@@ -822,3 +822,261 @@ module Budgeted (lem : Classical) (e : Code) (τ : ℕ) (follow : ∀ t τ′ �
   ranked : Ranked
   ranked = decide (lem (∃ SnapshotAt)) (λ { (t₀ , at₀) → Snapped.ranked t₀ at₀ })
     (λ never → Unsnapped.ranked never (suc (suc τ)) (launched τ))
+
+private
+  consOf : ∀ {X : Set} (xs : List X) {x} → x ∈ xs → ∃ λ y → ∃ λ ys → xs ≡ y ∷ ys
+  consOf (y ∷ ys) _ = y , ys , refl
+
+  finOf : Bool → Fin 2
+  finOf false = zero
+  finOf true = suc zero
+
+  finOf-dbit : ∀ b → finOf (dbit b) ≡ b
+  finOf-dbit zero = refl
+  finOf-dbit (suc zero) = refl
+
+  flip-finOf : ∀ p → flip (finOf p) ≡ finOf (not p)
+  flip-finOf false = refl
+  flip-finOf true = refl
+
+  bit-finOf : ∀ n → O.bit n ≡ finOf (parity n)
+  bit-finOf zero = refl
+  bit-finOf (suc n) = trans (cong flip (bit-finOf n)) (flip-finOf (parity n))
+
+  update-bit : ∀ v k → Track.bit (update (just v) k) ≡ v
+  update-bit true (track true c) = refl
+  update-bit true (track false c) = refl
+  update-bit false (track true c) = refl
+  update-bit false (track false c) = refl
+
+  <ᵇ-false : ∀ a b → b ≤ a → (a <ᵇ b) ≡ false
+  <ᵇ-false a b le = byBool (a <ᵇ b) (λ t → ⊥-elim (ℕₚ.<-irrefl refl (ℕₚ.<-≤-trans (ℕₚ.<ᵇ⇒< a b (subst T (sym t) tt)) le)))
+    (λ f → f)
+
+  ≡ᵇ-false : ∀ a b → ¬ (a ≡ b) → (a ≡ᵇ b) ≡ false
+  ≡ᵇ-false a b ne = byBool (a ≡ᵇ b) (λ t → ⊥-elim (ne (≡ᵇ-true t))) (λ f → f)
+
+other : Side → Side
+other first = second
+other second = first
+
+-- The private token of a round is held by its own side only.
+ownHeld : ∀ τ j σ → holds τ j σ (own τ j σ) ≡ true
+ownHeld τ j σ = cong₂ _∧_ (≡ᵇ-refl τ)
+  (trans (cong ((j * 2 + side σ <ᵇ j * 2) ∨_) (≡ᵇ-refl (j * 2 + side σ))) (∨-true _))
+
+private
+  ∧-false : ∀ a → a ∧ false ≡ false
+  ∧-false true = refl
+  ∧-false false = refl
+
+otherNotHeld : ∀ τ j σ → holds τ j σ (own τ j (other σ)) ≡ false
+otherNotHeld τ j first = trans (cong ((τ ≡ᵇ τ) ∧_) (cong₂ _∨_ (<ᵇ-false (j * 2 + 1) (j * 2) (ℕₚ.m≤m+n _ 1))
+  (≡ᵇ-false (j * 2 + 1) (j * 2 + 0) (λ e → case ℕₚ.+-cancelˡ-≡ (j * 2) 1 0 e of λ ()))))
+  (∧-false (τ ≡ᵇ τ))
+otherNotHeld τ j second = trans (cong ((τ ≡ᵇ τ) ∧_) (cong₂ _∨_ (<ᵇ-false (j * 2 + 0) (j * 2) (ℕₚ.m≤m+n _ 0))
+  (≡ᵇ-false (j * 2 + 0) (j * 2 + 1) (λ e → case ℕₚ.+-cancelˡ-≡ (j * 2) 0 1 e of λ ()))))
+  (∧-false (τ ≡ᵇ τ))
+
+answer-id : ∀ b → answer b ≡ b
+answer-id zero = refl
+answer-id (suc zero) = refl
+
+-- A name of a point: its index test is correct.
+module Valid (lem : Classical) (τ : ℕ) (σ : Side) (b : Fin 2) (fin : Final τ σ b)
+  (e : Code) (names : Names e (Space.E space ((τ , σ , b) , fin))) where
+
+  held : ∀ {v} → W e v → All (Holds τ σ) (tokens v)
+  held {v} w = proj₁ names v w
+
+  shownHeld : ∀ t y → shows e t y ≡ true → Holds τ σ y
+  shownHeld t y h = let v , m , ym = shows-elim e t y h in All.lookup (held (t , m)) ym
+
+  holdsTag : ∀ τ′ c → Holds τ σ (τ′ , c) → τ′ ≡ τ
+  holdsTag τ′ zero (t , _ , h) = sym (≡ᵇ-true h)
+  holdsTag τ′ (suc c) (t , _ , h) = sym (≡ᵇ-true (∧-left (τ ≡ᵇ τ′) h))
+
+  follow : ∀ t τ′ → follows e t ≡ just τ′ → τ′ ≡ τ
+  follow t τ′ ft = let v , m , c , m′ = follows-shown e t ft in holdsTag τ′ c (All.lookup (held (t , m)) m′)
+
+  open Budgeted lem e τ follow
+
+  eventually : ∀ y → Holds τ σ y → ∃ λ T → ∀ t → T ≤ t → shows e t y ≡ true
+  eventually y h = let u , m = appears e (obs (y ∷ [])) (proj₂ names (obs (y ∷ [])) inE)
+    in suc u , λ t le → shows-mono e y le (shows-intro e (suc u) y (∈-++⁺ˡ m) yIn)
+    where
+      inE : All (Holds τ σ) (tokens (obs (y ∷ [])))
+      inE = subst (All (Holds τ σ)) (sym (tokens-obs (y ∷ []))) (h ∷ [])
+      yIn : y ∈ tokens (obs (y ∷ []))
+      yIn = subst (y ∈_) (sym (tokens-obs (y ∷ []))) (here refl)
+
+  followsEventually : ∃ λ T → ∀ t → T ≤ t → follows e t ≡ just τ
+  followsEventually =
+    let T , sh = eventually (τ , 0) (suc (suc τ) , launched τ , ≡ᵇ-refl τ)
+        v , m , ym = shows-elim e T (τ , 0) (sh T ℕₚ.≤-refl)
+        y , ys , tv = consOf (tokens v) ym
+        τ′ , ft = follows-intro e T m tv
+    in T , λ t le → follows-later e le (subst (λ x → follows e T ≡ just x) (follow T τ′ ft) ft)
+
+  roundStep : ∀ t → τ < made (states t) → round (A (suc t)) ≡ round (A t) ⊎ round (A (suc t)) ≡ suc (round (A t))
+  roundStep t lt = byMove (moving t τ lt)
+    where
+      byMove : ∀ {B} → Moving.Move (states t) t τ (A t) B → round B ≡ round (A t) ⊎ round B ≡ suc (round (A t))
+      byMove (Moving.waits eq) = inj₁ (cong round eq)
+      byMove (Moving.stops eq) = inj₁ (cong round eq)
+      byMove (Moving.snaps _ _ eq) = inj₁ (cong round eq)
+      byMove (Moving.decides′ _ _ eq) = inj₁ (cong round eq)
+      byMove (Moving.completes′ _ _ _ eq) = inj₂ (cong round eq)
+
+  -- The round of the attempt is constant from some stage on.
+  finalRound : ∃ λ T → τ < made (states T) × ∀ t → T ≤ t → round (A t) ≡ round (A T)
+  finalRound = decide (lem (∃ λ t → τ < made (states t) × ∃ λ S → snap (A t) ≡ just S)) withSnap unsnapped′
+    where
+      withSnap : (∃ λ t → τ < made (states t) × ∃ λ S → snap (A t) ≡ just S) →
+        ∃ λ T → τ < made (states T) × ∀ t → T ≤ t → round (A t) ≡ round (A T)
+      withSnap (t₁ , lt₁ , S , sn) =
+        let T , le , const = settle lem (λ t → round (A t)) (λ n → n) (roundsOf S) t₁
+              (λ t le → proj₂ (rounded t τ (ℕₚ.<-≤-trans lt₁ (made-mono le))) S (snapPersist lt₁ le sn))
+              (λ t le → roundStep t (ℕₚ.<-≤-trans lt₁ (made-mono le)))
+        in T , ℕₚ.<-≤-trans lt₁ (made-mono le) , const
+
+      unsnapped′ : ¬ (∃ λ t → τ < made (states t) × ∃ λ S → snap (A t) ≡ just S) →
+        ∃ λ T → τ < made (states T) × ∀ t → T ≤ t → round (A t) ≡ round (A T)
+      unsnapped′ noSnap = suc (suc τ) , launched τ , λ t le → trans (zeroAt t le) (sym (zeroAt _ ℕₚ.≤-refl))
+        where
+          zeroAt : ∀ t → suc (suc τ) ≤ t → round (A t) ≡ 0
+          zeroAt t le = proj₁ (proj₁ (rounded t τ lt) (byMaybe (snap (A t)) refl))
+            where
+              lt = ℕₚ.<-≤-trans (launched τ) (made-mono le)
+              byMaybe : ∀ m → snap (A t) ≡ m → snap (A t) ≡ nothing
+              byMaybe nothing eq = eq
+              byMaybe (just S) eq = ⊥-elim (noSnap (t , lt , S , eq))
+
+  Tr = proj₁ finalRound
+  j = round (A Tr)
+
+  roundBelow : ∀ t → τ < made (states t) → round (A t) ≤ j
+  roundBelow t lt = case ℕₚ.≤-total t Tr of λ
+    { (inj₁ le) → round-mono τ lt le
+    ; (inj₂ le) → ℕₚ.≤-reflexive (proj₂ (proj₂ finalRound) t le) }
+
+  -- The name shows its side's private token of the last round, and never the other side's.
+  showsOwn : ∃ λ T → ∀ t → T ≤ t → shows e t (own τ j σ) ≡ true
+  showsOwn = eventually (own τ j σ) (Tr , proj₁ (proj₂ finalRound) , ownHeld τ j σ)
+
+  hidesOther : ∀ t → shows e t (own τ j (other σ)) ≡ false
+  hidesOther t = byBool (shows e t (own τ j (other σ)))
+    (λ h → let t′ , lt′ , h′ = shownHeld t (own τ j (other σ)) h in
+      ⊥-elim (true≢false (trans (sym (holds-mono τ σ (own τ j (other σ)) (roundBelow t′ lt′) h′)) (otherNotHeld τ j σ))))
+    (λ f → f)
+
+  -- From some stage on the name predicts the bit of its point's final designation.
+  Tp = Tr ⊔ proj₁ showsOwn ⊔ proj₁ fin ⊔ proj₁ followsEventually ⊔ len e
+
+  private
+    le₁ : ∀ t → Tp ≤ t → Tr ⊔ proj₁ showsOwn ⊔ proj₁ fin ⊔ proj₁ followsEventually ≤ t
+    le₁ t le = ℕₚ.≤-trans (ℕₚ.m≤m⊔n _ (len e)) le
+    le₂ : ∀ t → Tp ≤ t → Tr ⊔ proj₁ showsOwn ⊔ proj₁ fin ≤ t
+    le₂ t le = ℕₚ.≤-trans (ℕₚ.m≤m⊔n _ _) (le₁ t le)
+    le₃ : ∀ t → Tp ≤ t → Tr ⊔ proj₁ showsOwn ≤ t
+    le₃ t le = ℕₚ.≤-trans (ℕₚ.m≤m⊔n _ _) (le₂ t le)
+
+  predictsFinal : ∀ t → Tp ≤ t → predicts e t ≡ just (dbit b)
+  predictsFinal t le = trans (cong₂ (λ l f → predictsFor l f e t) lenOk followOk)
+    (trans (if-true (τ <ᵇ made (states t)) (fromT (ℕₚ.<⇒<ᵇ launchedT)))
+      (trans (cong (λ r → alone (A t) (shows e t (own τ r first)) (shows e t (own τ r second))) roundT)
+        (trans (alonePick σ shown′ (hidesOther t))
+          (cong (λ d → just (dbit d)) (proj₂ fin t (ℕₚ.≤-trans (ℕₚ.m≤n⊔m _ (proj₁ fin)) (le₂ t le)))))))
+    where
+      lenOk : (len e ≤ᵇ t) ≡ true
+      lenOk = fromT (ℕₚ.≤⇒≤ᵇ (ℕₚ.≤-trans (ℕₚ.m≤n⊔m _ (len e)) le))
+      followOk : follows e t ≡ just τ
+      followOk = proj₂ followsEventually t (ℕₚ.≤-trans (ℕₚ.m≤n⊔m _ _) (le₁ t le))
+      TrT : Tr ≤ t
+      TrT = ℕₚ.≤-trans (ℕₚ.m≤m⊔n Tr _) (le₃ t le)
+      launchedT : τ < made (states t)
+      launchedT = ℕₚ.<-≤-trans (proj₁ (proj₂ finalRound)) (made-mono TrT)
+      roundT : round (A t) ≡ j
+      roundT = proj₂ (proj₂ finalRound) t TrT
+      shown′ : shows e t (own τ j σ) ≡ true
+      shown′ = proj₂ showsOwn t (ℕₚ.≤-trans (ℕₚ.m≤n⊔m Tr _) (le₃ t le))
+      alonePick : ∀ σ′ → shows e t (own τ j σ′) ≡ true → shows e t (own τ j (other σ′)) ≡ false →
+        alone (A t) (shows e t (own τ j first)) (shows e t (own τ j second)) ≡ just (dbit (designation (A t) σ′))
+      alonePick first s h = cong₂ (alone (A t)) s h
+      alonePick second s h = cong₂ (alone (A t)) h s
+
+  bitFinal : ∀ t → suc Tp ≤ t → bitAt t ≡ dbit b
+  bitFinal (suc t) (s≤s le) = trans (cong (λ p → Track.bit (update p (tracked e t))) (predictsFinal t le))
+    (update-bit (dbit b) (tracked e t))
+
+  -- Between two stages with different bits the bit changes.
+  firstChange : ∀ t₁ n → ¬ (bitAt (t₁ + n) ≡ bitAt t₁) → ∃ λ t → t₁ ≤ t × Changes t × changesAt t ≡ changesAt t₁
+  firstChange t₁ zero ne = ⊥-elim (ne (cong bitAt (ℕₚ.+-identityʳ t₁)))
+  firstChange t₁ (suc n) ne = case tracked-step e t₁ of λ
+    { (inj₁ eq) → let t , le , ch , c≡ = firstChange (suc t₁) n
+                        (λ e′ → ne (trans (cong bitAt (ℕₚ.+-suc t₁ n)) (trans e′ (cong Track.bit eq))))
+                  in t , ℕₚ.≤-trans (ℕₚ.n≤1+n t₁) le , ch , trans c≡ (cong Track.changes eq)
+    ; (inj₂ (_ , _ , _ , eq)) → t₁ , ℕₚ.≤-refl , cong Track.changes eq , refl }
+
+  changesOf : ∀ t {q} → index e t ≡ just q → Changes t
+  changesOf t iq = let v , p , vn , _ = index-just e t iq in
+    trans (cong (λ p → Track.changes (update p (tracked e t))) p)
+      (cong Track.changes (if-false (same v (bitAt t)) (not-same v (bitAt t) vn)))
+
+  Reported : ℕ → Set
+  Reported q = ∃ λ z → index e (nat z) ≡ just q
+
+  rank = proj₁ ranked
+  reportsRank = proj₁ (proj₂ ranked)
+  falls = proj₁ (proj₂ (proj₂ ranked))
+  colours = proj₂ (proj₂ (proj₂ ranked))
+
+  reported : ∀ t → Changes t → Reported (rank (changesAt t))
+  reported t ch = num t , subst (λ n → index e n ≡ just (rank (changesAt t))) (sym (decode t)) (reportsRank t ch)
+
+  -- The least rank reported is the last, of the parity of the final bit; with no report the bit is 0.
+  correct : Correct Reported (answer b)
+  correct = leastCase , noneCase
+    where
+      leastCase : ∀ q → Reported q → (∀ q′ → Reported q′ → Built.keyOf q′ O.≺ Built.keyOf q → ⊥) →
+        Built.colour q ≡ answer b
+      leastCase q (z , iq) least = trans (cong Built.colour q≡) (trans (colours t ch)
+        (trans (bit-finOf (suc c₀)) (trans (cong finOf settled) (trans (finOf-dbit b) (sym (answer-id b))))))
+        where
+          t = nat z
+          ch = changesOf t iq
+          c₀ = changesAt t
+          q≡ : q ≡ rank c₀
+          q≡ = just-injective (trans (sym iq) (reportsRank t ch))
+
+          settled : parity (suc c₀) ≡ dbit b
+          settled = decide (parity (suc c₀) Data.Bool.≟ dbit b) (λ p → p) (λ ne → ⊥-elim (later ne))
+            where
+              later : ¬ (parity (suc c₀) ≡ dbit b) → ⊥
+              later ne = let t₁ , le , ch₁ , c≡ = firstChange (suc t) n differ
+                in least (rank (changesAt t₁)) (reported t₁ ch₁)
+                  (subst (λ x → Built.keyOf (rank (changesAt t₁)) O.≺ Built.keyOf x) (sym q≡)
+                    (falls t t₁ ch ch₁ (trans c≡ ch)))
+                where
+                  t* = suc Tp ⊔ suc t
+                  n = t* ∸ suc t
+                  at* : suc t + n ≡ t*
+                  at* = ℕₚ.m+[n∸m]≡n (ℕₚ.m≤n⊔m (suc Tp) (suc t))
+                  differ : ¬ (bitAt (suc t + n) ≡ bitAt (suc t))
+                  differ eq = ne (trans (sym (trans (bit-parity e (suc t)) (cong parity ch)))
+                    (trans (sym eq) (trans (cong bitAt at*) (bitFinal t* (ℕₚ.m≤m⊔n (suc Tp) (suc t))))))
+
+      noneCase : (∀ q → Reported q → ⊥) → zero ≡ answer b
+      noneCase noReport = byFin b refl
+        where
+          byFin : ∀ b′ → b ≡ b′ → zero ≡ answer b
+          byFin zero eq = trans (sym (answer-id zero)) (cong answer (sym eq))
+          byFin (suc zero) eq = ⊥-elim (let t₁ , _ , ch₁ , _ = firstChange 0 (suc Tp) differ in noReport _ (reported t₁ ch₁))
+            where
+              differ : ¬ (bitAt (0 + suc Tp) ≡ bitAt 0)
+              differ e′ = true≢false (trans (sym (trans (bitFinal (suc Tp) ℕₚ.≤-refl) (cong dbit eq))) e′)
+
+-- With excluded middle the Markov half holds: the index test classifies the
+-- property on every name of every point.
+markovHalf : Classical → MarkovHalf
+markovHalf lem ((τ , σ , b) , fin) e names = Valid.correct lem τ σ b fin e names
