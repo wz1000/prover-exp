@@ -128,11 +128,14 @@ predictsOn e t τ = if τ <ᵇ made (states t)
   else nothing
   where A = attempts (states t) τ
 
--- The bit index e predicts at stage t, if it predicts one.
+-- The bit index e predicts at stage t, if it predicts one: once long enough
+-- for the stage, for the attempt it follows.
+predictsFor : Bool → Maybe ℕ → Code → ℕ → Maybe Bool
+predictsFor true (just τ) e t = predictsOn e t τ
+predictsFor _ _ e t = nothing
+
 predicts : Code → ℕ → Maybe Bool
-predicts e t with len e ≤ᵇ t | follows e t
-... | true | just τ = predictsOn e t τ
-... | _ | _ = nothing
+predicts e t = predictsFor (len e ≤ᵇ t) (follows e t) e t
 
 same : Bool → Bool → Bool
 same true b = b
@@ -145,11 +148,14 @@ record Track : Set where
     bit : Bool
     changes : ℕ
 
+-- A prediction other than the bit changes it.
+update : Maybe Bool → Track → Track
+update nothing k = k
+update (just b) k = if same b (Track.bit k) then k else track b (suc (Track.changes k))
+
 tracked : Code → ℕ → Track
 tracked e zero = track false 0
-tracked e (suc t) with predicts e t
-... | nothing = tracked e t
-... | just b = if same b (Track.bit (tracked e t)) then tracked e t else track b (suc (Track.changes (tracked e t)))
+tracked e (suc t) = update (predicts e t) (tracked e t)
 
 -- The c-th rank of the list of index e in attempt A.
 issued : Attempt → Code → ℕ → Maybe ℕ
@@ -161,12 +167,14 @@ issued A e c with snap A
 ...   | true | suc (suc k) = if k <ᵇ pairsOf S * 2 then just (Snap.low S + (pairsOf S * 2 ∸ suc k)) else nothing
 ...   | false | _ = if c <ᵇ roundsOf S * 2 then just (Snap.late S + (roundsOf S * 2 ∸ suc c)) else nothing
 
--- The rank the index test reports for e at stage t.
+-- The rank the index test reports for e at stage t: at a change, the next of its list.
+reportFor : Maybe Bool → Maybe ℕ → Track → Code → ℕ → Maybe ℕ
+reportFor (just b) (just τ) k e t =
+  if same b (Track.bit k) then nothing else issued (attempts (states t) τ) e (Track.changes k)
+reportFor _ _ k e t = nothing
+
 index : Code → ℕ → Maybe ℕ
-index e t with predicts e t | follows e t
-... | just b | just τ =
-  if same b (Track.bit (tracked e t)) then nothing else issued (attempts (states t) τ) e (Track.changes (tracked e t))
-... | _ | _ = nothing
+index e t = reportFor (predicts e t) (follows e t) (tracked e t) e t
 
 module Level = At presentation
 open Level.Over space

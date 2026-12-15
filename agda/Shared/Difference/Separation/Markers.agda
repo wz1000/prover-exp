@@ -140,7 +140,7 @@ module Moving (s : State) (t : ℕ) where
   data Move (τ : ℕ) (A B : Attempt) : Set where
     waits : B ≡ A → Move τ A B
     stops : B ≡ record A { active = false } → Move τ A B
-    snaps : snap A ≡ nothing →
+    snaps : snap A ≡ nothing → phase A ≡ positive →
       B ≡ record A { snap = just (snapOf A) ; phase = negative (choose t τ 0 (snapOf A)) } → Move τ A B
     decides′ : ∀ {S} → snap A ≡ just S → phase A ≡ positive →
       B ≡ record A { phase = negative (choose t τ (round A) S) } → Move τ A B
@@ -154,20 +154,29 @@ module Moving (s : State) (t : ℕ) where
         current s (req (attempts s τ)) ≡ just τ
       go (just τ′) e h = trans e (cong just (≡ᵇ-true h))
 
-  -- An attempt takes its snapshot only once.
+  -- An attempt takes its snapshot when it is ready for it: only once, in the positive phase.
+  snapping-ready : ∀ τ → snapping τ ≡ true → wants τ ≡ true
+  snapping-ready τ e = trans (sym (cong (maybe′ wants false) (isCurrent-elim τ (∧-left (isCurrent τ) e))))
+    (Moves.actor-acting s t (Moves.snapping-acts s t e refl))
+
   snapping-unsnapped : ∀ τ → snapping τ ≡ true → snap (attempts s τ) ≡ nothing
-  snapping-unsnapped τ e = unsnap (snap A) refl (∧-right (active A) ready)
+  snapping-unsnapped τ e = unsnap (snap A) refl (∧-right (active A) (snapping-ready τ e))
     where
       A = attempts s τ
-      cur = isCurrent-elim τ (∧-left (isCurrent τ) e)
-
-      ready : wants τ ≡ true
-      ready = trans (sym (cong (maybe′ wants false) cur)) (Moves.actor-acting s t (Moves.snapping-acts s t e refl))
 
       unsnap : ∀ m → snap A ≡ m → is-nothing m ∧ (isPositive (phase A) ∧ (bothOdd τ A ∧ isCurrent τ)) ≡ true →
         snap A ≡ nothing
       unsnap nothing eq _ = eq
       unsnap (just _) eq ()
+
+  snapping-positive : ∀ τ → snapping τ ≡ true → phase (attempts s τ) ≡ positive
+  snapping-positive τ e = pos (phase A) refl
+    (∧-left (isPositive (phase A)) (∧-right (is-nothing (snap A)) (∧-right (active A) (snapping-ready τ e))))
+    where
+      A = attempts s τ
+
+      pos : ∀ φ → phase A ≡ φ → isPositive φ ≡ true → phase A ≡ positive
+      pos positive eq _ = eq
 
   private
     positive-of : ∀ τ A → decides τ A ≡ true → phase A ≡ positive
@@ -186,7 +195,7 @@ module Moving (s : State) (t : ℕ) where
       A = attempts s τ
 
       onSnap : snapping τ ≡ true → Move τ A (moved τ)
-      onSnap e = snaps (snapping-unsnapped τ e) (Moves.moved-snapping s t τ e)
+      onSnap e = snaps (snapping-unsnapped τ e) (snapping-positive τ e) (Moves.moved-snapping s t τ e)
 
       onLocal : ∀ S → snap A ≡ just S → ∀ {B} → B ≡ local τ A S → Move τ A B
       onLocal S sn eq = byBool (decides τ A)
@@ -307,9 +316,9 @@ module Appended (t : ℕ) where
 -- A new attempt's marker is the first code of its pair.
 newMarker : ∀ t τ → (made (states t) ≤ τ × τ < made (states t) + length (Step.missing (states t) t)) →
   ∃ λ k → ∃ λ (kn : k < Appended.n t) → marker (attempts (states (suc t)) τ) ≡ Appended.Launch.m t k kn ×
-    snap (attempts (states (suc t)) τ) ≡ nothing × round (attempts (states (suc t)) τ) ≡ 0
+    snap (attempts (states (suc t)) τ) ≡ nothing × round (attempts (states (suc t)) τ) ≡ 0 × phase (attempts (states (suc t)) τ) ≡ positive
 newMarker t τ (le , lt) = let i , eq = Moving.launchedAt (states t) t τ le lt in
-  τ ∸ made (states t) , kn , cong marker eq , cong snap eq , cong round eq
+  τ ∸ made (states t) , kn , cong marker eq , cong snap eq , cong round eq , cong phase eq
   where
     kn = subst (τ ∸ made (states t) <_) (ℕₚ.m+n∸m≡n (made (states t)) _) (ℕₚ.∸-monoˡ-< lt le)
 
@@ -386,21 +395,21 @@ unmarked (suc t) τ lt sn = case oldOrNew t τ lt of λ
 
 -- Rounds stay below the snapshot's number of rounds.
 Rounded : Attempt → Set
-Rounded A = (snap A ≡ nothing → round A ≡ 0) × (∀ S → snap A ≡ just S → round A < roundsOf S)
+Rounded A = (snap A ≡ nothing → round A ≡ 0 × phase A ≡ positive) × (∀ S → snap A ≡ just S → round A < roundsOf S)
 
 rounded : ∀ t τ → τ < made (states t) → Rounded (attempts (states t) τ)
 rounded zero τ ()
 rounded (suc t) τ lt = case oldOrNew t τ lt of λ
   { (inj₁ old) → byMove (moving t τ old) (rounded t τ old)
-  ; (inj₂ new) → let _ , _ , _ , sn , r = newMarker t τ new in
-      (λ _ → r) , λ S e → ⊥-elim (nothing≢just (trans (sym sn) e)) }
+  ; (inj₂ new) → let _ , _ , _ , sn , r , ph = newMarker t τ new in
+      (λ _ → r , ph) , λ S e → ⊥-elim (nothing≢just (trans (sym sn) e)) }
   where
     byMove : ∀ {A B} → Moving.Move (states t) t τ A B → Rounded A → Rounded B
     byMove (Moving.waits eq) r = subst Rounded (sym eq) r
     byMove (Moving.stops eq) r = subst Rounded (sym eq) r
-    byMove {A} (Moving.snaps sn eq) (r₀ , _) = subst Rounded (sym eq)
-      ((λ ()) , λ { S refl → subst (_< roundsOf S) (sym (r₀ sn)) (s≤s z≤n) })
-    byMove (Moving.decides′ sn p eq) r = subst Rounded (sym eq) r
+    byMove {A} (Moving.snaps sn _ eq) (r₀ , _) = subst Rounded (sym eq)
+      ((λ ()) , λ { S refl → subst (_< roundsOf S) (sym (proj₁ (r₀ sn))) (s≤s z≤n) })
+    byMove (Moving.decides′ sn p eq) (_ , r₁) = subst Rounded (sym eq) ((λ e → ⊥-elim (nothing≢just (trans (sym e) sn))) , r₁)
     byMove {A} (Moving.completes′ {S} sn p up eq) _ = subst Rounded (sym eq)
       ((λ e → ⊥-elim (nothing≢just (trans (sym e) sn))) ,
        λ S′ e → subst (λ x → suc (round A) < roundsOf x) (just-injective (trans (sym sn) e)) up)
@@ -413,7 +422,7 @@ snapSame t τ {S} lt sn = byMove (moving t τ lt)
     byMove : ∀ {B} → Moving.Move (states t) t τ (attempts (states t) τ) B → snap B ≡ just S
     byMove (Moving.waits eq) = trans (cong snap eq) sn
     byMove (Moving.stops eq) = trans (cong snap eq) sn
-    byMove (Moving.snaps none eq) = ⊥-elim (nothing≢just (trans (sym none) sn))
+    byMove (Moving.snaps none _ eq) = ⊥-elim (nothing≢just (trans (sym none) sn))
     byMove (Moving.decides′ _ _ eq) = trans (cong snap eq) sn
     byMove (Moving.completes′ _ _ _ eq) = trans (cong snap eq) sn
 
