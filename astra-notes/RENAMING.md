@@ -25,7 +25,7 @@ The subscripts stand for new atoms. They are distinct from the ordinary PX numer
 Try the [two-binder example](../examples/orbits.px).
 
 ```sh
-cabal run -v0 prover-exp -- --no-markov examples/orbits.px
+cabal run -v0 prover-exp -- examples/orbits.px
 ```
 
 It searches the possible equality patterns for the two names in `AllI x (AllI y (Refl (Free x)))`. Reusing the name makes the **inner** binder capture both occurrences, yielding `∀x. ∀y. y = y`. Introducing a second name produces the target `∀x. ∀y. x = x`. The returned packet uses `Slot :: 0` and `Slot :: 1`. Ordinary checking of this packet fails at `Refl` because the raw checker expects an atom there.
@@ -114,10 +114,10 @@ Write `Pr_C(P)` for existence of a table and proof accepted by `C` for `P`, with
     ∧ (spareAtoms → ¬H(g) ∧ ¬Pr_C(itHalts g))
 ```
 
-Base PX proves this for `checkBase`. It also proves the implication from `markovNil()` to this result for `checkMarkov`. [The extended PX proof](../examples/WithMarkov/Incompleteness/packetresult.px) supplies that premise using the kernel axiom. These are proofs **about** two restricted proof relations. Neither result rules out a proof using the stronger reflection principles of the surrounding PX development.
+Base PX proves this for `checkBase`. It also proves the implication from `markovNil()` to this result for `checkMarkov`. [The joint PX proof](../examples/WithMarkov/Incompleteness/packetresult.px) takes that premise explicitly. These are proofs **about** two restricted proof relations. Neither result rules out a proof using the stronger reflection principles of the surrounding PX development.
 
 ```sh
-cabal run -v0 prover-exp -- --no-markov theories/Conditional/Incompleteness/packetresult.px
+cabal run -v0 prover-exp -- theories/Conditional/Incompleteness/packetresult.px
 cabal run -v0 prover-exp -- examples/WithMarkov/Incompleteness/packetresult.px
 ```
 
@@ -134,7 +134,7 @@ For part 2 alone we can weaken the supply hypothesis. [A hit needs only finitely
 
 Choose the program that searches for a Markov proof. [The joint theorem](../examples/WithMarkov/Incompleteness/packetresult.px) takes `C = checkMarkov` and excludes `Pr_base(P) ∨ Pr_M(P)` in both places where the displayed formula excludes `Pr_C(P)`. The same `g` occurs in both claims. We do not need to run two searches.
 
-[Base PX proves](../theories/Markov/Checking/markovextension.px) that any accepted base evaluation proof stays accepted with Markov enabled, using the **same table, proof and conclusion**. This takes more than comparing the final checkers because each cited proof is checked in the presence of earlier ones.
+[Base PX proves](../theories/Markov/Checking/markovextension.px) that any accepted base evaluation proof stays accepted under the Markov checker, using the **same table, proof and conclusion**. This takes more than comparing the final checkers because each cited proof is checked in the presence of earlier ones.
 
 [The invariant](../theories/Base/Incompleteness/tableextension.px) says that every lookup yielding `Proved hyps p` still yields that exact sequent in the second table. It holds initially because the base table is empty. When both runs add a user entry, two cases suffice. A different key keeps its earlier answer. For the new key, if the base entry proved a sequent, [preservation for a single proof](../theories/Base/Incompleteness/citing.px) keeps that sequent in the extended run. The new entry shadows older ones in both tables, even when it uses the built-in key `[MarkovNil]`. A refused entry may become accepted. Only successful lookups matter.
 
@@ -169,7 +169,7 @@ This verifies the premise for the string model. PX still displays it as an impli
 
 [`findInput`](../self/dovetail.px) returns a successful input of a partial test. [PX proves](../theories/Shared/Search/dovetail.px) both that the returned input passes and that any success over the stock suffices for the search to return. [`findPacket`](../self/packetsearch.px) uses this loop for both interfaces. The diagonal needs only `True`. [`proofOrbit`](../self/orbits.px) drops the width and depth and returns the encoded table and proof. [Its self-application equation](../theories/Shared/Search/orbitdiagonal.px) still holds.
 
-The [tests](../test/SelfSpec.hs) round-trip all 404 trees of height at most two over four names using two opposite numberings. Both give the same set of packets. Other cases exercise citation keys, capture, escaped markers, depth limits, gaps in the numbering, a diverging test, `EvalRun` and both checker modes. Agda's canonical enumeration remains a separate result about eliminating redundant candidates.
+The [tests](../test/SelfSpec.hs) round-trip all 404 trees of height at most two over four names using two opposite numberings. Both give the same set of packets. Other cases exercise citation keys, capture, escaped markers, depth limits, gaps in the numbering, a diverging test, `EvalRun` and both PX checkers. Agda's canonical enumeration remains a separate result about eliminating redundant candidates.
 
 A practical implementation could enumerate valid proof templates by size and stream only the choices of names, as in the two-binder example. A new primitive that observes the spelling or ordering of strings would also require revisiting [which renamings preserve the verdict](FRESH.md#when-names-may-be-changed).
 
@@ -181,7 +181,7 @@ A different argument already removes the restriction on proofs for **one fixed u
 G = ∀w. ¬halts(g(w)).
 ```
 
-Use the [base proof](../theories/Base/Incompleteness/unrestricted.px) or the [Markov proof](../examples/WithMarkov/Incompleteness/unrestricted.px). Both use `statementOf` to obtain the exact closed sentence. The stronger reflecting logic proves the universal and proves that its code is true under every assignment. The searched fragment cannot prove it or its negation.
+Use the [base proof](../theories/Base/Incompleteness/unrestricted.px) or the [Markov proof](../examples/WithMarkov/Incompleteness/unrestricted.px). Both use `statementOf`. In the Markov case the quotation is `M → G`. The example isolates its consequent `G` and proves the equality with the quotation. The stronger reflecting logic proves the universal and proves that its code is true under every assignment. The searched fragment cannot prove it or its negation.
 
 Suppose a bundle `[proofs,d]` proved `G`. Choose
 

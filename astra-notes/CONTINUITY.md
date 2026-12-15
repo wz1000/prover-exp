@@ -8,7 +8,7 @@ Write `B` for `Nat → Nat`. A member of `B` is a program that produces a numera
 Mod(F,f,j,n) = ∀ g ∈ B.  f ≡ₙ g  →  F(f)(j) = F(g)(j).
 ```
 
-[The PX development](../examples/Conditional/Continuity/continuity.px) proves the following at level 0. These proofs check in base PX with `--no-markov`. The last two rows take Markov as an explicit premise. The [enabled example](../examples/WithMarkov/Continuity/markovkernel.px) discharges it.
+[The PX development](../examples/Conditional/Continuity/continuity.px) proves the following at level 0. These proofs check in base PX. The last two rows take Markov as an explicit premise. The [worked example](../examples/WithMarkov/Continuity/markovkernel.px) derives that premise from `markovNil()` and exports the implication.
 
 | Theorem | Conclusion for every `F ∈ B → B` and `f ∈ B` |
 | --- | --- |

@@ -102,10 +102,10 @@ The tag $x$ matters. A parent can print a new wrong value at every odd stage and
 From the repository root, use
 
 ```sh
-cabal run -v0 prover-exp -- --no-markov examples/Shared/BusyBeaver/amplification.px
-cabal run -v0 prover-exp -- --no-markov examples/Shared/BusyBeaver/higher.px
-cabal run -v0 prover-exp -- --no-markov theories/Shared/BusyBeaver/champion.px
-cabal run -v0 prover-exp -- --no-markov --recheck self/check.px theories/Shared/BusyBeaver/composition.px
+cabal run -v0 prover-exp -- examples/Shared/BusyBeaver/amplification.px
+cabal run -v0 prover-exp -- examples/Shared/BusyBeaver/higher.px
+cabal run -v0 prover-exp -- theories/Shared/BusyBeaver/champion.px
+cabal run -v0 prover-exp -- --recheck self/check.px theories/Shared/BusyBeaver/composition.px
 cabal test spec --test-options='--num-threads=1 -p "/higher beavers/"'
 ```
 

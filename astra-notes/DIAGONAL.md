@@ -1,6 +1,6 @@
 # Naming the diagonal and choosing a Markov primitive
 
-The [worked example](../examples/Conditional/Continuity/diagonal.px) checks in base mode with `--no-markov`. It splits the continuity argument into two PX theorems that refer to the very same program. It also derives the evaluation form of Markov's principle from a version with one argument and one designated success value.
+The [worked example](../examples/Conditional/Continuity/diagonal.px) checks in base PX. It splits the continuity argument into two PX theorems that refer to the very same program. It also derives the evaluation form of Markov's principle from a version with one argument and one designated success value.
 
 ## A run that certifies a prefix
 
@@ -91,8 +91,8 @@ Why is one result enough? The wrapper `Let c (Quote Nil)` returns `Nil` whenever
 
 The last two choices have the same logical strength if c can contain free variables and Γ can contain assumptions. To recover the axiom from the rule, assume the premise at a fresh c, apply the rule, discharge the assumption and generalize. A metatheoretic operation restricted to assumption-free proofs of closed instances would not justify this derivation.
 
-The [kernel extension](MARKOV-KERNEL.md) uses the fixed axiom. The inference is `exact MarkovNil[c] possible`. There is no new evaluation case. In contrast to [`EvalRun`](../src/Kernel/Thm.hs), the axiom does no computation, supplies no literal depth in its proof node, and cannot determine whether a program halts. The existing elimination rule for existence lets the proof reason with a witness. Actual execution can still require unbounded search.
+The [kernel](MARKOV-KERNEL.md) uses the first approach. With the premise named `mp`, the inference is `exact mp[c] possible`. The hypothesis supplies no literal depth. Existential elimination lets the proof reason with a witness. Execution can still require unbounded search.
 
-The [self-checker](../self/check.px) gives the primitive a dedicated citation key. The internal proof shows that its verdict is sound given the axiom in the reflecting theory. [Agda](../agda/Markov/Kernel/Discharge.agda) proves the translation to a derivation from the fixed hypothesis followed by discharge.
+The [PX extension](../self/check.px) gives the axiom a dedicated citation key. The internal proof shows that its verdict is sound given the axiom in the reflecting theory. [Agda](../agda/Markov/Kernel/Discharge.agda) proves the translation to a derivation from the fixed hypothesis followed by discharge.
 
 Run `cabal run -v0 prover-exp -- examples/Conditional/Continuity/diagonal.px` to check the example.

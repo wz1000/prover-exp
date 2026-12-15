@@ -14,11 +14,11 @@ Write $X=N_{\mathrm{PA}}$, $Y=N_{\mathrm{PX}}$ and $Z=N_{\mathrm{ZFC}}$. The com
 
 $$
 X=N_E=N_{E+\mathrm{MP}}
-\ \le\ N_{\mathrm{PX\,base}}\ \le\ Y
+\ \le\ Y\ \le\ N_{\mathrm{PX}+\mathrm{MP}}
 \ \le\ N_{\Pi^1_1\text{-CA}_0}\ \le\ N_{\mathrm Z_2}\ \le\ Z.
 $$
 
-Here $E$ is the evaluation-only PX fragment, $Y$ uses the default Markov rule, and $\mathrm Z_2$ is full second-order arithmetic with its usual formal comprehension scheme. The comparisons below are paper arguments. They concern existence of finite proofs using unbounded resources. They say nothing about the default command-line budget, proof sizes or finding the proofs efficiently. For a Busy Beaver function of PX programs, [base PX rules out provable bounds at arbitrarily large sizes](#a-checked-threshold-for-px-programs) and gives explicit sizes under stated alphabet assumptions.
+Here $E$ is the evaluation-only PX fragment, $Y$ refers to the kernel alone, $\mathrm{PX}+\mathrm{MP}$ also grants [Markov](MARKOV-KERNEL.md), and $\mathrm Z_2$ is full second-order arithmetic with its usual formal comprehension scheme. The comparisons below are paper arguments. They concern existence of finite proofs using unbounded resources. They say nothing about the default command-line budget, proof sizes or finding the proofs efficiently. For a Busy Beaver function of PX programs, [base PX rules out provable bounds at arbitrarily large sizes](#a-checked-threshold-for-px-programs) and gives explicit sizes under stated alphabet assumptions.
 
 ## What controls the threshold
 

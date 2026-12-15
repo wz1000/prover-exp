@@ -91,12 +91,12 @@ The order types here are the mathematical readings of the verified operations. N
 ## Checking the result
 
 ```sh
-cabal run -v0 prover-exp -- --no-markov examples/Shared/Difference/square.px
-cabal run -v0 prover-exp -- --no-markov examples/Shared/Difference/successor.px
-cabal run -v0 prover-exp -- --no-markov examples/Shared/Difference/orders.px
+cabal run -v0 prover-exp -- examples/Shared/Difference/square.px
+cabal run -v0 prover-exp -- examples/Shared/Difference/successor.px
+cabal run -v0 prover-exp -- examples/Shared/Difference/orders.px
 cabal test -v0 spec --test-option=--num-threads=1 --test-option=-p \
   --test-option='/difference hierarchy/' --test-show-details=direct
-cabal run -v0 prover-exp -- --no-markov --recheck self/check.px \
+cabal run -v0 prover-exp -- --recheck self/check.px \
   theories/Shared/Difference/General/forward.px
 ```
 

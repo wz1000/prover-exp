@@ -118,7 +118,7 @@ The [PX derivation](../theories/Shared/Mathematics/equality.px) takes as its sol
 
 and derives `∀ x y. x = y ∨ x ≠ y`. Here `leaf(x)` means `∀ l r. x ≠ l :: r`. Induct on the first tree. Split the second by its shape, using induction with unused hypotheses. A mismatch is ruled out by the leaf premise of induction. In the pair case compare corresponding halves by the first induction hypotheses and use pair injectivity to refute mismatches.
 
-[The test](../test/TheorySpec.hs) checks the formula and traverses the generated derivation, including citations. It excludes `EqDec`, `Clash`, `Fold`, `Unfold`, `EvalRun` and `MarkovNil`. Thus we could use a single closed decidable-leaf axiom and specialize the derived theorem twice wherever `EqDec s t` occurs. The existing rule gives the same conclusion cheaply. A change to the primitive proof format would also need a compatibility argument for the self-checker.
+[The test](../test/TheorySpec.hs) checks the formula and traverses the generated derivation, including citations. It excludes `EqDec`, `Clash`, `Fold`, `Unfold` and `EvalRun`. Thus we could use a single closed decidable-leaf axiom and specialize the derived theorem twice wherever `EqDec s t` occurs. The existing rule gives the same conclusion cheaply. A change to the primitive proof format would also need a compatibility argument for the self-checker.
 
 ## What follows inside PX?
 

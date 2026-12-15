@@ -24,7 +24,7 @@ Run at the repository root.
 cabal run -v0 px-machine -- examples/Shared/BusyBeaver/amplifier.px stream
 cabal run -v0 px-machine -- --table examples/Shared/BusyBeaver/amplifier.px stream
 cabal run -v0 px-machine -- --replay 3 50000000 examples/Shared/BusyBeaver/amplifier.px catalogue
-cabal run -v0 prover-exp -- --no-markov examples/Shared/BusyBeaver/replay.px
+cabal run -v0 prover-exp -- examples/Shared/BusyBeaver/replay.px
 cabal test spec --test-options='--num-threads=1 -p "/binary backend/"'
 ```
 

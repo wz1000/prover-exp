@@ -4,7 +4,7 @@
 
 **For each closed proof of formation of a graph node, Agda constructs a base PX certificate that a particular program terminates. Neither existing PX checker can prove the corresponding general implication, even for linear graphs.** The difference is between transforming a finished proof and using a hypothesis inside a proof.
 
-The experiment adds one explicit premise $G$ to ordinary proofs. It gives induction on a particular recursive intersection. Two [optional checkers written in PX](../self/graph.px) discharge it. The executable kernel, its proof format and the default Markov setting are unchanged.
+The experiment adds one explicit premise $G$ to ordinary proofs. It gives induction on a particular recursive intersection. Two [optional checkers written in PX](../self/graph.px) discharge it. Both wrappers leave the executable kernel and its proof format unchanged.
 
 ## What the program does
 
@@ -141,8 +141,8 @@ Write a PX theorem with conclusion `graphInduction() -> P`. It is an ordinary th
 [checker.px](../theories/Shared/Accessibility/checker.px) proves the exact acceptance condition of both programs, preservation of termination and the identity of the encoded premise by `statementOf`. These are internal base proofs, including the proofs *about* the Markov wrapper. The Haskell test exercises a genuine proof excluding the loop, a Markov-only leaf, a wrong premise, an open proof and a non-implication. The Agda results concern the transcribed rules. A universal correspondence between Haskell, the raw PX checker and Agda remains open.
 
 ```sh
-cabal run -v0 prover-exp -- --no-markov theories/Shared/Accessibility/observations.px
-cabal run -v0 prover-exp -- --no-markov --recheck self/check.px theories/Shared/Accessibility/checker.px
+cabal run -v0 prover-exp -- theories/Shared/Accessibility/observations.px
+cabal run -v0 prover-exp -- --recheck self/check.px theories/Shared/Accessibility/checker.px
 cabal test spec --test-options='--num-threads=1 -p /accessibility/'
 cd agda
 agda --safe Everything.agda

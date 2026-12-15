@@ -120,22 +120,22 @@ The ordinal labelling a difference test measures the ranks available to the test
 [The ordinal gate example](../examples/Shared/Difference/costs.px) combines costs $\omega+2$ and $\omega+3$, joins both demand lists and returns $\omega\cdot2+5$ with an odd vote. Colouring gives $\omega\cdot2+11$. The sum and its coloured version both exceed every rank of the two-block presentation.
 
 ```sh
-cabal run -v0 prover-exp -- --no-markov examples/Shared/Difference/blocks.px
-cabal run -v0 prover-exp -- --no-markov examples/Shared/Difference/codes.px
-cabal run -v0 prover-exp -- --no-markov examples/Shared/Difference/costs.px
-cabal run -v0 prover-exp -- --no-markov --statements theories/Shared/Difference/Blocks/forward.px
-cabal run -v0 prover-exp -- --no-markov --statements theories/Shared/Difference/Blocks/backward.px
+cabal run -v0 prover-exp -- examples/Shared/Difference/blocks.px
+cabal run -v0 prover-exp -- examples/Shared/Difference/codes.px
+cabal run -v0 prover-exp -- examples/Shared/Difference/costs.px
+cabal run -v0 prover-exp -- --statements theories/Shared/Difference/Blocks/forward.px
+cabal run -v0 prover-exp -- --statements theories/Shared/Difference/Blocks/backward.px
 cabal test -v0 spec --test-option=-p --test-option='/difference hierarchy/' --test-show-details=direct
 ```
 
-[The regression group](../test/TheorySpec.hs) checks empty hypotheses and base logic for every theorem in these files. To replay the main entry files through the [PX checker](../self/check.px), build with runtime options enabled and run sequentially. On Linux the following limits apply separately to each process.
+[The regression group](../test/TheorySpec.hs) checks empty hypotheses for every theorem in these files. To replay the main entry files through the [PX checker](../self/check.px), build with runtime options enabled and run sequentially. On Linux the following limits apply separately to each process.
 
 ```sh
 cabal build -j1 exe:prover-exp --ghc-options=-rtsopts
 px=$(cabal list-bin exe:prover-exp)
-prlimit --as=3221225472 -- "$px" --no-markov --recheck self/check.px \
+prlimit --as=3221225472 -- "$px" --recheck self/check.px \
   theories/Shared/Difference/Blocks/forward.px +RTS --copying-gc -M2g -A8m -F1.25 -s
-prlimit --as=3221225472 -- "$px" --no-markov --recheck self/check.px \
+prlimit --as=3221225472 -- "$px" --recheck self/check.px \
   theories/Shared/Difference/Blocks/backward.px +RTS --copying-gc -M2g -A8m -F1.25 -s
 ```
 

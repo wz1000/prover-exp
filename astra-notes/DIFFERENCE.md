@@ -186,10 +186,10 @@ From the repository root, with the checkout-local Agda library list if present,
 
 ```sh
 (cd agda && agda --library-file=../vendor/libraries Everything.agda)
-cabal run -v0 prover-exp -- --no-markov theories/Shared/Difference/reverse.px
-cabal run -v0 prover-exp -- --no-markov examples/Shared/Difference/omega.px
-cabal run -v0 prover-exp -- --no-markov --recheck self/check.px theories/Shared/Difference/copy.px
-cabal run -v0 prover-exp -- --no-markov --recheck self/check.px theories/Shared/Difference/matrix.px
+cabal run -v0 prover-exp -- theories/Shared/Difference/reverse.px
+cabal run -v0 prover-exp -- examples/Shared/Difference/omega.px
+cabal run -v0 prover-exp -- --recheck self/check.px theories/Shared/Difference/copy.px
+cabal run -v0 prover-exp -- --recheck self/check.px theories/Shared/Difference/matrix.px
 ```
 
 [Examples](../agda/Shared/Difference/Examples.agda) instantiates the binary construction at $\omega$, $\omega\cdot2+1$ and $\omega^\omega$. It checks the source choices and computes scores for an odd row, a table with half its entries in a lower block, and an infinite residual with repeated exponents.

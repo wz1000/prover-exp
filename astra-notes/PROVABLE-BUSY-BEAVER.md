@@ -112,7 +112,7 @@ For **any** target theory unable to prove nonhalting of the original nonhalting 
 ## Reproduction and why the broken example halts quickly
 
 ```sh
-cabal run -v0 prover-exp -- --no-markov examples/Shared/BusyBeaver/consistency.px
+cabal run -v0 prover-exp -- examples/Shared/BusyBeaver/consistency.px
 cabal run -v0 px-machine -- --halt examples/Shared/BusyBeaver/consistency.px contradiction
 cabal run -v0 px-machine -- --halt examples/Shared/BusyBeaver/consistency.px diagonal
 cabal run -v0 px-machine -- --halt --table examples/Shared/BusyBeaver/consistency.px diagonal

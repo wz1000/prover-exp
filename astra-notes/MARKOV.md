@@ -8,7 +8,7 @@ Suppose a computation cannot fail to return a specified value. Can we exhibit th
 | Can we justify consistency of the extension constructively? | Yes, for the full Agda transcription at every level. We also recover ordinary witnesses for a specified class of conclusions, including calls of proved total sequences. | [Safe Agda](../agda/Markov/Kernel/Results.agda) |
 | Does the extension increase proof-theoretic strength? | The fresh-predicate induction test still gives ε₀. Closed positive theorems are preserved. There is a proof transformation for the evaluation fragment. General syntactic Π₂ conservation with type folds remains open here. | [Agda ordinal argument](../agda/Markov/Ordinals/MarkovBounds.agda) and [separate conservation arguments](MARKOV-CONSERVATION.md) |
 
-The [kernel extension](MARKOV-KERNEL.md) supplies the fixed-result axiom by default. Base PX (`--no-markov`) can still study the extension by taking that formula as a hypothesis. The [discharge theorem](../agda/Markov/Kernel/Discharge.agda) translates a closed extended derivation of A to a base derivation of `markovNil() → A`. The Agda proofs apply to the transcribed rules and checker. The Haskell kernel checks the PX scripts independently.
+The [kernel](MARKOV-KERNEL.md) treats the fixed-result principle as an explicit premise. The PX program `checkMarkov` studies the extension that grants it. The [discharge theorem](../agda/Markov/Kernel/Discharge.agda) translates a closed extended derivation of A to a base derivation of `markovNil() → A`. The Agda proofs apply to the transcribed rules and checker. The Haskell kernel checks the PX scripts independently.
 
 ## How much search is covered?
 

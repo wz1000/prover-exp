@@ -46,9 +46,9 @@ The reverse test reports `r` exactly when that rank is covered on the selected s
 On the one-element slice with candidate `A`, the constant rank-1 reporter yields rank 3 with empty demands. On a singleton list containing a program that emits `Necessary`, the stage-2 ticket yields rank 4 and two earlier copies of that observation. Both copies were generated at stage 1 because the source approximation revisits input 0. The probe accepts the result at rank 4 and rejects it at rank 3.
 
 ```sh
-cabal run -v0 prover-exp -- --no-markov examples/Shared/Difference/omega.px
-cabal run -v0 prover-exp -- --no-markov --statements theories/Shared/Difference/forward.px
-cabal run -v0 prover-exp -- --no-markov --statements theories/Shared/Difference/reverse.px
+cabal run -v0 prover-exp -- examples/Shared/Difference/omega.px
+cabal run -v0 prover-exp -- --statements theories/Shared/Difference/forward.px
+cabal run -v0 prover-exp -- --statements theories/Shared/Difference/reverse.px
 cabal test -v0 spec --test-option=-p --test-option='/difference hierarchy/' --test-show-details=direct
 ```
 
@@ -70,9 +70,9 @@ To reproduce these limits on Linux, enable runtime options when building the exe
 ```sh
 cabal build -j1 exe:prover-exp --ghc-options=-rtsopts
 px=$(cabal list-bin exe:prover-exp)
-prlimit --as=1073741824 -- "$px" --no-markov --recheck self/check.px \
+prlimit --as=1073741824 -- "$px" --recheck self/check.px \
   theories/Shared/Difference/forward.px +RTS --copying-gc -c -M640m -A4m -F1.2 -s
-prlimit --as=1073741824 -- "$px" --no-markov --recheck self/check.px \
+prlimit --as=1073741824 -- "$px" --recheck self/check.px \
   theories/Shared/Difference/reverse.px +RTS --copying-gc -c -M640m -A4m -F1.2 -s
 ```
 

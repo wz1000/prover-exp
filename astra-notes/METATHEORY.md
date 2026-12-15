@@ -4,7 +4,7 @@
 
 Three claims sound as though they might conflict. PX proves its own checker sound on increasingly large fragments. It constructs sentences that a fragment cannot settle. Its ordinal induction theorems also reach far beyond an ε₀ upper bound proved in Agda. The way to reconcile them is to track **which proofs**, **whose notion of truth**, and **which predicates** each theorem quantifies over.
 
-The original proofs described here use `checkBase`. The default [Markov extension](MARKOV-KERNEL.md) has a separate checker `checkMarkov`. It starts with one certified formula. [Truth of that formula](../theories/Conditional/Reflection/markovtruth.px) requires Markov in the reflecting theory, and lets the [same level argument](../examples/WithMarkov/Reflection/markovreflection.px) apply to the new checker.
+The original proofs described here use `checkBase`. The [Markov extension](MARKOV-KERNEL.md) has a separate checker `checkMarkov`. It starts with one certified formula. [Truth of that formula](../theories/Conditional/Reflection/markovtruth.px) requires Markov in the reflecting theory, and lets the [same level argument](../examples/WithMarkov/Reflection/markovreflection.px) apply to the new checker.
 
 ## Soundness from one level up
 
@@ -62,7 +62,7 @@ Fix a tree `w` and let `g = goedel(w)`. The search enumerates proof bundles over
 * If a bundle over those atoms proves that `g` has no result, completeness of the search makes `g` halt. This contradicts the first conclusion.
 * Any proof of halting in `E`, over any atoms, would imply that `g` halts. That too is impossible.
 
-[`sentence.px`](../theories/Base/Incompleteness/sentence.px) packages all three conclusions, including the truth of the negative sentence. [A separate theorem](../theories/Base/Incompleteness/settling.px) rules out a single PX program finding proofs that settle every halting question, without requiring its output to use a specified stock. [The extended checker](../examples/WithMarkov/Incompleteness/markovincomplete.px) has both results too. Its program searches a different proof relation, since candidates can cite the Markov axiom.
+[`sentence.px`](../theories/Base/Incompleteness/sentence.px) packages all three conclusions, including the truth of the negative sentence. [A separate theorem](../theories/Base/Incompleteness/settling.px) rules out a single PX program finding proofs that settle every halting question, without requiring its output to use a specified stock. [The extended checker](../examples/WithMarkov/Incompleteness/markovincomplete.px) has both results under the Markov hypothesis. Its program searches a different proof relation, since candidates can cite the Markov axiom.
 
 Why specify a stock? The evaluator can copy an atom it encountered but cannot turn a numeral into an arbitrary new text atom. [`Support.preserves`](../agda/Shared/Semantics/Boundaries.lagda.md) proves this invariant including the special closure tag. The program can change when the stock changes.
 

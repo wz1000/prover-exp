@@ -138,10 +138,10 @@ Generalizing the rule to arbitrary computed types would require accounting for t
 Run the [example](../examples/Shared/Accessibility/nodes.px) to see the leaf and self-loop. The accessibility test group checks every new theorem for empty hypotheses and base logic and compares the generated formula with the committed Agda fixture. The replay command sends the relevant proofs through the checker written in PX.
 
 ```sh
-cabal run -v0 prover-exp -- --no-markov examples/Shared/Accessibility/nodes.px
+cabal run -v0 prover-exp -- examples/Shared/Accessibility/nodes.px
 cabal test spec --test-options='--num-threads=1 -p /accessibility/'
-cabal run -v0 prover-exp -- --no-markov --recheck self/check.px theories/Shared/Accessibility/exact.px
-cabal run -v0 prover-exp -- --no-markov --recheck self/check.px theories/Shared/Accessibility/loop.px
+cabal run -v0 prover-exp -- --recheck self/check.px theories/Shared/Accessibility/exact.px
+cabal run -v0 prover-exp -- --recheck self/check.px theories/Shared/Accessibility/loop.px
 cd agda
 agda --safe Everything.agda
 ```

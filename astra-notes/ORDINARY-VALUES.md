@@ -13,7 +13,7 @@ The machines are the classical ones: $n$ working states and a halting state, two
 | `the_two_state_busy_beaver` | Every two-state machine that halts in exactly $k$ steps leaving the configuration $d$ has $k\le6$ and at most 4 ones in $d$. One halts after exactly 6 steps leaving 4 ones. |
 | `the_three_state_busy_beaver` | The same with 21 and 6. One machine halts after exactly 21 steps, another leaves exactly 6 ones. |
 
-So $S(2)=6$, $\Sigma(2)=4$, $S(3)=21$ and $\Sigma(3)=6$ are theorems of base PX. No proof uses `MarkovNil`.
+So $S(2)=6$, $\Sigma(2)=4$, $S(3)=21$ and $\Sigma(3)=6$ are theorems of base PX. They require no Markov hypothesis.
 
 **Machines as trees.** `machine(n, m)` says that for every state $q<n$ and symbol $s\in\{0,1\}$ the slot `tmSlot m q s` holds an action `Act w d t` with $w\in\{0,1\}$, $d\in\{L,R\}$ and $t$ either `H` or a state below $n$. The step function only ever consults slots of states it has reached, and those lie below $n$; it reads any symbol other than 0 as 1, but these machines only write 0 and 1. So the runs of such a tree are those of the classical machine with the same table, and conversely a classical table written as a list of $n$ rows `[a0, a1]` is such a tree. The quantifier is over all trees with this property, rows or anything else.
 
