@@ -3,7 +3,8 @@
 -- The negative translation of Goedel and Gentzen: an equation or a
 -- predicate is read doubly denied, a disjunction as the two not both
 -- false, an existential as its body not false of every tree, and the
--- rest as it is. Excluded middle is a formula or its denial.
+-- rest as it is. Excluded middle is a formula or its denial, under any
+-- universals, so that a proof may generalise over what it is said of.
 
 import formula
 
@@ -19,8 +20,12 @@ def rec negativeOf = fun p ->
     ; _ -> Bot
     }
 
-def isExcludedMiddle = fun h ->
-  case h of { Or a (Imp b c) -> both (a == b) (c == Bot) ; _ -> False }
+def rec isExcludedMiddle = fun h ->
+  case h of
+    { All a -> isExcludedMiddle a
+    ; Or a (Imp b c) -> both (a == b) (c == Bot)
+    ; _ -> False
+    }
 
 def rec areExcludedMiddle = fun g ->
   case g of { h :: rest -> both (isExcludedMiddle h) (areExcludedMiddle rest) ; _ -> True }
