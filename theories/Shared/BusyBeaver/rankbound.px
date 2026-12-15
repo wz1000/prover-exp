@@ -1,0 +1,59 @@
+import hardybound
+import ../Ordinals/ranktower
+import ../Ordinals/rankvalues
+import ../Ordinals/phithree
+
+theorem four_rank_layers_are_total :
+  forall n. counter(n) -> exists w. returns3(growRank, [[[[n]]]], n, n, w) /\ counter(w)
+proof
+  intro n count
+  have four : counter([Nil, Nil, Nil, Nil]) { evaluate }
+  have height : returns1(rankHeight, [Nil, Nil, Nil, Nil], [S, S, S, S]) { evaluate }
+  have built : returns2(rankTower, [Nil, Nil, Nil, Nil], n, [[[[n]]]]) { evaluate }
+  cases (growth_at_an_inductive_height[[Nil, Nil, Nil, Nil], [S, S, S, S]]
+    four height the_tower_of_height_four_over_omega_is_inductive)[n] count as [raw computed total]
+  rewrite (evaluates_one_value computed built) in total
+  exact (a_total_rank_iterates[n] count)[[[[[n]]]], n] total count
+qed
+
+def fourfoldGrowth = fun n ->
+  let r = rankInput n in rankValue (growRank [[[[r]]]] r r)
+
+theorem the_blank_tape_entry_returns :
+  exists w r. returns1(beaverFour, Nil, w) /\ counter(w)
+              /\ returns1(rankValue, w, r) /\ returns1(fourfoldGrowth, 4, r) /\ numeral(r)
+proof
+  have four : counter([Nil, Nil, Nil, Nil]) { evaluate }
+  cases four_rank_layers_are_total[[Nil, Nil, Nil, Nil]] four as [w ran ok]
+  cases a_counter_has_a_value[w] ok as [r back isR]
+  exists w r
+  split { evaluate }
+  { split { exact ok }
+    { split { exact back } { split { evaluate } { exact isR } } }
+  }
+qed
+
+theorem fourfold_growth_returns_a_numeral :
+  forall n. numeral(n) -> exists r. returns1(fourfoldGrowth, n, r) /\ numeral(r)
+proof
+  intro n isN
+  cases counter_conversion[n] isN as [raw inputN proj count back]
+  cases four_rank_layers_are_total[raw] count as [w ran ok]
+  cases a_counter_has_a_value[w] ok as [r value isR]
+  exists r
+  split { evaluate } { exact isR }
+qed
+
+theorem the_size_of_fourfold_growth :
+  returns2(budget, Quote fourfoldGrowth, 5, 3925)
+proof
+  evaluate
+qed
+
+theorem fourfold_growth_bounds_the_scores :
+  forall n. numeral(n) -> exists m r.
+    returns2(add, n, 3925, m) /\ scoredAtSize(m, r) /\ returns1(fourfoldGrowth, n, r)
+proof
+  exact a_total_program_bounds_the_scores_with_its_own_size[fourfoldGrowth, 3925]
+    the_size_of_fourfold_growth fourfold_growth_returns_a_numeral
+qed
