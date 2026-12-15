@@ -18,6 +18,7 @@ open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin; zero; suc)
 open import Data.List using (List; []; _∷_; upTo)
 open import Data.List.Membership.Propositional using (_∈_)
+open import Data.List.Relation.Unary.Any using (Any; here; there)
 open import Data.List.Membership.Propositional.Properties using (∈-upTo⁺)
 open import Data.Maybe using (just)
 open import Data.Nat as ℕ using (ℕ; _+_; _*_; _∸_; _⊔_; z≤n; s≤s)
@@ -446,6 +447,23 @@ applyAll-good (r ∷ rs) s g = applyAll-good rs (apply r s) (apply-good r s g)
 empty-good : Good empty
 empty-good = record { placed = λ () ; marked = λ () ; paired = λ () ; first = λ () }
 
+Targets : ℕ → Request → Set
+Targets a (above _) = ⊥
+Targets a (below a′ _) = a′ ≡ a
+
+-- Only the target of an insertion request becomes marked.
+marks : ∀ rs s {a} → done s a ≡ false → done (applyAll rs s) a ≡ true → Any (Targets a) rs
+marks [] s f t = ⊥-elim (falseNotTrue f t)
+marks (above p ∷ rs) s f t = there (marks rs (appended p s) f t)
+marks (below a′ n ∷ rs) s {a} f t with a′ ℕ.≟ a
+... | yes eq = here eq
+... | no ne = there (marks rs (insert a′ n s) still t)
+  where
+    still : done (insert a′ n s) a ≡ false
+    still with insert-cases a′ n s
+    ... | inj₁ (_ , eq) = trans (cong (λ x → done x a) eq) (trans (update-other true (done s) ne) f)
+    ... | inj₂ eq = trans (cong (λ x → done x a) eq) f
+
 -- The order built from a stream of requests, one list per stage.
 module Built (requests : ℕ → List Request) where
   history : ℕ → State
@@ -624,6 +642,15 @@ module Built (requests : ℕ → List Request) where
 
   stageOf : ∀ q → ∃ λ t → count (history t) ℕ.≤ q × q ℕ.< count (history (ℕ.suc t))
   stageOf q = cross (λ t → count (history t)) q (ℕ.suc q) z≤n (allocated q)
+
+  -- A code allocated at stage t is appended above every block before it, or
+  -- inserted below a block that an insertion request of stage t targets.
+  newCode : ∀ t {q} → count (history t) ℕ.≤ q → q ℕ.< count (history (ℕ.suc t)) →
+    count (history t) ℕ.≤ block (keyOf q) ⊎ Any (Targets (block (keyOf q))) (requests t)
+  newCode t {q} lo hi with new (grows t) lo hi
+  ... | inj₁ (le , _) = inj₁ (subst (λ k → count (history t) ℕ.≤ block k) (final (ℕ.suc t) hi) le)
+  ... | inj₂ (a , b , eq , f , tr) = inj₂ (subst (λ x → Any (Targets x) (requests t))
+    (cong block (trans (sym eq) (final (ℕ.suc t) hi))) (marks (requests t) (history t) f tr))
 
   -- Under double negation the ranks below any rank are listed.
   finitelyBelow : ∀ r → ¬ ¬ ∃ λ (l : List ℕ) → ∀ q → q < r → q ∈ l
