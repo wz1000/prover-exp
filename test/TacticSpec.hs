@@ -67,6 +67,26 @@ tests =
     "tactics"
     [ testGroup "evaluating by clauses agrees with the evaluator" $
         [testCase name (agrees env code) | (name, env, code) <- programs]
+    , testCase "closed helpers are shared across proofs in the same logic" $ do
+        let helper = remembered "helper" (fresh "x" >>= refl . Atom)
+        case runWithLemmas Base mempty (named ["x"] helper) of
+          Left _ -> assertFailure "first proof failed"
+          Right (first, known) -> do
+            first.concl @?= Equal "x" "x"
+            case runWithLemmas Base known (remembered "helper" (failWith "rebuilt")) of
+              Left _ -> assertFailure "lost the helper"
+              Right (second, _) -> second.concl @?= first.concl
+    , testCase "helpers cannot carry Markov into Base" $
+        case runWithLemmas WithMarkov mempty (remembered "helper" (rule MarkovNil)) of
+          Left _ -> assertFailure "Markov unavailable"
+          Right (_, known) -> case runWithLemmas Base known (remembered "helper" (rule MarkovNil)) of
+            Left _ -> pure ()
+            Right _ -> assertFailure "reused Markov in Base"
+    , testCase "helpers cannot capture assumptions or free variables" $
+        mapM_ (\open -> case runTactic (remembered "helper" open) of
+            Left _ -> pure ()
+            Right _ -> assertFailure "cached an open proof")
+          [assume Bot, refl (free "x")]
     , testCase "an index below the application depth proves nothing" $
         case runTactic (evaluate unaided [] Zero Nil (CApp identity (CQuote "A"))) of
           Left _ -> pure ()

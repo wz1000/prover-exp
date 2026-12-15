@@ -3,6 +3,7 @@ module Script.Run
   ( Context (..)
   , prove
   , proveWith
+  , proveWithLemmas
   , displayFormula
   ) where
 
@@ -62,13 +63,16 @@ prove :: Context -> Fm0 -> [Step] -> Either Text Thm
 prove = proveWith defaultLogic
 
 proveWith :: Logic -> Context -> Fm0 -> [Step] -> Either Text Thm
-proveWith logic context statement script = case runTacticWith logic (run context (Goal [] [] statement) script) of
+proveWith logic context statement = fmap fst . proveWithLemmas logic mempty context statement
+
+proveWithLemmas :: Logic -> Lemmas -> Context -> Fm0 -> [Step] -> Either Text (Thm, Lemmas)
+proveWithLemmas logic known context statement script = case runWithLemmas logic known (run context (Goal [] [] statement) script) of
   Left e -> Left (Pretty.render (failure e))
-  Right thm
+  Right result@(thm, _)
     | thm.concl /= statement -> Left "the proof proves something other than what was stated"
     | thm.requires > logic -> Left "the proof requires MarkovNil"
     | not (null thm.hyps) -> Left "the proof rests on something it assumed and never discharged"
-    | otherwise -> Right thm
+    | otherwise -> Right result
 
 run :: Context -> Goal -> [Step] -> Tactic Thm
 run context goal [] =

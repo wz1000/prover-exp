@@ -40,6 +40,7 @@ import Surface.Compile (define)
 import Surface.Level (raise)
 import Surface.Parser (parseProgram)
 import Surface.Syntax
+import Tactic (Lemmas)
 
 data Loaded = Loaded
   { context :: Context
@@ -54,13 +55,14 @@ data Loaded = Loaded
 data Loader = Loader
   { parsed :: Map FilePath [Decl]
   , checked :: Map (Logic, FilePath, Int) Loaded
+  , lemmas :: !Lemmas
   }
 
 instance Semigroup Loader where
-  Loader p c <> Loader p' c' = Loader (p <> p') (c <> c')
+  Loader p c l <> Loader p' c' l' = Loader (p <> p') (c <> c') (l <> l')
 
 instance Monoid Loader where
-  mempty = Loader mempty mempty
+  mempty = Loader mempty mempty mempty
 
 -- Imports are logical paths, including when the source is an in-memory map.
 sourcePath :: FilePath -> FilePath
@@ -193,7 +195,9 @@ checking logic textOf budget at path = case at of
         declared "define" name (Context globals notations (Map.insert name abbreviation abbreviations) theorems encoded)
       Theorem name written' script -> do
         statement <- about name (Elaborate.formula closed written')
-        unnamed <- about name (proveWith logic loaded.context statement script)
+        known <- lift (gets (.lemmas))
+        (unnamed, more) <- about name (proveWithLemmas logic known loaded.context statement script)
+        lift (modify (\s -> s{lemmas = more}))
         thm <- about name (first (const "cannot be named") (byWith logic (Cited (atLevel name (level + raised) level) unnamed)))
         let withIt = Context globals notations abbreviations (Map.insert name thm theorems)
         added <- declared "theorem" name (withIt (Map.insert name (Encode.theorem thm) encoded))

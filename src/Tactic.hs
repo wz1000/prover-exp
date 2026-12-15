@@ -3,6 +3,8 @@ module Tactic
   ( Tactic
   , runTactic
   , runTacticWith
+  , Lemmas
+  , runWithLemmas
   , Failure (..)
   , failure
   , failWith
@@ -42,7 +44,7 @@ module Tactic
   ) where
 
 import Control.Monad.Trans.Class (lift)
-import Control.Monad.Trans.State.Strict (StateT (..), evalStateT, get, put)
+import Control.Monad.Trans.State.Strict (StateT (..), get, put)
 import Data.Bifunctor (first)
 import Data.Char (isDigit)
 import Data.Map.Strict (Map)
@@ -70,12 +72,15 @@ failure = \case
   Failed message -> pretty message
   Reported message -> pretty message
 
+newtype Lemmas = Lemmas (Map (Logic, Text) Thm)
+  deriving newtype (Semigroup, Monoid)
+
 data Progress = Progress
   { logic :: Logic
   , names :: Set Name
   -- ^ The variable names in use.
   , counted :: Int
-  , kept :: Map Text Thm
+  , kept :: !Lemmas
   -- ^ Theorems proved once to be used many times.
   }
 
@@ -90,19 +95,28 @@ runTactic :: Tactic a -> Either Failure a
 runTactic = runTacticWith defaultLogic
 
 runTacticWith :: Logic -> Tactic a -> Either Failure a
-runTacticWith logic (Tactic m) = evalStateT m (Progress logic mempty 0 mempty)
+runTacticWith logic = fmap fst . runWithLemmas logic mempty
+
+runWithLemmas :: Logic -> Lemmas -> Tactic a -> Either Failure (a, Lemmas)
+runWithLemmas logic known (Tactic m) = do
+  (a, s) <- runStateT m (Progress logic mempty 0 known)
+  pure (a, s.kept)
 
 -- | A theorem that depends on nothing around it, proved the first time
 -- it is asked for under the name and kept for the times after. Its proof
 -- is cited by the name, so the name must say what the theorem is.
 remembered :: Text -> Tactic Thm -> Tactic Thm
-remembered name prove =
-  Tactic ((.kept) <$> get) >>= \known -> case Map.lookup name known of
+remembered name prove = Tactic $ do
+  s <- get
+  let Lemmas known = s.kept
+      key = (s.logic, name)
+  case Map.lookup key known of
     Just thm -> pure thm
     Nothing -> do
-      thm <- locally prove >>= rule . Cited name
-      Tactic (get >>= \s -> put s{kept = Map.insert name thm s.kept})
-      pure thm
+      (thm, Lemmas more) <- lift (runWithLemmas s.logic s.kept (prove >>= rule . Cited name))
+      if null thm.hyps && null (freeVars thm.concl)
+        then thm <$ put s{kept = Lemmas (Map.insert key thm more)}
+        else lift (Left (Failed ("cannot share open lemma " <> name)))
 
 failWith :: Text -> Tactic a
 failWith = Tactic . lift . Left . Failed
