@@ -1,0 +1,22 @@
+def rec nestRank = fun n a y ->
+  case n of { [] -> y ; _ :: k -> a :: nestRank k a y }
+
+def rec cutRank = fun t n ->
+  case t of
+    { [] -> []
+    ; a :: x ->
+        let y = (case x of { [] -> [] ; _ :: _ -> a :: cutRank x n }) in
+        case a of { [] -> y ; _ :: _ -> nestRank n (cutRank a n) y } }
+
+def rec growRank = fun t i n ->
+  case i of
+    { [] -> n
+    ; _ :: j ->
+        growRank t j (case t of { [] -> [] :: n ; _ :: _ -> growRank (cutRank t n) n n }) }
+
+def rec rankTower = fun k n ->
+  case k of { [] -> n ; _ :: j -> [rankTower j n] }
+
+def diagonalRank = fun k n -> growRank (rankTower k n) [[]] n
+def beaverFour = fun z -> let n = [z,z,z,z] in growRank [[[[n]]]] n n
+def smallRank = fun z -> diagonalRank [z] [z]

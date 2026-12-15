@@ -206,6 +206,17 @@ tests = testGroup "binary backend"
       n <- either assertFailure pure (haltTime 1000000 m)
       haltTime n m @?= Right n
       haltTime (n - 1) m @?= Left "Step limit"
+  , testCase "Veblen descent on the blank tape" $ do
+      src <- Text.readFile "examples/Shared/BusyBeaver/descent.px"
+      run <- loadFunctions src
+      let counter n = list (replicate n Nil)
+      run "diagonalRank" [Nil, counter 2] >>= (@?= counter 8)
+      run "cutRank" [list [counter 2], counter 3] >>= (@?= list (replicate 3 (counter 1)))
+      run "smallRank" [Nil] >>= (@?= counter 2)
+      small <- compileOnce src "smallRank"
+      haltTime 3000000 small @?= Right 2454009
+      large <- compileOnce src "beaverFour"
+      (length large.table, large.output) @?= (560, Halting (400, False))
   , testCase "bounded replay of a divergent call" $ do
       m <- compileOnce "def rec run = fun x -> run x" "run"
       haltTime 1000000 m @?= Left "Step limit"

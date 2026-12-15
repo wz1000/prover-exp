@@ -1,0 +1,333 @@
+-- Erase an index to a counter, or a Veblen sum to its leading term.
+import phihardy
+import ../../../examples/Shared/BusyBeaver/descent
+
+def rec projectRank = fun t ->
+  case t of
+    { p :: rest ->
+        (case p of { a :: x -> projectRank a :: projectRank x ; _ -> [] :: projectRank rest })
+    ; _ -> [] }
+
+def rec isCounter = fun raw ->
+  case raw of { [] -> True ; [] :: k -> isCounter k ; _ -> False }
+
+define counter(raw) := returns1(isCounter, raw, True)
+
+theorem projecting_a_number :
+  forall k. numeral(k) -> exists raw. returns1(projectRank, k, raw) /\ counter(raw)
+    /\ (forall n. returns2(cutRank, Nil :: raw, n, raw))
+proof
+  intro k
+  induction k as a x forA forX
+  { intro isK
+    exists Nil
+    split { evaluate }
+    { split { evaluate } { intro n evaluate } }
+  }
+  { intro isK
+    cases isK as [fuel test]
+    symex test depth 4 opaque isNumber
+    have isX : numeral(x) { evaluate }
+    cases forX isX as [raw rankV vOk down]
+    exists (Nil :: raw)
+    split { evaluate }
+    { split { evaluate }
+      { intro n
+        have cut := down[n]
+        evaluate
+      }
+    }
+  }
+qed
+
+theorem counters_project_from_numbers :
+  forall raw. counter(raw) -> exists k. numeral(k) /\ returns1(projectRank, k, raw)
+proof
+  intro raw
+  induction raw as a x forA forX
+  { intro ok
+    cases ok as [fuel test]
+    symex test depth 5 opaque isCounter
+    exists 0
+    split { evaluate } { evaluate }
+  }
+  { intro ok
+    cases ok as [fuel test]
+    symex test depth 5 opaque isCounter
+    have isX : counter(x) { evaluate }
+    cases forX isX as [num isNum computed]
+    exists (S :: num)
+    split { evaluate } { evaluate }
+  }
+qed
+
+define rankDrops(m, l, t, raw) :=
+  forall p ps. t = p :: ps ->
+    (exists i x. raw = i :: x)
+    /\ (forall n. counter(n) ->
+         exists w b. returns2(cutRank, raw, n, w) /\ returns1(projectRank, b, w)
+                     /\ returns1(m, b, True) /\ returns2(l, b, t, True))
+
+define ranked(m, l) :=
+  forall t. returns1(m, t, True) -> exists raw. returns1(projectRank, t, raw) /\ rankDrops(m, l, t, raw)
+
+theorem numbers_are_ranked : ranked(isNumber, numberBelow)
+proof
+  intro t isT
+  cases projecting_a_number[t] isT as [raw proj ok down]
+  exists raw
+  split { exact proj }
+  { intro p ps same
+    rewrite same in isT
+    cases isT as [fuel test]
+    symex test depth 4 opaque isNumber
+    have isPs : numeral(ps) { evaluate }
+    cases projecting_a_number[ps] isPs as [prev earlier prevOk previous]
+    have projected : returns1(projectRank, S :: ps, Nil :: prev) { evaluate }
+    rewrite same in proj
+    rewrite (a_program_returns_one_value proj projected)
+    split { exists Nil prev reflexivity }
+    { intro n count
+      exists prev ps
+      split { exact previous[n] }
+      { split { exact earlier }
+        { split { exact isPs }
+          { rewrite same exact the_number_before_is_below[ps] }
+        }
+      }
+    }
+  }
+qed
+
+define rankUnder(m, l, p, raw) :=
+  exists b. isPhiTerm(m, l, b) /\ returns1(projectRank, b, raw)
+    /\ (forall a. returns3(unfixed, l, a, b, True))
+    /\ (forall rest. lexLess(phiOrd(m, l), b, p :: rest))
+
+theorem zero_rank_is_below : forall m l p. rankUnder(m, l, p, Nil)
+proof
+  intro m l p
+  exists Nil
+  split { exact the_empty_list_descends[phiMember(m, l), phiOrd(m, l)] }
+  { split { evaluate }
+    { split { intro a evaluate } { intro rest evaluate } }
+  }
+qed
+
+-- Doubling is invisible under projection and avoids singleton fixed points.
+theorem a_lesser_principal_rank :
+  forall m l p c b i y.
+    returns1(m, c, True) -> isPhiTerm(m, l, b) -> returns3(unfixed, l, c, b, True)
+    -> returns1(projectRank, c, i) -> returns1(projectRank, b, y)
+    -> phiLess(m, l, c :: b, p) -> rankUnder(m, l, p, i :: y)
+proof
+  intro m l p c b i y cIn term clear atC atB below
+  have entry := a_principal_term_of_its_parts[m, l, c, b] cIn term clear
+  have one := one_principal_term_is_a_term[m, l, c :: b] entry
+  have same := each_is_at_most_itself[phiOrd(m, l), c :: b]
+  have bounded : returns3(boundedBy, phiOrd(m, l), c :: b, [c :: b], True) { evaluate }
+  exists [c :: b, c :: b]
+  split
+  { exact a_descending_list_of_its_parts[phiMember(m, l), phiOrd(m, l), c :: b, [c :: b]]
+      entry bounded one
+  }
+  { split { evaluate }
+    { split { intro a evaluate }
+      { intro rest
+        exact lexically_below_by_the_first[phiOrd(m, l), c :: b, [c :: b], p, rest] below
+      }
+    }
+  }
+qed
+
+theorem nesting_a_lesser_rank :
+  forall n. counter(n) -> forall m l a x c i y.
+    returns1(m, a, True) -> returns1(m, c, True) -> returns2(l, c, a, True)
+    -> returns1(projectRank, c, i) -> rankUnder(m, l, a :: x, y)
+    -> exists w. returns3(nestRank, n, i, y, w) /\ rankUnder(m, l, a :: x, w)
+proof
+  intro n
+  induction n as h k forH forK
+  { intro count m l a x c i y aIn cIn less atC start
+    cases count as [fuel test]
+    symex test depth 5 opaque isCounter
+    exists y
+    split { evaluate } { exact start }
+  }
+  { intro count m l a x c i y aIn cIn less atC start
+    cases count as [fuel test]
+    symex test depth 5 opaque isCounter
+    have isK : counter(k) { evaluate }
+    cases (forK isK)[m, l, a, x, c, i, y] aIn cIn less atC start as [z ran smaller]
+    cases smaller as [witness term atB clear below]
+    have lesser := below_by_a_lesser_index[m, l, c, witness, a, x] cIn aIn less (below[Nil])
+    exists (i :: z)
+    split { evaluate }
+    { exact a_lesser_principal_rank[m, l, a :: x, c, witness, i, z] cIn term (clear[c]) atC atB lesser }
+  }
+qed
+
+define termDrops(m, l, t, raw) :=
+  forall p ps. t = p :: ps ->
+    (exists i x. raw = i :: x)
+    /\ (forall n. counter(n) ->
+         exists w. returns2(cutRank, raw, n, w) /\ rankUnder(m, l, p, w))
+
+define termRanked(m, l, t) :=
+  isPhiTerm(m, l, t) -> exists raw. returns1(projectRank, t, raw) /\ termDrops(m, l, t, raw)
+
+theorem atomic_ranks_are_zero : forall x. atomic(x) -> returns1(projectRank, x, Nil)
+proof
+  intro x atom
+  evaluate
+qed
+
+def keepRank = fun a x d -> case x of { [] -> [] ; _ :: _ -> a :: d }
+
+theorem cutting_the_argument :
+  forall m l a x i r n.
+    anOrder(m, l) -> linearOn(m, l) -> returns1(m, a, True)
+    -> returns1(projectRank, a, i) -> returns1(projectRank, x, r)
+    -> termDrops(m, l, x, r) -> counter(n)
+    -> exists d y. returns2(cutRank, r, n, d) /\ returns3(keepRank, i, r, d, y)
+                   /\ rankUnder(m, l, a :: x, y)
+proof
+  intro m l a x i r n order linear aIn atA atX drops count
+  cases a_tree_is_a_pair_or_not[x] as [p ps same]
+  { cases drops[p, ps] same as [nonempty step]
+    cases step[n] count as [z ran witness term atB clear under]
+    have lexed := under[ps]
+    rewrite <- same in lexed
+    have less := below_by_the_same_index[m, l, a, witness, x] order linear aIn lexed
+    exists z (i :: z)
+    split { exact ran }
+    { split { cases nonempty as [u us shape] rewrite shape evaluate }
+      { exact a_lesser_principal_rank[m, l, a :: x, a, witness, i, z]
+          aIn term (clear[a]) atA atB less
+      }
+    }
+  }
+  { have zero := atomic_ranks_are_zero[x] h
+    rewrite (a_program_returns_one_value atX zero)
+    exists Nil Nil
+    split { evaluate }
+    { split { evaluate } { exact zero_rank_is_below[m, l, a :: x] } }
+  }
+qed
+
+theorem cutting_a_principal_rank :
+  forall m l a x i r n.
+    anOrder(m, l) -> linearOn(m, l) -> returns1(m, a, True)
+    -> returns1(projectRank, a, i) -> rankDrops(m, l, a, i)
+    -> returns1(projectRank, x, r) -> termDrops(m, l, x, r)
+    -> counter(n)
+    -> exists w. returns2(cutRank, i :: r, n, w) /\ rankUnder(m, l, a :: x, w)
+proof
+  intro m l a x i r n order linear aIn atA dropsA atX dropsX count
+  cases cutting_the_argument[m, l, a, x, i, r, n] order linear aIn atA atX dropsX count
+    as [d y cut kept smaller]
+  cases a_tree_is_a_pair_or_not[a] as [p ps same]
+  { cases dropsA[p, ps] same as [nonempty step]
+    cases step[n] count as [j c cutA atC cIn less]
+    cases (nesting_a_lesser_rank[n] count)[m, l, a, x, c, j, y] aIn cIn less atC smaller
+      as [w nested below]
+    exists w
+    split
+    { cases nonempty as [u us shape]
+      rewrite shape in cutA
+      rewrite shape in kept
+      rewrite shape
+      cases kept as [fuel use]
+      symex use depth 5
+      evaluate
+    }
+    { exact below }
+  }
+  { have zero := atomic_ranks_are_zero[a] h
+    rewrite (a_program_returns_one_value atA zero) in kept
+    rewrite (a_program_returns_one_value atA zero)
+    exists y
+    split { cases kept as [fuel use] symex use depth 5 evaluate } { exact smaller }
+  }
+qed
+
+theorem the_terms_over_a_ranked_order :
+  forall m l. anOrder(m, l) -> linearOn(m, l) -> ranked(m, l)
+    -> forall t. termRanked(m, l, t) /\ (forall a x. t = a :: x -> termRanked(m, l, x))
+proof
+  intro m l order linear rankedI t
+  induction t as p ps forP forPs
+  { split
+    { intro term
+      exists Nil
+      split { evaluate }
+      { intro q qs same exfalso exact atom[q, qs] same }
+    }
+    { intro a x same exfalso exact atom[a, x] same }
+  }
+  { cases forP as [first inner]
+    cases forPs as [rest deeper]
+    split
+    { intro term
+      cases the_parts_of_a_descending_list term as [entry more bound]
+      cases a_tree_is_a_pair_or_not[p] as [a x shape]
+      { rewrite shape in entry
+        cases the_parts_of_a_principal_term[m, l, a, x] entry as [aIn xTerm clear]
+        cases rankedI[a] aIn as [i atA dropsA]
+        cases (inner[a, x] shape) xTerm as [r atX dropsX]
+        exists (i :: r)
+        split { rewrite shape evaluate }
+        { intro q qs same
+          cases same as [sameP samePs]
+          rewrite <- sameP
+          rewrite shape
+          split { exists i r reflexivity }
+          { intro n count
+            exact cutting_a_principal_rank[m, l, a, x, i, r, n]
+              order linear aIn atA dropsA atX dropsX count
+          }
+        }
+      }
+      { have never : returns1(phiMember(m, l), p, False) { evaluate }
+        have same := evaluates_one_value entry never
+        contradiction
+      }
+    }
+    { intro a x same
+      cases same as [sameP samePs]
+      rewrite <- samePs
+      exact rest
+    }
+  }
+qed
+
+theorem phi_preserves_ranking :
+  forall m l. anOrder(m, l) -> linearOn(m, l) -> ranked(m, l)
+    -> ranked(phiTerms(m, l), phiTermOrder(m, l))
+proof
+  intro m l order linear rankedI t member
+  have principal := the_principal_terms_are_an_order[m, l] order linear
+  have term := (isDescending_answers_as_lists_of[phiMember(m, l), phiOrd(m, l)] principal)
+    [t, True] member
+  cases (the_terms_over_a_ranked_order[m, l] order linear rankedI)[t] as [top inner]
+  cases top term as [raw proj drops]
+  exists raw
+  split { exact proj }
+  { intro p ps same
+    cases drops[p, ps] same as [nonempty step]
+    split { exact nonempty }
+    { intro n count
+      cases step[n] count as [w ran b bTerm atB clear below]
+      exists w b
+      split { exact ran }
+      { split { exact atB }
+        { split
+          { exact lists_of_answer_as_isDescending[phiMember(m, l), phiOrd(m, l), b, True] bTerm }
+          { rewrite same
+            exact lex_of_answers_as_lexBelow[phiOrd(m, l), b, p :: ps, True] (below[ps])
+          }
+        }
+      }
+    }
+  }
+qed

@@ -886,6 +886,7 @@ tests =
             "theories/Shared/Ordinals/hardyreach.px"
             "the_hardy_function_at_epsilon_zero_eventually_dominates_below_epsilon_zero"
         , rests theories "theories/Shared/Ordinals/phihardy.px" "phi_hardy_at_phi_omega_zero_returns_a_numeral"
+        , rests theories "theories/Shared/Ordinals/rankdescent.px" "phi_preserves_ranking"
         , rests
             theories
             "theories/Shared/Ordinals/phihardyhigh.px"
