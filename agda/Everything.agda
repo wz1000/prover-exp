@@ -172,6 +172,7 @@ import Shared.Evaluation.Certificate
 import Shared.Evaluation.Completeness
 import Shared.Evaluation.Decision
 import Shared.Evaluation.Depth
+import Shared.Kernel.Bundle
 import Shared.Ordinals.Cantor
 import Shared.Ordinals.GammaZero
 import Shared.Ordinals.Veblen

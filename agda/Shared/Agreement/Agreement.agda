@@ -24,6 +24,8 @@ open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 open import Shared.Kernel.Definition as Definition using (unfold)
 open import Shared.Evaluation.Evaluator as Evaluator using (eval)
 open import Shared.Kernel.Names as Names
+import Shared.Kernel.Bundle as B
+open import Shared.Kernel.Rules using (withoutMP; withMP)
 open import Shared.Kernel.Step as Step
 open import Shared.Kernel.Syntax as Syntax
 
@@ -1856,5 +1858,101 @@ _ :
       (proof (Refl
         (atom "A")))))
     ≡ nothing
+_ = refl
+
+_ : B.checkBundle withoutMP (B.bundle
+    ((0 , (B.apply (Refl (atom "A")))) ∷ (1 , (B.apply (Refl (atom "B")))) ∷ [])
+    (B.apply (AndI (B.cite 0) (B.cite 1))))
+    ≡ just ([] ⊦
+      (And
+        (Equal (atom "A") (atom "A"))
+        (Equal (atom "B") (atom "B"))))
+_ = refl
+
+_ : B.checkBundle withoutMP (B.bundle
+    ((0 , (B.apply (Assume Bot))) ∷ (1 , (B.cite 0)) ∷ (0 , (B.cite 2)) ∷ [])
+    (B.cite 1))
+    ≡ just (Bot ∷ [] ⊦
+      Bot)
+_ = refl
+
+_ : B.checkBundle withoutMP (B.bundle
+    ((0 , (B.apply (Assume Bot))) ∷ (0 , (B.apply (AndE1 (B.cite 0)))) ∷ [])
+    (B.cite 0))
+    ≡ nothing
+_ = refl
+
+_ : B.checkBundle withoutMP (B.bundle
+    ((1 , (B.cite 0)) ∷ (0 , (B.apply (Assume Bot))) ∷ [])
+    (B.cite 1))
+    ≡ nothing
+_ = refl
+
+_ : B.checkBundle withoutMP (B.bundle
+    ((1 , (B.cite 0)) ∷ (0 , (B.apply (Assume Bot))) ∷ [])
+    (B.apply (ImpI Bot (B.cite 0))))
+    ≡ just ([] ⊦
+      (Imp
+        Bot
+        Bot))
+_ = refl
+
+_ : B.checkBundle withoutMP (B.bundle
+    ((0 , B.mp) ∷ [])
+    (B.cite 0))
+    ≡ nothing
+_ = refl
+
+_ : B.checkBundle withMP (B.bundle
+    ((0 , (B.apply (Refl (atom "A")))) ∷ (1 , (B.apply (Refl (atom "B")))) ∷ [])
+    (B.apply (AndI (B.cite 0) (B.cite 1))))
+    ≡ just ([] ⊦
+      (And
+        (Equal (atom "A") (atom "A"))
+        (Equal (atom "B") (atom "B"))))
+_ = refl
+
+_ : B.checkBundle withMP (B.bundle
+    ((0 , (B.apply (Assume Bot))) ∷ (1 , (B.cite 0)) ∷ (0 , (B.cite 2)) ∷ [])
+    (B.cite 1))
+    ≡ just (Bot ∷ [] ⊦
+      Bot)
+_ = refl
+
+_ : B.checkBundle withMP (B.bundle
+    ((0 , (B.apply (Assume Bot))) ∷ (0 , (B.apply (AndE1 (B.cite 0)))) ∷ [])
+    (B.cite 0))
+    ≡ nothing
+_ = refl
+
+_ : B.checkBundle withMP (B.bundle
+    ((1 , (B.cite 0)) ∷ (0 , (B.apply (Assume Bot))) ∷ [])
+    (B.cite 1))
+    ≡ nothing
+_ = refl
+
+_ : B.checkBundle withMP (B.bundle
+    ((1 , (B.cite 0)) ∷ (0 , (B.apply (Assume Bot))) ∷ [])
+    (B.apply (ImpI Bot (B.cite 0))))
+    ≡ just ([] ⊦
+      (Imp
+        Bot
+        Bot))
+_ = refl
+
+_ : B.checkBundle withMP (B.bundle
+    ((0 , B.mp) ∷ [])
+    (B.cite 0))
+    ≡ just ([] ⊦
+      (All
+        (Imp
+          (Imp
+            (Imp
+              (Ex
+                (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ # 1F ∷ atom "Nil" ∷ [])))
+              Bot)
+            Bot)
+          (Ex
+            (Atomic Evaluates (# 0F ∷ atom "Nil" ∷ # 1F ∷ atom "Nil" ∷ []))))))
 _ = refl
 

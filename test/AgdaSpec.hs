@@ -114,6 +114,7 @@ agreement =
            , Proof (AllE (free "c") (Proof (Cited "mp" (Proof MarkovNil))))
            , Proof (ImpE (Proof (AllE "A" (Proof MarkovNil))) (Proof (Refl "A")))
            ]
+      <> concat [checkingBundle mode b | mode <- [Base, WithMarkov], b <- bundles]
 
 header :: [Text]
 header =
@@ -143,6 +144,8 @@ header =
   , "open import Shared.Kernel.Definition as Definition using (unfold)"
   , "open import Shared.Evaluation.Evaluator as Evaluator using (eval)"
   , "open import Shared.Kernel.Names as Names"
+  , "import Shared.Kernel.Bundle as B"
+  , "open import Shared.Kernel.Rules using (withoutMP; withMP)"
   , "open import Shared.Kernel.Step as Step"
   , "open import Shared.Kernel.Syntax as Syntax"
   , ""
@@ -297,18 +300,51 @@ proofs =
     applied = CApp identity (CQuote "A")
 
 checking :: Logic -> Proof -> [Text]
-checking logic stated = ["_ :", checker] <> proofLines 2 stated <> made <> ["_ = refl", ""]
+checking logic stated = ["_ :", checker] <> proofLines 2 stated <> verdict (checkWith logic stated)
   where
     checker = if logic == Base then "  check" else "  checkMarkov"
-    made = case checkWith logic stated of
+
+bundles :: [Bundle]
+bundles =
+  [ share (Proof (AndI (named "A") (named "B")))
+  , Bundle [entry, (1, Cite 0), (0, Cite 2)] (Cite 1)
+  , Bundle [entry, (0, Apply (AndE1 (Cite 0)))] (Cite 0)
+  , Bundle [(1, Cite 0), entry] (Cite 1)
+  , Bundle [(1, Cite 0), entry] (Apply (ImpI Bot (Cite 0)))
+  , Bundle [(0, Apply MarkovNil)] (Cite 0)
+  ]
+  where
+    named a = Proof (Cited "same" (Proof (Refl a)))
+    entry = (0, Apply (Assume Bot))
+
+checkingBundle :: Logic -> Bundle -> [Text]
+checkingBundle logic graph@(Bundle entries root) =
+  [ "_ : B.checkBundle " <> mode <> " (B.bundle"
+  , "    " <> listed ["(" <> shown k <> " , " <> body d <> ")" | (k, d) <- entries]
+  , "    " <> body root <> ")"
+  ] <> verdict (checkBundleWith logic graph)
+  where
+    mode = if logic == Base then "withoutMP" else "withMP"
+    body (Cite k) = "(B.cite " <> shown k <> ")"
+    body (Apply MarkovNil) = "B.mp"
+    body (Apply rule) = "(B.apply (" <> Text.unwords (name : map part parts) <> "))"
+      where
+        (name, parts) = given rule
+        part (Said text) = text
+        part (Premise d) = body d
+
+verdict :: Either Error Sequent -> [Text]
+verdict outcome = made <> ["_ = refl", ""]
+  where
+    made = case outcome of
       Left _ -> ["    ≡ nothing"]
       Right s -> shut (("    ≡ just (" <> hypotheses s.hyps <> " ⊦") : formula 3 s.concl)
     hypotheses g = Text.intercalate " ∷ " (map inline (Set.toList g) <> ["[]"])
 
 -- | What a rule is given: something said outright, or a premise.
-data Part
+data Part r
   = Said Text
-  | Premise Proof
+  | Premise r
 
 proofLines :: Int -> Proof -> [Text]
 proofLines depth (Proof rule) = case rule of
@@ -321,7 +357,7 @@ proofLines depth (Proof rule) = case rule of
       Said text -> [pad <> "  " <> text]
       Premise premise -> proofLines (depth + 1) premise
 
-given :: Rule Proof -> (Text, [Part])
+given :: Rule r -> (Text, [Part r])
 given = \case
   Assume p -> ("Assume", [fm p])
   ImpI p a -> ("ImpI", [fm p, Premise a])
@@ -350,7 +386,7 @@ given = \case
   MarkovNil -> ("MarkovNil", [])
   Cited v a -> ("Cited", [Said (shown v), Premise a])
   where
-    fm :: Fm ctx -> Part
+    fm :: Fm ctx -> Part r
     fm = Said . inline
     tm t = Said ("(" <> term t <> ")")
     named v = Said ("(named " <> shown v <> ")")

@@ -28,7 +28,8 @@ open import Markov.Kernel.Discharge using (conditional-proof; valid-given-axiom)
 open import Markov.Interpretation.Soundness using (sound)
 open import Markov.Interpretation.Consistency using (with-markov)
 open import Shared.Semantics.Model as Model using (Memberᴹ; ⟦_⟧; ⟦_⟧ᵗ; Env; _▹_)
-open import Shared.Kernel.Rules as Rules using (_⊢_; impE; assume; markovNil)
+import Shared.Kernel.Bundle as Bundle
+open import Shared.Kernel.Rules as Rules using (_⊢_; impE; assume; markovNil; withMP)
 open import Shared.Kernel.Step as Step using (check; check-derives; checkMarkov; replay-derives; _⊦_)
 open import Shared.Kernel.Syntax as Syntax
 import Shared.Semantics.Types as Types
@@ -177,6 +178,10 @@ extract-checked shape π ok = conditional nil-result shape (conditional-proof π
 
 kernel-consistent : ∀ π → checkMarkov π ≡ just ([] ⊦ Bot) → ⊥
 kernel-consistent π ok = extract-checked (result bot) π ok (λ _ → Nil)
+
+bundle-consistent : ∀ d → Bundle.checkBundle withMP d ≡ just ([] ⊦ Bot) → ⊥
+bundle-consistent d ok with Bundle.accepted withMP d ok
+... | π , accepted = kernel-consistent π accepted
 
 private
   ordinary : Markov → ∀ η → ⟦ markovNil ⟧ η

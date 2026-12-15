@@ -14,6 +14,7 @@ open import Shared.Evaluation.Evaluation as Evaluation using (Evalᵣ; eval-soun
 import Shared.Semantics.Model as Model
 import Shared.Semantics.Types as Types
 open import Shared.Kernel.Rules as Rules
+import Shared.Kernel.Bundle as Bundle
 open import Shared.Kernel.Step as Step
 open import Shared.Kernel.Syntax as Syntax
 import Shared.Evaluation.Evaluates as Evaluates
@@ -61,5 +62,8 @@ module WithSeed (S : Types.Seed) where
 
   never-false : ∀ π → check π ≡ just ([] ⊦ Bot) → ⊥
   never-false π accepted = consistent (check-derives π accepted)
+
+  bundle-consistent : ∀ d → Bundle.checkBundle withoutMP d ≡ just ([] ⊦ Bot) → ⊥
+  bundle-consistent d ok = consistent (Bundle.derives withoutMP d ok)
 
 open WithSeed Types.noSeed public

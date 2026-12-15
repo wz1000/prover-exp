@@ -166,7 +166,7 @@ pattern MarkovNil = markov-leaf refl
 Proof : Set
 Proof = ProofFor withoutMP
 
-private
+module Partial where
   infixl 4 _<$>_ _<*>_
 
   _<$>_ : ∀ {A B : Set} → (A → B) → Maybe A → Maybe B
@@ -180,6 +180,8 @@ private
   after : Maybe (Rule Sequent) → Maybe Sequent
   after (just r) = step r
   after nothing = nothing
+
+open Partial
 
 mutual
   replay : ∀ {mode} → ProofFor mode → Maybe Sequent

@@ -32,6 +32,12 @@ for `Goal` constructively. Its `kernel-sound` theorem for arbitrary
 sequents takes external Markov as a parameter. The ordinal bounds for
 both modes are in [MarkovBounds](Markov/Ordinals/MarkovBounds.agda).
 
+[`Bundle.exact`](Shared/Kernel/Bundle.agda) proves that checking a table
+of numbered proofs and its root gives exactly the outcome of expanding
+citations and using `Step.replay`. Each entry sees only its predecessors.
+`Bundle.derives` gives derivability of the accepted sequent.
+Both consistency modules above prove `bundle-consistent` without axioms.
+
 [Difference tests](../astra-notes/DIFFERENCE.md) live in [Shared/Difference](Shared/Difference/).
 [Translation](Shared/Difference/Translation.agda) proves correctness from fair index
 traces, [Opens](Shared/Difference/Opens.agda) characterizes positive finite
