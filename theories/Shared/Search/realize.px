@@ -15,6 +15,45 @@ proof
   { intro i below cases empty[i] below }
 qed
 
+define supply(width, fixed) := exists names. outside(names, fixed) /\ assignsSlots(names, width)
+
+theorem extending_a_supply :
+  forall a n fixed. atomic(a) -> not occursIn(a, fixed) ->
+    supply(n, a :: fixed) -> supply(S :: n, fixed)
+proof
+  intro a n fixed leaf newName fewer
+  cases fewer as [names away assigned]
+  cases outside_a_pair away as [avoidsA avoidsFixed]
+  have inA : occursIn(a, a) { evaluate }
+  have unused := avoidsA[a] inA
+  exists (a :: names)
+  split
+  { intro x found
+    have different : not (x = a) {
+      intro equal rewrite equal in found exact newName found
+    }
+    have missing := avoidsFixed[x] found
+    evaluate
+  }
+  { intro i below
+    cases below as [level run]
+    symex run depth 6 opaque less
+    { exists a split { exact leaf } { evaluate } }
+    { have sameI : i = i { reflexivity }
+      find (S :: smaller) = whole as parts
+      have smallerFits : returns2(less, smaller, n, True) { evaluate }
+      cases assigned[smaller] smallerFits as [chosen atomicX placed]
+      have different : not (chosen = a) {
+        intro equal
+        rewrite equal in placed
+        have wrong := evaluates_one_value placed unused
+        contradiction
+      }
+      exists chosen split { exact atomicX } { evaluate }
+    }
+  }
+qed
+
 theorem a_supply_away_from_any_tree :
   spareAtoms() -> forall width fixed. exists names. outside(names, fixed) /\ assignsSlots(names, width)
 proof
@@ -30,36 +69,7 @@ proof
     by_cases tag = S as isSucc
     { rewrite isSucc
       cases fresh[fixed] as [a leaf newName]
-      cases atN[a :: fixed] as [names away assigned]
-      cases outside_a_pair away as [avoidsA avoidsFixed]
-      have inA : occursIn(a, a) { evaluate }
-      have unused := avoidsA[a] inA
-      exists (a :: names)
-      split
-      { intro x found
-        have different : not (x = a) {
-          intro equal rewrite equal in found exact newName found
-        }
-        have missing := avoidsFixed[x] found
-        evaluate
-      }
-      { intro i below
-        cases below as [level run]
-        symex run depth 6 opaque less
-        { exists a split { exact leaf } { evaluate } }
-        { have sameI : i = i { reflexivity }
-          find (S :: smaller) = whole as parts
-          have smallerFits : returns2(less, smaller, n, True) { evaluate }
-          cases assigned[smaller] smallerFits as [chosen atomicX placed]
-          have different : not (chosen = a) {
-            intro equal
-            rewrite equal in placed
-            have wrong := evaluates_one_value placed unused
-            contradiction
-          }
-          exists chosen split { exact atomicX } { evaluate }
-        }
-      }
+      exact extending_a_supply leaf newName (atN[a :: fixed])
     }
     { apply an_empty_supply
       intro i below
@@ -117,6 +127,23 @@ proof
   }
 qed
 
+theorem reading_two_packets :
+  forall fixed width p d.
+    supply(width, fixed :: p :: d) ->
+    returns2(fits, width, p, True) -> returns2(fits, width, d, True)
+    -> exists names proofs proofTree.
+         outside(names, fixed) /\ codes(names, proofs, p) /\ codes(names, proofTree, d)
+proof
+  intro fixed width p d enough fitsP fitsD
+  cases enough as [names away assigned]
+  cases outside_a_pair away as [safe rest]
+  cases outside_a_pair rest as [awayP awayD]
+  cases a_fitting_packet_can_be_realized assigned awayP fitsP as [proofs codeP]
+  cases a_fitting_packet_can_be_realized assigned awayD fitsD as [proofTree codeD]
+  exists names proofs proofTree
+  split { exact safe } { split { exact codeP } { exact codeD } }
+qed
+
 theorem two_fitting_packets_share_one_supply :
   spareAtoms() -> forall fixed width p d.
     returns2(fits, width, p, True) -> returns2(fits, width, d, True)
@@ -124,11 +151,6 @@ theorem two_fitting_packets_share_one_supply :
          outside(names, fixed) /\ codes(names, proofs, p) /\ codes(names, proofTree, d)
 proof
   intro fresh fixed width p d fitsP fitsD
-  cases (a_supply_away_from_any_tree fresh)[width, fixed :: p :: d] as [names away assigned]
-  cases outside_a_pair away as [safe rest]
-  cases outside_a_pair rest as [awayP awayD]
-  cases a_fitting_packet_can_be_realized assigned awayP fitsP as [proofs codeP]
-  cases a_fitting_packet_can_be_realized assigned awayD fitsD as [proofTree codeD]
-  exists names proofs proofTree
-  split { exact safe } { split { exact codeP } { exact codeD } }
+  have enough := (a_supply_away_from_any_tree fresh)[width, fixed :: p :: d]
+  exact reading_two_packets enough fitsP fitsD
 qed

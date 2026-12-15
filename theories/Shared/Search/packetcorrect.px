@@ -4,14 +4,16 @@ import realize
 define faithfulTests(checker) := forall names proofs d goal.
   keepsTags(names) -> codes(names, True, True) -> recognizes(names, checker, proofs, d, goal)
 
-theorem a_hit_realizes_a_proof :
-  forall checker goal test b. spareAtoms() -> faithfulTests(checker)
+theorem a_hit_needs_only_finitely_many_names :
+  forall checker goal test b. faithfulTests(checker)
     -> returns2(acceptsProof, checker, goal, test) -> returns1(searchPackets, test, b)
-    -> exists proofs d. acceptedBy(checker, proofs, d, goal)
+    -> exists width fixed. supply(width, fixed) -> exists proofs d. acceptedBy(checker, proofs, d, goal)
 proof
-  intro checker goal test b fresh faithful made ran
+  intro checker goal test b faithful made ran
   cases the_packet_search_returns_only_on_a_hit ran as [encoded width k p q literal1 fitsP fitsQ passed]
-  cases (two_fitting_packets_share_one_supply fresh)[fixedFor(test), width, p, q] fitsP fitsQ
+  exists width (fixedFor(test) :: p :: q)
+  intro enough
+  cases reading_two_packets enough fitsP fitsQ
     as [names proofs d away codeP codeD]
   cases names_outside_the_stock_preserve_the_test away as [tags verdict other literal2 testMap]
   rewrite (evaluates_one_value literal1 literal2) in passed
@@ -19,6 +21,16 @@ proof
   have packet := pairing_codes codeP (pairing_codes codeD nil)
   cases faithful[names, proofs, d, goal] tags verdict made testMap packet as [forth back]
   exists proofs d exact back[k] passed
+qed
+
+theorem a_hit_realizes_a_proof :
+  forall checker goal test b. spareAtoms() -> faithfulTests(checker)
+    -> returns2(acceptsProof, checker, goal, test) -> returns1(searchPackets, test, b)
+    -> exists proofs d. acceptedBy(checker, proofs, d, goal)
+proof
+  intro checker goal test b fresh faithful made ran
+  cases a_hit_needs_only_finitely_many_names faithful made ran as [width fixed realize]
+  exact realize ((a_supply_away_from_any_tree fresh)[width, fixed])
 qed
 
 theorem searching_for_proofs_runs_the_packet_search :
