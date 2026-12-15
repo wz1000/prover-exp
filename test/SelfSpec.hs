@@ -92,22 +92,6 @@ theoryAlone self file = testCase file $ do
     )
     (reverse theorems)
 
--- | A file beside the checker that proves, by running it, that it accepts
--- the proof of a theorem of the file, made to cite nothing, as a proof of
--- what the theorem says.
-accepting :: Text
-accepting =
-  Text.unlines
-    [ "import check"
-    , "theorem swap : forall x y. x = y -> y = x proof intro x y h symmetry exact h qed"
-    , "theorem twice : forall a b. a = b -> b = a /\\ b = a"
-    , "proof intro a b h split { exact swap h } { exact swap h } qed"
-    , "theorem accepted :"
-    , "  exists k. Eval k Nil (App (Quote check) (Quote [Nil, proofOf twice]))"
-    , "    (Proved Nil (statementOf twice))"
-    , "proof evaluate qed"
-    ]
-
 infixl 1 |>
 
 (|>) :: Proof -> (Proof -> Rule Proof) -> Proof
@@ -365,13 +349,9 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
             assertBool "made to cite nothing" . isLeft . Encode.standalone $
               Proof (AndI (Proof (Cited "lemma" (assume xIsA))) (assume yIsB)) |> ImpI xIsA
         , theoryAlone self "theories/Shared/Computability/computability.px"
-        , testCase "and proves by running it that it accepts the proof of a theorem" $ do
-            let file = "self/accepting.px"
-                textOf path
-                  | path == file = pure (Just accepting)
-                  | otherwise = Just <$> Text.readFile path
-            proved <- (.proved) <$> (load textOf 10000000 file >>= either (assertFailure . Text.unpack) pure)
-            map fst proved @?= ["accepted", "twice", "swap"]
+        , testCase "PX checks both quotations of the same theorem" $ do
+            proved <- (.proved) <$> loaded "examples/Shared/Checking/bundle.px"
+            map fst proved @?= ["accepted_bundle", "accepted_standalone", "twice", "swap"]
         ]
     , testGroup
         "refuses what the kernel refuses, by the same rule"

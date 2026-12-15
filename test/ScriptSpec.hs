@@ -261,11 +261,13 @@ tests =
             thm <- maybe (assertFailure "not proved") pure (lookup "twice" loaded.proved)
             proof <- either (assertFailure . show) pure (Encode.standalone thm.proof)
             Elaborate.term scope (TProofOf "twice") @?= Right (embed proof)
+            Elaborate.term scope (TBundleOf "twice") @?= Right (embed (Encode.bundle thm.proof))
             Elaborate.term scope (TStatementOf "twice") @?= Right (embed (Encode.formula thm.concl))
         , testCase "can be stated about" $
             accepted (lemma <> twice <> ["theorem t : proofOf twice = proofOf twice proof reflexivity qed"])
-        , testCase "only of a theorem proved before" $
+        , testCase "only of a theorem proved before" $ do
             refused "no theorem nothing" ["theorem t : statementOf nothing = A proof reflexivity qed"]
+            refused "no theorem t" ["theorem t : bundleOf t = A proof reflexivity qed"]
         , testCase "and are shown by a mark" $
             refused "⊢ …" (lemma <> ["theorem t : proofOf swap = A proof reflexivity qed"])
         ]

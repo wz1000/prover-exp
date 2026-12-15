@@ -60,6 +60,7 @@ data Term
   | -- | The proof of a theorem, made to cite nothing, as a tree for the
     -- checker of the language.
     TProofOf Name
+  | TBundleOf Name
   | -- | What a theorem says, as a tree.
     TStatementOf Name
   | -- | In a pattern: any tree.

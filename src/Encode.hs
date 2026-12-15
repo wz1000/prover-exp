@@ -171,16 +171,19 @@ bodyOnce p =
     Just t -> pure t
     Nothing -> let t = formula p in t <$ modify' (\s -> s{motives = Map.insert p t s.motives})
 
--- | A theorem as trees: its proof, citing nothing, or what kept it from
--- being made one, and its statement.
 data Theorem = Theorem
   { proof :: Either Text Tree
+  , certificate :: Tree
   , statement :: Tree
   }
 
 -- | The trees are made when they are first asked for.
 theorem :: Thm -> Theorem
-theorem thm = Theorem (first (\(Error rule _) -> rule) (standaloneWith thm.requires thm.proof)) (formula thm.concl)
+theorem thm =
+  Theorem
+    (first (\(Error rule _) -> rule) (standaloneWith thm.requires thm.proof))
+    (bundle thm.proof)
+    (formula thm.concl)
 
 -- | What checking a proof came to: @Proved hyps concl@ with the
 -- hypotheses sorted as trees, or @Refused rule@.

@@ -1,0 +1,24 @@
+import ../../../self/check
+
+theorem swap : forall x y. x = y -> y = x
+proof
+  intro x y h
+  symmetry
+  exact h
+qed
+
+theorem twice : forall a b. a = b -> b = a /\ b = a
+proof
+  intro a b h
+  split { exact swap h } { exact swap h }
+qed
+
+theorem accepted_standalone :
+  exists k. Eval k Nil (App (Quote checkBase) (Quote [Nil, proofOf twice]))
+    (Proved Nil (statementOf twice))
+proof evaluate qed
+
+theorem accepted_bundle :
+  exists k. Eval k Nil (App (Quote checkBase) (Quote bundleOf twice))
+    (Proved Nil (statementOf twice))
+proof evaluate qed
