@@ -77,10 +77,12 @@ import Shared.Difference.Levels.CnfBlock
 import Shared.Difference.Levels.Decoded
 import Shared.Difference.Levels.Epsilon
 import Shared.Difference.Levels.EpsilonExponents
+import Shared.Difference.Levels.EpsilonExponentsPX
 import Shared.Difference.Levels.EpsilonPX
 import Shared.Difference.Levels.EpsilonTerms
 import Shared.Difference.Levels.EpsilonTrees
 import Shared.Difference.Levels.EpsilonVeblen
+import Shared.Difference.Levels.EpsilonVeblenPX
 import Shared.Difference.Levels.Examples
 import Shared.Difference.Levels.Form
 import Shared.Difference.Levels.Forward
