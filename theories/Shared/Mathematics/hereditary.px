@@ -1,0 +1,647 @@
+-- What the programs of the Goodstein sequence compute, in arithmetic on
+-- numerals.
+--
+-- A notation is worth a number in each base b: each exponent x stands
+-- for b to the power of what x is worth. One less in base c + 1, given
+-- fuel no less than what the notation is worth, is worth one less; so
+-- the step of the sequence, which reads a notation in the base one up
+-- and takes one away, does on numbers what Goodstein's step does.
+
+import ../Ordinals/goodstein
+import arithmetic
+
+-- a is no more than b.
+define noMoreThan(a, b) := exists d. numeral(d) /\ returns2(add, a, d, b)
+
+theorem nothing_is_more_than_itself : forall a. numeral(a) -> noMoreThan(a, a)
+proof
+  intro a isNumeral
+  exists 0
+  split
+  { evaluate }
+  { exact adding_zero isNumeral }
+qed
+
+theorem no_more_than_is_transitive :
+  forall a b c. numeral(a) -> noMoreThan(a, b) -> noMoreThan(b, c) -> noMoreThan(a, c)
+proof
+  intro a b c aNumeral first second
+  cases first as [d1 d1Numeral added1]
+  cases second as [d2 d2Numeral added2]
+  cases adding_numerals[d1, d2] d1Numeral d2Numeral as [e ranE eNumeral]
+  exists e
+  split
+  { exact eNumeral }
+  { exact addition_associates[a, d1, d2, b, e, c] aNumeral added1 ranE added2 }
+qed
+
+theorem a_part_is_no_more_than_the_sum :
+  forall p q s. numeral(p) -> numeral(q) -> returns2(add, p, q, s) -> noMoreThan(q, s)
+proof
+  intro p q s pNumeral qNumeral added
+  exists p
+  split
+  { exact pNumeral }
+  { exact addition_commutes pNumeral qNumeral added }
+qed
+
+theorem no_more_than_without_successors :
+  forall a b. noMoreThan(S :: a, S :: b) -> noMoreThan(a, b)
+proof
+  intro a b isNoMore
+  cases isNoMore as [d dNumeral added]
+  cases added as [level running]
+  symex running depth 6 opaque add
+  exists d
+  split
+  { exact dNumeral }
+  { evaluate }
+qed
+
+theorem no_more_than_with_successors :
+  forall a b. noMoreThan(a, b) -> noMoreThan(S :: a, S :: b)
+proof
+  intro a b isNoMore
+  cases isNoMore as [d dNumeral added]
+  exists d
+  split
+  { exact dNumeral }
+  { evaluate }
+qed
+
+-- Powers of a base that is not 0.
+
+theorem powers_are_not_zero :
+  forall v c. exists p. returns2(exponential, S :: c, v, S :: p) /\ numeral(p)
+proof
+  intro v
+  induction v as head tail forHead forTail
+  { intro c
+    exists 0
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { intro c
+    cases forTail[c] as [p ran pNumeral]
+    have whole : numeral(S :: p) { evaluate }
+    cases multiplying_numerals[c, S :: p] whole as [m multiplied mNumeral]
+    cases adding_numerals[p, m] pNumeral mNumeral as [q added qNumeral]
+    by_cases head = S as isS
+    { rewrite isS
+      exists q
+      split
+      { evaluate }
+      { exact qNumeral }
+    }
+    { exists 0
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+qed
+
+-- In a base of at least 2, a power that is not 0 is less than the next.
+theorem a_power_is_less_than_the_next :
+  forall e p.
+    numeral(p)
+    -> exists q. returns2(multiply, S :: S :: e, S :: p, q) /\ noMoreThan(S :: S :: p, q)
+proof
+  intro e p pNumeral
+  have whole : numeral(S :: p) { evaluate }
+  cases multiplying_numerals[e, S :: p] whole as [m1 ranM1 m1Numeral]
+  cases adding_numerals[p, m1] pNumeral m1Numeral as [r ranR rNumeral]
+  cases adding_numerals[p, r] pNumeral rNumeral as [z ranZ zNumeral]
+  have further := adding_a_successor[p, r, z] pNumeral ranZ
+  exists (S :: S :: z)
+  split
+  { evaluate }
+  { exists r
+    split
+    { exact rNumeral }
+    { evaluate }
+  }
+qed
+
+-- And a number is less than that power of it.
+theorem a_number_is_less_than_its_power :
+  forall n e. numeral(n) -> exists p. returns2(exponential, S :: S :: e, n, p) /\ noMoreThan(S :: n, p)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro e isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    exists 1
+    split
+    { evaluate }
+    { exists 0
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+  { intro e isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have tailNumeral : numeral(tail) { evaluate }
+    cases forTail[e] tailNumeral as [pm ranPm below]
+    cases powers_are_not_zero[tail, S :: e] as [p ranP pNumeral]
+    have same := evaluates_one_value ranPm ranP
+    rewrite same in below
+    rewrite same in ranPm
+    cases a_power_is_less_than_the_next[e, p] pNumeral as [q ranQ further]
+    exists q
+    split
+    { evaluate }
+    { have two : numeral(S :: S :: tail) { evaluate }
+      exact no_more_than_is_transitive two (no_more_than_with_successors below) further
+    }
+  }
+qed
+
+-- What notations are worth.
+
+theorem a_notation_that_is_not_zero_is_worth_a_successor :
+  forall x xs b. exists u. returns2(baseValue, S :: b, x :: xs, S :: u) /\ numeral(u)
+proof
+  intro x xs b
+  cases a_notation_is_worth_a_numeral[x, S :: b] as [vx ranX xNumeral]
+  cases powers_are_not_zero[vx, b] as [p ranP pNumeral]
+  cases a_notation_is_worth_a_numeral[xs, S :: b] as [v2 ran2 numeral2]
+  cases adding_numerals[p, v2] pNumeral numeral2 as [u ranU uNumeral]
+  exists u
+  split
+  { evaluate }
+  { exact uNumeral }
+qed
+
+-- c copies of x before r are worth c times the power that x stands
+-- for, and what r is worth.
+theorem what_copies_are_worth :
+  forall c b x r vx p vr.
+    numeral(p) -> numeral(vr)
+    -> returns2(baseValue, b, x, vx) -> returns2(exponential, b, vx, p)
+    -> returns2(baseValue, b, r, vr)
+    -> exists w m s.
+         returns3(copiesBefore, x, c, r, w) /\ returns2(multiply, c, p, m)
+         /\ returns2(add, m, vr, s) /\ returns2(baseValue, b, w, s)
+proof
+  intro c
+  induction c as head tail forHead forTail
+  { intro b x r vx p vr pNumeral vrNumeral ranX ranP ranR
+    exists r 0 vr
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { split
+        { evaluate }
+        { exact ranR }
+      }
+    }
+  }
+  { intro b x r vx p vr pNumeral vrNumeral ranX ranP ranR
+    by_cases head = S as isS
+    { rewrite isS
+      cases forTail[b, x, r, vx, p, vr] pNumeral vrNumeral ranX ranP ranR
+        as [w1 m1 s1 ranW1 ranM1 ranS1 ranV1]
+      cases multiplying_numerals[tail, p] pNumeral as [m2 ranM2 m2Numeral]
+      have sameM := evaluates_one_value ranM1 ranM2
+      rewrite sameM in ranS1
+      rewrite sameM in ranM1
+      cases adding_numerals[p, m2] pNumeral m2Numeral as [m ranM mNumeral]
+      cases adding_numerals[m, vr] mNumeral vrNumeral as [s ranS sNumeral]
+      have together := addition_associates[p, m2, vr, m, s1, s] pNumeral ranM ranS1 ranS
+      exists (x :: w1) m s
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { split
+          { exact ranS }
+          { evaluate }
+        }
+      }
+    }
+    { exists r 0 vr
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { split
+          { evaluate }
+          { exact ranR }
+        }
+      }
+    }
+  }
+qed
+
+-- One less, with enough fuel, is worth one less, in every base of at
+-- least 2.
+theorem one_less_is_worth_one_less :
+  forall e f xs x v.
+    numeral(e) -> returns2(baseValue, S :: S :: e, x :: xs, v) -> noMoreThan(v, f)
+    -> exists w u.
+         returns3(lessOne, S :: e, f, x :: xs, w) /\ returns2(baseValue, S :: S :: e, w, u)
+         /\ v = S :: u
+proof
+  intro e f
+  induction f as head tail forHead forTail
+  { intro xs x v eNumeral valued enough
+    cases a_notation_that_is_not_zero_is_worth_a_successor[x, xs, S :: e] as [u0 ran0 numeral0]
+    have same := evaluates_one_value valued ran0
+    rewrite same in enough
+    cases enough as [d dNumeral added]
+    cases added as [level running]
+    symex running depth 6 opaque add
+  }
+  { by_cases head = S as isS
+    { rewrite isS
+      intro xs
+      induction xs as y ys forY forYs
+      { intro x v eNumeral
+        cases a_tree_is_a_pair_or_not[x] as [z zs isX]
+        { rewrite isX
+          cases a_notation_is_worth_a_numeral[z :: zs, S :: S :: e] as [vx ranVx vxNumeral]
+          cases a_number_is_less_than_its_power[vx, e] vxNumeral as [p ranP pBig]
+          cases exponentials_are_numerals[vx, S :: S :: e] as [p2 ranP2 p2Numeral]
+          have sameP := evaluates_one_value ranP2 ranP
+          rewrite sameP in p2Numeral
+          have pZero := adding_zero p2Numeral
+          have valueIsP : returns2(baseValue, S :: S :: e, (z :: zs) :: xs, p) { evaluate }
+          intro valued enough
+          have vIsP := evaluates_one_value valued valueIsP
+          rewrite vIsP in enough
+          have oneMore : numeral(S :: vx) { evaluate }
+          have vxEnough :=
+            no_more_than_without_successors (no_more_than_is_transitive oneMore pBig enough)
+          cases forTail[zs, z, vx] eNumeral ranVx vxEnough as [lower u1 ranLower ranU1 vxIs]
+          cases powers_are_not_zero[u1, S :: e] as [p1 ranP1 p1Numeral]
+          have p1More : numeral(S :: p1) { evaluate }
+          cases multiplying_numerals[S :: e, S :: p1] p1More as [m2 ranM2 m2Numeral]
+          cases adding_numerals[p1, m2] p1Numeral m2Numeral as [s2 ranS2 s2Numeral]
+          have computedQ : returns2(multiply, S :: S :: e, S :: p1, S :: s2) { evaluate }
+          cases a_power_is_less_than_the_next[e, p1] p1Numeral as [q ranQ qBig]
+          have qIs := evaluates_one_value ranQ computedQ
+          have computedP : returns2(exponential, S :: S :: e, S :: u1, S :: s2) { evaluate }
+          rewrite vxIs in ranP
+          have pIsQ := evaluates_one_value ranP computedP
+          rewrite pIsQ in enough
+          rewrite qIs in qBig
+          have twoMore : numeral(S :: S :: p1) { evaluate }
+          have oneEnough :=
+            no_more_than_without_successors (no_more_than_is_transitive twoMore qBig enough)
+          have p1Zero := adding_zero p1More
+          have oneValue : returns2(baseValue, S :: S :: e, [lower], S :: p1) { evaluate }
+          cases forTail[Nil, lower, S :: p1] eNumeral oneValue oneEnough
+            as [rest u2 ranRest ranU2 p1Is]
+          cases p1Is as [p1IsU2 unused]
+          rewrite <- p1IsU2 in ranU2
+          cases what_copies_are_worth[S :: e, S :: S :: e, lower, rest, u1, S :: p1, p1]
+            p1More p1Numeral ranU1 ranP1 ranU2
+            as [w m s ranW ranM ranS ranWs]
+          exists w s
+          split
+          { evaluate }
+          { split
+            { exact ranWs }
+            { rewrite vIsP
+              rewrite pIsQ
+              have sameM := evaluates_one_value ranM ranM2
+              rewrite sameM in ranS
+              have swapped := addition_commutes p1Numeral m2Numeral ranS2
+              have sameS := evaluates_one_value swapped ranS
+              rewrite sameS
+              reflexivity
+            }
+          }
+        }
+        { have computedV : returns2(baseValue, S :: S :: e, x :: xs, 1) { evaluate }
+          intro valued enough
+          have same := evaluates_one_value valued computedV
+          exists Nil 0
+          split
+          { evaluate }
+          { split
+            { evaluate }
+            { exact same }
+          }
+        }
+      }
+      { intro x v eNumeral
+        cases a_notation_is_worth_a_numeral[x, S :: S :: e] as [vx ranVx vxNumeral]
+        cases exponentials_are_numerals[vx, S :: S :: e] as [px ranPx pxNumeral]
+        cases a_notation_is_worth_a_numeral[y :: ys, S :: S :: e] as [v2 ranV2 v2Numeral]
+        cases adding_numerals[px, v2] pxNumeral v2Numeral as [all ranAll allNumeral]
+        have computedV : returns2(baseValue, S :: S :: e, x :: y :: ys, all) { evaluate }
+        intro valued enough
+        have same := evaluates_one_value valued computedV
+        rewrite same in enough
+        have v2Enough :=
+          no_more_than_is_transitive v2Numeral
+            (a_part_is_no_more_than_the_sum pxNumeral v2Numeral ranAll) enough
+        cases forYs[y, v2] eNumeral ranV2 v2Enough as [w1 u1 ran1 ranU1 v2Is]
+        cases a_notation_is_worth_a_numeral[w1, S :: S :: e] as [u3 ranU3 u3Numeral]
+        have sameU := evaluates_one_value ranU3 ranU1
+        rewrite sameU in u3Numeral
+        cases adding_numerals[px, u1] pxNumeral u3Numeral as [z ranZ zNumeral]
+        exists (x :: w1) z
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { rewrite same
+            rewrite v2Is in ranAll
+            have further := adding_a_successor[px, u1, z] pxNumeral ranZ
+            exact evaluates_one_value ranAll further
+          }
+        }
+      }
+    }
+    { intro xs x v eNumeral valued enough
+      cases a_notation_that_is_not_zero_is_worth_a_successor[x, xs, S :: e] as [u0 ran0 numeral0]
+      have same := evaluates_one_value valued ran0
+      rewrite same in enough
+      cases enough as [d dNumeral added]
+      cases added as [level running]
+      symex running depth 6 opaque add
+    }
+  }
+qed
+
+-- With what the notation is worth for fuel.
+theorem one_less_in_a_base_is_worth_one_less :
+  forall e t u.
+    numeral(e) -> returns2(baseValue, S :: S :: e, t, S :: u)
+    -> exists w. returns2(lessOneIn, S :: e, t, w) /\ returns2(baseValue, S :: S :: e, w, u)
+proof
+  intro e t u eNumeral valued
+  cases a_notation_is_worth_a_numeral[t, S :: S :: e] as [v ranV vNumeral]
+  have same := evaluates_one_value ranV valued
+  rewrite same in vNumeral
+  cases a_tree_is_a_pair_or_not[t] as [x xs isT]
+  { rewrite isT in valued
+    rewrite isT
+    have enough := nothing_is_more_than_itself vNumeral
+    cases one_less_is_worth_one_less[e, S :: u, xs, x, S :: u] eNumeral valued enough
+      as [w u1 ran ranU1 isU]
+    cases isU as [uIsU1 unused]
+    rewrite <- uIsU1 in ranU1
+    exists w
+    split
+    { evaluate }
+    { exact ranU1 }
+  }
+  { cases valued as [level running]
+    symex running depth 6 opaque baseValue
+  }
+qed
+
+-- So one step of the sequence, from a notation worth u + 1 in the base
+-- one up, is worth u there.
+theorem a_goodstein_step_takes_one_away :
+  forall e t u.
+    numeral(e) -> returns2(baseValue, S :: S :: e, t, S :: u)
+    -> exists w. returns2(goodsteinStep, t, S :: e, w) /\ returns2(baseValue, S :: S :: e, w, u)
+proof
+  intro e t u eNumeral valued
+  cases one_less_in_a_base_is_worth_one_less[e, t, u] eNumeral valued as [w ran ranU]
+  exists w
+  split
+  { evaluate }
+  { exact ranU }
+qed
+
+-- The notation it starts from is worth n in base 2.
+
+theorem a_tower_is_worth_at_least_its_height :
+  forall n. numeral(n) -> exists t v. returns1(tower, n, t) /\ returns2(baseValue, 2, t, v) /\ noMoreThan(n, v)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    exists Nil 0
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { exact nothing_is_more_than_itself isNumeral }
+    }
+  }
+  { intro isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have tailNumeral : numeral(tail) { evaluate }
+    cases forTail tailNumeral as [lower worth ranT ranV enough]
+    cases a_notation_is_worth_a_numeral[lower, 2] as [again ranAgain vNumeral]
+    have sameV := evaluates_one_value ranAgain ranV
+    rewrite sameV in vNumeral
+    cases a_number_is_less_than_its_power[worth, 0] vNumeral as [p ranP pBig]
+    cases exponentials_are_numerals[worth, 2] as [p2 ranP2 pNumeral]
+    have sameP := evaluates_one_value ranP2 ranP
+    rewrite sameP in pNumeral
+    have pZero := adding_zero pNumeral
+    exists [lower] p
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { have more : numeral(S :: tail) { evaluate }
+        exact no_more_than_is_transitive more (no_more_than_with_successors enough) pBig
+      }
+    }
+  }
+qed
+
+theorem monus_undoes_adding :
+  forall n d m. numeral(n) -> returns2(add, n, d, m) -> returns2(monus, m, n, d)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro d m isNumeral added
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    cases added as [level2 running]
+    symex running depth 6 opaque add
+    evaluate
+  }
+  { intro d m isNumeral added
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have tailNumeral : numeral(tail) { evaluate }
+    cases added as [level2 running]
+    symex running depth 6 opaque add
+    have isM : m = m { reflexivity }
+    find (S :: rest) = whole as mParts
+    have tailAdded : returns2(add, tail, d, rest) { evaluate }
+    have further := forTail[d, rest] tailNumeral tailAdded
+    evaluate
+  }
+qed
+
+theorem counting_down_takes_away :
+  forall d e t n v.
+    numeral(e) -> numeral(d) -> returns2(baseValue, S :: S :: e, t, v) -> returns2(add, d, n, v)
+    -> exists w. returns3(countDown, S :: e, t, d, w) /\ returns2(baseValue, S :: S :: e, w, n)
+proof
+  intro d
+  induction d as head tail forHead forTail
+  { intro e t n v eNumeral dNumeral valued added
+    cases dNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    cases added as [level2 running]
+    symex running depth 6 opaque add
+    exists t
+    split
+    { evaluate }
+    { exact valued }
+  }
+  { intro e t n v eNumeral dNumeral valued added
+    cases dNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have tailNumeral : numeral(tail) { evaluate }
+    cases added as [level2 running]
+    symex running depth 6 opaque add
+    have isV : v = v { reflexivity }
+    find (S :: rest) = whole as vParts
+    have tailAdded : returns2(add, tail, n, rest) { evaluate }
+    cases one_less_in_a_base_is_worth_one_less[e, t, rest] eNumeral valued
+      as [next ranNext nextValue]
+    cases forTail[e, next, n, rest] eNumeral tailNumeral nextValue tailAdded as [w ran wValue]
+    exists w
+    split
+    { evaluate }
+    { exact wValue }
+  }
+qed
+
+theorem the_hereditary_base_two_notation_is_worth_what_it_writes :
+  forall n. numeral(n) -> exists t. returns1(hereditaryBaseTwo, n, t) /\ returns2(baseValue, 2, t, n)
+proof
+  intro n isNumeral
+  cases a_tower_is_worth_at_least_its_height[n] isNumeral as [top v ranTop ranV enough]
+  cases enough as [d dNumeral added]
+  have taken := monus_undoes_adding[n, d, v] isNumeral added
+  have swapped := addition_commutes isNumeral dNumeral added
+  have zero : numeral(0) { evaluate }
+  cases counting_down_takes_away[d, 0, top, n, v] zero dNumeral ranV swapped as [t ran tValue]
+  exists t
+  split
+  { evaluate }
+  { exact tValue }
+qed
+
+-- The member of the sequence at k + 1 comes from the notation at k by
+-- one step in base k + 2.
+theorem one_more_step :
+  forall k t b w.
+    numeral(k) -> numeral(b) -> returns3(goodsteinAfter, t, b, k, w)
+    -> exists c next.
+         returns2(add, k, b, c) /\ returns2(goodsteinStep, w, c, next)
+         /\ returns3(goodsteinAfter, t, b, S :: k, next)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro t b w kNumeral bNumeral
+    cases kNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    cases a_goodstein_step_returns[t, b] as [next ranNext]
+    have computed : returns3(goodsteinAfter, t, b, 0, t) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    rewrite same
+    exists b next
+    split
+    { evaluate }
+    { split
+      { exact ranNext }
+      { evaluate }
+    }
+  }
+  { intro t b w kNumeral bNumeral
+    cases kNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have tailNumeral : numeral(tail) { evaluate }
+    have bMore : numeral(S :: b) { evaluate }
+    cases a_goodstein_step_returns[t, b] as [first ranFirst]
+    cases goodsteinAfter_returns[tail, first, S :: b] as [w1 ranW1]
+    have computed : returns3(goodsteinAfter, t, b, S :: tail, w1) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    rewrite same
+    cases forTail[first, S :: b, w1] tailNumeral bMore ranW1 as [c1 next ranC1 ranNext ranAfter]
+    cases adding_numerals[tail, b] tailNumeral bNumeral as [c0 ranC0 c0Numeral]
+    have moved := adding_a_successor[tail, b, c0] tailNumeral ranC0
+    have sameC := evaluates_one_value ranC1 moved
+    rewrite sameC in ranNext
+    exists (S :: c0) next
+    split
+    { evaluate }
+    { split
+      { exact ranNext }
+      { evaluate }
+    }
+  }
+qed
+
+-- The sequence is Goodstein's: the member at k is what the notation
+-- reached in k steps is worth in base k + 2, and if it is not 0 the
+-- member at k + 1 is one less than that notation is worth in base k + 3.
+theorem the_goodstein_sequence_steps_as_goodstein_says :
+  forall n k g.
+    numeral(k) -> returns2(goodstein, n, k, S :: g)
+    -> exists h t b u.
+         returns1(hereditaryBaseTwo, n, h) /\ returns3(goodsteinAfter, h, 2, k, t)
+         /\ returns2(add, k, 2, b) /\ returns2(baseValue, b, t, S :: g)
+         /\ returns2(goodstein, n, S :: k, u) /\ returns2(baseValue, S :: b, t, S :: u)
+proof
+  intro n k g kNumeral
+  have two : numeral(2) { evaluate }
+  cases the_hereditary_base_two_notation_is_a_notation[n] as [h ranH hOk]
+  cases goodsteinAfter_returns[k, h, 2] as [t ranT]
+  have zero := adding_zero kNumeral
+  have one := adding_a_successor[k, 0, k] kNumeral zero
+  have ranB := adding_a_successor[k, S :: 0, S :: k] kNumeral one
+  cases a_notation_is_worth_a_numeral[t, S :: S :: k] as [vt ranVt vtNumeral]
+  have computedG : returns2(goodstein, n, k, vt) { evaluate }
+  intro ranG
+  have sameG := evaluates_one_value ranG computedG
+  rewrite <- sameG in ranVt
+  cases a_tree_is_a_pair_or_not[t] as [x xs isT]
+  { rewrite isT in ranT
+    rewrite isT in ranVt
+    cases a_notation_that_is_not_zero_is_worth_a_successor[x, xs, S :: S :: k] as [u ranU uNumeral]
+    have eNumeral : numeral(S :: k) { evaluate }
+    cases a_goodstein_step_takes_one_away[S :: k, x :: xs, u] eNumeral ranU
+      as [next ranNext nextValue]
+    cases one_more_step[k, h, 2, x :: xs] kNumeral two ranT as [c next2 ranC ranNext2 ranAfter]
+    have sameC := evaluates_one_value ranC ranB
+    rewrite sameC in ranNext2
+    have sameNext := evaluates_one_value ranNext2 ranNext
+    rewrite sameNext in ranAfter
+    exists h (x :: xs) (S :: S :: k) u
+    split
+    { exact ranH }
+    { split
+      { exact ranT }
+      { split
+        { exact ranB }
+        { split
+          { exact ranVt }
+          { split
+            { evaluate }
+            { exact ranU }
+          }
+        }
+      }
+    }
+  }
+  { cases ranVt as [level running]
+    symex running depth 6 opaque baseValue
+  }
+qed

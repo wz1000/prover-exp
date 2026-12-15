@@ -787,6 +787,10 @@ tests =
         , rests theories "theories/Shared/Ordinals/goodstein.px" "goodsteins_theorem"
         , rests
             theories
+            "theories/Shared/Mathematics/hereditary.px"
+            "the_goodstein_sequence_steps_as_goodstein_says"
+        , rests
+            theories
             "theories/Shared/Reflection/liftedzero.px"
             "what_an_identity_of_low_lying_types_says_at_level_zero"
         , rests theories "theories/Shared/Reflection/lifted.px" "holdsLowAt_returns"
