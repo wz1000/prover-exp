@@ -84,7 +84,10 @@ normal form cannot witness it. [Levels/TreeSwitching](Shared/Difference/Levels/T
 [Levels/PXSwitching](Shared/Difference/Levels/PXSwitching.agda) give that fixed point as one tree program and
 one PX program for every presentation whose order and slots programs compute on codes;
 [Levels/TreeOrders](Shared/Difference/Levels/TreeOrders.agda) and [Levels/PXOrders](Shared/Difference/Levels/PXOrders.agda)
-give those programs at ω·2 and ω².
+give those programs at ω·2 and ω². [Levels/VectorBlock](Shared/Difference/Levels/VectorBlock.agda) gives a
+power block whose ranks are vectors compared lexicographically, and
+[Levels/Cantor](Shared/Difference/Levels/Cantor.agda) presents every ordinal below ω^ω in Cantor normal form,
+with its normal form.
 
 ## Checking it
 

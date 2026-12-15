@@ -69,6 +69,7 @@ import Shared.Difference.Copy
 import Shared.Difference.Examples
 import Shared.Difference.Finite
 import Shared.Difference.Histories
+import Shared.Difference.Levels.Cantor
 import Shared.Difference.Levels.Classes
 import Shared.Difference.Levels.Decoded
 import Shared.Difference.Levels.Examples
@@ -90,6 +91,7 @@ import Shared.Difference.Levels.TreeOrders
 import Shared.Difference.Levels.Trees
 import Shared.Difference.Levels.TreeSwitching
 import Shared.Difference.Levels.TwoTests
+import Shared.Difference.Levels.VectorBlock
 import Shared.Difference.Matrix
 import Shared.Difference.Omega.Arrays
 import Shared.Difference.Omega.Classes
