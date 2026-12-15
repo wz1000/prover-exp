@@ -650,7 +650,7 @@ qed
 
 -- Every notation is below a tower: the one over a tower that its first
 -- exponent is below, or ω if that is a member of the order.
-theorem every_notation_is_below_a_tower :
+theorem every_notation_over_an_order_is_below_a_tower :
   forall m l.
     anOrder(m, l)
     -> forall g.
@@ -953,7 +953,7 @@ proof
   have exponents := the_exponents_are_an_order[m, l] order
   have gDesc := (isDescending_answers_as_lists_of[expMember(m, l), expOrder(l)] exponents)[g, True]
     gIn
-  cases (every_notation_is_below_a_tower[m, l] order)[g] gDesc as [n t ran isUnder]
+  cases (every_notation_over_an_order_is_below_a_tower[m, l] order)[g] gDesc as [n t ran isUnder]
   have climbing := (induction_reaches_every_tower_over_an_order[m, l] order inductive)[n]
   exact (climbing[f] allProps isProg)[t, g] ran gIn
     (lex_of_answers_as_lexBelow[expOrder(l), g, t, True] isUnder)

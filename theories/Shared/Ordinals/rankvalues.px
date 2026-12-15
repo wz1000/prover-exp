@@ -1,0 +1,50 @@
+import rankdescent
+
+def rec rankValue = fun r ->
+  case r of { _ :: rest -> S :: rankValue rest ; _ -> 0 }
+
+def rec rankInput = fun n ->
+  case n of { _ :: k -> [] :: rankInput k ; _ -> [] }
+
+theorem counter_conversion :
+  forall n. numeral(n) -> exists raw.
+    returns1(rankInput, n, raw) /\ returns1(projectRank, n, raw) /\ counter(raw)
+    /\ returns1(rankValue, raw, n)
+proof
+  intro n
+  induction n as a k forA forK
+  { intro isN
+    cases isN as [fuel test]
+    symex test depth 4 opaque isNumber
+    exists Nil
+    split { evaluate }
+    { split { evaluate } { split { evaluate } { evaluate } } }
+  }
+  { intro isN
+    cases isN as [fuel test]
+    symex test depth 4 opaque isNumber
+    have isK : numeral(k) { evaluate }
+    cases forK isK as [raw inputT proj count outputT]
+    exists (Nil :: raw)
+    split { evaluate }
+    { split { evaluate } { split { evaluate } { evaluate } } }
+  }
+qed
+
+theorem a_projected_numeral_is_recovered :
+  forall n raw. numeral(n) -> returns1(projectRank, n, raw) -> returns1(rankValue, raw, n)
+proof
+  intro n raw isN proj
+  cases counter_conversion[n] isN as [r inputT seen count back]
+  rewrite (a_program_returns_one_value proj seen)
+  exact back
+qed
+
+theorem a_counter_has_a_value :
+  forall raw. counter(raw) -> exists n. returns1(rankValue, raw, n) /\ numeral(n)
+proof
+  intro raw count
+  cases counters_project_from_numbers[raw] count as [n isN proj]
+  exists n
+  split { exact a_projected_numeral_is_recovered[n, raw] isN proj } { exact isN }
+qed

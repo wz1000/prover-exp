@@ -1,0 +1,122 @@
+import rankgrowth
+import rankvalues
+import hardyackermann
+
+-- Both recursors iterate from the left. The three counters are untagged.
+define sameGrowth(k, raw) :=
+  forall c x i n. numeral(c) -> numeral(x)
+    -> returns1(projectRank, c, i) -> returns1(projectRank, x, n)
+    -> exists y w. returns3(fastIterate, k, c, x, y) /\ numeral(y)
+      /\ returns1(projectRank, y, w) /\ returns3(growRank, raw, i, n, w)
+
+define sameStep(k, raw) :=
+  forall x n. numeral(x) -> returns1(projectRank, x, n)
+    -> exists y w. numeral(y) /\ returns1(projectRank, y, w)
+      /\ returns2(rankStep, raw, n, w) /\ fastStepsTo(k, x, y)
+
+theorem projecting_a_successor :
+  forall n r. returns1(projectRank, n, r) -> returns1(projectRank, S :: n, Nil :: r)
+proof
+  intro n r atN
+  evaluate
+qed
+
+theorem agreement_of_iterations :
+  forall k raw. sameStep(k, raw) -> sameGrowth(k, raw)
+proof
+  intro k raw matches c
+  induction c as a j forA forJ
+  { intro x i n isC isX atC atX
+    cases isC as [fuel test]
+    symex test depth 4 opaque isNumber
+    have zero : returns1(projectRank, 0, Nil) { evaluate }
+    rewrite (a_program_returns_one_value atC zero)
+    exists x n
+    split { evaluate }
+    { split { exact isX }
+      { split { exact atX } { evaluate } }
+    }
+  }
+  { intro x i n isC isX atC atX
+    cases isC as [fuel test]
+    symex test depth 4 opaque isNumber
+    have isJ : numeral(j) { evaluate }
+    cases projecting_a_number[j] isJ as [prev earlier ok down]
+    have more := projecting_a_successor[j, prev] earlier
+    rewrite (a_program_returns_one_value atC more)
+    cases matches[x, n] isX atX as [next value isNext projected ran step]
+    cases forJ[next, prev, value] isJ isNext earlier projected as [result output fast isResult atR grew]
+    exists result output
+    split { exact step[j, result] fast }
+    { split { exact isResult }
+      { split { exact atR }
+        { exact a_rank_step_iterates[raw, n, value, prev, output] ran grew }
+      }
+    }
+  }
+qed
+
+theorem the_finite_ranks_are_the_fast_growing_hierarchy :
+  forall k. numeral(k) -> forall raw. returns1(projectRank, k, raw) -> sameGrowth(k, raw)
+proof
+  intro k
+  induction k as a j forA forJ
+  { intro isK raw proj
+    cases isK as [fuel test]
+    symex test depth 4 opaque isNumber
+    have zero : returns1(projectRank, 0, Nil) { evaluate }
+    rewrite (a_program_returns_one_value proj zero)
+    apply agreement_of_iterations[0, Nil]
+    intro arg n isX atX
+    exists (S :: arg) (Nil :: n)
+    split { exact next_tick isX }
+    { split { evaluate }
+      { split { evaluate } { intro i ans ran evaluate } }
+    }
+  }
+  { intro isK raw proj
+    cases isK as [fuel test]
+    symex test depth 4 opaque isNumber
+    have isJ : numeral(j) { evaluate }
+    cases projecting_a_number[j] isJ as [prev earlier ok down]
+    have more := projecting_a_successor[j, prev] earlier
+    rewrite (a_program_returns_one_value proj more)
+    apply agreement_of_iterations[S :: j, Nil :: prev]
+    intro arg n isX atX
+    have cut := down[n]
+    cases ((forJ isJ)[prev] earlier)[arg, arg, n, n] isX isX atX atX as [ans w fast isY atY grew]
+    exists ans w
+    split { exact isY }
+    { split { exact atY }
+      { split { evaluate } { intro i z ran evaluate } }
+    }
+  }
+qed
+
+theorem the_bottom_diagonal_beats_ackermann :
+  forall n. numeral(n) -> byTick(2, n)
+    -> exists input ack w y.
+      returns1(projectRank, n, input) /\ returns2(ackermann, n, n, ack)
+      /\ returns2(diagonalRank, Nil, input, w) /\ returns1(rankValue, w, y)
+      /\ numeral(y) /\ before(ack, y)
+proof
+  intro n isN large
+  cases projecting_a_number[n] isN as [amount atN count down]
+  have isOne : numeral(1) { evaluate }
+  have one : returns1(projectRank, 1, [Nil]) { evaluate }
+  cases ((the_finite_ranks_are_the_fast_growing_hierarchy[n] isN)[amount] atN)
+    [1, n, [Nil], amount] isOne isN one atN as [y w fast isY atY grew]
+  have same : returns1(fastDiagonal, n, y) { evaluate }
+  cases the_ackermann_diagonal_is_below_the_fast_growing_diagonal[n] isN large
+    as [ack result ackRun diag beats]
+  rewrite (a_program_returns_one_value diag same) in beats
+  exists amount ack w y
+  split { exact atN }
+  { split { exact ackRun }
+    { split { evaluate }
+      { split { exact a_projected_numeral_is_recovered[y, w] isY atY }
+        { split { exact isY } { exact beats } }
+      }
+    }
+  }
+qed

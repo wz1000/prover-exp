@@ -889,6 +889,8 @@ tests =
         , rests theories "theories/Shared/Ordinals/rankdescent.px" "phi_preserves_ranking"
         , rests theories "theories/Shared/Ordinals/rankgrowth.px" "induction_over_a_ranking_gives_totality"
         , rests theories "theories/Shared/Ordinals/ranktower.px" "the_diagonal_at_an_inductive_height"
+        , rests theories "theories/Shared/Ordinals/rankvalues.px" "a_counter_has_a_value"
+        , rests theories "theories/Shared/Ordinals/rankfast.px" "the_bottom_diagonal_beats_ackermann"
         , rests
             theories
             "theories/Shared/Ordinals/phihardyhigh.px"
