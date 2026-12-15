@@ -1,0 +1,258 @@
+import ../Difference/catalog
+import ../Checking/termination
+
+def withScore = fun b y ->
+  if isNumber y then (if less b y then y else b) else b
+
+def rec trials = fun guest ts x ->
+  case ts of
+    { t :: rest -> withScore (trials guest rest x) (guest (t :: x))
+    ; _ -> withScore 0 x }
+
+def race = fun guest ts x -> S :: trials guest ts x
+
+define allGuestsReturn(g) := forall t x. exists v. returns1(g, t :: x, v)
+
+theorem scoring_keeps_the_old_and_new_bounds :
+  forall b y. tick(b) -> exists z. returns2(withScore, b, y, z) /\ tick(z)
+    /\ byTick(b, z) /\ (tick(y) -> byTick(y, z))
+proof
+  intro b y isB
+  cases isNumber_always_returns[y] as [test number]
+  by_cases test = True as ok
+  { rewrite ok in number
+    cases less_always_returns[y, b] as [flag compared]
+    by_cases flag = True as higher
+    { rewrite higher in compared
+      exists y
+      split { evaluate }
+      { split { exact number } { split { right exact compared } { intro valid left reflexivity } } }
+    }
+    { exists b
+      split { evaluate }
+      { split { exact isB }
+        { split { left reflexivity }
+          { intro valid
+            cases tick_comparison valid isB as [level run]
+            { left assumption }
+            { right exists level exact run }
+            { exfalso
+              have lessB : before(b, y) { exists level exact run }
+              exact higher (evaluates_one_value compared lessB)
+            }
+          }
+        }
+      }
+    }
+  }
+  { exists b
+    split { evaluate }
+    { split { exact isB }
+      { split { left reflexivity }
+        { intro valid exfalso exact ok (evaluates_one_value number valid) }
+      }
+    }
+  }
+qed
+
+define trialBound(g, ts, x, k) :=
+  tick(k) /\ (tick(x) -> byTick(x, k)) /\
+    (forall t y. oneOf(t, ts) -> returns1(g, t :: x, y) -> tick(y) -> byTick(y, k))
+
+theorem the_trials_bound_every_guest :
+  forall g ts x. allGuestsReturn(g) ->
+    exists k. returns3(trials, g, ts, x, k) /\ trialBound(g, ts, x, k)
+proof
+  intro g ts
+  induction ts as item rest forItem forRest
+  { intro x total
+    cases scoring_keeps_the_old_and_new_bounds[0, x] first_tick as [k score isK old arg]
+    exists k
+    split { evaluate }
+    { split { exact isK }
+      { split { exact arg }
+        { intro t y found
+          cases found as [fuel run]
+          symex run depth 5 opaque member
+        }
+      }
+    }
+  }
+  { intro x total
+    cases forRest[x] total as [k tailRun isK arg bound]
+    cases total[item, x] as [v value]
+    cases value as [fuel call]
+    symex call depth 1
+    cases scoring_keeps_the_old_and_new_bounds[k, v] isK as [z score isZ old fresh]
+    have value : returns1(g, item :: x, v) { evaluate }
+    exists z
+    split { evaluate }
+    { split { exact isZ }
+      { split
+        { intro valid exact ticks_compose valid isK isZ (arg valid) old }
+        { intro t y found guest isY
+          by_cases t = item as same
+          { rewrite same in guest
+            rewrite (evaluates_one_value guest value)
+            rewrite (evaluates_one_value guest value) in isY
+            exact fresh isY
+          }
+          { have later := what_is_among_is_the_first_or_among_the_rest found same
+            exact ticks_compose isY isK isZ (bound later guest isY) old
+          }
+        }
+      }
+    }
+  }
+qed
+
+define wins(g, ts, x, r) :=
+  tick(r) /\ (tick(x) -> before(x, r)) /\
+    (forall t y. oneOf(t, ts) -> returns1(g, t :: x, y) -> tick(y) -> before(y, r))
+
+theorem the_race_beats_every_numeric_result :
+  forall g ts x. allGuestsReturn(g) ->
+    exists r. returns3(race, g, ts, x, r) /\ wins(g, ts, x, r)
+proof
+  intro g ts x total
+  cases the_trials_bound_every_guest[g, ts, x] total as [k run isK arg bound]
+  exists (S :: k)
+  split { evaluate }
+  { split { exact next_tick isK }
+    { split { intro isX exact through_then_before isX isK (arg isX) }
+      { intro t y found ran isY
+        exact through_then_before isY isK (bound found ran isY)
+      }
+    }
+  }
+qed
+
+theorem larger_catalogues_keep_an_entry :
+  forall i. tick(i) -> forall n ts a b t. tick(n) -> byTick(i, n)
+    -> returns2(iterate, i, ts, a) -> returns2(iterate, n, ts, b)
+    -> oneOf(t, a) -> oneOf(t, b)
+proof
+  intro i
+  induction i as tag rest forTag forRest
+  { intro isI n ts a b t isN le small big found
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    cases small as [level run] symex run depth 4 opaque iterate
+    exact iterating_keeps_what_there_was big found
+  }
+  { intro isI n ts a b t isN le small big found
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases le as [dpth comparing]
+    { rewrite le1 in small
+      rewrite (evaluates_one_value small big) in found
+      exact found
+    }
+    { have lt : before(S :: rest, n) { exists dpth exact comparing }
+      cases tick_cases isN as [j eq isJ]
+      { rewrite h in lt exfalso exact none_before_zero lt }
+      { rewrite eq in big rewrite eq in lt
+        cases grow_returns[ts] as [gs grown]
+        cases iterate_returns[rest, gs] as [aa little]
+        cases iterate_returns[j, gs] as [bb large]
+        rewrite (evaluates_one_value small (iterating_once_more grown little)) in found
+        rewrite (evaluates_one_value big (iterating_once_more grown large))
+        have lower : byTick(rest, j) { right exact before_predecessors lt }
+        exact (forRest isRest) isJ lower little large found
+      }
+    }
+  }
+qed
+
+theorem making_a_catalogue :
+  forall u ts i a. returns1(atomsOf, u, ts) -> returns2(iterate, i, ts, a)
+    -> returns2(shortPrograms, u, i, a)
+proof
+  intro u ts i a listed grown evaluate
+qed
+
+theorem a_short_packet_stays_short :
+  forall u i n t. tick(i) -> tick(n) -> byTick(i, n) -> shortAt(u, i, t) -> shortAt(u, n, t)
+proof
+  intro u i n t isI isN le small
+  cases small as [xs generated found]
+  cases atomsOf_returns[u] as [ts listed]
+  cases iterate_returns[i, ts] as [a first]
+  cases iterate_returns[n, ts] as [b last]
+  rewrite (evaluates_one_value generated (making_a_catalogue listed first)) in found
+  exists b
+  split { exact making_a_catalogue listed last } { exact (larger_catalogues_keep_an_entry[i] isI) isN le first last found }
+qed
+
+def challengeAt = fun g u x -> race g (shortPrograms u x) x
+
+define beatsAt(g, u, x, r) :=
+  tick(r) /\ before(x, r) /\
+    (forall t y. shortAt(u, x, t) -> returns1(g, t :: x, y) -> tick(y) -> before(y, r))
+
+theorem the_challenge_beats_every_guest_in_budget :
+  forall g u x. allGuestsReturn(g) -> tick(x) ->
+    exists r. returns3(challengeAt, g, u, x, r) /\ beatsAt(g, u, x, r)
+proof
+  intro g u x all isX
+  cases short_programs_return[u, x] as [ts generated]
+  cases the_race_beats_every_numeric_result[g, ts, x] all as [r won isR above bound]
+  exists r
+  split { evaluate }
+  { split { exact isR }
+    { split { exact above isX }
+      { intro t y short guest isY
+        cases short as [us got found]
+        rewrite (evaluates_one_value got generated) in found
+        exact bound found guest isY
+      }
+    }
+  }
+qed
+
+def rec repeatChallenge = fun g fuel input ->
+  case input of { u :: x ->
+    case fuel of
+      { S :: i -> repeatChallenge g i (u :: challengeAt g u x)
+      ; _ -> x } }
+
+def amplifyChallenge = fun g u x ->
+  let r = challengeAt g u x in repeatChallenge g r (u :: r)
+
+theorem the_challenge_can_renew_its_own_budget :
+  forall g i. allGuestsReturn(g) -> tick(i) -> forall u x. tick(x) ->
+    exists r. returns3(repeatChallenge, g, i, u :: x, r) /\ tick(r) /\ byTick(x, r)
+proof
+  intro g i
+  induction i as tag rest forTag forRest
+  { intro all isI u x isX
+    cases isI as [d test] symex test depth 5 opaque isNumber
+    exists x split { evaluate } { split { exact isX } { left reflexivity } }
+  }
+  { intro all isI u x isX
+    cases isI as [d test] symex test depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases the_challenge_beats_every_guest_in_budget[g, u, x] all isX as [winner won isR bigger above]
+    cases (forRest all isRest)[u, winner] isR as [z ran isZ later]
+    have le : byTick(x, winner) { right exact bigger }
+    exists z
+    split { evaluate }
+    { split { exact isZ } { exact ticks_compose isX isR isZ le later } }
+  }
+qed
+
+theorem the_first_result_can_set_the_number_of_future_challenges :
+  forall g u x. allGuestsReturn(g) -> tick(x) -> exists r z.
+    returns3(challengeAt, g, u, x, r) /\ beatsAt(g, u, x, r)
+    /\ returns3(repeatChallenge, g, r, u :: r, z)
+    /\ returns3(amplifyChallenge, g, u, x, z) /\ tick(z) /\ byTick(r, z)
+proof
+  intro g u x all isX
+  cases the_challenge_beats_every_guest_in_budget[g, u, x] all isX as [r first best]
+  cases best as [isR larger above]
+  cases (the_challenge_can_renew_its_own_budget[g, r] all isR)[u, r] isR as [z ran isZ later]
+  exists r z
+  split { exact first }
+  { split { exact best }
+    { split { exact ran } { split { evaluate } { split { exact isZ } { exact later } } } }
+  }
+qed
