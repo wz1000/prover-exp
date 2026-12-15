@@ -210,6 +210,7 @@ bodyOnce p =
 data Theorem = Theorem
   { proof :: Either Text Tree
   , certificate :: Tree
+  , numbered :: Tree
   , statement :: Tree
   }
 
@@ -219,6 +220,7 @@ theorem thm =
   Theorem
     (first (\(Error rule _) -> rule) (standaloneWith thm.requires thm.proof))
     (bundle thm.proof)
+    (fst (numberedBundle (share thm.proof)))
     (formula thm.concl)
 
 -- | What checking a proof came to: @Proved hyps concl@ with the

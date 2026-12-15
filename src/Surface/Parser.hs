@@ -94,7 +94,7 @@ logicWords =
   programWords
     <> tacticWords
     <> ["proof", "qed", "forall", "not", "at", "type", "code", "the", "as", "keep", "opaque", "closed", "depth", "with"]
-    <> ["proofOf", "bundleOf", "statementOf"]
+    <> ["proofOf", "bundleOf", "numberedBundleOf", "statementOf"]
 
 keyword :: Text -> Parser ()
 keyword w = lexeme (try (string w *> notFollowedBy (satisfy isIdentChar)))
@@ -239,6 +239,7 @@ simpleTerm =
     , keyword "code" *> (TCode <$> option [] (brackets (variable `sepBy` symbol ",")) <*> parens expr)
     , TProofOf <$ keyword "proofOf" <*> name
     , TBundleOf <$ keyword "bundleOf" <*> name
+    , TNumberedBundleOf <$ keyword "numberedBundleOf" <*> name
     , TStatementOf <$ keyword "statementOf" <*> name
     , call TCall term
     , TVar <$> name

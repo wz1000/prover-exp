@@ -425,9 +425,9 @@ tests = withResource ((.context.globals) <$> loaded "self/numbered.px") (const (
             assertBool "made to cite nothing" . isLeft . Encode.standalone $
               Proof (AndI (Proof (Cited "lemma" (assume xIsA))) (assume yIsB)) |> ImpI xIsA
         , theoryAlone self "theories/Shared/Computability/computability.px"
-        , testCase "PX checks both quotations of the same theorem" $ do
+        , testCase "PX checks all three quotations of the same theorem" $ do
             proved <- (.proved) <$> loaded "examples/Shared/Checking/bundle.px"
-            map fst proved @?= ["accepted_bundle", "accepted_standalone", "twice", "swap"]
+            map fst proved @?= ["accepted_numbered", "accepted_bundle", "accepted_standalone", "twice", "swap"]
         ]
     , testGroup
         "refuses what the kernel refuses, by the same rule"

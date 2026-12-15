@@ -7,7 +7,7 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (Assertion, assertFailure, testCase, (@?=))
 
 import Encode qualified
-import Kernel.Thm (Logic (..))
+import Kernel.Thm (Logic (..), share)
 import Kernel.Tree (embed)
 import Script.Elaborate (Scope (..))
 import Script.Elaborate qualified as Elaborate
@@ -262,12 +262,14 @@ tests =
             proof <- either (assertFailure . show) pure (Encode.standalone thm.proof)
             Elaborate.term scope (TProofOf "twice") @?= Right (embed proof)
             Elaborate.term scope (TBundleOf "twice") @?= Right (embed (Encode.bundle thm.proof))
+            Elaborate.term scope (TNumberedBundleOf "twice") @?= Right (embed (fst (Encode.numberedBundle (share thm.proof))))
             Elaborate.term scope (TStatementOf "twice") @?= Right (embed (Encode.formula thm.concl))
         , testCase "can be stated about" $
             accepted (lemma <> twice <> ["theorem t : proofOf twice = proofOf twice proof reflexivity qed"])
         , testCase "only of a theorem proved before" $ do
             refused "no theorem nothing" ["theorem t : statementOf nothing = A proof reflexivity qed"]
             refused "no theorem t" ["theorem t : bundleOf t = A proof reflexivity qed"]
+            refused "no theorem t" ["theorem t : numberedBundleOf t = A proof reflexivity qed"]
         , testCase "and are shown by a mark" $
             refused "⊢ …" (lemma <> ["theorem t : proofOf swap = A proof reflexivity qed"])
         ]

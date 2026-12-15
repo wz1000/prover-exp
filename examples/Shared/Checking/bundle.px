@@ -1,4 +1,4 @@
-import ../../../self/check
+import ../../../self/numbered
 
 theorem swap : forall x y. x = y -> y = x
 proof
@@ -20,5 +20,10 @@ proof evaluate qed
 
 theorem accepted_bundle :
   exists k. Eval k Nil (App (Quote checkBase) (Quote bundleOf twice))
+    (Proved Nil (statementOf twice))
+proof evaluate qed
+
+theorem accepted_numbered :
+  exists k. Eval k Nil (App (Quote checkNumberedBase) (Quote numberedBundleOf twice))
     (Proved Nil (statementOf twice))
 proof evaluate qed

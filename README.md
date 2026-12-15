@@ -70,6 +70,14 @@ The default kernel adds the fixed [`MarkovNil` axiom](astra-notes/MARKOV-KERNEL.
 
 The [driver](app/Main.hs) loads imports, checks declarations, displays the file's own theorem names and prints `main` if in scope. `--statements` expands the names into their statements, abbreviating large trees. `--recheck` also runs the specified PX checker on each of those theorems with its dependencies and compares the resulting sequents. The larger theories can take minutes even without replay.
 
+To replay with binary free-variable identifiers, try
+
+```sh
+cabal run -v0 prover-exp -- --no-markov --recheck-numbered self/numbered.px theories/Shared/Computability/computability.px
+```
+
+The [quotation example](examples/Shared/Checking/bundle.px) proves that `checkNumberedBase` accepts `numberedBundleOf twice` with the same statement as the other two forms. The [numbered checker](self/numbered.px) also provides `checkNumberedMarkov`. The original checkers remain available for proofs about their exact program trees.
+
 For [a theory written relative to a level](theories/Shared/Ordinals/phihigher.px), try `cabal run -v0 prover-exp -- --at 3 theories/Shared/Ordinals/phihigher.px`. The [loader](src/Script/Load.hs) and [level translation](src/Surface/Level.hs) adjust judgments, explicit universe and predicate codes, patterns and tactics, then check the result again. This gives a family of separate derivations. A program can manipulate a numeral naming a level, but the kernel predicate in a particular formula has a static index.
 
 Agda 2.8.0 with standard library 2.4 checks the external results separately.
