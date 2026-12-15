@@ -972,6 +972,17 @@ tests =
             theories
             "theories/Shared/Truth/standardsubstitution.px"
             "a_formula_moved_up_past_one_is_true_alike"
+        , rests
+            theories
+            "theories/Base/Reflection/peanoarithmetic.px"
+            "what_peano_arithmetic_proves_solvable_is_not_unsolvable"
+        , testCase "accepts no proof of falsity in Peano arithmetic" $ do
+            loaded <- theories "theories/Base/Reflection/peanoarithmetic.px"
+            checkPeano <-
+              maybe (assertFailure "a function is missing") pure $
+                Map.lookup "checkPeano" loaded.context.globals
+            fmap (.concl) (lookup "peano_arithmetic_is_consistent" loaded.proved)
+              @?= Just (All "d" (returns checkPeano (bound IZ) (list ["Some", "Bot"]) `Imp` Bot))
         , testCase "accepts no proof of what is false from excluded middle with evaluation" $ do
             loaded <- theories "theories/Base/Reflection/classical.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved

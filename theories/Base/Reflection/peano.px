@@ -2,9 +2,10 @@
 --
 -- A number is a numeral, 0 or S :: n, and being one is isNumber returning
 -- True. Addition and multiplication are the programs addition and
--- multiplication of self/peano.px, by recursion on the second argument as in Peano's equations, and
--- x + y = z is said by addition x y evaluating to z at some depth, likewise
--- x * y = z by multiplication. The axioms of arithmetic other than induction are
+-- multiplication of self/peano.px, by recursion on the second argument
+-- as in Peano's equations, and x + y = z is said by addition x y
+-- evaluating to z at some depth, likewise x * y = z by multiplication.
+-- The axioms of arithmetic other than induction are
 -- theorems below in that reading, and so are the facts the reading
 -- needs: 0 and the successor of a number are numbers, a number that is
 -- no pair is 0 and one that is a pair is the successor of a number, the
@@ -26,6 +27,8 @@
 -- is this standard argument and is not checked. What is checked is that
 -- the checker accepts each proof below and, in classicalarithmetic.px,
 -- that no proof from excluded middle citing them proves falsity.
+-- peanoarithmetic.px instead checks proofs of Peano arithmetic itself
+-- with a program and proves what it accepts true of the numbers.
 
 import ../../../self/check
 import ../../../self/firstorder

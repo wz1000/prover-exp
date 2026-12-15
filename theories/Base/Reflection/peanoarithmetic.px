@@ -1,0 +1,956 @@
+-- Peano arithmetic is consistent, by PX's own account of a checker for
+-- its proofs.
+--
+-- checkPeano (self/peano.px) checks proofs in Kleene's formal number
+-- theory, with its postulates 1a to 21 and induction for every formula.
+-- Each postulate is true of the numbers, under every assignment to its
+-- free variables, and each rule takes what is true of the numbers to what
+-- is (standard.px, standardsubstitution.px): the postulates of the
+-- connectives by Tarski's clauses and stability under double negation,
+-- those of the quantifiers by substitution, the equations of 14 to 21 by
+-- what peano.px proves of addition and multiplication, and induction by
+-- the induction of PX on the numeral the variable has. So whatever the
+-- checker accepts is true of the numbers, and falsity is not: the checker
+-- accepts no proof of falsity, nor of 0 = 1. Base PX, level 0.
+--
+-- By Goedel's second incompleteness theorem (Goedel 1931; for Peano
+-- arithmetic see Hilbert and Bernays, Grundlagen der Mathematik II, 1939)
+-- Peano arithmetic does not prove this of itself; PX does, with its
+-- induction over trees applied to a formula of the truth of a translated
+-- formula, which is no formula of arithmetic.
+
+import peano
+import ../../Shared/Truth/standardsubstitution
+
+define validOfNumbers(p) := forall bs. trueOfNumbers(bs, p)
+
+theorem the_parts_of_an_implication_are_formulas :
+  forall a b. peanoFormula(Imp a b) -> peanoFormula(a) /\ peanoFormula(b)
+proof
+  intro a b whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque isPeanoFormula closed isPeanoTerm
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem the_parts_of_a_conjunction_are_formulas :
+  forall a b. peanoFormula(And a b) -> peanoFormula(a) /\ peanoFormula(b)
+proof
+  intro a b whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque isPeanoFormula closed isPeanoTerm
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem the_parts_of_a_disjunction_are_formulas :
+  forall a b. peanoFormula(Or a b) -> peanoFormula(a) /\ peanoFormula(b)
+proof
+  intro a b whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque isPeanoFormula closed isPeanoTerm
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem the_body_of_a_universal_is_a_formula : forall a. peanoFormula(All a) -> peanoFormula(a)
+proof
+  intro a whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque isPeanoFormula closed isPeanoTerm
+  evaluate
+qed
+
+theorem the_body_of_an_existential_is_a_formula : forall a. peanoFormula(Ex a) -> peanoFormula(a)
+proof
+  intro a whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque isPeanoFormula closed isPeanoTerm
+  evaluate
+qed
+
+-- The postulates of the connectives.
+
+theorem postulate_1a_is_true_of_numbers :
+  forall a b. peanoFormula(Imp a (Imp b a)) -> validOfNumbers(Imp a (Imp b a))
+proof
+  intro a b isP bs
+  cases the_parts_of_an_implication_are_formulas isP as [isA isBA]
+  cases the_parts_of_an_implication_are_formulas isBA as [isB isA2]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, a, Imp b a] isA isBA as [out1 in1]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, b, a] isB isA as [out2 in2]
+  apply in1
+  intro trueA
+  apply in2
+  intro trueB
+  exact trueA
+qed
+
+theorem postulate_1b_is_true_of_numbers :
+  forall a b c.
+    peanoFormula(Imp (Imp a b) (Imp (Imp a (Imp b c)) (Imp a c)))
+    -> validOfNumbers(Imp (Imp a b) (Imp (Imp a (Imp b c)) (Imp a c)))
+proof
+  intro a b c isP bs
+  cases the_parts_of_an_implication_are_formulas isP as [isAB isRest]
+  cases the_parts_of_an_implication_are_formulas isAB as [isA isB]
+  cases the_parts_of_an_implication_are_formulas isRest as [isABC isAC]
+  cases the_parts_of_an_implication_are_formulas isABC as [isA2 isBC]
+  cases the_parts_of_an_implication_are_formulas isBC as [isB2 isC]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, Imp a b, Imp (Imp a (Imp b c)) (Imp a c)]
+      isAB isRest
+    as [out1 in1]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, Imp a (Imp b c), Imp a c] isABC isAC
+    as [out2 in2]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, a, c] isA isC as [out3 in3]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, a, b] isA isB as [outAB inAB]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, a, Imp b c] isA isBC as [outABC inABC]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, b, c] isB isC as [outBC inBC]
+  apply in1
+  intro trueAB
+  apply in2
+  intro trueABC
+  apply in3
+  intro trueA
+  exact outBC (outABC trueABC trueA) (outAB trueAB trueA)
+qed
+
+theorem postulate_3_is_true_of_numbers :
+  forall a b. peanoFormula(Imp a (Imp b (And a b))) -> validOfNumbers(Imp a (Imp b (And a b)))
+proof
+  intro a b isP bs
+  cases the_parts_of_an_implication_are_formulas isP as [isA isRest]
+  cases the_parts_of_an_implication_are_formulas isRest as [isB isAnd]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, a, Imp b (And a b)] isA isRest
+    as [out1 in1]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, b, And a b] isB isAnd as [out2 in2]
+  cases a_conjunction_is_true_of_numbers_when_both_are[bs, a, b] isA isB as [outAnd inAnd]
+  apply in1
+  intro trueA
+  apply in2
+  intro trueB
+  exact inAnd trueA trueB
+qed
+
+theorem postulate_4a_is_true_of_numbers :
+  forall a b. peanoFormula(Imp (And a b) a) -> validOfNumbers(Imp (And a b) a)
+proof
+  intro a b isP bs
+  cases the_parts_of_an_implication_are_formulas isP as [isAnd isA]
+  cases the_parts_of_a_conjunction_are_formulas isAnd as [isA2 isB]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, And a b, a] isAnd isA as [out1 in1]
+  cases a_conjunction_is_true_of_numbers_when_both_are[bs, a, b] isA isB as [outAnd inAnd]
+  apply in1
+  intro both1
+  cases outAnd both1 as [trueA trueB]
+  exact trueA
+qed
+
+theorem postulate_4b_is_true_of_numbers :
+  forall a b. peanoFormula(Imp (And a b) b) -> validOfNumbers(Imp (And a b) b)
+proof
+  intro a b isP bs
+  cases the_parts_of_an_implication_are_formulas isP as [isAnd isB]
+  cases the_parts_of_a_conjunction_are_formulas isAnd as [isA isB2]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, And a b, b] isAnd isB as [out1 in1]
+  cases a_conjunction_is_true_of_numbers_when_both_are[bs, a, b] isA isB as [outAnd inAnd]
+  apply in1
+  intro both1
+  cases outAnd both1 as [trueA trueB]
+  exact trueB
+qed
+
+theorem postulate_5a_is_true_of_numbers :
+  forall a b. peanoFormula(Imp a (Or a b)) -> validOfNumbers(Imp a (Or a b))
+proof
+  intro a b isP bs
+  cases the_parts_of_an_implication_are_formulas isP as [isA isOr]
+  cases the_parts_of_a_disjunction_are_formulas isOr as [isA2 isB]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, a, Or a b] isA isOr as [out1 in1]
+  cases a_disjunction_is_true_of_numbers_when_the_two_are_not_both_false[bs, a, b] isA isB
+    as [outOr inOr]
+  apply in1
+  intro trueA
+  apply inOr
+  intro neither
+  cases neither as [notA notB]
+  exact notA trueA
+qed
+
+theorem postulate_5b_is_true_of_numbers :
+  forall a b. peanoFormula(Imp b (Or a b)) -> validOfNumbers(Imp b (Or a b))
+proof
+  intro a b isP bs
+  cases the_parts_of_an_implication_are_formulas isP as [isB isOr]
+  cases the_parts_of_a_disjunction_are_formulas isOr as [isA isB2]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, b, Or a b] isB isOr as [out1 in1]
+  cases a_disjunction_is_true_of_numbers_when_the_two_are_not_both_false[bs, a, b] isA isB
+    as [outOr inOr]
+  apply in1
+  intro trueB
+  apply inOr
+  intro neither
+  cases neither as [notA notB]
+  exact notB trueB
+qed
+
+theorem postulate_6_is_true_of_numbers :
+  forall a b c.
+    peanoFormula(Imp (Imp a c) (Imp (Imp b c) (Imp (Or a b) c)))
+    -> validOfNumbers(Imp (Imp a c) (Imp (Imp b c) (Imp (Or a b) c)))
+proof
+  intro a b c isP bs
+  cases the_parts_of_an_implication_are_formulas isP as [isAC isRest]
+  cases the_parts_of_an_implication_are_formulas isAC as [isA isC]
+  cases the_parts_of_an_implication_are_formulas isRest as [isBC isOrC]
+  cases the_parts_of_an_implication_are_formulas isBC as [isB isC2]
+  cases the_parts_of_an_implication_are_formulas isOrC as [isOr isC3]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, Imp a c, Imp (Imp b c) (Imp (Or a b) c)]
+      isAC isRest
+    as [out1 in1]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, Imp b c, Imp (Or a b) c] isBC isOrC
+    as [out2 in2]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, Or a b, c] isOr isC as [out3 in3]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, a, c] isA isC as [outAC inAC]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, b, c] isB isC as [outBC inBC]
+  cases a_disjunction_is_true_of_numbers_when_the_two_are_not_both_false[bs, a, b] isA isB
+    as [outOr inOr]
+  apply in1
+  intro trueAC
+  apply in2
+  intro trueBC
+  apply in3
+  intro trueOr
+  apply truth_of_numbers_is_stable[bs, c] isC
+  intro notC
+  apply (outOr trueOr)
+  split
+  { intro trueA
+    exact notC (outAC trueAC trueA)
+  }
+  { intro trueB
+    exact notC (outBC trueBC trueB)
+  }
+qed
+
+theorem postulate_7_is_true_of_numbers :
+  forall a b.
+    peanoFormula(Imp (Imp a b) (Imp (Imp a (Imp b Bot)) (Imp a Bot)))
+    -> validOfNumbers(Imp (Imp a b) (Imp (Imp a (Imp b Bot)) (Imp a Bot)))
+proof
+  intro a b isP bs
+  cases the_parts_of_an_implication_are_formulas isP as [isAB isRest]
+  cases the_parts_of_an_implication_are_formulas isAB as [isA isB]
+  cases the_parts_of_an_implication_are_formulas isRest as [isANotB isNotA]
+  cases the_parts_of_an_implication_are_formulas isANotB as [isA2 isNotB]
+  cases the_parts_of_an_implication_are_formulas isNotB as [isB2 isBot]
+  cases
+      an_implication_is_true_of_numbers_when_it_passes_on[
+        bs, Imp a b, Imp (Imp a (Imp b Bot)) (Imp a Bot)]
+        isAB isRest
+    as [out1 in1]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, Imp a (Imp b Bot), Imp a Bot]
+      isANotB isNotA
+    as [out2 in2]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, a, Bot] isA isBot as [out3 in3]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, a, b] isA isB as [outAB inAB]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, a, Imp b Bot] isA isNotB
+    as [outANotB inANotB]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, b, Bot] isB isBot as [outNotB inNotB]
+  apply in1
+  intro trueAB
+  apply in2
+  intro trueANotB
+  apply in3
+  intro trueA
+  exact outNotB (outANotB trueANotB trueA) (outAB trueAB trueA)
+qed
+
+theorem postulate_8_is_true_of_numbers :
+  forall a. peanoFormula(Imp (Imp (Imp a Bot) Bot) a) -> validOfNumbers(Imp (Imp (Imp a Bot) Bot) a)
+proof
+  intro a isP bs
+  cases the_parts_of_an_implication_are_formulas isP as [isNotNotA isA]
+  cases the_parts_of_an_implication_are_formulas isNotNotA as [isNotA isBot]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, Imp (Imp a Bot) Bot, a] isNotNotA isA
+    as [out1 in1]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, Imp a Bot, Bot] isNotA isBot
+    as [outNotNot inNotNot]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, a, Bot] isA isBot as [outNot inNot]
+  apply in1
+  intro trueNotNotA
+  apply truth_of_numbers_is_stable[bs, a] isA
+  intro notA
+  have trueNotA : trueOfNumbers(bs, Imp a Bot) {
+    apply inNot
+    intro trueA
+    have never := notA trueA
+    contradiction
+  }
+  exact falsity_is_not_true_of_numbers[bs] (outNotNot trueNotNotA trueNotA)
+qed
+
+-- The postulates of the quantifiers.
+
+theorem postulate_10_is_true_of_numbers :
+  forall a t p.
+    peanoFormula(a) -> peanoTerm(t) -> returns1(postulate, [P10, a, t], Some p)
+    -> peanoFormula(p) -> validOfNumbers(p)
+proof
+  intro a t p isA isT
+  cases an_instance_is_true_of_numbers_alike[a, t] isA isT as [q made qFormula alike]
+  have computed : returns1(postulate, [P10, a, t], Some (Imp (All a) q)) { evaluate }
+  intro posited isP bs
+  have same := evaluates_one_value posited computed
+  cases same as [sameSome spare]
+  rewrite sameSome
+  have isAll : peanoFormula(All a) { evaluate }
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, All a, q] isAll qFormula as [out1 in1]
+  cases a_universal_is_true_of_numbers_when_its_body_is_of_each_numeral[bs, a] isA as [outAll inAll]
+  cases a_term_stands_for_a_number[t, bs] isT as [n valued nNumeral]
+  cases alike[bs, n] valued as [forth back]
+  apply in1
+  intro trueAll
+  exact back ((outAll trueAll)[n] nNumeral)
+qed
+
+theorem postulate_11_is_true_of_numbers :
+  forall a t p.
+    peanoFormula(a) -> peanoTerm(t) -> returns1(postulate, [P11, a, t], Some p)
+    -> peanoFormula(p) -> validOfNumbers(p)
+proof
+  intro a t p isA isT
+  cases an_instance_is_true_of_numbers_alike[a, t] isA isT as [q made qFormula alike]
+  have computed : returns1(postulate, [P11, a, t], Some (Imp q (Ex a))) { evaluate }
+  intro posited isP bs
+  have same := evaluates_one_value posited computed
+  cases same as [sameSome spare]
+  rewrite sameSome
+  have isEx : peanoFormula(Ex a) { evaluate }
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, q, Ex a] qFormula isEx as [out1 in1]
+  cases
+      an_existential_is_true_of_numbers_when_its_body_is_not_false_of_each_numeral[bs, a] isA
+    as [outEx inEx]
+  cases a_term_stands_for_a_number[t, bs] isT as [n valued nNumeral]
+  cases alike[bs, n] valued as [forth back]
+  apply in1
+  intro trueQ
+  apply inEx
+  intro none
+  exact none[n] nNumeral (forth trueQ)
+qed
+
+-- Induction, by induction on the numeral the variable has.
+theorem postulate_13_is_true_of_numbers :
+  forall a p. peanoFormula(a) -> returns1(postulate, [P13, a], Some p) -> peanoFormula(p) -> validOfNumbers(p)
+proof
+  intro a p isA
+  have isZero : peanoTerm(0) { evaluate }
+  have isNext : peanoTerm(S :: Var 0) { evaluate }
+  cases an_instance_is_true_of_numbers_alike[a, 0] isA isZero as [base made0 baseFormula alike0]
+  cases a_formula_moved_up_past_one_is_true_alike[a] isA as [moved made1 movedFormula alikeMoved]
+  cases an_instance_is_true_of_numbers_alike[moved, S :: Var 0] movedFormula isNext
+    as [next made2 nextFormula alikeNext]
+  have computed :
+    returns1(postulate, [P13, a], Some (Imp (And base (All (Imp a next))) (All a))) {
+    evaluate
+  }
+  intro posited isP bs
+  have same := evaluates_one_value posited computed
+  cases same as [sameSome spare]
+  rewrite sameSome
+  have isStep : peanoFormula(Imp a next) { evaluate }
+  have isAllStep : peanoFormula(All (Imp a next)) { evaluate }
+  have isBoth : peanoFormula(And base (All (Imp a next))) { evaluate }
+  have isAll : peanoFormula(All a) { evaluate }
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, And base (All (Imp a next)), All a]
+      isBoth isAll
+    as [out1 in1]
+  cases a_conjunction_is_true_of_numbers_when_both_are[bs, base, All (Imp a next)]
+      baseFormula isAllStep
+    as [outAnd inAnd]
+  cases a_universal_is_true_of_numbers_when_its_body_is_of_each_numeral[bs, Imp a next] isStep
+    as [outSteps inSteps]
+  cases a_universal_is_true_of_numbers_when_its_body_is_of_each_numeral[bs, a] isA as [outAll inAll]
+  apply in1
+  intro both1
+  cases outAnd both1 as [trueBase trueSteps]
+  have atZero : trueOfNumbers(0 :: bs, a) {
+    have valued : returns2(numberAt, bs, 0, 0) { evaluate }
+    cases alike0[bs, 0] valued as [forth back]
+    exact forth trueBase
+  }
+  have onwards :
+    forall m. numeral(m) -> trueOfNumbers(m :: bs, a) -> trueOfNumbers((S :: m) :: bs, a) {
+    intro m mNumeral trueM
+    cases an_implication_is_true_of_numbers_when_it_passes_on[m :: bs, a, next] isA nextFormula
+      as [outStep inStep]
+    have trueNext := outStep ((outSteps trueSteps)[m] mNumeral) trueM
+    have readM := a_numeral_is_read_as_itself[m] mNumeral
+    have valued : returns2(numberAt, m :: bs, S :: Var 0, S :: m) { evaluate }
+    cases alikeNext[m :: bs, S :: m] valued as [forthNext backNext]
+    cases alikeMoved[bs, m, S :: m] as [forthMoved backMoved]
+    exact forthMoved (forthNext trueNext)
+  }
+  apply inAll
+  intro n
+  induction n as former latter forFormer forLatter
+  { intro isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    exact atZero
+  }
+  { intro isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have latterNumeral : numeral(latter) { evaluate }
+    exact onwards[latter] latterNumeral (forLatter latterNumeral)
+  }
+qed
+
+-- The postulates of number theory, by the equations peano.px proves.
+
+theorem the_first_variables_stand_for_numbers :
+  forall bs.
+    exists x y z.
+      returns2(numberAt, bs, Var 0, x) /\ numeral(x)
+      /\ returns2(numberAt, bs, Var 1, y) /\ numeral(y)
+      /\ returns2(numberAt, bs, Var 2, z) /\ numeral(z)
+proof
+  intro bs
+  have isFirst : peanoTerm(Var 0) { evaluate }
+  have isSecond : peanoTerm(Var 1) { evaluate }
+  have isThird : peanoTerm(Var 2) { evaluate }
+  cases a_term_stands_for_a_number[Var 0, bs] isFirst as [first valued1 numeral1]
+  cases a_term_stands_for_a_number[Var 1, bs] isSecond as [second valued2 numeral2]
+  cases a_term_stands_for_a_number[Var 2, bs] isThird as [third valued3 numeral3]
+  exists first second third
+  split
+  { exact valued1 }
+  { split
+    { exact numeral1 }
+    { split
+      { exact valued2 }
+      { split
+        { exact numeral2 }
+        { split
+          { exact valued3 }
+          { exact numeral3 }
+        }
+      }
+    }
+  }
+qed
+
+theorem postulate_14_is_true_of_numbers :
+  validOfNumbers(Imp (Equal (S :: Var 0) (S :: Var 1)) (Equal (Var 0) (Var 1)))
+proof
+  intro bs
+  cases the_first_variables_stand_for_numbers[bs]
+    as [first second third valued1 numeral1 valued2 numeral2 valued3 numeral3]
+  have isLeft : peanoFormula(Equal (S :: Var 0) (S :: Var 1)) { evaluate }
+  have isRight : peanoFormula(Equal (Var 0) (Var 1)) { evaluate }
+  have isFirst : peanoTerm(Var 0) { evaluate }
+  have isSecond : peanoTerm(Var 1) { evaluate }
+  have isNextFirst : peanoTerm(S :: Var 0) { evaluate }
+  have isNextSecond : peanoTerm(S :: Var 1) { evaluate }
+  cases an_implication_is_true_of_numbers_when_it_passes_on[
+      bs, Equal (S :: Var 0) (S :: Var 1), Equal (Var 0) (Var 1)]
+      isLeft isRight
+    as [out1 in1]
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[bs, S :: Var 0, S :: Var 1]
+      isNextFirst isNextSecond
+    as [outLeft inLeft]
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[bs, Var 0, Var 1]
+      isFirst isSecond
+    as [outRight inRight]
+  have nextFirst : returns2(numberAt, bs, S :: Var 0, S :: first) { evaluate }
+  have nextSecond : returns2(numberAt, bs, S :: Var 1, S :: second) { evaluate }
+  apply in1
+  intro trueLeft
+  cases outLeft trueLeft as [n standsFirst standsSecond]
+  have same1 := evaluates_one_value nextFirst standsFirst
+  have same2 := evaluates_one_value nextSecond standsSecond
+  rewrite <- same2 in same1
+  cases same1 as [sameRest spare]
+  rewrite <- sameRest in valued2
+  apply inRight
+  exists first
+  split
+  { exact valued1 }
+  { exact valued2 }
+qed
+
+theorem postulate_15_is_true_of_numbers : validOfNumbers(Imp (Equal (S :: Var 0) 0) Bot)
+proof
+  intro bs
+  cases the_first_variables_stand_for_numbers[bs]
+    as [first second third valued1 numeral1 valued2 numeral2 valued3 numeral3]
+  have isLeft : peanoFormula(Equal (S :: Var 0) 0) { evaluate }
+  have isBot : peanoFormula(Bot) { evaluate }
+  have isNextFirst : peanoTerm(S :: Var 0) { evaluate }
+  have isZero : peanoTerm(0) { evaluate }
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, Equal (S :: Var 0) 0, Bot] isLeft isBot
+    as [out1 in1]
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[bs, S :: Var 0, 0]
+      isNextFirst isZero
+    as [outLeft inLeft]
+  have nextFirst : returns2(numberAt, bs, S :: Var 0, S :: first) { evaluate }
+  have zero : returns2(numberAt, bs, 0, 0) { evaluate }
+  apply in1
+  intro trueLeft
+  cases outLeft trueLeft as [n standsFirst standsZero]
+  have same1 := evaluates_one_value nextFirst standsFirst
+  have same2 := evaluates_one_value zero standsZero
+  rewrite <- same2 in same1
+  contradiction
+qed
+
+theorem postulate_16_is_true_of_numbers :
+  validOfNumbers(Imp (Equal (Var 0) (Var 1)) (Imp (Equal (Var 0) (Var 2)) (Equal (Var 1) (Var 2))))
+proof
+  intro bs
+  cases the_first_variables_stand_for_numbers[bs]
+    as [first second third valued1 numeral1 valued2 numeral2 valued3 numeral3]
+  have isFirst : peanoTerm(Var 0) { evaluate }
+  have isSecond : peanoTerm(Var 1) { evaluate }
+  have isThird : peanoTerm(Var 2) { evaluate }
+  have isAB : peanoFormula(Equal (Var 0) (Var 1)) { evaluate }
+  have isAC : peanoFormula(Equal (Var 0) (Var 2)) { evaluate }
+  have isBC : peanoFormula(Equal (Var 1) (Var 2)) { evaluate }
+  have isRest : peanoFormula(Imp (Equal (Var 0) (Var 2)) (Equal (Var 1) (Var 2))) { evaluate }
+  cases an_implication_is_true_of_numbers_when_it_passes_on[
+      bs, Equal (Var 0) (Var 1), Imp (Equal (Var 0) (Var 2)) (Equal (Var 1) (Var 2))]
+      isAB isRest
+    as [out1 in1]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[
+      bs, Equal (Var 0) (Var 2), Equal (Var 1) (Var 2)]
+      isAC isBC
+    as [out2 in2]
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[bs, Var 0, Var 1] isFirst isSecond
+    as [outAB inAB]
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[bs, Var 0, Var 2] isFirst isThird
+    as [outAC inAC]
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[bs, Var 1, Var 2] isSecond isThird
+    as [outBC inBC]
+  apply in1
+  intro trueAB
+  apply in2
+  intro trueAC
+  cases outAB trueAB as [n standsA standsB]
+  cases outAC trueAC as [m standsA2 standsC]
+  have same := evaluates_one_value standsA standsA2
+  rewrite same in standsB
+  apply inBC
+  exists m
+  split
+  { exact standsB }
+  { exact standsC }
+qed
+
+theorem postulate_17_is_true_of_numbers :
+  validOfNumbers(Imp (Equal (Var 0) (Var 1)) (Equal (S :: Var 0) (S :: Var 1)))
+proof
+  intro bs
+  cases the_first_variables_stand_for_numbers[bs]
+    as [first second third valued1 numeral1 valued2 numeral2 valued3 numeral3]
+  have isFirst : peanoTerm(Var 0) { evaluate }
+  have isSecond : peanoTerm(Var 1) { evaluate }
+  have isNextFirst : peanoTerm(S :: Var 0) { evaluate }
+  have isNextSecond : peanoTerm(S :: Var 1) { evaluate }
+  have isLeft : peanoFormula(Equal (Var 0) (Var 1)) { evaluate }
+  have isRight : peanoFormula(Equal (S :: Var 0) (S :: Var 1)) { evaluate }
+  cases an_implication_is_true_of_numbers_when_it_passes_on[
+      bs, Equal (Var 0) (Var 1), Equal (S :: Var 0) (S :: Var 1)]
+      isLeft isRight
+    as [out1 in1]
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[bs, Var 0, Var 1] isFirst isSecond
+    as [outLeft inLeft]
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[bs, S :: Var 0, S :: Var 1]
+      isNextFirst isNextSecond
+    as [outRight inRight]
+  apply in1
+  intro trueLeft
+  cases outLeft trueLeft as [n standsFirst standsSecond]
+  have sameFirst := evaluates_one_value valued1 standsFirst
+  have sameSecond := evaluates_one_value valued2 standsSecond
+  rewrite sameFirst in valued1
+  rewrite sameSecond in valued2
+  apply inRight
+  exists (S :: n)
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem postulate_18_is_true_of_numbers : validOfNumbers(Equal (Plus (Var 0) 0) (Var 0))
+proof
+  intro bs
+  cases the_first_variables_stand_for_numbers[bs]
+    as [first second third valued1 numeral1 valued2 numeral2 valued3 numeral3]
+  have isSum : peanoTerm(Plus (Var 0) 0) { evaluate }
+  have isFirst : peanoTerm(Var 0) { evaluate }
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[bs, Plus (Var 0) 0, Var 0]
+      isSum isFirst
+    as [outE inE]
+  have added := a_sum_with_zero[first]
+  apply inE
+  exists first
+  split
+  { evaluate }
+  { exact valued1 }
+qed
+
+theorem postulate_19_is_true_of_numbers :
+  validOfNumbers(Equal (Plus (Var 0) (S :: Var 1)) (S :: Plus (Var 0) (Var 1)))
+proof
+  intro bs
+  cases the_first_variables_stand_for_numbers[bs]
+    as [first second third valued1 numeral1 valued2 numeral2 valued3 numeral3]
+  have isLeft : peanoTerm(Plus (Var 0) (S :: Var 1)) { evaluate }
+  have isRight : peanoTerm(S :: Plus (Var 0) (Var 1)) { evaluate }
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[
+      bs, Plus (Var 0) (S :: Var 1), S :: Plus (Var 0) (Var 1)]
+      isLeft isRight
+    as [outE inE]
+  cases (the_sum_of_numerals_is_found[second] numeral2)[first] as [sum added]
+  have addedNext := a_sum_with_a_successor[first, second, sum] added
+  apply inE
+  exists (S :: sum)
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem postulate_20_is_true_of_numbers : validOfNumbers(Equal (Times (Var 0) 0) 0)
+proof
+  intro bs
+  cases the_first_variables_stand_for_numbers[bs]
+    as [first second third valued1 numeral1 valued2 numeral2 valued3 numeral3]
+  have isProduct : peanoTerm(Times (Var 0) 0) { evaluate }
+  have isZero : peanoTerm(0) { evaluate }
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[bs, Times (Var 0) 0, 0]
+      isProduct isZero
+    as [outE inE]
+  have multiplied := a_product_with_zero[first]
+  apply inE
+  exists 0
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem postulate_21_is_true_of_numbers :
+  validOfNumbers(Equal (Times (Var 0) (S :: Var 1)) (Plus (Times (Var 0) (Var 1)) (Var 0)))
+proof
+  intro bs
+  cases the_first_variables_stand_for_numbers[bs]
+    as [first second third valued1 numeral1 valued2 numeral2 valued3 numeral3]
+  have isLeft : peanoTerm(Times (Var 0) (S :: Var 1)) { evaluate }
+  have isRight : peanoTerm(Plus (Times (Var 0) (Var 1)) (Var 0)) { evaluate }
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[
+      bs, Times (Var 0) (S :: Var 1), Plus (Times (Var 0) (Var 1)) (Var 0)]
+      isLeft isRight
+    as [outE inE]
+  cases (the_product_of_numerals_is_found[second] numeral2)[first] numeral1 as [product multiplied]
+  cases (the_sum_of_numerals_is_found[first] numeral1)[product] as [sum added]
+  have multipliedNext := a_product_with_a_successor[first, second, product, sum] multiplied added
+  apply inE
+  exists sum
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+-- Each postulate the checker builds is true of numbers.
+theorem the_postulates_are_true_of_numbers :
+  forall d p. returns1(postulate, d, Some p) -> peanoFormula(p) -> validOfNumbers(p)
+proof
+  intro d p posited isP
+  have kept := posited
+  cases posited as [level running]
+  symex running depth 40 opaque postulate closed isPeanoTerm substFormula shiftFormula
+  { exact postulate_1a_is_true_of_numbers isP }
+  { exact postulate_1b_is_true_of_numbers isP }
+  { exact postulate_3_is_true_of_numbers isP }
+  { exact postulate_4a_is_true_of_numbers isP }
+  { exact postulate_4b_is_true_of_numbers isP }
+  { exact postulate_5a_is_true_of_numbers isP }
+  { exact postulate_5b_is_true_of_numbers isP }
+  { exact postulate_6_is_true_of_numbers isP }
+  { exact postulate_7_is_true_of_numbers isP }
+  { exact postulate_8_is_true_of_numbers isP }
+  { have isD : d = d { reflexivity }
+    find (tag :: one :: two :: others) = whole as parts
+    cases the_parts_of_an_implication_are_formulas isP as [isAll isInstance]
+    have isOne := the_body_of_a_universal_is_a_formula isAll
+    have isTwo : peanoTerm(two) { evaluate }
+    exact postulate_10_is_true_of_numbers isOne isTwo kept isP
+  }
+  { have isD : d = d { reflexivity }
+    find (tag :: one :: two :: others) = whole as parts
+    cases the_parts_of_an_implication_are_formulas isP as [isInstance isEx]
+    have isOne := the_body_of_an_existential_is_a_formula isEx
+    have isTwo : peanoTerm(two) { evaluate }
+    exact postulate_11_is_true_of_numbers isOne isTwo kept isP
+  }
+  { have isD : d = d { reflexivity }
+    find (tag :: one :: others) = whole as parts
+    cases the_parts_of_an_implication_are_formulas isP as [isBoth isAll]
+    have isOne := the_body_of_a_universal_is_a_formula isAll
+    exact postulate_13_is_true_of_numbers isOne kept isP
+  }
+  { exact postulate_14_is_true_of_numbers }
+  { exact postulate_15_is_true_of_numbers }
+  { exact postulate_16_is_true_of_numbers }
+  { exact postulate_17_is_true_of_numbers }
+  { exact postulate_18_is_true_of_numbers }
+  { exact postulate_19_is_true_of_numbers }
+  { exact postulate_20_is_true_of_numbers }
+  { exact postulate_21_is_true_of_numbers }
+qed
+
+-- The rules.
+
+theorem rule_2_keeps_truth_of_numbers :
+  forall a b.
+    peanoFormula(Imp a b) -> validOfNumbers(Imp a b) -> validOfNumbers(a) -> validOfNumbers(b)
+proof
+  intro a b isP major minor bs
+  cases the_parts_of_an_implication_are_formulas isP as [isA isB]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, a, b] isA isB as [out1 in1]
+  exact out1 (major[bs]) (minor[bs])
+qed
+
+theorem rule_9_keeps_truth_of_numbers :
+  forall c a moved.
+    peanoFormula(c) -> peanoFormula(a) -> returns2(shiftFormula, 0, c, moved)
+    -> validOfNumbers(Imp moved a) -> validOfNumbers(Imp c (All a))
+proof
+  intro c a moved isC isA shifted premise bs
+  cases a_formula_moved_up_is_true_alike[c] isC as [moved2 made2 movedFormula alike]
+  have same := evaluates_one_value shifted made2
+  rewrite same in premise
+  have isAll : peanoFormula(All a) { evaluate }
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, c, All a] isC isAll as [out1 in1]
+  cases a_universal_is_true_of_numbers_when_its_body_is_of_each_numeral[bs, a] isA as [outAll inAll]
+  apply in1
+  intro trueC
+  apply inAll
+  intro entry entryNumeral
+  cases an_implication_is_true_of_numbers_when_it_passes_on[entry :: bs, moved2, a] movedFormula isA
+    as [outPremise inPremise]
+  cases alike[bs, entry] as [forth back]
+  exact outPremise (premise[entry :: bs]) (back trueC)
+qed
+
+theorem rule_12_keeps_truth_of_numbers :
+  forall c a moved.
+    peanoFormula(c) -> peanoFormula(a) -> returns2(shiftFormula, 0, c, moved)
+    -> validOfNumbers(Imp a moved) -> validOfNumbers(Imp (Ex a) c)
+proof
+  intro c a moved isC isA shifted premise bs
+  cases a_formula_moved_up_is_true_alike[c] isC as [moved2 made2 movedFormula alike]
+  have same := evaluates_one_value shifted made2
+  rewrite same in premise
+  have isEx : peanoFormula(Ex a) { evaluate }
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, Ex a, c] isEx isC as [out1 in1]
+  cases
+      an_existential_is_true_of_numbers_when_its_body_is_not_false_of_each_numeral[bs, a] isA
+    as [outEx inEx]
+  apply in1
+  intro trueEx
+  apply truth_of_numbers_is_stable[bs, c] isC
+  intro notC
+  apply (outEx trueEx)
+  intro entry entryNumeral trueA
+  cases an_implication_is_true_of_numbers_when_it_passes_on[entry :: bs, a, moved2] isA movedFormula
+    as [outPremise inPremise]
+  cases alike[bs, entry] as [forth back]
+  exact notC (forth (outPremise (premise[entry :: bs]) trueA))
+qed
+
+-- So of the checker: what it accepts is a formula true of the numbers
+-- under every assignment to its free variables.
+
+define soundOfNumbers(d) :=
+  forall p. returns1(checkPeano, d, Some p) -> peanoFormula(p) /\ validOfNumbers(p)
+
+define soundOfNumbersWithin(t) :=
+  soundOfNumbers(t)
+  /\ (forall a r. t = a :: r -> soundOfNumbers(a))
+  /\ (forall a b r. t = a :: b :: r -> soundOfNumbers(b))
+
+theorem what_peano_arithmetic_proves_is_true_of_numbers_within : forall t. soundOfNumbersWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro p checking
+      cases checking as [level running]
+      symex running depth 12 opaque checkPeano postulate closed isPeanoFormula shiftFormula
+      have posited : returns1(postulate, t, Some p) { evaluate }
+      have isP : peanoFormula(p) { evaluate }
+      split
+      { exact isP }
+      { exact the_postulates_are_true_of_numbers posited isP }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headSound headFirst headSecond]
+    cases forTail as [tailSound tailFirst tailSecond]
+    split
+    { intro p checking
+      cases checking as [level running]
+      symex running depth 12 opaque checkPeano postulate closed isPeanoFormula shiftFormula
+      { have posited : returns1(postulate, head :: tail, Some p) { evaluate }
+        have isP : peanoFormula(p) { evaluate }
+        split
+        { exact isP }
+        { exact the_postulates_are_true_of_numbers posited isP }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        find Eval levelA [one, selfA] bodyA (Some (Imp before p)) as majorRun
+        find Eval levelB [two, selfB] bodyB (Some before) as minorRun
+        have majorRan : returns1(checkPeano, one, Some (Imp before p)) { evaluate }
+        have minorRan : returns1(checkPeano, two, Some before) { evaluate }
+        cases (tailFirst isTail) majorRan as [isImp validImp]
+        cases (tailSecond isTail) minorRan as [isBefore validBefore]
+        cases the_parts_of_an_implication_are_formulas isImp as [isBefore2 isP]
+        split
+        { exact isP }
+        { exact rule_2_keeps_truth_of_numbers isImp validImp validBefore }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        find Eval levelB [two, selfB] bodyB (Some (Imp moved body1)) as premiseRun
+        have premiseRan : returns1(checkPeano, two, Some (Imp moved body1)) { evaluate }
+        have isC : peanoFormula(one) { evaluate }
+        have shifted : returns2(shiftFormula, 0, one, moved) { evaluate }
+        cases (tailSecond isTail) premiseRan as [isImp validImp]
+        cases the_parts_of_an_implication_are_formulas isImp as [isMoved isA]
+        split
+        { evaluate }
+        { exact rule_9_keeps_truth_of_numbers isC isA shifted validImp }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        find Eval levelB [two, selfB] bodyB (Some (Imp before moved)) as premiseRun
+        have premiseRan : returns1(checkPeano, two, Some (Imp before moved)) { evaluate }
+        have isC : peanoFormula(one) { evaluate }
+        have shifted : returns2(shiftFormula, 0, one, moved) { evaluate }
+        cases (tailSecond isTail) premiseRan as [isImp validImp]
+        cases the_parts_of_an_implication_are_formulas isImp as [isA isMoved]
+        split
+        { evaluate }
+        { exact rule_12_keeps_truth_of_numbers isC isA shifted validImp }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headSound
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+-- The reflection principle: what Peano arithmetic proves is true of the
+-- numbers, its free variables given any trees, read as numbers.
+theorem what_peano_arithmetic_proves_is_true_of_numbers :
+  forall d p. returns1(checkPeano, d, Some p) -> forall bs. trueOfNumbers(bs, p)
+proof
+  intro d p checking
+  cases what_peano_arithmetic_proves_is_true_of_numbers_within[d] as [whole first second]
+  cases whole checking as [isP validP]
+  exact validP
+qed
+
+-- Peano arithmetic is consistent: the checker accepts no proof of
+-- falsity.
+theorem peano_arithmetic_is_consistent : forall d. not returns1(checkPeano, d, Some Bot)
+proof
+  intro d checking
+  have falsity := what_peano_arithmetic_proves_is_true_of_numbers checking
+  exact falsity_is_not_true_of_numbers[Nil] (falsity[Nil])
+qed
+
+-- Nor of 0 = 1.
+theorem peano_arithmetic_does_not_prove_that_zero_is_one :
+  forall d. not returns1(checkPeano, d, Some (Equal 0 (S :: 0)))
+proof
+  intro d checking
+  have oneTrue := (what_peano_arithmetic_proves_is_true_of_numbers checking)[Nil]
+  have isZero : peanoTerm(0) { evaluate }
+  have isOne : peanoTerm(S :: 0) { evaluate }
+  have zero : returns2(numberAt, Nil, 0, 0) { evaluate }
+  have one : returns2(numberAt, Nil, S :: 0, S :: 0) { evaluate }
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[Nil, 0, S :: 0] isZero isOne
+    as [outE inE]
+  cases outE oneTrue as [n standsZero standsOne]
+  have same1 := evaluates_one_value zero standsZero
+  have same2 := evaluates_one_value one standsOne
+  rewrite <- same2 in same1
+  contradiction
+qed
+
+-- Nor of a formula and its denial: by rule 2 that would be a proof of
+-- falsity.
+theorem peano_arithmetic_proves_no_formula_and_its_denial :
+  forall d e p. returns1(checkPeano, d, Some p) -> not returns1(checkPeano, e, Some (Imp p Bot))
+proof
+  intro d e p proving denying
+  have detached : returns1(checkPeano, [P2, e, d], Some Bot) { evaluate }
+  exact peano_arithmetic_is_consistent[[P2, e, d]] detached
+qed
+
+theorem the_sides_of_an_equation_are_terms :
+  forall s t. peanoFormula(Equal s t) -> peanoTerm(s) /\ peanoTerm(t)
+proof
+  intro s t whole
+  cases whole as [level testing]
+  symex testing depth 8 opaque isPeanoFormula closed isPeanoTerm
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+-- An equation Peano arithmetic proves solvable is not unsolvable in the
+-- numerals, under any assignment to its other variables.
+theorem what_peano_arithmetic_proves_solvable_is_not_unsolvable :
+  forall d s t.
+    returns1(checkPeano, d, Some (Ex (Equal s t)))
+    -> forall bs.
+         not (forall x.
+                numeral(x)
+                -> not (exists n. returns2(numberAt, x :: bs, s, n) /\ returns2(numberAt, x :: bs, t, n)))
+proof
+  intro d s t proving bs
+  cases what_peano_arithmetic_proves_is_true_of_numbers_within[d] as [whole first second]
+  cases whole proving as [isEx validEx]
+  have isEquation := the_body_of_an_existential_is_a_formula isEx
+  cases the_sides_of_an_equation_are_terms isEquation as [isS isT]
+  cases
+      an_existential_is_true_of_numbers_when_its_body_is_not_false_of_each_numeral[bs, Equal s t]
+        isEquation
+    as [outEx inEx]
+  intro none
+  apply (outEx (validEx[bs]))
+  intro entry entryNumeral trueEquation
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[entry :: bs, s, t] isS isT
+    as [outE inE]
+  exact none[entry] entryNumeral (outE trueEquation)
+qed

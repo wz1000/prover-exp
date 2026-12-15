@@ -153,28 +153,33 @@ def postulate = fun d ->
     }
 
 def rec checkPeano = fun d ->
-  case d of
-    { P2 major minor ->
-        case checkPeano major of
-          { Some (Imp a b) ->
-              case checkPeano minor of { Some a2 -> if a2 == a then Some b else None ; _ -> None }
+  case postulate d of
+    { Some p -> if isPeanoFormula p then Some p else None
+    ; None ->
+        case d of
+          { P2 major minor ->
+              case checkPeano major of
+                { Some (Imp a b) ->
+                    case checkPeano minor of { Some a2 -> if a2 == a then Some b else None ; _ -> None }
+                ; _ -> None
+                }
+          ; P9 c premise ->
+              if isPeanoFormula c
+                then
+                  (case checkPeano premise of
+                    { Some (Imp c2 a) -> if c2 == shiftFormula 0 c then Some (Imp c (All a)) else None
+                    ; _ -> None
+                    })
+                else None
+          ; P12 c premise ->
+              if isPeanoFormula c
+                then
+                  (case checkPeano premise of
+                    { Some (Imp a c2) -> if c2 == shiftFormula 0 c then Some (Imp (Ex a) c) else None
+                    ; _ -> None
+                    })
+                else None
           ; _ -> None
           }
-    ; P9 c premise ->
-        if isPeanoFormula c
-          then
-            (case checkPeano premise of
-              { Some (Imp c2 a) -> if c2 == shiftFormula 0 c then Some (Imp c (All a)) else None
-              ; _ -> None
-              })
-          else None
-    ; P12 c premise ->
-        if isPeanoFormula c
-          then
-            (case checkPeano premise of
-              { Some (Imp a c2) -> if c2 == shiftFormula 0 c then Some (Imp (Ex a) c) else None
-              ; _ -> None
-              })
-          else None
-    ; _ -> case postulate d of { Some p -> if isPeanoFormula p then Some p else None ; _ -> None }
+    ; _ -> None
     }
