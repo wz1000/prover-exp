@@ -60,8 +60,9 @@ With Agda 2.8.0 and its standard library 2.4:
 cd agda && agda Everything.agda
 ```
 
-From nothing this takes about two minutes and 6 GB; most of both go to
-`Unfolded` and `Applied`. Under an address-space limit of 16 GB, GHC's runtime
+From nothing this takes about five minutes; with `+RTS -M22g -RTS` the
+process peaks at 11 GB resident. Most of both go to `Unfolded`, `Applied`
+and the chain up to `Shared/Difference/Omega/Forward`. Under an address-space limit of 16 GB, GHC's runtime
 needs to be told how much heap it may use, for instance `+RTS -M11g -RTS`.
 
 ## How it goes
