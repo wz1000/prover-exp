@@ -79,6 +79,7 @@ import Shared.Difference.Levels.OmegaSquared
 import Shared.Difference.Levels.OmegaTwo
 import Shared.Difference.Levels.Presentation
 import Shared.Difference.Levels.PX
+import Shared.Difference.Levels.PXOrders
 import Shared.Difference.Levels.PXSwitching
 import Shared.Difference.Levels.Reverse
 import Shared.Difference.Levels.Search

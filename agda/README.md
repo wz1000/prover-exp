@@ -82,7 +82,9 @@ block with a single exponent. [Levels/Separation](Shared/Difference/Levels/Separ
 separation claimed for one presentation of ω, which is not proved, and shows that a presentation with a
 normal form cannot witness it. [Levels/TreeSwitching](Shared/Difference/Levels/TreeSwitching.agda) and
 [Levels/PXSwitching](Shared/Difference/Levels/PXSwitching.agda) give that fixed point as one tree program and
-one PX program for every presentation whose order and slots programs compute on codes.
+one PX program for every presentation whose order and slots programs compute on codes;
+[Levels/TreeOrders](Shared/Difference/Levels/TreeOrders.agda) and [Levels/PXOrders](Shared/Difference/Levels/PXOrders.agda)
+give those programs at ω·2 and ω².
 
 ## Checking it
 
