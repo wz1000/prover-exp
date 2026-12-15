@@ -1,0 +1,77 @@
+import reflected
+import ../Reflection/selectorzero
+
+define everywhere(f) := forall x. exists y. returns1(f, x, y)
+
+theorem totality_is_a_shaped_sentence : forall f. shaped(totalClaim(f))
+proof
+  intro f evaluate
+qed
+
+theorem truth_of_a_totality_claim_is_exact :
+  forall f. (trueIn(Nil, Nil, totalClaim(f)) -> everywhere(f))
+    /\ (everywhere(f) -> trueIn(Nil, Nil, totalClaim(f)))
+proof
+  intro f
+  let ts := [Bound 1, Const Nil, testCall(f), Bound 0]
+  have atomShape : shaped(Atomic Evaluates ts) { evaluate }
+  have inner : shaped(Ex (Atomic Evaluates ts)) { evaluate }
+  have outer : shaped(Ex (Ex (Atomic Evaluates ts))) { evaluate }
+  split
+  { intro sound x
+    have atX := (a_true_universal_is_true_of_each outer sound)[x]
+    cases a_true_existential_is_true_of_one inner atX as [fuel atFuel]
+    cases a_true_existential_is_true_of_one atomShape atFuel as [y atY]
+    have values : returns3(valuesIn, [y, fuel, x], Nil, ts,
+        [fuel, Nil, App (Quote f) (Quote x), y]) { evaluate }
+    cases an_evaluation_is_true_when_it_holds values as [forth back]
+    exists y fuel
+    exact forth atY
+  }
+  { intro total
+    apply what_is_true_of_each_is_a_true_universal outer
+    intro arg
+    cases total[arg] as [ans fuel ran]
+    have values : returns3(valuesIn, [ans, fuel, arg], Nil, ts,
+        [fuel, Nil, App (Quote f) (Quote arg), ans]) { evaluate }
+    cases an_evaluation_is_true_when_it_holds values as [forth back]
+    have atY := back ran
+    exact what_is_true_of_one_is_a_true_existential inner
+      (what_is_true_of_one_is_a_true_existential atomShape atY)
+  }
+qed
+
+theorem totality_reflection_at_level_zero : totalReflection(0)
+proof
+  intro f ps d permit
+  cases permit as [checked m selected within]
+  have sound :=
+    a_proof_selected_at_level_zero_proves_what_is_true_at_level_zero
+      [ps, d, totalClaim(f), Nil, m] checked selected within
+  cases truth_of_a_totality_claim_is_exact[f] as [forth back]
+  exact forth sound
+qed
+
+theorem a_total_program_outside_the_selected_fragment :
+  (forall x. exists r. returns1(outgrow(0), x, r) /\ tick(r))
+  /\ (forall ps d. not licensed(0, outgrow(0), ps, d))
+proof
+  split
+  { intro x
+    cases the_diagonal_beats_the_program_in_its_input[0, x]
+      totality_reflection_at_level_zero as [r ran isR larger]
+    exists r split { exact ran } { exact isR }
+  }
+  { exact no_totality_certificate_for_the_diagonal[0] totality_reflection_at_level_zero }
+qed
+
+theorem level_zero_challenges_execute_their_own_answer_many_more_times :
+  forall u n. tick(n) -> exists r z.
+    returns3(challengeAt, runner(0), u, n, r) /\ beatsAt(runner(0), u, n, r)
+    /\ returns3(repeatChallenge, runner(0), r, u :: r, z)
+    /\ returns3(amplifyChallenge, runner(0), u, n, z) /\ tick(z) /\ byTick(r, z)
+proof
+  intro u n valid
+  exact the_first_result_can_set_the_number_of_future_challenges[runner(0), u, n]
+    (checking_before_running_makes_every_trial_total totality_reflection_at_level_zero) valid
+qed

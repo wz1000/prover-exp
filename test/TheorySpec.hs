@@ -993,6 +993,8 @@ tests =
             theories
             "theories/Base/Reflection/selectorzero.px"
             "a_proof_selected_at_level_zero_proves_what_is_true_at_level_zero"
+        , rests theories "theories/Base/BusyBeaver/selected.px"
+            "level_zero_challenges_execute_their_own_answer_many_more_times"
         , testCase "accepts no proof of what is false by the logic of trees with evaluation" $ do
             loaded <- theories "theories/Base/Reflection/firstorder.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
