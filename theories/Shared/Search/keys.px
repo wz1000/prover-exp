@@ -1,13 +1,7 @@
 import ../../../self/lists
+import ../../../self/keys
 import ../Evaluation/evaluation
 import ../Evaluation/bounded
-
-def rec positiveKey = fun x ->
-  case x of
-    { I :: k -> if k == Nil then True else positiveKey k
-    ; O :: k -> positiveKey k
-    ; _ -> False
-    }
 
 def rec dropBits = fun i k ->
   case i of

@@ -1,0 +1,9 @@
+-- Little-endian binary. A positive key ends in I.
+def rec positiveKey = fun x ->
+  case x of
+    { I :: k -> if k == Nil then True else positiveKey k
+    ; O :: k -> positiveKey k
+    ; _ -> False
+    }
+
+def isIndex = fun x -> if x == Nil then True else positiveKey x

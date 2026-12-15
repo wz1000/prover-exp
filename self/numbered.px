@@ -1,0 +1,26 @@
+import check
+import keys
+
+-- Replace direct quotations of globals, leaving their contents opaque.
+def rec relink = fun links t ->
+  case t of
+    { Quote x ->
+        case pairedWith x links of { Some y -> Quote y ; _ -> t }
+    ; l :: r -> relink links l :: relink links r
+    ; _ -> t
+    }
+
+def numberedTerm = relink [isAtom :: isIndex] isTerm
+def numberedTerms = relink [isTerm :: numberedTerm] areTerms
+def numberedFormula = relink [isTerm :: numberedTerm, areTerms :: numberedTerms] isFormula
+
+-- The quotation of clash contains its own, unchanged isAtom.
+def numberedGiven =
+  relink [isAtom :: isIndex, isTerm :: numberedTerm, areTerms :: numberedTerms,
+          isFormula :: numberedFormula] checkGiven
+
+def numberedAll = relink [checkGiven :: numberedGiven] checkAll
+def withNumberedAll = relink [checkAll :: numberedAll] checkFrom
+def numberedFrom = relink [checkGiven :: numberedGiven] withNumberedAll
+def checkNumberedBase = numberedFrom []
+def checkNumberedMarkov = numberedFrom markovTable

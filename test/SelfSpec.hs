@@ -251,6 +251,45 @@ orbits = withResource ((.context.globals) <$> loaded "examples/orbits.px") (cons
             call "checkMarkov" [bundle] >>= (@?= expected)
         ]
 
+numbered :: TestTree
+numbered = withResource ((.context.globals) <$> loaded "self/numbered.px") (const (pure ())) $ \programs ->
+  let call name proof = do
+        checker <- function programs name
+        either (assertFailure . show) pure (answer budget checker (list [Nil, proof]))
+      variable k = list ["Free", k]
+      reflexive k = list ["Refl", variable k]
+      bind k = list ["AllI", k, reflexive k]
+      indices = [Nil, "I" :. Nil, "O" :. "I" :. Nil, foldr (:.) Nil (replicate 80 "I")]
+      invalid = ["x", Zero, "O" :. Nil, "I" :. "O" :. Nil, "I" :. "Bad", "Bad" :. "I" :. Nil]
+   in testGroup "numbered variables"
+        [ testCase "relinking equals compiling with just the three guards changed" $ do
+            let source path = do
+                  raw <- Text.readFile path
+                  pure . Just $ case path of
+                    "self/formula.px" -> "import keys\n" <> Text.replace "Free x -> isAtom x" "Free x -> isIndex x" raw
+                    "self/check.px" -> Text.replace "isAtom x" "isIndex x" raw
+                    _ -> raw
+            direct <- load source 10000000 "self/check.px" >>= either (assertFailure . Text.unpack) pure
+            forM_ [("checkBase", "checkNumberedBase"), ("checkMarkov", "checkNumberedMarkov")] $ \(old, new) -> do
+              actual <- function programs new
+              expected <- function (pure direct.context.globals) old
+              assertBool (Text.unpack new) (actual == expected)
+        , testCase "binary names can be bound, including zero" $ do
+            let b = list ["Bound", Zero]
+            forM_ indices $ \k ->
+              call "checkNumberedBase" (bind k) >>= (@?= list ["Proved", Nil, list ["All", list ["Equal", b, b]]])
+        , testCase "noncanonical identifiers fail even in vacuous binders" $
+            forM_ invalid $ \k -> do
+              let simple = list ["Refl", list ["Const", Nil]]
+              call "checkNumberedBase" (reflexive k) >>= (@?= list ["Refused", "Refl"])
+              call "checkNumberedBase" (list ["AllI", k, simple]) >>= (@?= list ["Refused", "AllI"])
+              call "checkNumberedBase" (list ["ExE", k, list ["Assume", list ["Ex", "Bot"]], simple])
+                >>= (@?= list ["Refused", "ExE"])
+        , testCase "a literal binary index is still a pair" $ do
+            let value = list ["Const", "I" :. Nil]
+            call "checkNumberedBase" (list ["Clash", list ["Refl", value]]) >>= (@?= list ["Refused", "Clash"])
+        ]
+
 tests :: TestTree
 tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pure ())) $ \self ->
   testGroup
@@ -273,6 +312,7 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
         answer budget base (list [Nil, quoted]) @?= Right (list ["Refused", "Cite"])
         answer budget extended (list [Nil, list ["MarkovNil", "Bot"]]) @?= Right (list ["Refused", "Proof"])
     , orbits
+    , numbered
     , testCase "bundle labels are binary positions independent of source names" $ do
         let graph a b = Encode.bundle (Proof (Cited b (Proof (Cited a (refl "A")))))
             zero = Nil
