@@ -6,7 +6,7 @@ The [higher PX contest](HIGHER-BUSY-BEAVER.md) now has executable programs and i
 
 The [provability experiments](PROVABLE-BUSY-BEAVER.md) compile a ZFC contradiction search and a direct search for a proof of a numerical upper bound. The latter can use a finite counterexample even when the target theory has no compiler correctness proof.
 
-For closed PX programs counted by forks, PX proves a [lower bound by the Hardy function at ε₀](#a-lower-bound-from-transfinite-induction).
+For closed PX programs counted by forks, PX proves a [lower bound by the Hardy function at ε₀](#a-lower-bound-from-transfinite-induction). A [smaller program using Veblen descent](RANK-DESCENT.md) scores at least $f_{n+2}(n)$ at $n+3925$ forks for positive $n$. The blank-input version compiles to 560 binary states.
 
 ## A five-state example
 
