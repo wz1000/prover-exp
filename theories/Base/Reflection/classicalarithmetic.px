@@ -1,0 +1,20 @@
+-- Arithmetic read classically proves nothing false: no proof of the
+-- logic of trees with evaluation, from instances of excluded middle, that
+-- may cite by name the proofs of the axioms of peano.px and of what their
+-- reading needs, proves falsity. How a proof in Peano arithmetic becomes
+-- such a proof is said in peano.px and is not checked here.
+
+import classical
+import peano
+
+theorem classical_arithmetic_is_consistent :
+  forall d g.
+    returns1(withEvaluation, d, True) -> returns1(areExcludedMiddle, g, True)
+    -> not returns1(checkBase, [arithmetic(), d], Proved g Bot)
+proof
+  intro d g isWithEvaluation allExcluded
+  exact
+    the_classical_logic_of_trees_with_evaluation_is_consistent[arithmetic(), d, g]
+      the_proofs_of_arithmetic_are_of_the_logic_of_trees_with_evaluation
+      isWithEvaluation allExcluded
+qed

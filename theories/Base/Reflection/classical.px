@@ -3,7 +3,10 @@
 --
 -- A classical proof is an accepted proof of the logic of trees with
 -- evaluation whose hypotheses are instances of excluded middle, a formula
--- or its denial; the checker is not changed. What such a proof proves is
+-- or its denial under any universals; the checker is not changed. A proof
+-- in classical logic can be given so, with the closures of the instances
+-- it uses for hypotheses: a proof may generalise only over variables free
+-- in none of them. What such a proof proves is
 -- classically true: what the negative translation of Goedel and Gentzen
 -- makes of it is true, under every assignment to its free variables.
 -- Falsity is not, so no such proof proves it. Classical truth is said

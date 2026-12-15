@@ -1,10 +1,10 @@
 -- Peano arithmetic, read in the logic of trees with evaluation.
 --
 -- A number is a numeral, 0 or S :: n, and being one is isNumber returning
--- True. Addition and multiplication are the programs plus and times below,
+-- True. Addition and multiplication are the programs addition and multiplication below,
 -- by recursion on the second argument as in Peano's equations, and
--- x + y = z is said by plus x y evaluating to z at some depth, likewise
--- x * y = z by times. The axioms of arithmetic other than induction are
+-- x + y = z is said by addition x y evaluating to z at some depth, likewise
+-- x * y = z by multiplication. The axioms of arithmetic other than induction are
 -- theorems below in that reading, and so are the facts the reading
 -- needs: 0 and the successor of a number are numbers, a number that is
 -- no pair is 0 and one that is a pair is the successor of a number, the
@@ -32,9 +32,9 @@ import ../../../self/firstorder
 import ../../Shared/Evaluation/evaluation
 import ../../Shared/Evaluation/bounded
 
-def rec plus = fun m n -> case n of { 0 -> m ; S :: k -> S :: plus m k }
+def rec addition = fun m n -> case n of { 0 -> m ; S :: k -> S :: addition m k }
 
-def rec times = fun m n -> case n of { 0 -> 0 ; S :: k -> plus (times m k) m }
+def rec multiplication = fun m n -> case n of { 0 -> 0 ; S :: k -> addition (multiplication m k) m }
 
 -- The axioms other than induction.
 
@@ -51,45 +51,47 @@ proof
   exact sameRest
 qed
 
-theorem adding_zero : forall x. evaluates(Nil, App (App (Quote plus) (Quote x)) (Quote 0), x)
+theorem a_sum_with_zero :
+  forall x. evaluates(Nil, App (App (Quote addition) (Quote x)) (Quote 0), x)
 proof
   intro x
   evaluate
 qed
 
-theorem adding_a_successor :
+theorem a_sum_with_a_successor :
   forall x y z.
-    evaluates(Nil, App (App (Quote plus) (Quote x)) (Quote y), z)
-    -> evaluates(Nil, App (App (Quote plus) (Quote x)) (Quote (S :: y)), S :: z)
+    evaluates(Nil, App (App (Quote addition) (Quote x)) (Quote y), z)
+    -> evaluates(Nil, App (App (Quote addition) (Quote x)) (Quote (S :: y)), S :: z)
 proof
-  intro x y z sum
+  intro x y z added
   evaluate
 qed
 
-theorem multiplying_by_zero : forall x. evaluates(Nil, App (App (Quote times) (Quote x)) (Quote 0), 0)
+theorem a_product_with_zero :
+  forall x. evaluates(Nil, App (App (Quote multiplication) (Quote x)) (Quote 0), 0)
 proof
   intro x
   evaluate
 qed
 
-theorem multiplying_by_a_successor :
+theorem a_product_with_a_successor :
   forall x y z w.
-    evaluates(Nil, App (App (Quote times) (Quote x)) (Quote y), z)
-    -> evaluates(Nil, App (App (Quote plus) (Quote z)) (Quote x), w)
-    -> evaluates(Nil, App (App (Quote times) (Quote x)) (Quote (S :: y)), w)
+    evaluates(Nil, App (App (Quote multiplication) (Quote x)) (Quote y), z)
+    -> evaluates(Nil, App (App (Quote addition) (Quote z)) (Quote x), w)
+    -> evaluates(Nil, App (App (Quote multiplication) (Quote x)) (Quote (S :: y)), w)
 proof
-  intro x y z w product sum
+  intro x y z w multiplied added
   evaluate
 qed
 
 -- What the reading needs.
 
-theorem zero_is_a_number : evaluates(Nil, App (Quote isNumber) (Quote 0), True)
+theorem zero_is_a_numeral : evaluates(Nil, App (Quote isNumber) (Quote 0), True)
 proof
   evaluate
 qed
 
-theorem the_successor_of_a_number_is_one :
+theorem the_successor_of_a_numeral_is_one :
   forall x.
     evaluates(Nil, App (Quote isNumber) (Quote x), True)
     -> evaluates(Nil, App (Quote isNumber) (Quote (S :: x)), True)
@@ -98,8 +100,9 @@ proof
   evaluate
 qed
 
-theorem a_number_that_is_no_pair_is_zero :
-  forall x. evaluates(Nil, App (Quote isNumber) (Quote x), True) -> (forall a b. not (x = a :: b)) -> x = 0
+theorem a_numeral_that_is_no_pair_is_zero :
+  forall x. evaluates(Nil, App (Quote isNumber) (Quote x), True)
+    -> (forall a b. not (x = a :: b)) -> x = 0
 proof
   intro x isNumeral atomic1
   cases a_tree_is_a_pair_or_not[x] as [top lesser isX]
@@ -112,7 +115,7 @@ proof
   }
 qed
 
-theorem a_number_that_is_a_pair_is_a_successor :
+theorem a_numeral_that_is_a_pair_is_a_successor :
   forall a b.
     evaluates(Nil, App (Quote isNumber) (Quote (a :: b)), True)
     -> a = S /\ evaluates(Nil, App (Quote isNumber) (Quote b), True)
@@ -125,10 +128,10 @@ proof
   { evaluate }
 qed
 
-theorem the_sum_of_numbers_is_found :
+theorem the_sum_of_numerals_is_found :
   forall y.
     evaluates(Nil, App (Quote isNumber) (Quote y), True)
-    -> forall x. exists z. evaluates(Nil, App (App (Quote plus) (Quote x)) (Quote y), z)
+    -> forall x. exists z. evaluates(Nil, App (App (Quote addition) (Quote x)) (Quote y), z)
 proof
   intro y
   induction y as former latter forFormer forLatter
@@ -142,18 +145,18 @@ proof
     cases isNumeral as [level testing]
     symex testing depth 6 opaque isNumber
     have latterNumeral : evaluates(Nil, App (Quote isNumber) (Quote latter), True) { evaluate }
-    cases (forLatter latterNumeral)[x] as [z sum]
+    cases (forLatter latterNumeral)[x] as [z added]
     exists (S :: z)
     evaluate
   }
 qed
 
-theorem the_product_of_numbers_is_found :
+theorem the_product_of_numerals_is_found :
   forall y.
     evaluates(Nil, App (Quote isNumber) (Quote y), True)
     -> forall x.
          evaluates(Nil, App (Quote isNumber) (Quote x), True)
-         -> exists z. evaluates(Nil, App (App (Quote times) (Quote x)) (Quote y), z)
+         -> exists z. evaluates(Nil, App (App (Quote multiplication) (Quote x)) (Quote y), z)
 proof
   intro y
   induction y as former latter forFormer forLatter
@@ -167,8 +170,8 @@ proof
     cases isNumeral as [level testing]
     symex testing depth 6 opaque isNumber
     have latterNumeral : evaluates(Nil, App (Quote isNumber) (Quote latter), True) { evaluate }
-    cases (forLatter latterNumeral)[x] xNumeral as [z product]
-    cases (the_sum_of_numbers_is_found[x] xNumeral)[z] as [w sum]
+    cases (forLatter latterNumeral)[x] xNumeral as [z multiplied]
+    cases (the_sum_of_numerals_is_found[x] xNumeral)[z] as [w added]
     exists w
     evaluate
   }
@@ -180,16 +183,16 @@ qed
 notation arithmetic() :=
   [ ZeroIsNoSuccessor :: proofOf zero_is_no_successor
   , SuccessorOneToOne :: proofOf the_successor_is_one_to_one
-  , AddingZero :: proofOf adding_zero
-  , AddingSuccessor :: proofOf adding_a_successor
-  , MultiplyingByZero :: proofOf multiplying_by_zero
-  , MultiplyingBySuccessor :: proofOf multiplying_by_a_successor
-  , ZeroNumber :: proofOf zero_is_a_number
-  , SuccessorNumber :: proofOf the_successor_of_a_number_is_one
-  , NumberAtom :: proofOf a_number_that_is_no_pair_is_zero
-  , NumberPair :: proofOf a_number_that_is_a_pair_is_a_successor
-  , SumFound :: proofOf the_sum_of_numbers_is_found
-  , ProductFound :: proofOf the_product_of_numbers_is_found
+  , AddingZero :: proofOf a_sum_with_zero
+  , AddingSuccessor :: proofOf a_sum_with_a_successor
+  , MultiplyingByZero :: proofOf a_product_with_zero
+  , MultiplyingBySuccessor :: proofOf a_product_with_a_successor
+  , ZeroNumber :: proofOf zero_is_a_numeral
+  , SuccessorNumber :: proofOf the_successor_of_a_numeral_is_one
+  , NumberAtom :: proofOf a_numeral_that_is_no_pair_is_zero
+  , NumberPair :: proofOf a_numeral_that_is_a_pair_is_a_successor
+  , SumFound :: proofOf the_sum_of_numerals_is_found
+  , ProductFound :: proofOf the_product_of_numerals_is_found
   , OneValue :: proofOf evaluation_has_one_value
   ]
 
@@ -215,65 +218,69 @@ proof
   evaluate within 100000000
 qed
 
-theorem the_checker_proves_adding_zero :
-  acceptedAlone(proofOf adding_zero, statementOf adding_zero)
+theorem the_checker_proves_a_sum_with_zero :
+  acceptedAlone(proofOf a_sum_with_zero, statementOf a_sum_with_zero)
 proof
   evaluate within 100000000
 qed
 
-theorem the_checker_proves_adding_a_successor :
-  acceptedAlone(proofOf adding_a_successor, statementOf adding_a_successor)
+theorem the_checker_proves_a_sum_with_a_successor :
+  acceptedAlone(proofOf a_sum_with_a_successor, statementOf a_sum_with_a_successor)
 proof
   evaluate within 100000000
 qed
 
-theorem the_checker_proves_multiplying_by_zero :
-  acceptedAlone(proofOf multiplying_by_zero, statementOf multiplying_by_zero)
+theorem the_checker_proves_a_product_with_zero :
+  acceptedAlone(proofOf a_product_with_zero, statementOf a_product_with_zero)
 proof
   evaluate within 100000000
 qed
 
-theorem the_checker_proves_multiplying_by_a_successor :
-  acceptedAlone(proofOf multiplying_by_a_successor, statementOf multiplying_by_a_successor)
+theorem the_checker_proves_a_product_with_a_successor :
+  acceptedAlone(proofOf a_product_with_a_successor, statementOf a_product_with_a_successor)
 proof
   evaluate within 100000000
 qed
 
-theorem the_checker_proves_zero_is_a_number :
-  acceptedAlone(proofOf zero_is_a_number, statementOf zero_is_a_number)
+theorem the_checker_proves_zero_is_a_numeral :
+  acceptedAlone(proofOf zero_is_a_numeral, statementOf zero_is_a_numeral)
 proof
   evaluate within 100000000
 qed
 
-theorem the_checker_proves_the_successor_of_a_number_is_one :
+theorem the_checker_proves_the_successor_of_a_numeral_is_one :
   acceptedAlone(
-    proofOf the_successor_of_a_number_is_one, statementOf the_successor_of_a_number_is_one)
+    proofOf the_successor_of_a_numeral_is_one, statementOf the_successor_of_a_numeral_is_one)
 proof
   evaluate within 100000000
 qed
 
-theorem the_checker_proves_a_number_that_is_no_pair_is_zero :
-  acceptedAlone(proofOf a_number_that_is_no_pair_is_zero, statementOf a_number_that_is_no_pair_is_zero)
-proof
-  evaluate within 100000000
-qed
-
-theorem the_checker_proves_a_number_that_is_a_pair_is_a_successor :
+theorem the_checker_proves_a_numeral_that_is_no_pair_is_zero :
   acceptedAlone(
-    proofOf a_number_that_is_a_pair_is_a_successor,
-    statementOf a_number_that_is_a_pair_is_a_successor)
+    proofOf a_numeral_that_is_no_pair_is_zero,
+    statementOf a_numeral_that_is_no_pair_is_zero)
 proof
   evaluate within 100000000
 qed
 
-theorem the_checker_proves_the_sum_of_numbers_is_found :
-  acceptedAlone(proofOf the_sum_of_numbers_is_found, statementOf the_sum_of_numbers_is_found)
+theorem the_checker_proves_a_numeral_that_is_a_pair_is_a_successor :
+  acceptedAlone(
+    proofOf a_numeral_that_is_a_pair_is_a_successor,
+    statementOf a_numeral_that_is_a_pair_is_a_successor)
 proof
   evaluate within 100000000
 qed
 
-theorem the_checker_proves_the_product_of_numbers_is_found :
-  acceptedAlone(proofOf the_product_of_numbers_is_found, statementOf the_product_of_numbers_is_found)
+theorem the_checker_proves_the_sum_of_numerals_is_found :
+  acceptedAlone(proofOf the_sum_of_numerals_is_found, statementOf the_sum_of_numerals_is_found)
+proof
+  evaluate within 100000000
+qed
+
+theorem the_checker_proves_the_product_of_numerals_is_found :
+  acceptedAlone(
+    proofOf the_product_of_numerals_is_found,
+    statementOf the_product_of_numerals_is_found)
 proof
   evaluate within 1000000000
 qed
@@ -289,16 +296,16 @@ qed
 theorem the_checker_proves_each_by_name :
   returns2(checkAll, Nil, arithmetic(),
     [ OneValue :: Proved Nil (statementOf evaluation_has_one_value)
-    , ProductFound :: Proved Nil (statementOf the_product_of_numbers_is_found)
-    , SumFound :: Proved Nil (statementOf the_sum_of_numbers_is_found)
-    , NumberPair :: Proved Nil (statementOf a_number_that_is_a_pair_is_a_successor)
-    , NumberAtom :: Proved Nil (statementOf a_number_that_is_no_pair_is_zero)
-    , SuccessorNumber :: Proved Nil (statementOf the_successor_of_a_number_is_one)
-    , ZeroNumber :: Proved Nil (statementOf zero_is_a_number)
-    , MultiplyingBySuccessor :: Proved Nil (statementOf multiplying_by_a_successor)
-    , MultiplyingByZero :: Proved Nil (statementOf multiplying_by_zero)
-    , AddingSuccessor :: Proved Nil (statementOf adding_a_successor)
-    , AddingZero :: Proved Nil (statementOf adding_zero)
+    , ProductFound :: Proved Nil (statementOf the_product_of_numerals_is_found)
+    , SumFound :: Proved Nil (statementOf the_sum_of_numerals_is_found)
+    , NumberPair :: Proved Nil (statementOf a_numeral_that_is_a_pair_is_a_successor)
+    , NumberAtom :: Proved Nil (statementOf a_numeral_that_is_no_pair_is_zero)
+    , SuccessorNumber :: Proved Nil (statementOf the_successor_of_a_numeral_is_one)
+    , ZeroNumber :: Proved Nil (statementOf zero_is_a_numeral)
+    , MultiplyingBySuccessor :: Proved Nil (statementOf a_product_with_a_successor)
+    , MultiplyingByZero :: Proved Nil (statementOf a_product_with_zero)
+    , AddingSuccessor :: Proved Nil (statementOf a_sum_with_a_successor)
+    , AddingZero :: Proved Nil (statementOf a_sum_with_zero)
     , SuccessorOneToOne :: Proved Nil (statementOf the_successor_is_one_to_one)
     , ZeroIsNoSuccessor :: Proved Nil (statementOf zero_is_no_successor)
     ])
