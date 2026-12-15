@@ -1178,6 +1178,27 @@ tests =
         ]
     , sharing "reflected beavers" $ \theories ->
         [ rests theories "theories/Base/BusyBeaver/reflected.px" "no_totality_certificate_for_the_diagonal"
+        , rests theories "theories/Base/BusyBeaver/unbounded.px" "uniform_reflection_exhibits_its_own_limit"
+        , testCase "a certificate authorizes only its own program" $ do
+            driver <- theories "theories/Base/BusyBeaver/unbounded.px"
+            example <- theories "examples/Shared/BusyBeaver/trial.px"
+            let global loaded name = maybe (assertFailure "missing program") pure $
+                  Map.lookup name loaded.context.globals
+            guest <- global driver "openTrial"
+            race <- global driver "race"
+            f <- global example "entrant"
+            loop <- global example "diverges"
+            case lookup "entrant_returns" example.proved of
+              Just thm | Just [ps, d] <- unlist (Encode.bundle thm.proof) -> do
+                let packet p = p :. ps :. d
+                    run p = Recheck.answer budget guest (packet p :. numeral 3)
+                run f @?= Right (numeral 4)
+                run loop @?= Right Zero
+                let entries = list [packet loop, Nil, packet f]
+                case Recheck.answer budget race guest >>= \r -> Recheck.answer budget r entries of
+                  Right ready -> Recheck.answer budget ready (numeral 3) @?= Right (numeral 5)
+                  Left err -> assertFailure (show err)
+              _ -> assertFailure "missing proof bundle"
         ]
     , sharing "busy beaver thresholds" $ \theories ->
         [ rests theories "theories/Base/BusyBeaver/bound.px" "the_bound_at_a_program"

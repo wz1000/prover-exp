@@ -1,0 +1,8 @@
+def entrant = fun x -> S :: x
+def rec diverges = fun x -> diverges x
+
+theorem entrant_returns :
+  forall x. exists k y. Eval k Nil (App (Quote entrant) (Quote x)) y
+proof
+  intro x exists 1 (S :: x) evaluate
+qed

@@ -1,0 +1,156 @@
+import reflected
+
+def openTrial = fun request ->
+  case request of
+    { (f :: ps :: d) :: x ->
+        if checkBase [ps, d] == Proved Nil (totalFormula f) then f x else 0
+    ; _ -> 0 }
+
+define acceptsTotal(f, ps, d) :=
+  returns1(checkBase, [ps, d], Proved Nil totalClaim(f))
+
+define uniformReflection() := forall k. totalReflection(k)
+
+theorem a_proof_fits_its_selected_level : forall m. levelWithin(m, m)
+proof
+  intro m
+  induction m as tag rest forTag forRest
+  { evaluate_by_cases closed levelAtMost }
+  { evaluate_by_cases closed levelAtMost }
+qed
+
+theorem a_certificate_is_licensed_at_some_level :
+  forall f ps d. acceptsTotal(f, ps, d) -> exists k. licensed(k, f, ps, d)
+proof
+  intro f ps d checked
+  cases a_level_is_selected_for_every_proof_the_checker_accepts checked as [m selected]
+  exists m split { exact checked }
+  { exists m split { exact selected } { exact a_proof_fits_its_selected_level[m] } }
+qed
+
+theorem the_open_trial_runs_a_certified_program :
+  forall f ps d x y. acceptsTotal(f, ps, d) -> returns1(f, x, y)
+    -> returns1(openTrial, (f :: ps :: d) :: x, y)
+proof
+  intro f ps d x y checked called
+  cases called as [fuel ran] symex ran depth 1
+  evaluate
+qed
+
+theorem uniform_reflection_suffices_for_unrestricted_trials :
+  uniformReflection() -> allGuestsReturn(openTrial)
+proof
+  intro reflect t x
+  cases a_tree_is_a_pair_or_not[t] as [f rest pair]
+  { rewrite pair
+    cases a_tree_is_a_pair_or_not[rest] as [ps d bundle]
+    { rewrite bundle
+      cases the_checker_always_returns[[ps, d]] as [v checked result]
+      by_cases v = Proved Nil totalClaim(f) as valid
+      { rewrite valid in checked
+        cases a_certificate_is_licensed_at_some_level checked as [k permit]
+        cases (reflect[k] permit)[x] as [y ran]
+        exists y exact the_open_trial_runs_a_certified_program checked ran
+      }
+      { exists 0 evaluate }
+    }
+    { exists 0 evaluate }
+  }
+  { exists 0 evaluate }
+qed
+
+theorem total_unrestricted_trials_imply_uniform_reflection :
+  allGuestsReturn(openTrial) -> uniformReflection()
+proof
+  intro total k f ps d permit x
+  cases total[f :: ps :: d, x] as [y fuel ran]
+  symex ran depth 16 opaque checkBase
+  { exists y evaluate }
+  { exfalso
+    find not (answer = Proved Nil formula) as denied
+    have read : returns1(checkBase, [ps, d], answer) { evaluate }
+    cases permit as [checked within]
+    exact denied (evaluates_one_value read checked)
+  }
+qed
+
+def proofBeaver = fun stock seed -> amplifyChallenge openTrial stock seed
+
+theorem the_full_challenge_under_uniform_reflection :
+  uniformReflection() -> forall u n. tick(n) -> exists r z.
+    returns3(challengeAt, openTrial, u, n, r) /\ beatsAt(openTrial, u, n, r)
+    /\ returns3(repeatChallenge, openTrial, r, u :: r, z)
+    /\ returns2(proofBeaver, u, n, z) /\ tick(z) /\ byTick(r, z)
+proof
+  intro uniform u n isN
+  cases the_first_result_can_set_the_number_of_future_challenges[openTrial, u, n]
+      (uniform_reflection_suffices_for_unrestricted_trials uniform) isN
+    as [r z first beats many result isZ larger]
+  exists r z
+  split { exact first }
+  { split { exact beats }
+    { split { exact many } { split { evaluate } { split { exact isZ } { exact larger } } } }
+  }
+qed
+
+theorem dominance_across_all_selected_levels :
+  uniformReflection() -> forall u f ps d. acceptsTotal(f, ps, d)
+    -> returns2(madeOf, u, f :: ps :: d, True)
+    -> exists i. returns2(budget, f :: ps :: d, 0, i) /\ tick(i) /\
+      (forall n. tick(n) -> byTick(i, n) -> exists y z.
+        returns1(f, n, y) /\ returns2(proofBeaver, u, n, z)
+        /\ tick(z) /\ (tick(y) -> before(y, z)))
+proof
+  intro uniform u f ps d checked made
+  cases a_certificate_is_licensed_at_some_level checked as [k permit]
+  cases every_description_has_a_computable_bound made as [i size isI initial]
+  exists i
+  split { exact size }
+  { split { exact isI }
+    { intro n isN covered
+      cases (uniform[k] permit)[n] as [y called]
+      cases (the_full_challenge_under_uniform_reflection uniform)[u, n] isN
+        as [r z first best many ran isZ later]
+      cases best as [isR larger beats]
+      exists y z
+      split { exact called }
+      { split { exact ran }
+        { split { exact isZ }
+          { intro isY
+            have present := a_short_packet_stays_short isI isN covered initial
+            have guest := the_open_trial_runs_a_certified_program checked called
+            have prior := beats present guest isY
+            cases later as [fuel run]
+            { rewrite <- later1 exact prior }
+            { have less : before(r, z) { exists fuel exact run }
+              exact ticks_chain isZ isY isR prior less
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+def openDiagonal = fun x -> race openTrial [x] x
+
+theorem uniform_reflection_exhibits_its_own_limit :
+  uniformReflection() ->
+    (forall x. exists r. returns1(openDiagonal, x, r) /\ tick(r))
+    /\ (forall ps d. not acceptsTotal(openDiagonal, ps, d))
+proof
+  intro uniform
+  have all := uniform_reflection_suffices_for_unrestricted_trials uniform
+  split
+  { intro x
+    cases the_race_beats_every_numeric_result[openTrial, [x], x] all as [r run isR more beats]
+    exists r split { evaluate } { exact isR }
+  }
+  { intro ps d checked
+    let t := openDiagonal :: ps :: d
+    cases the_race_beats_every_numeric_result[openTrial, [t], t] all as [r run isR more beats]
+    have got : returns1(openDiagonal, t, r) { evaluate }
+    have guest := the_open_trial_runs_a_certified_program checked got
+    exact no_tick_precedes_itself isR (beats the_first_is_among[t, Nil] guest isR)
+  }
+qed
