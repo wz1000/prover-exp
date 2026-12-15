@@ -44,7 +44,9 @@ agrees self p = do
 numberedAgrees :: IO Globals -> Logic -> Bundle -> Assertion
 numberedAgrees self mode graph = do
   checker <- function self (if mode == Base then "checkNumberedBase" else "checkNumberedMarkov")
+  convert <- function self "numberBundle"
   let (tree, names) = Encode.numberedBundle graph
+  answer budget convert (Encode.encodeBundle graph) @?= Right tree
   case Encode.numberedVerdict names (checkBundleWith mode graph) of
     Nothing -> assertFailure "the verdict mentions a variable absent from the proof"
     Just expected -> answer budget checker tree @?= Right expected
@@ -425,7 +427,7 @@ tests = withResource ((.context.globals) <$> loaded "self/numbered.px") (const (
             assertBool "made to cite nothing" . isLeft . Encode.standalone $
               Proof (AndI (Proof (Cited "lemma" (assume xIsA))) (assume yIsB)) |> ImpI xIsA
         , theoryAlone self "theories/Shared/Computability/computability.px"
-        , testCase "PX checks all three quotations of the same theorem" $ do
+        , testCase "PX checks the bundle before and after numbering and its standalone proof" $ do
             proved <- (.proved) <$> loaded "examples/Shared/Checking/bundle.px"
             map fst proved @?= ["accepted_numbered", "accepted_bundle", "accepted_standalone", "twice", "swap"]
         ]

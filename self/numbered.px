@@ -1,6 +1,41 @@
 import check
 import keys
 
+def rec nextIndex = fun i ->
+  case i of
+    { I :: r -> O :: nextIndex r
+    ; O :: r -> I :: r
+    ; _ -> [I]
+    }
+
+def indexName = fun names x ->
+  case pairedWith x names of
+    { Some i -> i :: names
+    ; None ->
+        let i = case names of { (_ :: last) :: _ -> nextIndex last ; _ -> Nil } in
+        i :: (x :: i) :: names
+    }
+
+-- Traverse a bundleOf quotation in first-use order. Data stays opaque.
+def rec numberSyntax = fun names t ->
+  let bind = fun tag x rest ->
+    case indexName names x of { i :: more ->
+      case numberSyntax more rest of { args :: done -> (tag :: i :: args) :: done } } in
+  case t of
+    { Const _ -> t :: names
+    ; EvalRun _ _ _ -> t :: names
+    ; Cite _ -> t :: names
+    ; Free :: x :: rest -> bind Free x rest
+    ; AllI :: x :: rest -> bind AllI x rest
+    ; ExE :: x :: rest -> bind ExE x rest
+    ; l :: r ->
+        case numberSyntax names l of { a :: more ->
+        case numberSyntax more r of { b :: done -> (a :: b) :: done } }
+    ; _ -> t :: names
+    }
+
+def numberBundle = fun t -> case numberSyntax [] t of { result :: _ -> result }
+
 -- Replace direct quotations of globals, leaving their contents opaque.
 def rec relink = fun links t ->
   case t of

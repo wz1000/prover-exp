@@ -24,6 +24,6 @@ theorem accepted_bundle :
 proof evaluate qed
 
 theorem accepted_numbered :
-  exists k. Eval k Nil (App (Quote checkNumberedBase) (Quote numberedBundleOf twice))
+  exists k. Eval k Nil (App (Quote checkNumberedBase) (App (Quote numberBundle) (Quote bundleOf twice)))
     (Proved Nil (statementOf twice))
 proof evaluate qed
