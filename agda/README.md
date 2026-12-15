@@ -81,7 +81,13 @@ programs by splitting a test into its two blocks;
 [Levels/OmegaSquared](Shared/Difference/Levels/OmegaSquared.agda) gives ω² and its normal form, one power
 block with a single exponent. [Levels/Separation](Shared/Difference/Levels/Separation.agda) states the
 separation claimed for one presentation of ω, which is not proved, and shows that a presentation with a
-normal form cannot witness it. [Levels/TreeSwitching](Shared/Difference/Levels/TreeSwitching.agda) and
+normal form cannot witness it. [Separation/Order](Shared/Difference/Separation/Order.agda) builds an order
+from blocks of pairs appended on top and one block inserted below each block, a presentation of type ω
+for every stream of such requests; [Separation/Construction](Shared/Difference/Separation/Construction.agda)
+runs the priority construction of the separation on it, so that its order is a presentation of type ω, and
+by [Separation/Injury](Shared/Difference/Separation/Injury.agda) every requirement keeps its attempt from some
+stage on; [Separation/Objects](Shared/Difference/Separation/Objects.agda) gives its space, property and
+index test and states the two halves of the separation, which are not proved. [Levels/TreeSwitching](Shared/Difference/Levels/TreeSwitching.agda) and
 [Levels/PXSwitching](Shared/Difference/Levels/PXSwitching.agda) give that fixed point as one tree program and
 one PX program for every presentation whose order and slots programs compute on codes;
 [Levels/TreeOrders](Shared/Difference/Levels/TreeOrders.agda) and [Levels/PXOrders](Shared/Difference/Levels/PXOrders.agda)
