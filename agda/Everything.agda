@@ -154,7 +154,9 @@ import Shared.Difference.Requirement
 import Shared.Difference.Score
 import Shared.Difference.Selection
 import Shared.Difference.Separation.Construction
+import Shared.Difference.Separation.Count
 import Shared.Difference.Separation.Injury
+import Shared.Difference.Separation.KHalf
 import Shared.Difference.Separation.Locality
 import Shared.Difference.Separation.Objects
 import Shared.Difference.Separation.Order

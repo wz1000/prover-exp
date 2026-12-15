@@ -90,6 +90,9 @@ by [Separation/Injury](Shared/Difference/Separation/Injury.agda) every requireme
 are hits and stay or fall from stage to stage; [Separation/Locality](Shared/Difference/Separation/Locality.agda)
 shows that after the snapshot of an attempt its requirement keeps, every code allocated later lies above
 the J codes allocated before it unless it is one of the 2N inserted below the attempt's own marker;
+with the count of [Separation/Count](Shared/Difference/Separation/Count.agda) in place of positions,
+[Separation/KHalf](Shared/Difference/Separation/KHalf.agda) proves the K half with excluded middle: given
+for every point a name within its attempt's bound, a requirement's last attempt defeats its family;
 [Separation/Objects](Shared/Difference/Separation/Objects.agda) gives its space, property and
 index test and states the two halves of the separation, which are not proved. [Levels/TreeSwitching](Shared/Difference/Levels/TreeSwitching.agda) and
 [Levels/PXSwitching](Shared/Difference/Levels/PXSwitching.agda) give that fixed point as one tree program and
