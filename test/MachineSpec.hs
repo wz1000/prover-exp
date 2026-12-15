@@ -17,6 +17,7 @@ import HistorySpec qualified
 import Kernel.Code
 import Kernel.Eval
 import Kernel.Tree
+import Regrowth (regrowth, scanState)
 import Replay
 import Script.Load (Loaded (..), loadSource)
 import Script.Run (Context (..))
@@ -152,9 +153,60 @@ checkCounter = do
     let padded = list (reverse (dropWhile (== Nil) (reverse (encode t))))
     run "readTree" [padded] >>= (@?= (t :. Nil))
 
+checkRegrowth :: Assertion
+checkRegrowth = do
+  (length regrowth.table, regrowth.output) @?= (98, Halting (31, False))
+  edges Map.! (0, False) @?= (True, R, 1)
+  [(q, b) | ((q, b), (_, _, d)) <- Map.toList edges, d == -1] @?= [(31, False)]
+  assertBool "bad target" (all (\(_, _, d) -> -1 <= d && d < 98) (Map.elems edges))
+  check (0, 0, Set.empty) (replicate 4 '(' ++ replicate 4 ')') 4 True
+  let small = (scanState, 0, tape "(())" 2 True)
+      (_, before, _) = walk False 10597 False small
+      (_, after, ones) = walk False 10598 False small
+  assertBool "premature halt" (before /= -1)
+  (after, Set.size ones) @?= (-1, 39)
+  forM_ [1 .. 5] $ \size -> forM_ (forests size) $ \p ->
+    forM_ [0 .. 5] $ \n -> forM_ [False, True] $ \phase ->
+      check (scanState, 0, tape p n phase) (cut p n) (n + 1) phase
+  forM_ [0 .. 40] $ \n -> do
+    let h = 1 + (n + 1) `div` 2
+    check (scanState, 0, tape "" n True) (replicate h '(' ++ replicate h ')') 0 False
+    let (_, q, _) = walk True 20 False (scanState, 0, tape "" n False)
+    q @?= -1
+  where
+    edges = Map.fromList [((q, b), e) | (q, (z, o)) <- zip [0 ..] regrowth.table,
+                                       (b, e) <- [(False, z), (True, o)]]
+    tape p n phase = Set.fromList [i | (i, True) <- zip [0 ..] bits]
+      where bits = concat [[c == '(', True] | c <- p ++ ")"] ++ [phase, False] ++ replicate n True
+    walk :: Bool -> Int -> Bool -> (Int, Int, Set.IntSet) -> (Int, Int, Set.IntSet)
+    walk boundary fuel left (q, x, t)
+      | q == -1 || (boundary && left && q == scanState) || fuel == 0 = (x, q, t)
+      | otherwise =
+          let (b, d, next) = edges Map.! (q, Set.member x t)
+              changed = (if b then Set.insert else Set.delete) x t
+          in walk boundary (fuel - 1) (left || q /= scanState)
+               (next, if d == R then x - 1 else x + 1, changed)
+    check start p n phase = do
+      let (x, q, t) = walk True 100000 False start
+          origin = Set.findMin t - if null p then 1 else 0
+      q @?= scanState
+      assertBool "entry in leading opens" (x == origin || (x == origin + 1 && not (null p)))
+      Set.map (subtract origin) t @?= tape p n phase
+    forests :: Int -> [String]
+    forests 0 = [""]
+    forests n = ['(' : a ++ ")" ++ b | i <- [0 .. n - 1], a <- forests i, b <- forests (n - 1 - i)]
+    cut ('(' : ')' : rest) _ = rest
+    cut p n = replicate (depth - 2) '(' ++ concat (replicate (n + 1) ('(' : body)) ++ rest
+      where
+        depth = length (takeWhile (== '(') p)
+        suffix = drop (depth + 1) p
+        balances = scanl (\d c -> if c == '(' then d + 1 else d - 1) (1 :: Int) suffix
+        (body, rest) = splitAt (length (takeWhile (> 0) balances)) suffix
+
 tests :: TestTree
 tests = testGroup "binary backend"
-  [ testCase "stage zero and the initial boop" $
+  [ testCase "regrowth at each bracket boundary" checkRegrowth
+  , testCase "stage zero and the initial boop" $
       asPX "def stream = fun i -> i" "stream" [0 .. 7]
   , testCase "pattern matching, shadowing and structural equality" $
       asPX (Text.unlines

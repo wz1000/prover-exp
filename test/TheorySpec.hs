@@ -896,6 +896,7 @@ tests =
         , rests theories "theories/Shared/BusyBeaver/rankbound.px" "fourfold_growth_bounds_the_scores"
         , rests theories "theories/Shared/BusyBeaver/ranklower.px" "fourfold_growth_scores_above_ackermann"
         , rests theories "theories/Shared/BusyBeaver/rankmeta.px" "the_iterated_entry_returns_given_induction_on_all_towers"
+        , rests theories "theories/Shared/BusyBeaver/regrowth.px" "the_regrowth_entry_returns"
         , rests
             theories
             "theories/Shared/Ordinals/phihardyhigh.px"

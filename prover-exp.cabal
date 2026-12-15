@@ -59,7 +59,7 @@ library
 library px-binary
   import:          lang
   hs-source-dirs:  machine
-  exposed-modules: Binary Compiler Replay
+  exposed-modules: Binary Compiler Regrowth Replay
   build-depends:   array, base, containers, prover-exp, text
 
 executable px-machine

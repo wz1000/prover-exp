@@ -1,0 +1,217 @@
+import ../Ordinals/hardygrowth
+
+-- A limit step spends a tick too.
+def rec regrow = fun a n ->
+  case a of { _ :: _ -> regrow (lowered a (S :: n)) (S :: n) ; _ -> n }
+
+def rec regrowTower = fun n ->
+  case n of
+    { S :: k -> (case k of { S :: j -> [regrowTower j] ; _ -> [[[]]] })
+    ; _ -> [[]] }
+
+def regrowth = fun a n -> regrow (regrowTower (regrow a n)) 0
+
+theorem every_regrowth_stage_ends :
+  forall a n. ordinal(a) -> numeral(n) -> exists r. returns2(regrow, a, n, r) /\ numeral(r)
+proof
+  have step :
+    forall a. ordinal(a) ->
+      (forall b. ordinal(b) -> below(b, a) -> forall n. numeral(n) -> hardyHas(returnsNumeral, regrow, b, n))
+      -> forall n. numeral(n) -> hardyHas(returnsNumeral, regrow, a, n) {
+    intro a isA lower n isN
+    cases a_tree_is_a_pair_or_not[a] as [x xs shape]
+    { cases lowering_goes_below[S :: n, a] isA as [b cut isB belowA]
+      cases belowA[x, xs] shape as [under bounded]
+      cases (lower[b] isB under)[S :: n] (next_tick isN) as [r ran kept]
+      rewrite shape in cut
+      rewrite shape
+      exists r
+      split { evaluate }
+      { cases kept as [fuel test]
+        symex test depth 3 opaque isNumber
+        evaluate
+      }
+    }
+    { exists n split { evaluate } { evaluate } }
+  }
+  cases a_numeral_is_kept_by_hardy as [answering zero next]
+  intro a n isA isN
+  cases (what_a_program_has_below_it_has_everywhere[returnsNumeral, regrow] answering step)
+    [a, n] isA isN as [r ran kept]
+  exists r
+  split { exact ran }
+  { cases kept as [fuel test]
+    symex test depth 3 opaque isNumber
+    evaluate
+  }
+qed
+
+theorem the_new_program_is_a_tower :
+  forall n. exists h t. numeral(h) /\ returns1(regrowTower, n, t)
+    /\ returns1(tower, h, t) /\ ordinal(t)
+proof
+  intro n
+  have step : forall x. (exists k u. numeral(k) /\ returns1(regrowTower, x, u)
+    /\ returns1(tower, k, u)) /\ (forall a y. x = a :: y ->
+      exists k u. numeral(k) /\ returns1(regrowTower, y, u) /\ returns1(tower, k, u)) {
+    intro x
+    induction x as tag rest forTag forRest
+    { split
+      { exists 1 [Nil]
+        split { evaluate } { split { evaluate } { evaluate } }
+      }
+      { intro a y same exfalso exact atom[a, y] same }
+    }
+    { cases forRest as [outer inner]
+      split
+      { by_cases tag = S as first
+        { rewrite first
+          cases a_tree_is_a_pair_or_not[rest] as [p ps pair]
+          { rewrite pair
+            by_cases p = S as second
+            { rewrite second
+              cases inner[p, ps] pair as [k t isK made towerK]
+              exists (S :: k) [t]
+              split { exact next_tick isK }
+              { split { evaluate } { exact the_next_tower[k, t] towerK } }
+            }
+            { exists 2 [[Nil]]
+              split { evaluate } { split { evaluate } { evaluate } }
+            }
+          }
+          { exists 2 [[Nil]]
+            split { evaluate } { split { evaluate } { evaluate } }
+          }
+        }
+        { exists 1 [Nil]
+          split { evaluate } { split { evaluate } { evaluate } }
+        }
+      }
+      { intro a y pair
+        cases pair as [fst snd] rewrite <- snd exact outer
+      }
+    }
+  }
+  cases step[n] as [outer inner]
+  cases outer as [k t isK made towerK]
+  cases a_tower_is_an_ordinal[k] as [u built isU]
+  rewrite (a_program_returns_one_value built towerK) in isU
+  exists k t
+  split { exact isK } { split { exact made } { split { exact towerK } { exact isU } } }
+qed
+
+theorem regrowth_builds_and_executes_its_next_program :
+  forall a n. ordinal(a) -> numeral(n) -> exists r h t z.
+    returns2(regrow, a, n, r) /\ numeral(r) /\ returns1(regrowTower, r, t)
+    /\ returns1(tower, h, t) /\ numeral(h) /\ returns2(regrow, t, 0, z)
+    /\ returns2(regrowth, a, n, z) /\ numeral(z)
+proof
+  intro a n isA isN
+  cases every_regrowth_stage_ends[a, n] isA isN as [r first isR]
+  cases the_new_program_is_a_tower[r] as [h t isH made built isT]
+  cases every_regrowth_stage_ends[t, 0] isT first_tick as [z second isZ]
+  exists r h t z
+  split { exact first }
+  { split { exact isR }
+    { split { exact made }
+      { split { exact built }
+        { split { exact isH }
+          { split { exact second }
+            { split { evaluate } { exact isZ } }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem regrowth_covers_a_hardy_step :
+  forall a t n b. ordinal(a :: t) -> numeral(n) -> returns2(lowered, a :: t, S :: n, b)
+    -> exists r s. returns2(hardy, a :: t, n, r) /\ returns2(hardy, b, S :: n, s)
+        /\ numeral(r) /\ numeral(s) /\ byTick(r, s)
+proof
+  intro a t n b isA isN cut
+  cases isSuccessor_returns[a :: t] as [test succ]
+  cases lowering_goes_below[S :: n, a :: t] isA as [d step isD belowD]
+  rewrite (evaluates_one_value step cut) in isD
+  cases hardy_returns_a_numeral_below_epsilon_zero[b, S :: n] isD (next_tick isN) as [s ran isS]
+  by_cases test = True as yes
+  { rewrite yes in succ
+    cases a_successor_steps_down_alike[a :: t, n, S :: n] succ as [p first second]
+    rewrite (evaluates_one_value second cut) in first
+    exists s s
+    split { evaluate }
+    { split { exact ran }
+      { split { exact isS } { split { exact isS } { left reflexivity } } }
+    }
+  }
+  { have next : returns2(hardy, a :: t, S :: n, s) { evaluate }
+    cases hardy_is_strictly_increasing[a :: t, n] isA isN as [r u beforeR afterR isR isU less]
+    rewrite (evaluates_one_value afterR next) in less
+    exists r s
+    split { exact beforeR }
+    { split { exact ran }
+      { split { exact isR } { split { exact isS } { right exact less } } }
+    }
+  }
+qed
+
+theorem regrowth_dominates_hardy :
+  forall a n z. ordinal(a) -> numeral(n) -> returns2(regrow, a, n, z)
+    -> exists r. returns2(hardy, a, n, r) /\ numeral(r) /\ numeral(z) /\ byTick(r, z)
+proof
+  have growth : forall k a n z. ordinal(a) -> numeral(n)
+      -> Eval k Nil (App (App (Quote regrow) (Quote a)) (Quote n)) z
+      -> exists r. returns2(hardy, a, n, r) /\ numeral(r) /\ numeral(z) /\ byTick(r, z) {
+    intro k
+    induction k as tag rest forTag forRest
+    { intro a n z isA isN run symex run depth 1 }
+    { intro a n z isA isN run
+      symex run depth 9 opaque regrow lowered
+      { find Eval fuel [S :: n, lowerA, regrow] bodyA z as recA
+        have cut : returns2(lowered, a, S :: n, lowerA) { evaluate }
+        have sub : Eval rest Nil (App (App (Quote regrow) (Quote lowerA)) (Quote (S :: n))) z {
+          evaluate
+        }
+        cases lowering_goes_below[S :: n, a] isA as [smaller step isB belowA]
+        rewrite (evaluates_one_value step cut) in isB
+        cases forRest[lowerA, S :: n, z] isB (next_tick isN) sub as [already computed isU isZ uz]
+        cases regrowth_covers_a_hardy_step isA isN cut as [resultA resultB first second isR isS rs]
+        rewrite (evaluates_one_value second computed) in rs
+        exists resultA
+        split { exact first }
+        { split { exact isR }
+          { split { exact isZ }
+            { exact ticks_compose isR isU isZ rs uz }
+          }
+        }
+      }
+      { exists n
+        split { evaluate }
+        { split { exact isN } { split { exact isN } { left reflexivity } } }
+      }
+    }
+  }
+  intro a n z isA isN ran
+  cases ran as [fuel run]
+  exact growth[fuel, a, n, z] isA isN run
+qed
+
+theorem the_regrowth_entry_returns :
+  exists r x z. returns2(regrowth, [[[[Nil]]]], 4, z) /\ numeral(z)
+    /\ returns2(regrow, [[[[Nil]]]], 4, x) /\ byTick(r, x)
+    /\ returns2(hardy, [[[[Nil]]]], 4, r) /\ numeral(r)
+proof
+  have isTower : ordinal([[[[Nil]]]]) { evaluate }
+  have isFour : numeral(4) { evaluate }
+  cases regrowth_builds_and_executes_its_next_program[[[[[Nil]]]], 4] isTower isFour
+    as [x h t z first isX made built isH second ran isZ]
+  cases regrowth_dominates_hardy[[[[[Nil]]]], 4, x] isTower isFour first as [r reaches isR value bound]
+  exists r x z
+  split { exact ran }
+  { split { exact isZ }
+    { split { exact first }
+      { split { exact bound } { split { exact reaches } { exact isR } } }
+    }
+  }
+qed

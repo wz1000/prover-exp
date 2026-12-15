@@ -8,10 +8,13 @@ import Text.Read (readMaybe)
 
 import Binary
 import Compiler
+import Regrowth (regrowth)
 import Replay (haltTime, replay)
 
 main :: IO ()
 main = getArgs >>= \case
+  ["--regrowth"] -> summary regrowth
+  ["--regrowth", "--table"] -> putStrLn (json regrowth)
   "--halt" : args -> dispatch Once args
   args -> dispatch Stream args
   where
@@ -26,7 +29,8 @@ main = getArgs >>= \case
             load file entry >>= either die print . haltTime limit
       _ -> die $ unlines
         [ "usage: px-machine [--table | --replay COUNT LIMIT] FILE STREAM"
-        , "       px-machine --halt [--table | --replay LIMIT] FILE ENTRY" ]
+        , "       px-machine --halt [--table | --replay LIMIT] FILE ENTRY"
+        , "       px-machine --regrowth [--table]" ]
       where
         load file entry = do
           src <- Text.readFile file
