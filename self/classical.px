@@ -1,0 +1,26 @@
+-- Classical logic, read in the logic of trees.
+--
+-- The negative translation of Goedel and Gentzen: an equation or a
+-- predicate is read doubly denied, a disjunction as the two not both
+-- false, an existential as its body not false of every tree, and the
+-- rest as it is. Excluded middle is a formula or its denial.
+
+import formula
+
+def rec negativeOf = fun p ->
+  case p of
+    { Equal s t -> Imp (Imp p Bot) Bot
+    ; Atomic q ts -> Imp (Imp p Bot) Bot
+    ; Imp a b -> Imp (negativeOf a) (negativeOf b)
+    ; And a b -> And (negativeOf a) (negativeOf b)
+    ; Or a b -> Imp (And (Imp (negativeOf a) Bot) (Imp (negativeOf b) Bot)) Bot
+    ; All a -> All (negativeOf a)
+    ; Ex a -> Imp (All (Imp (negativeOf a) Bot)) Bot
+    ; _ -> Bot
+    }
+
+def isExcludedMiddle = fun h ->
+  case h of { Or a (Imp b c) -> both (a == b) (c == Bot) ; _ -> False }
+
+def rec areExcludedMiddle = fun g ->
+  case g of { h :: rest -> both (isExcludedMiddle h) (areExcludedMiddle rest) ; _ -> True }

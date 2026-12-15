@@ -1,0 +1,651 @@
+-- What the negative translation makes of a shaped formula: a shaped one,
+-- with the terms of the formula in the same places under as many
+-- binders. So it is in scope where the formula is, it is free of what the
+-- formula is free of, and a substitution into the formula is one into
+-- what it makes.
+
+import ../../../self/classical
+import good
+
+define negatesWell(p) :=
+  shaped(p)
+  -> exists n.
+       returns1(negativeOf, p, n)
+       /\ shaped(n)
+       /\ (forall k. scoped(k, p) -> scoped(k, n))
+       /\ (forall x. returns2(avoids, x, p, True) -> returns2(avoids, x, n, True))
+
+define negatesWellWithin(t) :=
+  negatesWell(t)
+  /\ (forall a r. t = a :: r -> negatesWell(a))
+  /\ (forall a b r. t = a :: b :: r -> negatesWell(b))
+
+theorem the_negative_of_a_formula_within : forall t. negatesWellWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro hasShape
+      cases hasShape as [level testing]
+      symex testing depth 12 opaque isShaped closed isPredicate isList
+      exists Bot
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { split
+          { intro binders scopedP evaluate }
+          { intro name1 avoiding evaluate }
+        }
+      }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headWell headFirst headSecond]
+    cases forTail as [tailWell tailFirst tailSecond]
+    split
+    { intro hasShape
+      cases hasShape as [level testing]
+      symex testing depth 10 opaque isShaped closed isPredicate isList
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        exists (Imp (Imp (Equal one two) Bot) Bot)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { intro binders scopedP evaluate }
+            { intro name1 avoiding evaluate }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        exists (Imp (Imp (Atomic one two) Bot) Bot)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { intro binders scopedP evaluate }
+            { intro name1 avoiding evaluate }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail) shapedOne as [n1 ran1 shaped1 scopes1 avoids1]
+        cases (tailSecond isTail) shapedTwo as [n2 ran2 shaped2 scopes2 avoids2]
+        exists (Imp n1 n2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { intro binders scopedP
+              cases the_parts_of_a_scoped_implication scopedP as [scopedOne scopedTwo]
+              have scopedN1 := scopes1[binders] scopedOne
+              have scopedN2 := scopes2[binders] scopedTwo
+              evaluate
+            }
+            { intro name1 avoiding
+              cases avoiding as [level2 testing2]
+              symex testing2 depth 14 opaque avoids
+              have avoidsOne : returns2(avoids, name1, one, True) { evaluate }
+              have avoidsTwo : returns2(avoids, name1, two, True) { evaluate }
+              have avoidsN1 := avoids1[name1] avoidsOne
+              have avoidsN2 := avoids2[name1] avoidsTwo
+              evaluate
+            }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail) shapedOne as [n1 ran1 shaped1 scopes1 avoids1]
+        cases (tailSecond isTail) shapedTwo as [n2 ran2 shaped2 scopes2 avoids2]
+        exists (And n1 n2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { intro binders scopedP
+              cases the_parts_of_a_scoped_conjunction scopedP as [scopedOne scopedTwo]
+              have scopedN1 := scopes1[binders] scopedOne
+              have scopedN2 := scopes2[binders] scopedTwo
+              evaluate
+            }
+            { intro name1 avoiding
+              cases avoiding as [level2 testing2]
+              symex testing2 depth 14 opaque avoids
+              have avoidsOne : returns2(avoids, name1, one, True) { evaluate }
+              have avoidsTwo : returns2(avoids, name1, two, True) { evaluate }
+              have avoidsN1 := avoids1[name1] avoidsOne
+              have avoidsN2 := avoids2[name1] avoidsTwo
+              evaluate
+            }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail) shapedOne as [n1 ran1 shaped1 scopes1 avoids1]
+        cases (tailSecond isTail) shapedTwo as [n2 ran2 shaped2 scopes2 avoids2]
+        exists (Imp (And (Imp n1 Bot) (Imp n2 Bot)) Bot)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { intro binders scopedP
+              cases the_parts_of_a_scoped_disjunction scopedP as [scopedOne scopedTwo]
+              have scopedN1 := scopes1[binders] scopedOne
+              have scopedN2 := scopes2[binders] scopedTwo
+              evaluate
+            }
+            { intro name1 avoiding
+              cases avoiding as [level2 testing2]
+              symex testing2 depth 14 opaque avoids
+              have avoidsOne : returns2(avoids, name1, one, True) { evaluate }
+              have avoidsTwo : returns2(avoids, name1, two, True) { evaluate }
+              have avoidsN1 := avoids1[name1] avoidsOne
+              have avoidsN2 := avoids2[name1] avoidsTwo
+              evaluate
+            }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases (tailFirst isTail) shapedOne as [n1 ran1 shaped1 scopes1 avoids1]
+        exists (All n1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { intro binders scopedP
+              have scopedOne := the_body_of_a_scoped_universal scopedP
+              have scopedN1 := scopes1[S :: binders] scopedOne
+              evaluate
+            }
+            { intro name1 avoiding
+              cases avoiding as [level2 testing2]
+              symex testing2 depth 14 opaque avoids
+              have avoidsOne : returns2(avoids, name1, one, True) { evaluate }
+              have avoidsN1 := avoids1[name1] avoidsOne
+              evaluate
+            }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases (tailFirst isTail) shapedOne as [n1 ran1 shaped1 scopes1 avoids1]
+        exists (Imp (All (Imp n1 Bot)) Bot)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { intro binders scopedP
+              have scopedOne := the_body_of_a_scoped_existential scopedP
+              have scopedN1 := scopes1[S :: binders] scopedOne
+              evaluate
+            }
+            { intro name1 avoiding
+              cases avoiding as [level2 testing2]
+              symex testing2 depth 14 opaque avoids
+              have avoidsOne : returns2(avoids, name1, one, True) { evaluate }
+              have avoidsN1 := avoids1[name1] avoidsOne
+              evaluate
+            }
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headWell
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem the_negative_of_a_formula :
+  forall p.
+    shaped(p)
+    -> exists n.
+         returns1(negativeOf, p, n)
+         /\ shaped(n)
+         /\ (forall k. scoped(k, p) -> scoped(k, n))
+         /\ (forall x. returns2(avoids, x, p, True) -> returns2(avoids, x, n, True))
+proof
+  intro p
+  cases the_negative_of_a_formula_within[p] as [whole first second]
+  exact whole
+qed
+
+theorem the_negative_of_a_good_formula_is_good :
+  forall p n. good(p) -> returns1(negativeOf, p, n) -> good(n)
+proof
+  intro p n pGood made
+  cases pGood as [pShaped pScoped]
+  cases the_negative_of_a_formula pShaped as [n1 ran1 shaped1 scopes1 avoids1]
+  have same := evaluates_one_value made ran1
+  rewrite same
+  split
+  { exact shaped1 }
+  { exact scopes1[0] pScoped }
+qed
+
+-- A substitution into a formula, and into what the translation makes of
+-- it.
+
+define fillsNegatively(q) :=
+  forall t k.
+    numeral(k) -> shaped(q)
+    -> exists m n nm.
+         evaluates(Nil, overWith(filler(t), k, q), m)
+         /\ returns1(negativeOf, q, n)
+         /\ returns1(negativeOf, m, nm)
+         /\ evaluates(Nil, overWith(filler(t), k, n), nm)
+
+define fillsNegativelyWithin(q) :=
+  fillsNegatively(q)
+  /\ (forall a r. q = a :: r -> fillsNegatively(a))
+  /\ (forall a b r. q = a :: b :: r -> fillsNegatively(b))
+
+theorem filling_commutes_with_the_translation_within : forall q. fillsNegativelyWithin(q)
+proof
+  intro q
+  induction q as head tail forHead forTail
+  { split
+    { intro t k isNumeral hasShape
+      cases hasShape as [level testing]
+      symex testing depth 12 opaque isShaped closed isPredicate isList
+      exists Bot Bot Bot
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { split
+          { evaluate }
+          { evaluate }
+        }
+      }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headFills headFirst headSecond]
+    cases forTail as [tailFills tailFirst tailSecond]
+    split
+    { intro t k isNumeral hasShape
+      cases hasShape as [level testing]
+      symex testing depth 10 opaque isShaped closed isPredicate isList
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases fillTerm_returns[one, t, k] isNumeral as [one1 ran1]
+        cases fillTerm_returns[two, t, k] isNumeral as [two1 ran2]
+        exists (Equal one1 two1) (Imp (Imp (Equal one two) Bot) Bot)
+          (Imp (Imp (Equal one1 two1) Bot) Bot)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have twoListed : listed(two) { evaluate }
+        cases filling_a_list_returns[two, t, k] isNumeral twoListed as [list1 ranList1 listed1]
+        exists (Atomic one list1) (Imp (Imp (Atomic one two) Bot) Bot)
+          (Imp (Imp (Atomic one list1) Bot) Bot)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[t, k] isNumeral shapedOne as [m1 n1 nm1 run1 neg1 negm1 runn1]
+        cases (tailSecond isTail)[t, k] isNumeral shapedTwo as [m2 n2 nm2 run2 neg2 negm2 runn2]
+        exists (Imp m1 m2) (Imp n1 n2) (Imp nm1 nm2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[t, k] isNumeral shapedOne as [m1 n1 nm1 run1 neg1 negm1 runn1]
+        cases (tailSecond isTail)[t, k] isNumeral shapedTwo as [m2 n2 nm2 run2 neg2 negm2 runn2]
+        exists (And m1 m2) (And n1 n2) (And nm1 nm2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[t, k] isNumeral shapedOne as [m1 n1 nm1 run1 neg1 negm1 runn1]
+        cases (tailSecond isTail)[t, k] isNumeral shapedTwo as [m2 n2 nm2 run2 neg2 negm2 runn2]
+        exists (Or m1 m2) (Imp (And (Imp n1 Bot) (Imp n2 Bot)) Bot)
+          (Imp (And (Imp nm1 Bot) (Imp nm2 Bot)) Bot)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have deeper : numeral(S :: k) { evaluate }
+        cases (tailFirst isTail)[t, S :: k] deeper shapedOne as [m1 n1 nm1 run1 neg1 negm1 runn1]
+        exists (All m1) (All n1) (All nm1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have deeper : numeral(S :: k) { evaluate }
+        cases (tailFirst isTail)[t, S :: k] deeper shapedOne as [m1 n1 nm1 run1 neg1 negm1 runn1]
+        exists (Ex m1) (Imp (All (Imp n1 Bot)) Bot) (Imp (All (Imp nm1 Bot)) Bot)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headFills
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem the_negative_of_an_instance :
+  forall t q m n nm.
+    shaped(q) -> returns2(instantiate, t, q, m) -> returns1(negativeOf, q, n)
+    -> returns1(negativeOf, m, nm)
+    -> returns2(instantiate, t, n, nm)
+proof
+  intro t q m n nm hasShape
+  cases filling_commutes_with_the_translation_within[q] as [whole first second]
+  have zero : numeral(0) { evaluate }
+  cases whole[t, 0] zero hasShape as [m1 n1 nm1 runM ranN ranNM runN]
+  have again : returns2(instantiate, t, q, m1) { evaluate }
+  intro instantiated negativeQ negativeM
+  have sameM := evaluates_one_value instantiated again
+  rewrite sameM in negativeM
+  have sameN := evaluates_one_value negativeQ ranN
+  have sameNM := evaluates_one_value negativeM ranNM
+  rewrite sameN
+  rewrite sameNM
+  evaluate
+qed
+
+define bindsNegatively(p) :=
+  forall x k.
+    shaped(p)
+    -> exists m n nm.
+         evaluates(Nil, overWith(binder(x), k, p), m)
+         /\ returns1(negativeOf, p, n)
+         /\ returns1(negativeOf, m, nm)
+         /\ evaluates(Nil, overWith(binder(x), k, n), nm)
+
+define bindsNegativelyWithin(p) :=
+  bindsNegatively(p)
+  /\ (forall a r. p = a :: r -> bindsNegatively(a))
+  /\ (forall a b r. p = a :: b :: r -> bindsNegatively(b))
+
+theorem binding_commutes_with_the_translation_within : forall p. bindsNegativelyWithin(p)
+proof
+  intro p
+  induction p as head tail forHead forTail
+  { split
+    { intro x k hasShape
+      cases hasShape as [level testing]
+      symex testing depth 12 opaque isShaped closed isPredicate isList
+      exists Bot Bot Bot
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { split
+          { evaluate }
+          { evaluate }
+        }
+      }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headBinds headFirst headSecond]
+    cases forTail as [tailBinds tailFirst tailSecond]
+    split
+    { intro x k hasShape
+      cases hasShape as [level testing]
+      symex testing depth 10 opaque isShaped closed isPredicate isList
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases bindTerm_returns[one, x, k] as [one1 ran1]
+        cases bindTerm_returns[two, x, k] as [two1 ran2]
+        exists (Equal one1 two1) (Imp (Imp (Equal one two) Bot) Bot)
+          (Imp (Imp (Equal one1 two1) Bot) Bot)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have twoListed : listed(two) { evaluate }
+        cases binding_a_list_returns[two, x, k] twoListed as [list1 ranList1 listed1]
+        exists (Atomic one list1) (Imp (Imp (Atomic one two) Bot) Bot)
+          (Imp (Imp (Atomic one list1) Bot) Bot)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[x, k] shapedOne as [m1 n1 nm1 run1 neg1 negm1 runn1]
+        cases (tailSecond isTail)[x, k] shapedTwo as [m2 n2 nm2 run2 neg2 negm2 runn2]
+        exists (Imp m1 m2) (Imp n1 n2) (Imp nm1 nm2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[x, k] shapedOne as [m1 n1 nm1 run1 neg1 negm1 runn1]
+        cases (tailSecond isTail)[x, k] shapedTwo as [m2 n2 nm2 run2 neg2 negm2 runn2]
+        exists (And m1 m2) (And n1 n2) (And nm1 nm2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases (tailFirst isTail)[x, k] shapedOne as [m1 n1 nm1 run1 neg1 negm1 runn1]
+        cases (tailSecond isTail)[x, k] shapedTwo as [m2 n2 nm2 run2 neg2 negm2 runn2]
+        exists (Or m1 m2) (Imp (And (Imp n1 Bot) (Imp n2 Bot)) Bot)
+          (Imp (And (Imp nm1 Bot) (Imp nm2 Bot)) Bot)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases (tailFirst isTail)[x, S :: k] shapedOne as [m1 n1 nm1 run1 neg1 negm1 runn1]
+        exists (All m1) (All n1) (All nm1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases (tailFirst isTail)[x, S :: k] shapedOne as [m1 n1 nm1 run1 neg1 negm1 runn1]
+        exists (Ex m1) (Imp (All (Imp n1 Bot)) Bot) (Imp (All (Imp nm1 Bot)) Bot)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headBinds
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem the_negative_of_an_abstraction :
+  forall x p m n nm.
+    shaped(p) -> returns2(abstract, x, p, m) -> returns1(negativeOf, p, n)
+    -> returns1(negativeOf, m, nm)
+    -> returns2(abstract, x, n, nm)
+proof
+  intro x p m n nm hasShape
+  cases binding_commutes_with_the_translation_within[p] as [whole first second]
+  cases whole[x, 0] hasShape as [m1 n1 nm1 runM ranN ranNM runN]
+  have again : returns2(abstract, x, p, m1) { evaluate }
+  intro abstracted negativeP negativeM
+  have sameM := evaluates_one_value abstracted again
+  rewrite sameM in negativeM
+  have sameN := evaluates_one_value negativeP ranN
+  have sameNM := evaluates_one_value negativeM ranNM
+  rewrite sameN
+  rewrite sameNM
+  evaluate
+qed
