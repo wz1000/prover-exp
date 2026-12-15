@@ -1,0 +1,105 @@
+import reflected
+
+define realizes(g, t, f) :=
+  forall x y. (returns1(f, x, y) -> returns1(g, t :: x, y))
+    /\ (returns1(g, t :: x, y) -> returns1(f, x, y))
+
+define coversClaims(k, g) :=
+  forall f ps d. licensed(k, f, ps, d) -> exists t. realizes(g, t, f)
+
+theorem proof_packets_realize_the_programs_they_license :
+  forall k. totalReflection(k) -> coversClaims(k, runner(k))
+proof
+  intro k reflect f ps d permit
+  exists (f :: ps :: d)
+  intro x y
+  split
+  { intro called exact the_runner_executes_every_licensed_program permit called }
+  { intro ran
+    cases (reflect permit)[x] as [v value]
+    have guest := the_runner_executes_every_licensed_program permit value
+    rewrite (evaluates_one_value ran guest)
+    exact value
+  }
+qed
+
+theorem total_generation_with_exact_coverage_is_equivalent_to_reflection :
+  forall k.
+    (totalReflection(k) -> exists g. allGuestsReturn(g) /\ coversClaims(k, g))
+    /\ ((exists g. allGuestsReturn(g) /\ coversClaims(k, g)) -> totalReflection(k))
+proof
+  intro k
+  split
+  { intro reflect
+    exists runner(k)
+    split { exact checking_before_running_makes_every_trial_total reflect }
+          { exact proof_packets_realize_the_programs_they_license reflect }
+  }
+  { intro possible f ps d permit x
+    cases possible as [g total covers]
+    cases covers permit as [t represented]
+    cases total[t, x] as [v run]
+    cases represented[x, v] as [to from]
+    exists v exact from run
+  }
+qed
+
+notation beyond(g) := Clo [g] code[x, guest](race guest [x] x)
+
+theorem a_generator_diagonal_escapes_its_own_rows :
+  forall g. allGuestsReturn(g) ->
+    (forall x. exists r. returns1(beyond(g), x, r) /\ tick(r))
+    /\ (forall t. not realizes(g, t, beyond(g)))
+proof
+  intro g total
+  split
+  { intro x
+    cases the_race_beats_every_numeric_result[g, [x], x] total as [r run isR more beats]
+    exists r split { evaluate } { exact isR }
+  }
+  { intro t represents
+    cases the_race_beats_every_numeric_result[g, [t], t] total as [r run isR more beats]
+    have got : returns1(beyond(g), t, r) { evaluate }
+    cases represents[t, r] as [to from]
+    exact no_tick_precedes_itself isR (beats the_first_is_among[t, Nil] (to got) isR)
+  }
+qed
+
+theorem a_generator_covering_a_fragment_has_a_diagonal_outside_it :
+  forall k g. allGuestsReturn(g) -> coversClaims(k, g)
+    -> forall ps d. not licensed(k, beyond(g), ps, d)
+proof
+  intro k g total covers ps d permit
+  cases covers permit as [t represents]
+  cases a_generator_diagonal_escapes_its_own_rows total as [returns escapes]
+  exact escapes[t] represents
+qed
+
+theorem a_short_description_can_replace_the_whole_certificate :
+  forall g u t f i. allGuestsReturn(g) -> realizes(g, t, f) -> tick(i) -> shortAt(u, i, t)
+    -> forall n. tick(n) -> byTick(i, n) -> exists y z.
+      returns1(f, n, y) /\ returns3(amplifyChallenge, g, u, n, z)
+      /\ tick(z) /\ (tick(y) -> before(y, z))
+proof
+  intro g u t f i total represents isI small n isN late
+  cases total[t, n] as [y guest]
+  cases represents[n, y] as [to from]
+  cases the_first_result_can_set_the_number_of_future_challenges[g, u, n] total isN
+    as [r z first best many result isZ later]
+  cases best as [isR larger beats]
+  exists y z
+  split { exact from guest }
+  { split { exact result }
+    { split { exact isZ }
+      { intro isY
+        have present := a_short_packet_stays_short isI isN late small
+        have prior := beats present guest isY
+        cases later as [fuel run]
+        { rewrite <- later1 exact prior }
+        { have less : before(r, z) { exists fuel exact run }
+          exact ticks_chain isZ isY isR prior less
+        }
+      }
+    }
+  }
+qed

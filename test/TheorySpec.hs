@@ -1181,6 +1181,7 @@ tests =
     , sharing "reflected beavers" $ \theories ->
         [ rests theories "theories/Base/BusyBeaver/reflected.px" "no_totality_certificate_for_the_diagonal"
         , rests theories "theories/Base/BusyBeaver/unbounded.px" "uniform_reflection_exhibits_its_own_limit"
+        , rests theories "theories/Base/BusyBeaver/generator.px" "a_short_description_can_replace_the_whole_certificate"
         , rests theories "theories/Base/BusyBeaver/climb.px"
             "the_climb_eventually_outgrows_every_certified_numeric_program"
         , testCase "a certificate authorizes only its own program" $ do
