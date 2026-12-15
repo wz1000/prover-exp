@@ -2,6 +2,34 @@
 
 A string has a finite description. Haskell can list all the strings. The difficulty is that a PX program can compare names for equality but cannot inspect their spelling or turn a number into a name. Changing the representation in the checker leaves this distinction intact.
 
+## Separate tags, names and data
+
+For a new core I would fix a small enumeration of instruction tags. Give each kind of name its own representation. A program can then manufacture a name without manufacturing a new instruction or having to know a spelling.
+
+| Use | Representation | Status |
+| --- | --- | --- |
+| Instructions and distinguished values | Dedicated, finite tags | [23 spellings](../src/Kernel/Atom.hs) have dedicated constructors. Other leaves still exist. |
+| Bound variables | Distance to the binder | Already used by terms and compiled variables. Source spelling is a hint. |
+| Cited theorems | Local number in dependency order | [Implemented](../src/Kernel/Proof.hs). On the wire, 0 is `Nil`, 1 is `I :: Nil`, 2 is `O :: I :: Nil`. A source name authorizes no inference. |
+| Free proof variables | A separate sort of numerical identifiers, with distinct slots for definition parameters | Proposed. [Agda](../agda/Shared/Kernel/Names.agda) already separates slots. PX still tests `isAtom` in [Free](../self/formula.px), [AllI and ExE](../self/check.px). |
+| Arbitrary data literals | For a finite core, tagged binary strings | A semantic change for existing PX. Scripts use literals as leaves, including in quoted programs. |
+
+The distinction between a variable and its value matters here. Coding the identifier in `Free x` as a number places no restriction on the tree substituted for it. Replacing a literal in `Const x` changes the very value being discussed.
+
+### Fresh keys in the present logic
+
+[Base PX proves](../theories/Shared/Search/keys.px) for every tree `table` that `freshKey table` returns a canonical positive binary number which `pairedWith` fails to find. Extending the table under this key preserves every successful lookup. Both claims concern the actual lookup program, including what it does on malformed lists. They require no supply of spare atoms.
+
+The construction is diagonal. Count entries from zero. Starting from a final high bit `I`, build the answer backwards. At row `i`, the later bits `r` are already chosen. Try `I :: r`. If it equals the suffix of the row's key after dropping `i` bits, use `O :: r` instead. Either choice differs at this row and preserves every later suffix. For example, take keys 7 and 1, with little-endian bits `III` and `I`. Row 1 has empty suffix after dropping one bit, so we keep `II`. Row 0 rules out `III`, giving `OII`, the number 6.
+
+This witnesses freshness even for tables supplied from outside. It uses one bit per traversed entry plus the final bit. When building a new bundle, the next unused position is known and takes only logarithmically many bits. Neither method supplies a fresh **leaf**.
+
+### Migration
+
+For free variables I would first compare the current checker with a version accepting tagged numerical identifiers alongside legacy atoms. Translate a whole certificate under one injective map on free identifiers, leaving all constants alone. Prove commutation with binding, instantiation, freshness and definition expansion before changing the search alphabet. An extra case of `Free` in the syntax validator by itself would leave the introduction and elimination rules out of sync.
+
+For an entirely finite data alphabet the corresponding experiment is different. One must represent arbitrary literals and simulate the old observations on them. If a finite set of leaves is exhaustive, include a proof of that fact in the logic. A finite implementation alone gives no internal case analysis. Free-variable numbering alone also leaves the stock question for programs that quote unrestricted data.
+
 ## How small can the alphabet be?
 
 Take two derivations that the current checker accepts, each consisting of `Assume` followed by `Clash`.

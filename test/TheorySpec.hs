@@ -690,6 +690,20 @@ tests =
     , sharing "what the checker's functions return for" $ \theories ->
         [ rests theories "theories/Shared/Checking/shapes.px" "pairedWith_returns"
         , rests theories "theories/Shared/Checking/sharing.px" "any_number_of_diamonds_preserves_a_closed_result"
+        , rests theories "theories/Shared/Search/keys.px" "a_fresh_key_preserves_every_successful_lookup"
+        , testCase "PX computes an absent binary key for every table" $ do
+            loaded <- theories "theories/Shared/Search/keys.px"
+            let global name = maybe (assertFailure "missing function") pure (Map.lookup name loaded.context.globals)
+            fresh <- global "freshKey"
+            positive <- global "positiveKey"
+            paired <- global "pairedWith"
+            let key = bound IZ
+                table = bound I1
+                look = CApp (CApp (CQuote (embed paired)) (CQuote key)) (CQuote table)
+                goal = returns fresh table key `And` (returns positive key "True" `And` evaluates Nil look "None")
+            case lookup "every_table_has_a_computable_fresh_binary_key" loaded.proved of
+              Nothing -> assertFailure "missing fresh key theorem"
+              Just thm -> thm.concl @?= All "table" (Ex "k" goal)
         , rests theories "theories/Shared/Checking/substitution.px" "avoiding_shaped_ones_returns"
         , rests theories "theories/Shared/Evaluation/running.px" "run_always_returns"
         , rests theories "theories/Shared/Checking/unfolding.px" "unfold_returns_shaped"

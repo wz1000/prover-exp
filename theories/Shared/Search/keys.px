@@ -1,0 +1,136 @@
+import ../../../self/lists
+import ../Evaluation/evaluation
+import ../Evaluation/bounded
+
+def rec positiveKey = fun x ->
+  case x of
+    { I :: k -> if k == Nil then True else positiveKey k
+    ; O :: k -> positiveKey k
+    ; _ -> False
+    }
+
+def rec dropBits = fun i k ->
+  case i of
+    { S :: j -> case dropBits j k of { b :: rest -> rest ; _ -> Nil }
+    ; _ -> k
+    }
+
+-- At position i choose a suffix different from the ith key's suffix.
+def rec apartKey = fun table i ->
+  case table of
+    { (k :: v) :: rest ->
+        let r = apartKey rest (S :: i) in
+        if dropBits i k == I :: r then O :: r else I :: r
+    ; _ -> I :: Nil
+    }
+
+def freshKey = fun table -> apartKey table 0
+
+theorem dropping_bits_returns : forall i k. exists r. returns2(dropBits, i, k, r)
+proof
+  intro i
+  induction i as head tail forHead forTail
+  { intro k evaluate }
+  { intro k
+    cases forTail[k] as [r ran]
+    evaluate_by_cases closed dropBits
+  }
+qed
+
+define apartFrom(table, i, r) :=
+  forall k. returns2(dropBits, i, k, r) -> returns2(pairedWith, k, table, None)
+
+theorem one_more_bit_avoids_the_head :
+  forall table i r key v b.
+    apartFrom(table, S :: i, r)
+    -> not returns2(dropBits, i, key, b :: r)
+    -> apartFrom((key :: v) :: table, i, b :: r)
+proof
+  intro table i r key v b avoids different k suffix
+  by_cases key = k as same
+  { rewrite <- same in suffix
+    have bad := different suffix
+    contradiction
+  }
+  { have shorter : returns2(dropBits, S :: i, k, r) { evaluate }
+    have missed := avoids[k] shorter
+    evaluate
+  }
+qed
+
+theorem a_binary_suffix_avoids_every_lookup :
+  forall table i. exists r.
+    returns2(apartKey, table, i, r) /\ returns1(positiveKey, r, True) /\ apartFrom(table, i, r)
+proof
+  intro table
+  induction table as head tail forHead forTail
+  { intro i
+    exists (I :: Nil)
+    split { evaluate }
+    { split { evaluate } { intro k suffix evaluate } }
+  }
+  { intro i
+    cases a_tree_is_a_pair_or_not[head] as [key v pair]
+    { rewrite pair
+      cases forTail[S :: i] as [r made positive avoids]
+      cases dropping_bits_returns[i, key] as [s dropped]
+      by_cases s = I :: r as same
+      { rewrite same in dropped
+        exists (O :: r)
+        split { evaluate }
+        { split { evaluate }
+          { apply one_more_bit_avoids_the_head[tail, i, r, key, v, O] avoids
+            intro other
+            have impossible := evaluates_one_value dropped other
+            contradiction
+          }
+        }
+      }
+      { exists (I :: r)
+        split { evaluate }
+        { split { evaluate_by_cases closed positiveKey }
+          { apply one_more_bit_avoids_the_head[tail, i, r, key, v, I] avoids
+            intro other
+            exact (same (evaluates_one_value dropped other))
+          }
+        }
+      }
+    }
+    { exists (I :: Nil)
+      split { evaluate }
+      { split { evaluate } { intro k suffix evaluate } }
+    }
+  }
+qed
+
+theorem every_table_has_a_computable_fresh_binary_key :
+  forall table. exists k.
+    returns1(freshKey, table, k) /\ returns1(positiveKey, k, True)
+    /\ returns2(pairedWith, k, table, None)
+proof
+  intro table
+  cases a_binary_suffix_avoids_every_lookup[table, 0] as [k ran positive avoids]
+  exists k
+  split { evaluate }
+  { split { exact positive }
+    { have unchanged : returns2(dropBits, 0, k, k) { evaluate }
+      exact avoids[k] unchanged
+    }
+  }
+qed
+
+theorem a_fresh_key_preserves_every_successful_lookup :
+  forall table k v x y.
+    returns1(freshKey, table, k) -> returns2(pairedWith, x, table, Some y)
+    -> returns2(pairedWith, x, (k :: v) :: table, Some y)
+proof
+  intro table k v x y made found
+  cases every_table_has_a_computable_fresh_binary_key[table] as [key ran positive missed]
+  rewrite (evaluates_one_value made ran)
+  by_cases key = x as same
+  { rewrite same in missed
+    have impossible := evaluates_one_value missed found
+    contradiction
+  }
+  { evaluate }
+qed
