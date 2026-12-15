@@ -229,4 +229,4 @@ def markovTable = [[MarkovNil] :: Proved [] markovStatement]
 
 def checkBase = checkFrom []
 def checkMarkov = checkFrom markovTable
-def check = checkMarkov
+def check = checkBase

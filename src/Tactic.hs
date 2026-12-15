@@ -1,8 +1,7 @@
--- | Derived rules. Every theorem is made by 'Kernel.Thm.byWith'.
+-- | Derived rules. Every theorem is made by 'Kernel.Thm.by'.
 module Tactic
   ( Tactic
   , runTactic
-  , runTacticWith
   , Lemmas
   , runWithLemmas
   , Failure (..)
@@ -72,12 +71,11 @@ failure = \case
   Failed message -> pretty message
   Reported message -> pretty message
 
-newtype Lemmas = Lemmas (Map (Logic, Text) Thm)
+newtype Lemmas = Lemmas (Map Text Thm)
   deriving newtype (Semigroup, Monoid)
 
 data Progress = Progress
-  { logic :: Logic
-  , names :: Set Name
+  { names :: Set Name
   -- ^ The variable names in use.
   , counted :: Int
   , kept :: !Lemmas
@@ -92,14 +90,11 @@ instance MonadFail Tactic where
   fail = failWith . Text.pack
 
 runTactic :: Tactic a -> Either Failure a
-runTactic = runTacticWith defaultLogic
+runTactic = fmap fst . runWithLemmas mempty
 
-runTacticWith :: Logic -> Tactic a -> Either Failure a
-runTacticWith logic = fmap fst . runWithLemmas logic mempty
-
-runWithLemmas :: Logic -> Lemmas -> Tactic a -> Either Failure (a, Lemmas)
-runWithLemmas logic known (Tactic m) = do
-  (a, s) <- runStateT m (Progress logic mempty 0 known)
+runWithLemmas :: Lemmas -> Tactic a -> Either Failure (a, Lemmas)
+runWithLemmas known (Tactic m) = do
+  (a, s) <- runStateT m (Progress mempty 0 known)
   pure (a, s.kept)
 
 -- | A theorem that depends on nothing around it, proved the first time
@@ -109,13 +104,12 @@ remembered :: Text -> Tactic Thm -> Tactic Thm
 remembered name prove = Tactic $ do
   s <- get
   let Lemmas known = s.kept
-      key = (s.logic, name)
-  case Map.lookup key known of
+  case Map.lookup name known of
     Just thm -> pure thm
     Nothing -> do
-      (thm, Lemmas more) <- lift (runWithLemmas s.logic s.kept (prove >>= rule . Cited name))
+      (thm, Lemmas more) <- lift (runWithLemmas s.kept (prove >>= rule . Cited name))
       if null thm.hyps && null (freeVars thm.concl)
-        then thm <$ put s{kept = Lemmas (Map.insert key thm more)}
+        then thm <$ put s{kept = Lemmas (Map.insert name thm more)}
         else lift (Left (Failed ("cannot share open lemma " <> name)))
 
 failWith :: Text -> Tactic a
@@ -188,9 +182,7 @@ locally (Tactic m) = Tactic $ do
   pure result
 
 rule :: Rule Thm -> Tactic Thm
-rule r = Tactic $ do
-  s <- get
-  lift (first Rejected (byWith s.logic r))
+rule r = Tactic (lift (first Rejected (by r)))
 
 assume :: Fm0 -> Tactic Thm
 assume = rule . Assume

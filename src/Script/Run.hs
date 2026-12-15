@@ -2,7 +2,6 @@
 module Script.Run
   ( Context (..)
   , prove
-  , proveWith
   , proveWithLemmas
   , displayFormula
   ) where
@@ -60,17 +59,13 @@ data Goal = Goal
 
 -- | Prove a closed formula by a script.
 prove :: Context -> Fm0 -> [Step] -> Either Text Thm
-prove = proveWith defaultLogic
+prove context statement = fmap fst . proveWithLemmas mempty context statement
 
-proveWith :: Logic -> Context -> Fm0 -> [Step] -> Either Text Thm
-proveWith logic context statement = fmap fst . proveWithLemmas logic mempty context statement
-
-proveWithLemmas :: Logic -> Lemmas -> Context -> Fm0 -> [Step] -> Either Text (Thm, Lemmas)
-proveWithLemmas logic known context statement script = case runWithLemmas logic known (run context (Goal [] [] statement) script) of
+proveWithLemmas :: Lemmas -> Context -> Fm0 -> [Step] -> Either Text (Thm, Lemmas)
+proveWithLemmas known context statement script = case runWithLemmas known (run context (Goal [] [] statement) script) of
   Left e -> Left (Pretty.render (failure e))
   Right result@(thm, _)
     | thm.concl /= statement -> Left "the proof proves something other than what was stated"
-    | thm.requires > logic -> Left "the proof requires MarkovNil"
     | not (null thm.hyps) -> Left "the proof rests on something it assumed and never discharged"
     | otherwise -> Right result
 
@@ -229,7 +224,6 @@ formula = elaborate Elaborate.formula
 
 fact :: Context -> Goal -> Fact -> Tactic Thm
 fact context goal = \case
-  MarkovAxiom -> rule MarkovNil
   Known name -> case lookup name goal.facts <|> Map.lookup name context.theorems of
     Just thm -> pure thm
     Nothing -> failWith ("nothing is known as " <> name)

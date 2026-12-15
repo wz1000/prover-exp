@@ -296,7 +296,6 @@ fact = foldl1 From <$> some simpleFact
     simpleFact = do
       base <- choice
         [ Known <$> name
-        , MarkovAxiom <$ keyword "MarkovNil"
         , The <$ keyword "the" <*> parens formula
         , parens fact
         ]

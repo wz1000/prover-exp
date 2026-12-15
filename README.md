@@ -23,14 +23,14 @@ Two results give a sense of the scope.
 | Can one program iterate a Busy Beaver score it cannot compute directly? | [Higher Busy Beaver in PX](astra-notes/HIGHER-BUSY-BEAVER.md), [binary-machine experiments](astra-notes/BUSY-BEAVER.md) |
 | Can a type that refers to itself justify induction? | [A recursive intersection and a sentence independent of both checkers](astra-notes/ACCESSIBILITY.md) |
 | Can a formation proof be turned into a termination proof? | [Graph induction and base certificates for closed computations](astra-notes/GRAPH-INDUCTION.md) |
-| What can we prove about higher-order programs? | [Continuity](astra-notes/CONTINUITY.md), [Markov’s principle](astra-notes/MARKOV.md), [kernel modes and their proofs](astra-notes/MARKOV-KERNEL.md), [the explicit diagonal](astra-notes/DIAGONAL.md) |
+| What can we prove about higher-order programs? | [Continuity](astra-notes/CONTINUITY.md), [Markov’s principle](astra-notes/MARKOV.md), [Markov as a premise](astra-notes/MARKOV-KERNEL.md), [the explicit diagonal](astra-notes/DIAGONAL.md) |
 | Why were the proofs hard? Can the next level inherit the last one? | [Bootstrapping and the limits of reflection](astra-notes/BOOTSTRAP.md) |
 | Could a smaller truth language support both reflection and ordinal induction? | [The proposed operation and its limits](astra-notes/REFLECTION.md) |
 | What should we try next, and how would we tell whether it worked? | [Research directions](astra-notes/DIRECTIONS.md) |
 | How does the external proof work? | [Agda development and its hypotheses](agda/README.md), [simplifying the universe tables](agda/Shared/Semantics/Successor.lagda.md) |
 | Can I try a small extension? | [Two new proof rules](examples/Shared/Reflection/bootstrap.px), [truth for any certified chain](examples/Shared/Reflection/bootstraptruth.px), [implication and stability](examples/Shared/Types/stability.px), [induction over fields](examples/Shared/Reflection/fields.px) |
 
-[Consistency](agda/Base/Consistency/Consistency.agda) covers base PX. [Markov.Kernel.Results](agda/Markov/Kernel/Results.agda) covers the Markov-enabled Agda transcription of the [Haskell checker](src/Kernel/Thm.hs). Two further notes are executable Agda modules and live with that development.
+[Consistency](agda/Base/Consistency/Consistency.agda) covers base PX. [Markov.Kernel.Results](agda/Markov/Kernel/Results.agda) studies an extension of the [Haskell checker](src/Kernel/Thm.hs) in Agda. Two further notes are executable Agda modules and live with that development.
 
 * [Boundaries](agda/Shared/Semantics/Boundaries.lagda.md) proves preservation of atom support, downward membership for a lower type in the model, and inheritance of earlier universe introductions.
 * [Successor](agda/Shared/Semantics/Successor.lagda.md) uses folding at the preceding level to show that each successor table needs only the newest universe clause alongside the common clauses and `lower`. The shorter equations hold in the model.
@@ -45,9 +45,9 @@ Under `theories/`, `examples/` and `agda/`, look first for the role of Markov's 
 | `Base` | Results about the original proof system |
 | `Markov` | The extended checker and its interpretation, including constructive results about it |
 | `Conditional` | Developments that take Markov as an explicit hypothesis where needed |
-| `WithMarkov` | PX instances that use the kernel axiom |
+| `WithMarkov` | PX examples that explicitly assume `markovNil()` |
 
-The directories group related results. For the exact dependencies of an individual theorem, inspect its assumptions and the `[MarkovNil]` flag from `--statements`. The [catalogue](astra-notes/RESULTS.md) links the corresponding internal and external results.
+The directories group related results. For the exact dependencies of an individual theorem, read its statement with `--statements`. Assumptions appear as premises. The [catalogue](astra-notes/RESULTS.md) links the corresponding internal and external results.
 
 ## Running it
 
@@ -55,7 +55,7 @@ From the repository root, with GHC and Cabal, try these in order.
 
 ```sh
 cabal run -v0 prover-exp -- examples/code.px
-cabal run -v0 prover-exp -- --no-markov examples/Conditional/Continuity/diagonal.px
+cabal run -v0 prover-exp -- examples/Conditional/Continuity/diagonal.px
 cabal run -v0 prover-exp -- --recheck self/check.px examples/WithMarkov/Continuity/markovrule.px
 cabal run -v0 prover-exp -- --statements examples/WithMarkov/Continuity/markovkernel.px
 cabal run -v0 prover-exp -- --statements theories/Shared/Computability/computability.px
@@ -66,7 +66,7 @@ cabal run -v0 prover-exp -- examples/Shared/Reflection/bootstraptruth.px
 cabal test
 ```
 
-The default kernel adds the fixed [`MarkovNil` axiom](astra-notes/MARKOV-KERNEL.md) to base PX. Use `--no-markov` to require base proofs throughout the import graph or `--markov` to select the extension explicitly. `--statements` marks each theorem whose proof uses the axiom, including through citations.
+The kernel checks one logic. A result that uses [Markov’s principle](astra-notes/MARKOV-KERNEL.md) has the form `markovNil() -> A`. Scripts pass the hypothesis like any other argument. The [PX program](self/check.px) `checkMarkov` lets us study a checker that grants the principle.
 
 The [driver](app/Main.hs) loads imports, checks declarations, displays the file's own theorem names and prints `main` if in scope. `--statements` expands the names into their statements, abbreviating large trees. `--recheck` also runs the specified PX checker on each of those theorems with its dependencies and compares the resulting sequents. The larger theories can take minutes even without replay.
 
@@ -128,9 +128,9 @@ Three predicate families have [fixed clauses](src/Kernel/Definition.hs). `Fold` 
 
 The arities are 4 for `Eval`, 2 for `SameType n` and 3 for `SameMember n`. Evaluation has eleven clauses for eight instructions. The kernel also accepts a successful closed computation via `EvalRun` at its reported depth. The equations alone give no general induction on proofs of a predicate and no least-fixed-point axiom. Much of the development finds a different tree to induct on.
 
-### The Markov rule
+### Markov as a premise
 
-Write `S(c) = ∃k. Eval k Nil c Nil`. The proof leaf `MarkovNil` supplies exactly `∀c. ¬¬S(c) → S(c)`. Under a hypothesis `possible` of type `¬¬S(c)`, use `exact MarkovNil[c] possible`. The leaf has no arguments and runs no code. [Reductions in PX](examples/Conditional/Continuity/diagonal.px) connect it to other search principles. [Coordinate and prefix continuity](examples/WithMarkov/Continuity/markovkernel.px) use those reductions.
+Write `S(c) = ∃k. Eval k Nil c Nil`. The [definition](theories/Markov/Checking/markovnil.px) `markovNil()` abbreviates `∀c. ¬¬S(c) → S(c)`. With premises `mp` of this form and `possible` of type `¬¬S(c)`, use `exact mp[c] possible`. The [example](examples/WithMarkov/Continuity/markovrule.px) shows how to discharge `mp`. [Reductions in PX](examples/Conditional/Continuity/diagonal.px) connect it to other search principles. [Coordinate and prefix continuity](examples/WithMarkov/Continuity/markovkernel.px) use those reductions.
 
 ### Types as data
 
@@ -161,9 +161,9 @@ The evaluator, formula operations, clause generator and proof checker all have e
 
 | Object | How it is checked | What follows |
 | --- | --- | --- |
-| Haskell `Proof` and `Bundle` | [`by`, `step`, `checkBundleWith`](src/Kernel/Thm.hs) build proofs and replay an ordered table followed by its root. | Each reference uses the entire sequent of an earlier entry, including its hypotheses. |
-| Raw PX tree | [`checkBase` or `checkMarkov`](self/check.px) checks earlier entries, then the main proof via `checkGiven`. A `Cite` looks up a prior verdict. | A program result `Proved hyps conclusion` or `Refused reason`. Termination, shape and fragment soundness are separate [internal theorems](astra-notes/RESULTS.md). |
-| Agda `ProofFor` and `Bundle` | [`Bundle.exact`](agda/Shared/Kernel/Bundle.agda) proves table replay agrees with [`Step.replay`](agda/Shared/Kernel/Step.agda) after expanding citations. | Neither mode accepts `Bot` without hypotheses. Ordinary-model validity for the extended checker assumes external Markov. [Extraction](agda/Markov/Kernel/Results.agda) for the supported goals is constructive. |
+| Haskell `Proof` and `Bundle` | [`by`, `step`, `checkBundle`](src/Kernel/Thm.hs) build proofs and replay an ordered table followed by its root. | Each reference uses the entire sequent of an earlier entry, including its hypotheses. |
+| Raw PX tree | [`check` (also called `checkBase`) or the extended `checkMarkov`](self/check.px) checks earlier entries, then the main proof via `checkGiven`. A `Cite` looks up a prior verdict. | A program result `Proved hyps conclusion` or `Refused reason`. Termination, shape and fragment soundness are separate [internal theorems](astra-notes/RESULTS.md). |
+| Agda `ProofFor` and `Bundle` | [`Bundle.exact`](agda/Shared/Kernel/Bundle.agda) proves table replay agrees with [`Step.replay`](agda/Shared/Kernel/Step.agda) after expanding citations. | Neither checker accepts `Bot` without hypotheses. Ordinary-model validity for the extended checker assumes external Markov. [Extraction](agda/Markov/Kernel/Results.agda) for the supported goals is constructive. |
 
 `bundleOf t` quotes the complete input to the PX checker, `[table, root]`. [Encoding](src/Encode.hs) assigns binary indices starting at zero in dependency order. Theorem names stay in the source. `proofOf t` discharges references to closed lemmas by implication introduction and application. `statementOf t` exposes the formula. [This example](examples/Shared/Checking/bundle.px) proves by evaluation that `checkBase` accepts both `bundleOf twice` and `[Nil, proofOf twice]` with the same conclusion. It also passes the ordinary bundle through [`numberBundle`](self/numbered.px), a PX program that assigns free variables binary identifiers, and checks the result in PX. Quotation alone produces data. This distinction matters for [second incompleteness](astra-notes/RESULTS.md#what-is-still-conditional).
 

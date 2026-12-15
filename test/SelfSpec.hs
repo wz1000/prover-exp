@@ -18,6 +18,7 @@ import Kernel.Definition (arity)
 import Kernel.Formula
 import Kernel.Thm
 import Kernel.Tree
+import Markov (citation, markovNil)
 import Recheck (answer, recheck, recheckBundle)
 import Script.Load
 import Script.Run (Context (..))
@@ -39,11 +40,11 @@ agrees :: IO Globals -> Proof -> Assertion
 agrees self p = do
   checker <- function self "check"
   recheck budget checker p @?= Right (Encode.verdict (check p))
-  numberedAgrees self WithMarkov (share p)
+  numberedAgrees self "checkNumberedBase" (share p)
 
-numberedAgrees :: IO Globals -> Logic -> Bundle -> Assertion
-numberedAgrees self mode graph = do
-  checker <- function self (if mode == Base then "checkNumberedBase" else "checkNumberedMarkov")
+numberedAgrees :: IO Globals -> Text -> Bundle -> Assertion
+numberedAgrees self name graph = do
+  checker <- function self name
   convert <- function self "numberSyntax"
   let number names input = case foldM (answer budget) convert [names, input] of
         Right (tree :. labels) -> pure (tree, labels)
@@ -51,7 +52,7 @@ numberedAgrees self mode graph = do
       sorted ("Proved" :. (unlist -> Just hyps) :. rest) = "Proved" :. list (sort hyps) :. rest
       sorted other = other
   (tree, names) <- number Nil (Encode.encodeBundle graph)
-  (expected, final) <- number names (Encode.verdict (checkBundleWith mode graph))
+  (expected, final) <- number names (Encode.verdict (checkBundle graph))
   assertEqual "a variable in the verdict was absent from the proof" names final
   answer budget checker tree @?= Right (sorted expected)
 
@@ -252,11 +253,11 @@ orbits = withResource ((.context.globals) <$> loaded "examples/orbits.px") (cons
             assertBool "two steps do not" (isLeft (check (proof 2)))
             simulated "checkBase" (list ["p"]) (Encode.bundle (proof 3))
             simulated "checkBase" (list ["p"]) (Encode.bundle (proof 2))
-        , testCase "the Markov citation retains its mode" $ do
-            let bundle = Encode.bundle (Proof MarkovNil)
+        , testCase "the Markov citation survives simulation" $ do
+            let bundle = list [Nil, citation]
             simulated "checkBase" Nil bundle
             simulated "checkMarkov" Nil bundle
-        , testCase "a repeated user key shadows the Markov entry in both modes" $ do
+        , testCase "a repeated user key shadows the Markov entry in both checkers" $ do
             let key = list ["MarkovNil"]
                 entry value = key :. list ["Refl", list ["Const", value]]
                 bundle = list [list [entry "A", entry "B"], list ["Cite", key]]
@@ -332,29 +333,27 @@ numbered programs =
                 h = Bundle [(0, Apply (Refl x))]
                   (Apply (Subst (Equal (bound IZ) x) (Cite 0) (Cite 0)))
                 j = share (roundTrip Evaluates [free "$0", x, CQuote y, free "$1"])
-            mapM_ (numberedAgrees programs Base) [g, h, j]
+            mapM_ (numberedAgrees programs "checkNumberedBase") [g, h, j]
         ]
 
 tests :: TestTree
 tests = withResource ((.context.globals) <$> loaded "self/numbered.px") (const (pure ())) $ \self ->
   testGroup
     "the checker written in the language"
-    [ testCase "MarkovNil is a fixed entry disjoint from theorem names" $ do
+    [ testCase "only the extended PX checker starts with the Markov citation" $ do
         base <- function self "checkBase"
         extended <- function self "checkMarkov"
-        let leaf = Proof MarkovNil
-            named = Proof (Cited "MarkovNil" (refl "A"))
-            nested = Proof (AndI named (Proof (Cited "mp" leaf)))
-            agreesWith checker logic p =
-              recheck budget checker p @?= Right (Encode.verdict (checkWith logic p))
-        agreesWith base Base named
-        agreesWith extended WithMarkov leaf
-        agreesWith extended WithMarkov nested
-        agreesWith extended WithMarkov (assume markovNil)
-        recheck budget base nested @?= Right (list ["Refused", "Cite"])
-        quoted <- either (assertFailure . show) pure (Encode.standalone nested)
-        answer budget extended (list [Nil, quoted]) @?= Right (Encode.verdict (checkWith WithMarkov nested))
-        answer budget base (list [Nil, quoted]) @?= Right (list ["Refused", "Cite"])
+        function self "check" >>= (@?= base)
+        function self "markovStatement" >>= (@?= Encode.formula markovNil)
+        let named = Proof (Cited "MarkovNil" (refl "A"))
+            conditional = Proof (ImpI markovNil (assume markovNil))
+        forM_ [named, assume markovNil, conditional] $ \p ->
+          forM_ [base, extended] $ \checker ->
+            recheck budget checker p @?= Right (Encode.verdict (check p))
+        quoted <- either (assertFailure . show) pure (Encode.standalone conditional)
+        forM_ [citation, list ["ImpE", quoted, citation]] $ \p -> do
+          answer budget extended (list [Nil, p]) @?= Right (Encode.verdict (Right (Sequent mempty markovNil)))
+          answer budget base (list [Nil, p]) @?= Right (list ["Refused", "Cite"])
         answer budget extended (list [Nil, list ["MarkovNil", "Bot"]]) @?= Right (list ["Refused", "Proof"])
     , orbits
     , numbered self
@@ -375,15 +374,15 @@ tests = withResource ((.context.globals) <$> loaded "self/numbered.px") (const (
               , Bundle [entry, (1, Cite 0), (0, Apply (Refl x))] (Cite 1)
               , Bundle [entry, (0, Apply (AndE1 (Cite 0)))] (Cite 0)
               , Bundle [entry] (Apply (ImpI aIsB (Cite 0)))
-              , Bundle [(42, Apply MarkovNil)] (Cite 42)
+              , Bundle [(42, Apply (Assume markovNil))] (Cite 42)
               , Bundle [(44, Cite 99), entry] (Cite 0)
               , share colliding
               ]
-        forM_ [(Base, "checkBase"), (WithMarkov, "checkMarkov")] $ \(mode, name) -> do
+        forM_ [("checkBase", "checkNumberedBase"), ("checkMarkov", "checkNumberedMarkov")] $ \(name, numberedName) -> do
           checker <- function self name
           forM_ graphs $ \graph -> do
-            recheckBundle budget checker graph @?= Right (Encode.verdict (checkBundleWith mode graph))
-            numberedAgrees self mode graph
+            recheckBundle budget checker graph @?= Right (Encode.verdict (checkBundle graph))
+            numberedAgrees self numberedName graph
     , theory self "examples/WithMarkov/Continuity/markovrule.px"
     , testGroup
         "accepts what the kernel accepts"

@@ -56,7 +56,6 @@ data Rule r
   | Unfold r
   | -- | Run closed code in a closed environment within a step budget.
     EvalRun Int Tree Tree
-  | MarkovNil
   | -- | What was proved, with a name for the proof. The rule asks
     -- nothing; a checker of proofs can go through a named one once.
     Cited Name r

@@ -16,6 +16,7 @@ import Kernel.Definition (arity)
 import Kernel.Formula
 import Kernel.Thm
 import Kernel.Tree
+import Markov (markovNil)
 
 proves :: Either Error Thm -> Fm0 -> Assertion
 proves result p = case result of
@@ -92,36 +93,24 @@ tests =
             map A.toText (sort labels) @?= sort names
             Set.size (Set.fromList labels) @?= Set.size (Set.fromList names)
         ]
-    , testGroup "MarkovNil"
-        [ testCase "enabled by default and rejected in base mode" $ do
-            rejects (byWith Base MarkovNil)
-            by MarkovNil `proves` markovNil
-            byWith WithMarkov MarkovNil `proves` markovNil
-            let actual = Proof (AllE x (Proof (Cited "mp" (Proof MarkovNil))))
-            assertBool "accepted a nested axiom" (isLeft (checkWith Base actual))
-        , testCase "a theorem carries the requirements of all its premises" $ do
-            mp <- either (assertFailure . show) pure (byWith WithMarkov MarkovNil)
-            rejects (byWith Base (Cited "mp" mp))
-            rejects (byWith Base (AllE x mp))
-            ordinary <- either (assertFailure . show) pure (byWith WithMarkov (Refl x))
-            byWith Base (Cited "mp" ordinary) `proves` Equal x x
-        , testCase "only double negation of the required evaluation is eliminated" $ do
+    , testGroup "Markov as a hypothesis"
+        [ testCase "only double negation of the required evaluation is eliminated" $ do
             let run env result = Ex "k" (Eval (bound IZ) env (free "x") result)
                 success = run Nil Nil
                 no p = Imp p Bot
                 use p = do
-                  mp <- byWith WithMarkov MarkovNil >>= byWith WithMarkov . AllE x
-                  h <- byWith Base (Assume p)
-                  byWith WithMarkov (ImpE mp h)
+                  mp <- by (Assume markovNil) >>= by . Cited "mp" >>= by . AllE x
+                  h <- by (Assume p)
+                  by (ImpE mp h)
             forM_ [no success, no (no aIsB), no (no (run "A" Nil)), no (no (run Nil "A"))] (rejects . use)
             let possible = no (no success)
             result <- either (assertFailure . show) pure (use possible)
-            result.hyps @?= Set.singleton possible
+            result.hyps @?= Set.fromList [markovNil, possible]
             result.concl @?= success
-            result.requires @?= WithMarkov
-            assumption <- either (assertFailure . show) pure (byWith WithMarkov (Assume markovNil))
-            assumption.hyps @?= Set.singleton markovNil
-            assumption.requires @?= Base
+            let discharge = by (ImpI possible result) >>= by . AllI "x" >>= by . ImpI markovNil
+            discharge `proves` Imp markovNil markovNil
+            thm <- either (assertFailure . show) pure discharge
+            check thm.proof `gives` Right (Sequent mempty thm.concl)
         ]
     , testGroup
         "a tree is the same however its closed parts are held"
@@ -221,27 +210,27 @@ tests =
                 p = foldl' level (Proof (Refl x)) [1 .. 1000 :: Int]
                 graph@(Bundle entries _) = share p
             map fst entries @?= [0 .. 999]
-            checkBundleWith Base graph `gives` Right (Sequent mempty (Equal x x))
+            checkBundle graph `gives` Right (Sequent mempty (Equal x x))
         , testCase "equal labels do not identify different proofs" $ do
             let named t = Proof (Cited "a" (Proof (Refl t)))
                 both = Proof (AndI (named x) (named y))
                 p = Proof (Cited "a" both)
-            checkWith Base p `gives` Right (Sequent mempty (And (Equal x x) (Equal y y)))
-        , testCase "a repeated label cannot smuggle in MarkovNil" $ do
+            check p `gives` Right (Sequent mempty (And (Equal x x) (Equal y y)))
+        , testCase "a repeated label cannot hide a hypothesis" $ do
             let named r = Proof (Cited "a" (Proof r))
-                p = Proof (AndI (named (Refl x)) (named MarkovNil))
-            assertBool "accepted a disabled leaf" (isLeft (checkWith Base p))
+                p = Proof (AndI (named (Refl x)) (named (Assume markovNil)))
+            check p `gives` Right (Sequent (Set.singleton markovNil) (And (Equal x x) markovNil))
         , testCase "forward references and circular references fail" $ do
-            let rejected entries = isLeft (checkBundleWith Base (Bundle entries (Cite 0)))
+            let rejected entries = isLeft (checkBundle (Bundle entries (Cite 0)))
             assertBool "missing" (rejected [])
             assertBool "self" (rejected [(0, Cite 0)])
             assertBool "forward" (rejected [(0, Cite 1), (1, Apply (Refl x))])
             assertBool "cycle" (rejected [(0, Cite 1), (1, Cite 0)])
         , testCase "a citation retains its hypotheses and the table it saw" $ do
             let entries = [(0, Apply (Assume aIsB)), (1, Cite 0), (0, Cite 2)]
-            checkBundleWith Base (Bundle entries (Cite 1)) `gives` Right (Sequent (Set.singleton aIsB) aIsB)
-            assertBool "used a shadowed entry" (isLeft (checkBundleWith Base (Bundle entries (Cite 0))))
-            checkBundleWith Base (Bundle entries (Apply (ImpI aIsB (Cite 1))))
+            checkBundle (Bundle entries (Cite 1)) `gives` Right (Sequent (Set.singleton aIsB) aIsB)
+            assertBool "used a shadowed entry" (isLeft (checkBundle (Bundle entries (Cite 0))))
+            checkBundle (Bundle entries (Apply (ImpI aIsB (Cite 1))))
               `gives` Right (Sequent mempty (Imp aIsB aIsB))
         ]
     , testCase "a proof replays to the theorem it came from" $

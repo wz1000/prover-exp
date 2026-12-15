@@ -24,6 +24,7 @@ import Kernel.Eval (eval)
 import Kernel.Formula
 import Kernel.Thm
 import Kernel.Tree
+import Markov (markovNil)
 
 tests :: TestTree
 tests = testCase "the Agda transcription is held to the kernel" $
@@ -108,13 +109,8 @@ agreement =
     header
       <> concatMap unfolding unfoldings
       <> concatMap run runs
-      <> concatMap (checking Base) proofs
-      <> concatMap (checking WithMarkov)
-           [ Proof MarkovNil
-           , Proof (AllE (free "c") (Proof (Cited "mp" (Proof MarkovNil))))
-           , Proof (ImpE (Proof (AllE "A" (Proof MarkovNil))) (Proof (Refl "A")))
-           ]
-      <> concat [checkingBundle mode b | mode <- [Base, WithMarkov], b <- bundles]
+      <> concatMap checking proofs
+      <> concatMap checkingBundle bundles
 
 header :: [Text]
 header =
@@ -145,7 +141,7 @@ header =
   , "open import Shared.Evaluation.Evaluator as Evaluator using (eval)"
   , "open import Shared.Kernel.Names as Names"
   , "import Shared.Kernel.Bundle as B"
-  , "open import Shared.Kernel.Rules using (withoutMP; withMP)"
+  , "open import Shared.Kernel.Rules using (withoutMP)"
   , "open import Shared.Kernel.Step as Step"
   , "open import Shared.Kernel.Syntax as Syntax"
   , ""
@@ -245,6 +241,10 @@ proofs =
   , Proof (Cited "numbers" numbers)
   , Proof (EvalRun 5 Nil applied)
   , assume p
+  , assume markovNil
+  , implies markovNil (assume markovNil)
+  , Proof (AllE (free "c") (Proof (Cited "mp" (assume markovNil))))
+  , Proof (ImpE (Proof (AllE "A" (assume markovNil))) (Proof (Refl "A")))
   , forAll "x" (assume (Equal x x))
   , Proof (ExE "x" (assume some) (assume (Equal x "A")))
   , Proof (ExE "x" (assume p) (assume p))
@@ -299,10 +299,8 @@ proofs =
       _ -> Bot
     applied = CApp identity (CQuote "A")
 
-checking :: Logic -> Proof -> [Text]
-checking logic stated = ["_ :", checker] <> proofLines 2 stated <> verdict (checkWith logic stated)
-  where
-    checker = if logic == Base then "  check" else "  checkMarkov"
+checking :: Proof -> [Text]
+checking stated = ["_ :", "  check"] <> proofLines 2 stated <> verdict (check stated)
 
 bundles :: [Bundle]
 bundles =
@@ -311,22 +309,20 @@ bundles =
   , Bundle [entry, (0, Apply (AndE1 (Cite 0)))] (Cite 0)
   , Bundle [(1, Cite 0), entry] (Cite 1)
   , Bundle [(1, Cite 0), entry] (Apply (ImpI Bot (Cite 0)))
-  , Bundle [(0, Apply MarkovNil)] (Cite 0)
+  , Bundle [(0, Apply (Assume markovNil))] (Apply (ImpI markovNil (Cite 0)))
   ]
   where
     named a = Proof (Cited "same" (Proof (Refl a)))
     entry = (0, Apply (Assume Bot))
 
-checkingBundle :: Logic -> Bundle -> [Text]
-checkingBundle logic graph@(Bundle entries root) =
-  [ "_ : B.checkBundle " <> mode <> " (B.bundle"
+checkingBundle :: Bundle -> [Text]
+checkingBundle graph@(Bundle entries root) =
+  [ "_ : B.checkBundle withoutMP (B.bundle"
   , "    " <> listed ["(" <> shown k <> " , " <> body d <> ")" | (k, d) <- entries]
   , "    " <> body root <> ")"
-  ] <> verdict (checkBundleWith logic graph)
+  ] <> verdict (checkBundle graph)
   where
-    mode = if logic == Base then "withoutMP" else "withMP"
     body (Cite k) = "(B.cite " <> shown k <> ")"
-    body (Apply MarkovNil) = "B.mp"
     body (Apply rule) = "(B.apply (" <> Text.unwords (name : map part parts) <> "))"
       where
         (name, parts) = given rule
@@ -347,9 +343,7 @@ data Part r
   | Premise r
 
 proofLines :: Int -> Proof -> [Text]
-proofLines depth (Proof rule) = case rule of
-  MarkovNil -> [pad <> name]
-  _ -> shut (shut ((pad <> "(proof (" <> name) : concatMap part parts))
+proofLines depth (Proof rule) = shut (shut ((pad <> "(proof (" <> name) : concatMap part parts))
   where
     (name, parts) = given rule
     pad = Text.replicate (2 * depth) " "
@@ -383,7 +377,6 @@ given = \case
   Fold p args a -> ("Fold", [Said (predicate p), Said (listed (map term args)), Premise a])
   Unfold a -> ("Unfold", [Premise a])
   EvalRun budget env code -> ("EvalRun", [Said (shown budget), Said (tree env), Said (tree code)])
-  MarkovNil -> ("MarkovNil", [])
   Cited v a -> ("Cited", [Said (shown v), Premise a])
   where
     fm :: Fm ctx -> Part r

@@ -1,30 +1,20 @@
 -- | The inference rules.
---
--- 'stepWith' applies one rule to the sequents of its premises.
--- 'byWith' builds a 'Thm' and records the least logic it needs.
--- 'checkWith' replays its 'Proof' in the selected logic.
 module Kernel.Thm
-  ( Logic (..)
-  , defaultLogic
-  , Rule (..)
+  ( Rule (..)
   , Sequent (..)
   , Error (..)
   , step
-  , stepWith
   , Proof (..)
   , Body (..)
   , Bundle (..)
   , share
-  , checkBundleWith
-  , checkEntriesWith
+  , checkBundle
+  , checkEntries
   , check
-  , checkWith
   , Thm
   , by
-  , byWith
   ) where
 
-import Control.Monad (when)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Set (Set)
@@ -40,12 +30,6 @@ import Kernel.Formula
 import Kernel.Proof
 import Kernel.Tree
 
-data Logic = Base | WithMarkov
-  deriving stock (Eq, Ord, Show)
-
-defaultLogic :: Logic
-defaultLogic = WithMarkov
-
 data Sequent = Sequent
   { hyps :: Set Fm0
   , concl :: Fm0
@@ -57,10 +41,7 @@ data Error = Error Text [Fm0]
   deriving stock (Show)
 
 step :: Rule Sequent -> Either Error Sequent
-step = stepWith defaultLogic
-
-stepWith :: Logic -> Rule Sequent -> Either Error Sequent
-stepWith logic = \case
+step = \case
   Assume p -> ok (Set.singleton p) p
   ImpI p (Sequent g q) -> ok (Set.delete p g) (Imp p q)
   ImpE (Sequent g pq) (Sequent d p) -> case pq of
@@ -130,9 +111,6 @@ stepWith logic = \case
   EvalRun budget env code -> case eval budget env code of
     Right (v, depth) -> ok mempty (Eval (numeral depth) (embed env) (embed code) (embed v))
     Left _ -> bad "EvalRun: no value within budget" []
-  MarkovNil -> case logic of
-    WithMarkov -> ok mempty markovNil
-    Base -> bad "MarkovNil: disabled" []
   Cited _ s -> Right s
   where
     ok g p = Right (Sequent g p)
@@ -145,54 +123,41 @@ clash (_ :. _) (Atom _) = True
 clash _ _ = False
 
 check :: Proof -> Either Error Sequent
-check = checkWith defaultLogic
-
-checkWith :: Logic -> Proof -> Either Error Sequent
-checkWith logic = checkBundleWith logic . share
+check = checkBundle . share
 
 type Table = Map Natural (Either Error Sequent)
 
 -- | As in checkAll, each entry sees only earlier verdicts. A refusal
 -- affects the root only through a citation, and later entries shadow.
-checkEntriesWith :: Logic -> [(Natural, Body)] -> Table
-checkEntriesWith logic = foldl' add mempty
+checkEntries :: [(Natural, Body)] -> Table
+checkEntries = foldl' add mempty
   where
-    add table (key, body) = Map.insert key (given logic table body) table
+    add table (key, body) = Map.insert key (given table body) table
 
-given :: Logic -> Table -> Body -> Either Error Sequent
-given _ table (Cite key) = Map.findWithDefault (Left (Error "Cite" [])) key table
-given logic table (Apply rule) = traverse (given logic table) rule >>= stepWith logic
+given :: Table -> Body -> Either Error Sequent
+given table (Cite key) = Map.findWithDefault (Left (Error "Cite" [])) key table
+given table (Apply rule) = traverse (given table) rule >>= step
 
-checkBundleWith :: Logic -> Bundle -> Either Error Sequent
-checkBundleWith logic (Bundle entries root) =
-  let !table = checkEntriesWith logic entries
-   in given logic table root
+checkBundle :: Bundle -> Either Error Sequent
+checkBundle (Bundle entries root) =
+  let !table = checkEntries entries
+   in given table root
 
-data Thm = Thm !Logic Sequent Proof
-
-instance HasField "requires" Thm Logic where
-  getField (Thm logic _ _) = logic
+data Thm = Thm Sequent Proof
 
 instance HasField "hyps" Thm (Set Fm0) where
-  getField (Thm _ s _) = s.hyps
+  getField (Thm s _) = s.hyps
 
 instance HasField "concl" Thm Fm0 where
-  getField (Thm _ s _) = s.concl
+  getField (Thm s _) = s.concl
 
 instance HasField "proof" Thm Proof where
-  getField (Thm _ _ p) = p
+  getField (Thm _ p) = p
 
 by :: Rule Thm -> Either Error Thm
-by = byWith defaultLogic
-
-byWith :: Logic -> Rule Thm -> Either Error Thm
-byWith logic rule = do
-  s <- stepWith logic (fmap (\(Thm _ s _) -> s) rule)
-  let needed = case rule of
-        MarkovNil -> WithMarkov
-        _ -> foldl' (\l thm -> max l thm.requires) Base rule
-  when (needed > logic) (Left (Error "MarkovNil: disabled" []))
+by rule = do
+  s <- step (fmap (\(Thm s _) -> s) rule)
   -- The proofs of the premises are taken out of them now, or the proof
   -- would hold on to the premises themselves.
   let premises = fmap (.proof) rule
-  pure (foldr seq (Thm needed s (Proof premises)) premises)
+  pure (foldr seq (Thm s (Proof premises)) premises)

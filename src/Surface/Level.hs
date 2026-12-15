@@ -93,7 +93,6 @@ raise by = \case
 
     fact = \case
       Known name -> pure (Known name)
-      MarkovAxiom -> pure MarkovAxiom
       The p -> The <$> formula p
       At f ts -> At <$> fact f <*> traverse term ts
       From f g -> From <$> fact f <*> fact g

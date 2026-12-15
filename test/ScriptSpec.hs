@@ -7,7 +7,6 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (Assertion, assertFailure, testCase, (@?=))
 
 import Encode qualified
-import Kernel.Thm (Logic (..))
 import Kernel.Tree (embed)
 import Script.Elaborate (Scope (..))
 import Script.Elaborate qualified as Elaborate
@@ -75,21 +74,21 @@ tests :: TestTree
 tests =
   testGroup
     "scripts"
-    [ testCase "MarkovNil is explicit and checked again when switching modes" $ do
-        let source = Text.unlines
+    [ testCase "Markov needs an explicit premise" $ do
+        let definitions =
               [ "define succeeds(c) := exists k. Eval k Nil c Nil"
-              , "theorem run : forall c. not (not succeeds(c)) -> succeeds(c)"
-              , "proof intro c possible exact MarkovNil[c] possible qed"
+              , "define mp() := forall c. not (not succeeds(c)) -> succeeds(c)"
               ]
-            file "main.px" = pure (Just "import search")
-            file "search.px" = pure (Just source)
-            file _ = pure Nothing
-        first <- loadMoreWith WithMarkov file 100000 mempty "main.px"
-        (_, cache) <- either (assertFailure . Text.unpack) pure first
-        loadMoreWith Base file 100000 cache "main.px" >>= \case
-          Left problem | "MarkovNil" `Text.isInfixOf` problem -> pure ()
-          Left problem -> assertFailure (Text.unpack problem)
-          Right _ -> assertFailure "reused a theorem checked with Markov"
+            explicit = definitions <>
+              [ "theorem run : mp() -> mp()"
+              , "proof intro h c possible exact h[c] possible qed"
+              ]
+            rejects source = case check source of
+              Left _ -> pure ()
+              Right _ -> assertFailure "proved Markov without a premise"
+        accepted explicit
+        rejects (definitions <> ["theorem run : mp() proof intro c h exact MarkovNil[c] h qed"])
+        rejects (explicit <> ["theorem unconditional : mp() proof exact run qed"])
     , testCase "introduction and use of a hypothesis" $
         accepted ["theorem t : forall x. x = A -> x = A proof intro x h exact h qed"]
     , testCase "a conjunction is proved in parts" $

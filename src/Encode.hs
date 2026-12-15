@@ -8,7 +8,7 @@
 -- @Pair@ has a variable somewhere in it. A bound variable is the number
 -- of binders between it and its own. A proof is a rule of "Kernel.Thm"
 -- with its arguments in order, hints left out, and for named proofs
--- a binary table index. MarkovNil cites the checker's fixed list key.
+-- a binary table index.
 module Encode
   ( term
   , formula
@@ -106,7 +106,6 @@ citing aTerm closedFormula body cite = go
       Fold p args d -> node "Fold" <$> sequence [pure (predicate p), list <$> traverse aTerm args, go d]
       Unfold d -> node "Unfold" <$> traverse go [d]
       EvalRun budget env code -> pure (node "EvalRun" [count budget, env, code])
-      MarkovNil -> pure (node "Cite" [list ["MarkovNil"]])
       Cited _ d -> go d
 
 bundle :: Proof -> Tree
@@ -117,7 +116,7 @@ encodeBundle :: Bundle -> Tree
 encodeBundle (Bundle entries root) =
   bareList [bareList [count key :. encodeBody sub | (key, sub) <- entries], encodeBody root]
 
--- | A proof needing no user citations. MarkovNil still needs the built-in entry.
+-- | A proof needing no citations.
 -- Each proof it cites comes once, as in 'bundle', as the proof of a
 -- hypothesis that is discharged around all that comes after it, and is
 -- assumed where it was cited. What each proves is found by checking it
@@ -127,11 +126,8 @@ encodeBundle (Bundle entries root) =
 --
 -- > ImpE (ImpI p1 (ImpE (ImpI p2 (.. d ..)) d2)) d1
 standalone :: Proof -> Either Error Tree
-standalone = standaloneWith defaultLogic
-
-standaloneWith :: Logic -> Proof -> Either Error Tree
-standaloneWith logic whole = do
-  proved <- traverse closedEntry (checkEntriesWith logic cited)
+standalone whole = do
+  proved <- traverse closedEntry (checkEntries cited)
   let statements = Map.map (formula . (.concl)) proved
       assumed = Map.map (\p -> node "Assume" [p]) statements
       encoded = citing termOnce closedOnce bodyOnce (assumed Map.!)
@@ -181,7 +177,7 @@ data Theorem = Theorem
 theorem :: Thm -> Theorem
 theorem thm =
   Theorem
-    (first (\(Error rule _) -> rule) (standaloneWith thm.requires thm.proof))
+    (first (\(Error rule _) -> rule) (standalone thm.proof))
     (bundle thm.proof)
     (formula thm.concl)
 
@@ -190,7 +186,6 @@ theorem thm =
 verdict :: Either Error Sequent -> Tree
 verdict = \case
   Right s -> node "Proved" [list (sort (map formula (Set.toList s.hyps))), formula s.concl]
-  Left (Error "MarkovNil: disabled" _) -> node "Refused" ["Cite"]
   Left (Error rule _) -> node "Refused" [Atom (Text.takeWhile (/= ':') rule)]
 
 -- | A number in binary, lowest bit first. Nothing below zero.

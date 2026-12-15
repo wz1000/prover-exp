@@ -28,7 +28,9 @@ import Kernel.Code
 import Kernel.Formula
 import Kernel.Thm
 import Kernel.Tree
+import Markov (citation, markovNil)
 import Recheck (recheck)
+import Recheck qualified
 import Script.Load
 import Script.Run (Context (..))
 
@@ -72,7 +74,7 @@ replay :: Loaded -> Assertion
 replay loaded = forM_ loaded.proved $ \(name, thm) ->
   assertEqual (Text.unpack name)
     (Right (Sequent thm.hyps thm.concl))
-    (either (Left . show) Right (checkWith thm.requires thm.proof))
+    (either (Left . show) Right (check thm.proof))
 
 -- | The file's theorems are proved, down to its last, on no hypotheses.
 rests :: (FilePath -> IO Loaded) -> FilePath -> Text -> TestTree
@@ -89,7 +91,6 @@ checks verify theories file lastOne = testCase file $ do
   fmap fst (listToMaybe theorems) @?= Just lastOne
   forM_ theorems $ \(_, thm) -> do
     thm.hyps @?= mempty
-    thm.requires @?= Base
     verify thm
 
 -- | The same of a file written for a level, at another.
@@ -379,11 +380,11 @@ tests =
             case lookup "graph_induction_excludes_the_loop" file.proved of
               Just thm | Imp rule result <- thm.concl -> do
                 let given = Proof . ImpI rule
-                    leaf = given (Proof MarkovNil)
+                    leaf = list [Nil, list ["ImpI", Encode.formula rule, citation]]
                 Map.lookup "graphStatement" wrappers @?= Just (Encode.formula rule)
                 recheck maxBound base thm.proof @?= proved result
-                recheck budget base leaf @?= Right (list ["Refused", "Cite"])
-                recheck budget extended leaf @?= proved markovNil
+                Recheck.answer budget base leaf @?= Right (list ["Refused", "Cite"])
+                Recheck.answer budget extended leaf @?= proved markovNil
                 forM_ [base, extended] $ \checker -> do
                   recheck budget checker (given (Proof (Assume rule))) @?= proved rule
                   recheck budget checker (given (Proof (Assume Bot))) @?= refused
@@ -815,7 +816,6 @@ tests =
               Fold {} -> False
               Unfold {} -> False
               EvalRun {} -> False
-              MarkovNil -> False
               _ -> all pureTree rule
         case lookup "decidable_atoms_suffice_for_decidable_tree_equality" loaded.proved of
           Nothing -> assertFailure "missing derivation of decidable equality"
