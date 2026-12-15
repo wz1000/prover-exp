@@ -1,0 +1,526 @@
+-- One level up: the language at level 0, whose proofs fold evaluation and
+-- equality of types and of members at level 0, proves no bound on the
+-- Busy Beaver function of closed programs from the size of its own
+-- diagonal goedelAtLevelZero(w) on, by proofs made of the atoms of w and
+-- of the diagonal; and that the diagonal does not halt follows from the
+-- consistency of that language, which is proved with truth at level 1.
+--
+-- Its search for a proof of what is false among the trees made of the
+-- atoms of a stock u does not halt either. A proof of that language, made
+-- of the atoms of u, of a bound at a size from that of the search on,
+-- makes one made of them that the search does not halt. That there is no
+-- such proof would be the second incompleteness theorem for the language
+-- at level 0, which is not proved here.
+
+import ../Reflection/firstorderhigh
+import ../Incompleteness/found
+import threshold
+
+define provesAtLevelZero(proofs, d, p) :=
+  returns1(areAtLevelZero, proofs, True) /\ returns1(atLevelZero, d, True)
+  /\ returns1(checkBase, [proofs, d], Proved Nil p)
+
+define screenedAtLevelZero(d) := exists w. returns1(atLevelZero, d, w)
+
+define screenedAtLevelZeroWithin(t) :=
+  screenedAtLevelZero(t)
+  /\ (forall a r. t = a :: r -> screenedAtLevelZero(a))
+  /\ (forall a b r. t = a :: b :: r -> screenedAtLevelZero(b))
+  /\ (forall a b c r. t = a :: b :: c :: r -> screenedAtLevelZero(c))
+
+theorem atLevelZero_returns_within : forall t. screenedAtLevelZeroWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { evaluate_by_cases closed atLevelZero }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { split
+        { intro a b r same have never := atom same contradiction }
+        { intro a b c r same have never := atom same contradiction }
+      }
+    }
+  }
+  { cases forHead as [headJudged headFirst headSecond headThird]
+    cases forTail as [tailJudged tailFirst tailSecond tailThird]
+    split
+    { have shape1 := a_tree_is_a_pair_or_not[tail]
+      cases shape1 as [x1 rest1 isTail]
+      { cases tailFirst isTail as [w1 ran1]
+        have shape2 := a_tree_is_a_pair_or_not[rest1]
+        cases shape2 as [x2 rest2 isRest1]
+        { rewrite isRest1 in isTail
+          cases tailSecond isTail as [w2 ran2]
+          have shape3 := a_tree_is_a_pair_or_not[rest2]
+          cases shape3 as [x3 rest3 isRest2]
+          { rewrite isRest2 in isTail
+            cases tailThird isTail as [w3 ran3]
+            rewrite isTail
+            evaluate_by_cases closed atLevelZero
+          }
+          { rewrite isTail
+            evaluate_by_cases closed atLevelZero
+          }
+        }
+        { rewrite isTail
+          evaluate_by_cases closed atLevelZero
+        }
+      }
+      { evaluate_by_cases closed atLevelZero }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headJudged
+      }
+      { split
+        { intro a b r same
+          cases same as [sameHead sameTail]
+          exact tailFirst sameTail
+        }
+        { intro a b c r same
+          cases same as [sameHead sameTail]
+          exact tailSecond sameTail
+        }
+      }
+    }
+  }
+qed
+
+theorem atLevelZero_returns : forall d. exists w. returns1(atLevelZero, d, w)
+proof
+  intro d
+  cases atLevelZero_returns_within[d] as [whole first second third]
+  exact whole
+qed
+
+theorem areAtLevelZero_returns : forall proofs. exists w. returns1(areAtLevelZero, proofs, w)
+proof
+  intro proofs
+  induction proofs as head tail forHead forTail
+  { evaluate_by_cases closed areAtLevelZero }
+  { cases forTail as [w2 ran2]
+    have shape := a_tree_is_a_pair_or_not[head]
+    cases shape as [label body1 isHead]
+    { cases atLevelZero_returns[body1] as [w1 ran1]
+      rewrite isHead
+      evaluate_by_cases closed areAtLevelZero atLevelZero
+    }
+    { evaluate_by_cases closed areAtLevelZero }
+  }
+qed
+
+-- A proof that a leads to what is false, with one of a whatever is
+-- cited, makes one of what is false.
+theorem a_refutation_at_level_zero_and_a_proof_make_a_contradiction :
+  forall proofs d e a.
+    provesAtLevelZero(proofs, d, Imp a Bot) -> returns1(atLevelZero, e, True)
+    -> (forall table. returns3(checkGiven, table, Nil, e, Proved Nil a))
+    -> provesAtLevelZero(proofs, ImpE d e, Bot)
+proof
+  intro proofs d e a refuting eAtZero eChecks
+  cases refuting as [allOk isAtZero checking]
+  cases checking as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [d, checkGiven, table, Nil] bodyA (Proved Nil (Imp a Bot)) as lastRun
+  have ran : returns3(checkGiven, table, Nil, d, Proved Nil (Imp a Bot)) { evaluate }
+  have built : returns2(checkAll, Nil, proofs, table) { evaluate }
+  have eRan := eChecks[table]
+  split
+  { exact allOk }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+notation haltProof(c, v, height, count) :=
+  ExI (Ex (Atomic Evaluates [Bound 1, Const Nil, Const c, Bound 0])) (Const height)
+    (ExI (Atomic Evaluates [Const height, Const Nil, Const c, Bound 0]) (Const v) (EvalRun count Nil c))
+
+-- What the language at level 0 proves of a program not halting is so:
+-- else the run of the program would make with it a proof of what is
+-- false.
+theorem what_the_language_at_level_zero_proves_does_not_halt :
+  forall proofs d c. provesAtLevelZero(proofs, d, itLoops(c)) -> not halts(c)
+proof
+  intro proofs d c refuting halting1
+  cases halting1 as [k v run]
+  cases every_halting_program_is_proved_to_halt run as [height count proving]
+  have whatever := what_is_proved_citing_nothing_is_proved_whatever_is_cited proving
+  cases whatever as [eWith eChecks]
+  have eAtZero : returns1(atLevelZero, haltProof(c, v, height, count), True) { evaluate }
+  have contradicting := a_refutation_at_level_zero_and_a_proof_make_a_contradiction refuting eAtZero eChecks
+  cases contradicting as [allOk isAtZero checking]
+  exact the_language_at_level_zero_is_consistent allOk isAtZero checking
+qed
+
+-- Some False when t is a proof of the language at level 0, with the proofs
+-- it cites, that the program does not halt, from no hypotheses; None
+-- otherwise.
+def refutingAtLevelZero = fun c t ->
+  case t of
+    { [proofs, d] ->
+        if both (areAtLevelZero proofs) (atLevelZero d)
+          then
+            (case checkBase t of
+              { Proved g p -> if g == [] then (if p == loopsFormula c then Some False else None) else None
+              ; _ -> None
+              })
+          else None
+    ; _ -> None
+    }
+
+-- Returns when it finds, among the trees made of the atoms of w and of the
+-- program, a proof of the language at level 0 that the program does not
+-- halt. Else it searches for ever.
+def haltsIfRefutedAtLevelZero = fun w c ->
+  case search (refutingAtLevelZero c) (w :: c) of
+    { t :: a -> (case refutingAtLevelZero c t of { Some b -> b }) }
+
+notation refuterAtLevelZero(w) :=
+  Clo [w] code[x, w](haltsIfRefutedAtLevelZero w (App (Quote x) (Quote x)))
+
+notation goedelAtLevelZero(w) := App (Quote refuterAtLevelZero(w)) (Quote refuterAtLevelZero(w))
+
+theorem refutingAtLevelZero_returns : forall c t. exists a. returns2(refutingAtLevelZero, c, t, a)
+proof
+  intro c t
+  have shape1 := a_tree_is_a_pair_or_not[t]
+  cases shape1 as [x1 rest1 isT]
+  { have shape2 := a_tree_is_a_pair_or_not[rest1]
+    cases shape2 as [x2 rest2 isRest1]
+    { cases areAtLevelZero_returns[x1] as [w1 ran1]
+      cases atLevelZero_returns[x2] as [w2 ran2]
+      cases the_checker_always_returns[t] as [w3 ran3 result3]
+      rewrite isRest1 in isT
+      rewrite isT in ran3
+      rewrite isT
+      cases result3 as [g p isProved gShaped pShaped]
+      { rewrite isProved in ran3
+        evaluate_by_cases closed refutingAtLevelZero areAtLevelZero atLevelZero checkBase
+      }
+      { find w3 = Refused why as isRefused
+        rewrite isRefused in ran3
+        evaluate_by_cases closed refutingAtLevelZero areAtLevelZero atLevelZero checkBase
+      }
+    }
+    { rewrite isT
+      evaluate_by_cases closed refutingAtLevelZero
+    }
+  }
+  { evaluate_by_cases closed refutingAtLevelZero }
+qed
+
+theorem what_refuting_at_level_zero_finds_is_a_proof_that_it_loops :
+  forall c t b.
+    returns2(refutingAtLevelZero, c, t, Some b)
+    -> exists proofs d. t = [proofs, d] /\ provesAtLevelZero(proofs, d, itLoops(c))
+proof
+  intro c t b ran
+  cases ran as [level running]
+  symex running depth 8 opaque areAtLevelZero atLevelZero checkBase
+  have isT : t = t { reflexivity }
+  find [proofs1, d1] = whole as parts
+  exists proofs1 d1
+  split
+  { reflexivity }
+  { split
+    { evaluate }
+    { split
+      { evaluate }
+      { evaluate }
+    }
+  }
+qed
+
+theorem a_proof_at_level_zero_that_it_loops_refutes_it :
+  forall c proofs d.
+    provesAtLevelZero(proofs, d, itLoops(c)) -> returns2(refutingAtLevelZero, c, [proofs, d], Some False)
+proof
+  intro c proofs d proving
+  cases proving as [allOk isAtZero checking]
+  evaluate
+qed
+
+theorem the_test_of_refuting_at_level_zero :
+  forall c.
+    exists test.
+      answers(test)
+      /\ (forall t a. returns2(refutingAtLevelZero, c, t, a) -> returns1(test, t, a))
+      /\ (forall t a. returns1(test, t, a) -> returns2(refutingAtLevelZero, c, t, a))
+      /\ returns1(refutingAtLevelZero, c, test)
+proof
+  intro c
+  have made : exists test. returns1(refutingAtLevelZero, c, test) { evaluate }
+  cases made as [test making]
+  have relating := a_function_given_its_first_argument making
+  exists test
+  split
+  { intro t
+    cases refutingAtLevelZero_returns[c, t] as [a ran]
+    exists a
+    cases relating[t, a] as [forth back]
+    exact forth ran
+  }
+  { split
+    { intro t a ran
+      cases relating[t, a] as [forth back]
+      exact forth ran
+    }
+    { split
+      { intro t a ran
+        cases relating[t, a] as [forth back]
+        exact back ran
+      }
+      { exact making }
+    }
+  }
+qed
+
+theorem haltsIfRefutedAtLevelZero_returns_what_the_search_finds :
+  forall w c test t b.
+    returns1(refutingAtLevelZero, c, test) -> returns2(search, test, w :: c, t :: b)
+    -> returns2(refutingAtLevelZero, c, t, Some b) -> returns2(haltsIfRefutedAtLevelZero, w, c, b)
+proof
+  intro w c test t b making searching ran
+  cases making as [level calling]
+  symex calling depth 2
+  evaluate
+qed
+
+theorem the_diagonal_at_level_zero_halts_when_its_search_returns :
+  forall w v. returns2(haltsIfRefutedAtLevelZero, w, goedelAtLevelZero(w), v) -> halts(goedelAtLevelZero(w))
+proof
+  intro w v ran
+  have whole : evaluates(Nil, goedelAtLevelZero(w), v) { evaluate }
+  cases whole as [k run]
+  exists k v
+  exact run
+qed
+
+theorem the_diagonal_at_level_zero_halts_only_when_its_search_finds_a_refutation :
+  forall w.
+    halts(goedelAtLevelZero(w)) -> exists t v. returns2(refutingAtLevelZero, goedelAtLevelZero(w), t, Some v)
+proof
+  intro w halting1
+  cases halting1 as [k v run]
+  symex run depth 6 opaque search refutingAtLevelZero
+  find Eval levelR [tree1, program1] bodyR (Some v) as refuted
+  exists tree1 v
+  evaluate
+qed
+
+-- So it does not halt: if it did, the language at level 0 would prove it
+-- does not.
+theorem the_diagonal_at_level_zero_does_not_halt : forall w. not halts(goedelAtLevelZero(w))
+proof
+  intro w halting1
+  cases the_diagonal_at_level_zero_halts_only_when_its_search_finds_a_refutation[w] halting1
+    as [t v refuted]
+  cases what_refuting_at_level_zero_finds_is_a_proof_that_it_loops refuted as [proofs d isT proving]
+  exact what_the_language_at_level_zero_proves_does_not_halt proving halting1
+qed
+
+-- And no proof of that language made of the atoms of w and of the
+-- diagonal says so: the search would find one, and the diagonal would
+-- halt.
+theorem that_the_diagonal_at_level_zero_loops_is_not_proved_by_its_atoms :
+  forall w proofs d.
+    returns2(madeOf, w :: goedelAtLevelZero(w), [proofs, d], True)
+    -> not provesAtLevelZero(proofs, d, itLoops(goedelAtLevelZero(w)))
+proof
+  intro w proofs d isMade proving
+  have refuted := a_proof_at_level_zero_that_it_loops_refutes_it proving
+  cases the_test_of_refuting_at_level_zero[goedelAtLevelZero(w)] as [test answering toTest fromTest makingTest]
+  have tested := toTest refuted
+  cases the_search_finds_a_tree_made_of_the_atoms answering isMade tested as [t2 b2 searching tested2]
+  have ran2 := fromTest tested2
+  have returned := haltsIfRefutedAtLevelZero_returns_what_the_search_finds makingTest searching ran2
+  have halting1 := the_diagonal_at_level_zero_halts_when_its_search_returns returned
+  exact the_diagonal_at_level_zero_does_not_halt[w] halting1
+qed
+
+theorem an_instance_at_level_zero_and_a_proof_of_its_premise_prove_its_conclusion :
+  forall proofs d e q c a r.
+    provesAtLevelZero(proofs, d, All q) -> returns2(instantiate, Const c, q, Imp a r)
+    -> returns1(atLevelZero, e, True) -> (forall table. returns3(checkGiven, table, Nil, e, Proved Nil a))
+    -> provesAtLevelZero(proofs, ImpE (AllE (Const c) d) e, r)
+proof
+  intro proofs d e q c a r proving filled eAtZero eChecks
+  cases proving as [allOk isAtZero checking]
+  cases checking as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [d, checkGiven, table, Nil] bodyA (Proved Nil (All q)) as lastRun
+  have ran : returns3(checkGiven, table, Nil, d, Proved Nil (All q)) { evaluate }
+  have built : returns2(checkAll, Nil, proofs, table) { evaluate }
+  have eRan := eChecks[table]
+  split
+  { exact allOk }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+-- A proof of the language at level 0 of a bound at a size at least that
+-- of a program that does not halt, made of the atoms of a stock with those
+-- of the rules used, of the test and of the program, makes one made of
+-- them that the program does not halt.
+theorem a_bound_at_level_zero_proves_that_a_small_program_loops :
+  forall u c s b proofs d.
+    not halts(c)
+    -> returns2(madeOf, u, boundTags(), True) -> returns2(madeOf, u, c, True)
+    -> returns1(isNumber, s, True) -> returns1(isNumber, b, True)
+    -> sizeAtMost(c, s)
+    -> returns2(madeOf, u, [proofs, d], True)
+    -> provesAtLevelZero(proofs, d, boundFormula(s, b))
+    -> exists proofs1 d1.
+         returns2(madeOf, u, [proofs1, d1], True) /\ provesAtLevelZero(proofs1, d1, itLoops(c))
+proof
+  intro u c s b proofs d never stocked cMade sNumber bNumber sized made proving
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[b, c, Nil]) as [v found run]
+  { have halting1 : halts(c) {
+      exists b v
+      exact run
+    }
+    exfalso
+    exact never halting1
+  }
+  { find returns3(evalAt, b, Nil, c, None) as nothing
+    have quiet := a_small_program_without_a_value_at_the_depth_is_quiet sized nothing
+    cases quiet as [k run]
+    cases the_parts_are_made_of_the_atoms_the_pair_is stocked as [allEMade rest1]
+    cases the_parts_are_made_of_the_atoms_the_pair_is rest1 as [quietMade tagsU]
+    have sMade := what_is_made_of_S_and_Z_is_made_of_the_stock tagsU (a_number_is_made_of_S_and_Z sNumber)
+    have bMade := what_is_made_of_S_and_Z_is_made_of_the_stock tagsU (a_number_is_made_of_S_and_Z bNumber)
+    have tagsAgain := tagsU
+    cases tagsAgain as [level3 tagging]
+    symex tagging depth 100 opaque occurs
+    have codeMade : returns2(madeOf, u, quietCode(s, b, c), True) { evaluate }
+    have trueMade : returns2(madeOf, u, True, True) { evaluate }
+    cases a_value_within_the_stock_is_proved_by_running tagsU codeMade trueMade run
+      as [height count premiseMade premised]
+    have premiseAtZero : returns1(atLevelZero, ranProof(quietCode(s, b, c), True, height, count), True) {
+      evaluate
+    }
+    cases premised as [premiseWith premiseChecks]
+    exists proofs (ImpE (AllE (Const c) d) ranProof(quietCode(s, b, c), True, height, count))
+    split
+    { cases the_parts_are_made_of_the_atoms_the_pair_is made as [proofsMade restMade]
+      cases the_parts_are_made_of_the_atoms_the_pair_is restMade as [dMade nilMade]
+      evaluate
+    }
+    { exact
+        an_instance_at_level_zero_and_a_proof_of_its_premise_prove_its_conclusion proving
+          the_bound_at_a_program[s, b, c] premiseAtZero premiseChecks
+    }
+  }
+qed
+
+-- So the language at level 0 proves no bound from the size of its own
+-- diagonal on, by proofs made of the atoms of w and of the diagonal.
+theorem no_bound_is_proved_at_level_zero_from_the_stock_at_the_size_of_its_diagonal :
+  forall w s b proofs d.
+    returns2(madeOf, w :: goedelAtLevelZero(w), boundTags(), True)
+    -> returns1(isNumber, s, True) -> returns1(isNumber, b, True)
+    -> sizeAtMost(goedelAtLevelZero(w), s)
+    -> returns2(madeOf, w :: goedelAtLevelZero(w), [proofs, d], True)
+    -> not provesAtLevelZero(proofs, d, boundFormula(s, b))
+proof
+  intro w s b proofs d stocked sNumber bNumber sized made proving
+  cases a_pair_is_made_of_the_atoms_of_its_parts[w, goedelAtLevelZero(w)] as [wMade gMade]
+  have looping :=
+    a_bound_at_level_zero_proves_that_a_small_program_loops
+      the_diagonal_at_level_zero_does_not_halt[w] stocked gMade sNumber bNumber sized made proving
+  cases looping as [proofs1 d1 made1 proving1]
+  exact that_the_diagonal_at_level_zero_loops_is_not_proved_by_its_atoms[w, proofs1, d1] made1 proving1
+qed
+
+-- Its search for a proof of what is false.
+
+-- Some True when t is a proof of the language at level 0, with the proofs
+-- it cites, of what is false, from no hypotheses; None otherwise.
+def contradictingAtLevelZero = fun t ->
+  case t of
+    { [proofs, d] ->
+        if both (areAtLevelZero proofs) (atLevelZero d)
+          then
+            (case checkBase t of
+              { Proved g p -> if g == [] then (if p == Bot then Some True else None) else None
+              ; _ -> None
+              })
+          else None
+    ; _ -> None
+    }
+
+def haltsIfContradictedAtLevelZero = fun w ->
+  case search contradictingAtLevelZero w of
+    { t :: a -> (case contradictingAtLevelZero t of { Some b -> b }) }
+
+notation searchAtLevelZero(w) := App (Quote haltsIfContradictedAtLevelZero) (Quote w)
+
+theorem what_the_search_at_level_zero_finds_is_a_proof_of_what_is_false :
+  forall t b.
+    returns1(contradictingAtLevelZero, t, Some b)
+    -> exists proofs d. t = [proofs, d] /\ provesAtLevelZero(proofs, d, Bot)
+proof
+  intro t b ran
+  cases ran as [level running]
+  symex running depth 8 opaque areAtLevelZero atLevelZero checkBase
+  have isT : t = t { reflexivity }
+  find [proofs1, d1] = whole as parts
+  exists proofs1 d1
+  split
+  { reflexivity }
+  { split
+    { evaluate }
+    { split
+      { evaluate }
+      { evaluate }
+    }
+  }
+qed
+
+theorem the_search_at_level_zero_halts_only_on_a_contradiction :
+  forall w. halts(searchAtLevelZero(w)) -> exists t b. returns1(contradictingAtLevelZero, t, Some b)
+proof
+  intro w halting
+  cases halting as [k v run]
+  symex run depth 4 opaque search contradictingAtLevelZero
+  find Eval levelC [tree1] bodyC (Some v) as found
+  exists tree1 v
+  evaluate
+qed
+
+theorem the_search_at_level_zero_does_not_halt : forall w. not halts(searchAtLevelZero(w))
+proof
+  intro w halting1
+  cases the_search_at_level_zero_halts_only_on_a_contradiction[w] halting1 as [t b found]
+  cases what_the_search_at_level_zero_finds_is_a_proof_of_what_is_false found
+    as [proofs d isT proving]
+  cases proving as [allOk isAtZero checking]
+  exact the_language_at_level_zero_is_consistent[proofs, d] allOk isAtZero checking
+qed
+
+-- So a bound at a size from that of the search on, proved at level 0 from
+-- a stock with the atoms of the search, makes a proof from it that the
+-- language at level 0 is consistent.
+theorem a_bound_at_level_zero_makes_a_proof_of_its_consistency :
+  forall u s b proofs d.
+    returns2(madeOf, u, boundTags(), True) -> returns2(madeOf, u, searchAtLevelZero(u), True)
+    -> returns1(isNumber, s, True) -> returns1(isNumber, b, True)
+    -> sizeAtMost(searchAtLevelZero(u), s)
+    -> returns2(madeOf, u, [proofs, d], True)
+    -> provesAtLevelZero(proofs, d, boundFormula(s, b))
+    -> exists proofs1 d1.
+         returns2(madeOf, u, [proofs1, d1], True)
+         /\ provesAtLevelZero(proofs1, d1, itLoops(searchAtLevelZero(u)))
+proof
+  intro u s b proofs d stocked searchMade sNumber bNumber sized made proving
+  exact
+    a_bound_at_level_zero_proves_that_a_small_program_loops
+      the_search_at_level_zero_does_not_halt[u] stocked searchMade sNumber bNumber sized made proving
+qed

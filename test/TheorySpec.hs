@@ -1003,6 +1003,10 @@ tests =
             "theories/Base/BusyBeaver/least.px"
             "no_bound_is_proved_by_the_atoms_of_the_least_diagonal_from_its_size_on"
         , rests theories "theories/Base/BusyBeaver/names.px" "no_bound_over_any_names_from_13508462_atoms_on"
+        , rests
+            theories
+            "theories/Base/BusyBeaver/levelzero.px"
+            "a_bound_at_level_zero_makes_a_proof_of_its_consistency"
         ]
     ]
   where
