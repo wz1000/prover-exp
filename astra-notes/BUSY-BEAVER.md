@@ -132,4 +132,26 @@ $$
 
 How fast $G_n(n)$ grows is an external estimate and is not proved here. With $H_{\alpha+\beta}=H_\alpha\circ H_\beta$ for Cantor normal forms, $H^{H_{\varepsilon_0}}_a$ is $H_{\varepsilon_0\cdot a}$. So $G_k$ is near $H_{\varepsilon_0^{k+1}}$ and the diagonal near $H_{\varepsilon_0^\omega}$, up to shifts of index. Nor is it proved in PX that the diagonal eventually exceeds $H_{\varepsilon_0}$.
 
-A bound from induction along the [Veblen terms](../theories/Shared/Ordinals/phi.px), up to φ(ω,0) at level 0 or φ(ε₀,0) at level 1, would need fundamental sequences for those terms. It would also need a proof that their members lie below the term in the term order. Neither exists yet.
+**Along the Veblen terms.** [phihardy](../theories/Shared/Ordinals/phihardy.px) gives fundamental sequences for the [terms of phi](../theories/Shared/Ordinals/phi.px). A term is a list of principal terms `a :: x`, each standing for $\varphi(a,x)$, none greater than the one before. No `x` is `[b :: z]` with `a` below `b`. As below ε₀ only the last principal term $\varphi(a,x)$ changes, and `phiOf` puts every $\varphi$ in normal form.
+
+* $\varphi(0,0)=1$ steps down to 0.
+* If $x$ is 0 or $x'+1$, then $\varphi(0,x)[n]$ is $\varphi(0,x')$ taken $n$ times. For an index $a$ other than 0, $\varphi(a,x)[n]$ applies $\varphi(b,\cdot)$ $k$ times to 0 or to $\varphi(a,x')+1$.
+* A program `step` gives the index $b$ below $a$ and the count $k$. Over the numbers $b=a-1$ and $k=n$. Over the notations below ε₀, $(b,k)$ is $(a-1,n)$ for a successor $a$ and $(a[n],1)$ for a limit.
+* For a limit $x$, $\varphi(a,x)[n]=\varphi(a,x[n])$.
+
+The diagonal at φ(ω,0) is $n\mapsto H_{\varphi(n,0)}(n)$. The diagonal at φ(ε₀,0) is $n\mapsto H_{\varphi(\mathrm{tower}(n),0)}(n)$.
+
+`the_fundamental_sequences_step_below` holds for any linear order of indices whose atoms are least and any such step. It states that every term steps down to a term below it in the term order, with no greater first principal term. `what_steps_along_an_inductive_order_keeps_its_property` restates the family argument for induction along any order (`inductionAlong` of [orders](../theories/Shared/Ordinals/orders.px)). Then:
+
+| Theorem | Induction used | Level |
+| --- | --- | --- |
+| `phi_hardy_returns_a_numeral_below_phi_omega_zero` and `phi_hardy_at_phi_omega_zero_returns_a_numeral` | `transfinite_induction_up_to_phi_omega_zero` of [phiinduction](../theories/Shared/Ordinals/phiinduction.px) | Statements, families and the induction all at level 0 |
+| `phi_hardy_returns_a_numeral_below_phi_epsilon_zero_zero` and `phi_hardy_at_phi_epsilon_zero_zero_returns_a_numeral` in [phihardyhigh](../theories/Shared/Ordinals/phihardyhigh.px) | `transfinite_induction_up_to_phi_epsilon_zero_zero` of [phihigh](../theories/Shared/Ordinals/phihigh.px) | The statements and the family are of level 0. The induction they use is stated for families of level 0 and proved in phihigh from induction at level 1 along the indices |
+
+[phibound](../theories/Shared/BusyBeaver/phibound.px) computes the constants in PX:
+
+$$
+BB_{PX}(n+25737)\ \ge\ H_{\varphi(n,0)}(n),\qquad BB_{PX}(n+30713)\ \ge\ H_{\varphi(\mathrm{tower}(n),0)}(n).
+$$
+
+How these diagonals compare with $H_{\varepsilon_0}$ and with one another is external and not proved in PX. So is which theories fail to prove them total. Monotonicity in $n$ and $H_a\le H_b$ eventually for $a$ below $b$ are not proved at any of these ordinals. They need the usual relation of reaching one notation from another by steps at a fixed $n$, and its interaction with every case of the fundamental sequences.
