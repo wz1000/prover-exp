@@ -109,6 +109,11 @@ order and slots by PX programs that apply themselves, decoding codes to terms, c
 them, and [Levels/EpsilonTrees](Shared/Difference/Levels/EpsilonTrees.agda) by tree programs that run machines
 on work lists of codes in a loop whose fuel the codes bound, so that at every level below ε₀ the classes are
 related as at ω for PX programs and for tree programs with no hypothesis.
+[Levels/EpsilonExponents](Shared/Difference/Levels/EpsilonExponents.agda) builds the power block of ω^a over any
+decidable well-founded strict total order of exponents with a least element and codes, and
+[Levels/EpsilonVeblen](Shared/Difference/Levels/EpsilonVeblen.agda) instantiates it with the Veblen normal forms
+and presents every ordinal below Γ₀ by the Cantor exponents of its Veblen normal form, with its normal form;
+there the classes are related as at ω given tree or PX programs comparing its codes, which are not written.
 
 ## Checking it
 
