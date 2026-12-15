@@ -56,8 +56,10 @@ computes, the Markov classes are the K classes whose family is a PX program.
 bounds Kolmogorov complexity with PX as the machine and the length of names by each other, and
 [PX/Names](Shared/Difference/Omega/PX/Names.agda) carries Markov tests between the two kinds of names.
 [PX/Transfer](Shared/Difference/Omega/PX/Transfer.agda) proves that the classes pass to any machine
-with computable translations to and from PX that keep what programs compute and lengthen them
-by a constant.
+with computable translations to and from PX that preserve runs and have size bounds PX can apply.
+[PX/AlphabetCost](Shared/Difference/Omega/PX/AlphabetCost.agda) rules out constant additive
+overhead from PX pairs to binary bits. [PX/BitLength](Shared/Difference/Omega/PX/BitLength.agda)
+instantiates the general theorem for PX measured by a binary serialization.
 [Histories](Shared/Difference/Histories.agda), [Budget](Shared/Difference/Budget.agda) and
 [Requirement](Shared/Difference/Requirement.agda) check parts of the [presentation arguments](../astra-notes/PRESENTATIONS.md);
 Requirement checks one requirement of the separation against the reports of one bounded test.

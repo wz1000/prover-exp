@@ -71,6 +71,8 @@ The size of an unsettled program is a [cutoff for provable Busy Beaver bounds](B
 
 A pure conversion to and from `Natural` uses bijective base 1,112,064 over Unicode scalar values. It swaps the first 23 ranks with the ranks of the reserved spellings, keeping the displaced strings available. [Tests](../test/KernelSpec.hs) cover large codes, the scalar gap, the empty string, NUL, and distinct Unicode spellings. Proof checking does not construct the big integers, expand names to unary trees or retain a process-wide intern table.
 
+The preservation argument for existing proof trees is by inspection of the Haskell representation. Replace each leaf by `Symbol (fromText name)`, leaving pairs and variables alone. Reading the spelling recovers the input in both branches of `fromText`. The private fallback constructor prevents a second representation of a reserved name. Thus equality and ordering agree recursively, including the order of hypotheses. Every opcode pattern tests the same spelling, and the evaluator charges the same steps. Substitution and clause instantiation commute with the replacement, so the same rule applications give the same sequents. This argument concerns replay on finite inputs within resource limits. It is separate from the Agda results.
+
 Single runs of the base CLI with GHC 9.10.3 and `+RTS -s -M5000m -A8m -F1.4` gave the following measurements. Maximum residency is live heap as reported by the RTS, in MiB.
 
 | Proof | Text leaves | Compact tags | Live heap before | Live heap after |
@@ -79,6 +81,8 @@ Single runs of the base CLI with GHC 9.10.3 and `+RTS -s -M5000m -A8m -F1.4` gav
 | [Stream enumeration](../theories/Shared/Search/enumeration.px) | 8.8 s | 9.4 s | 499 | 516 |
 
 The three-state script was unchanged. The enumeration comparison includes moving the cover lemma to a shared import. These runs suggest a benefit for instruction dispatch, with little evidence of a general memory improvement.
+
+There is also a [mathematical cost of choosing the alphabet](OMEGA.md#pairs-and-bits). For the fourteen-symbol Agda program numbering, four bits suffice for a leaf label. The checked serialization uses `6n + 5` bits for `n` pairs. Even a clever compiler preserving just the answers cannot always manage `n + c` bits. The difference matters when transferring a theorem between machines.
 
 ### What if programs could read the codes?
 
