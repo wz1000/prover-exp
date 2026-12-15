@@ -19,7 +19,7 @@ open import Shared.Difference.Finite
 open import Shared.Difference.Omega.Programs using (diagonal; reached)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin; zero; suc)
-open import Data.List using (List; []; _∷_; length)
+open import Data.List using (List; []; _∷_; length; replicate)
 open import Data.Maybe using (just)
 open import Data.Nat as ℕ using (ℕ; _≤_; _<_)
 open import Data.Nat.DivMod using (_mod_)
@@ -60,86 +60,85 @@ parityOf (ℕ.zero ∷ T) = flip (parityOf T)
 parityOf (ℕ.suc _ ∷ T) = zero
 
 -- Vectors, compared lexicographically.
-private
-  lex-irrefl : ∀ {k} {v : Vec ℕ k} → v ⊏ v → ⊥
-  lex-irrefl {v = a ∷ v} (inj₁ lt) = ℕₚ.<-irrefl refl lt
-  lex-irrefl {v = a ∷ v} (inj₂ (_ , rest)) = lex-irrefl rest
+lex-irrefl : ∀ {k} {v : Vec ℕ k} → v ⊏ v → ⊥
+lex-irrefl {v = a ∷ v} (inj₁ lt) = ℕₚ.<-irrefl refl lt
+lex-irrefl {v = a ∷ v} (inj₂ (_ , rest)) = lex-irrefl rest
 
-  lex-trans : ∀ {k} {u v w : Vec ℕ k} → u ⊏ v → v ⊏ w → u ⊏ w
-  lex-trans {u = []} {[]} {[]} () _
-  lex-trans {u = a ∷ u} {b ∷ v} {c ∷ w} (inj₁ x) (inj₁ y) = inj₁ (ℕₚ.<-trans x y)
-  lex-trans {u = a ∷ u} {b ∷ v} {c ∷ w} (inj₁ x) (inj₂ (refl , _)) = inj₁ x
-  lex-trans {u = a ∷ u} {b ∷ v} {c ∷ w} (inj₂ (refl , _)) (inj₁ y) = inj₁ y
-  lex-trans {u = a ∷ u} {b ∷ v} {c ∷ w} (inj₂ (refl , x)) (inj₂ (refl , y)) = inj₂ (refl , lex-trans x y)
+lex-trans : ∀ {k} {u v w : Vec ℕ k} → u ⊏ v → v ⊏ w → u ⊏ w
+lex-trans {u = []} {[]} {[]} () _
+lex-trans {u = a ∷ u} {b ∷ v} {c ∷ w} (inj₁ x) (inj₁ y) = inj₁ (ℕₚ.<-trans x y)
+lex-trans {u = a ∷ u} {b ∷ v} {c ∷ w} (inj₁ x) (inj₂ (refl , _)) = inj₁ x
+lex-trans {u = a ∷ u} {b ∷ v} {c ∷ w} (inj₂ (refl , _)) (inj₁ y) = inj₁ y
+lex-trans {u = a ∷ u} {b ∷ v} {c ∷ w} (inj₂ (refl , x)) (inj₂ (refl , y)) = inj₂ (refl , lex-trans x y)
 
-  lex? : ∀ {k} (v w : Vec ℕ k) → Dec (v ⊏ w)
-  lex? [] [] = no λ ()
-  lex? (a ∷ v) (b ∷ w) with a ℕ.<? b | a ℕ.≟ b | lex? v w
-  ... | yes lt | _ | _ = yes (inj₁ lt)
-  ... | no _ | yes eq | yes rest = yes (inj₂ (eq , rest))
-  ... | no ne | yes _ | no ne′ = no λ { (inj₁ lt) → ne lt ; (inj₂ (_ , rest)) → ne′ rest }
-  ... | no ne | no ne′ | _ = no λ { (inj₁ lt) → ne lt ; (inj₂ (eq , _)) → ne′ eq }
+lex? : ∀ {k} (v w : Vec ℕ k) → Dec (v ⊏ w)
+lex? [] [] = no λ ()
+lex? (a ∷ v) (b ∷ w) with a ℕ.<? b | a ℕ.≟ b | lex? v w
+... | yes lt | _ | _ = yes (inj₁ lt)
+... | no _ | yes eq | yes rest = yes (inj₂ (eq , rest))
+... | no ne | yes _ | no ne′ = no λ { (inj₁ lt) → ne lt ; (inj₂ (_ , rest)) → ne′ rest }
+... | no ne | no ne′ | _ = no λ { (inj₁ lt) → ne lt ; (inj₂ (eq , _)) → ne′ eq }
 
-  lex-cmp : ∀ {k} (v w : Vec ℕ k) → v ⊏ w ⊎ v ≡ w ⊎ w ⊏ v
-  lex-cmp [] [] = inj₂ (inj₁ refl)
-  lex-cmp (a ∷ v) (b ∷ w) with <-cmp a b
-  ... | tri< lt _ _ = inj₁ (inj₁ lt)
-  ... | tri> _ _ gt = inj₂ (inj₂ (inj₁ gt))
-  ... | tri≈ _ refl _ with lex-cmp v w
-  ...   | inj₁ lt = inj₁ (inj₂ (refl , lt))
-  ...   | inj₂ (inj₁ refl) = inj₂ (inj₁ refl)
-  ...   | inj₂ (inj₂ gt) = inj₂ (inj₂ (inj₂ (refl , gt)))
+lex-cmp : ∀ {k} (v w : Vec ℕ k) → v ⊏ w ⊎ v ≡ w ⊎ w ⊏ v
+lex-cmp [] [] = inj₂ (inj₁ refl)
+lex-cmp (a ∷ v) (b ∷ w) with <-cmp a b
+... | tri< lt _ _ = inj₁ (inj₁ lt)
+... | tri> _ _ gt = inj₂ (inj₂ (inj₁ gt))
+... | tri≈ _ refl _ with lex-cmp v w
+...   | inj₁ lt = inj₁ (inj₂ (refl , lt))
+...   | inj₂ (inj₁ refl) = inj₂ (inj₁ refl)
+...   | inj₂ (inj₂ gt) = inj₂ (inj₂ (inj₂ (refl , gt)))
 
-  lex-acc : ∀ {k} (v : Vec ℕ k) → Acc _⊏_ v
-  lex-acc [] = acc λ { {[]} () }
-  lex-acc (a ∷ v) = outer a (<-wellFounded a) v (lex-acc v)
-    where
-      outer : ∀ {k} a → Acc ℕ._<_ a → (v : Vec ℕ k) → Acc _⊏_ v → Acc _⊏_ (a ∷ v)
-      outer a (acc da) = inner
-        where
-          inner : ∀ v → Acc _⊏_ v → Acc _⊏_ (a ∷ v)
-          inner v (acc dv) = acc λ
-            { {b ∷ w} (inj₁ lt) → outer b (da lt) w (lex-acc w)
-            ; {_ ∷ w} (inj₂ (refl , lt)) → inner w (dv lt) }
+lex-acc : ∀ {k} (v : Vec ℕ k) → Acc _⊏_ v
+lex-acc [] = acc λ { {[]} () }
+lex-acc (a ∷ v) = outer a (<-wellFounded a) v (lex-acc v)
+  where
+    outer : ∀ {k} a → Acc ℕ._<_ a → (v : Vec ℕ k) → Acc _⊏_ v → Acc _⊏_ (a ∷ v)
+    outer a (acc da) = inner
+      where
+        inner : ∀ v → Acc _⊏_ v → Acc _⊏_ (a ∷ v)
+        inner v (acc dv) = acc λ
+          { {b ∷ w} (inj₁ lt) → outer b (da lt) w (lex-acc w)
+          ; {_ ∷ w} (inj₂ (refl , lt)) → inner w (dv lt) }
 
-  -- Between v and v with the last coefficient raised by one there is nothing.
-  stepped : ∀ {k} (v : Vec ℕ (ℕ.suc k)) → v ⊏ atFinal ℕ.suc v
-  stepped {ℕ.zero} (a ∷ []) = inj₁ ≤-refl
-  stepped {ℕ.suc k} (a ∷ v) = inj₂ (refl , stepped v)
+-- Between v and v with the last coefficient raised by one there is nothing.
+stepped : ∀ {k} (v : Vec ℕ (ℕ.suc k)) → v ⊏ atFinal ℕ.suc v
+stepped {ℕ.zero} (a ∷ []) = inj₁ ≤-refl
+stepped {ℕ.suc k} (a ∷ v) = inj₂ (refl , stepped v)
 
-  next : ∀ {k} {v w : Vec ℕ (ℕ.suc k)} → v ⊏ w → atFinal ℕ.suc v ≡ w ⊎ atFinal ℕ.suc v ⊏ w
-  next {ℕ.zero} {a ∷ []} {b ∷ []} (inj₁ lt) with m≤n⇒m<n∨m≡n lt
-  ... | inj₁ far = inj₂ (inj₁ far)
-  ... | inj₂ refl = inj₁ refl
-  next {ℕ.zero} {a ∷ []} {b ∷ []} (inj₂ (_ , ()))
-  next {ℕ.suc k} {a ∷ v} {b ∷ w} (inj₁ lt) = inj₂ (inj₁ lt)
-  next {ℕ.suc k} {a ∷ v} {.a ∷ w} (inj₂ (refl , rest)) with next rest
-  ... | inj₁ eq = inj₁ (cong (a ∷_) eq)
-  ... | inj₂ lt = inj₂ (inj₂ (refl , lt))
+next : ∀ {k} {v w : Vec ℕ (ℕ.suc k)} → v ⊏ w → atFinal ℕ.suc v ≡ w ⊎ atFinal ℕ.suc v ⊏ w
+next {ℕ.zero} {a ∷ []} {b ∷ []} (inj₁ lt) with m≤n⇒m<n∨m≡n lt
+... | inj₁ far = inj₂ (inj₁ far)
+... | inj₂ refl = inj₁ refl
+next {ℕ.zero} {a ∷ []} {b ∷ []} (inj₂ (_ , ()))
+next {ℕ.suc k} {a ∷ v} {b ∷ w} (inj₁ lt) = inj₂ (inj₁ lt)
+next {ℕ.suc k} {a ∷ v} {.a ∷ w} (inj₂ (refl , rest)) with next rest
+... | inj₁ eq = inj₁ (cong (a ∷_) eq)
+... | inj₂ lt = inj₂ (inj₂ (refl , lt))
 
-  -- A vector whose last coefficient is positive has the one below it as predecessor.
-  lowered : ∀ {k} (v : Vec ℕ (ℕ.suc k)) t → final v ≡ ℕ.suc t → atFinal ℕ.pred v ⊏ v
-  lowered {ℕ.zero} (a ∷ []) t refl = inj₁ ≤-refl
-  lowered {ℕ.suc k} (a ∷ v) t eq = inj₂ (refl , lowered v t eq)
+-- A vector whose last coefficient is positive has the one below it as predecessor.
+lowered : ∀ {k} (v : Vec ℕ (ℕ.suc k)) t → final v ≡ ℕ.suc t → atFinal ℕ.pred v ⊏ v
+lowered {ℕ.zero} (a ∷ []) t refl = inj₁ ≤-refl
+lowered {ℕ.suc k} (a ∷ v) t eq = inj₂ (refl , lowered v t eq)
 
-  raised : ∀ {k} (v : Vec ℕ (ℕ.suc k)) t → final v ≡ ℕ.suc t → atFinal ℕ.suc (atFinal ℕ.pred v) ≡ v
-  raised {ℕ.zero} (a ∷ []) t refl = refl
-  raised {ℕ.suc k} (a ∷ v) t eq = cong (a ∷_) (raised v t eq)
+raised : ∀ {k} (v : Vec ℕ (ℕ.suc k)) t → final v ≡ ℕ.suc t → atFinal ℕ.suc (atFinal ℕ.pred v) ≡ v
+raised {ℕ.zero} (a ∷ []) t refl = refl
+raised {ℕ.suc k} (a ∷ v) t eq = cong (a ∷_) (raised v t eq)
 
-  nothingBelow : ∀ {k} (v : Vec ℕ k) → v ⊏ nought → ⊥
-  nothingBelow (a ∷ v) (inj₁ ())
-  nothingBelow (a ∷ v) (inj₂ (refl , rest)) = nothingBelow v rest
+nothingBelow : ∀ {k} (v : Vec ℕ k) → v ⊏ nought → ⊥
+nothingBelow (a ∷ v) (inj₁ ())
+nothingBelow (a ∷ v) (inj₂ (refl , rest)) = nothingBelow v rest
 
-  nonzero : ∀ {k} (v : Vec ℕ k) → v ≡ nought ⊎ nought ⊏ v
-  nonzero [] = inj₁ refl
-  nonzero (ℕ.zero ∷ v) with nonzero v
-  ... | inj₁ refl = inj₁ refl
-  ... | inj₂ lt = inj₂ (inj₂ (refl , lt))
-  nonzero (ℕ.suc a ∷ v) = inj₂ (inj₁ (ℕ.s≤s ℕ.z≤n))
+nonzero : ∀ {k} (v : Vec ℕ k) → v ≡ nought ⊎ nought ⊏ v
+nonzero [] = inj₁ refl
+nonzero (ℕ.zero ∷ v) with nonzero v
+... | inj₁ refl = inj₁ refl
+... | inj₂ lt = inj₂ (inj₂ (refl , lt))
+nonzero (ℕ.suc a ∷ v) = inj₂ (inj₁ (ℕ.s≤s ℕ.z≤n))
 
-  flipFlip : ∀ c → flip (flip c) ≡ c
-  flipFlip zero = refl
-  flipFlip (suc zero) = refl
+flipFlip : ∀ c → flip (flip c) ≡ c
+flipFlip zero = refl
+flipFlip (suc zero) = refl
 
 module Order where
   infix 4 _≺_
@@ -496,3 +495,19 @@ module Stacked (n : ℕ) where
 
 normal : ∀ {T} (st : Stack T) (sorted : Sorted T) → Form.Normal (cantor st sorted)
 normal {T} st sorted = record { slots = double (length T) ; slot = slot ; at = λ n → Stacked.at n st sorted }
+
+-- ω^k, one block.
+power : ℕ → Presentation
+power k = cantor (bottom k) tt
+
+-- ω·(k + 1), k + 1 blocks ω.
+times : ∀ k → Stack (replicate (ℕ.suc k) 1)
+times ℕ.zero = bottom 1
+times (ℕ.suc k) = over 1 (times k)
+
+timesSorted : ∀ k → Sorted (replicate (ℕ.suc k) 1)
+timesSorted ℕ.zero = tt
+timesSorted (ℕ.suc k) = ≤-refl , timesSorted k
+
+multiple : ℕ → Presentation
+multiple k = cantor (times k) (timesSorted k)

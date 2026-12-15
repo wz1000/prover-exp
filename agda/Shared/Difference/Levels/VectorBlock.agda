@@ -89,7 +89,6 @@ finalOf : ∀ {k} f (v : Vec ℕ (suc k)) → final (atFinal f v) ≡ f (final v
 finalOf {zero} f (a ∷ []) = refl
 finalOf {suc k} f (a ∷ v) = finalOf f v
 
-
 colour : ∀ {k} → Vec ℕ (suc k) → Fin 2
 colour v = final v mod 2
 

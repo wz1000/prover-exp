@@ -70,6 +70,8 @@ import Shared.Difference.Examples
 import Shared.Difference.Finite
 import Shared.Difference.Histories
 import Shared.Difference.Levels.Cantor
+import Shared.Difference.Levels.CantorPX
+import Shared.Difference.Levels.CantorTrees
 import Shared.Difference.Levels.Classes
 import Shared.Difference.Levels.Decoded
 import Shared.Difference.Levels.Examples

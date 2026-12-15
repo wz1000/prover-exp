@@ -87,7 +87,9 @@ one PX program for every presentation whose order and slots programs compute on 
 give those programs at ω·2 and ω². [Levels/VectorBlock](Shared/Difference/Levels/VectorBlock.agda) gives a
 power block whose ranks are vectors compared lexicographically, and
 [Levels/Cantor](Shared/Difference/Levels/Cantor.agda) presents every ordinal below ω^ω in Cantor normal form,
-with its normal form.
+with its normal form; [Levels/CantorTrees](Shared/Difference/Levels/CantorTrees.agda) and
+[Levels/CantorPX](Shared/Difference/Levels/CantorPX.agda) compute its order and slots by tree and PX programs,
+so that at every such level, ω·k and ω^k among them, the classes are related as at ω with no hypothesis.
 
 ## Checking it
 
