@@ -2,19 +2,21 @@ import ../../../theories/Markov/Checking/markovextension
 import ../../../theories/Conditional/Incompleteness/packetresult
 
 theorem a_fixed_diagonal_for_evaluation_with_markov :
-  exists g. returns1(packetGoedel, checkMarkov, g)
+  markovNil() -> exists g. returns1(packetGoedel, checkMarkov, g)
     /\ (forall proofs d. not provesWithMarkov(proofs, d, itLoops(g)))
     /\ (spareAtoms() -> not halts(g) /\ (forall proofs d. not provesWithMarkov(proofs, d, itHalts(g))))
 proof
-  exact a_fixed_diagonal_under_markov MarkovNil
+  intro mp
+  exact a_fixed_diagonal_under_markov mp
 qed
 
 theorem one_fixed_diagonal_for_both_fragments :
-  exists g. returns1(packetGoedel, checkMarkov, g)
+  markovNil() -> exists g. returns1(packetGoedel, checkMarkov, g)
     /\ (forall proofs d. not provesInEither(proofs, d, itLoops(g)))
     /\ (spareAtoms() -> not halts(g) /\ (forall proofs d. not provesInEither(proofs, d, itHalts(g))))
 proof
-  cases a_fixed_diagonal_for_evaluation_with_markov as [g made noLoops other]
+  intro mp
+  cases a_fixed_diagonal_for_evaluation_with_markov mp as [g made noLoops other]
   exists g
   split { exact made }
   { split

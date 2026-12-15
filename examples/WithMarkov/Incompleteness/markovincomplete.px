@@ -1,30 +1,31 @@
 import ../../../theories/Conditional/Incompleteness/markovsecond
 
 theorem incompleteness_with_markov :
-  forall w.
+  markovNil() -> forall w.
     not halts(markovGoedel(w))
     /\ (forall proofs d.
           returns2(madeOf, w :: markovGoedel(w), [proofs, d], True)
           -> not (provesWithMarkov(proofs, d, itHalts(markovGoedel(w)))
                   \/ provesWithMarkov(proofs, d, itLoops(markovGoedel(w)))))
 proof
-  intro w
+  intro mp w
   split
-  { exact (the_markov_program_does_not_halt MarkovNil)[w] }
-  { exact (the_markov_program_is_not_settled_by_its_atoms MarkovNil)[w] }
+  { exact (the_markov_program_does_not_halt mp)[w] }
+  { exact (the_markov_program_is_not_settled_by_its_atoms mp)[w] }
 qed
 
 theorem no_uniform_proof_finder_with_markov :
-  forall f.
+  markovNil() -> forall f.
     not (forall c. exists proofs d.
       applies(f, c, [proofs, d])
       /\ (provesWithMarkov(proofs, d, itHalts(c)) \/ provesWithMarkov(proofs, d, itLoops(c))))
 proof
-  exact no_program_finds_markov_proofs_settling_halting MarkovNil
+  intro mp
+  exact no_program_finds_markov_proofs_settling_halting mp
 qed
 
 theorem conditional_second_incompleteness_with_markov :
-  forall w g u h fs.
+  markovNil() -> forall w g u h fs.
     g = markovGoedel(w) -> u = w :: g
     -> returns2(madeOf, u, theTags(), True)
     -> returns2(madeOf, u, markovContradiction(u), True)
@@ -34,10 +35,10 @@ theorem conditional_second_incompleteness_with_markov :
        /\ (forall proofs d. returns2(madeOf, u, [proofs, d], True)
              -> not provesWithMarkov(proofs, d, itLoops(markovContradiction(u))))
 proof
-  intro w g u h fs isG isU tagged searchMade hMade step
+  intro mp w g u h fs isG isU tagged searchMade hMade step
   split
-  { exact (the_markov_consistency_sentence_is_true MarkovNil)[u, fs] }
-  { exact (the_markov_consistency_sentence_is_not_proved_if_the_step_is MarkovNil)[w, g, u, h]
+  { exact (the_markov_consistency_sentence_is_true mp)[u, fs] }
+  { exact (the_markov_consistency_sentence_is_not_proved_if_the_step_is mp)[w, g, u, h]
       isG isU tagged searchMade hMade step
   }
 qed

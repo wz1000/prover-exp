@@ -1,13 +1,14 @@
 import ../../../theories/Markov/Checking/markovnil
 
-theorem markov_for_nil : markovNil()
+theorem markov_for_nil : markovNil() -> markovNil()
 proof
-  exact MarkovNil
+  intro mp
+  exact mp
 qed
 
 theorem recover_nil :
-  forall c. not (not evaluates(Nil, c, Nil)) -> evaluates(Nil, c, Nil)
+  markovNil() -> forall c. not (not evaluates(Nil, c, Nil)) -> evaluates(Nil, c, Nil)
 proof
-  intro c possible
-  exact markov_for_nil[c] possible
+  intro mp c possible
+  exact (markov_for_nil mp)[c] possible
 qed

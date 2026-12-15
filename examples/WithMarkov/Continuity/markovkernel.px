@@ -1,23 +1,25 @@
 import ../../Conditional/Continuity/diagonal
-import markovrule
 
-theorem markov_for_evaluation : markovForEvaluation()
+theorem markov_for_evaluation : markovNil() -> markovForEvaluation()
 proof
-  exact any_depth_gives_numeric_markov (raw_from_nil markov_for_nil)
+  intro mp
+  exact any_depth_gives_numeric_markov (raw_from_nil mp)
 qed
 
 theorem continuity :
-  forall h f j.
+  markovNil() -> forall h f j.
     h in baireMap at 0 -> f in natToNat at 0 -> j in Nat at 0
     -> exists a n. returns2(h, f, j, a) /\ fixesCoordinate(h, f, j, a, n)
 proof
-  exact continuity_with_markov markov_for_evaluation
+  intro mp
+  exact continuity_with_markov (markov_for_evaluation mp)
 qed
 
 theorem prefix_continuity :
-  forall h f k.
+  markovNil() -> forall h f k.
     h in baireMap at 0 -> f in natToNat at 0 -> k in Nat at 0
     -> exists n. fixesPrefix(h, f, k, n)
 proof
-  exact prefix_continuity_with_markov markov_for_evaluation
+  intro mp
+  exact prefix_continuity_with_markov (markov_for_evaluation mp)
 qed

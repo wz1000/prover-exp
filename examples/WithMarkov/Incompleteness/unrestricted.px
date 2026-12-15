@@ -1,42 +1,48 @@
 import ../../../theories/Conditional/Incompleteness/markovstock
 
-theorem every_markov_diagonal_loops : forall w. not halts(markovGoedel(w))
+theorem every_markov_diagonal_loops : markovNil() -> forall w. not halts(markovGoedel(w))
 proof
-  exact the_markov_program_does_not_halt MarkovNil
+  exact the_markov_program_does_not_halt
 qed
 
-notation markovDiagonalSentence() := statementOf every_markov_diagonal_loops
-
 theorem the_markov_diagonal_sentence_is_true_and_undecided :
-  forall fs.
-    trueIn(Nil, fs, markovDiagonalSentence())
-    /\ (forall proofs d. not provesWithMarkov(proofs, d, markovDiagonalSentence()))
-    /\ (forall proofs d. not provesWithMarkov(proofs, d, Imp markovDiagonalSentence() Bot))
+  markovNil() -> exists sentence.
+    statementOf every_markov_diagonal_loops = Imp markovStatement sentence
+    /\ (forall fs. trueIn(Nil, fs, sentence)
+       /\ (forall proofs d. not provesWithMarkov(proofs, d, sentence))
+       /\ (forall proofs d. not provesWithMarkov(proofs, d, Imp sentence Bot)))
 proof
-  intro fs
-  have same : markovDiagonalSentence() = markovDiagonalSentence() { reflexivity }
-  find All body = whole as parts
-  have shapedG : shaped(markovDiagonalSentence()) { evaluate }
-  have shapedBody := the_body_of_a_universal_is_shaped[body] shapedG
-  have instances : forall w. returns2(instantiate, Const w, body, itLoops(markovGoedel(w))) {
-    intro w
-    evaluate
+  intro mp
+  have same : statementOf every_markov_diagonal_loops = statementOf every_markov_diagonal_loops {
+    reflexivity
   }
-  have holding : trueIn(Nil, fs, markovDiagonalSentence()) {
-    apply a_universal_with_true_constant_instances_is_true[body, fs] shapedBody
-    intro w
-    exists itLoops(markovGoedel(w))
-    split
-    { exact instances[w] }
-    { cases what_says_a_program_loops_is_true_exactly_when_it_does[fs, markovGoedel(w)]
-        as [forth back]
-      exact back every_markov_diagonal_loops[w]
+  find Imp premise (All body) = whole as parts
+  let sentence := All body
+  exists sentence
+  split { reflexivity }
+  { intro fs
+    have shapedG : shaped(sentence) { evaluate }
+    have shapedBody := the_body_of_a_universal_is_shaped[body] shapedG
+    have instances : forall w. returns2(instantiate, Const w, body, itLoops(markovGoedel(w))) {
+      intro w
+      evaluate
     }
-  }
-  split
-  { exact holding }
-  { split
-    { exact the_universal_markov_diagonal_is_unprovable[body] MarkovNil instances }
-    { exact a_true_sentence_has_no_markov_refutation[markovDiagonalSentence(), fs] MarkovNil shapedG holding }
+    have holding : trueIn(Nil, fs, sentence) {
+      apply a_universal_with_true_constant_instances_is_true[body, fs] shapedBody
+      intro w
+      exists itLoops(markovGoedel(w))
+      split
+      { exact instances[w] }
+      { cases what_says_a_program_loops_is_true_exactly_when_it_does[fs, markovGoedel(w)]
+          as [forth back]
+        exact back (every_markov_diagonal_loops mp)[w]
+      }
+    }
+    split
+    { exact holding }
+    { split
+      { exact the_universal_markov_diagonal_is_unprovable[body] mp instances }
+      { exact a_true_sentence_has_no_markov_refutation[sentence, fs] mp shapedG holding }
+    }
   }
 qed

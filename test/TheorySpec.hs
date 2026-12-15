@@ -76,15 +76,21 @@ replay loaded = forM_ loaded.proved $ \(name, thm) ->
 
 -- | The file's theorems are proved, down to its last, on no hypotheses.
 rests :: (FilePath -> IO Loaded) -> FilePath -> Text -> TestTree
-rests = restsWith Base
+rests = checks (const (pure ()))
 
-restsWith :: Logic -> (FilePath -> IO Loaded) -> FilePath -> Text -> TestTree
-restsWith required theories file lastOne = testCase file $ do
+conditional :: (FilePath -> IO Loaded) -> FilePath -> Text -> TestTree
+conditional = checks $ \thm -> case thm.concl of
+  Imp premise _ -> premise @?= markovNil
+  _ -> assertFailure "missing Markov premise"
+
+checks :: (Thm -> Assertion) -> (FilePath -> IO Loaded) -> FilePath -> Text -> TestTree
+checks verify theories file lastOne = testCase file $ do
   theorems <- (.proved) <$> theories file
   fmap fst (listToMaybe theorems) @?= Just lastOne
   forM_ theorems $ \(_, thm) -> do
     thm.hyps @?= mempty
-    thm.requires @?= required
+    thm.requires @?= Base
+    verify thm
 
 -- | The same of a file written for a level, at another.
 restsAt :: Int -> FilePath -> Text -> TestTree
@@ -197,7 +203,7 @@ heaviest =
             "theories/Shared/Reflection/typingsuccessor.px"
             "what_a_predicate_unfolds_to_is_true_at_level_two_exactly_when_it_is"
         , rests theories "theories/Base/Reflection/firstordertwo.px" "the_language_at_level_one_is_consistent"
-        , restsWith WithMarkov theories "examples/WithMarkov/Reflection/markovreflection.px" "consistency_with_markov_at_two"
+        , conditional theories "examples/WithMarkov/Reflection/markovreflection.px" "consistency_with_markov_at_two"
         ]
     , sharing "truth at level three" $ \theories ->
         [ rests
@@ -231,7 +237,7 @@ tests =
              in (All "n" . All "k" . All "j" . All "r" . All "v") (Imp (at I3) (at I2))
         , testCase "the proofs replay" (checked computability >>= replay)
         ]
-    , restsWith WithMarkov checked "examples/WithMarkov/Continuity/markovkernel.px" "prefix_continuity"
+    , conditional checked "examples/WithMarkov/Continuity/markovkernel.px" "prefix_continuity"
     , testGroup
         "types"
         [ proves types "nat_is_a_type" (EqType 0 TNat TNat)
@@ -931,10 +937,10 @@ tests =
         , rests theories "theories/Shared/Reflection/clauses.px" "unfold_returns_scoped"
         , rests theories "theories/Shared/Reflection/folding.px" "running_is_sound"
         , rests theories "theories/Conditional/Reflection/markovchecker.px" "markov_checker_is_consistent_with_evaluation"
-        , restsWith WithMarkov theories "examples/WithMarkov/Reflection/markovevaluation.px" "reflection_with_markov_for_evaluation"
-        , restsWith WithMarkov theories "examples/WithMarkov/Incompleteness/markovincomplete.px" "conditional_second_incompleteness_with_markov"
-        , restsWith WithMarkov theories "examples/WithMarkov/Incompleteness/unrestricted.px" "the_markov_diagonal_sentence_is_true_and_undecided"
-        , restsWith WithMarkov theories "examples/WithMarkov/Incompleteness/packetresult.px" "one_fixed_diagonal_for_both_fragments"
+        , conditional theories "examples/WithMarkov/Reflection/markovevaluation.px" "reflection_with_markov_for_evaluation"
+        , conditional theories "examples/WithMarkov/Incompleteness/markovincomplete.px" "conditional_second_incompleteness_with_markov"
+        , conditional theories "examples/WithMarkov/Incompleteness/unrestricted.px" "the_markov_diagonal_sentence_is_true_and_undecided"
+        , conditional theories "examples/WithMarkov/Incompleteness/packetresult.px" "one_fixed_diagonal_for_both_fragments"
         , rests
             theories
             "theories/Base/Reflection/levels.px"
