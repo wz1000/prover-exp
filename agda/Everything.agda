@@ -177,6 +177,7 @@ import Shared.Evaluation.Decision
 import Shared.Evaluation.Depth
 import Shared.Kernel.Bundle
 import Shared.Kernel.Certificates
+import Shared.Kernel.Discharge
 import Shared.Kernel.Parameters
 import Shared.Kernel.Renaming
 import Shared.Kernel.ReplayNames

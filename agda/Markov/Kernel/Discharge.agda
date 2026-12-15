@@ -2,14 +2,13 @@
 
 module Markov.Kernel.Discharge where
 
-open import Data.List using ([]; _∷_; _++_)
-open import Data.List.Relation.Unary.All using ([]; _∷_) renaming (All to Every)
+open import Data.List using ([])
+open import Data.List.Relation.Unary.All using () renaming (All to Every)
 open import Data.Maybe using (just)
 open import Data.Product using (Σ-syntax; _×_; _,_)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl)
-open import Relation.Nullary using (yes; no)
 
-open import Shared.Kernel.Equality as Equality using (_≟ᶠ_)
+open import Shared.Kernel.Assumptions using (module Hypotheses)
 open import Shared.Kernel.Rules as Rules
 open import Shared.Kernel.Step as Step using (fresh; checkMarkov; replay-derives; _⊦_)
 open import Shared.Kernel.Syntax as Syntax
@@ -18,42 +17,13 @@ open import Shared.Semantics.Model as Model using (⟦_⟧)
 
 private
   variable
-    g d h k : Hyps
+    g h : Hyps
     p : Fm 0
 
-  -- The translated context can contain extra copies of the axiom.
-  data Inserts : Hyps → Hyps → Set where
-    empty : Inserts [] []
-    keep : Inserts h g → Inserts (p ∷ h) (p ∷ g)
-    extra : Inserts h g → Inserts (markovNil ∷ h) g
-
-  join : Inserts h g → Inserts k d → Inserts (h ++ k) (g ++ d)
-  join empty b = b
-  join (keep a) b = keep (join a b)
-  join (extra a) b = extra (join a b)
-
-  remove : ∀ p → Inserts h g → Inserts (delete p h) (delete p g)
-  remove p empty = empty
-  remove p (keep {p = q} a) with q ≟ᶠ p
-  ... | yes _ = remove p a
-  ... | no _ = keep (remove p a)
-  remove p (extra a) with markovNil ≟ᶠ p
-  ... | yes _ = remove p a
-  ... | no _ = extra (remove p a)
+  open Hypotheses markovNil
 
   avoids : ∀ x → Inserts h g → Every (Fresh x) g → Every (Fresh x) h
-  avoids x empty [] = []
-  avoids x (keep a) (f ∷ fs) = f ∷ avoids x a fs
-  avoids x (extra a) fs = fresh x markovNil refl ∷ avoids x a fs
-
-  closed : Inserts h [] → delete markovNil h ≡ []
-  closed empty = refl
-  closed (extra a) = closed a
-
-  insert : ∀ {P : Fm 0 → Set} → P markovNil → Inserts h g → Every P g → Every P h
-  insert m empty [] = []
-  insert m (keep a) (p ∷ ps) = p ∷ insert m a ps
-  insert m (extra a) ps = m ∷ insert m a ps
+  avoids x = insert (fresh x markovNil refl)
 
   erase : g ⊢[ withMP ] p → Σ[ h ∈ Hyps ] Inserts h g × (h ⊢ p)
   erase markov = _ , extra empty , assume markovNil
@@ -108,7 +78,7 @@ private
 discharge : [] ⊢[ withMP ] p → [] ⊢ Imp markovNil p
 discharge d with erase d
 ... | h , a , u with impI markovNil u
-... | result rewrite closed a = result
+... | result rewrite cancel a = result
 
 conditional-proof : ∀ π → checkMarkov π ≡ just ([] ⊦ p) → [] ⊢ Imp markovNil p
 conditional-proof π ok = discharge (replay-derives π ok)

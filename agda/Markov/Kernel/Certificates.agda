@@ -5,11 +5,12 @@ module Markov.Kernel.Certificates where
 open import Data.List using ([])
 open import Data.Maybe using (just)
 open import Data.Product using (∃; _,_)
-open import Relation.Binary.PropositionalEquality using (_≡_)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Markov.Kernel.Discharge using (apply-markov; discharge)
 import Shared.Kernel.Bundle as Bundle
 open import Shared.Kernel.Certificates using (certificate; accepted)
+import Shared.Kernel.Discharge as Table
 open import Shared.Kernel.Rules
 open import Shared.Kernel.Step
 open import Shared.Kernel.Syntax
@@ -39,3 +40,7 @@ bundle-to-base b ok = to-base (Bundle.accepted withMP b ok)
 bundle-from-base : ∀ b → Bundle.checkBundle withoutMP b ≡ just ([] ⊦ Imp markovNil p) →
                    Proves withMP p
 bundle-from-base b ok = from-base (Bundle.accepted withoutMP b ok)
+
+discharge-citation : ∀ key b → Table.grant markovNil key b ≡ just ([] ⊦ p) →
+  Bundle.checkBundle withoutMP (Table.discharge markovNil key b) ≡ just ([] ⊦ Imp markovNil p)
+discharge-citation = Table.conditional markovNil (λ _ → refl)

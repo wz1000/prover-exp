@@ -52,6 +52,7 @@ forPairs motive = All (All (Imp (of (# 1F)) (Imp (of (# 0F)) (of (# 1F ∙ # 0F)
     of : Tm 2 → Fm 2
     of t = instantiateWith t motive
 
+-- The host kernel uses withoutMP. The extension is a subject of study.
 data Logic : Set where
   withoutMP withMP : Logic
 

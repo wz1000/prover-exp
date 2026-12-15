@@ -29,6 +29,10 @@ allows the fixed leaf. [Markov.Kernel.Discharge](Markov/Kernel/Discharge.agda) t
 a closed accepted theorem A to a base derivation of `Imp markovNil A`.
 [Markov.Kernel.Certificates](Markov/Kernel/Certificates.agda) translates accepted
 proofs in both directions and checks that the new certificates replay.
+[Table discharge](Shared/Kernel/Discharge.agda) leaves a bundle shared. It
+converts a granted citation to an assumption and an implication. The
+conversion preserves all verdicts under discharge exactly when the
+premise has no free variables.
 [Markov.Kernel.Results](Markov/Kernel/Results.agda) proves consistency and extraction
 for `Goal` constructively. Its `kernel-sound` theorem for arbitrary
 sequents takes external Markov as a parameter. The ordinal bounds for
