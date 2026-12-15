@@ -4,14 +4,14 @@ A string has a finite description. Haskell can list all the strings. A PX progra
 
 ## Separate tags, names and data
 
-The same three symbols `Nil`, `I` and `O` serve for both theorem references and free variables. Their positions in the syntax tell us which they are. A bound variable needs no fresh identifier at all.
+The same three symbols `Nil`, `I` and `O` can serve for both theorem references and free variables. Their positions in the syntax tell us which they are. A bound variable needs no fresh identifier at all.
 
 | Use | Representation | Status |
 | --- | --- | --- |
 | Instructions and distinguished values | Dedicated, finite tags | [23 spellings](../src/Kernel/Atom.hs) have dedicated constructors. Other leaves still exist. |
 | Bound variables | Distance to the binder | Already used by terms and compiled variables. Source spelling is a hint. |
 | Cited theorems | Local number in dependency order | [Implemented](../src/Kernel/Proof.hs). On the wire, 0 is `Nil`, 1 is `I :: Nil`, 2 is `O :: I :: Nil`. A source name authorizes no inference. |
-| Free proof variables | Local number in order of first use | [Implemented for numbered bundles](../src/Encode.hs). The original format and native proof builder still use names. |
+| Free proof variables | Local number in order of first use | A [PX program](../self/numbered.px) computes this from an ordinary bundle. The kernel and ordinary quotations still use names. |
 | Arbitrary data literals | For a finite core, tagged binary strings | A semantic change for existing PX. Scripts use literals as leaves, including in quoted programs. |
 
 The distinction between a variable and its value matters here. Coding the identifier in `Free x` as a number places no restriction on the tree substituted for it. Replacing a literal in `Const x` changes the very value being discussed.
@@ -26,14 +26,14 @@ This witnesses freshness even for tables supplied from outside. It uses one bit 
 
 ### Numbered proof variables
 
-In a script, quote a theorem with `numberedBundleOf`. The [encoder](../src/Encode.hs) visits the entries in order and then the root, allocating one number per distinct free name. It reuses that number in terms, hypotheses, motives and the eigenvariable fields of `AllI` and `ExE`. The following two proofs give exactly the same numbered certificate.
+[The example](../examples/Shared/Checking/bundle.px) quotes a theorem with `bundleOf` and passes the result to `numberBundle`. This is an experiment entirely in PX. The [program](../self/numbered.px) visits the entries in order and then the root, allocating one number per distinct free name. It reuses that number in terms, hypotheses, motives and the eigenvariable fields of `AllI` and `ExE`. The following two proofs give exactly the same numbered certificate.
 
 ```text
 AllI x (Refl (Free x))       ↦ AllI Nil (Refl (Free Nil))
 AllI y (Refl (Free y))       ↦ AllI Nil (Refl (Free Nil))
 ```
 
-Numbering each entry independently could turn two distinct hypotheses into the same one. The driver uses the very same table to compare open sequents, sorting the encoded hypotheses again and refusing to invent a number for a missing variable. Bound indices, literal trees, evaluation inputs and citation numbers stay put.
+Numbering each entry independently could turn two distinct hypotheses into the same one. The replay tests reuse the same name table to translate open sequents and check that no new name was needed. Bound indices, literal trees, evaluation inputs and citation numbers stay put.
 
 The [numbered PX checker](../self/numbered.px) recognizes [canonical binary indices](../self/keys.px) in the three variable positions. It accepts any such index, even a sparse one. Density is a property of the encoder. The original checker remains available because existing PX proofs inspect its program tree, down to the leaf count. PX builds the new checker by replacing direct quotations of the relevant functions in the old one. It leaves other quotations opaque, including the atom tests inside `clash`. A [test](../test/SelfSpec.hs) compares both resulting checker trees with a separate compilation changing exactly the guards in `Free`, `AllI` and `ExE`.
 
@@ -45,14 +45,14 @@ The [numbered PX checker](../self/numbered.px) recognizes [canonical binary indi
 checkBundle m (rename d) ≡ (sequent <$> checkBundle m d)
 ```
 
-Thus a refusal stays a refusal, and a proof of a closed sentence from no assumptions gives back precisely that sentence. The equation covers shadowed keys, failed references and unused bad entries. [Identifiers](../agda/Shared/Search/Identifiers.agda) instantiates it with the position of the first occurrence in any list of names. A name on the list has an index below its length. The proof extends that map injectively to names off the list so that the induction works under arbitrary binders. The host encoder only allocates numbers it uses.
+Thus a refusal stays a refusal, and a proof of a closed sentence from no assumptions gives back precisely that sentence. The equation covers shadowed keys, failed references and unused bad entries. [Identifiers](../agda/Shared/Search/Identifiers.agda) instantiates it with the position of the first occurrence in any list of names. A name on the list has an index below its length. The proof extends that map injectively to names off the list so that the induction works under arbitrary binders. The PX program only allocates numbers it uses.
 
 Two details matter in the proof.
 
 * [Renaming](../agda/Shared/Kernel/Renaming.agda) reflects equality of formulas. This makes deleting a discharged hypothesis commute with renaming. Otherwise a collision could silently discharge a different assumption. The same injection preserves every test of freshness.
 * A numerical name in Agda can itself be a definition slot. [Parameters](../agda/Shared/Kernel/Parameters.agda) proves that **any** substitution for free variables commutes with unfolding at the right arity, including all universe clauses. The temporary slots have already been filled when the substitution acts. At a wrong arity, replay refuses without needing that lemma.
 
-Agda reasons about typed syntax and a single failure result. The Haskell traversal, raw PX syntax validation, refusal labels and agreement between implementations are tested separately. The internal soundness results about the original checker continue to refer to that checker.
+Agda reasons about typed syntax and a single failure result. The PX traversal of `bundleOf` output, raw syntax validation, refusal labels and agreement between implementations are tested separately. The internal soundness results about the original checker continue to refer to that checker.
 
 ### What disappears from proof search?
 
@@ -173,14 +173,7 @@ Single runs of the base CLI with GHC 9.10.3 and `+RTS -s -M5000m -A8m -F1.4` gav
 
 The three-state script was unchanged. The enumeration comparison includes moving the cover lemma to a shared import. These runs suggest a benefit for instruction dispatch, with little evidence of a general memory improvement.
 
-For the separate free-variable experiment, the following single runs used `--no-markov` and `+RTS -s -M2300m -A8m -F1.4`. The replay columns include loading the checker and building all four [computability proofs](../theories/Shared/Computability/computability.px).
-
-| Certificate format | Load checker alone | Full replay | Allocated during full run | Peak live heap |
-| --- | ---: | ---: | ---: | ---: |
-| `--recheck self/check.px` | 0.047 s | 1.92 s | 17.37 GB | 11.97 MB |
-| `--recheck-numbered self/numbered.px` | 0.369 s | 2.35 s | 20.80 GB | 11.87 MB |
-
-Here GB and MB are decimal. Most of the extra elapsed time appears in loading the numbered checker, which constructs the variant once in PX. This small sample gives little information about very large proofs. Ordinary kernel replay uses neither interpreted checker.
+An early prototype numbering free variables in Haskell took 2.35 s to replay the four [computability proofs](../theories/Shared/Computability/computability.px) in PX, compared with 1.92 s for ordinary bundles. Both peaked at about 12 MB live. These single runs included loading the checkers. The current experiment computes the numbers in PX, so those timings only describe the prototype. Ordinary checking and `--recheck` use the original representation.
 
 There is also a [mathematical cost of choosing the alphabet](OMEGA.md#pairs-and-bits). For the fourteen-symbol Agda program numbering, four bits suffice for a leaf label. The checked serialization uses `6n + 5` bits for `n` pairs. Even a clever compiler preserving just the answers cannot always manage `n + c` bits. The difference matters when transferring a theorem between machines.
 

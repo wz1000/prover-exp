@@ -4,14 +4,14 @@ Suppose `d` proves `p`. Make a conjunction from two copies of `d`, then project 
 
 This separates two costs. The first is traversing the same proof repeatedly. The second is building multiple copies in the first place. They need different remedies.
 
-## One proof, three quotations
+## One proof, two quotations
 
 [The example](../examples/Shared/Checking/bundle.px) uses `swap` twice. PX proves the following by actually running its checker.
 
 ```text
-checkBase (bundleOf twice)                  ⇓ Proved Nil (statementOf twice)
-checkBase [Nil, proofOf twice]              ⇓ Proved Nil (statementOf twice)
-checkNumberedBase (numberedBundleOf twice)  ⇓ Proved Nil (statementOf twice)
+checkBase (bundleOf twice)                        ⇓ Proved Nil (statementOf twice)
+checkBase [Nil, proofOf twice]                    ⇓ Proved Nil (statementOf twice)
+checkNumberedBase (numberBundle (bundleOf twice)) ⇓ Proved Nil (statementOf twice)
 ```
 
 The first quotation is an ordered table and a root. Omitting the ordinary rules around the citations gives this picture.
@@ -24,7 +24,7 @@ The first quotation is an ordered table and a root. Omitting the ordinary rules 
 
 The second quotation introduces each closed lemma as a hypothesis and discharges it by implication introduction and application. A proof with open dependencies can use the table form. `proofOf` requires hypothesis-free cited lemmas. Existing results involving a single proof tree, including restrictions on the atoms of that tree, still have their original subject.
 
-The third quotation keeps the table and [numbers the free variables](ATOMS.md#numbered-proof-variables) throughout it and the root. `Free Nil` refers to variable zero even when `Cite Nil` refers to theorem zero. The tags distinguish the two uses. Both modes have a checker for each table format.
+The third line runs a [PX program](../self/numbered.px) on the first quotation. It keeps the table and [numbers the free variables](ATOMS.md#numbered-proof-variables) throughout it and the root. `Free Nil` refers to variable zero even when `Cite Nil` refers to theorem zero. The tags distinguish the two uses. Both modes have a checker for each table format.
 
 ## What a citation means
 

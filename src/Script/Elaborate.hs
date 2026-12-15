@@ -126,7 +126,6 @@ termIn shaping scope = go
         theorem <- proved name
         either (\rule -> refuse ("the proof of " <> name <> " is refused at " <> rule)) (pure . embed) theorem.proof
       TBundleOf name -> embed . (.certificate) <$> proved name
-      TNumberedBundleOf name -> embed . (.numbered) <$> proved name
       TStatementOf name -> embed . (.statement) <$> proved name
       TWild
         | shaping -> do

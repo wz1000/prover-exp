@@ -14,10 +14,10 @@ import System.IO (stderr)
 
 import Encode qualified
 import Kernel.Eval (Stop (..))
-import Kernel.Thm (Logic (..), Sequent (..), Thm, defaultLogic, share)
+import Kernel.Thm (Logic (..), Sequent (..), Thm, defaultLogic)
 import Kernel.Tree
 import Pretty qualified
-import Recheck (answer)
+import Recheck (recheck)
 import Script.Load (Loaded (..), loadAtWith)
 import Script.Run (Context (..), displayFormula)
 
@@ -45,21 +45,18 @@ main = getArgs >>= go defaultLogic False
       "--statements" : rest -> go logic True rest
       [file] -> () <$ run logic full (\_ _ -> pure ()) Nothing file
       ["--at", level, file] | [(n, "")] <- reads level -> () <$ run logic full (\_ _ -> pure ()) (Just n) file
-      [flag, checker, file] | flag == "--recheck" || flag == "--recheck-numbered" -> do
+      ["--recheck", checker, file] -> do
         self <- checked logic Nothing checker
-        let numbered = flag == "--recheck-numbered"
-            suffix = case logic of
-              Base -> "Base"
-              WithMarkov -> "Markov"
-            entry = (if numbered then "checkNumbered" else "check") <> suffix
+        let entry = case logic of
+              Base -> "checkBase"
+              WithMarkov -> "checkMarkov"
             lookupEntry key = Map.lookup key self.context.globals
-            fallback = if numbered then Nothing else lookupEntry "check"
-        case lookupEntry entry <|> fallback of
-          Nothing -> die (checker <> " does not define " <> Text.unpack entry)
+        case lookupEntry entry <|> lookupEntry "check" of
+          Nothing -> die (checker <> " does not define check")
           Just check -> do
-            proofs <- run logic full (again numbered check) Nothing file
+            proofs <- run logic full (again check) Nothing file
             putStrLn (show proofs <> " proofs checked again by " <> checker)
-      _ -> die "usage: prover-exp [--markov | --no-markov] [--statements] [--at LEVEL | --recheck CHECKER | --recheck-numbered CHECKER] FILE"
+      _ -> die "usage: prover-exp [--markov | --no-markov] [--statements] [--at LEVEL | --recheck CHECKER] FILE"
 
 checked :: Logic -> Maybe Int -> FilePath -> IO Loaded
 checked logic level file =
@@ -85,20 +82,15 @@ run logic full also level file = do
     put = Text.putStrLn . Pretty.render
 
 -- | Fail unless a checker written in the language proves the theorem too.
-again :: Bool -> Tree -> Text -> Thm -> IO ()
-again numbered check name thm = case answer maxBound check tree of
-  Right actual | Just actual == expected -> pure ()
+again :: Tree -> Text -> Thm -> IO ()
+again check name thm = case recheck maxBound check thm.proof of
+  Right answer | answer == expected -> pure ()
   Right (unlist -> Just ["Refused", Atom rule]) -> complain ("refuses " <> rule)
   Right _ -> complain "proves something else"
   Left Stuck -> complain "got stuck"
   Left Exhausted -> complain "ran out of steps"
   where
-    outcome = Right (Sequent thm.hyps thm.concl)
-    (tree, expected)
-      | numbered =
-          let (input, indices) = Encode.numberedBundle (share thm.proof)
-           in (input, Encode.numberedVerdict indices outcome)
-      | otherwise = (Encode.bundle thm.proof, Just (Encode.verdict outcome))
+    !expected = Encode.verdict (Right (Sequent thm.hyps thm.concl))
     complain what = die (Text.unpack (name <> ": the checker " <> what))
 
 textOf :: FilePath -> IO (Maybe Text)

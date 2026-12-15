@@ -2,7 +2,7 @@ module SelfSpec (tests) where
 
 import Control.Monad (foldM, forM_)
 import Data.Either (isLeft, isRight)
-import Data.List (find)
+import Data.List (find, sort)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -44,12 +44,16 @@ agrees self p = do
 numberedAgrees :: IO Globals -> Logic -> Bundle -> Assertion
 numberedAgrees self mode graph = do
   checker <- function self (if mode == Base then "checkNumberedBase" else "checkNumberedMarkov")
-  convert <- function self "numberBundle"
-  let (tree, names) = Encode.numberedBundle graph
-  answer budget convert (Encode.encodeBundle graph) @?= Right tree
-  case Encode.numberedVerdict names (checkBundleWith mode graph) of
-    Nothing -> assertFailure "the verdict mentions a variable absent from the proof"
-    Just expected -> answer budget checker tree @?= Right expected
+  convert <- function self "numberSyntax"
+  let number names input = case foldM (answer budget) convert [names, input] of
+        Right (tree :. labels) -> pure (tree, labels)
+        _ -> assertFailure "numberSyntax failed"
+      sorted ("Proved" :. (unlist -> Just hyps) :. rest) = "Proved" :. list (sort hyps) :. rest
+      sorted other = other
+  (tree, names) <- number Nil (Encode.encodeBundle graph)
+  (expected, final) <- number names (Encode.verdict (checkBundleWith mode graph))
+  assertEqual "a variable in the verdict was absent from the proof" names final
+  answer budget checker tree @?= Right (sorted expected)
 
 accepted, refused :: IO Globals -> String -> Proof -> TestTree
 accepted self name p = testCase name $ do
@@ -300,23 +304,35 @@ numbered programs =
             let value = list ["Const", "I" :. Nil]
             call "checkNumberedBase" (list ["Clash", list ["Refl", value]]) >>= (@?= list ["Refused", "Clash"])
         , testCase "variable numbering follows first use and leaves literal data untouched" $ do
-            let rename a b = fst (Encode.numberedBundle (share (refl (free a :. free b :. free a :. "x"))))
+            convert <- function programs "numberBundle"
+            let rename a b = answer budget convert (Encode.bundle (refl (free a :. free b :. free a :. "x")))
                 pair s t = list ["Pair", s, t]
                 first = variable Nil
                 second = variable ("I" :. Nil)
                 term = pair first (pair second (pair first (list ["Const", "x"])))
-            rename "x" "y" @?= list [Nil, list ["Refl", term]]
+            rename "x" "y" @?= Right (list [Nil, list ["Refl", term]])
             rename "x" "y" @?= rename "I" "Nil"
             assertBool "identified two variables" (rename "x" "y" /= rename "x" "x")
+        , testCase "binary carries and repeated names across citations" $ do
+            convert <- function programs "numberBundle"
+            let graph k ks = list [list [Nil :. reflexive k], foldr bothProofs (list ["Cite", Nil]) ks]
+                bothProofs i rest = list ["AndI", reflexive i, rest]
+                keys = ["I" :. Nil, "O" :. "I" :. Nil, Nil, "I" :. "I" :. Nil, "O" :. "O" :. "I" :. Nil]
+            answer budget convert (graph "a" ["b", "c", "a", "d", "e"]) @?= Right (graph Nil keys)
+        , testCase "syntax in constants, code and environments stays opaque" $ do
+            convert <- function programs "numberBundle"
+            let literal = list ["AllI", "x", reflexive "x"]
+                constant = list ["Refl", list ["Const", literal]]
+                run = list ["EvalRun", "I" :. Nil, literal, CQuote literal]
+                graph k = list [Nil, list ["AndI", run, list ["AndI", constant, bind k]]]
+            answer budget convert (graph "Const") @?= Right (graph Nil)
         , testCase "free identifiers agree across table entries, motives and open conclusions" $ do
             let g = Bundle [(0, Apply (Assume xIsA)), (1, Apply (Assume yIsB))]
                   (Apply (AndI (Cite 1) (Apply (AllI "y" (Cite 0)))))
                 h = Bundle [(0, Apply (Refl x))]
                   (Apply (Subst (Equal (bound IZ) x) (Cite 0) (Cite 0)))
                 j = share (roundTrip Evaluates [free "$0", x, CQuote y, free "$1"])
-                (_, names) = Encode.numberedBundle h
             mapM_ (numberedAgrees programs Base) [g, h, j]
-            Encode.numberedVerdict names (Right (Sequent mempty yIsB)) @?= Nothing
         ]
 
 tests :: TestTree

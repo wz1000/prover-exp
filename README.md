@@ -70,14 +70,6 @@ The default kernel adds the fixed [`MarkovNil` axiom](astra-notes/MARKOV-KERNEL.
 
 The [driver](app/Main.hs) loads imports, checks declarations, displays the file's own theorem names and prints `main` if in scope. `--statements` expands the names into their statements, abbreviating large trees. `--recheck` also runs the specified PX checker on each of those theorems with its dependencies and compares the resulting sequents. The larger theories can take minutes even without replay.
 
-To replay with binary free-variable identifiers, try
-
-```sh
-cabal run -v0 prover-exp -- --no-markov --recheck-numbered self/numbered.px theories/Shared/Computability/computability.px
-```
-
-The [quotation example](examples/Shared/Checking/bundle.px) proves that `checkNumberedBase` accepts `numberedBundleOf twice` with the same statement as the other two forms. The [numbered checker](self/numbered.px) also provides `checkNumberedMarkov`. The original checkers remain available for proofs about their exact program trees.
-
 For [a theory written relative to a level](theories/Shared/Ordinals/phihigher.px), try `cabal run -v0 prover-exp -- --at 3 theories/Shared/Ordinals/phihigher.px`. The [loader](src/Script/Load.hs) and [level translation](src/Surface/Level.hs) adjust judgments, explicit universe and predicate codes, patterns and tactics, then check the result again. This gives a family of separate derivations. A program can manipulate a numeral naming a level, but the kernel predicate in a particular formula has a static index.
 
 Agda 2.8.0 with standard library 2.4 checks the external results separately.
@@ -173,7 +165,7 @@ The evaluator, formula operations, clause generator and proof checker all have e
 | Raw PX tree | [`checkBase` or `checkMarkov`](self/check.px) checks earlier entries, then the main proof via `checkGiven`. A `Cite` looks up a prior verdict. | A program result `Proved hyps conclusion` or `Refused reason`. Termination, shape and fragment soundness are separate [internal theorems](astra-notes/RESULTS.md). |
 | Agda `ProofFor` and `Bundle` | [`Bundle.exact`](agda/Shared/Kernel/Bundle.agda) proves table replay agrees with [`Step.replay`](agda/Shared/Kernel/Step.agda) after expanding citations. | Neither mode accepts `Bot` without hypotheses. Ordinary-model validity for the extended checker assumes external Markov. [Extraction](agda/Markov/Kernel/Results.agda) for the supported goals is constructive. |
 
-`bundleOf t` quotes the complete input to the PX checker, `[table, root]`. [Encoding](src/Encode.hs) assigns binary indices starting at zero in dependency order. Theorem names stay in the source. `proofOf t` discharges references to closed lemmas by implication introduction and application. `statementOf t` exposes the formula. [This example](examples/Shared/Checking/bundle.px) proves by evaluation that `checkBase` accepts both `bundleOf twice` and `[Nil, proofOf twice]` with the same conclusion. Quotation alone produces data. This distinction matters for [second incompleteness](astra-notes/RESULTS.md#what-is-still-conditional).
+`bundleOf t` quotes the complete input to the PX checker, `[table, root]`. [Encoding](src/Encode.hs) assigns binary indices starting at zero in dependency order. Theorem names stay in the source. `proofOf t` discharges references to closed lemmas by implication introduction and application. `statementOf t` exposes the formula. [This example](examples/Shared/Checking/bundle.px) proves by evaluation that `checkBase` accepts both `bundleOf twice` and `[Nil, proofOf twice]` with the same conclusion. It also passes the ordinary bundle through [`numberBundle`](self/numbered.px), a PX program that assigns free variables binary identifiers, and checks the result in PX. Quotation alone produces data. This distinction matters for [second incompleteness](astra-notes/RESULTS.md#what-is-still-conditional).
 
 [Replay](src/Recheck.hs) uses the Haskell evaluator to run the PX checker, comparing verdicts up to hypothesis order. The PX checker must handle malformed input, including out-of-scope variables, bad rule arities, noncanonical terms and missing references. For instance [formula operations](self/formula.px) collapse closed pairs into `Const` and must do so again after substitution. [Lists](self/lists.px) implement the set operations and [definitions](self/definitions.px) reconstruct unfolded formulas as trees.
 
