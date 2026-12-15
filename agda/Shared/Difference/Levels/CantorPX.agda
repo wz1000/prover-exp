@@ -211,8 +211,8 @@ opaque
       step refl $ step refl $ step refl $ step refl $ invoke refl refl gLow
 
 cmpG : ∀ {T} (st : Stack T) c d → Gives (cmpP st) (numeral c ∙ numeral d) (truth (does (rankOf st c ≺? rankOf st d)))
-cmpG (bottom e) c d = blockG e c d
-cmpG (over e s) c d = coreCmp e s c d i n j m (unpairs c) (unpairs d) (blockG e n m) (cmpG s n m)
+cmpG (bottom e) c d = blockG e {[]} c d
+cmpG (over e {e′} {T} s) c d = coreCmp e s c d i n j m (unpairs c) (unpairs d) (blockG e {e′ ∷ T} n m) (cmpG s n m)
   where
     i = proj₁ (diagonal c)
     n = proj₂ (diagonal c)
@@ -289,15 +289,15 @@ slotBody =
       (K Nil))
 
 opaque
-  slotCode : Tree
-  slotCode = compile ("arg" ∷ "top" ∷ "low" ∷ []) slotBody
+  slotsCode : Tree
+  slotsCode = compile ("arg" ∷ "top" ∷ "low" ∷ []) slotBody
 
 slotP : ∀ {T} → Stack T → Tree
 slotP (bottom e) = topSlotP e
-slotP (over e s) = Clo (topSlotP e ∙ slotP s ∙ Nil) slotCode
+slotP (over e s) = Clo (topSlotP e ∙ slotP s ∙ Nil) slotsCode
 
 opaque
-  unfolding slotCode
+  unfolding slotsCode
 
   coreSlot : ∀ e {e′ T} (s : Stack (e′ ∷ T)) c i n →
     Gives unpairer (unpairer ∙ numeral c) (numeral i ∙ numeral n) →
@@ -311,14 +311,14 @@ opaque
       pairᵉ quoteᵉ (pairᵉ quoteᵉ (invoke refl refl gLow))
 
 slotG : ∀ {T} (st : Stack T) c → Gives (slotP st) (numeral c) (numeral (toℕ (slot (rankOf st c))))
-slotG (bottom e) c = topSlotG e c
-slotG (over e s) c =
-  coreSlot e s c (proj₁ (diagonal c)) (proj₂ (diagonal c)) (unpairs c) (topSlotG e _) (slotG s (proj₂ (diagonal c)))
+slotG (bottom e) c = topSlotG e {[]} c
+slotG (over e {e′} {T} s) c =
+  coreSlot e s c (proj₁ (diagonal c)) (proj₂ (diagonal c)) (unpairs c) (topSlotG e {e′ ∷ T} _) (slotG s (proj₂ (diagonal c)))
 
 -- Every atom of the programs is in the stock.
 private
   opaque
-    unfolding lessP falseP zeroP idP lexCode cmpCode finalCode colourCode slotCode comparer evener unpairer
+    unfolding lessP falseP zeroP idP lexCode cmpCode finalCode colourCode slotsCode comparer evener unpairer
 
     small-lexP : ∀ k → Small (lexP k)
     small-lexP ℕ.zero = toWitness {a? = small? lessP} _
@@ -342,7 +342,7 @@ private
 
     small-slotP : ∀ {T} (st : Stack T) → Small (slotP st)
     small-slotP (bottom e) = small-topSlotP e
-    small-slotP (over e s) = _ , (small-topSlotP e , small-slotP s , _) , toWitness {a? = small? slotCode} _ , _
+    small-slotP (over e s) = _ , (small-topSlotP e , small-slotP s , _) , toWitness {a? = small? slotsCode} _ , _
 
 presented : ∀ {T} (st : Stack T) (sorted : Sorted T) → Computed (cantor st sorted) slot
 presented st sorted = record

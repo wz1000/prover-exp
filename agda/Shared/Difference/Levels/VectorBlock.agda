@@ -1,35 +1,30 @@
 {-# OPTIONS --safe #-}
 
--- The blocks of a Cantor normal form below ω^ω, as block codes. A power
--- ω^(k+1) has as ranks the vectors of its k + 1 coefficients, compared
--- lexicographically from the highest; the natural sum adds them
--- componentwise and is strictly increasing in each argument. A score charges
--- a record of the block its rank with one added to the last coefficient,
--- doubles the last coefficient of the sum and adds the vote. A singleton is
--- the singleton block of Blocks, with its proof written out so that its
--- search can be named.
+-- The power ω^(k+1) as a power block: its ranks are the vectors of its k + 1
+-- coefficients, compared lexicographically from the highest; the natural sum
+-- adds them componentwise, the successor and the tag act on the last
+-- coefficient, whose parity is the colour, and a vector is coded by unpairing
+-- its first coefficient from the code of the rest.
 module Shared.Difference.Levels.VectorBlock where
 
-open import Shared.Difference.Blocks using (module Codes)
-open import Shared.Difference.Finite
-open import Shared.Difference.Matrix using (module Vote)
-open import Shared.Difference.Levels.Search using (module Searches)
+open import Shared.Difference.Levels.Powers using (Power; pairCode; paired)
+open import Shared.Difference.Levels.Presentation using (flip)
+open import Shared.Difference.Omega.Programs using (diagonal)
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin; toℕ)
 open import Data.Fin.Properties using (toℕ<n; toℕ-injective; toℕ-fromℕ<)
-import Data.Fin.Properties as Finₚ
-open import Data.Maybe using (Maybe; just; nothing)
-open import Data.Nat using (ℕ; zero; suc; _+_; _*_; _<_; _≤_; z≤n; s≤s)
+open import Data.Nat using (ℕ; zero; suc; pred; _+_; _*_; _<_; _<?_; _≟_; z≤n; s≤s)
 open import Data.Nat.DivMod using (_mod_; [m+kn]%n≡m%n; m<n⇒m%n≡m)
-open import Data.Nat.Properties using
-  (+-monoˡ-<; +-monoʳ-<; +-mono-<; ≤-refl; <-≤-trans; +-mono-≤; *-monoˡ-≤; +-identityʳ)
+open import Data.Nat.Induction using (<-wellFounded)
+open import Data.Nat.Properties as ℕₚ using
+  (+-monoˡ-<; +-monoʳ-<; ≤-refl; <-≤-trans; +-mono-≤; *-monoˡ-≤; <-cmp; m≤n⇒m<n∨m≡n)
 open import Data.Product using (∃; _×_; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
-open import Data.Unit using (⊤; tt)
 open import Data.Vec using (Vec; []; _∷_)
-open import Relation.Binary.PropositionalEquality using
-  (_≡_; _≢_; refl; cong; cong₂; subst; sym; trans)
-open import Relation.Nullary using (Dec; yes; no; ¬_)
+open import Induction.WellFounded using (Acc; acc)
+open import Relation.Binary using (tri<; tri≈; tri>)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl; cong; sym; trans)
+open import Relation.Nullary using (Dec; yes; no)
 
 infix 4 _⊏_
 _⊏_ : ∀ {k} → Vec ℕ k → Vec ℕ k → Set
@@ -55,26 +50,50 @@ right {x = []} {[]} [] ()
 right {x = a ∷ x} {b ∷ y} (c ∷ z) (inj₁ lt) = inj₁ (+-monoʳ-< c lt)
 right {x = a ∷ x} {b ∷ y} (c ∷ z) (inj₂ (refl , rest)) = inj₂ (refl , right z rest)
 
-sum : ∀ {k} (s : Shape) → (⟦ s ⟧ → Vec ℕ k) → Vec ℕ k
-sum (axis 0) f = nought
-sum (axis (suc n)) f = f Fin.zero ⊕ sum (axis n) (λ i → f (Fin.suc i))
-sum (a ⊗ b) f = sum a λ i → sum b λ j → f (i , j)
+lex-irrefl : ∀ {k} {v : Vec ℕ k} → v ⊏ v → ⊥
+lex-irrefl {v = a ∷ v} (inj₁ lt) = ℕₚ.<-irrefl refl lt
+lex-irrefl {v = a ∷ v} (inj₂ (_ , rest)) = lex-irrefl rest
 
-same : ∀ {k} s {f g : ⟦ s ⟧ → Vec ℕ k} → (∀ i → f i ≡ g i) → sum s f ≡ sum s g
-same (axis 0) p = refl
-same (axis (suc n)) p = cong₂ _⊕_ (p Fin.zero) (same (axis n) (λ i → p (Fin.suc i)))
-same (a ⊗ b) p = same a (λ i → same b (λ j → p (i , j)))
+lex-trans : ∀ {k} {u v w : Vec ℕ k} → u ⊏ v → v ⊏ w → u ⊏ w
+lex-trans {u = []} {[]} {[]} () _
+lex-trans {u = a ∷ u} {b ∷ v} {c ∷ w} (inj₁ x) (inj₁ y) = inj₁ (ℕₚ.<-trans x y)
+lex-trans {u = a ∷ u} {b ∷ v} {c ∷ w} (inj₁ x) (inj₂ (refl , _)) = inj₁ x
+lex-trans {u = a ∷ u} {b ∷ v} {c ∷ w} (inj₂ (refl , _)) (inj₁ y) = inj₁ y
+lex-trans {u = a ∷ u} {b ∷ v} {c ∷ w} (inj₂ (refl , x)) (inj₂ (refl , y)) = inj₂ (refl , lex-trans x y)
 
-improve : ∀ {k} s {f g : ⟦ s ⟧ → Vec ℕ k} i → f i ⊏ g i →
-  (∀ j → i ≢ j → f j ≡ g j) → sum s f ⊏ sum s g
-improve (axis (suc n)) {f} {g} Fin.zero p eq
-  rewrite same (axis n) {λ j → f (Fin.suc j)} {λ j → g (Fin.suc j)}
-    (λ j → eq (Fin.suc j) λ ()) = left _ p
-improve (axis (suc n)) (Fin.suc i) p eq rewrite eq Fin.zero (λ ()) =
-  right _ (improve (axis n) i p (λ j ne → eq (Fin.suc j) (λ e → ne (Finₚ.suc-injective e))))
-improve (a ⊗ b) (i , j) p eq =
-  improve a i (improve b j p (λ k ne → eq (i , k) (λ e → ne (cong proj₂ e))))
-    (λ k ne → same b (λ l → eq (k , l) (λ e → ne (cong proj₁ e))))
+lex? : ∀ {k} (v w : Vec ℕ k) → Dec (v ⊏ w)
+lex? [] [] = no λ ()
+lex? (a ∷ v) (b ∷ w) with a <? b | a ≟ b | lex? v w
+... | yes lt | _ | _ = yes (inj₁ lt)
+... | no _ | yes eq | yes rest = yes (inj₂ (eq , rest))
+... | no ne | yes _ | no ne′ = no λ { (inj₁ lt) → ne lt ; (inj₂ (_ , rest)) → ne′ rest }
+... | no ne | no ne′ | _ = no λ { (inj₁ lt) → ne lt ; (inj₂ (eq , _)) → ne′ eq }
+
+lex-cmp : ∀ {k} (v w : Vec ℕ k) → v ⊏ w ⊎ v ≡ w ⊎ w ⊏ v
+lex-cmp [] [] = inj₂ (inj₁ refl)
+lex-cmp (a ∷ v) (b ∷ w) with <-cmp a b
+... | tri< lt _ _ = inj₁ (inj₁ lt)
+... | tri> _ _ gt = inj₂ (inj₂ (inj₁ gt))
+... | tri≈ _ refl _ with lex-cmp v w
+...   | inj₁ lt = inj₁ (inj₂ (refl , lt))
+...   | inj₂ (inj₁ refl) = inj₂ (inj₁ refl)
+...   | inj₂ (inj₂ gt) = inj₂ (inj₂ (inj₂ (refl , gt)))
+
+lex-acc : ∀ {k} (v : Vec ℕ k) → Acc _⊏_ v
+lex-acc [] = acc λ { {[]} () }
+lex-acc (a ∷ v) = outer a (<-wellFounded a) v (lex-acc v)
+  where
+    outer : ∀ {k} a → Acc _<_ a → (v : Vec ℕ k) → Acc _⊏_ v → Acc _⊏_ (a ∷ v)
+    outer a (acc da) = inner
+      where
+        inner : ∀ v → Acc _⊏_ v → Acc _⊏_ (a ∷ v)
+        inner v (acc dv) = acc λ
+          { {b ∷ w} (inj₁ lt) → outer b (da lt) w (lex-acc w)
+          ; {_ ∷ w} (inj₂ (refl , lt)) → inner w (dv lt) }
+
+nothingBelow : ∀ {k} (v : Vec ℕ k) → v ⊏ nought → ⊥
+nothingBelow (a ∷ v) (inj₁ ())
+nothingBelow (a ∷ v) (inj₂ (refl , rest)) = nothingBelow v rest
 
 -- The last coefficient.
 final : ∀ {k} → Vec ℕ (suc k) → ℕ
@@ -89,8 +108,40 @@ finalOf : ∀ {k} f (v : Vec ℕ (suc k)) → final (atFinal f v) ≡ f (final v
 finalOf {zero} f (a ∷ []) = refl
 finalOf {suc k} f (a ∷ v) = finalOf f v
 
+-- Between v and v with the last coefficient raised by one there is nothing.
+stepped : ∀ {k} (v : Vec ℕ (suc k)) → v ⊏ atFinal suc v
+stepped {zero} (a ∷ []) = inj₁ ≤-refl
+stepped {suc k} (a ∷ v) = inj₂ (refl , stepped v)
+
+next : ∀ {k} {v w : Vec ℕ (suc k)} → v ⊏ w → atFinal suc v ≡ w ⊎ atFinal suc v ⊏ w
+next {zero} {a ∷ []} {b ∷ []} (inj₁ lt) with m≤n⇒m<n∨m≡n lt
+... | inj₁ far = inj₂ (inj₁ far)
+... | inj₂ refl = inj₁ refl
+next {zero} {a ∷ []} {b ∷ []} (inj₂ (_ , ()))
+next {suc k} {a ∷ v} {b ∷ w} (inj₁ lt) = inj₂ (inj₁ lt)
+next {suc k} {a ∷ v} {.a ∷ w} (inj₂ (refl , rest)) with next rest
+... | inj₁ eq = inj₁ (cong (a ∷_) eq)
+... | inj₂ lt = inj₂ (inj₂ (refl , lt))
+
+raised : ∀ {k} (v : Vec ℕ (suc k)) t → final v ≡ suc t → atFinal suc (atFinal pred v) ≡ v
+raised {zero} (a ∷ []) t refl = refl
+raised {suc k} (a ∷ v) t eq = cong (a ∷_) (raised v t eq)
+
 colour : ∀ {k} → Vec ℕ (suc k) → Fin 2
 colour v = final v mod 2
+
+colourStep : ∀ {k} (v : Vec ℕ (suc k)) → colour (atFinal suc v) ≡ flip (colour v)
+colourStep v = trans (cong (_mod 2) (finalOf suc v)) (flipMod (final v))
+  where
+    flipMod : ∀ t → suc t mod 2 ≡ flip (t mod 2)
+    flipMod zero = refl
+    flipMod (suc zero) = refl
+    flipMod (suc (suc t)) = flipMod t
+
+predecessor : ∀ {k} (v : Vec ℕ (suc k)) → colour v ≡ Fin.zero ⊎ ∃ λ u → atFinal suc u ≡ v
+predecessor v with final v in fv
+... | zero = inj₁ refl
+... | suc t = inj₂ (atFinal pred v , raised v t fv)
 
 tag : ∀ {k} → Vec ℕ (suc k) → Fin 2 → Vec ℕ (suc k)
 tag v b = atFinal (λ t → toℕ b + t * 2) v
@@ -106,118 +157,43 @@ separate {zero} {p ∷ []} {q ∷ []} a b (inj₂ (_ , ()))
 separate {suc k} {p ∷ x} {q ∷ y} a b (inj₁ lt) = inj₁ lt
 separate {suc k} {p ∷ x} {q ∷ y} a b (inj₂ (eq , rest)) = inj₂ (eq , separate a b rest)
 
-bumped : ∀ {k} {x y : Vec ℕ (suc k)} → x ⊏ y → atFinal suc x ⊏ atFinal suc y
-bumped {zero} {p ∷ []} {q ∷ []} (inj₁ lt) = inj₁ (s≤s lt)
-bumped {zero} {p ∷ []} {q ∷ []} (inj₂ (_ , ()))
-bumped {suc k} {p ∷ x} {q ∷ y} (inj₁ lt) = inj₁ lt
-bumped {suc k} {p ∷ x} {q ∷ y} (inj₂ (eq , rest)) = inj₂ (eq , bumped rest)
+-- Codes: the first coefficient paired with the code of the rest.
+vecOf : ∀ k → ℕ → Vec ℕ (suc k)
+vecOf zero c = c ∷ []
+vecOf (suc k) c = proj₁ (diagonal c) ∷ vecOf k (proj₂ (diagonal c))
 
-bottom : ∀ {k} (v : Vec ℕ (suc k)) → nought ⊏ atFinal suc v
-bottom {zero} (a ∷ []) = inj₁ (s≤s z≤n)
-bottom {suc k} (zero ∷ v) = inj₂ (refl , bottom v)
-bottom {suc k} (suc a ∷ v) = inj₁ (s≤s z≤n)
+vecCode : ∀ {k} → Vec ℕ (suc k) → ℕ
+vecCode {zero} (a ∷ []) = a
+vecCode {suc k} (a ∷ v) = pairCode a (vecCode v)
 
-module Blocks (n : ℕ) where
-  open Codes 1 n
-  open Searches n
+vecOf-code : ∀ {k} (v : Vec ℕ (suc k)) → vecOf k (vecCode v) ≡ v
+vecOf-code {zero} (a ∷ []) = refl
+vecOf-code {suc k} (a ∷ v) rewrite paired a (vecCode v) = cong (a ∷_) (vecOf-code v)
 
-  -- ω^(k+1) on top of L.
-  module Power (L : Code) (SL : Search L) (k : ℕ) where
-    module L = Code L
-    open Vote 1 n L.shape hiding (Colour; Index)
-
-    B = Vec ℕ (suc k)
-
-    charge : L.Rank ⊎ B → B
-    charge (inj₁ _) = nought
-    charge (inj₂ v) = atFinal suc v
-
-    entry : L.Rank ⊎ B → Maybe Colour
-    entry (inj₁ _) = nothing
-    entry (inj₂ v) = just (colour v)
-
-    score : (⟦ cells ⟧ → L.Rank ⊎ B) → B
-    score f = tag (sum cells (λ j → charge (f j))) (Table.result (λ j → entry (f j)))
-
-    open Layer L B _⊏_ colour probes (λ p r → source p (colour r)) score hiding (module L)
-
-    cheaper : ∀ r b → r ≪ inj₂ b → charge r ⊏ charge (inj₂ b)
-    cheaper (inj₁ _) b _ = bottom b
-    cheaper (inj₂ _) _ lt = bumped lt
-
-    prove : Top
-    prove P d t force noChild f hit least =
-      trans (read-tag (sum cells (λ j → charge (f j))) _) Proof.correct
-      where
-        present : ∀ p → ¬ (∀ k → entry (f (p , k)) ≡ nothing)
-        present p absent = noChild p lower
-          where
-            lower : L.Full (below P p)
-            lower k with f (p , k) | hit (p , k) | absent k
-            ... | inj₁ r | seen | _ = r , seen
-            ... | inj₂ _ | _ | ()
-
-        minimal : ∀ j b → f j ≡ inj₂ b → ∀ r → P j r → r ≪ inj₂ b → ⊥
-        minimal j b eq r seen lt = least g covers
-          (separate _ _ (improve cells {λ i → charge (g i)} {λ i → charge (f i)} j strict sameElse))
-          where
-            g : Key → R
-            g i with equal cells j i
-            ... | yes _ = r
-            ... | no _ = f i
-
-            covers : Covers P g
-            covers i with equal cells j i
-            ... | yes refl = seen
-            ... | no _ = hit i
-
-            strict : charge (g j) ⊏ charge (f j)
-            strict with equal cells j j
-            ... | yes _ = subst (λ x → charge r ⊏ charge x) (sym eq) (cheaper r b lt)
-            ... | no ne = ⊥-elim (ne refl)
-
-            sameElse : ∀ i → j ≢ i → charge (g i) ≡ charge (f i)
-            sameElse i ne with equal cells j i
-            ... | yes e = ⊥-elim (ne e)
-            ... | no _ = refl
-
-        forced : ∀ p k r → entry (f (p , k)) ≡ just r → source p r ≡ d → r ≡ t
-        forced p k r with f (p , k) in eq
-        ... | inj₁ _ = λ ()
-        ... | inj₂ b = λ { refl picks → force (p , k) b (subst (P (p , k)) eq (hit (p , k)))
-                              picks (minimal (p , k) b eq) }
-
-        module Proof = Table.Proof (λ j → entry (f j)) d t present forced
-
-    block : Code
-    block = build prove
-
-    voted : ∀ {v w : ⟦ cells ⟧ → Maybe Colour} → (∀ j → v j ≡ w j) → Table.result v ≡ Table.result w
-    voted = Searches.Votes.voted n L.shape
-
-    search : Search block
-    search = Layered.search L SL B _⊏_ colour probes (λ p r → source p (colour r)) score nought
-      (λ eq → cong₂ tag (same cells (λ j → cong charge (eq j))) (voted (λ j → cong entry (eq j))))
-      prove
-
-  -- A singleton of colour c on top of L.
-  module Single (L : Code) (SL : Search L) (c : Colour) where
-    open Layer L ⊤ (λ _ _ → ⊥) (λ _ → c) (axis n) (λ i _ → i) (λ _ → tt)
-
-    prove : Top
-    prove P d t force noChild f hit _ with c Finₚ.≟ t
-    ... | yes eq = eq
-    ... | no different = ⊥-elim (shift (Code.shape L) lower (noChild d))
-      where
-        lower : ∀ k → ¬ ¬ (∃ λ r → below P d k r)
-        lower k deny with f (d , k) in eq
-        ... | inj₁ r = deny (r , subst (P (d , k)) eq (hit (d , k)))
-        ... | inj₂ tt = different (force (d , k) tt
-          (subst (P (d , k)) eq (hit (d , k))) refl
-          λ { (inj₁ r) seen _ → deny (r , seen) ; (inj₂ _) _ () })
-
-    block : Code
-    block = build prove
-
-    search : Search block
-    search = Layered.search L SL ⊤ (λ _ _ → ⊥) (λ _ → c) (axis n) (λ i _ → i) (λ _ → tt) tt (λ _ → refl) prove
+vectors : ℕ → Power
+vectors k = record
+  { B = Vec ℕ (suc k)
+  ; _⊏_ = _⊏_
+  ; _⊏?_ = lex?
+  ; irreflexive = lex-irrefl
+  ; transitive = lex-trans
+  ; trichotomous = lex-cmp
+  ; accessible = lex-acc
+  ; nought = nought
+  ; least = nothingBelow
+  ; step = atFinal suc
+  ; stepped = stepped
+  ; next = next
+  ; colour = colour
+  ; colourStep = colourStep
+  ; predecessor = predecessor
+  ; _⊕_ = _⊕_
+  ; left = left
+  ; right = right
+  ; tag = tag
+  ; read-tag = read-tag
+  ; separate = separate
+  ; decode = vecOf k
+  ; encode = vecCode
+  ; decoded = vecOf-code
+  }

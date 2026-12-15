@@ -84,10 +84,13 @@ normal form cannot witness it. [Levels/TreeSwitching](Shared/Difference/Levels/T
 [Levels/PXSwitching](Shared/Difference/Levels/PXSwitching.agda) give that fixed point as one tree program and
 one PX program for every presentation whose order and slots programs compute on codes;
 [Levels/TreeOrders](Shared/Difference/Levels/TreeOrders.agda) and [Levels/PXOrders](Shared/Difference/Levels/PXOrders.agda)
-give those programs at ω·2 and ω². [Levels/VectorBlock](Shared/Difference/Levels/VectorBlock.agda) gives a
-power block whose ranks are vectors compared lexicographically, and
-[Levels/Cantor](Shared/Difference/Levels/Cantor.agda) presents every ordinal below ω^ω in Cantor normal form,
-with its normal form; [Levels/CantorTrees](Shared/Difference/Levels/CantorTrees.agda) and
+give those programs at ω·2 and ω². [Levels/Powers](Shared/Difference/Levels/Powers.agda) states what a power
+block needs, a well-order with successor, tag and a strictly increasing natural sum, and builds its block
+code; [Levels/Stacks](Shared/Difference/Levels/Stacks.agda) presents every stack of singletons and power
+blocks with no singleton below a power, with its normal form.
+[Levels/VectorBlock](Shared/Difference/Levels/VectorBlock.agda) gives the power block of coefficient vectors
+compared lexicographically, and [Levels/Cantor](Shared/Difference/Levels/Cantor.agda) so presents every
+ordinal below ω^ω in Cantor normal form, with its normal form; [Levels/CantorTrees](Shared/Difference/Levels/CantorTrees.agda) and
 [Levels/CantorPX](Shared/Difference/Levels/CantorPX.agda) compute its order and slots by tree and PX programs,
 so that at every such level, ω·k and ω^k among them, the classes are related as at ω with no hypothesis.
 

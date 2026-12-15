@@ -17,7 +17,7 @@ open import Shared.Difference.Levels.Cantor
 import Shared.Difference.Levels.VectorBlock as V
 open import Data.Empty using (⊥-elim)
 open import Data.Fin using (zero; suc; toℕ)
-open import Data.List using (List; _∷_)
+open import Data.List using (List; []; _∷_)
 open import Data.Maybe using (just)
 open import Data.Nat as ℕ using (ℕ; _<_; _<?_)
 open import Data.Nat.Properties using (<-cmp; <-asym; <-irrefl)
@@ -115,14 +115,14 @@ cmpT (over e s) = cmpStep e (cmpT s) ∘ unpaired
 mutual
   cmpL : ∀ {T} (st : Stack T) x y →
     read (run (cmpT st) (x · y)) ≡ just (bit (rankOf st (nat x) ≺? rankOf st (nat y)))
-  cmpL (bottom e) x y = blockL e x y
+  cmpL (bottom e) x y = blockL e {[]} x y
   cmpL (over e s) x y =
     stepL e s (proj₁ (diagonal (nat x))) (proj₂ (diagonal (nat x))) (proj₁ (diagonal (nat y))) (proj₂ (diagonal (nat y)))
 
   stepL : ∀ e {e′ T} (s : Stack (e′ ∷ T)) i n j m →
     read (run (cmpStep e (cmpT s)) ((num i · num n) · (num j · num m))) ≡
       just (bit (choice e s (i , n) ≺? choice e s (j , m)))
-  stepL e {e′} {T} s ℕ.zero n ℕ.zero m = trans (blockL e (num n) (num m))
+  stepL e {e′} {T} s ℕ.zero n ℕ.zero m = trans (blockL e {e′ ∷ T} (num n) (num m))
     (cong₂ (λ a b → just (bit (_≺?_ {e ∷ e′ ∷ T} (inj₂ (blockOf e a)) (inj₂ (blockOf e b))))) (natnum n) (natnum m))
   stepL e s ℕ.zero n (ℕ.suc j) m = refl
   stepL e s (ℕ.suc i) n ℕ.zero m = refl
@@ -170,7 +170,7 @@ slotT (over e s) = slotStep e (slotT s) ∘ diagonalPair
 
 mutual
   slotL : ∀ {T} (st : Stack T) x → nat (run (slotT st) x) ≡ toℕ (slot (rankOf st (nat x)))
-  slotL (bottom e) x = topSlotL e x
+  slotL (bottom e) x = topSlotL e {[]} x
   slotL (over e s) x = slotStepL e s (proj₁ (diagonal (nat x))) (proj₂ (diagonal (nat x)))
 
   slotStepL : ∀ e {e′ T} (s : Stack (e′ ∷ T)) i n →
