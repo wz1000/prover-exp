@@ -418,6 +418,8 @@ tests =
         , rests theories "theories/Shared/BusyBeaver/journeys.px" "an_answer_can_choose_the_iteration_count"
         , rests theories "theories/Shared/BusyBeaver/race.px"
             "the_first_result_can_set_the_number_of_future_challenges"
+        , rests theories "theories/Shared/BusyBeaver/generation.px"
+            "the_diagonal_runs_even_before_the_stock_fits"
         , rests theories "theories/Shared/BusyBeaver/encoding.px" "pricing_a_nonempty_transcript"
         , rests theories "theories/Shared/BusyBeaver/scores.px" "amplification_is_closed"
         , rests theories "theories/Shared/BusyBeaver/beeps.px" "passing_a_challenge"

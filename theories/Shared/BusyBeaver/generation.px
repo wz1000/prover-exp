@@ -1,0 +1,206 @@
+import race
+
+def promote = fun g request ->
+  case request of
+    { stock :: n -> if isNumber n then amplifyChallenge g stock n else 0
+    ; _ -> 0 }
+
+notation promoted(g) := Clo [g] code[request, g](promote g request)
+
+def rec generate = fun k g ->
+  case k of
+    { S :: j -> Clo [generate j g] (App (App (Quote promote) (Var 1)) (Var 0))
+    ; _ -> g }
+
+theorem promotion_preserves_totality :
+  forall g. allGuestsReturn(g) -> allGuestsReturn(promoted(g))
+proof
+  intro g total u n
+  cases isNumber_always_returns[n] as [b test]
+  by_cases b = True as yes
+  { rewrite yes in test
+    cases the_first_result_can_set_the_number_of_future_challenges[g, u, n] total test
+      as [r z first best many result isZ later]
+    exists z evaluate
+  }
+  { exists 0 evaluate }
+qed
+
+theorem a_promoted_family_beats_every_available_row :
+  forall g u n. allGuestsReturn(g) -> tick(n) -> exists z.
+    returns1(promoted(g), u :: n, z) /\ tick(z) /\ before(n, z) /\
+    (forall t y. shortAt(u, n, t) -> returns1(g, t :: n, y) -> tick(y) -> before(y, z))
+proof
+  intro g u n total isN
+  cases the_first_result_can_set_the_number_of_future_challenges[g, u, n] total isN
+    as [r z first best many result isZ later]
+  cases best as [isR larger beats]
+  have lift : forall y. tick(y) -> before(y, r) -> before(y, z) {
+    intro y isY early
+    cases later as [d run]
+    { rewrite <- later1 exact early }
+    { have lt : before(r, z) { exists d exact run }
+      exact ticks_chain isZ isY isR early lt
+    }
+  }
+  exists z
+  split { evaluate }
+  { split { exact isZ }
+    { split { exact lift isN larger }
+      { intro t y present ran isY exact lift isY (beats present ran isY) }
+    }
+  }
+qed
+
+theorem generating_the_next_family :
+  forall k g p. returns2(generate, k, g, p) -> returns2(generate, S :: k, g, promoted(p))
+proof
+  intro k g p made evaluate
+qed
+
+theorem every_finite_generation_is_total :
+  forall g k. allGuestsReturn(g) -> exists p. returns2(generate, k, g, p) /\ allGuestsReturn(p)
+proof
+  intro g k
+  induction k as tag rest forTag forRest
+  { intro total exists g split { evaluate } { exact total } }
+  { intro total
+    by_cases tag = S as yes
+    { rewrite yes
+      cases forRest total as [p made safe]
+      exists promoted(p)
+      split { exact generating_the_next_family made } { exact promotion_preserves_totality safe }
+    }
+    { exists g split { evaluate } { exact total } }
+  }
+qed
+
+define aheadOfEarlier(g, u, n, k, z) :=
+  forall i p t y. tick(i) -> byTick(i, k) -> returns2(generate, i, g, p)
+    -> shortAt(u, n, t) -> returns1(p, t :: n, y) -> tick(y) -> before(y, z)
+
+theorem raising_the_generation_keeps_every_earlier_win :
+  forall k. tick(k) -> forall g u n. allGuestsReturn(g) -> tick(n) -> shortAt(u, n, u)
+    -> exists p z. returns2(generate, k, g, p) /\ allGuestsReturn(p)
+      /\ returns1(promoted(p), u :: n, z) /\ tick(z) /\ before(n, z) /\ aheadOfEarlier(g, u, n, k, z)
+proof
+  intro k
+  induction k as tag rest forTag forRest
+  { intro isK g u n total isN self
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have built : returns2(generate, 0, g, g) { evaluate }
+    cases a_promoted_family_beats_every_available_row[g, u, n] total isN
+      as [z ran isZ larger beats]
+    exists g z
+    split { exact built }
+    { split { exact total }
+      { split { exact ran }
+        { split { exact isZ }
+          { split { exact larger }
+            { intro i p item score isI le made found row isY
+              cases le as [d run]
+              { rewrite le1 in made
+                rewrite (evaluates_one_value made built) in row
+                exact beats found row isY
+              }
+              { exfalso
+                have impossible : before(i, 0) { exists d exact run }
+                exact none_before_zero impossible
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  { intro isK g u n total isN self
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases (forRest isRest)[g, u, n] total isN self
+      as [h oldScore created safe earlier isV higher prior]
+    have built := generating_the_next_family created
+    have grown := promotion_preserves_totality safe
+    cases a_promoted_family_beats_every_available_row[promoted(h), u, n] grown isN
+      as [z ran isZ larger beats]
+    exists promoted(h) z
+    split { exact built }
+    { split { exact grown }
+      { split { exact ran }
+        { split { exact isZ }
+          { split { exact larger }
+            { intro i p item score isI le made found row isY
+              cases le as [d run]
+              { rewrite le1 in made
+                rewrite (evaluates_one_value made built) in row
+                exact beats found row isY
+              }
+              { have lt : before(i, S :: rest) { exists d exact run }
+                have old := prior isI (before_a_successor isI isRest lt) made found row isY
+                exact ticks_chain isZ isY isV old (beats self earlier isV)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+def diagonalGeneration = fun g u n -> generate (S :: n) g (u :: n)
+
+theorem the_input_can_choose_the_generation :
+  forall g u n. allGuestsReturn(g) -> tick(n) -> shortAt(u, n, u) ->
+    exists z. returns3(diagonalGeneration, g, u, n, z) /\ tick(z)
+      /\ before(n, z) /\ aheadOfEarlier(g, u, n, n, z)
+proof
+  intro g u n total isN self
+  cases (raising_the_generation_keeps_every_earlier_win[n] isN)[g, u, n] total isN self
+    as [p z created safe ran isZ larger beats]
+  have made := generating_the_next_family created
+  cases ran as [fuel call] symex call depth 1
+  exists z
+  split { evaluate }
+  { split { exact isZ } { split { exact larger } { exact beats } } }
+qed
+
+theorem the_diagonal_eventually_beats_every_fixed_generation :
+  forall g u i t. allGuestsReturn(g) -> tick(i) -> returns2(madeOf, u, t, True)
+    -> exists k. tick(k) /\ (forall n. tick(n) -> byTick(k, n)
+      -> exists p y z. returns2(generate, i, g, p) /\ returns1(p, t :: n, y)
+        /\ returns3(diagonalGeneration, g, u, n, z) /\ tick(z) /\ (tick(y) -> before(y, z)))
+proof
+  intro g u i t total isI made
+  cases every_description_has_a_computable_bound made as [a size isA small]
+  cases each_program_supplies_its_own_slice[u] as [b count isB stock]
+  cases ticks_meet isA isB as [c isC afterA afterB]
+  cases ticks_meet isC isI as [k isK afterC afterI]
+  exists k split { exact isK }
+  { intro n isN late
+    have enough := ticks_compose isC isK isN afterC late
+    have found := a_short_packet_stays_short isA isN (ticks_compose isA isC isN afterA enough) small
+    have self := a_short_packet_stays_short isB isN (ticks_compose isB isC isN afterB enough) stock
+    cases the_input_can_choose_the_generation total isN self as [z ran isZ larger beats]
+    cases every_finite_generation_is_total[g, i] total as [p created safe]
+    cases safe[t, n] as [y row]
+    exists p y z
+    split { exact created }
+    { split { exact row }
+      { split { exact ran }
+        { split { exact isZ }
+          { exact beats isI (ticks_compose isI isK isN afterI late) created found row }
+        }
+      }
+    }
+  }
+qed
+
+theorem the_diagonal_runs_even_before_the_stock_fits :
+  forall g u n. allGuestsReturn(g) ->
+    exists z. returns3(diagonalGeneration, g, u, n, z)
+proof
+  intro g u n total
+  cases every_finite_generation_is_total[g, S :: n] total as [p made safe]
+  cases safe[u, n] as [z ran]
+  cases ran as [fuel call] symex call depth 1
+  exists z evaluate
+qed
