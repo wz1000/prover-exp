@@ -106,8 +106,9 @@ presents every ordinal below ε₀ in Cantor normal form, with its normal form.
 [Levels/EpsilonTerms](Shared/Difference/Levels/EpsilonTerms.agda) writes its decisions as Boolean functions
 the way programs compute them, and [Levels/EpsilonPX](Shared/Difference/Levels/EpsilonPX.agda) computes its
 order and slots by PX programs that apply themselves, decoding codes to terms, checking them and comparing
-them, so that at every level below ε₀ the classes are related as at ω for PX programs with no hypothesis;
-for tree programs they are related given programs comparing its codes, which are not written.
+them, and [Levels/EpsilonTrees](Shared/Difference/Levels/EpsilonTrees.agda) by tree programs that run machines
+on work lists of codes in a loop whose fuel the codes bound, so that at every level below ε₀ the classes are
+related as at ω for PX programs and for tree programs with no hypothesis.
 
 ## Checking it
 
