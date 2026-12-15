@@ -1,0 +1,595 @@
+-- Truth read classically: a formula is classically true when what the
+-- negative translation makes of it is true. It does of each connective
+-- and quantifier what classical truth does: a disjunction is true when
+-- the two are not both false, an existential when its body is not false
+-- of every tree. It is stable under double negation, every instance of
+-- excluded middle has it, and falsity does not. It is said with the same
+-- types as truth, so the same one formula of the language says it.
+
+import negative
+import filling
+
+define classicallyTrue(bs, fs, p) := exists n. returns1(negativeOf, p, n) /\ trueIn(bs, fs, n)
+
+define classicallyAlike(bs, fs, p, cs, gs, q) :=
+  (classicallyTrue(bs, fs, p) -> classicallyTrue(cs, gs, q))
+  /\ (classicallyTrue(cs, gs, q) -> classicallyTrue(bs, fs, p))
+
+theorem classical_truth_is_the_truth_of_the_negative :
+  forall bs fs p n.
+    returns1(negativeOf, p, n)
+    -> (classicallyTrue(bs, fs, p) -> trueIn(bs, fs, n))
+       /\ (trueIn(bs, fs, n) -> classicallyTrue(bs, fs, p))
+proof
+  intro bs fs p n made
+  split
+  { intro claimed
+    cases claimed as [n1 made1 isTrue]
+    have same := evaluates_one_value made1 made
+    rewrite same in isTrue
+    exact isTrue
+  }
+  { intro isTrue
+    exists n
+    split
+    { exact made }
+    { exact isTrue }
+  }
+qed
+
+-- Denials, by truth.
+
+theorem a_denial_is_true_when_the_formula_is_not :
+  forall bs fs a.
+    shaped(a)
+    -> (trueIn(bs, fs, Imp a Bot) -> not trueIn(bs, fs, a))
+       /\ (not trueIn(bs, fs, a) -> trueIn(bs, fs, Imp a Bot))
+proof
+  intro bs fs a shapedA
+  have botShaped : shaped(Bot) { evaluate }
+  split
+  { intro denied isTrue
+    have falsity := a_true_implication_passes_on shapedA botShaped denied isTrue
+    exact what_is_false_is_not_true[bs, fs] falsity
+  }
+  { intro notTrue
+    have refuting : trueIn(bs, fs, a) -> trueIn(bs, fs, Bot) {
+      intro isTrue
+      have never := notTrue isTrue
+      contradiction
+    }
+    exact what_passes_on_is_a_true_implication shapedA botShaped refuting
+  }
+qed
+
+theorem a_double_denial_is_true_when_the_formula_is_not_false :
+  forall bs fs a.
+    shaped(a)
+    -> (trueIn(bs, fs, Imp (Imp a Bot) Bot) -> not not trueIn(bs, fs, a))
+       /\ (not not trueIn(bs, fs, a) -> trueIn(bs, fs, Imp (Imp a Bot) Bot))
+proof
+  intro bs fs a shapedA
+  have deniedShaped : shaped(Imp a Bot) { evaluate }
+  cases a_denial_is_true_when_the_formula_is_not[bs, fs, a] shapedA as [forth back]
+  cases a_denial_is_true_when_the_formula_is_not[bs, fs, Imp a Bot] deniedShaped
+    as [forth2 back2]
+  split
+  { intro twice notTrue
+    exact forth2 twice (back notTrue)
+  }
+  { intro notNot
+    apply back2
+    intro denied
+    exact notNot (forth denied)
+  }
+qed
+
+-- What is false is not classically true; an equation or a predicate is
+-- when it is not false.
+
+theorem what_is_false_is_not_classically_true : forall bs fs. not classicallyTrue(bs, fs, Bot)
+proof
+  intro bs fs claimed
+  have made : returns1(negativeOf, Bot, Bot) { evaluate }
+  cases classical_truth_is_the_truth_of_the_negative[bs, fs, Bot, Bot] made as [forth back]
+  exact what_is_false_is_not_true[bs, fs] (forth claimed)
+qed
+
+theorem an_atom_is_classically_true_when_it_is_not_false :
+  forall bs fs p.
+    shaped(p) -> returns1(negativeOf, p, Imp (Imp p Bot) Bot)
+    -> (classicallyTrue(bs, fs, p) -> not not trueIn(bs, fs, p))
+       /\ (not not trueIn(bs, fs, p) -> classicallyTrue(bs, fs, p))
+proof
+  intro bs fs p shapedP made
+  cases classical_truth_is_the_truth_of_the_negative[bs, fs, p, Imp (Imp p Bot) Bot] made
+    as [forth back]
+  cases a_double_denial_is_true_when_the_formula_is_not_false[bs, fs, p] shapedP
+    as [forth2 back2]
+  split
+  { intro claimed
+    exact forth2 (forth claimed)
+  }
+  { intro notNot
+    exact back (back2 notNot)
+  }
+qed
+
+theorem an_equation_is_classically_true_when_it_is_not_false :
+  forall bs fs s t.
+    (classicallyTrue(bs, fs, Equal s t) -> not not trueIn(bs, fs, Equal s t))
+    /\ (not not trueIn(bs, fs, Equal s t) -> classicallyTrue(bs, fs, Equal s t))
+proof
+  intro bs fs s t
+  have shapedE : shaped(Equal s t) { evaluate }
+  have made : returns1(negativeOf, Equal s t, Imp (Imp (Equal s t) Bot) Bot) { evaluate }
+  exact an_atom_is_classically_true_when_it_is_not_false[bs, fs, Equal s t] shapedE made
+qed
+
+theorem a_predicate_is_classically_true_when_it_is_not_false :
+  forall bs fs q ts.
+    shaped(Atomic q ts)
+    -> (classicallyTrue(bs, fs, Atomic q ts) -> not not trueIn(bs, fs, Atomic q ts))
+       /\ (not not trueIn(bs, fs, Atomic q ts) -> classicallyTrue(bs, fs, Atomic q ts))
+proof
+  intro bs fs q ts shapedA
+  have made : returns1(negativeOf, Atomic q ts, Imp (Imp (Atomic q ts) Bot) Bot) { evaluate }
+  exact an_atom_is_classically_true_when_it_is_not_false[bs, fs, Atomic q ts] shapedA made
+qed
+
+-- The connectives and the quantifiers.
+
+theorem a_conjunction_is_classically_true_when_both_are :
+  forall bs fs a b.
+    shaped(a) -> shaped(b)
+    -> (classicallyTrue(bs, fs, And a b)
+         -> classicallyTrue(bs, fs, a) /\ classicallyTrue(bs, fs, b))
+       /\ (classicallyTrue(bs, fs, a) -> classicallyTrue(bs, fs, b)
+           -> classicallyTrue(bs, fs, And a b))
+proof
+  intro bs fs a b shapedA shapedB
+  cases the_negative_of_a_formula shapedA as [na madeA shapedNa scopesA avoidsA]
+  cases the_negative_of_a_formula shapedB as [nb madeB shapedNb scopesB avoidsB]
+  have made : returns1(negativeOf, And a b, And na nb) { evaluate }
+  cases classical_truth_is_the_truth_of_the_negative[bs, fs, a, na] madeA as [forthA backA]
+  cases classical_truth_is_the_truth_of_the_negative[bs, fs, b, nb] madeB as [forthB backB]
+  cases classical_truth_is_the_truth_of_the_negative[bs, fs, And a b, And na nb] made
+    as [forth back]
+  split
+  { intro claimed
+    cases a_true_conjunction_has_both shapedNa shapedNb (forth claimed) as [trueA trueB]
+    split
+    { exact backA trueA }
+    { exact backB trueB }
+  }
+  { intro claimedA claimedB
+    exact
+      back (both_true_make_a_true_conjunction shapedNa shapedNb (forthA claimedA) (forthB claimedB))
+  }
+qed
+
+theorem an_implication_is_classically_true_when_it_passes_on :
+  forall bs fs a b.
+    shaped(a) -> shaped(b)
+    -> (classicallyTrue(bs, fs, Imp a b) -> classicallyTrue(bs, fs, a) -> classicallyTrue(bs, fs, b))
+       /\ ((classicallyTrue(bs, fs, a) -> classicallyTrue(bs, fs, b))
+           -> classicallyTrue(bs, fs, Imp a b))
+proof
+  intro bs fs a b shapedA shapedB
+  cases the_negative_of_a_formula shapedA as [na madeA shapedNa scopesA avoidsA]
+  cases the_negative_of_a_formula shapedB as [nb madeB shapedNb scopesB avoidsB]
+  have made : returns1(negativeOf, Imp a b, Imp na nb) { evaluate }
+  cases classical_truth_is_the_truth_of_the_negative[bs, fs, a, na] madeA as [forthA backA]
+  cases classical_truth_is_the_truth_of_the_negative[bs, fs, b, nb] madeB as [forthB backB]
+  cases classical_truth_is_the_truth_of_the_negative[bs, fs, Imp a b, Imp na nb] made
+    as [forth back]
+  split
+  { intro claimed claimedA
+    exact backB (a_true_implication_passes_on shapedNa shapedNb (forth claimed) (forthA claimedA))
+  }
+  { intro passing
+    have passingN : trueIn(bs, fs, na) -> trueIn(bs, fs, nb) {
+      intro trueA
+      exact forthB (passing (backA trueA))
+    }
+    exact back (what_passes_on_is_a_true_implication shapedNa shapedNb passingN)
+  }
+qed
+
+theorem a_disjunction_is_classically_true_when_the_two_are_not_both_false :
+  forall bs fs a b.
+    shaped(a) -> shaped(b)
+    -> (classicallyTrue(bs, fs, Or a b)
+         -> not (not classicallyTrue(bs, fs, a) /\ not classicallyTrue(bs, fs, b)))
+       /\ (not (not classicallyTrue(bs, fs, a) /\ not classicallyTrue(bs, fs, b))
+           -> classicallyTrue(bs, fs, Or a b))
+proof
+  intro bs fs a b shapedA shapedB
+  cases the_negative_of_a_formula shapedA as [na madeA shapedNa scopesA avoidsA]
+  cases the_negative_of_a_formula shapedB as [nb madeB shapedNb scopesB avoidsB]
+  have made : returns1(negativeOf, Or a b, Imp (And (Imp na Bot) (Imp nb Bot)) Bot) { evaluate }
+  have deniedShapedA : shaped(Imp na Bot) { evaluate }
+  have deniedShapedB : shaped(Imp nb Bot) { evaluate }
+  have bothShaped : shaped(And (Imp na Bot) (Imp nb Bot)) { evaluate }
+  cases classical_truth_is_the_truth_of_the_negative[bs, fs, a, na] madeA as [forthA backA]
+  cases classical_truth_is_the_truth_of_the_negative[bs, fs, b, nb] madeB as [forthB backB]
+  cases
+      classical_truth_is_the_truth_of_the_negative[
+        bs, fs, Or a b, Imp (And (Imp na Bot) (Imp nb Bot)) Bot]
+        made
+    as [forth back]
+  cases a_denial_is_true_when_the_formula_is_not[bs, fs, na] shapedNa as [denyA undenyA]
+  cases a_denial_is_true_when_the_formula_is_not[bs, fs, nb] shapedNb as [denyB undenyB]
+  cases a_denial_is_true_when_the_formula_is_not[bs, fs, And (Imp na Bot) (Imp nb Bot)] bothShaped
+    as [denyBoth undenyBoth]
+  split
+  { intro claimed neither
+    cases neither as [notA notB]
+    have notBoth := denyBoth (forth claimed)
+    have deniedA : trueIn(bs, fs, Imp na Bot) {
+      apply undenyA
+      intro trueA
+      exact notA (backA trueA)
+    }
+    have deniedB : trueIn(bs, fs, Imp nb Bot) {
+      apply undenyB
+      intro trueB
+      exact notB (backB trueB)
+    }
+    exact notBoth (both_true_make_a_true_conjunction deniedShapedA deniedShapedB deniedA deniedB)
+  }
+  { intro notNeither
+    apply back
+    apply undenyBoth
+    intro bothTrue
+    cases a_true_conjunction_has_both deniedShapedA deniedShapedB bothTrue as [deniedA deniedB]
+    apply notNeither
+    split
+    { intro claimedA
+      exact denyA deniedA (forthA claimedA)
+    }
+    { intro claimedB
+      exact denyB deniedB (forthB claimedB)
+    }
+  }
+qed
+
+theorem a_universal_is_classically_true_when_its_body_is_of_each :
+  forall bs fs a.
+    shaped(a)
+    -> (classicallyTrue(bs, fs, All a) -> forall v. classicallyTrue(v :: bs, fs, a))
+       /\ ((forall v. classicallyTrue(v :: bs, fs, a)) -> classicallyTrue(bs, fs, All a))
+proof
+  intro bs fs a shapedA
+  cases the_negative_of_a_formula shapedA as [na madeA shapedNa scopesA avoidsA]
+  have made : returns1(negativeOf, All a, All na) { evaluate }
+  cases classical_truth_is_the_truth_of_the_negative[bs, fs, All a, All na] made as [forth back]
+  split
+  { intro claimed any
+    have each := a_true_universal_is_true_of_each shapedNa (forth claimed)
+    cases classical_truth_is_the_truth_of_the_negative[any :: bs, fs, a, na] madeA
+      as [forthA backA]
+    exact backA each[any]
+  }
+  { intro each
+    have eachN : forall any. trueIn(any :: bs, fs, na) {
+      intro any
+      cases classical_truth_is_the_truth_of_the_negative[any :: bs, fs, a, na] madeA
+        as [forthA backA]
+      exact forthA each[any]
+    }
+    exact back (what_is_true_of_each_is_a_true_universal shapedNa eachN)
+  }
+qed
+
+theorem an_existential_is_classically_true_when_its_body_is_not_false_of_each :
+  forall bs fs a.
+    shaped(a)
+    -> (classicallyTrue(bs, fs, Ex a) -> not (forall v. not classicallyTrue(v :: bs, fs, a)))
+       /\ (not (forall v. not classicallyTrue(v :: bs, fs, a)) -> classicallyTrue(bs, fs, Ex a))
+proof
+  intro bs fs a shapedA
+  cases the_negative_of_a_formula shapedA as [na madeA shapedNa scopesA avoidsA]
+  have made : returns1(negativeOf, Ex a, Imp (All (Imp na Bot)) Bot) { evaluate }
+  have deniedShaped : shaped(Imp na Bot) { evaluate }
+  have allShaped1 : shaped(All (Imp na Bot)) { evaluate }
+  cases classical_truth_is_the_truth_of_the_negative[bs, fs, Ex a, Imp (All (Imp na Bot)) Bot] made
+    as [forth back]
+  cases a_denial_is_true_when_the_formula_is_not[bs, fs, All (Imp na Bot)] allShaped1
+    as [denyAll undenyAll]
+  split
+  { intro claimed none
+    have notAll := denyAll (forth claimed)
+    have eachDenied : forall any. trueIn(any :: bs, fs, Imp na Bot) {
+      intro any
+      cases a_denial_is_true_when_the_formula_is_not[any :: bs, fs, na] shapedNa
+        as [denyA undenyA]
+      cases classical_truth_is_the_truth_of_the_negative[any :: bs, fs, a, na] madeA
+        as [forthA backA]
+      apply undenyA
+      intro trueA
+      exact none[any] (backA trueA)
+    }
+    exact notAll (what_is_true_of_each_is_a_true_universal deniedShaped eachDenied)
+  }
+  { intro notNone
+    apply back
+    apply undenyAll
+    intro allTrue
+    apply notNone
+    intro any claimedA
+    have deniedA := (a_true_universal_is_true_of_each deniedShaped allTrue)[any]
+    cases a_denial_is_true_when_the_formula_is_not[any :: bs, fs, na] shapedNa as [denyA undenyA]
+    cases classical_truth_is_the_truth_of_the_negative[any :: bs, fs, a, na] madeA
+      as [forthA backA]
+    exact denyA deniedA (forthA claimedA)
+  }
+qed
+
+-- Classical truth is stable: what is not false is true.
+
+define stable(p) :=
+  shaped(p) -> forall bs fs. not not classicallyTrue(bs, fs, p) -> classicallyTrue(bs, fs, p)
+
+define stableWithin(t) :=
+  stable(t)
+  /\ (forall a r. t = a :: r -> stable(a))
+  /\ (forall a b r. t = a :: b :: r -> stable(b))
+
+theorem classical_truth_is_stable_within : forall t. stableWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro hasShape bs fs notNot
+      cases hasShape as [level testing]
+      symex testing depth 12 opaque isShaped closed isPredicate isList
+      have never := notNot what_is_false_is_not_classically_true[bs, fs]
+      contradiction
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headStable headFirst headSecond]
+    cases forTail as [tailStable tailFirst tailSecond]
+    split
+    { intro hasShape bs fs notNot
+      cases hasShape as [level testing]
+      symex testing depth 10 opaque isShaped closed isPredicate isList
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        cases an_equation_is_classically_true_when_it_is_not_false[bs, fs, one, two]
+          as [forth back]
+        apply back
+        intro notE
+        apply notNot
+        intro claimed
+        exact forth claimed notE
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedP : shaped(Atomic one two) { evaluate }
+        cases a_predicate_is_classically_true_when_it_is_not_false[bs, fs, one, two] shapedP
+          as [forth back]
+        apply back
+        intro notP
+        apply notNot
+        intro claimed
+        exact forth claimed notP
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        have stableTwo := (tailSecond isTail) shapedTwo
+        cases an_implication_is_classically_true_when_it_passes_on[bs, fs, one, two]
+            shapedOne shapedTwo
+          as [forth back]
+        apply back
+        intro claimedOne
+        apply stableTwo[bs, fs]
+        intro notTwo
+        apply notNot
+        intro claimed
+        exact notTwo (forth claimed claimedOne)
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        have stableOne := (tailFirst isTail) shapedOne
+        have stableTwo := (tailSecond isTail) shapedTwo
+        cases a_conjunction_is_classically_true_when_both_are[bs, fs, one, two] shapedOne shapedTwo
+          as [forth back]
+        have claimedOne : classicallyTrue(bs, fs, one) {
+          apply stableOne[bs, fs]
+          intro notOne
+          apply notNot
+          intro claimed
+          cases forth claimed as [first second]
+          exact notOne first
+        }
+        have claimedTwo : classicallyTrue(bs, fs, two) {
+          apply stableTwo[bs, fs]
+          intro notTwo
+          apply notNot
+          intro claimed
+          cases forth claimed as [first second]
+          exact notTwo second
+        }
+        exact back claimedOne claimedTwo
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have shapedTwo : shaped(two) { evaluate }
+        cases
+            a_disjunction_is_classically_true_when_the_two_are_not_both_false[bs, fs, one, two]
+              shapedOne shapedTwo
+          as [forth back]
+        apply back
+        intro neither
+        apply notNot
+        intro claimed
+        exact forth claimed neither
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        have stableOne := (tailFirst isTail) shapedOne
+        cases a_universal_is_classically_true_when_its_body_is_of_each[bs, fs, one] shapedOne
+          as [forth back]
+        apply back
+        intro any
+        apply stableOne[any :: bs, fs]
+        intro notOne
+        apply notNot
+        intro claimed
+        exact notOne (forth claimed)[any]
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have shapedOne : shaped(one) { evaluate }
+        cases
+            an_existential_is_classically_true_when_its_body_is_not_false_of_each[bs, fs, one]
+              shapedOne
+          as [forth back]
+        apply back
+        intro none
+        apply notNot
+        intro claimed
+        exact forth claimed none
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headStable
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem classical_truth_is_stable :
+  forall p bs fs.
+    shaped(p) -> not not classicallyTrue(bs, fs, p) -> classicallyTrue(bs, fs, p)
+proof
+  intro p bs fs shapedP
+  cases classical_truth_is_stable_within[p] as [whole first second]
+  exact (whole shapedP)[bs, fs]
+qed
+
+-- Excluded middle is classically true.
+theorem excluded_middle_is_classically_true :
+  forall bs fs a. shaped(a) -> classicallyTrue(bs, fs, Or a (Imp a Bot))
+proof
+  intro bs fs a shapedA
+  have botShaped : shaped(Bot) { evaluate }
+  have deniedShaped : shaped(Imp a Bot) { evaluate }
+  cases
+      a_disjunction_is_classically_true_when_the_two_are_not_both_false[bs, fs, a, Imp a Bot]
+        shapedA deniedShaped
+    as [forth back]
+  cases an_implication_is_classically_true_when_it_passes_on[bs, fs, a, Bot] shapedA botShaped
+    as [forthImp backImp]
+  apply back
+  intro neither
+  cases neither as [notA notDenied]
+  apply notDenied
+  apply backImp
+  intro claimedA
+  have never := notA claimedA
+  contradiction
+qed
+
+-- Formulas classically true together: when what the translation makes
+-- of them are true together. So of an instance and the body at the
+-- value, of an abstraction, of a formula without a variable, and of one
+-- in scope where two lists agree.
+
+theorem negatives_true_alike_are_classically_alike :
+  forall bs fs p cs gs q np nq.
+    returns1(negativeOf, p, np) -> returns1(negativeOf, q, nq) -> trueAlike(bs, fs, np, cs, gs, nq)
+    -> classicallyAlike(bs, fs, p, cs, gs, q)
+proof
+  intro bs fs p cs gs q np nq madeP madeQ alike
+  cases alike as [forth back]
+  cases classical_truth_is_the_truth_of_the_negative[bs, fs, p, np] madeP as [forthP backP]
+  cases classical_truth_is_the_truth_of_the_negative[cs, gs, q, nq] madeQ as [forthQ backQ]
+  split
+  { intro claimed
+    exact backQ (forth (forthP claimed))
+  }
+  { intro claimed
+    exact backP (back (forthQ claimed))
+  }
+qed
+
+theorem an_instance_is_classically_alike :
+  forall t q m bs cs fs v.
+    shaped(q) -> returns2(instantiate, t, q, m) -> agreeExcept(0, bs, cs)
+    -> returns3(valueIn, bs, fs, t, v) -> returns2(nth, 0, cs, v)
+    -> shaped(m) /\ classicallyAlike(bs, fs, m, cs, fs, q)
+proof
+  intro t q m bs cs fs v shapedQ instantiated agreeing valued nthZero
+  cases an_instance_is_true_alike[t, q, m, bs, cs, fs, v]
+      shapedQ instantiated agreeing valued nthZero
+    as [shapedM alikeM]
+  cases the_negative_of_a_formula shapedQ as [nq madeQ shapedNq scopesQ avoidsQ]
+  cases the_negative_of_a_formula shapedM as [nm madeM shapedNm scopesM avoidsM]
+  have commuted := the_negative_of_an_instance shapedQ instantiated madeQ madeM
+  cases an_instance_is_true_alike[t, nq, nm, bs, cs, fs, v]
+      shapedNq commuted agreeing valued nthZero
+    as [shapedNmToo alike]
+  split
+  { exact shapedM }
+  { exact negatives_true_alike_are_classically_alike madeM madeQ alike }
+qed
+
+theorem an_abstraction_is_classically_alike :
+  forall x p m bs fs v.
+    shaped(p) -> returns2(abstract, x, p, m) -> returns2(nth, 0, bs, v)
+    -> shaped(m) /\ classicallyAlike(bs, fs, m, bs, (x :: v) :: fs, p)
+proof
+  intro x p m bs fs v shapedP abstracted nthZero
+  cases an_abstraction_is_true_alike[x, p, m, bs, fs, v] shapedP abstracted nthZero
+    as [shapedM alikeM]
+  cases the_negative_of_a_formula shapedP as [np madeP shapedNp scopesP avoidsP]
+  cases the_negative_of_a_formula shapedM as [nm madeM shapedNm scopesM avoidsM]
+  have commuted := the_negative_of_an_abstraction shapedP abstracted madeP madeM
+  cases an_abstraction_is_true_alike[x, np, nm, bs, fs, v] shapedNp commuted nthZero
+    as [shapedNmToo alike]
+  split
+  { exact shapedM }
+  { exact negatives_true_alike_are_classically_alike madeM madeP alike }
+qed
+
+theorem a_formula_without_a_variable_is_classically_unmoved :
+  forall p k x tree1 bs fs.
+    shaped(p) -> scoped(k, p) -> returns2(avoids, x, p, True)
+    -> classicallyAlike(bs, fs, p, bs, (x :: tree1) :: fs, p)
+proof
+  intro p k x tree1 bs fs shapedP scopedP avoiding
+  cases the_negative_of_a_formula shapedP as [np madeP shapedNp scopesP avoidsP]
+  have alike :=
+    a_formula_without_a_variable_is_unmoved[np, k, x, tree1, bs, fs]
+      shapedNp (scopesP[k] scopedP) (avoidsP[x] avoiding)
+  exact negatives_true_alike_are_classically_alike madeP madeP alike
+qed
+
+theorem a_scoped_formula_coincides_classically :
+  forall p k bs cs fs.
+    shaped(p) -> scoped(k, p) -> agreeBelow(k, bs, cs) -> classicallyAlike(bs, fs, p, cs, fs, p)
+proof
+  intro p k bs cs fs shapedP scopedP agreeing
+  cases the_negative_of_a_formula shapedP as [np madeP shapedNp scopesP avoidsP]
+  have alike := a_scoped_formula_coincides[np, k, bs, cs, fs] shapedNp (scopesP[k] scopedP) agreeing
+  exact negatives_true_alike_are_classically_alike madeP madeP alike
+qed
