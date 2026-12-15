@@ -987,11 +987,14 @@ tests =
             theories
             "theories/Base/Incompleteness/unprovedconsistency.px"
             "the_consistency_sentence_is_true_and_not_proved_if_the_steps_are"
-        , rests theories "theories/Base/BusyBeaver/bound.px" "the_bound_at_a_program"
+        ]
+    , sharing "busy beaver thresholds" $ \theories ->
+        [ rests theories "theories/Base/BusyBeaver/bound.px" "the_bound_at_a_program"
         , rests
             theories
             "theories/Base/BusyBeaver/threshold.px"
             "no_bound_is_proved_from_the_stock_at_the_size_of_its_diagonal"
+        , rests theories "theories/Base/BusyBeaver/names.px" "no_bound_over_any_names_from_13508462_atoms_on"
         ]
     ]
   where
