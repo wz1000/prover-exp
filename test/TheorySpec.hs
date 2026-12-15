@@ -1007,6 +1007,10 @@ tests =
             theories
             "theories/Base/BusyBeaver/levelzero.px"
             "a_bound_at_level_zero_makes_a_proof_of_its_consistency"
+        , rests
+            theories
+            "theories/Base/BusyBeaver/leastatzero.px"
+            "no_bound_is_proved_at_level_zero_by_the_atoms_of_its_least_diagonal_from_its_size_on"
         ]
     ]
   where

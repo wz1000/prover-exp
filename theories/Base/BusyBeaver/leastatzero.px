@@ -1,0 +1,38 @@
+-- The size from which the language at level 0 proves no bound on the Busy
+-- Beaver function of closed programs, by proofs made of the atoms of its
+-- diagonal goedelAtLevelZero(Nil): 26887538 atoms, counted by running
+-- treeSize on it. That the diagonal does not halt follows from the
+-- consistency of that language, proved with truth at level 1.
+
+import levelzero
+
+theorem the_least_diagonal_at_level_zero_has_26887538_atoms :
+  returns1(treeSize, goedelAtLevelZero(Nil), 26887538)
+proof
+  evaluate within 4000000000
+qed
+
+theorem the_least_diagonal_at_level_zero_has_the_atoms_the_argument_needs :
+  returns2(madeOf, Nil :: goedelAtLevelZero(Nil), boundTags(), True)
+proof
+  evaluate within 4000000000
+qed
+
+theorem no_bound_is_proved_at_level_zero_by_the_atoms_of_its_least_diagonal_from_its_size_on :
+  forall s b proofs d.
+    returns1(isNumber, s, True) -> returns2(noMoreThan, 26887538, s, True)
+    -> returns1(isNumber, b, True)
+    -> returns2(madeOf, Nil :: goedelAtLevelZero(Nil), [proofs, d], True)
+    -> not provesAtLevelZero(proofs, d, boundFormula(s, b))
+proof
+  intro s b proofs d sNumber large bNumber made
+  have sized : sizeAtMost(goedelAtLevelZero(Nil), s) {
+    exists 26887538
+    split
+    { exact the_least_diagonal_at_level_zero_has_26887538_atoms }
+    { exact large }
+  }
+  exact
+    no_bound_is_proved_at_level_zero_from_the_stock_at_the_size_of_its_diagonal[Nil, s, b, proofs, d]
+      the_least_diagonal_at_level_zero_has_the_atoms_the_argument_needs sNumber bNumber sized made
+qed
