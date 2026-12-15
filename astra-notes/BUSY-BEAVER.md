@@ -106,9 +106,18 @@ PX proves its own programs total where Peano arithmetic cannot. The [Hardy hiera
 
 **Totality.** `hardy_returns_a_numeral_below_epsilon_zero` states that for every tree `a` with `isOrdinal a = True` and every numeral `n`, `hardy a n` returns a numeral. The proof applies `transfinite_induction_up_to_epsilon_zero` to one family of type codes. At `a` it says that for every numeral `n` some depth `k` lets the bounded self-interpreter `evalAt` find `hardy a n` to be a numeral. Halting itself is not a type, but this existential over depths is, and it holds exactly when the call returns. The family is progressive because `hardy a n` is `hardy b m` with `b` the notation `a` steps down to at `n`, which `lowering_goes_below` puts below `a`. The induction is stated once for every program that steps this way and every property of `n` and the result that the steps keep (`what_steps_like_hardy_keeps_its_property_below_epsilon_zero`). `hardy_at_epsilon_zero_returns_a_numeral` follows for the diagonal. All of this is base PX at level 0, with no Markov rule.
 
-That Peano arithmetic does not prove the diagonal total is an external fact, used by [Cichon 1983](https://doi.org/10.1090/S0002-9939-1983-0687646-0) for Goodstein's theorem. For these sequences $H_{\mathrm{tower}(n+1)}(n)$ is the fast-growing function $f_{\varepsilon_0}(n)$, which eventually dominates every function Peano arithmetic proves total. Since $H_a$ is increasing in $n$, $H_{\varepsilon_0}(n+1)\ge f_{\varepsilon_0}(n)$. None of this comparison is proved in PX.
+That Peano arithmetic does not prove the diagonal total is an external fact, used by [Cichon 1983](https://doi.org/10.1090/S0002-9939-1983-0687646-0) for Goodstein's theorem. For these sequences $H_{\mathrm{tower}(n+1)}(n)$ is the fast-growing function $f_{\varepsilon_0}(n)$, which eventually dominates every function Peano arithmetic proves total. Since $H_a$ is increasing in $n$ (proved below), $H_{\varepsilon_0}(n+1)\ge f_{\varepsilon_0}(n)$. Neither $f_{\varepsilon_0}$ nor Peano arithmetic appears in PX, so this comparison is external.
 
-**Values.** [hardyvalues](../theories/Shared/Ordinals/hardyvalues.px) proves $H_a(n)\ge n$ for every $a$ below ε₀ by the same induction with a different property. It also proves $H_k(m)=k+m$, $H_\omega(n)=2n$, $H_{\omega\cdot k}(m)=2^k m$ and $H_{\omega^2}(n)=2^n n$ by ordinary induction. Monotonicity in $n$ and the comparisons between levels are **not** proved.
+**Values.** [hardyvalues](../theories/Shared/Ordinals/hardyvalues.px) proves $H_a(n)\ge n$ for every $a$ below ε₀ by the same induction with a different property. It also proves $H_k(m)=k+m$, $H_\omega(n)=2n$, $H_{\omega\cdot k}(m)=2^k m$ and $H_{\omega^2}(n)=2^n n$ by ordinary induction.
+
+**Growth.** In [hardygrowth](../theories/Shared/Ordinals/hardygrowth.px), $b$ is reached from $a$ at $n$ when some $j$ steps $c\mapsto c[n]$ lead from $a$ to $b$. Every notation reaches 0. Reaching is kept when the same exponents are put in front and under $\omega^{(\cdot)}$. For a limit $a$, $a[n]$ is reached from $a[n+1]$ at $n+1$. So what is reached at $n$ is reached at every $m\ge n$. With these the ε₀ induction gives two theorems.
+
+* `hardy_is_strictly_increasing`: $H_a(n)<H_a(n+1)$ for every $a$ below ε₀.
+* `hardy_dominates_where_it_reaches`: if $b$ is reached from $a$ at $n$, then $H_b(m)\le H_a(m)$ for every $m\ge n$.
+
+[hardyreach](../theories/Shared/Ordinals/hardyreach.px) proves `what_is_below_is_reached_by_steps_at_least_its_forks`. It states that every $a$ below $b$ with at most $n$ forks is reached from $b$ at $n$. The limit case uses that a limit steps down at $n$ to a notation of at least $n$ forks. Hence `the_hardy_function_at_epsilon_zero_is_eventually_above_every_one_below_it`: if $a$ is below $\mathrm{tower}(k)$ and has $s$ forks, then $H_a(n)\le H_{\varepsilon_0}(n)$ for every $n\ge\max(1,k,s)$. Every notation is below some tower (`every_notation_is_below_a_tower`).
+
+[hardyfast](../theories/Shared/Ordinals/hardyfast.px) proves $H_{p+q}(m)=H_p(H_q(m))$ by the ε₀ induction on $q$ (`hardy_of_a_sum_is_the_composite`). Here $p+q$ puts the exponents of $q$ after those of $p$, whatever they are. Take the fast-growing hierarchy $f_0(x)=x+1$ and $f_{k+1}(x)=f_k^x(x)$, with the program `fastIterate` for $f_k^c(x)$. The law gives $H_{\omega^k\cdot c}=f_k^c$, and so $H_{\omega^\omega}(n)=f_n(n)$ (`hardy_at_omega_to_the_omega_is_the_fast_growing_diagonal`). The diagonal $f_n(n)$ is an Ackermann function. That it exceeds the Ackermann–Péter $A(n,n)$ for $n\ge 2$ is an external estimate, not proved here.
 
 **The Busy Beaver bound.** [hardybound](../theories/Shared/BusyBeaver/hardybound.px) uses these conventions.
 
@@ -122,6 +131,14 @@ $$
 BB_{PX}(n+5035)\ \ge\ H_{\varepsilon_0}(n)\qquad\text{for every } n.
 $$
 
+With the growth above, [fastbound](../theories/Shared/BusyBeaver/fastbound.px) turns this into bounds by functions one knows:
+
+$$
+BB_{PX}(n+5035)\ \ge\ f_n(n)\ \text{ for } n\ge 3,\qquad BB_{PX}(n+5035)\ \ge\ H_a(n)\ \text{ for } n\ge\max(1,k,s),
+$$
+
+for every $a$ below $\mathrm{tower}(k)$ with $s$ forks.
+
 The witness is the obvious one. The content is that it halts. PX has no program for $BB_{PX}$, so the maximum is outside the statement. [TheorySpec](../test/TheorySpec.hs) checks the constant against a Haskell count of the forks of the closed value. Nothing here concerns Turing machines. No compilation to binary tables is proved, and none is measured for this program.
 
 **Climbing past ε₀ with the same induction.** [hardyover](../theories/Shared/Ordinals/hardyover.px) defines the hierarchy over a step function $g$, with $H^g_{a+1}(n)=H^g_a(g(n))$ in place of $n+1$. `the_hierarchy_over_a_total_function_returns_numerals` states that if $g$ returns a numeral on every numeral, so does every $H^g_a$ with $a$ below ε₀. It is one theorem for all programs $g$, by the same family of type codes with $g$ as a parameter. Put $G_0=H_{\varepsilon_0}$ and $G_{k+1}(n)=H^{G_k}_{\mathrm{tower}(n)}(n)$. Ordinary induction on $k$ shows every $G_k$ total (`every_height_is_total`), and so the diagonal `climbingDiagonal` $n\mapsto G_n(n)$ is total too. [hardybound](../theories/Shared/BusyBeaver/hardybound.px) gives
@@ -130,7 +147,7 @@ $$
 BB_{PX}(n+20685)\ \ge\ G_n(n)\qquad\text{for every } n.
 $$
 
-How fast $G_n(n)$ grows is an external estimate and is not proved here. With $H_{\alpha+\beta}=H_\alpha\circ H_\beta$ for Cantor normal forms, $H^{H_{\varepsilon_0}}_a$ is $H_{\varepsilon_0\cdot a}$. So $G_k$ is near $H_{\varepsilon_0^{k+1}}$ and the diagonal near $H_{\varepsilon_0^\omega}$, up to shifts of index. Nor is it proved in PX that the diagonal eventually exceeds $H_{\varepsilon_0}$.
+How fast $G_n(n)$ grows is an external estimate and is not proved here. With $H_{\alpha+\beta}=H_\alpha\circ H_\beta$, proved below ε₀ in hardyfast and assumed past it, $H^{H_{\varepsilon_0}}_a$ is $H_{\varepsilon_0\cdot a}$. So $G_k$ is near $H_{\varepsilon_0^{k+1}}$ and the diagonal near $H_{\varepsilon_0^\omega}$, up to shifts of index. Nor is it proved in PX that the diagonal eventually exceeds $H_{\varepsilon_0}$.
 
 **Along the Veblen terms.** [phihardy](../theories/Shared/Ordinals/phihardy.px) gives fundamental sequences for the [terms of phi](../theories/Shared/Ordinals/phi.px). A term is a list of principal terms `a :: x`, each standing for $\varphi(a,x)$, none greater than the one before. No `x` is `[b :: z]` with `a` below `b`. As below ε₀ only the last principal term $\varphi(a,x)$ changes, and `phiOf` puts every $\varphi$ in normal form.
 
@@ -154,4 +171,4 @@ $$
 BB_{PX}(n+25737)\ \ge\ H_{\varphi(n,0)}(n),\qquad BB_{PX}(n+30713)\ \ge\ H_{\varphi(\mathrm{tower}(n),0)}(n).
 $$
 
-How these diagonals compare with $H_{\varepsilon_0}$ and with one another is external and not proved in PX. So is which theories fail to prove them total. Monotonicity in $n$ and $H_a\le H_b$ eventually for $a$ below $b$ are not proved at any of these ordinals. They need the usual relation of reaching one notation from another by steps at a fixed $n$, and its interaction with every case of the fundamental sequences.
+How these diagonals compare with $H_{\varepsilon_0}$ and with one another is external and not proved in PX. So is which theories fail to prove them total. Monotonicity in $n$ and $H_a\le H_b$ eventually for $a$ below $b$, proved below ε₀ above, are not proved along the Veblen terms. They need reaching at a fixed $n$ for every case of these fundamental sequences.
