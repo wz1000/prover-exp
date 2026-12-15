@@ -9,9 +9,10 @@
 -- token is shown, it predicts the designation of that side, and each change of prediction issues
 -- the next rank of the index's list, the marker pair then the pairs inserted
 -- below it for an index of length at most the snapshot's stage, the pairs
--- appended at the snapshot for the others. Stated here, not proved: that this
--- test is correct on every name of every point, and that no family puts the
--- property at the level of the presentation.
+-- appended at the snapshot for the others. Stated here, proved with excluded
+-- middle in MarkovHalf and KHalf: that this test is correct on every name of
+-- every point, and that no family puts the property at the level of the
+-- presentation.
 open import Shared.Difference.Omega.Numbering using (Numbering)
 open import Shared.Difference.Omega.Programs using (Tree)
 open import Data.List using (List)
@@ -179,7 +180,7 @@ index e t = reportFor (predicts e t) (follows e t) (tracked e t) e t
 module Level = At presentation
 open Level.Over space
 
--- What remains of claim C at this presentation: the index test classifies the
+-- The two halves of claim C at this presentation: the index test classifies the
 -- property on every name of every point, and given a name of length at most
 -- the bound of its attempt for each point, no family of the requirements
 -- puts the property at the level.

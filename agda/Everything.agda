@@ -164,6 +164,7 @@ import Shared.Difference.Separation.MarkovHalf
 import Shared.Difference.Separation.Objects
 import Shared.Difference.Separation.Order
 import Shared.Difference.Separation.Reports
+import Shared.Difference.Separation.Theorem
 import Shared.Difference.Translation
 import Shared.Evaluation.Certificate
 import Shared.Evaluation.Completeness
