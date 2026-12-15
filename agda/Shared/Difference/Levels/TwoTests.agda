@@ -17,6 +17,7 @@ open import Shared.Difference.Levels.OmegaTwo using (Rank; _<_; slot; omega·2; 
 open import Shared.Difference.Levels.Tracking N omega·2 using (Tracking; Lower; slotOf)
 open import Shared.Difference.Levels.Presentation using (module Level)
 import Shared.Difference.Levels.Forward as Forward
+import Shared.Difference.Levels.Theorem
 open import Data.Empty using (⊥; ⊥-elim)
 open import Data.Fin using (Fin; zero; suc)
 open import Data.Nat.DivMod using (_mod_)
@@ -149,3 +150,6 @@ tracking T = record
 -- The translation at ω·2 for every numbering with this fixed point.
 module Theorem (T : Twice) where
   open Forward N omega·2 normal (tracking T) public using (Event; Stream; Covers; enumerate; forward)
+
+-- And the classes on any effective space.
+module Classes (T : Twice) = Shared.Difference.Levels.Theorem N omega·2 normal (tracking T)

@@ -52,3 +52,5 @@ twice : Two.Twice
 twice = record { fix₂ = copy₂ ; fixed₂ = fixed₂ }
 
 module Theorem = Two.Theorem twice
+
+module Classes = Two.Classes twice

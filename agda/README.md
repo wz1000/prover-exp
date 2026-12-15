@@ -65,6 +65,9 @@ of opens for every presentation with a normal form ([Levels/Form](Shared/Differe
 gives the natural presentation of ω·2 and its normal form, [Levels/TwoTests](Shared/Difference/Levels/TwoTests.agda)
 the tracking of tests given block by block, and [Levels/Trees](Shared/Difference/Levels/Trees.agda) and
 [Levels/PX](Shared/Difference/Levels/PX.agda) its fixed point for tree programs and for PX programs.
+[Levels/Reverse](Shared/Difference/Levels/Reverse.agda) is the reverse translation at any presentation and
+[Levels/Theorem](Shared/Difference/Levels/Theorem.agda) the two classes on any effective space;
+[Levels/Examples](Shared/Difference/Levels/Examples.agda) computes the family at ω·2 for tree programs.
 
 ## Checking it
 

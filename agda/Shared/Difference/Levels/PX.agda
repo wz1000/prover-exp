@@ -144,3 +144,5 @@ twice : Two.Twice
 twice = record { fix₂ = fix₂ᶜ ; fixed₂ = fixed₂ᶜ }
 
 module Theorem = Two.Theorem twice
+
+module Classes = Two.Classes twice
