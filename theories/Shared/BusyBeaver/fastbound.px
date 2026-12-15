@@ -2,11 +2,13 @@
 -- of size n + 5035 scores at least H_(tower k)(n) for every n ≥ max(k, 1),
 -- at least H_a(n) for every a below ε₀ and every n at least 1, the
 -- height of a tower above a and the forks of a, and at least f_n(n), the
--- diagonal of the fast-growing hierarchy, for every n ≥ 3.
+-- diagonal of the fast-growing hierarchy, for every n ≥ 3, which is more
+-- than the Ackermann diagonal A(n, n).
 
 import hardybound
 import ../Ordinals/hardyfast
 import ../Ordinals/hardyreach
+import ../Ordinals/hardyackermann
 
 theorem the_scores_at_size_n_plus_5035_are_eventually_above_each_tower :
   forall k n t.
@@ -86,4 +88,38 @@ proof
   rewrite (evaluates_one_value ranS ranV) in sr
   exists m r v
   split { exact added } { split { exact scored } { split { exact diagonal } { exact sr } } }
+qed
+
+theorem the_scores_at_size_n_plus_5035_are_above_the_ackermann_diagonal :
+  forall n.
+    numeral(n) -> byTick(3, n)
+    -> exists m r ack.
+         returns2(add, n, 5035, m) /\ scoredAtSize(m, r) /\ returns2(ackermann, n, n, ack) /\ before(ack, r)
+proof
+  intro n isN order
+  cases the_scores_at_size_n_plus_5035_are_above_the_fast_growing_diagonal[n] isN order
+    as [m r s added scored diagonal sr]
+  have isR : numeral(r) {
+    cases scored as [e sized ran isR]
+    exact isR
+  }
+  have twoThree : byTick(2, 3) {
+    right
+    evaluate
+  }
+  have isTwo : numeral(2) { evaluate }
+  have isThree : numeral(3) { evaluate }
+  cases the_ackermann_diagonal_is_below_the_fast_growing_diagonal[n] isN
+    (ticks_compose isTwo isThree isN twoThree order)
+    as [ack v ranA ranV below]
+  rewrite (evaluates_one_value ranV diagonal) in below
+  cases ackermann_returns_numerals[n, n] isN isN as [ack2 ranA2 isA]
+  rewrite (evaluates_one_value ranA2 ranA) in isA
+  cases the_fast_growing_diagonal_returns_a_numeral[n] isN as [s2 ranS2 isS]
+  rewrite (evaluates_one_value ranS2 diagonal) in isS
+  exists m r ack
+  split { exact added }
+  { split { exact scored }
+    { split { exact ranA } { exact below_then_no_greater[ack, s, r] isA isS isR below sr } }
+  }
 qed

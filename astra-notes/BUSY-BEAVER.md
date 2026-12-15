@@ -117,7 +117,7 @@ That Peano arithmetic does not prove the diagonal total is an external fact, use
 
 [hardyreach](../theories/Shared/Ordinals/hardyreach.px) proves `what_is_below_is_reached_by_steps_at_least_its_forks`. It states that every $a$ below $b$ with at most $n$ forks is reached from $b$ at $n$. The limit case uses that a limit steps down at $n$ to a notation of at least $n$ forks. Hence `the_hardy_function_at_epsilon_zero_is_eventually_above_every_one_below_it`: if $a$ is below $\mathrm{tower}(k)$ and has $s$ forks, then $H_a(n)\le H_{\varepsilon_0}(n)$ for every $n\ge\max(1,k,s)$. Every notation is below some tower (`every_notation_is_below_a_tower`).
 
-[hardyfast](../theories/Shared/Ordinals/hardyfast.px) proves $H_{p+q}(m)=H_p(H_q(m))$ by the ε₀ induction on $q$ (`hardy_of_a_sum_is_the_composite`). Here $p+q$ puts the exponents of $q$ after those of $p$, whatever they are. Take the fast-growing hierarchy $f_0(x)=x+1$ and $f_{k+1}(x)=f_k^x(x)$, with the program `fastIterate` for $f_k^c(x)$. The law gives $H_{\omega^k\cdot c}=f_k^c$, and so $H_{\omega^\omega}(n)=f_n(n)$ (`hardy_at_omega_to_the_omega_is_the_fast_growing_diagonal`). The diagonal $f_n(n)$ is an Ackermann function. [hardyackermann](../theories/Shared/Ordinals/hardyackermann.px) programs the Ackermann–Péter $A$ and proves it total (`ackermann_returns_numerals`). That $f_n(n)$ exceeds $A(n,n)$ for $n\ge 2$ is an external estimate, not proved here.
+[hardyfast](../theories/Shared/Ordinals/hardyfast.px) proves $H_{p+q}(m)=H_p(H_q(m))$ by the ε₀ induction on $q$ (`hardy_of_a_sum_is_the_composite`). Here $p+q$ puts the exponents of $q$ after those of $p$, whatever they are. Take the fast-growing hierarchy $f_0(x)=x+1$ and $f_{k+1}(x)=f_k^x(x)$, with the program `fastIterate` for $f_k^c(x)$. The law gives $H_{\omega^k\cdot c}=f_k^c$, and so $H_{\omega^\omega}(n)=f_n(n)$ (`hardy_at_omega_to_the_omega_is_the_fast_growing_diagonal`). The diagonal $f_n(n)$ is an Ackermann function. [hardyackermann](../theories/Shared/Ordinals/hardyackermann.px) programs the Ackermann–Péter $A$ and proves it total (`ackermann_returns_numerals`). By induction on $m$ and then on $x$, $A(m+1,x)<f_m(x+2)$ (`ackermann_is_below_the_fast_growing_hierarchy`). Since $f_m^m(m+1)\ge m+3$ for $m\ge 2$ and $A(2,2)=7<8=f_2(2)$, this gives $A(n,n)<f_n(n)=H_{\omega^\omega}(n)$ for every $n\ge 2$ (`hardy_at_omega_to_the_omega_is_above_the_ackermann_diagonal`).
 
 **The Busy Beaver bound.** [hardybound](../theories/Shared/BusyBeaver/hardybound.px) uses these conventions.
 
@@ -134,10 +134,10 @@ $$
 With the growth above, [fastbound](../theories/Shared/BusyBeaver/fastbound.px) turns this into bounds by functions one knows:
 
 $$
-BB_{PX}(n+5035)\ \ge\ f_n(n)\ \text{ for } n\ge 3,\qquad BB_{PX}(n+5035)\ \ge\ H_a(n)\ \text{ for } n\ge\max(1,k,s),
+BB_{PX}(n+5035)\ \ge\ f_n(n)\ >\ A(n,n)\ \text{ for } n\ge 3,\qquad BB_{PX}(n+5035)\ \ge\ H_a(n)\ \text{ for } n\ge\max(1,k,s),
 $$
 
-for every $a$ below $\mathrm{tower}(k)$ with $s$ forks.
+for every $a$ below $\mathrm{tower}(k)$ with $s$ forks (`the_scores_at_size_n_plus_5035_are_above_the_ackermann_diagonal` and `the_scores_at_size_n_plus_5035_eventually_dominate_every_hardy_function_below_epsilon_zero`).
 
 The witness is the obvious one. The content is that it halts. PX has no program for $BB_{PX}$, so the maximum is outside the statement. [TheorySpec](../test/TheorySpec.hs) checks the constant against a Haskell count of the forks of the closed value. Nothing here concerns Turing machines. No compilation to binary tables is proved, and none is measured for this program.
 

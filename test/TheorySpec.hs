@@ -426,7 +426,7 @@ tests =
         , rests
             theories
             "theories/Shared/BusyBeaver/fastbound.px"
-            "the_scores_at_size_n_plus_5035_are_above_the_fast_growing_diagonal"
+            "the_scores_at_size_n_plus_5035_are_above_the_ackermann_diagonal"
         , testCase "the calls of the total diagonals have 5035, 20685, 25737 and 30713 more forks" $ do
             beaver <- theories "theories/Shared/BusyBeaver/phibound.px"
             let forksOf name = let (_, forks, _) = treeSize (beaver.context.globals Map.! name) in forks + 7
@@ -790,7 +790,10 @@ tests =
             "theories/Shared/Ordinals/hardygrowth.px"
             "the_hardy_function_at_epsilon_zero_is_eventually_above_each_tower"
         , rests theories "theories/Shared/Ordinals/hardyfast.px" "the_fast_growing_diagonal_at_2"
-        , rests theories "theories/Shared/Ordinals/hardyackermann.px" "ackermann_returns_numerals"
+        , rests
+            theories
+            "theories/Shared/Ordinals/hardyackermann.px"
+            "hardy_at_omega_to_the_omega_is_above_the_ackermann_diagonal"
         , rests
             theories
             "theories/Shared/Ordinals/hardyreach.px"

@@ -1,7 +1,9 @@
 -- The Ackermann–Péter function: A(0, x) = x + 1, A(m + 1, 0) = A(m, 1)
--- and A(m + 1, x + 1) = A(m, A(m + 1, x)).
+-- and A(m + 1, x + 1) = A(m, A(m + 1, x)). It is total, A(m + 1, x) is
+-- below f_m(x + 2), and A(n, n) is below f_n(n) = H_(ω^ω)(n) for n ≥ 2.
 
 import hardyfast
+import hardyreach
 
 def rec ackermann = fun m x ->
   case m of
@@ -67,4 +69,493 @@ proof
       exact (ackermann_at_the_next_row_returns_numerals[tail] lower)[x]
     }
   }
+qed
+
+theorem after_what_is_before : forall i j. numeral(i) -> numeral(j) -> before(i, j) -> byTick(S :: i, j)
+proof
+  intro i j isI isJ early
+  cases tick_cases isJ as [prev shape prevOk]
+  { rewrite h in early
+    exfalso
+    exact none_before_zero[i] early
+  }
+  { rewrite shape in early
+    rewrite shape
+    exact by_tick_on_successors (before_a_successor isI prevOk early)
+  }
+qed
+
+theorem no_greater_then_below :
+  forall i j k. numeral(i) -> numeral(j) -> numeral(k) -> byTick(i, j) -> before(j, k) -> before(i, k)
+proof
+  intro i j k isI isJ isK order later
+  cases order as [levelO runO]
+  { rewrite order1
+    exact later
+  }
+  { have early : before(i, j) {
+      exists levelO
+      exact runO
+    }
+    exact ticks_chain isK isI isJ early later
+  }
+qed
+
+theorem zero_is_no_greater : forall z. numeral(z) -> byTick(0, z)
+proof
+  intro z
+  induction z as head tail forHead forTail
+  { intro isZ
+    cases isZ as [levelZ testingZ]
+    symex testingZ depth 4 opaque isNumber
+    left
+    reflexivity
+  }
+  { intro isZ
+    cases tick_cases isZ as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      right
+      exact through_then_before first_tick tailOk (forTail tailOk)
+    }
+  }
+qed
+
+-- f_k(x) = y, with f_k^(i+1)(x) = f_k^i(y) and x ≤ y.
+define fastStep(k, x, y) :=
+  returns3(fastIterate, k, 1, x, y) /\ numeral(y) /\ fastStepsTo(k, x, y) /\ byTick(x, y)
+
+theorem fast_growing_steps : forall k x. numeral(k) -> numeral(x) -> exists y. fastStep(k, x, y)
+proof
+  intro k x isK isX
+  cases hardy_at_the_powers_of_omega_is_fast_growing[k] isK as [e made eOk power]
+  cases power[x] isX as [y isY ranY stepY]
+  have none : returns3(fastIterate, k, 0, y, y) { evaluate }
+  have once := stepY[0, y] none
+  have madeOne : returns2(copies, e, S :: 0, [e]) { evaluate }
+  cases copies_of_an_ordinal[S :: 0, e] eOk as [single madeS sOk sBounds]
+  rewrite (evaluates_one_value madeS madeOne) in sOk
+  cases hardy_is_no_less_than_its_argument[[e], x] sOk isX as [r ranR isR xr]
+  rewrite (evaluates_one_value ranR ranY) in xr
+  exists y
+  split { exact once } { split { exact isY } { split { exact stepY } { exact xr } } }
+qed
+
+-- f_k^c is strictly increasing.
+theorem iterates_increase :
+  forall k c x.
+    numeral(k) -> numeral(c) -> numeral(x)
+    -> exists v w.
+         returns3(fastIterate, k, c, x, v) /\ returns3(fastIterate, k, c, S :: x, w) /\ numeral(v)
+         /\ numeral(w) /\ before(v, w)
+proof
+  intro k c x isK isC isX
+  cases hardy_at_the_powers_of_omega_is_fast_growing[k] isK as [e made eOk power]
+  cases hardy_at_a_power_times_a_numeral_iterates[c, k, e, x] isC isX eOk power
+    as [a v madeA ranA iterA isV]
+  cases hardy_at_a_power_times_a_numeral_iterates[c, k, e, S :: x] isC (next_tick isX) eOk power
+    as [a2 w madeA2 ranA2 iterA2 isW]
+  rewrite (evaluates_one_value madeA2 madeA) in ranA2
+  cases copies_of_an_ordinal[c, e] eOk as [a3 madeA3 aOk aBounds]
+  rewrite (evaluates_one_value madeA3 madeA) in aOk
+  cases hardy_is_strictly_increasing[a, x] aOk isX as [r s ranR ranS isR isS rs]
+  rewrite (evaluates_one_value ranR ranA) in rs
+  rewrite (evaluates_one_value ranS ranA2) in rs
+  exists v w
+  split { exact iterA }
+  { split { exact iterA2 } { split { exact isV } { split { exact isW } { exact rs } } } }
+qed
+
+theorem iterates_are_monotone :
+  forall y k c x.
+    numeral(y) -> numeral(k) -> numeral(c) -> numeral(x) -> byTick(x, y)
+    -> exists v w.
+         returns3(fastIterate, k, c, x, v) /\ returns3(fastIterate, k, c, y, w) /\ numeral(v)
+         /\ numeral(w) /\ byTick(v, w)
+proof
+  intro y
+  induction y as head tail forHead forTail
+  { intro k c x isY isK isC isX order
+    cases isY as [levelY testingY]
+    symex testingY depth 4 opaque isNumber
+    cases order as [levelO runO]
+    { rewrite order1
+      cases iterates_increase[k, c, 0] isK isC first_tick as [lo hi ranLo ranHi isLo isHi loHi]
+      exists lo lo
+      split { exact ranLo }
+      { split { exact ranLo } { split { exact isLo } { split { exact isLo } { left reflexivity } } } }
+    }
+    { have early : before(x, 0) {
+        exists levelO
+        exact runO
+      }
+      exfalso
+      exact none_before_zero[x] early
+    }
+  }
+  { intro k c x isY isK isC isX order
+    cases tick_cases isY as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite isHead in order
+      rewrite <- isTail in tailOk
+      cases iterates_increase[k, c, tail] isK isC tailOk as [lo1 hi1 ranLo1 ranHi1 isLo1 isHi1 lo1hi1]
+      cases order as [levelO runO]
+      { rewrite order1
+        exists hi1 hi1
+        split { exact ranHi1 }
+        { split { exact ranHi1 } { split { exact isHi1 } { split { exact isHi1 } { left reflexivity } } } }
+      }
+      { have early : before(x, S :: tail) {
+          exists levelO
+          exact runO
+        }
+        cases forTail[k, c, x] tailOk isK isC isX (before_a_successor isX tailOk early)
+          as [lo2 hi2 ranLo2 ranHi2 isLo2 isHi2 lo2hi2]
+        rewrite (evaluates_one_value ranHi2 ranLo1) in lo2hi2
+        exists lo2 hi1
+        split { exact ranLo2 }
+        { split { exact ranHi1 }
+          { split { exact isLo2 }
+            { split { exact isHi1 }
+              { right
+                exact no_greater_then_below isLo2 isLo1 isHi1 lo2hi2 lo1hi1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+-- f_k^(c+1)(x) = f_k(f_k^c(x)).
+theorem iterating_once_more_applies_it_last :
+  forall c k x.
+    numeral(c) -> numeral(k) -> numeral(x)
+    -> exists v w.
+         returns3(fastIterate, k, c, x, v) /\ returns3(fastIterate, k, 1, v, w)
+         /\ returns3(fastIterate, k, S :: c, x, w) /\ numeral(v) /\ byTick(x, v)
+proof
+  intro c
+  induction c as head tail forHead forTail
+  { intro k x isC isK isX
+    cases isC as [levelC testingC]
+    symex testingC depth 4 opaque isNumber
+    cases fast_growing_steps[k, x] isK isX as [fx once isY stepY xy]
+    exists x fx
+    split { evaluate }
+    { split { exact once }
+      { split { exact once } { split { exact isX } { left reflexivity } } }
+    }
+  }
+  { intro k x isC isK isX
+    cases tick_cases isC as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      cases fast_growing_steps[k, x] isK isX as [fx once isY stepY xy]
+      cases forTail[k, fx] tailOk isK isY as [inner outer ranIn ranOut ranSOut isIn yIn]
+      exists inner outer
+      split { exact stepY[tail, inner] ranIn }
+      { split { exact ranOut }
+        { split { exact stepY[S :: tail, outer] ranSOut }
+          { split { exact isIn } { exact ticks_compose isX isY isIn xy yIn } }
+        }
+      }
+    }
+  }
+qed
+
+-- f_k(1) = 2.
+theorem fast_growing_at_one : forall k. numeral(k) -> returns3(fastIterate, k, 1, 1, 2)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro isK
+    cases isK as [levelK testingK]
+    symex testingK depth 4 opaque isNumber
+    evaluate
+  }
+  { intro isK
+    cases tick_cases isK as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      have below := forTail tailOk
+      evaluate
+    }
+  }
+qed
+
+-- f_k(z) > z for z ≥ 1.
+theorem fast_growing_goes_up :
+  forall z k.
+    numeral(z) -> numeral(k) -> byTick(1, z)
+    -> exists y. returns3(fastIterate, k, 1, z, y) /\ numeral(y) /\ before(z, y)
+proof
+  intro z
+  induction z as head tail forHead forTail
+  { intro k isZ isK order
+    cases isZ as [levelZ testingZ]
+    symex testingZ depth 4 opaque isNumber
+    exfalso
+    exact nothing_after_zero_is_at_most_zero[0] order
+  }
+  { intro k isZ isK order
+    cases tick_cases isZ as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      cases tick_cases tailOk as [prev2 shape2 prev2Ok]
+      { rewrite h
+        exists 2
+        split { exact fast_growing_at_one[k] isK }
+        { split { evaluate } { evaluate } }
+      }
+      { have tailAbove : byTick(1, tail) {
+          rewrite shape2
+          exact by_tick_on_successors (zero_is_no_greater prev2Ok)
+        }
+        cases forTail[k] tailOk isK tailAbove as [low ranLow isLow tailLow]
+        cases iterates_increase[k, 1, tail] isK (next_tick first_tick) tailOk
+          as [low2 high ranLow2 ranHigh isLow2 isHigh low2high]
+        rewrite (evaluates_one_value ranLow2 ranLow) in low2high
+        exists high
+        split { exact ranHigh }
+        { split { exact isHigh }
+          { exact no_greater_then_below (next_tick tailOk) isLow isHigh
+              (after_what_is_before tailOk isLow tailLow) low2high
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem the_first_row_adds_two : forall x. numeral(x) -> returns2(ackermann, 1, x, S :: S :: x)
+proof
+  intro x
+  induction x as head tail forHead forTail
+  { intro isX
+    cases isX as [levelX testingX]
+    symex testingX depth 4 opaque isNumber
+    evaluate
+  }
+  { intro isX
+    cases tick_cases isX as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      have before := forTail tailOk
+      evaluate
+    }
+  }
+qed
+
+-- A(m + 1, x) < f_m(x + 2).
+define ackermannBelow(m, x) :=
+  exists a f.
+    returns2(ackermann, S :: m, x, a) /\ returns3(fastIterate, m, 1, S :: S :: x, f) /\ numeral(a)
+    /\ numeral(f) /\ before(a, f)
+
+theorem the_first_row_is_below : forall x. numeral(x) -> ackermannBelow(0, x)
+proof
+  intro x isX
+  have isX2 := next_tick (next_tick isX)
+  exists (S :: S :: x) (S :: S :: S :: x)
+  split { exact the_first_row_adds_two[x] isX }
+  { split { evaluate }
+    { split { exact isX2 } { split { exact next_tick isX2 } { exact before_next isX2 } } }
+  }
+qed
+
+theorem the_next_row_is_below :
+  forall m.
+    numeral(m) -> (forall x. numeral(x) -> ackermannBelow(m, x))
+    -> forall x. numeral(x) -> ackermannBelow(S :: m, x)
+proof
+  intro m isM below x
+  induction x as head tail forHead forTail
+  { intro isX
+    cases isX as [levelX testingX]
+    symex testingX depth 4 opaque isNumber
+    have one : numeral(1) { evaluate }
+    have two : numeral(2) { evaluate }
+    have three : numeral(3) { evaluate }
+    have oneTwo : byTick(1, 2) {
+      right
+      evaluate
+    }
+    cases below[1] one as [ack f3 ranA ranF3 isA isF3 af3]
+    have ranA0 : returns2(ackermann, S :: S :: m, 0, ack) { evaluate }
+    cases iterating_once_more_applies_it_last[1, m, 2] one isM two as [fTwo w ranV2 ranW ranSW isV2 twoV2]
+    cases fast_growing_goes_up[2, m] two isM oneTwo as [fTwoB ranV2b isV2b twoBelow]
+    rewrite (evaluates_one_value ranV2b ranV2) in twoBelow
+    have threeV2 := after_what_is_before two isV2 twoBelow
+    cases iterates_are_monotone[fTwo, m, 1, 3] isV2 isM one three threeV2 as [lo hi ranLo ranHi isLo isHi lohi]
+    rewrite (evaluates_one_value ranLo ranF3) in lohi
+    rewrite (evaluates_one_value ranHi ranW) in lohi
+    rewrite (evaluates_one_value ranHi ranW) in isHi
+    have whole : returns3(fastIterate, S :: m, 1, 2, w) { evaluate }
+    exists ack w
+    split { exact ranA0 }
+    { split { exact whole }
+      { split { exact isA }
+        { split { exact isHi } { exact below_then_no_greater[ack, f3, w] isA isF3 isHi af3 lohi } }
+      }
+    }
+  }
+  { intro isX
+    cases tick_cases isX as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      have one : numeral(1) { evaluate }
+      have isT2 := next_tick (next_tick tailOk)
+      have isT3 := next_tick isT2
+      cases iterates_increase[m, S :: S :: tail, S :: S :: tail] isM isT2 isT2
+        as [y2 z2 ranY2 ranZ2 isY2 isZ2 y2z2]
+      have againY : returns3(fastIterate, S :: m, 1, S :: S :: tail, y2) { evaluate }
+      cases forTail tailOk as [ack y ranA ranY isA isY aY]
+      rewrite (evaluates_one_value ranY againY) in aY
+      cases below[ack] isA as [a2 f2 ranA2 ranF2 isA2 isF2 a2f2]
+      have ranWhole : returns2(ackermann, S :: S :: m, S :: tail, a2) { evaluate }
+      cases iterating_once_more_applies_it_last[S :: S :: tail, m, S :: S :: S :: tail] isT2 isM isT3
+        as [z w ranZ ranW ranSW isZ t3Z]
+      rewrite (evaluates_one_value ranZ2 ranZ) in y2z2
+      have sa := after_what_is_before isA isY2 aY
+      have saz := no_greater_then_below (next_tick isA) isY2 isZ sa y2z2
+      have ssaz := after_what_is_before (next_tick isA) isZ saz
+      cases iterates_are_monotone[z, m, 1, S :: S :: ack] isZ isM one (next_tick (next_tick isA)) ssaz
+        as [lo hi ranLo ranHi isLo isHi lohi]
+      rewrite (evaluates_one_value ranLo ranF2) in lohi
+      rewrite (evaluates_one_value ranHi ranW) in lohi
+      rewrite (evaluates_one_value ranHi ranW) in isHi
+      have whole : returns3(fastIterate, S :: m, 1, S :: S :: S :: tail, w) { evaluate }
+      exists a2 w
+      split { exact ranWhole }
+      { split { exact whole }
+        { split { exact isA2 }
+          { split { exact isHi } { exact below_then_no_greater[a2, f2, w] isA2 isF2 isHi a2f2 lohi } }
+        }
+      }
+    }
+  }
+qed
+
+theorem ackermann_is_below_the_fast_growing_hierarchy :
+  forall m x. numeral(m) -> numeral(x) -> ackermannBelow(m, x)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro x isM isX
+    cases isM as [levelM testingM]
+    symex testingM depth 4 opaque isNumber
+    exact the_first_row_is_below[x] isX
+  }
+  { intro x isM isX
+    cases tick_cases isM as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      have lower : forall y. numeral(y) -> ackermannBelow(tail, y) {
+        intro y isY
+        exact forTail[y] tailOk isY
+      }
+      exact (the_next_row_is_below[tail] tailOk lower)[x] isX
+    }
+  }
+qed
+
+-- A(n, n) < f_n(n) for n ≥ 2: for n = m + 1 ≥ 3, A(n, n) < f_m(n + 2) and
+-- f_m^(m-1)(n) ≥ n + 2, so f_m(n + 2) ≤ f_m^n(n) = f_n(n).
+theorem the_ackermann_diagonal_is_below_the_fast_growing_diagonal :
+  forall n.
+    numeral(n) -> byTick(2, n)
+    -> exists ack v. returns2(ackermann, n, n, ack) /\ returns1(fastDiagonal, n, v) /\ before(ack, v)
+proof
+  intro n isN order
+  cases tick_cases isN as [n1 shape1 n1Ok]
+  { rewrite h in order
+    exfalso
+    exact nothing_after_zero_is_at_most_zero[1] order
+  }
+  { rewrite shape1 in order
+    rewrite shape1
+    cases tick_cases n1Ok as [n2 shape2 n2Ok]
+    { rewrite h in order
+      exfalso
+      exact nothing_after_zero_is_at_most_zero[0] (by_tick_on_predecessors order)
+    }
+    { rewrite shape2
+      cases tick_cases n2Ok as [k shape3 kOk]
+      { rewrite h
+        exists 7 8
+        split { evaluate } { split { evaluate } { evaluate } }
+      }
+      { rewrite shape3
+        have one : numeral(1) { evaluate }
+        have isM := next_tick (next_tick kOk)
+        have isN3 := next_tick isM
+        cases ackermann_is_below_the_fast_growing_hierarchy[S :: S :: k, S :: S :: S :: k] isM isN3
+          as [ack bound ranA ranB isA isB below]
+        cases iterating_once_more_applies_it_last[S :: S :: k, S :: S :: k, S :: S :: S :: k] isM isM isN3
+          as [q w ranQ ranW ranSW isQ nQ]
+        cases iterating_once_more_applies_it_last[S :: k, S :: S :: k, S :: S :: S :: k]
+          (next_tick kOk) isM isN3
+          as [p1 q2 ranP1 ranQ2 ranSQ2 isP1 nP1]
+        rewrite (evaluates_one_value ranSQ2 ranQ) in ranQ2
+        cases iterating_once_more_applies_it_last[k, S :: S :: k, S :: S :: S :: k] kOk isM isN3
+          as [p0 p1b ranP0 ranP1b ranSP1 isP0 nP0]
+        rewrite (evaluates_one_value ranSP1 ranP1) in ranP1b
+        have oneN := by_tick_on_successors (zero_is_no_greater isM)
+        have oneP0 := ticks_compose one isN3 isP0 oneN nP0
+        cases fast_growing_goes_up[p0, S :: S :: k] isP0 isM oneP0 as [p1c ranP1c isP1c p0p1]
+        rewrite (evaluates_one_value ranP1c ranP1b) in p0p1
+        have oneP1 : byTick(1, p1) {
+          right
+          exact no_greater_then_below one isP0 isP1 oneP0 p0p1
+        }
+        cases fast_growing_goes_up[p1, S :: S :: k] isP1 isM oneP1 as [qc ranQc isQc p1q]
+        rewrite (evaluates_one_value ranQc ranQ2) in p1q
+        have np1 := no_greater_then_below isN3 isP0 isP1 nP0 p0p1
+        have snp1 := after_what_is_before isN3 isP1 np1
+        have snq := no_greater_then_below (next_tick isN3) isP1 isQ snp1 p1q
+        have ssnq := after_what_is_before (next_tick isN3) isQ snq
+        cases iterates_are_monotone[q, S :: S :: k, 1, S :: S :: S :: S :: S :: k]
+          isQ isM one (next_tick (next_tick isN3)) ssnq
+          as [lo hi ranLo ranHi isLo isHi lohi]
+        rewrite (evaluates_one_value ranLo ranB) in lohi
+        rewrite (evaluates_one_value ranHi ranW) in lohi
+        rewrite (evaluates_one_value ranHi ranW) in isHi
+        exists ack w
+        split { exact ranA }
+        { split { evaluate } { exact below_then_no_greater[ack, bound, w] isA isB isHi below lohi } }
+      }
+    }
+  }
+qed
+
+-- A(n, n) < H_(ω^ω)(n) for n ≥ 2.
+theorem hardy_at_omega_to_the_omega_is_above_the_ackermann_diagonal :
+  forall n.
+    numeral(n) -> byTick(2, n)
+    -> exists ack v. returns2(ackermann, n, n, ack) /\ returns2(hardy, [[[Nil]]], n, v) /\ before(ack, v)
+proof
+  intro n isN order
+  cases the_ackermann_diagonal_is_below_the_fast_growing_diagonal[n] isN order as [ack v ranA ranV below]
+  cases hardy_at_omega_to_the_omega_is_the_fast_growing_diagonal[n] isN as [v2 ranH diagonal]
+  rewrite (evaluates_one_value diagonal ranV) in ranH
+  exists ack v
+  split { exact ranA } { split { exact ranH } { exact below } }
 qed
