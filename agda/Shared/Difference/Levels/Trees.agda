@@ -21,28 +21,12 @@ open import Data.Product using (_×_; _,_)
 open import Data.Sum using (inj₁; inj₂)
 open import Relation.Binary.PropositionalEquality using (_≡_; refl; trans; cong; subst; sym)
 
--- No rank, lower even and odd, upper even and odd.
-s₀ s₁ s₂ s₃ s₄ : Fin 5
-s₀ = zero
-s₁ = suc zero
-s₂ = suc (suc zero)
-s₃ = suc (suc (suc zero))
-s₄ = suc (suc (suc (suc zero)))
+open Two using (s₀; s₁; s₂; s₃; s₄; nest)
 
 copy₂ : Tree × Tree → (Fin 5 → Tree) → Tree
 copy₂ (p , q) τ = branch (tracker p)
   (pair (branch (tracker q) (pair (collect (τ s₀)) (pair (collect (τ s₃)) (collect (τ s₄)))))
     (pair (collect (τ s₁)) (collect (τ s₂))))
-
-nest : ∀ {A : Set} (f : Fin 5 → A) bp bq →
-  select bp (select bq (f s₀) (f s₃) (f s₄)) (f s₁) (f s₂) ≡ f (slotOf slot (Two.combine bp bq))
-nest f (just m) bq with m mod 2
-... | zero = refl
-... | suc zero = refl
-nest f nothing (just n) with n mod 2
-... | zero = refl
-... | suc zero = refl
-nest f nothing nothing = refl
 
 switch₂ : ∀ pq τ s → let e = copy₂ pq τ in
   batch e s ≡ history (τ (slotOf slot (Two.track pq e s))) s

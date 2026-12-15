@@ -63,8 +63,8 @@ of opens for every presentation with a normal form ([Levels/Form](Shared/Differe
 [Levels/Search](Shared/Difference/Levels/Search.agda)) and every numbering with the fixed point of
 [Levels/Tracking](Shared/Difference/Levels/Tracking.agda); [Levels/OmegaTwo](Shared/Difference/Levels/OmegaTwo.agda)
 gives the natural presentation of ω·2 and its normal form, [Levels/TwoTests](Shared/Difference/Levels/TwoTests.agda)
-the tracking of tests given block by block, and [Levels/Trees](Shared/Difference/Levels/Trees.agda) its fixed
-point for tree programs.
+the tracking of tests given block by block, and [Levels/Trees](Shared/Difference/Levels/Trees.agda) and
+[Levels/PX](Shared/Difference/Levels/PX.agda) its fixed point for tree programs and for PX programs.
 
 ## Checking it
 

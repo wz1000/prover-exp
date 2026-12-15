@@ -11,14 +11,15 @@ open import Shared.Difference.Omega.Numbering using (Numbering)
 module Shared.Difference.Levels.TwoTests (N : Numbering) where
 
 open Numbering N
-open import Shared.Difference.Omega.Programs using (better)
+open import Shared.Difference.Omega.Programs using (better; select)
 open import Shared.Difference.Omega.Traces N using (module Simulation)
 open import Shared.Difference.Levels.OmegaTwo using (Rank; _<_; slot; omega·2; normal)
 open import Shared.Difference.Levels.Tracking N omega·2 using (Tracking; Lower; slotOf)
 open import Shared.Difference.Levels.Presentation using (module Level)
 import Shared.Difference.Levels.Forward as Forward
 open import Data.Empty using (⊥; ⊥-elim)
-open import Data.Fin using (Fin)
+open import Data.Fin using (Fin; zero; suc)
+open import Data.Nat.DivMod using (_mod_)
 open import Data.List.Membership.Propositional using (_∈_)
 open import Data.Maybe using (Maybe; just; nothing)
 open import Data.Nat as ℕ using (ℕ; suc; _≤_; _<?_)
@@ -45,6 +46,25 @@ track (p , q) e s = combine (best p e s) (best q e s)
 
 Switch₂ : Tester → Code → (Fin 5 → Code) → Obs → Set
 Switch₂ pq e τ x = ∃ λ s → x ∈ history (τ (slotOf slot (track pq e s))) s
+
+-- No rank, lower even and odd, upper even and odd.
+s₀ s₁ s₂ s₃ s₄ : Fin 5
+s₀ = zero
+s₁ = suc zero
+s₂ = suc (suc zero)
+s₃ = suc (suc (suc zero))
+s₄ = suc (suc (suc (suc zero)))
+
+-- Selecting by the lower least rank, then by the upper one, picks the slot.
+nest : ∀ {A : Set} (f : Fin 5 → A) bp bq →
+  select bp (select bq (f s₀) (f s₃) (f s₄)) (f s₁) (f s₂) ≡ f (slotOf slot (combine bp bq))
+nest f (just m) bq with m mod 2
+... | zero = refl
+... | suc zero = refl
+nest f nothing (just n) with n mod 2
+... | zero = refl
+... | suc zero = refl
+nest f nothing nothing = refl
 
 -- The recursion theorem with parameters, for the one procedure used at ω·2.
 record Twice : Set where
