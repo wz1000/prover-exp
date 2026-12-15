@@ -1,0 +1,348 @@
+-- The Hardy functions at the powers of ω are the fast-growing hierarchy:
+-- H_(ω^k)(n) = f_k(n), with f_0(n) = n + 1 and f_(k+1)(n) = f_k^n(n),
+-- and H_(ω^ω)(n) = f_n(n), the diagonal of that hierarchy. The way there
+-- is the law H_(p + q) = H_p ∘ H_q for q put after the exponents of p.
+
+import hardygrowth
+
+-- H_q(m) and H_(p + q)(m).
+def composedPair = fun p q m -> [hardy q m, hardy (append p q) m]
+
+-- Whether H_p of the first is the second.
+def composesTo = fun p m r ->
+  case r of
+    { [r1, r2] -> (if isNumber r1 then (if hardy p r1 == r2 then True else False) else False)
+    ; _ -> False
+    }
+
+notation composing(p) := Clo [p] code[q, p](composedPair p q)
+
+notation composed(p) := Clo [p] code[m, p](composesTo p m)
+
+theorem composing_runs :
+  forall p q m r1 r2 s.
+    returns2(hardy, q, m, r1) -> returns2(append, p, q, s) -> returns2(hardy, s, m, r2)
+    -> returns2(composing(p), q, m, [r1, r2])
+proof
+  intro p q m r1 r2 s ran1 appended ran2
+  evaluate
+qed
+
+theorem what_composing_gives :
+  forall p q m r. returns2(composing(p), q, m, r)
+    -> exists r1 s r2. r = [r1, r2] /\ returns2(hardy, q, m, r1) /\ returns2(append, p, q, s)
+         /\ returns2(hardy, s, m, r2)
+proof
+  intro p q m r ran
+  cases ran as [level running]
+  symex running depth 4 opaque hardy append
+  symex running1 depth 3
+  find Eval fuel1 [m, q, selfA] bodyA firstValue as firstRun
+  find Eval fuel2 (q :: envB) bodyB joined as joinRun
+  find Eval fuel3 [m, joined, selfC] bodyC secondValue as secondRun
+  have ranFirst : returns2(hardy, q, m, firstValue) { evaluate }
+  have ranJoin : returns2(append, p, q, joined) { evaluate }
+  have ranSecond : returns2(hardy, joined, m, secondValue) { evaluate }
+  exists firstValue joined secondValue
+  split { reflexivity } { split { exact ranFirst } { split { exact ranJoin } { exact ranSecond } } }
+qed
+
+theorem composed_answers : forall p. ordinal(p) -> answersOnPairs(composed(p))
+proof
+  intro p pOk m r
+  cases a_tree_is_a_pair_or_not[r] as [r1 rest isR]
+  { cases isNumber_always_returns[r1] as [w1 ran1]
+    by_cases w1 = True as isNum
+    { rewrite isNum in ran1
+      cases hardy_returns_a_numeral_below_epsilon_zero[p, r1] pOk ran1 as [h ranH isH]
+      rewrite isR
+      evaluate_by_cases closed composesTo hardy isNumber
+    }
+    { rewrite isR
+      evaluate_by_cases closed composesTo hardy isNumber
+    }
+  }
+  { evaluate_by_cases closed composesTo }
+qed
+
+theorem what_composed_says :
+  forall p m r1 r2.
+    ordinal(p) -> numeral(r1) -> returns2(composed(p), m, [r1, r2], True) -> returns2(hardy, p, r1, r2)
+proof
+  intro p m r1 r2 pOk isR1
+  cases hardy_returns_a_numeral_below_epsilon_zero[p, r1] pOk isR1 as [h ranH isH]
+  by_cases h = r2 as same
+  { rewrite same in ranH
+    intro kept
+    exact ranH
+  }
+  { have other : returns2(composed(p), m, [r1, r2], False) { evaluate }
+    intro kept
+    have never := evaluates_one_value kept other
+    contradiction
+  }
+qed
+
+-- H_(p + q)(m) = H_p(H_q(m)), for notations p and q, where p + q puts
+-- the exponents of q after those of p.
+define composesAt(p, q, m) :=
+  exists r1 s r2.
+    returns2(hardy, q, m, r1) /\ returns2(append, p, q, s) /\ returns2(hardy, s, m, r2)
+    /\ returns2(hardy, p, r1, r2)
+
+theorem what_composing_has_is_the_composite :
+  forall p q m.
+    ordinal(p) -> ordinal(q) -> numeral(m) -> hardyHas(composed(p), composing(p), q, m)
+    -> composesAt(p, q, m)
+proof
+  intro p q m pOk qOk isM having
+  cases having as [r ran kept]
+  cases what_composing_gives[p, q, m, r] ran as [r1 s r2 isR ranR1 appended ranR2]
+  rewrite isR in kept
+  cases hardy_returns_a_numeral_below_epsilon_zero[q, m] qOk isM as [r3 ranR3 isR3]
+  rewrite (evaluates_one_value ranR1 ranR3) in kept
+  exists r3 s r2
+  split { exact ranR3 }
+  { split { exact appended }
+    { split { exact ranR2 } { exact what_composed_says[p, m, r3, r2] pOk isR3 kept } }
+  }
+qed
+
+theorem hardy_of_a_sum_is_the_composite :
+  forall p q m. ordinal(p) -> ordinal(q) -> numeral(m) -> composesAt(p, q, m)
+proof
+  intro p q m pOk qOk isM
+  have step :
+    forall c.
+      ordinal(c)
+      -> (forall b.
+            ordinal(b) -> below(b, c)
+            -> forall n. numeral(n) -> hardyHas(composed(p), composing(p), b, n))
+      -> forall n. numeral(n) -> hardyHas(composed(p), composing(p), c, n) {
+    intro c cOk lower n isN
+    cases a_tree_is_a_pair_or_not[c] as [x xs isC]
+    { cases lowering_goes_below[n, c] cOk as [b ranB bOk bBelow]
+      cases bBelow[x, xs] isC as [under bounded]
+      cases isSuccessor_returns[c] as [w ranW]
+      cases appending_to_an_ordinal_returns[p, c] pOk as [s appended]
+      cases appending_to_an_ordinal_returns[p, b] pOk as [s2 appended2]
+      rewrite isC in appended
+      rewrite isC in ranB
+      rewrite isC in ranW
+      have lowS := lowering_after_exponents[p, x, xs, n, b, s, s2] appended ranB appended2
+      have succS := a_successor_after_exponents[p, x, xs, s, w] appended ranW
+      cases appending_a_pair_makes_a_pair appended as [z zs isS]
+      rewrite isS in lowS
+      rewrite isS in succS
+      rewrite isS in appended
+      rewrite isC
+      by_cases w = True as isSucc
+      { rewrite isSucc in ranW
+        rewrite isSucc in succS
+        have nextN : numeral(S :: n) { evaluate }
+        cases what_composing_has_is_the_composite[p, b, S :: n] pOk bOk nextN
+          ((lower[b] bOk under)[S :: n] nextN)
+          as [r1 s3 r2 ranR1 appended3 ranR2 composite]
+        rewrite (evaluates_one_value appended3 appended2) in ranR2
+        cases hardy_returns_a_numeral_below_epsilon_zero[b, S :: n] bOk nextN as [r4 ranR4 isR4]
+        rewrite (evaluates_one_value ranR4 ranR1) in isR4
+        have first : returns2(hardy, x :: xs, n, r1) { evaluate }
+        have second : returns2(hardy, z :: zs, n, r2) { evaluate }
+        exists [r1, r2]
+        split
+        { exact composing_runs[p, x :: xs, n, r1, r2, z :: zs] first appended second }
+        { evaluate }
+      }
+      { cases what_composing_has_is_the_composite[p, b, n] pOk bOk isN ((lower[b] bOk under)[n] isN)
+          as [r1 s3 r2 ranR1 appended3 ranR2 composite]
+        rewrite (evaluates_one_value appended3 appended2) in ranR2
+        cases hardy_returns_a_numeral_below_epsilon_zero[b, n] bOk isN as [r4 ranR4 isR4]
+        rewrite (evaluates_one_value ranR4 ranR1) in isR4
+        have first : returns2(hardy, x :: xs, n, r1) { evaluate }
+        have second : returns2(hardy, z :: zs, n, r2) { evaluate }
+        exists [r1, r2]
+        split
+        { exact composing_runs[p, x :: xs, n, r1, r2, z :: zs] first appended second }
+        { evaluate }
+      }
+    }
+    { cases cOk as [levelC testingC]
+      symex testingC depth 4 opaque isOrdinal
+      cases hardy_returns_a_numeral_below_epsilon_zero[p, n] pOk isN as [pValue ranP isP]
+      have first : returns2(hardy, Nil, n, n) { evaluate }
+      exists [n, pValue]
+      split
+      { exact composing_runs[p, Nil, n, n, pValue, p] first (appending_nothing_returns[p] pOk) ranP }
+      { evaluate }
+    }
+  }
+  exact what_composing_has_is_the_composite[p, q, m] pOk qOk isM
+    ((what_a_program_has_below_it_has_everywhere[composed(p), composing(p)] (composed_answers[p] pOk)
+        step)[q, m]
+      qOk isM)
+qed
+
+-- f_k taken c times from x, where f_0(x) = x + 1 and f_(k+1)(x) = f_k^x(x).
+def rec fastIterate = fun k c x ->
+  case c of
+    { S :: i -> fastIterate k i (case k of { S :: j -> fastIterate j x x ; _ -> S :: x })
+    ; _ -> x
+    }
+
+-- f_k(x).
+def fastGrowing = fun k x -> fastIterate k 1 x
+
+-- f_n(n).
+def fastDiagonal = fun n -> fastGrowing n n
+
+-- f_k^(i+1)(x) = f_k^i(y): y is f_k(x).
+define fastStepsTo(k, x, y) :=
+  forall i v. returns3(fastIterate, k, i, y, v) -> returns3(fastIterate, k, S :: i, x, v)
+
+-- H_(ω^e) is f_k.
+define fastAtPower(k, e) :=
+  forall x. numeral(x) -> exists y. numeral(y) /\ returns2(hardy, [e], x, y) /\ fastStepsTo(k, x, y)
+
+-- H_(ω^e · c) = f_k^c where H_(ω^e) = f_k.
+theorem hardy_at_a_power_times_a_numeral_iterates :
+  forall c k e x.
+    numeral(c) -> numeral(x) -> ordinal(e) -> fastAtPower(k, e)
+    -> exists a v.
+         returns2(copies, e, c, a) /\ returns2(hardy, a, x, v) /\ returns3(fastIterate, k, c, x, v)
+         /\ numeral(v)
+proof
+  intro c
+  induction c as head tail forHead forTail
+  { intro k e x isC isX eOk power
+    cases isC as [levelC testingC]
+    symex testingC depth 4 opaque isNumber
+    exists Nil x
+    split { evaluate } { split { evaluate } { split { evaluate } { exact isX } } }
+  }
+  { intro k e x isC isX eOk power
+    cases tick_cases isC as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      cases power[x] isX as [y isY ranY stepY]
+      cases forTail[k, e, y] tailOk isY eOk power as [a v madeA ranA iterA isV]
+      cases copies_of_an_ordinal[tail, e] eOk as [a2 madeA2 aOk aBounds]
+      rewrite (evaluates_one_value madeA2 madeA) in aOk
+      cases copies_of_an_ordinal[S :: tail, e] eOk as [d madeD dOk dBounds]
+      have last := one_more_copy_goes_last[tail, e, a, d] madeA madeD
+      have madeOne : returns2(copies, e, S :: 0, [e]) { evaluate }
+      cases copies_of_an_ordinal[S :: 0, e] eOk as [single madeS sOk sBounds]
+      rewrite (evaluates_one_value madeS madeOne) in sOk
+      cases hardy_of_a_sum_is_the_composite[a, [e], x] aOk sOk isX
+        as [r1 s r2 ranR1 appended ranR2 composite]
+      rewrite (evaluates_one_value ranR1 ranY) in composite
+      rewrite (evaluates_one_value appended last) in ranR2
+      rewrite (evaluates_one_value composite ranA) in ranR2
+      exists d v
+      split { exact madeD }
+      { split { exact ranR2 } { split { exact stepY[tail, v] iterA } { exact isV } } }
+    }
+  }
+qed
+
+-- H_(ω^k) = f_k, where k is 0 taken k times.
+theorem hardy_at_the_powers_of_omega_is_fast_growing :
+  forall k. numeral(k) -> exists e. returns2(copies, Nil, k, e) /\ ordinal(e) /\ fastAtPower(k, e)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro isK
+    cases isK as [levelK testingK]
+    symex testingK depth 4 opaque isNumber
+    exists Nil
+    split { evaluate }
+    { split { exact zero_is_an_ordinal }
+      { intro arg isArg
+        exists (S :: arg)
+        split { exact next_tick isArg }
+        { split { evaluate }
+          { intro times result iter
+            evaluate
+          }
+        }
+      }
+    }
+  }
+  { intro isK
+    cases tick_cases isK as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      cases forTail tailOk as [e0 made0 e0Ok power0]
+      have made : returns2(copies, Nil, S :: tail, Nil :: e0) { evaluate }
+      cases copies_of_an_ordinal[S :: tail, Nil] zero_is_an_ordinal as [e madeE eOk eBounds]
+      rewrite (evaluates_one_value madeE made) in eOk
+      cases a_finite_notation_steps_down_to_the_one_before[tail, e0, Nil] made0 as [low succ]
+      exists (Nil :: e0)
+      split { exact made }
+      { split { exact eOk }
+        { intro arg isArg
+          cases a_finite_notation_steps_down_to_the_one_before[tail, e0, arg] made0 as [lowX succX]
+          cases hardy_at_a_power_times_a_numeral_iterates[arg, tail, e0, arg] isArg isArg e0Ok power0
+            as [a v madeA ranA iterA isV]
+          exists v
+          split { exact isV }
+          { split { evaluate }
+            { intro times result iter
+              evaluate
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+-- H_(ω^k)(x) = f_k(x).
+theorem hardy_at_omega_to_the_k_is_f_k :
+  forall k x.
+    numeral(k) -> numeral(x)
+    -> exists e v. returns2(copies, Nil, k, e) /\ returns2(hardy, [e], x, v) /\ returns2(fastGrowing, k, x, v)
+proof
+  intro k x isK isX
+  cases hardy_at_the_powers_of_omega_is_fast_growing[k] isK as [e made eOk power]
+  cases power[x] isX as [y isY ranY stepY]
+  have none : returns3(fastIterate, k, 0, y, y) { evaluate }
+  have once := stepY[0, y] none
+  exists e y
+  split { exact made } { split { exact ranY } { evaluate } }
+qed
+
+-- H_(ω^ω)(n) = f_n(n).
+theorem hardy_at_omega_to_the_omega_is_the_fast_growing_diagonal :
+  forall n. numeral(n) -> exists v. returns2(hardy, [[[Nil]]], n, v) /\ returns1(fastDiagonal, n, v)
+proof
+  intro n isN
+  cases hardy_at_omega_to_the_k_is_f_k[n, n] isN isN as [e v made ran fast]
+  exists v
+  split { evaluate } { evaluate }
+qed
+
+theorem the_fast_growing_diagonal_returns_a_numeral :
+  forall n. numeral(n) -> exists v. returns1(fastDiagonal, n, v) /\ numeral(v)
+proof
+  intro n isN
+  cases hardy_at_omega_to_the_omega_is_the_fast_growing_diagonal[n] isN as [v ran diagonal]
+  have powerOk : ordinal([[[Nil]]]) { evaluate }
+  cases hardy_returns_a_numeral_below_epsilon_zero[[[[Nil]]], n] powerOk isN as [w ranW isW]
+  rewrite (evaluates_one_value ranW ran) in isW
+  exists v
+  split { exact diagonal } { exact isW }
+qed
+
+theorem f_2_at_3 : returns2(fastGrowing, 2, 3, 24)
+proof
+  evaluate
+qed
+
+theorem the_fast_growing_diagonal_at_2 : returns1(fastDiagonal, 2, 8)
+proof
+  evaluate
+qed

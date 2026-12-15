@@ -1,0 +1,58 @@
+-- The bound of hardybound against functions one knows: a closed program
+-- of size n + 5035 scores at least H_(tower k)(n) for every n ≥ max(k, 1),
+-- and at least f_n(n), the diagonal of the fast-growing hierarchy, for
+-- every n ≥ 3.
+
+import hardybound
+import ../Ordinals/hardyfast
+
+theorem the_scores_at_size_n_plus_5035_are_eventually_above_each_tower :
+  forall k n t.
+    numeral(k) -> numeral(n) -> byTick(k, n) -> (exists i. n = S :: i) -> returns1(tower, k, t)
+    -> exists m r s.
+         returns2(add, n, 5035, m) /\ scoredAtSize(m, r) /\ returns2(hardy, t, n, s) /\ byTick(s, r)
+proof
+  intro k n t isK isN order positive ranT
+  cases the_hardy_function_at_epsilon_zero_is_eventually_above_each_tower[k, n, t]
+    isK isN order positive ranT
+    as [s r ranS ranR isS isR sr]
+  cases the_hardy_function_at_epsilon_zero_bounds_the_scores[n] isN as [m r2 added scored ranR2]
+  rewrite (evaluates_one_value ranR2 ranR) in scored
+  exists m r s
+  split { exact added } { split { exact scored } { split { exact ranS } { exact sr } } }
+qed
+
+theorem the_scores_at_size_n_plus_5035_are_above_the_fast_growing_diagonal :
+  forall n.
+    numeral(n) -> byTick(3, n)
+    -> exists m r s.
+         returns2(add, n, 5035, m) /\ scoredAtSize(m, r) /\ returns1(fastDiagonal, n, s) /\ byTick(s, r)
+proof
+  intro n isN order
+  have isThree : numeral(3) { evaluate }
+  have ranT : returns1(tower, 3, [[[Nil]]]) { evaluate }
+  have positive : exists i. n = S :: i {
+    cases tick_cases isN as [prev shape prevOk]
+    { rewrite h in order
+      cases order as [levelO runO]
+      { contradiction }
+      { have early : before(3, 0) {
+          exists levelO
+          exact runO
+        }
+        have never := none_before_zero[3] early
+        contradiction
+      }
+    }
+    { exists prev
+      exact shape
+    }
+  }
+  cases the_scores_at_size_n_plus_5035_are_eventually_above_each_tower[3, n, [[[Nil]]]]
+    isThree isN order positive ranT
+    as [m r s added scored ranS sr]
+  cases hardy_at_omega_to_the_omega_is_the_fast_growing_diagonal[n] isN as [v ranV diagonal]
+  rewrite (evaluates_one_value ranS ranV) in sr
+  exists m r v
+  split { exact added } { split { exact scored } { split { exact diagonal } { exact sr } } }
+qed
