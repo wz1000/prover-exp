@@ -1,0 +1,1019 @@
+-- Goodstein's theorem: every Goodstein sequence reaches 0.
+--
+-- Write m in base b, then each exponent in base b, and so on down:
+-- the hereditary base-b notation of m. The next member of the sequence
+-- is what that notation is worth with b + 1 for b, less one; the base
+-- then goes up by one, and the sequence starts from m in base 2
+-- (R. L. Goodstein, "On the restricted ordinal theorem", J. Symbolic
+-- Logic 9 (1944) 33-41).
+--
+-- A notation here leaves the base out: it is the list of the exponents
+-- of its powers, from the greatest down, each exponent again such a
+-- list, and a power that occurs c times is listed c times. So it is the
+-- tree that ordinals has for an ordinal below ε₀, written with ω for
+-- the base; putting b + 1 for b changes nothing in the tree, only what
+-- it is worth. One less, in any base, is a notation below it. So the
+-- sequence cannot go on for ever, by transfinite induction up to ε₀.
+--
+-- Peano arithmetic does not prove the theorem (L. Kirby and J. Paris,
+-- "Accessible independence results for Peano arithmetic", Bull. London
+-- Math. Soc. 14 (1982) 285-293). That fact is not proved here.
+
+import induction
+import ../Checking/substitution
+
+def rec multiply = fun m n -> case m of { S :: k -> add n (multiply k n) ; _ -> 0 }
+
+-- b to the power v.
+def rec exponential = fun b v -> case v of { S :: k -> multiply b (exponential b k) ; _ -> 1 }
+
+-- What a notation is worth in base b.
+def rec baseValue = fun b t ->
+  case t of { x :: xs -> add (exponential b (baseValue b x)) (baseValue b xs) ; _ -> 0 }
+
+-- c copies of x, then r.
+def rec copiesBefore = fun x c r -> case c of { S :: k -> x :: copiesBefore x k r ; _ -> r }
+
+-- One less, in base c + 1, with f for fuel. If the last power is not 1
+-- it is (c + 1)^(y + 1) for some y, and one less than it is c copies of
+-- (c + 1)^y, then one less than (c + 1)^y. With any fuel the answer is
+-- below the notation.
+def rec lessOne = fun c f t ->
+  case f of
+    { S :: g ->
+        case t of
+          { x :: xs ->
+              case xs of
+                { y :: ys -> x :: lessOne c f xs
+                ; _ ->
+                    case x of
+                      { z :: zs -> let lower = lessOne c g x in copiesBefore lower c (lessOne c g [lower])
+                      ; _ -> []
+                      }
+                }
+          ; _ -> []
+          }
+    ; _ -> []
+    }
+
+-- One less in base c + 1: the fuel is what the notation is worth.
+def lessOneIn = fun c t -> lessOne c (baseValue (S :: c) t) t
+
+-- One step from t in base b: read it in base b + 1 and take one away.
+def goodsteinStep = fun t b -> lessOneIn b t
+
+-- k steps from t in base b.
+def rec goodsteinAfter = fun t b k ->
+  case k of { S :: j -> goodsteinAfter (goodsteinStep t b) (S :: b) j ; _ -> t }
+
+-- That the sequence from t in base b ends, as a proposition: a type
+-- made by a program, with Refl for a member exactly when it holds. That
+-- k is a numeral and k steps reach 0 is a test; some k passes it.
+
+def goodsteinEndsAt = fun t b k -> both (isNumber k) (goodsteinAfter t b k == [])
+
+def goodsteinEndsWithin = fun t b k -> Id Tree (goodsteinEndsAt t b k) True
+
+def goodsteinEnds = fun t b ->
+  Set (Id Tree [] [])
+    (Clo
+      [Sigma Tree (Clo [t, b] (App (App (App (Quote goodsteinEndsWithin) (Var 1)) (Var 2)) (Var 0)))]
+      (Var 1))
+
+-- That, in every base.
+def goodsteinEndsFrom = fun t -> Isect Tree (Clo [t] (App (App (Quote goodsteinEnds) (Var 1)) (Var 0)))
+
+notation endsWithin(t, b) := Clo [t, b] code[k, t, b](goodsteinEndsWithin t b k)
+
+notation endsIn(t, b) := some(endsWithin(t, b))
+
+notation endsInEachBase(t) := Clo [t] code[b, t](goodsteinEnds t b)
+
+notation goodsteinFamily() := Clo [] code[t](goodsteinEndsFrom t)
+
+-- m - n, or 0 if n is greater.
+def rec monus = fun m n -> case n of { S :: k -> (case m of { S :: j -> monus j k ; _ -> 0 }) ; _ -> m }
+
+-- d times one less, in base c + 1.
+def rec countDown = fun c t d -> case d of { S :: e -> countDown c (lessOneIn c t) e ; _ -> t }
+
+-- The hereditary base-2 notation of n: from the tower of ω of height n,
+-- which in base 2 is worth 2↑↑n, no less than n, take one away
+-- 2↑↑n - n times.
+def hereditaryBaseTwo = fun n -> countDown 1 (tower n) (monus (baseValue 2 (tower n)) n)
+
+-- The Goodstein sequence from n, at k: k steps from n in base 2, worth
+-- what it is in base k + 2.
+def goodstein = fun n k -> baseValue (add k 2) (goodsteinAfter (hereditaryBaseTwo n) 2 k)
+
+theorem the_goodstein_sequence_from_three :
+  returns2(goodstein, 3, 0, 3) /\ returns2(goodstein, 3, 1, 3) /\ returns2(goodstein, 3, 2, 3)
+  /\ returns2(goodstein, 3, 3, 2) /\ returns2(goodstein, 3, 4, 1) /\ returns2(goodstein, 3, 5, 0)
+proof
+  split
+  { evaluate }
+  { split
+    { evaluate }
+    { split
+      { evaluate }
+      { split
+        { evaluate }
+        { split
+          { evaluate }
+          { evaluate }
+        }
+      }
+    }
+  }
+qed
+
+theorem the_goodstein_sequence_from_four_begins :
+  returns2(goodstein, 4, 0, 4) /\ returns2(goodstein, 4, 1, 26) /\ returns2(goodstein, 4, 2, 41)
+proof
+  split
+  { evaluate }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+theorem three_less_one_in_base_two : returns2(lessOneIn, 1, [[[]], []], [[[]]])
+proof
+  evaluate
+qed
+
+-- The programs return on every argument, the arithmetic ones numerals.
+
+theorem adding_numerals :
+  forall m n. numeral(m) -> numeral(n) -> exists s. returns2(add, m, n, s) /\ numeral(s)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro n mNumeral nNumeral
+    cases mNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    exists n
+    split
+    { evaluate }
+    { exact nNumeral }
+  }
+  { intro n mNumeral nNumeral
+    cases mNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have tailNumeral : numeral(tail) { evaluate }
+    cases forTail[n] tailNumeral nNumeral as [sum ran sumNumeral]
+    exists (S :: sum)
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+theorem multiplying_numerals :
+  forall m n. numeral(n) -> exists p. returns2(multiply, m, n, p) /\ numeral(p)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro n nNumeral
+    exists 0
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { intro n nNumeral
+    cases forTail[n] nNumeral as [p ran pNumeral]
+    cases adding_numerals[n, p] nNumeral pNumeral as [s added sNumeral]
+    by_cases head = S as isS
+    { rewrite isS
+      exists s
+      split
+      { evaluate }
+      { exact sNumeral }
+    }
+    { exists 0
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+qed
+
+theorem exponentials_are_numerals :
+  forall v b. exists p. returns2(exponential, b, v, p) /\ numeral(p)
+proof
+  intro v
+  induction v as head tail forHead forTail
+  { intro b
+    exists 1
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { intro b
+    cases forTail[b] as [p ran pNumeral]
+    cases multiplying_numerals[b, p] pNumeral as [q multiplied qNumeral]
+    by_cases head = S as isS
+    { rewrite isS
+      exists q
+      split
+      { evaluate }
+      { exact qNumeral }
+    }
+    { exists 1
+      split
+      { evaluate }
+      { evaluate }
+    }
+  }
+qed
+
+theorem a_notation_is_worth_a_numeral :
+  forall t b. exists v. returns2(baseValue, b, t, v) /\ numeral(v)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { intro b
+    exists 0
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { intro b
+    cases forHead[b] as [v1 ran1 numeral1]
+    cases forTail[b] as [v2 ran2 numeral2]
+    cases exponentials_are_numerals[v1, b] as [p ranP numeralP]
+    cases adding_numerals[p, v2] numeralP numeral2 as [s added numeralS]
+    exists s
+    split
+    { evaluate }
+    { exact numeralS }
+  }
+qed
+
+theorem copiesBefore_returns : forall c x r. exists w. returns3(copiesBefore, x, c, r, w)
+proof
+  intro c
+  induction c as head tail forHead forTail
+  { intro x r
+    exists r
+    evaluate
+  }
+  { intro x r
+    cases forTail[x, r] as [w ran]
+    by_cases head = S as isS
+    { rewrite isS
+      exists (x :: w)
+      evaluate
+    }
+    { exists r
+      evaluate
+    }
+  }
+qed
+
+theorem lessOne_returns : forall c f t. exists w. returns3(lessOne, c, f, t, w)
+proof
+  intro c f
+  induction f as head tail forHead forTail
+  { intro t
+    exists Nil
+    evaluate
+  }
+  { by_cases head = S as isS
+    { rewrite isS
+      intro t
+      induction t as x xs forX forXs
+      { exists Nil
+        evaluate
+      }
+      { cases a_tree_is_a_pair_or_not[xs] as [y ys isXs]
+        { cases forXs as [w ran]
+          rewrite isXs in ran
+          rewrite isXs
+          exists (x :: w)
+          evaluate
+        }
+        { cases a_tree_is_a_pair_or_not[x] as [z zs isX]
+          { cases forTail[x] as [lower ranLower]
+            cases forTail[[lower]] as [rest ranRest]
+            cases copiesBefore_returns[c, lower, rest] as [w ranW]
+            rewrite isX in ranLower
+            rewrite isX
+            exists w
+            evaluate
+          }
+          { exists Nil
+            evaluate
+          }
+        }
+      }
+    }
+    { intro t
+      exists Nil
+      evaluate
+    }
+  }
+qed
+
+-- One less is below: the key to the theorem.
+
+theorem below_after_the_same_exponent : forall x a b. below(a, b) -> below(x :: a, x :: b)
+proof
+  intro x a b isBelow
+  cases precedes_returns[x, x] as [w ran]
+  have notTrue : not (w = True) {
+    intro isTrue
+    rewrite isTrue in ran
+    exact nothing_is_below_itself[x] ran
+  }
+  evaluate
+qed
+
+theorem the_first_exponent_of_what_is_below :
+  forall v vs y ys. below(v :: vs, y :: ys) -> notAbove(v, y)
+proof
+  intro v vs y ys isBelow
+  cases isBelow as [level comparing]
+  symex comparing depth 8 opaque precedes
+  { have vBelow : below(v, y) { evaluate }
+    exact what_is_below_is_not_above vBelow
+  }
+  { evaluate }
+qed
+
+theorem what_is_below_one_power_is_bounded_by_its_exponent :
+  forall l r. below(r, [l]) -> returns2(bounds, l, r, True)
+proof
+  intro l r isBelow
+  cases a_tree_is_a_pair_or_not[r] as [v vs isR]
+  { rewrite isR in isBelow
+    rewrite isR
+    have vNotAbove := the_first_exponent_of_what_is_below[v, vs, l, Nil] isBelow
+    evaluate
+  }
+  { evaluate }
+qed
+
+theorem what_is_below_keeps_a_bound :
+  forall x y ys w.
+    returns2(bounds, x, y :: ys, True) -> below(w, y :: ys) -> returns2(bounds, x, w, True)
+proof
+  intro x y ys w bounded isBelow
+  have yNotAbove : notAbove(y, x) {
+    cases bounded as [level bounding]
+    symex bounding depth 6 opaque atMost
+    evaluate
+  }
+  cases a_tree_is_a_pair_or_not[w] as [v vs isW]
+  { rewrite isW in isBelow
+    rewrite isW
+    have vNotAbove := the_first_exponent_of_what_is_below[v, vs, y, ys] isBelow
+    have further := not_above_is_transitive vNotAbove yNotAbove
+    evaluate
+  }
+  { evaluate }
+qed
+
+-- Copies of a lesser exponent, then what is below one power of it, are
+-- below a power of the greater.
+theorem copies_of_a_lesser_exponent_are_below :
+  forall c lower rest w x xs.
+    below(lower, x) -> below(rest, [lower]) -> returns3(copiesBefore, lower, c, rest, w)
+    -> below(w, x :: xs)
+proof
+  intro c lower rest w x xs lowerBelow restBelow copied
+  have one : below([lower], x :: xs) { evaluate }
+  cases a_tree_is_a_pair_or_not[c] as [cHead cTail isC]
+  { rewrite isC in copied
+    by_cases cHead = S as isS
+    { rewrite isS in copied
+      cases copied as [level running]
+      symex running depth 4 opaque copiesBefore
+      evaluate
+    }
+    { cases copied as [level running]
+      symex running depth 4 opaque copiesBefore
+      exact below_is_transitive restBelow one
+    }
+  }
+  { cases copied as [level running]
+    symex running depth 4 opaque copiesBefore
+    exact below_is_transitive restBelow one
+  }
+qed
+
+theorem one_less_is_below :
+  forall c f xs x w. returns3(lessOne, c, f, x :: xs, w) -> below(w, x :: xs)
+proof
+  intro c f
+  induction f as head tail forHead forTail
+  { intro xs x w ran
+    cases ran as [level running]
+    symex running depth 4 opaque lessOne
+    evaluate
+  }
+  { by_cases head = S as isS
+    { rewrite isS
+      intro xs
+      induction xs as y ys forY forYs
+      { intro x w
+        cases a_tree_is_a_pair_or_not[x] as [z zs isX]
+        { rewrite isX
+          cases lessOne_returns[c, tail, z :: zs] as [lower ranLower]
+          cases lessOne_returns[c, tail, [lower]] as [rest ranRest]
+          cases copiesBefore_returns[c, lower, rest] as [made ranMade]
+          have computed : returns3(lessOne, c, S :: tail, (z :: zs) :: xs, made) { evaluate }
+          intro ran
+          cases ran as [level1 run1]
+          cases computed as [level2 run2]
+          have same := evaluation_has_one_value run1 run2
+          rewrite same
+          have lowerBelow := forTail[zs, z, lower] ranLower
+          have restBelow := forTail[Nil, lower, rest] ranRest
+          exact copies_of_a_lesser_exponent_are_below[c, lower, rest, made, z :: zs, xs]
+            lowerBelow restBelow ranMade
+        }
+        { intro ran
+          cases ran as [level running]
+          symex running depth 6 opaque lessOne
+          evaluate
+        }
+      }
+      { intro x w
+        cases lessOne_returns[c, S :: tail, y :: ys] as [w1 ran1]
+        have computed : returns3(lessOne, c, S :: tail, x :: y :: ys, x :: w1) { evaluate }
+        intro ran
+        cases ran as [level1 run1]
+        cases computed as [level2 run2]
+        have same := evaluation_has_one_value run1 run2
+        rewrite same
+        exact below_after_the_same_exponent[x, w1, y :: ys] (forYs[y, w1] ran1)
+      }
+    }
+    { intro xs x w ran
+      cases ran as [level running]
+      symex running depth 4 opaque lessOne
+      evaluate
+    }
+  }
+qed
+
+-- One less than a notation is a notation.
+
+theorem copies_keep_a_notation :
+  forall c l r w.
+    ordinal(l) -> ordinal(r) -> returns2(bounds, l, r, True)
+    -> returns3(copiesBefore, l, c, r, w)
+    -> ordinal(w) /\ returns2(bounds, l, w, True)
+proof
+  intro c
+  induction c as head tail forHead forTail
+  { intro l r w lOk rOk bounded copied
+    cases copied as [level running]
+    symex running depth 4 opaque copiesBefore
+    split
+    { exact rOk }
+    { exact bounded }
+  }
+  { intro l r w lOk rOk bounded
+    by_cases head = S as isS
+    { rewrite isS
+      cases copiesBefore_returns[tail, l, r] as [w1 ran1]
+      have computed : returns3(copiesBefore, l, S :: tail, r, l :: w1) { evaluate }
+      intro copied
+      cases copied as [level1 run1]
+      cases computed as [level2 run2]
+      have same := evaluation_has_one_value run1 run2
+      rewrite same
+      cases forTail[l, r, w1] lOk rOk bounded ran1 as [w1Ok w1Bounded]
+      split
+      { evaluate }
+      { evaluate }
+    }
+    { intro copied
+      cases copied as [level running]
+      symex running depth 4 opaque copiesBefore
+      split
+      { exact rOk }
+      { exact bounded }
+    }
+  }
+qed
+
+theorem one_less_is_a_notation :
+  forall c f xs x w. ordinal(x :: xs) -> returns3(lessOne, c, f, x :: xs, w) -> ordinal(w)
+proof
+  intro c f
+  induction f as head tail forHead forTail
+  { intro xs x w isOrd ran
+    cases ran as [level running]
+    symex running depth 4 opaque lessOne
+    evaluate
+  }
+  { by_cases head = S as isS
+    { rewrite isS
+      intro xs
+      induction xs as y ys forY forYs
+      { intro x w isOrd
+        cases the_parts_of_an_ordinal isOrd as [xOk xsOk bounded]
+        cases a_tree_is_a_pair_or_not[x] as [z zs isX]
+        { rewrite isX
+          rewrite isX in xOk
+          cases lessOne_returns[c, tail, z :: zs] as [lower ranLower]
+          cases lessOne_returns[c, tail, [lower]] as [rest ranRest]
+          cases copiesBefore_returns[c, lower, rest] as [made ranMade]
+          have computed : returns3(lessOne, c, S :: tail, (z :: zs) :: xs, made) { evaluate }
+          intro ran
+          cases ran as [level1 run1]
+          cases computed as [level2 run2]
+          have same := evaluation_has_one_value run1 run2
+          rewrite same
+          have lowerOk := forTail[zs, z, lower] xOk ranLower
+          have oneOk : ordinal([lower]) { evaluate }
+          have restOk := forTail[Nil, lower, rest] oneOk ranRest
+          have restBelow := one_less_is_below[c, tail, Nil, lower, rest] ranRest
+          have restBounded := what_is_below_one_power_is_bounded_by_its_exponent[lower, rest] restBelow
+          cases copies_keep_a_notation[c, lower, rest, made] lowerOk restOk restBounded ranMade
+            as [madeOk madeBounded]
+          exact madeOk
+        }
+        { intro ran
+          cases ran as [level running]
+          symex running depth 6 opaque lessOne
+          evaluate
+        }
+      }
+      { intro x w isOrd
+        cases the_parts_of_an_ordinal isOrd as [xOk xsOk bounded]
+        cases lessOne_returns[c, S :: tail, y :: ys] as [w1 ran1]
+        have computed : returns3(lessOne, c, S :: tail, x :: y :: ys, x :: w1) { evaluate }
+        intro ran
+        cases ran as [level1 run1]
+        cases computed as [level2 run2]
+        have same := evaluation_has_one_value run1 run2
+        rewrite same
+        have w1Ok := forYs[y, w1] xsOk ran1
+        have w1Below := one_less_is_below[c, S :: tail, ys, y, w1] ran1
+        have w1Bounded := what_is_below_keeps_a_bound[x, y, ys, w1] bounded w1Below
+        evaluate
+      }
+    }
+    { intro xs x w isOrd ran
+      cases ran as [level running]
+      symex running depth 4 opaque lessOne
+      evaluate
+    }
+  }
+qed
+
+-- A step of the sequence, from a notation that is not 0, goes below it
+-- to a notation.
+
+theorem a_goodstein_step_returns : forall t b. exists w. returns2(goodsteinStep, t, b, w)
+proof
+  intro t b
+  cases a_notation_is_worth_a_numeral[t, S :: b] as [v ranV vNumeral]
+  cases lessOne_returns[b, v, t] as [w ran]
+  exists w
+  evaluate
+qed
+
+theorem a_goodstein_step_goes_below :
+  forall x xs b w.
+    returns2(goodsteinStep, x :: xs, b, w)
+    -> below(w, x :: xs) /\ (ordinal(x :: xs) -> ordinal(w))
+proof
+  intro x xs b w
+  cases a_notation_is_worth_a_numeral[x :: xs, S :: b] as [v ranV vNumeral]
+  cases lessOne_returns[b, v, x :: xs] as [w1 ran1]
+  have computed : returns2(goodsteinStep, x :: xs, b, w1) { evaluate }
+  intro ran
+  cases ran as [level1 run1]
+  cases computed as [level2 run2]
+  have same := evaluation_has_one_value run1 run2
+  rewrite same
+  split
+  { exact one_less_is_below[b, v, xs, x, w1] ran1 }
+  { intro isOrd
+    exact one_less_is_a_notation[b, v, xs, x, w1] isOrd ran1
+  }
+qed
+
+theorem goodsteinAfter_returns : forall k t b. exists w. returns3(goodsteinAfter, t, b, k, w)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro t b
+    exists t
+    evaluate
+  }
+  { intro t b
+    cases a_goodstein_step_returns[t, b] as [next ranNext]
+    cases forTail[next, S :: b] as [w ran]
+    by_cases head = S as isS
+    { rewrite isS
+      exists w
+      evaluate
+    }
+    { exists t
+      evaluate
+    }
+  }
+qed
+
+-- The proposition that the sequence ends.
+
+theorem goodsteinEndsAt_returns : forall t b k. exists w. returns3(goodsteinEndsAt, t, b, k, w)
+proof
+  intro t b k
+  cases isNumber_always_returns[k] as [p ranP]
+  cases goodsteinAfter_returns[k, t, b] as [r ranR]
+  by_cases r = Nil as isNil
+  { rewrite isNil in ranR
+    cases both_returns[p, True] as [w ranW]
+    exists w
+    evaluate
+  }
+  { cases both_returns[p, False] as [w ranW]
+    exists w
+    evaluate
+  }
+qed
+
+theorem what_ending_within_makes :
+  forall t b k w.
+    returns3(goodsteinEndsAt, t, b, k, w) -> applies(endsWithin(t, b), k, Id Tree w True)
+proof
+  intro t b k w ran
+  evaluate
+qed
+
+theorem ending_within_is_a_family : forall t b. family(endsWithin(t, b))
+proof
+  intro t b k
+  cases goodsteinEndsAt_returns[t, b, k] as [w ran]
+  exists (Id Tree w True)
+  split
+  { exact what_ending_within_makes ran }
+  { exact an_identity_of_trees_is_a_type[w, True] }
+qed
+
+theorem ending_is_a_proposition : forall t b. proposition(endsIn(t, b))
+proof
+  intro t b
+  split
+  { exact some_is_a_type ending_within_is_a_family[t, b] }
+  { intro w u member
+    exact what_is_inhabited_stands member
+  }
+qed
+
+theorem what_ends_reaches_zero :
+  forall t b.
+    stands(endsIn(t, b)) -> exists k. numeral(k) /\ returns3(goodsteinAfter, t, b, k, Nil)
+proof
+  intro t b standing
+  cases some_has_one standing as [k u m applying member]
+  cases isNumber_always_returns[k] as [p ranP]
+  cases goodsteinAfter_returns[k, t, b] as [r ranR]
+  by_cases p = True as isNumeral
+  { rewrite isNumeral in ranP
+    by_cases r = Nil as isNil
+    { rewrite isNil in ranR
+      exists k
+      split
+      { exact ranP }
+      { exact ranR }
+    }
+    { have computed : returns3(goodsteinEndsAt, t, b, k, False) { evaluate }
+      rewrite (a_program_returns_one_value applying (what_ending_within_makes computed)) in member
+      have passed := a_test_that_stands_passed (an_identity_with_a_member_stands member)
+      contradiction
+    }
+  }
+  { have computed : returns3(goodsteinEndsAt, t, b, k, False) {
+      by_cases r = Nil as isNil
+      { rewrite isNil in ranR
+        evaluate
+      }
+      { evaluate }
+    }
+    rewrite (a_program_returns_one_value applying (what_ending_within_makes computed)) in member
+    have passed := a_test_that_stands_passed (an_identity_with_a_member_stands member)
+    contradiction
+  }
+qed
+
+theorem what_reaches_zero_ends :
+  forall t b k. numeral(k) -> returns3(goodsteinAfter, t, b, k, Nil) -> stands(endsIn(t, b))
+proof
+  intro t b k isNumeral reached
+  have yes : returns3(goodsteinEndsAt, t, b, k, True) { evaluate }
+  exact some_stands ending_within_is_a_family[t, b] (what_ending_within_makes yes)
+    an_equation_stands[True]
+qed
+
+theorem what_ending_in_each_base_makes :
+  forall t b. applies(endsInEachBase(t), b, endsIn(t, b))
+proof
+  intro t b
+  evaluate
+qed
+
+theorem ending_in_each_base_is_a_family : forall t. family(endsInEachBase(t))
+proof
+  intro t b
+  cases ending_is_a_proposition[t, b] as [isType canonical]
+  exists endsIn(t, b)
+  split
+  { exact what_ending_in_each_base_makes[t, b] }
+  { exact isType }
+qed
+
+theorem what_the_goodstein_family_makes :
+  forall t. applies(goodsteinFamily(), t, every(endsInEachBase(t)))
+proof
+  intro t
+  evaluate
+qed
+
+theorem the_goodstein_family_makes_propositions : propositions(goodsteinFamily())
+proof
+  intro t
+  exists every(endsInEachBase(t))
+  split
+  { exact what_the_goodstein_family_makes[t] }
+  { apply a_universal_is_a_proposition ending_in_each_base_is_a_family[t]
+    intro b u ran
+    rewrite (a_program_returns_one_value ran what_ending_in_each_base_makes[t, b])
+    exact ending_is_a_proposition[t, b]
+  }
+qed
+
+theorem what_the_goodstein_family_says :
+  forall t.
+    holdsAt(goodsteinFamily(), t)
+    -> forall b. exists k. numeral(k) /\ returns3(goodsteinAfter, t, b, k, Nil)
+proof
+  intro t holding b
+  cases holding as [u ran standing]
+  rewrite (a_program_returns_one_value ran what_the_goodstein_family_makes[t]) in standing
+  have inB := every_holds_of_each standing what_ending_in_each_base_makes[t, b]
+  exact what_ends_reaches_zero[t, b] (what_is_inhabited_stands inB)
+qed
+
+theorem the_goodstein_family_holds_of_what_it_says :
+  forall t.
+    (forall b. exists k. numeral(k) /\ returns3(goodsteinAfter, t, b, k, Nil))
+    -> holdsAt(goodsteinFamily(), t)
+proof
+  intro t ending
+  exists every(endsInEachBase(t))
+  split
+  { exact what_the_goodstein_family_makes[t] }
+  { apply every_stands ending_in_each_base_is_a_family[t]
+    intro b u ran
+    rewrite (a_program_returns_one_value ran what_ending_in_each_base_makes[t, b])
+    cases ending[b] as [k isNumeral reached]
+    exact what_reaches_zero_ends[t, b, k] isNumeral reached
+  }
+qed
+
+-- If the sequence ends from every notation below t, in every base, it
+-- ends from t: one step goes below.
+theorem the_goodstein_family_is_progressive : progressive(goodsteinFamily())
+proof
+  intro t tOk lower
+  apply the_goodstein_family_holds_of_what_it_says[t]
+  intro b
+  cases a_tree_is_a_pair_or_not[t] as [x xs isT]
+  { rewrite isT in tOk
+    rewrite isT in lower
+    rewrite isT
+    cases a_goodstein_step_returns[x :: xs, b] as [next ranNext]
+    cases a_goodstein_step_goes_below[x, xs, b, next] ranNext as [nextBelow nextOrdinal]
+    have nextOk := nextOrdinal tOk
+    have holdsNext :=
+      (what_holds_below_holds_of_each[goodsteinFamily(), x :: xs]
+        the_goodstein_family_makes_propositions lower)[next] nextOk nextBelow
+    cases (what_the_goodstein_family_says[next] holdsNext)[S :: b] as [k isNumeral reached]
+    exists (S :: k)
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { cases tOk as [level testing]
+    symex testing depth 4 opaque isOrdinal
+    exists 0
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+-- So the sequence ends from every notation, in every base: by
+-- transfinite induction up to ε₀ for the family that says so.
+theorem every_goodstein_sequence_from_a_notation_ends :
+  forall t b. ordinal(t) -> exists k. numeral(k) /\ returns3(goodsteinAfter, t, b, k, Nil)
+proof
+  intro t b tOk
+  have holding :=
+    transfinite_induction_up_to_epsilon_zero[goodsteinFamily(), t]
+      the_goodstein_family_makes_propositions the_goodstein_family_is_progressive tOk
+  exact (what_the_goodstein_family_says[t] holding)[b]
+qed
+
+-- The notation it starts from is a notation.
+
+theorem monus_returns : forall n m. exists d. returns2(monus, m, n, d)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro m
+    exists m
+    evaluate
+  }
+  { intro m
+    by_cases head = S as isS
+    { rewrite isS
+      cases a_tree_is_a_pair_or_not[m] as [mHead mTail isM]
+      { rewrite isM
+        cases forTail[mTail] as [d ran]
+        by_cases mHead = S as isMS
+        { rewrite isMS
+          exists d
+          evaluate
+        }
+        { exists 0
+          evaluate
+        }
+      }
+      { exists 0
+        evaluate
+      }
+    }
+    { exists m
+      evaluate
+    }
+  }
+qed
+
+theorem one_less_in_a_base_is_a_notation :
+  forall c t. ordinal(t) -> exists w. returns2(lessOneIn, c, t, w) /\ ordinal(w)
+proof
+  intro c t tOk
+  cases a_notation_is_worth_a_numeral[t, S :: c] as [v ranV vNumeral]
+  cases lessOne_returns[c, v, t] as [w ran]
+  exists w
+  split
+  { evaluate }
+  { cases a_tree_is_a_pair_or_not[t] as [x xs isT]
+    { rewrite isT in tOk
+      rewrite isT in ran
+      exact one_less_is_a_notation[c, v, xs, x, w] tOk ran
+    }
+    { cases ran as [level running]
+      symex running depth 6 opaque lessOne
+      evaluate
+    }
+  }
+qed
+
+theorem counting_down_keeps_a_notation :
+  forall d c t. ordinal(t) -> exists w. returns3(countDown, c, t, d, w) /\ ordinal(w)
+proof
+  intro d
+  induction d as head tail forHead forTail
+  { intro c t tOk
+    exists t
+    split
+    { evaluate }
+    { exact tOk }
+  }
+  { intro c t tOk
+    cases one_less_in_a_base_is_a_notation[c, t] tOk as [next ranNext nextOk]
+    cases forTail[c, next] nextOk as [w ran wOk]
+    by_cases head = S as isS
+    { rewrite isS
+      exists w
+      split
+      { evaluate }
+      { exact wOk }
+    }
+    { exists t
+      split
+      { evaluate }
+      { exact tOk }
+    }
+  }
+qed
+
+theorem the_hereditary_base_two_notation_is_a_notation :
+  forall n. exists t. returns1(hereditaryBaseTwo, n, t) /\ ordinal(t)
+proof
+  intro n
+  cases a_tower_is_an_ordinal[n] as [top ranTop topOk]
+  cases a_notation_is_worth_a_numeral[top, 2] as [v ranV vNumeral]
+  cases monus_returns[n, v] as [d ranD]
+  cases counting_down_keeps_a_notation[d, 1, top] topOk as [t ran tOk]
+  exists t
+  split
+  { evaluate }
+  { exact tOk }
+qed
+
+-- 0 stays 0, so from where the sequence reaches 0 it is 0 for ever.
+
+theorem zero_stays_zero : forall j b. returns3(goodsteinAfter, Nil, b, j, Nil)
+proof
+  intro j
+  induction j as head tail forHead forTail
+  { intro b
+    evaluate
+  }
+  { intro b
+    cases a_notation_is_worth_a_numeral[Nil, S :: b] as [v ranV vNumeral]
+    have stepped : returns2(goodsteinStep, Nil, b, Nil) {
+      cases lessOne_returns[b, v, Nil] as [w ran]
+      cases ran as [level running]
+      symex running depth 6 opaque lessOne
+      evaluate
+    }
+    have further := forTail[S :: b]
+    by_cases head = S as isS
+    { rewrite isS
+      evaluate
+    }
+    { evaluate }
+  }
+qed
+
+theorem what_reaches_zero_stays_there :
+  forall k t b j m.
+    returns3(goodsteinAfter, t, b, k, Nil) -> returns2(add, k, j, m)
+    -> returns3(goodsteinAfter, t, b, m, Nil)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro t b j m reached added
+    cases reached as [level1 running1]
+    symex running1 depth 6 opaque goodsteinAfter
+    cases added as [level2 running2]
+    symex running2 depth 6 opaque add
+    exact zero_stays_zero[m, b]
+  }
+  { intro t b j m
+    cases a_goodstein_step_returns[t, b] as [next ranNext]
+    cases goodsteinAfter_returns[tail, next, S :: b] as [r ranR]
+    by_cases head = S as isS
+    { rewrite isS
+      have computed : returns3(goodsteinAfter, t, b, S :: tail, r) { evaluate }
+      intro reached added
+      cases reached as [level1 run1]
+      cases computed as [level3 run3]
+      have isNil := evaluation_has_one_value run1 run3
+      rewrite <- isNil in ranR
+      cases added as [level2 running2]
+      symex running2 depth 6 opaque add
+      have isM : m = m { reflexivity }
+      find (S :: more) = whole as mParts
+      have tailAdded : returns2(add, tail, j, more) { evaluate }
+      have further := forTail[next, S :: b, j, more] ranR tailAdded
+      evaluate
+    }
+    { intro reached added
+      cases added as [level2 running2]
+      symex running2 depth 6 opaque add
+    }
+  }
+qed
+
+-- Goodstein's theorem: for every n, there is a k from which on every
+-- member of the Goodstein sequence from n is 0.
+theorem goodsteins_theorem :
+  forall n.
+    numeral(n)
+    -> exists k.
+         numeral(k)
+         /\ (forall j m. numeral(j) -> returns2(add, k, j, m) -> returns2(goodstein, n, m, 0))
+proof
+  intro n isNumeral
+  cases the_hereditary_base_two_notation_is_a_notation[n] as [t ranT tOk]
+  cases every_goodstein_sequence_from_a_notation_ends[t, 2] tOk as [k kNumeral reached]
+  exists k
+  split
+  { exact kNumeral }
+  { intro j m jNumeral added
+    have later := what_reaches_zero_stays_there[k, t, 2, j, m] reached added
+    cases adding_numerals[k, j] kNumeral jNumeral as [sum ranSum sumNumeral]
+    cases added as [level1 run1]
+    cases ranSum as [level2 run2]
+    have same := evaluation_has_one_value run1 run2
+    rewrite same in later
+    have two : numeral(2) { evaluate }
+    cases adding_numerals[sum, 2] sumNumeral two as [base ranBase baseNumeral]
+    rewrite same
+    evaluate
+  }
+qed

@@ -784,6 +784,7 @@ tests =
             theories
             "theories/Shared/Ordinals/phihardyhigh.px"
             "phi_hardy_at_phi_epsilon_zero_zero_returns_a_numeral"
+        , rests theories "theories/Shared/Ordinals/goodstein.px" "goodsteins_theorem"
         , rests
             theories
             "theories/Shared/Reflection/liftedzero.px"
