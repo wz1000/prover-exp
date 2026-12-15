@@ -12,10 +12,8 @@ import Control.Monad.Trans.State.Strict (State, get, put, runState)
 import Data.List (find)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Set (Set)
-import Data.Set qualified as Set
-import Data.Text qualified as Text
 import GHC.Exts (isTrue#, reallyUnsafePtrEquality#)
+import Numeric.Natural (Natural)
 
 import Kernel.Formula
 import Kernel.Tree
@@ -68,18 +66,18 @@ data Rule r
 newtype Proof = Proof (Rule Proof)
 
 -- | A proof relative to the preceding entries of a bundle.
-data Body = Apply (Rule Body) | Cite Name
+data Body = Apply (Rule Body) | Cite Natural
   deriving stock (Eq)
 
-data Bundle = Bundle [(Name, Body)] Body
+data Bundle = Bundle [(Natural, Body)] Body
 
-data Entry = Entry Proof Name Body
-data Book = Book !(Map Name [Entry]) !(Set Name) [(Name, Body)]
+data Entry = Entry Proof Natural Body
+data Book = Book !(Map Name [Entry]) !Natural [(Natural, Body)]
 
 -- | Equal labels need not represent equal proofs. Compare bodies only
 -- after resolving their references. A shared pointer saves this descent.
 share :: Proof -> Bundle
-share p = case runState (visit p) (Book mempty mempty []) of
+share p = case runState (visit p) (Book mempty 0 []) of
   (root, Book _ _ rev) -> Bundle (reverse rev) root
   where
     visit :: Proof -> State Book Body
@@ -89,25 +87,14 @@ share p = case runState (visit p) (Book mempty mempty []) of
         Just (Entry _ key _) -> pure (Cite key)
         Nothing -> do
           body <- visit sub
-          Book known used entries <- get
+          Book known next entries <- get
           let earlier = Map.findWithDefault [] name known
           case find (\(Entry _ _ b) -> body == b) earlier of
             Just (Entry _ key _) -> pure (Cite key)
             Nothing -> do
-              let key = available used name
-                  index = Map.insert name (Entry sub key body : earlier) known
-              put (Book index (Set.insert key used) ((key, body) : entries))
-              pure (Cite key)
+              let index = Map.insert name (Entry sub next body : earlier) known
+              put (Book index (next + 1) ((next, body) : entries))
+              pure (Cite next)
     visit (Proof rule) = Apply <$> traverse visit rule
 
     identical !a (Entry !b _ _) = isTrue# (reallyUnsafePtrEquality# a b)
-
-    available used name
-      | Set.notMember name used = name
-      | otherwise = next (Set.size used)
-      where
-        next n
-          | Set.member key used = next (n + 1)
-          | otherwise = key
-          where
-            key = name <> "#" <> Text.pack (show n)

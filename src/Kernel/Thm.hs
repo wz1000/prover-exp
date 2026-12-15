@@ -32,6 +32,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import DeBruijn (pattern I1, pattern IZ)
 import GHC.Records (HasField (..))
+import Numeric.Natural (Natural)
 
 import Kernel.Definition (arity, unfold)
 import Kernel.Eval (eval)
@@ -149,17 +150,17 @@ check = checkWith defaultLogic
 checkWith :: Logic -> Proof -> Either Error Sequent
 checkWith logic = checkBundleWith logic . share
 
-type Table = Map Name (Either Error Sequent)
+type Table = Map Natural (Either Error Sequent)
 
 -- | As in checkAll, each entry sees only earlier verdicts. A refusal
 -- affects the root only through a citation, and later entries shadow.
-checkEntriesWith :: Logic -> [(Name, Body)] -> Table
+checkEntriesWith :: Logic -> [(Natural, Body)] -> Table
 checkEntriesWith logic = foldl' add mempty
   where
-    add table (name, body) = Map.insert name (given logic table body) table
+    add table (key, body) = Map.insert key (given logic table body) table
 
 given :: Logic -> Table -> Body -> Either Error Sequent
-given _ table (Cite name) = Map.findWithDefault (Left (Error "Cite" [])) name table
+given _ table (Cite key) = Map.findWithDefault (Left (Error "Cite" [])) key table
 given logic table (Apply rule) = traverse (given logic table) rule >>= stepWith logic
 
 checkBundleWith :: Logic -> Bundle -> Either Error Sequent

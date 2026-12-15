@@ -7,8 +7,8 @@
 -- A term without variables is @Const@ of the tree it stands for, so a
 -- @Pair@ has a variable somewhere in it. A bound variable is the number
 -- of binders between it and its own. A proof is a rule of "Kernel.Thm"
--- with its arguments in order, hints left out, and for a proof that has
--- a name the name alone. MarkovNil cites the checker's fixed list key.
+-- with its arguments in order, hints left out, and for named proofs
+-- a binary table index. MarkovNil cites the checker's fixed list key.
 module Encode
   ( term
   , formula
@@ -30,6 +30,7 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as Text
 import DeBruijn (idxToInt)
+import Numeric.Natural (Natural)
 
 import Kernel.Formula
 import Kernel.Thm
@@ -65,22 +66,21 @@ formula = \case
   All _ p -> node "All" [formula p]
   Ex _ p -> node "Ex" [formula p]
 
+-- | The root of 'bundle', relative to its table.
 proof :: Proof -> Tree
-proof = encodeBody . local
-  where
-    local (Proof (Cited name _)) = Cite name
-    local (Proof r) = Apply (fmap local r)
+proof p = case share p of
+  Bundle _ root -> encodeBody root
 
 encodeBody :: Body -> Tree
-encodeBody = runIdentity . citing (pure . term) (pure . formula) (pure . formula) (\name -> node "Cite" [Atom name])
+encodeBody = runIdentity . citing (pure . term) (pure . formula) (pure . formula) (\key -> node "Cite" [count key])
 
 -- | A proof, with the terms and formulas of its rules, closed or under a
 -- binder, and the proofs that have names, given as the functions say.
 citing
-  :: Monad m => (Tm0 -> m Tree) -> (Fm0 -> m Tree) -> (Fm1 -> m Tree) -> (Name -> Tree) -> Body -> m Tree
+  :: Monad m => (Tm0 -> m Tree) -> (Fm0 -> m Tree) -> (Fm1 -> m Tree) -> (Natural -> Tree) -> Body -> m Tree
 citing aTerm closedFormula body cite = go
   where
-    go (Cite name) = pure (cite name)
+    go (Cite key) = pure (cite key)
     go (Apply rule) = case rule of
       Assume p -> node "Assume" <$> sequence [closedFormula p]
       ImpI p d -> node "ImpI" <$> sequence [closedFormula p, go d]
@@ -115,7 +115,7 @@ bundle = encodeBundle . share
 -- | The table is consumed one proof at a time by checkAll.
 encodeBundle :: Bundle -> Tree
 encodeBundle (Bundle entries root) =
-  bareList [bareList [Atom name :. encodeBody sub | (name, sub) <- entries], encodeBody root]
+  bareList [bareList [count key :. encodeBody sub | (key, sub) <- entries], encodeBody root]
 
 -- | A proof needing no user citations. MarkovNil still needs the built-in entry.
 -- Each proof it cites comes once, as in 'bundle', as the proof of a
@@ -194,7 +194,7 @@ verdict = \case
   Left (Error rule _) -> node "Refused" [Atom (Text.takeWhile (/= ':') rule)]
 
 -- | A number in binary, lowest bit first. Nothing below zero.
-count :: Int -> Tree
+count :: Integral i => i -> Tree
 count n
   | n <= 0 = Nil
   | otherwise = (if odd n then "I" else "O") :. count (n `div` 2)

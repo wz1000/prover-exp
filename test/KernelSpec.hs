@@ -220,7 +220,7 @@ tests =
             let level prev i = Proof (Cited (Text.pack (show i)) (Proof (AndE1 (Proof (AndI prev prev)))))
                 p = foldl' level (Proof (Refl x)) [1 .. 1000 :: Int]
                 graph@(Bundle entries _) = share p
-            length entries @?= 1000
+            map fst entries @?= [0 .. 999]
             checkBundleWith Base graph `gives` Right (Sequent mempty (Equal x x))
         , testCase "equal labels do not identify different proofs" $ do
             let named t = Proof (Cited "a" (Proof (Refl t)))
@@ -232,16 +232,16 @@ tests =
                 p = Proof (AndI (named (Refl x)) (named MarkovNil))
             assertBool "accepted a disabled leaf" (isLeft (checkWith Base p))
         , testCase "forward references and circular references fail" $ do
-            let rejected entries = isLeft (checkBundleWith Base (Bundle entries (Cite "a")))
+            let rejected entries = isLeft (checkBundleWith Base (Bundle entries (Cite 0)))
             assertBool "missing" (rejected [])
-            assertBool "self" (rejected [("a", Cite "a")])
-            assertBool "forward" (rejected [("a", Cite "b"), ("b", Apply (Refl x))])
-            assertBool "cycle" (rejected [("a", Cite "b"), ("b", Cite "a")])
+            assertBool "self" (rejected [(0, Cite 0)])
+            assertBool "forward" (rejected [(0, Cite 1), (1, Apply (Refl x))])
+            assertBool "cycle" (rejected [(0, Cite 1), (1, Cite 0)])
         , testCase "a citation retains its hypotheses and the table it saw" $ do
-            let entries = [("a", Apply (Assume aIsB)), ("b", Cite "a"), ("a", Cite "missing")]
-            checkBundleWith Base (Bundle entries (Cite "b")) `gives` Right (Sequent (Set.singleton aIsB) aIsB)
-            assertBool "used a shadowed entry" (isLeft (checkBundleWith Base (Bundle entries (Cite "a"))))
-            checkBundleWith Base (Bundle entries (Apply (ImpI aIsB (Cite "b"))))
+            let entries = [(0, Apply (Assume aIsB)), (1, Cite 0), (0, Cite 2)]
+            checkBundleWith Base (Bundle entries (Cite 1)) `gives` Right (Sequent (Set.singleton aIsB) aIsB)
+            assertBool "used a shadowed entry" (isLeft (checkBundleWith Base (Bundle entries (Cite 0))))
+            checkBundleWith Base (Bundle entries (Apply (ImpI aIsB (Cite 1))))
               `gives` Right (Sequent mempty (Imp aIsB aIsB))
         ]
     , testCase "a proof replays to the theorem it came from" $

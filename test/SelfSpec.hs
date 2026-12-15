@@ -273,17 +273,25 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
         answer budget base (list [Nil, quoted]) @?= Right (list ["Refused", "Cite"])
         answer budget extended (list [Nil, list ["MarkovNil", "Bot"]]) @?= Right (list ["Refused", "Proof"])
     , orbits
+    , testCase "bundle labels are binary positions independent of source names" $ do
+        let graph a b = Encode.bundle (Proof (Cited b (Proof (Cited a (refl "A")))))
+            zero = Nil
+            one = "I" :. Nil
+            cite key = list ["Cite", key]
+            table = list [zero :. Encode.proof (refl "A"), one :. cite zero]
+        graph "left" "right" @?= list [table, cite one]
+        graph "left" "right" @?= graph "MarkovNil" "MarkovNil"
     , testCase "the same table and root replay in both checkers" $ do
-        let entry = ("x", Apply (Assume aIsB))
+        let entry = (0, Apply (Assume aIsB))
             graphs =
-              [ Bundle [] (Cite "missing")
-              , Bundle [("x", Cite "x")] (Cite "x")
-              , Bundle [("y", Cite "x"), entry] (Cite "y")
-              , Bundle [entry, ("y", Cite "x"), ("x", Apply (Refl x))] (Cite "y")
-              , Bundle [entry, ("x", Apply (AndE1 (Cite "x")))] (Cite "x")
-              , Bundle [entry] (Apply (ImpI aIsB (Cite "x")))
-              , Bundle [("m", Apply MarkovNil)] (Cite "m")
-              , Bundle [("bad", Cite "absent"), entry] (Cite "x")
+              [ Bundle [] (Cite 5)
+              , Bundle [(0, Cite 0)] (Cite 0)
+              , Bundle [(1, Cite 0), entry] (Cite 1)
+              , Bundle [entry, (1, Cite 0), (0, Apply (Refl x))] (Cite 1)
+              , Bundle [entry, (0, Apply (AndE1 (Cite 0)))] (Cite 0)
+              , Bundle [entry] (Apply (ImpI aIsB (Cite 0)))
+              , Bundle [(42, Apply MarkovNil)] (Cite 42)
+              , Bundle [(44, Cite 99), entry] (Cite 0)
               , share colliding
               ]
         forM_ [(Base, "checkBase"), (WithMarkov, "checkMarkov")] $ \(mode, name) -> do
@@ -336,7 +344,7 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
             let first = Proof (Cited "first" (refl x))
                 later = Proof (Cited "later" (refl (error "later proof forced")))
             case Encode.bundle (Proof (AndI first later)) of
-              (entry :. _) :. _ -> entry @?= ("first" :. Encode.proof (refl x))
+              (entry :. _) :. _ -> entry @?= (Nil :. Encode.proof (refl x))
               _ -> assertFailure "missing first citation"
         ]
     , testGroup
