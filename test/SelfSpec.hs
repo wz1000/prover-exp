@@ -39,6 +39,15 @@ agrees :: IO Globals -> Proof -> Assertion
 agrees self p = do
   checker <- function self "check"
   recheck budget checker p @?= Right (Encode.verdict (check p))
+  numberedAgrees self WithMarkov (share p)
+
+numberedAgrees :: IO Globals -> Logic -> Bundle -> Assertion
+numberedAgrees self mode graph = do
+  checker <- function self (if mode == Base then "checkNumberedBase" else "checkNumberedMarkov")
+  let (tree, names) = Encode.numberedBundle graph
+  case Encode.numberedVerdict names (checkBundleWith mode graph) of
+    Nothing -> assertFailure "the verdict mentions a variable absent from the proof"
+    Just expected -> answer budget checker tree @?= Right expected
 
 accepted, refused :: IO Globals -> String -> Proof -> TestTree
 accepted self name p = testCase name $ do
@@ -251,8 +260,8 @@ orbits = withResource ((.context.globals) <$> loaded "examples/orbits.px") (cons
             call "checkMarkov" [bundle] >>= (@?= expected)
         ]
 
-numbered :: TestTree
-numbered = withResource ((.context.globals) <$> loaded "self/numbered.px") (const (pure ())) $ \programs ->
+numbered :: IO Globals -> TestTree
+numbered programs =
   let call name proof = do
         checker <- function programs name
         either (assertFailure . show) pure (answer budget checker (list [Nil, proof]))
@@ -288,10 +297,28 @@ numbered = withResource ((.context.globals) <$> loaded "self/numbered.px") (cons
         , testCase "a literal binary index is still a pair" $ do
             let value = list ["Const", "I" :. Nil]
             call "checkNumberedBase" (list ["Clash", list ["Refl", value]]) >>= (@?= list ["Refused", "Clash"])
+        , testCase "variable numbering follows first use and leaves literal data untouched" $ do
+            let rename a b = fst (Encode.numberedBundle (share (refl (free a :. free b :. free a :. "x"))))
+                pair s t = list ["Pair", s, t]
+                first = variable Nil
+                second = variable ("I" :. Nil)
+                term = pair first (pair second (pair first (list ["Const", "x"])))
+            rename "x" "y" @?= list [Nil, list ["Refl", term]]
+            rename "x" "y" @?= rename "I" "Nil"
+            assertBool "identified two variables" (rename "x" "y" /= rename "x" "x")
+        , testCase "free identifiers agree across table entries, motives and open conclusions" $ do
+            let g = Bundle [(0, Apply (Assume xIsA)), (1, Apply (Assume yIsB))]
+                  (Apply (AndI (Cite 1) (Apply (AllI "y" (Cite 0)))))
+                h = Bundle [(0, Apply (Refl x))]
+                  (Apply (Subst (Equal (bound IZ) x) (Cite 0) (Cite 0)))
+                j = share (roundTrip Evaluates [free "$0", x, CQuote y, free "$1"])
+                (_, names) = Encode.numberedBundle h
+            mapM_ (numberedAgrees programs Base) [g, h, j]
+            Encode.numberedVerdict names (Right (Sequent mempty yIsB)) @?= Nothing
         ]
 
 tests :: TestTree
-tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pure ())) $ \self ->
+tests = withResource ((.context.globals) <$> loaded "self/numbered.px") (const (pure ())) $ \self ->
   testGroup
     "the checker written in the language"
     [ testCase "MarkovNil is a fixed entry disjoint from theorem names" $ do
@@ -312,7 +339,7 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
         answer budget base (list [Nil, quoted]) @?= Right (list ["Refused", "Cite"])
         answer budget extended (list [Nil, list ["MarkovNil", "Bot"]]) @?= Right (list ["Refused", "Proof"])
     , orbits
-    , numbered
+    , numbered self
     , testCase "bundle labels are binary positions independent of source names" $ do
         let graph a b = Encode.bundle (Proof (Cited b (Proof (Cited a (refl "A")))))
             zero = Nil
@@ -336,8 +363,9 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
               ]
         forM_ [(Base, "checkBase"), (WithMarkov, "checkMarkov")] $ \(mode, name) -> do
           checker <- function self name
-          forM_ graphs $ \graph ->
+          forM_ graphs $ \graph -> do
             recheckBundle budget checker graph @?= Right (Encode.verdict (checkBundleWith mode graph))
+            numberedAgrees self mode graph
     , theory self "examples/WithMarkov/Continuity/markovrule.px"
     , testGroup
         "accepts what the kernel accepts"
