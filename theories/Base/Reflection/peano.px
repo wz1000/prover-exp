@@ -1,0 +1,307 @@
+-- Peano arithmetic, read in the logic of trees with evaluation.
+--
+-- A number is a numeral, 0 or S :: n, and being one is isNumber returning
+-- True. Addition and multiplication are the programs plus and times below,
+-- by recursion on the second argument as in Peano's equations, and
+-- x + y = z is said by plus x y evaluating to z at some depth, likewise
+-- x * y = z by times. The axioms of arithmetic other than induction are
+-- theorems below in that reading, and so are the facts the reading
+-- needs: 0 and the successor of a number are numbers, a number that is
+-- no pair is 0 and one that is a pair is the successor of a number, the
+-- sum and the product of numbers are found, and evaluation has one value
+-- (evaluation_has_one_value of the library). Each is proved by a proof of
+-- the logic of trees with evaluation, and the checker of the language
+-- accepts that proof, made to cite nothing, on no hypotheses.
+--
+-- A formula of arithmetic is read by giving its quantifiers the numbers
+-- for their range and replacing each term made with addition and
+-- multiplication by variables said to be the values of its parts: the
+-- interpretation of a theory in its relational form, with the graphs
+-- total and single valued by the facts above. Induction for a formula
+-- A(n) so read is tree induction with the motive "n is a number only if
+-- A(n)", whose cases for an atom and a pair the facts about numbers
+-- give: an instance of the logic's own rule. That a proof in Peano
+-- arithmetic so becomes a proof of the logic of trees with evaluation,
+-- from instances of excluded middle and citing the proofs below by name,
+-- is this standard argument and is not checked. What is checked is that
+-- the checker accepts each proof below and, in classicalarithmetic.px,
+-- that no proof from excluded middle citing them proves falsity.
+
+import ../../../self/check
+import ../../../self/firstorder
+import ../../Shared/Evaluation/evaluation
+import ../../Shared/Evaluation/bounded
+
+def rec plus = fun m n -> case n of { 0 -> m ; S :: k -> S :: plus m k }
+
+def rec times = fun m n -> case n of { 0 -> 0 ; S :: k -> plus (times m k) m }
+
+-- The axioms other than induction.
+
+theorem zero_is_no_successor : forall x. not (S :: x = 0)
+proof
+  intro x same
+  contradiction
+qed
+
+theorem the_successor_is_one_to_one : forall x y. S :: x = S :: y -> x = y
+proof
+  intro x y same
+  cases same as [sameRest spare]
+  exact sameRest
+qed
+
+theorem adding_zero : forall x. evaluates(Nil, App (App (Quote plus) (Quote x)) (Quote 0), x)
+proof
+  intro x
+  evaluate
+qed
+
+theorem adding_a_successor :
+  forall x y z.
+    evaluates(Nil, App (App (Quote plus) (Quote x)) (Quote y), z)
+    -> evaluates(Nil, App (App (Quote plus) (Quote x)) (Quote (S :: y)), S :: z)
+proof
+  intro x y z sum
+  evaluate
+qed
+
+theorem multiplying_by_zero : forall x. evaluates(Nil, App (App (Quote times) (Quote x)) (Quote 0), 0)
+proof
+  intro x
+  evaluate
+qed
+
+theorem multiplying_by_a_successor :
+  forall x y z w.
+    evaluates(Nil, App (App (Quote times) (Quote x)) (Quote y), z)
+    -> evaluates(Nil, App (App (Quote plus) (Quote z)) (Quote x), w)
+    -> evaluates(Nil, App (App (Quote times) (Quote x)) (Quote (S :: y)), w)
+proof
+  intro x y z w product sum
+  evaluate
+qed
+
+-- What the reading needs.
+
+theorem zero_is_a_number : evaluates(Nil, App (Quote isNumber) (Quote 0), True)
+proof
+  evaluate
+qed
+
+theorem the_successor_of_a_number_is_one :
+  forall x.
+    evaluates(Nil, App (Quote isNumber) (Quote x), True)
+    -> evaluates(Nil, App (Quote isNumber) (Quote (S :: x)), True)
+proof
+  intro x isNumeral
+  evaluate
+qed
+
+theorem a_number_that_is_no_pair_is_zero :
+  forall x. evaluates(Nil, App (Quote isNumber) (Quote x), True) -> (forall a b. not (x = a :: b)) -> x = 0
+proof
+  intro x isNumeral atomic1
+  cases a_tree_is_a_pair_or_not[x] as [top lesser isX]
+  { have never := atomic1[top, lesser] isX
+    contradiction
+  }
+  { cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    reflexivity
+  }
+qed
+
+theorem a_number_that_is_a_pair_is_a_successor :
+  forall a b.
+    evaluates(Nil, App (Quote isNumber) (Quote (a :: b)), True)
+    -> a = S /\ evaluates(Nil, App (Quote isNumber) (Quote b), True)
+proof
+  intro a b isNumeral
+  cases isNumeral as [level testing]
+  symex testing depth 6 opaque isNumber
+  split
+  { reflexivity }
+  { evaluate }
+qed
+
+theorem the_sum_of_numbers_is_found :
+  forall y.
+    evaluates(Nil, App (Quote isNumber) (Quote y), True)
+    -> forall x. exists z. evaluates(Nil, App (App (Quote plus) (Quote x)) (Quote y), z)
+proof
+  intro y
+  induction y as former latter forFormer forLatter
+  { intro isNumeral x
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    exists x
+    evaluate
+  }
+  { intro isNumeral x
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have latterNumeral : evaluates(Nil, App (Quote isNumber) (Quote latter), True) { evaluate }
+    cases (forLatter latterNumeral)[x] as [z sum]
+    exists (S :: z)
+    evaluate
+  }
+qed
+
+theorem the_product_of_numbers_is_found :
+  forall y.
+    evaluates(Nil, App (Quote isNumber) (Quote y), True)
+    -> forall x.
+         evaluates(Nil, App (Quote isNumber) (Quote x), True)
+         -> exists z. evaluates(Nil, App (App (Quote times) (Quote x)) (Quote y), z)
+proof
+  intro y
+  induction y as former latter forFormer forLatter
+  { intro isNumeral x xNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    exists 0
+    evaluate
+  }
+  { intro isNumeral x xNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have latterNumeral : evaluates(Nil, App (Quote isNumber) (Quote latter), True) { evaluate }
+    cases (forLatter latterNumeral)[x] xNumeral as [z product]
+    cases (the_sum_of_numbers_is_found[x] xNumeral)[z] as [w sum]
+    exists w
+    evaluate
+  }
+qed
+
+-- The proofs, under names a proof may cite them by: those of the
+-- theorems above, made to cite nothing, and that of evaluation having one
+-- value, of the library.
+notation arithmetic() :=
+  [ ZeroIsNoSuccessor :: proofOf zero_is_no_successor
+  , SuccessorOneToOne :: proofOf the_successor_is_one_to_one
+  , AddingZero :: proofOf adding_zero
+  , AddingSuccessor :: proofOf adding_a_successor
+  , MultiplyingByZero :: proofOf multiplying_by_zero
+  , MultiplyingBySuccessor :: proofOf multiplying_by_a_successor
+  , ZeroNumber :: proofOf zero_is_a_number
+  , SuccessorNumber :: proofOf the_successor_of_a_number_is_one
+  , NumberAtom :: proofOf a_number_that_is_no_pair_is_zero
+  , NumberPair :: proofOf a_number_that_is_a_pair_is_a_successor
+  , SumFound :: proofOf the_sum_of_numbers_is_found
+  , ProductFound :: proofOf the_product_of_numbers_is_found
+  , OneValue :: proofOf evaluation_has_one_value
+  ]
+
+theorem the_proofs_of_arithmetic_are_of_the_logic_of_trees_with_evaluation :
+  returns1(areWithEvaluation, arithmetic(), True)
+proof
+  evaluate within 100000000
+qed
+
+-- The checker accepts each, on no hypotheses, as a proof of its theorem.
+
+define acceptedAlone(d, p) := returns1(checkBase, [Nil, d], Proved Nil p)
+
+theorem the_checker_proves_zero_is_no_successor :
+  acceptedAlone(proofOf zero_is_no_successor, statementOf zero_is_no_successor)
+proof
+  evaluate within 100000000
+qed
+
+theorem the_checker_proves_the_successor_is_one_to_one :
+  acceptedAlone(proofOf the_successor_is_one_to_one, statementOf the_successor_is_one_to_one)
+proof
+  evaluate within 100000000
+qed
+
+theorem the_checker_proves_adding_zero :
+  acceptedAlone(proofOf adding_zero, statementOf adding_zero)
+proof
+  evaluate within 100000000
+qed
+
+theorem the_checker_proves_adding_a_successor :
+  acceptedAlone(proofOf adding_a_successor, statementOf adding_a_successor)
+proof
+  evaluate within 100000000
+qed
+
+theorem the_checker_proves_multiplying_by_zero :
+  acceptedAlone(proofOf multiplying_by_zero, statementOf multiplying_by_zero)
+proof
+  evaluate within 100000000
+qed
+
+theorem the_checker_proves_multiplying_by_a_successor :
+  acceptedAlone(proofOf multiplying_by_a_successor, statementOf multiplying_by_a_successor)
+proof
+  evaluate within 100000000
+qed
+
+theorem the_checker_proves_zero_is_a_number :
+  acceptedAlone(proofOf zero_is_a_number, statementOf zero_is_a_number)
+proof
+  evaluate within 100000000
+qed
+
+theorem the_checker_proves_the_successor_of_a_number_is_one :
+  acceptedAlone(
+    proofOf the_successor_of_a_number_is_one, statementOf the_successor_of_a_number_is_one)
+proof
+  evaluate within 100000000
+qed
+
+theorem the_checker_proves_a_number_that_is_no_pair_is_zero :
+  acceptedAlone(proofOf a_number_that_is_no_pair_is_zero, statementOf a_number_that_is_no_pair_is_zero)
+proof
+  evaluate within 100000000
+qed
+
+theorem the_checker_proves_a_number_that_is_a_pair_is_a_successor :
+  acceptedAlone(
+    proofOf a_number_that_is_a_pair_is_a_successor,
+    statementOf a_number_that_is_a_pair_is_a_successor)
+proof
+  evaluate within 100000000
+qed
+
+theorem the_checker_proves_the_sum_of_numbers_is_found :
+  acceptedAlone(proofOf the_sum_of_numbers_is_found, statementOf the_sum_of_numbers_is_found)
+proof
+  evaluate within 100000000
+qed
+
+theorem the_checker_proves_the_product_of_numbers_is_found :
+  acceptedAlone(proofOf the_product_of_numbers_is_found, statementOf the_product_of_numbers_is_found)
+proof
+  evaluate within 1000000000
+qed
+
+theorem the_checker_proves_evaluation_has_one_value :
+  acceptedAlone(proofOf evaluation_has_one_value, statementOf evaluation_has_one_value)
+proof
+  evaluate within 100000000
+qed
+
+-- Checked in turn under their names, as for a proof that cites them,
+-- each proves its theorem on no hypotheses.
+theorem the_checker_proves_each_by_name :
+  returns2(checkAll, Nil, arithmetic(),
+    [ OneValue :: Proved Nil (statementOf evaluation_has_one_value)
+    , ProductFound :: Proved Nil (statementOf the_product_of_numbers_is_found)
+    , SumFound :: Proved Nil (statementOf the_sum_of_numbers_is_found)
+    , NumberPair :: Proved Nil (statementOf a_number_that_is_a_pair_is_a_successor)
+    , NumberAtom :: Proved Nil (statementOf a_number_that_is_no_pair_is_zero)
+    , SuccessorNumber :: Proved Nil (statementOf the_successor_of_a_number_is_one)
+    , ZeroNumber :: Proved Nil (statementOf zero_is_a_number)
+    , MultiplyingBySuccessor :: Proved Nil (statementOf multiplying_by_a_successor)
+    , MultiplyingByZero :: Proved Nil (statementOf multiplying_by_zero)
+    , AddingSuccessor :: Proved Nil (statementOf adding_a_successor)
+    , AddingZero :: Proved Nil (statementOf adding_zero)
+    , SuccessorOneToOne :: Proved Nil (statementOf the_successor_is_one_to_one)
+    , ZeroIsNoSuccessor :: Proved Nil (statementOf zero_is_no_successor)
+    ])
+proof
+  evaluate within 1000000000
+qed
