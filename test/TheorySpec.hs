@@ -1088,6 +1088,10 @@ tests =
             theories
             "theories/Base/BusyBeaver/least.px"
             "no_bound_is_proved_by_the_atoms_of_the_least_diagonal_from_its_size_on"
+        , rests
+            theories
+            "theories/Base/Incompleteness/alphabet.px"
+            "the_evaluation_fragment_cannot_settle_halting_even_with_arbitrary_names"
         , rests theories "theories/Base/BusyBeaver/names.px" "no_bound_over_any_names_from_13508462_atoms_on"
         , rests
             theories

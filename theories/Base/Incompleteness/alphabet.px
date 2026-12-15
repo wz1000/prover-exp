@@ -1,0 +1,92 @@
+-- A finite alphabet suffices for the original diagonal. Without a
+-- finite cover, each packet needs only finitely many fresh names.
+import unprovable
+import reflecting
+import ../../Shared/Search/demand
+import ../../Shared/Search/orbitproof
+
+define unsettled(c) := not halts(c) /\ (forall t. not settlesHalting(c, t))
+
+theorem nonhalting_unproved_either_way :
+  forall c. not halts(c) -> (forall proofs d. not proves(proofs, d, itLoops(c))) -> unsettled(c)
+proof
+  intro c loops unproved
+  split { exact loops }
+  { intro t settled
+    cases settled as [proofs d shape either]
+    cases either as [table allowed checked]
+    { cases the_logic_of_trees_with_evaluation_is_right_about_halting[proofs, d, c] as [positive negative]
+      apply loops
+      apply positive
+      split { exact table } { split { exact allowed } { exact checked } }
+    }
+    { apply unproved[proofs, d]
+      split { exact table } { split { exact allowed } { exact checked } }
+    }
+  }
+qed
+
+theorem a_finite_cover_gives_an_unsettled_program :
+  forall u. coversAtoms(u) -> unsettled(goedel(u))
+proof
+  intro u covers
+  have sound := the_logic_of_trees_with_evaluation_is_right_about_halting
+  apply nonhalting_unproved_either_way
+  { exact (the_program_does_not_halt sound)[u] }
+  { intro proofs d
+    have bigger : coversAtoms(u :: goedel(u)) {
+      intro x leaf
+      exact what_occurs_in_the_first_occurs_in_the_pair[x, u, goedel(u)] (covers[x] leaf)
+    }
+    have made := a_stock_covering_the_atoms_covers_every_tree[[proofs, d], u :: goedel(u)] bigger
+    exact (that_it_does_not_halt_is_not_proved_by_its_atoms sound)[u, proofs, d] made
+  }
+qed
+
+theorem without_a_finite_cover_the_packet_diagonal_is_unsettled :
+  (not (exists u. coversAtoms(u))) ->
+    exists g. returns1(packetGoedel, checkBase, g) /\ unsettled(g)
+proof
+  intro unbounded
+  have sound := the_logic_of_trees_with_evaluation_is_right_about_halting
+  have faithful : faithfulTests(checkBase) {
+    intro names proofs d goal tags verdict
+    apply recoding_preserves_both_proof_tests tags verdict
+    left reflexivity
+  }
+  cases the_packet_diagonal_is_fixed[checkBase] as [g made]
+  exists g
+  split { exact made }
+  { apply nonhalting_unproved_either_way
+    { exact the_packet_diagonal_loops_unless_there_is_a_finite_cover sound faithful made unbounded }
+    { exact no_proof_over_any_names_proves_the_packet_diagonal_loops sound made }
+  }
+qed
+
+theorem there_cannot_be_no_unsettled_program : not not (exists c. unsettled(c))
+proof
+  intro none
+  have unbounded : not (exists u. coversAtoms(u)) {
+    intro finite
+    cases finite as [u covers]
+    apply none
+    exists goedel(u)
+    exact a_finite_cover_gives_an_unsettled_program covers
+  }
+  cases without_a_finite_cover_the_packet_diagonal_is_unsettled unbounded as [g made undecided]
+  apply none
+  exists g exact undecided
+qed
+
+theorem the_evaluation_fragment_cannot_settle_halting_even_with_arbitrary_names :
+  not (forall c. not halts(c) -> exists proofs d. proves(proofs, d, itLoops(c)))
+proof
+  intro complete
+  apply there_cannot_be_no_unsettled_program
+  intro some
+  cases some as [c loops undecided]
+  cases complete[c] loops as [proofs d proving]
+  apply undecided[[proofs, d]]
+  exists proofs d
+  split { reflexivity } { right exact proving }
+qed
