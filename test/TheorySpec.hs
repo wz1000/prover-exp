@@ -992,6 +992,10 @@ tests =
         [ rests theories "theories/Base/BusyBeaver/bound.px" "the_bound_at_a_program"
         , rests
             theories
+            "theories/Base/BusyBeaver/truebound.px"
+            "the_bound_formula_is_true_exactly_when_the_bound_holds"
+        , rests
+            theories
             "theories/Base/BusyBeaver/threshold.px"
             "no_bound_is_proved_from_the_stock_at_the_size_of_its_diagonal"
         , rests

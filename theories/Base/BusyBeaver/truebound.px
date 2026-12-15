@@ -1,0 +1,64 @@
+-- The formula for a bound on the Busy Beaver function of closed programs
+-- is true at level 0 exactly when the bound holds.
+
+import ../Incompleteness/diagonalstock
+import bound
+
+theorem a_true_universal_is_true_at_each_tree :
+  forall q fs w p. shaped(q) -> trueIn(Nil, fs, All q) -> returns2(instantiate, Const w, q, p) -> trueIn(Nil, fs, p)
+proof
+  intro q fs w p shapedQ claimed filled
+  have each := a_true_universal_is_true_of_each[Nil, fs, q] shapedQ claimed
+  have valued : returns3(valueIn, Nil, fs, Const w, w) { evaluate }
+  have atZero : returns2(nth, 0, [w], w) { evaluate }
+  cases an_instance_is_true_alike[Const w, q, p, Nil, [w], fs, w]
+    shapedQ filled one_more_agrees_but_at_the_first[w] valued atZero as [pShaped forth back]
+  exact back each[w]
+qed
+
+theorem the_bound_formula_is_true_exactly_when_the_bound_holds :
+  forall s b fs.
+    (trueIn(Nil, fs, boundFormula(s, b)) -> boundsHalting(s, b))
+    /\ (boundsHalting(s, b) -> trueIn(Nil, fs, boundFormula(s, b)))
+proof
+  intro s b fs
+  have shapedWhole : shaped(boundFormula(s, b)) { evaluate }
+  have shapedBody := the_body_of_a_universal_is_shaped[boundBody(s, b)] shapedWhole
+  have shapedParts :
+    forall c. shaped(evaluatesSomewhere(Nil, quietCode(s, b, c), True)) /\ shaped(itLoops(c)) {
+    intro c
+    split
+    { evaluate }
+    { evaluate }
+  }
+  split
+  { intro claimed
+    apply a_quiet_bound_bounds_halting
+    intro c quiet halting1
+    cases shapedParts[c] as [shapedPremise shapedLoops]
+    have instance1 :=
+      a_true_universal_is_true_at_each_tree shapedBody claimed the_bound_at_a_program[s, b, c]
+    cases what_says_the_code_has_a_value_is_true_exactly_when_it_does[fs, Nil, quietCode(s, b, c), True]
+      as [toValue fromValue]
+    have premised := fromValue quiet
+    have loops := a_true_implication_passes_on shapedPremise shapedLoops instance1 premised
+    cases what_says_a_program_loops_is_true_exactly_when_it_does[fs, c] as [toLoops fromLoops]
+    exact toLoops loops halting1
+  }
+  { intro bounding
+    have quietly := a_bound_on_halting_is_a_quiet_bound bounding
+    apply a_universal_with_true_constant_instances_is_true[boundBody(s, b), fs] shapedBody
+    intro c
+    exists (Imp evaluatesSomewhere(Nil, quietCode(s, b, c), True) itLoops(c))
+    split
+    { exact the_bound_at_a_program[s, b, c] }
+    { cases shapedParts[c] as [shapedPremise shapedLoops]
+      apply what_passes_on_is_a_true_implication shapedPremise shapedLoops
+      intro premised
+      cases what_says_the_code_has_a_value_is_true_exactly_when_it_does[fs, Nil, quietCode(s, b, c), True]
+        as [toValue fromValue]
+      cases what_says_a_program_loops_is_true_exactly_when_it_does[fs, c] as [toLoops fromLoops]
+      exact fromLoops (quietly[c] (toValue premised))
+    }
+  }
+qed
