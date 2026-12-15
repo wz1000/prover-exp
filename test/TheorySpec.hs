@@ -788,7 +788,7 @@ tests =
         , rests
             theories
             "theories/Shared/Mathematics/hereditary.px"
-            "the_goodstein_sequence_steps_as_goodstein_says"
+            "the_goodstein_sequence_is_goodsteins"
         , rests
             theories
             "theories/Shared/Reflection/liftedzero.px"

@@ -5,7 +5,9 @@
 -- for b to the power of what x is worth. One less in base c + 1, given
 -- fuel no less than what the notation is worth, is worth one less; so
 -- the step of the sequence, which reads a notation in the base one up
--- and takes one away, does on numbers what Goodstein's step does.
+-- and takes one away, does on numbers what Goodstein's step does. The
+-- notations the sequence passes through are hereditary in their bases:
+-- each writes the member it is worth as Goodstein's step needs it.
 
 import ../Ordinals/goodstein
 import arithmetic
@@ -643,5 +645,624 @@ proof
   }
   { cases ranVt as [level running]
     symex running depth 6 opaque baseValue
+  }
+qed
+
+-- Hereditary notations in a base.
+--
+-- A notation is hereditary in base c + 1 if no exponent is listed more
+-- than c times in a row, at any depth: its digits are at most c. Then
+-- it is hereditary in every greater base, and one less in that base is
+-- again hereditary there.
+
+-- Whether r starts with fewer than n copies of x.
+def rec fewerCopies = fun x r n ->
+  case n of
+    { S :: k -> (case r of { y :: ys -> if x == y then fewerCopies x ys k else True ; _ -> True })
+    ; _ -> False
+    }
+
+def rec digitsAtMost = fun c t ->
+  case t of
+    { [] -> True
+    ; x :: xs -> both (digitsAtMost c x) (both (fewerCopies x xs c) (digitsAtMost c xs))
+    ; _ -> False
+    }
+
+define hereditaryIn(c, t) := ordinal(t) /\ returns2(digitsAtMost, c, t, True)
+
+theorem fewer_copies_than_one_more :
+  forall n x r. returns3(fewerCopies, x, r, n, True) -> returns3(fewerCopies, x, r, S :: n, True)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro x r fewer
+    cases fewer as [level running]
+    symex running depth 6 opaque fewerCopies
+  }
+  { intro x r fewer
+    by_cases head = S as isS
+    { rewrite isS in fewer
+      rewrite isS
+      cases a_tree_is_a_pair_or_not[r] as [y ys isR]
+      { rewrite isR in fewer
+        rewrite isR
+        by_cases x = y as same
+        { rewrite same in fewer
+          rewrite same
+          cases fewer as [level running]
+          symex running depth 6 opaque fewerCopies
+          have tailFewer : returns3(fewerCopies, y, ys, tail, True) { evaluate }
+          have further := forTail[y, ys] tailFewer
+          evaluate
+        }
+        { evaluate }
+      }
+      { evaluate }
+    }
+    { cases fewer as [level running]
+      symex running depth 6 opaque fewerCopies
+    }
+  }
+qed
+
+theorem the_digits_of_the_parts :
+  forall c x xs.
+    returns2(digitsAtMost, c, x :: xs, True)
+    -> returns2(digitsAtMost, c, x, True) /\ returns3(fewerCopies, x, xs, c, True)
+       /\ returns2(digitsAtMost, c, xs, True)
+proof
+  intro c x xs digits
+  cases digits as [level running]
+  symex running depth 8 opaque digitsAtMost closed fewerCopies
+  split
+  { evaluate }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+theorem the_digits_of_a_notation :
+  forall c x xs.
+    returns2(digitsAtMost, c, x, True) -> returns3(fewerCopies, x, xs, c, True)
+    -> returns2(digitsAtMost, c, xs, True) -> returns2(digitsAtMost, c, x :: xs, True)
+proof
+  intro c x xs first second third
+  evaluate
+qed
+
+-- What is hereditary in a base is hereditary in the next: the base
+-- change keeps hereditary notations.
+theorem hereditary_in_the_next_base :
+  forall t c. returns2(digitsAtMost, c, t, True) -> returns2(digitsAtMost, S :: c, t, True)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { intro c digits
+    cases digits as [level running]
+    symex running depth 6 opaque digitsAtMost
+    evaluate
+  }
+  { intro c digits
+    cases the_digits_of_the_parts[c, head, tail] digits as [headDigits fewer tailDigits]
+    exact the_digits_of_a_notation[S :: c, head, tail]
+      (forHead[c] headDigits) (fewer_copies_than_one_more[c, head, tail] fewer) (forTail[c] tailDigits)
+  }
+qed
+
+-- What is below a notation that starts with no exponent above x starts
+-- with no more copies of x than it.
+theorem what_is_below_has_no_more_copies :
+  forall s r x n.
+    ordinal(s) -> returns2(bounds, x, s, True) -> below(r, s) -> returns3(fewerCopies, x, s, n, True)
+    -> returns3(fewerCopies, x, r, n, True)
+proof
+  intro s
+  induction s as y ys forY forYs
+  { intro r x n sOk bounded isBelow fewer
+    cases isBelow as [level comparing]
+    symex comparing depth 6 opaque precedes
+  }
+  { intro r x n sOk bounded isBelow fewer
+    cases the_parts_of_an_ordinal sOk as [yOk ysOk ysBounded]
+    have yNotAbove : notAbove(y, x) {
+      cases bounded as [level bounding]
+      symex bounding depth 6 opaque atMost
+      evaluate
+    }
+    cases a_tree_is_a_pair_or_not[n] as [nHead k isN]
+    { rewrite isN in fewer
+      rewrite isN
+      by_cases nHead = S as isS
+      { rewrite isS in fewer
+        rewrite isS
+        cases a_tree_is_a_pair_or_not[r] as [v vs isR]
+        { rewrite isR in isBelow
+          rewrite isR
+          by_cases x = v as xIsV
+          { rewrite <- xIsV in isBelow
+            rewrite <- xIsV
+            cases isBelow as [level comparing]
+            symex comparing depth 8 opaque precedes
+            { have xBelow : below(x, y) { evaluate }
+              have bad := below_what_is_not_above[y, x, y] yNotAbove xBelow
+              have never := nothing_is_below_itself[y] bad
+              contradiction
+            }
+            { have vsBelow : below(vs, ys) { evaluate }
+              cases fewer as [level2 running]
+              symex running depth 6 opaque fewerCopies
+              have fewerYs : returns3(fewerCopies, x, ys, k, True) { evaluate }
+              have further := forYs[vs, x, k] ysOk ysBounded vsBelow fewerYs
+              evaluate
+            }
+          }
+          { evaluate }
+        }
+        { evaluate }
+      }
+      { cases fewer as [level running]
+        symex running depth 6 opaque fewerCopies
+      }
+    }
+    { cases fewer as [level running]
+      symex running depth 6 opaque fewerCopies
+    }
+  }
+qed
+
+theorem what_does_not_start_with_x_has_fewer_copies :
+  forall x r n. returns3(fewerCopies, x, r, 1, True) -> returns3(fewerCopies, x, r, S :: n, True)
+proof
+  intro x r n fewer
+  cases a_tree_is_a_pair_or_not[r] as [y ys isR]
+  { rewrite isR in fewer
+    rewrite isR
+    by_cases x = y as same
+    { rewrite same in fewer
+      cases fewer as [level running]
+      symex running depth 6 opaque fewerCopies
+      have inner : returns3(fewerCopies, y, ys, 0, True) { evaluate }
+      cases inner as [level2 running2]
+      symex running2 depth 6 opaque fewerCopies
+    }
+    { evaluate }
+  }
+  { evaluate }
+qed
+
+theorem what_is_below_one_power_does_not_start_with_it :
+  forall l r. below(r, [l]) -> returns3(fewerCopies, l, r, 1, True)
+proof
+  intro l r isBelow
+  cases a_tree_is_a_pair_or_not[r] as [v vs isR]
+  { rewrite isR in isBelow
+    rewrite isR
+    by_cases l = v as same
+    { rewrite same in isBelow
+      cases isBelow as [level comparing]
+      symex comparing depth 8 opaque precedes
+      { have vBelow : below(v, v) { evaluate }
+        have never := nothing_is_below_itself[v] vBelow
+        contradiction
+      }
+      { have vsBelow : below(vs, Nil) { evaluate }
+        have never := nothing_is_below_zero[vs] vsBelow
+        contradiction
+      }
+    }
+    { evaluate }
+  }
+  { evaluate }
+qed
+
+-- j copies of x before what does not start with x start with fewer than
+-- j + 1 copies.
+theorem copies_before_another_are_fewer_than_one_more :
+  forall j x r.
+    returns3(fewerCopies, x, r, 1, True)
+    -> exists w. returns3(copiesBefore, x, j, r, w) /\ returns3(fewerCopies, x, w, S :: j, True)
+proof
+  intro j
+  induction j as head tail forHead forTail
+  { intro x r fewer
+    exists r
+    split
+    { evaluate }
+    { exact what_does_not_start_with_x_has_fewer_copies[x, r, j] fewer }
+  }
+  { intro x r fewer
+    cases forTail[x, r] fewer as [w ran wFewer]
+    by_cases head = S as isS
+    { rewrite isS
+      exists (x :: w)
+      split
+      { evaluate }
+      { evaluate }
+    }
+    { exists r
+      split
+      { evaluate }
+      { exact what_does_not_start_with_x_has_fewer_copies[x, r, head :: tail] fewer }
+    }
+  }
+qed
+
+theorem copies_keep_the_digits :
+  forall j c x r w.
+    returns2(digitsAtMost, c, x, True) -> returns2(digitsAtMost, c, r, True)
+    -> returns3(copiesBefore, x, j, r, w) -> returns3(fewerCopies, x, w, S :: c, True)
+    -> returns2(digitsAtMost, c, w, True)
+proof
+  intro j
+  induction j as head tail forHead forTail
+  { intro c x r w xDigits rDigits copied fewer
+    cases copied as [level running]
+    symex running depth 4 opaque copiesBefore
+    exact rDigits
+  }
+  { intro c x r w xDigits rDigits
+    by_cases head = S as isS
+    { rewrite isS
+      cases copiesBefore_returns[tail, x, r] as [w1 ran1]
+      have computed : returns3(copiesBefore, x, S :: tail, r, x :: w1) { evaluate }
+      intro copied
+      have same := evaluates_one_value copied computed
+      rewrite same
+      intro fewer
+      cases fewer as [level running]
+      symex running depth 6 opaque fewerCopies
+      have fewerW1 : returns3(fewerCopies, x, w1, c, True) { evaluate }
+      have w1Digits :=
+        forTail[c, x, r, w1] xDigits rDigits ran1 (fewer_copies_than_one_more[c, x, w1] fewerW1)
+      exact the_digits_of_a_notation[c, x, w1] xDigits fewerW1 w1Digits
+    }
+    { intro copied fewer
+      cases copied as [level running]
+      symex running depth 4 opaque copiesBefore
+      exact rDigits
+    }
+  }
+qed
+
+-- One less in a base keeps a notation hereditary in it.
+theorem one_less_keeps_the_digits :
+  forall e f xs x w.
+    hereditaryIn(S :: e, x :: xs) -> returns3(lessOne, S :: e, f, x :: xs, w)
+    -> returns2(digitsAtMost, S :: e, w, True)
+proof
+  intro e f
+  induction f as head tail forHead forTail
+  { intro xs x w isHereditary ran
+    cases ran as [level running]
+    symex running depth 4 opaque lessOne
+    evaluate
+  }
+  { by_cases head = S as isS
+    { rewrite isS
+      intro xs
+      induction xs as y ys forY forYs
+      { intro x w isHereditary
+        cases isHereditary as [isOrd digits]
+        cases the_parts_of_an_ordinal isOrd as [xOk xsOk bounded]
+        cases the_digits_of_the_parts[S :: e, x, xs] digits as [xDigits xFewer xsDigits]
+        cases a_tree_is_a_pair_or_not[x] as [z zs isX]
+        { rewrite isX
+          rewrite isX in xOk
+          rewrite isX in xDigits
+          cases lessOne_returns[S :: e, tail, z :: zs] as [lower ranLower]
+          cases lessOne_returns[S :: e, tail, [lower]] as [rest ranRest]
+          cases copiesBefore_returns[S :: e, lower, rest] as [made ranMade]
+          have computed : returns3(lessOne, S :: e, S :: tail, (z :: zs) :: xs, made) { evaluate }
+          intro ran
+          have same := evaluates_one_value ran computed
+          rewrite same
+          have xHereditary : hereditaryIn(S :: e, z :: zs) {
+            split
+            { exact xOk }
+            { exact xDigits }
+          }
+          have lowerDigits := forTail[zs, z, lower] xHereditary ranLower
+          have lowerOk := one_less_is_a_notation[S :: e, tail, zs, z, lower] xOk ranLower
+          have noneAfter : returns3(fewerCopies, lower, Nil, S :: e, True) { evaluate }
+          have nothingAfter : returns2(digitsAtMost, S :: e, Nil, True) { evaluate }
+          have oneHereditary : hereditaryIn(S :: e, [lower]) {
+            split
+            { evaluate }
+            { exact the_digits_of_a_notation[S :: e, lower, Nil] lowerDigits noneAfter nothingAfter }
+          }
+          have restDigits := forTail[Nil, lower, rest] oneHereditary ranRest
+          have restBelow := one_less_is_below[S :: e, tail, Nil, lower, rest] ranRest
+          have restFewer := what_is_below_one_power_does_not_start_with_it[lower, rest] restBelow
+          cases copies_before_another_are_fewer_than_one_more[S :: e, lower, rest] restFewer
+            as [made2 ranMade2 madeFewer]
+          have sameMade := evaluates_one_value ranMade2 ranMade
+          rewrite sameMade in madeFewer
+          exact copies_keep_the_digits[S :: e, S :: e, lower, rest, made]
+            lowerDigits restDigits ranMade madeFewer
+        }
+        { intro ran
+          cases ran as [level running]
+          symex running depth 6 opaque lessOne
+          evaluate
+        }
+      }
+      { intro x w isHereditary
+        cases isHereditary as [isOrd digits]
+        cases the_parts_of_an_ordinal isOrd as [xOk xsOk bounded]
+        cases the_digits_of_the_parts[S :: e, x, y :: ys] digits as [xDigits xFewer xsDigits]
+        cases lessOne_returns[S :: e, S :: tail, y :: ys] as [w1 ran1]
+        have computed : returns3(lessOne, S :: e, S :: tail, x :: y :: ys, x :: w1) { evaluate }
+        intro ran
+        have same := evaluates_one_value ran computed
+        rewrite same
+        have xsHereditary : hereditaryIn(S :: e, y :: ys) {
+          split
+          { exact xsOk }
+          { exact xsDigits }
+        }
+        have w1Digits := forYs[y, w1] xsHereditary ran1
+        have w1Below := one_less_is_below[S :: e, S :: tail, ys, y, w1] ran1
+        have w1Fewer := what_is_below_has_no_more_copies[y :: ys, w1, x, S :: e] xsOk bounded w1Below xFewer
+        exact the_digits_of_a_notation[S :: e, x, w1] xDigits w1Fewer w1Digits
+      }
+    }
+    { intro xs x w isHereditary ran
+      cases ran as [level running]
+      symex running depth 4 opaque lessOne
+      evaluate
+    }
+  }
+qed
+
+theorem one_less_keeps_a_hereditary_notation :
+  forall e f t w. hereditaryIn(S :: e, t) -> returns3(lessOne, S :: e, f, t, w) -> hereditaryIn(S :: e, w)
+proof
+  intro e f t w isHereditary ran
+  cases a_tree_is_a_pair_or_not[t] as [x xs isT]
+  { rewrite isT in isHereditary
+    rewrite isT in ran
+    cases isHereditary as [isOrd digits]
+    split
+    { exact one_less_is_a_notation[S :: e, f, xs, x, w] isOrd ran }
+    { exact one_less_keeps_the_digits[e, f, xs, x, w] isHereditary ran }
+  }
+  { cases ran as [level running]
+    symex running depth 6 opaque lessOne
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+-- The sequence starts from a notation hereditary in base 2, and the
+-- notation at k is hereditary in base k + 2.
+
+theorem a_tower_is_hereditary_in_base_two :
+  forall n. exists t. returns1(tower, n, t) /\ hereditaryIn(1, t)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { exists Nil
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { evaluate }
+    }
+  }
+  { cases forTail as [t ranT isHereditary]
+    cases isHereditary as [tOk tDigits]
+    by_cases head = S as isS
+    { rewrite isS
+      have noneAfter : returns3(fewerCopies, t, Nil, 1, True) { evaluate }
+      have nothingAfter : returns2(digitsAtMost, 1, Nil, True) { evaluate }
+      exists [t]
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { exact the_digits_of_a_notation[1, t, Nil] tDigits noneAfter nothingAfter }
+      }
+    }
+    { exists Nil
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { evaluate }
+      }
+    }
+  }
+qed
+
+theorem counting_down_keeps_a_hereditary_notation :
+  forall d e t.
+    hereditaryIn(S :: e, t)
+    -> exists w. returns3(countDown, S :: e, t, d, w) /\ hereditaryIn(S :: e, w)
+proof
+  intro d
+  induction d as head tail forHead forTail
+  { intro e t isHereditary
+    exists t
+    split
+    { evaluate }
+    { exact isHereditary }
+  }
+  { intro e t isHereditary
+    cases a_notation_is_worth_a_numeral[t, S :: S :: e] as [v ranV vNumeral]
+    cases lessOne_returns[S :: e, v, t] as [next ranNext]
+    have nextHereditary := one_less_keeps_a_hereditary_notation[e, v, t, next] isHereditary ranNext
+    cases forTail[e, next] nextHereditary as [w ran wHereditary]
+    by_cases head = S as isS
+    { rewrite isS
+      exists w
+      split
+      { evaluate }
+      { exact wHereditary }
+    }
+    { exists t
+      split
+      { evaluate }
+      { exact isHereditary }
+    }
+  }
+qed
+
+theorem the_hereditary_base_two_notation_is_hereditary_in_base_two :
+  forall n. exists t. returns1(hereditaryBaseTwo, n, t) /\ hereditaryIn(1, t)
+proof
+  intro n
+  cases a_tower_is_hereditary_in_base_two[n] as [top ranTop topHereditary]
+  cases a_notation_is_worth_a_numeral[top, 2] as [v ranV vNumeral]
+  cases monus_returns[n, v] as [d ranD]
+  cases counting_down_keeps_a_hereditary_notation[d, 0, top] topHereditary as [t ran tHereditary]
+  exists t
+  split
+  { evaluate }
+  { exact tHereditary }
+qed
+
+theorem adding_to_a_numeral_returns : forall m n. numeral(m) -> exists s. returns2(add, m, n, s)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro n isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    exists n
+    evaluate
+  }
+  { intro n isNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have tailNumeral : numeral(tail) { evaluate }
+    cases forTail[n] tailNumeral as [sum ran]
+    exists (S :: sum)
+    evaluate
+  }
+qed
+
+theorem the_notations_of_the_sequence_are_hereditary :
+  forall k c t w.
+    numeral(k) -> hereditaryIn(c, t) -> returns3(goodsteinAfter, t, S :: c, k, w)
+    -> exists d. returns2(add, k, c, d) /\ hereditaryIn(d, w)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro c t w kNumeral isHereditary
+    cases kNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have computed : returns3(goodsteinAfter, t, S :: c, 0, t) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    rewrite same
+    exists c
+    split
+    { evaluate }
+    { exact isHereditary }
+  }
+  { intro c t w kNumeral isHereditary
+    cases kNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have tailNumeral : numeral(tail) { evaluate }
+    cases isHereditary as [tOk tDigits]
+    have nextBase : hereditaryIn(S :: c, t) {
+      split
+      { exact tOk }
+      { exact hereditary_in_the_next_base[t, c] tDigits }
+    }
+    cases a_notation_is_worth_a_numeral[t, S :: S :: c] as [worth ranV vNumeral]
+    cases lessOne_returns[S :: c, worth, t] as [next ranNext]
+    have nextHereditary :=
+      one_less_keeps_a_hereditary_notation[c, worth, t, next] nextBase ranNext
+    cases goodsteinAfter_returns[tail, next, S :: S :: c] as [w1 ranW1]
+    have computed : returns3(goodsteinAfter, t, S :: c, S :: tail, w1) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    rewrite same
+    cases forTail[S :: c, next, w1] tailNumeral nextHereditary ranW1 as [d1 ranD1 w1Hereditary]
+    cases adding_to_a_numeral_returns[tail, c] tailNumeral as [d0 ranD0]
+    have moved := adding_a_successor[tail, c, d0] tailNumeral ranD0
+    have sameD := evaluates_one_value ranD1 moved
+    rewrite sameD in w1Hereditary
+    exists (S :: d0)
+    split
+    { evaluate }
+    { exact w1Hereditary }
+  }
+qed
+
+-- Goodstein's sequence, as Goodstein defined it: it starts at n,
+-- written in hereditary base 2; and while it is not 0 the member at k
+-- is what a notation hereditary in base k + 2 is worth there, and the
+-- member at k + 1 is one less than what the same notation is worth in
+-- base k + 3. That a number has only one hereditary notation in a base
+-- is not proved here.
+
+theorem the_goodstein_sequence_starts_at_n :
+  forall n.
+    numeral(n)
+    -> exists h.
+         returns1(hereditaryBaseTwo, n, h) /\ hereditaryIn(1, h) /\ returns2(baseValue, 2, h, n)
+         /\ returns2(goodstein, n, 0, n)
+proof
+  intro n isNumeral
+  cases the_hereditary_base_two_notation_is_worth_what_it_writes[n] isNumeral as [h ranH hValue]
+  cases the_hereditary_base_two_notation_is_hereditary_in_base_two[n] as [h2 ranH2 h2Hereditary]
+  have same := evaluates_one_value ranH2 ranH
+  rewrite same in h2Hereditary
+  exists h
+  split
+  { exact ranH }
+  { split
+    { exact h2Hereditary }
+    { split
+      { exact hValue }
+      { evaluate }
+    }
+  }
+qed
+
+theorem the_goodstein_sequence_is_goodsteins :
+  forall n k g.
+    numeral(k) -> returns2(goodstein, n, k, S :: g)
+    -> exists h t u.
+         returns1(hereditaryBaseTwo, n, h) /\ returns3(goodsteinAfter, h, 2, k, t)
+         /\ hereditaryIn(S :: k, t) /\ returns2(baseValue, S :: S :: k, t, S :: g)
+         /\ returns2(goodstein, n, S :: k, u) /\ returns2(baseValue, S :: S :: S :: k, t, S :: u)
+proof
+  intro n k g kNumeral ranG
+  cases the_goodstein_sequence_steps_as_goodstein_says[n, k, g] kNumeral ranG
+    as [h t b u ranH ranT ranB valued ranU valuedNext]
+  have zero := adding_zero kNumeral
+  have one := adding_a_successor[k, 0, k] kNumeral zero
+  have two := adding_a_successor[k, S :: 0, S :: k] kNumeral one
+  have sameB := evaluates_one_value ranB two
+  rewrite sameB in valued
+  rewrite sameB in valuedNext
+  cases the_hereditary_base_two_notation_is_hereditary_in_base_two[n] as [h2 ranH2 h2Hereditary]
+  have sameH := evaluates_one_value ranH2 ranH
+  rewrite sameH in h2Hereditary
+  cases the_notations_of_the_sequence_are_hereditary[k, 1, h, t] kNumeral h2Hereditary ranT
+    as [d ranD tHereditary]
+  have sameD := evaluates_one_value ranD one
+  rewrite sameD in tHereditary
+  exists h t u
+  split
+  { exact ranH }
+  { split
+    { exact ranT }
+    { split
+      { exact tHereditary }
+      { split
+        { exact valued }
+        { split
+          { exact ranU }
+          { exact valuedNext }
+        }
+      }
+    }
   }
 qed
