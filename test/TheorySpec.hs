@@ -790,6 +790,7 @@ tests =
             "theories/Shared/Ordinals/hardygrowth.px"
             "the_hardy_function_at_epsilon_zero_is_eventually_above_each_tower"
         , rests theories "theories/Shared/Ordinals/hardyfast.px" "the_fast_growing_diagonal_at_2"
+        , rests theories "theories/Shared/Ordinals/hardyackermann.px" "ackermann_returns_numerals"
         , rests
             theories
             "theories/Shared/Ordinals/hardyreach.px"

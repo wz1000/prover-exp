@@ -1,0 +1,70 @@
+-- The Ackermann–Péter function: A(0, x) = x + 1, A(m + 1, 0) = A(m, 1)
+-- and A(m + 1, x + 1) = A(m, A(m + 1, x)).
+
+import hardyfast
+
+def rec ackermann = fun m x ->
+  case m of
+    { S :: k -> (case x of { S :: j -> ackermann k (ackermann m j) ; _ -> ackermann k 1 })
+    ; _ -> S :: x
+    }
+
+theorem ackermann_at_2_2 : returns2(ackermann, 2, 2, 7)
+proof
+  evaluate
+qed
+
+theorem ackermann_at_the_next_row_returns_numerals :
+  forall k.
+    (forall x. numeral(x) -> exists v. returns2(ackermann, k, x, v) /\ numeral(v))
+    -> forall x. numeral(x) -> exists v. returns2(ackermann, S :: k, x, v) /\ numeral(v)
+proof
+  intro k lower x
+  induction x as head tail forHead forTail
+  { intro isX
+    cases isX as [levelX testingX]
+    symex testingX depth 4 opaque isNumber
+    have one : numeral(1) { evaluate }
+    cases lower[1] one as [val ran isV]
+    exists val
+    split { evaluate } { exact isV }
+  }
+  { intro isX
+    cases tick_cases isX as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      cases forTail tailOk as [prevVal ranW isW]
+      cases lower[prevVal] isW as [val ran isV]
+      exists val
+      split { evaluate } { exact isV }
+    }
+  }
+qed
+
+theorem ackermann_returns_numerals :
+  forall m x. numeral(m) -> numeral(x) -> exists v. returns2(ackermann, m, x, v) /\ numeral(v)
+proof
+  intro m
+  induction m as head tail forHead forTail
+  { intro x isM isX
+    cases isM as [levelM testingM]
+    symex testingM depth 4 opaque isNumber
+    exists (S :: x)
+    split { evaluate } { exact next_tick isX }
+  }
+  { intro x isM
+    cases tick_cases isM as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      have lower : forall y. numeral(y) -> exists v. returns2(ackermann, tail, y, v) /\ numeral(v) {
+        intro y isY
+        exact forTail[y] tailOk isY
+      }
+      exact (ackermann_at_the_next_row_returns_numerals[tail] lower)[x]
+    }
+  }
+qed
