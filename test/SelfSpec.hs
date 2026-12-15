@@ -1,6 +1,6 @@
 module SelfSpec (tests) where
 
-import Control.Monad (foldM)
+import Control.Monad (foldM, forM_)
 import Data.Either (isLeft, isRight)
 import Data.List (find)
 import Data.Map.Strict qualified as Map
@@ -18,7 +18,7 @@ import Kernel.Definition (arity)
 import Kernel.Formula
 import Kernel.Thm
 import Kernel.Tree
-import Recheck (answer, recheck)
+import Recheck (answer, recheck, recheckBundle)
 import Script.Load
 import Script.Run (Context (..))
 import Surface.Compile (Globals)
@@ -168,6 +168,11 @@ citedTwice = Proof (AndI lemma lemma)
     lemma = Proof (Cited "lemma" (assume aIsB |> ImpI aIsB))
 citingAnother = Proof (Cited "twice" citedTwice) |> AndE1
 
+colliding :: Proof
+colliding = Proof (AndI (named "A") (named "B"))
+  where
+    named t = Proof (Cited "lemma" (refl t))
+
 identity, selfApply :: Tree
 identity = CLam (CQuote Nil) (CVar Zero)
 selfApply = CLam (CQuote Nil) (CApp (CVar Zero) (CVar Zero))
@@ -284,6 +289,23 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
         answer budget base (list [Nil, quoted]) @?= Right (list ["Refused", "Cite"])
         answer budget extended (list [Nil, list ["MarkovNil", "Bot"]]) @?= Right (list ["Refused", "Proof"])
     , orbits
+    , testCase "the same table and root replay in both checkers" $ do
+        let entry = ("x", Apply (Assume aIsB))
+            graphs =
+              [ Bundle [] (Cite "missing")
+              , Bundle [("x", Cite "x")] (Cite "x")
+              , Bundle [("y", Cite "x"), entry] (Cite "y")
+              , Bundle [entry, ("y", Cite "x"), ("x", Apply (Refl x))] (Cite "y")
+              , Bundle [entry, ("x", Apply (AndE1 (Cite "x")))] (Cite "x")
+              , Bundle [entry] (Apply (ImpI aIsB (Cite "x")))
+              , Bundle [("m", Apply MarkovNil)] (Cite "m")
+              , Bundle [("bad", Cite "absent"), entry] (Cite "x")
+              , share colliding
+              ]
+        forM_ [(Base, "checkBase"), (WithMarkov, "checkMarkov")] $ \(mode, name) -> do
+          checker <- function self name
+          forM_ graphs $ \graph ->
+            recheckBundle budget checker graph @?= Right (Encode.verdict (checkBundleWith mode graph))
     , theory self "examples/WithMarkov/Continuity/markovrule.px"
     , testGroup
         "accepts what the kernel accepts"
@@ -324,6 +346,7 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
             roundTrip Evaluates [numeral 1, Nil, CApp (embed identity) (CQuote "A"), "A"]
         , accepted self "EvalRun" (Proof (EvalRun 100 Nil (CApp identity (CQuote "A"))))
         , accepted self "a proof cited twice" citedTwice
+        , accepted self "different proofs with the same name" colliding
         , accepted self "a cited proof that cites another" citingAnother
         , testCase "the first citation is available before encoding the next" $ do
             let first = Proof (Cited "first" (refl x))
@@ -335,6 +358,7 @@ tests = withResource ((.context.globals) <$> loaded "self/check.px") (const (pur
     , testGroup
         "proves the same of a proof made to cite nothing"
         [ alone self "a proof cited twice" citedTwice
+        , alone self "different proofs with the same name" colliding
         , alone self "a cited proof that cites another" citingAnother
         , alone self "a proof that has a name" (Proof (Cited "named" citedTwice))
         , testCase "but none that cites one with a hypothesis" $

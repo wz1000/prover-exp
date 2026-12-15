@@ -14,13 +14,13 @@ module Encode
   , formula
   , proof
   , bundle
+  , encodeBundle
   , standalone
   , Theorem (..)
   , theorem
   , verdict
   ) where
 
-import Control.Monad (foldM)
 import Control.Monad.Trans.State.Strict (State, evalState, gets, modify')
 import Data.Bifunctor (first)
 import Data.Functor.Identity (runIdentity)
@@ -66,15 +66,22 @@ formula = \case
   Ex _ p -> node "Ex" [formula p]
 
 proof :: Proof -> Tree
-proof = runIdentity . citing (pure . term) (pure . formula) (pure . formula) (\name -> node "Cite" [Atom name])
+proof = encodeBody . local
+  where
+    local (Proof (Cited name _)) = Cite name
+    local (Proof r) = Apply (fmap local r)
+
+encodeBody :: Body -> Tree
+encodeBody = runIdentity . citing (pure . term) (pure . formula) (pure . formula) (\name -> node "Cite" [Atom name])
 
 -- | A proof, with the terms and formulas of its rules, closed or under a
 -- binder, and the proofs that have names, given as the functions say.
 citing
-  :: Monad m => (Tm0 -> m Tree) -> (Fm0 -> m Tree) -> (Fm1 -> m Tree) -> (Name -> Tree) -> Proof -> m Tree
+  :: Monad m => (Tm0 -> m Tree) -> (Fm0 -> m Tree) -> (Fm1 -> m Tree) -> (Name -> Tree) -> Body -> m Tree
 citing aTerm closedFormula body cite = go
   where
-    go (Proof rule) = case rule of
+    go (Cite name) = pure (cite name)
+    go (Apply rule) = case rule of
       Assume p -> node "Assume" <$> sequence [closedFormula p]
       ImpI p d -> node "ImpI" <$> sequence [closedFormula p, go d]
       ImpE d e -> node "ImpE" <$> traverse go [d, e]
@@ -100,27 +107,15 @@ citing aTerm closedFormula body cite = go
       Unfold d -> node "Unfold" <$> traverse go [d]
       EvalRun budget env code -> pure (node "EvalRun" [count budget, env, code])
       MarkovNil -> pure (node "Cite" [list ["MarkovNil"]])
-      Cited name _ -> pure (cite name)
+      Cited _ d -> go d
 
--- | The proofs a proof cites, directly or not, each once under its name
--- and before anything that cites it.
-citations :: Proof -> [(Name, Proof)]
-citations = reverse . snd . visit (mempty, [])
-  where
-    visit acc@(seen, _) (Proof rule) = case rule of
-      Cited name sub
-        | name `Set.member` seen -> acc
-        | otherwise ->
-            let (seen', done) = visit acc sub
-             in (Set.insert name seen', (name, sub) : done)
-      _ -> foldl' visit acc rule
-
--- | A proof as a checker takes it: the proofs it cites, each once under
--- its name and before anything that cites it, and then the proof.
 bundle :: Proof -> Tree
-bundle p =
-  let !root = proof p
-   in bareList [bareList [Atom name :. proof sub | (name, sub) <- citations p], root]
+bundle = encodeBundle . share
+
+-- | The table is consumed one proof at a time by checkAll.
+encodeBundle :: Bundle -> Tree
+encodeBundle (Bundle entries root) =
+  bareList [bareList [Atom name :. encodeBody sub | (name, sub) <- entries], encodeBody root]
 
 -- | A proof needing no user citations. MarkovNil still needs the built-in entry.
 -- Each proof it cites comes once, as in 'bundle', as the proof of a
@@ -136,7 +131,7 @@ standalone = standaloneWith defaultLogic
 
 standaloneWith :: Logic -> Proof -> Either Error Tree
 standaloneWith logic whole = do
-  proved <- foldM (\done (name, sub) -> (\s -> Map.insert name s done) <$> found done sub) mempty cited
+  proved <- traverse closedEntry (checkEntriesWith logic cited)
   let statements = Map.map (formula . (.concl)) proved
       assumed = Map.map (\p -> node "Assume" [p]) statements
       encoded = citing termOnce closedOnce bodyOnce (assumed Map.!)
@@ -144,16 +139,12 @@ standaloneWith logic whole = do
       around (name, d) rest = node "ImpE" [node "ImpI" [statements Map.! name, rest], d]
   pure (foldr around main (zip (map fst cited) parts))
   where
-    inner = case whole of
+    Bundle cited inner = share $ case whole of
       Proof (Cited _ sub) -> sub
       _ -> whole
-    cited = citations inner
-    found done sub =
-      replay done sub >>= \s ->
-        if null s.hyps then Right s else Left (Error "Cite: a cited proof rests on hypotheses" (Set.toList s.hyps))
-    replay done (Proof rule) = case rule of
-      Cited name _ -> Right (done Map.! name)
-      _ -> traverse (replay done) rule >>= stepWith logic
+    closedEntry result = do
+      s <- result
+      if null s.hyps then Right s else Left (Error "Cite: a cited proof rests on hypotheses" (Set.toList s.hyps))
 
 -- | The terms and formulas made so far, closed and under a binder.
 data Seen = Seen
@@ -196,6 +187,7 @@ theorem thm = Theorem (first (\(Error rule _) -> rule) (standaloneWith thm.requi
 verdict :: Either Error Sequent -> Tree
 verdict = \case
   Right s -> node "Proved" [list (sort (map formula (Set.toList s.hyps))), formula s.concl]
+  Left (Error "MarkovNil: disabled" _) -> node "Refused" ["Cite"]
   Left (Error rule _) -> node "Refused" [Atom (Text.takeWhile (/= ':') rule)]
 
 -- | A number in binary, lowest bit first. Nothing below zero.
