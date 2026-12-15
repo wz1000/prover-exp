@@ -158,6 +158,7 @@ import Shared.Difference.Separation.Count
 import Shared.Difference.Separation.Injury
 import Shared.Difference.Separation.KHalf
 import Shared.Difference.Separation.Locality
+import Shared.Difference.Separation.Markers
 import Shared.Difference.Separation.Objects
 import Shared.Difference.Separation.Order
 import Shared.Difference.Separation.Reports

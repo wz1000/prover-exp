@@ -93,6 +93,10 @@ the J codes allocated before it unless it is one of the 2N inserted below the at
 with the count of [Separation/Count](Shared/Difference/Separation/Count.agda) in place of positions,
 [Separation/KHalf](Shared/Difference/Separation/KHalf.agda) proves the K half with excluded middle: given
 for every point a name within its attempt's bound, a requirement's last attempt defeats its family;
+[Separation/Markers](Shared/Difference/Separation/Markers.agda) shows how every attempt moves, that its
+round stays below its snapshot's number of rounds, that markers increase and are marked only by their own
+snapshot, so that the codes of the index test's lists have the keys it assumes, and that every attempt is
+launched;
 [Separation/Objects](Shared/Difference/Separation/Objects.agda) gives its space, property and
 index test and states the two halves of the separation, which are not proved. [Levels/TreeSwitching](Shared/Difference/Levels/TreeSwitching.agda) and
 [Levels/PXSwitching](Shared/Difference/Levels/PXSwitching.agda) give that fixed point as one tree program and
