@@ -81,6 +81,7 @@ import Shared.Difference.Omega.Levels
 import Shared.Difference.Omega.Machine
 import Shared.Difference.Omega.Numbering
 import Shared.Difference.Omega.PX.Backward
+import Shared.Difference.Omega.PX.Cells
 import Shared.Difference.Omega.PX.Classes
 import Shared.Difference.Omega.PX.Codes
 import Shared.Difference.Omega.PX.Complexity
