@@ -58,6 +58,13 @@ parts of the forward translation as PX programs.
 [Levels/Presentation](Shared/Difference/Levels/Presentation.agda) defines level α of the hierarchy for an
 ordinal given by a presentation, and [Levels/Classes](Shared/Difference/Levels/Classes.agda) the two classes
 there; at the natural presentation of ω both are those above.
+[Levels/Forward](Shared/Difference/Levels/Forward.agda) proves the translation from index tests to families
+of opens for every presentation with a normal form ([Levels/Form](Shared/Difference/Levels/Form.agda),
+[Levels/Search](Shared/Difference/Levels/Search.agda)) and every numbering with the fixed point of
+[Levels/Tracking](Shared/Difference/Levels/Tracking.agda); [Levels/OmegaTwo](Shared/Difference/Levels/OmegaTwo.agda)
+gives the natural presentation of ω·2 and its normal form, [Levels/TwoTests](Shared/Difference/Levels/TwoTests.agda)
+the tracking of tests given block by block, and [Levels/Trees](Shared/Difference/Levels/Trees.agda) its fixed
+point for tree programs.
 
 ## Checking it
 
