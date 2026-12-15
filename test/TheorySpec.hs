@@ -882,6 +882,10 @@ tests =
             theories
             "theories/Shared/Reflection/universeclauses.px"
             "a_clause_of_members_past_those_built_alike_is_for_a_universe_or_from_below"
+        , rests
+            theories
+            "theories/Base/Reflection/selectorhigh.px"
+            "no_proof_selected_at_level_one_or_below_proves_what_is_false_if_unfolding_is_true"
         , testCase "accepts no proof of what is false by the language at level 0" $ do
             loaded <- theories "theories/Base/Reflection/firstorderhigh.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved

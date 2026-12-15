@@ -1,0 +1,111 @@
+-- The selector with truth at level 1, given that what each predicate
+-- unfolds to at closed arguments is true there exactly when it is (S.
+-- Artemov, "Provability of Consistency", arXiv:2611.31591, section 5). A
+-- proof selected at the level n of U 1 or below is of the language below
+-- level 1 (selectedbelow.px), so what it proves is true at level 1
+-- (soundhigh.px). Written for level 1, it holds as written at every level
+-- from 1 up; a level with that premise discharged needs only to name
+-- itself.
+
+level 1
+
+import soundhigh
+import selectedbelow
+
+theorem the_table_of_proofs_selected_up_to_level_one_is_sound_at_level_one :
+  unfoldsTrulyHigh()
+  -> forall n proofs cited table m.
+       universeOf(n) = U 1 -> returns1(levelOfAll, proofs, Some m) -> levelWithin(m, n)
+       -> tableSoundHigh(cited) -> returns2(checkAll, cited, proofs, table)
+       -> tableSoundHigh(table)
+proof
+  intro unfoldsTruly n proofs
+  induction proofs as head tail forHead forTail
+  { intro cited table m isLevel selected within citedGood built
+    cases built as [level running]
+    symex running depth 8 opaque checkAll
+    exact citedGood
+  }
+  { intro cited table m isLevel selected within citedGood built
+    cases a_tree_is_a_pair_or_not[head] as [name entry isHead]
+    { rewrite isHead in selected
+      rewrite isHead in built
+      cases the_level_of_the_proofs_cited_bounds_each_one_checked selected within
+        as [restSelected entrySelected]
+      cases restSelected as [restLevel restLevelled restWithin]
+      cases built as [level2 running]
+      symex running depth 10 opaque checkAll closed checkGiven
+      find Eval levelA [entry, checkGiven, cited, Nil] bodyA result as entryRun
+      have entryRan : returns3(checkGiven, cited, Nil, entry, result) { evaluate }
+      have restBuilt : returns2(checkAll, (name :: result) :: cited, tail, table) { evaluate }
+      have extended : tableSoundHigh((name :: result) :: cited) {
+        intro key hyps conclusion found
+        by_cases name = key as same
+        { rewrite <- same in found
+          cases found as [level3 looking]
+          symex looking depth 8 opaque pairedWith
+          cases entrySelected entryRan as [entryLevel entryLevelled entryWithin]
+          have below := a_proof_selected_at_a_level_is_of_the_language_below_the_next entryLevelled entryWithin
+          rewrite isLevel in below
+          exact proofs_of_the_language_below_are_sound_at_level_one unfoldsTruly below entryRan citedGood none_are_good
+        }
+        { cases found as [level3 looking]
+          symex looking depth 8 opaque pairedWith
+          have inCited : returns2(pairedWith, key, cited, Some (Proved hyps conclusion)) {
+            evaluate
+          }
+          exact citedGood[key, hyps, conclusion] inCited
+        }
+      }
+      exact forTail[(name :: result) :: cited, table, restLevel] isLevel restLevelled restWithin extended restBuilt
+    }
+    { cases built as [level running]
+      symex running depth 8 opaque checkAll
+      exact citedGood
+    }
+  }
+qed
+
+theorem a_proof_selected_at_level_one_or_below_proves_what_is_true_at_level_one_if_unfolding_is_true :
+  unfoldsTrulyHigh()
+  -> forall n proofs d p fs m.
+       universeOf(n) = U 1 -> returns1(checkBase, [proofs, d], Proved Nil p)
+       -> returns1(selectLevel, [proofs, d], Some m) -> levelWithin(m, n) -> trueHigh(Nil, fs, p)
+proof
+  intro unfoldsTruly n proofs d p fs m isLevel proving selecting within
+  cases proving as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [d, checkGiven, table, Nil] bodyA (Proved Nil p) as lastRun
+  have ran : returns3(checkGiven, table, Nil, d, Proved Nil p) { evaluate }
+  have built : returns2(checkAll, Nil, proofs, table) { evaluate }
+  cases the_level_selected_is_of_the_proof_and_those_it_cites selecting within
+    as [citedSelected proofSelected]
+  cases citedSelected as [citedLevel citedLevelled citedWithin]
+  cases proofSelected as [proofLevel proofLevelled proofWithin]
+  have tableGood :=
+    the_table_of_proofs_selected_up_to_level_one_is_sound_at_level_one unfoldsTruly isLevel
+      citedLevelled citedWithin nothing_cited_is_sound_at_level_one built
+  have below := a_proof_selected_at_a_level_is_of_the_language_below_the_next proofLevelled proofWithin
+  rewrite isLevel in below
+  cases proofs_of_the_language_below_are_sound_at_level_one unfoldsTruly below ran tableGood none_are_good
+    as [pGood noneGood pFollows]
+  have noneTrue : allTrueHigh(fs, Nil) {
+    intro one isIn
+    have never := nothing_is_among_none[one] isIn
+    contradiction
+  }
+  exact pFollows[fs] noneTrue
+qed
+
+theorem no_proof_selected_at_level_one_or_below_proves_what_is_false_if_unfolding_is_true :
+  unfoldsTrulyHigh()
+  -> forall n proofs d m.
+       universeOf(n) = U 1 -> returns1(selectLevel, [proofs, d], Some m) -> levelWithin(m, n)
+       -> not returns1(checkBase, [proofs, d], Proved Nil Bot)
+proof
+  intro unfoldsTruly n proofs d m isLevel selecting within proving
+  have botTrue :=
+    a_proof_selected_at_level_one_or_below_proves_what_is_true_at_level_one_if_unfolding_is_true
+      unfoldsTruly isLevel proving selecting within
+  exact what_is_false_is_not_true_at_level_one[Nil, Nil] botTrue[Nil]
+qed
