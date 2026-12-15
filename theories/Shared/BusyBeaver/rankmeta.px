@@ -1,0 +1,79 @@
+import rankbound
+
+define certifiedHeight(k) :=
+  exists h. returns1(rankHeight, k, h) /\ towerInductive(h)
+
+theorem a_diagonal_at_its_own_input :
+  forall n. counter(n) -> certifiedHeight(n)
+    -> exists w. returns1(towerDiagonal, n, w) /\ counter(w)
+proof
+  intro n count cert
+  cases cert as [h made induct]
+  cases (growth_at_an_inductive_height[n, h] count made induct)[n] count as [raw built total]
+  cases (a_total_rank_iterates[n] count)[raw, n] total count as [w ran ok]
+  exists w
+  split { evaluate } { exact ok }
+qed
+
+theorem the_second_diagonal_uses_the_first_result_as_height :
+  exists n. returns1(beaverFour, Nil, n) /\ returns1(towerDiagonal, [Nil, Nil, Nil, Nil], n)
+    /\ counter(n) /\ (certifiedHeight(n) ->
+      exists w. returns1(towerDiagonal, n, w) /\ returns1(metaBeaver, Nil, w) /\ counter(w))
+proof
+  have four : counter([Nil, Nil, Nil, Nil]) { evaluate }
+  cases four_rank_layers_are_total[[Nil, Nil, Nil, Nil]] four as [n ran count]
+  have first : returns1(towerDiagonal, [Nil, Nil, Nil, Nil], n) { evaluate }
+  exists n
+  split { evaluate }
+  { split { exact first }
+    { split { exact count }
+      { intro cert
+        cases a_diagonal_at_its_own_input[n] count cert as [w next ok]
+        exists w
+        split { exact next } { split { evaluate } { exact ok } }
+      }
+    }
+  }
+qed
+
+theorem induction_along_every_tower_allows_iterated_diagonalization :
+  inductiveAlongEveryTower(isNumber, numberBelow) ->
+    forall i. counter(i) -> forall n. counter(n) ->
+      exists w. returns2(manyDiagonals, i, n, w) /\ counter(w)
+proof
+  intro induct i
+  induction i as head tail forHead forTail
+  { intro times n count
+    cases times as [fuel test]
+    symex test depth 5 opaque isCounter
+    exists n
+    split { evaluate } { exact count }
+  }
+  { intro times n count
+    cases times as [fuel test]
+    symex test depth 5 opaque isCounter
+    have rest : counter(tail) { evaluate }
+    cases every_finite_tower_has_a_ranking[n] count
+      as [height m l made tower order linear ranking built]
+    have cert : certifiedHeight(n) {
+      exists height
+      split { exact made } { exact induct[height] }
+    }
+    cases a_diagonal_at_its_own_input[n] count cert as [mid first ok]
+    cases (forTail rest)[mid] ok as [result remaining valid]
+    exists result
+    split { evaluate } { exact valid }
+  }
+qed
+
+theorem the_iterated_entry_returns_given_induction_on_all_towers :
+  inductiveAlongEveryTower(isNumber, numberBelow) ->
+    exists w. returns1(iteratedBeaver, Nil, w) /\ counter(w)
+proof
+  intro induct
+  cases the_second_diagonal_uses_the_first_result_as_height as [n blank first ok second]
+  cases ((induction_along_every_tower_allows_iterated_diagonalization induct)[n] ok)[n] ok
+    as [w ran count]
+  exists w
+  split { evaluate } { exact count }
+qed

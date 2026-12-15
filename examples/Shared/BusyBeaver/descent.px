@@ -20,3 +20,12 @@ def rec rankTower = fun k n ->
 def diagonalRank = fun k n -> growRank (rankTower k n) [[]] n
 def beaverFour = fun z -> let n = [z,z,z,z] in growRank [[[[n]]]] n n
 def smallRank = fun z -> diagonalRank [z] [z]
+
+def towerDiagonal = fun n -> growRank (rankTower n n) n n
+
+def rec manyDiagonals = fun i n ->
+  case i of { [] -> n ; _ :: j -> manyDiagonals j (towerDiagonal n) }
+
+def metaBeaver = fun z -> towerDiagonal (towerDiagonal [z,z,z,z])
+def iteratedBeaver = fun z -> let n = towerDiagonal [z,z,z,z] in manyDiagonals n n
+def smallDiagonal = fun z -> towerDiagonal [z]

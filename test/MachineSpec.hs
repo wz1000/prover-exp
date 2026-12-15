@@ -217,6 +217,20 @@ tests = testGroup "binary backend"
       haltTime 3000000 small @?= Right 2454009
       large <- compileOnce src "beaverFour"
       (length large.table, large.output) @?= (560, Halting (400, False))
+  , testCase "using the output as the next tower height" $ do
+      src <- Text.readFile "examples/Shared/BusyBeaver/descent.px"
+      run <- loadFunctions src
+      let one = list [Nil]
+          two = list [Nil, Nil]
+      run "towerDiagonal" [one] >>= (@?= two)
+      run "manyDiagonals" [one, one] >>= (@?= two)
+      run "manyDiagonals" [two, Nil] >>= (@?= Nil)
+      small <- compileOnce src "smallDiagonal"
+      haltTime 2500000 small @?= Right 2349331
+      twice <- compileOnce src "metaBeaver"
+      (length twice.table, twice.output) @?= (573, Halting (391, False))
+      many <- compileOnce src "iteratedBeaver"
+      (length many.table, many.output) @?= (601, Halting (409, False))
   , testCase "bounded replay of a divergent call" $ do
       m <- compileOnce "def rec run = fun x -> run x" "run"
       haltTime 1000000 m @?= Left "Step limit"
