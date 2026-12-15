@@ -175,6 +175,7 @@ import Shared.Evaluation.Depth
 import Shared.Kernel.Bundle
 import Shared.Kernel.Parameters
 import Shared.Kernel.Renaming
+import Shared.Kernel.ReplayNames
 import Shared.Ordinals.Cantor
 import Shared.Ordinals.GammaZero
 import Shared.Ordinals.Veblen

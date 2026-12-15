@@ -16,6 +16,7 @@ open import Relation.Nullary using (yes; no)
 open import Shared.Difference.Omega.Programs using (reached; diagonal)
 open import Shared.Kernel.Names
 open import Shared.Kernel.Renaming using (module Rename)
+open import Shared.Kernel.ReplayNames using (module Replay)
 open import Shared.Search.Alphabet using (forced; natural-alphabet)
 
 private
@@ -76,3 +77,4 @@ separate xs e = injective xs (slots e)
     slots refl = refl
 
 module Numbered (xs : List Name) = Rename (variable-id xs) (separate xs)
+module NumberedReplay (xs : List Name) = Replay (variable-id xs) (separate xs)
