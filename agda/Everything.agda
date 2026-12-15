@@ -91,6 +91,8 @@ import Shared.Difference.Omega.PX.Names
 import Shared.Difference.Omega.PX.Numbering
 import Shared.Difference.Omega.PX.Run
 import Shared.Difference.Omega.PX.Stages
+import Shared.Difference.Omega.PX.Transfer
+import Shared.Difference.Omega.PX.Within
 import Shared.Difference.Omega.Programs
 import Shared.Difference.Omega.Reverse
 import Shared.Difference.Omega.Scott
