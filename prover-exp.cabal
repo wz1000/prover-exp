@@ -29,6 +29,7 @@ library
     Kernel.Definition
     Kernel.Eval
     Kernel.Formula
+    Kernel.Proof
     Kernel.Thm
     Kernel.Tree
     Pretty

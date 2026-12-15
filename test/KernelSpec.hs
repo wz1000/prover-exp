@@ -215,6 +215,35 @@ tests =
         rejects (by (Assume (Atomic (SameType 0) [free "a"])) >>= by . Unfold)
     , testCase "a proof given a name proves what it did" $
         (by (Refl "A") >>= by . Cited "same") `proves` Equal "A" "A"
+    , testGroup "proof bundles"
+        [ testCase "a diamond adds one entry per level" $ do
+            let level prev i = Proof (Cited (Text.pack (show i)) (Proof (AndE1 (Proof (AndI prev prev)))))
+                p = foldl' level (Proof (Refl x)) [1 .. 1000 :: Int]
+                graph@(Bundle entries _) = share p
+            length entries @?= 1000
+            checkBundleWith Base graph `gives` Right (Sequent mempty (Equal x x))
+        , testCase "equal labels do not identify different proofs" $ do
+            let named t = Proof (Cited "a" (Proof (Refl t)))
+                both = Proof (AndI (named x) (named y))
+                p = Proof (Cited "a" both)
+            checkWith Base p `gives` Right (Sequent mempty (And (Equal x x) (Equal y y)))
+        , testCase "a repeated label cannot smuggle in MarkovNil" $ do
+            let named r = Proof (Cited "a" (Proof r))
+                p = Proof (AndI (named (Refl x)) (named MarkovNil))
+            assertBool "accepted a disabled leaf" (isLeft (checkWith Base p))
+        , testCase "forward references and circular references fail" $ do
+            let rejected entries = isLeft (checkBundleWith Base (Bundle entries (Cite "a")))
+            assertBool "missing" (rejected [])
+            assertBool "self" (rejected [("a", Cite "a")])
+            assertBool "forward" (rejected [("a", Cite "b"), ("b", Apply (Refl x))])
+            assertBool "cycle" (rejected [("a", Cite "b"), ("b", Cite "a")])
+        , testCase "a citation retains its hypotheses and the table it saw" $ do
+            let entries = [("a", Apply (Assume aIsB)), ("b", Cite "a"), ("a", Cite "missing")]
+            checkBundleWith Base (Bundle entries (Cite "b")) `gives` Right (Sequent (Set.singleton aIsB) aIsB)
+            assertBool "used a shadowed entry" (isLeft (checkBundleWith Base (Bundle entries (Cite "a"))))
+            checkBundleWith Base (Bundle entries (Apply (ImpI aIsB (Cite "b"))))
+              `gives` Right (Sequent mempty (Imp aIsB aIsB))
+        ]
     , testCase "a proof replays to the theorem it came from" $
         case everyTreeEqualsItself of
           Left e -> assertFailure (show e)

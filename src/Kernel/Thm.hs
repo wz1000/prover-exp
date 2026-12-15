@@ -12,6 +12,11 @@ module Kernel.Thm
   , step
   , stepWith
   , Proof (..)
+  , Body (..)
+  , Bundle (..)
+  , share
+  , checkBundleWith
+  , checkEntriesWith
   , check
   , checkWith
   , Thm
@@ -20,6 +25,8 @@ module Kernel.Thm
   ) where
 
 import Control.Monad (when)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -29,6 +36,7 @@ import GHC.Records (HasField (..))
 import Kernel.Definition (arity, unfold)
 import Kernel.Eval (eval)
 import Kernel.Formula
+import Kernel.Proof
 import Kernel.Tree
 
 data Logic = Base | WithMarkov
@@ -36,50 +44,6 @@ data Logic = Base | WithMarkov
 
 defaultLogic :: Logic
 defaultLogic = WithMarkov
-
--- | Intuitionistic first-order logic with equality, over trees.
---
--- Hypotheses are discharged by formula. A rule that binds a variable
--- names it, and the name must be fresh in the sense the rule requires.
-data Rule r
-  = Assume Fm0
-  | ImpI Fm0 r
-  | ImpE r r
-  | AndI r r
-  | AndE1 r
-  | AndE2 r
-  | OrI1 r Fm0
-  | OrI2 Fm0 r
-  | -- | A disjunction, then a proof from each disjunct.
-    OrE r r r
-  | BotE Fm0 r
-  | AllI Name r
-  | AllE Tm0 r
-  | -- | The body of the existential, a witness, and a proof for it.
-    ExI Hint Fm1 Tm0 r
-  | -- | An existential, then a proof from its body at the named variable.
-    ExE Name r r
-  | Refl Tm0
-  | -- | From @s = t@ and the motive at @s@, the motive at @t@.
-    Subst Fm1 r r
-  | PairInj1 r
-  | PairInj2 r
-  | -- | An atom equals neither a different atom nor a pair.
-    Clash r
-  | EqDec Tm0 Tm0
-  | -- | Induction over trees: the motive for atoms, then for a pair given
-    -- both halves.
-    Induct Fm1 r r
-  | -- | From a predicate's clauses at some arguments, the predicate.
-    Fold Pred [Tm0] r
-  | Unfold r
-  | -- | Run closed code in a closed environment within a step budget.
-    EvalRun Int Tree Tree
-  | MarkovNil
-  | -- | What was proved, with a name for the proof. The rule asks
-    -- nothing; a checker of proofs can go through a named one once.
-    Cited Name r
-  deriving stock (Functor, Foldable, Traversable)
 
 data Sequent = Sequent
   { hyps :: Set Fm0
@@ -179,13 +143,29 @@ clash (Atom _) (_ :. _) = True
 clash (_ :. _) (Atom _) = True
 clash _ _ = False
 
-newtype Proof = Proof (Rule Proof)
-
 check :: Proof -> Either Error Sequent
 check = checkWith defaultLogic
 
 checkWith :: Logic -> Proof -> Either Error Sequent
-checkWith logic (Proof rule) = traverse (checkWith logic) rule >>= stepWith logic
+checkWith logic = checkBundleWith logic . share
+
+type Table = Map Name (Either Error Sequent)
+
+-- | As in checkAll, each entry sees only earlier verdicts. A refusal
+-- affects the root only through a citation, and later entries shadow.
+checkEntriesWith :: Logic -> [(Name, Body)] -> Table
+checkEntriesWith logic = foldl' add mempty
+  where
+    add table (name, body) = Map.insert name (given logic table body) table
+
+given :: Logic -> Table -> Body -> Either Error Sequent
+given _ table (Cite name) = Map.findWithDefault (Left (Error "Cite" [])) name table
+given logic table (Apply rule) = traverse (given logic table) rule >>= stepWith logic
+
+checkBundleWith :: Logic -> Bundle -> Either Error Sequent
+checkBundleWith logic (Bundle entries root) =
+  let !table = checkEntriesWith logic entries
+   in given logic table root
 
 data Thm = Thm !Logic Sequent Proof
 
