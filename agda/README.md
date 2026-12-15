@@ -123,8 +123,8 @@ needs to be told how much heap it may use, for instance `+RTS -M11g -RTS`.
 | `LevelFormulas`, `LevelStages`, `LevelBounded`, `LevelLemmas` | The type predicates of level 0 read at stages below Γ₀, in a calculus given abstractly: its cuts eliminated predicatively, it is consistent and bounded by φ(ε₀, 0); a formula beside its negation, and stages moved. |
 | `LevelEmbedding` | The proofs of level 0 as derivations of `Tait` beside four closure axioms of the type predicates of level 0, which are left open. |
 | `LevelKernel`, `LevelNumerals` | The calculus with stages for the kernel: members of Nat decided, the other atoms of level 0 complex with the kernel's clauses; the raising hypothesis; the clauses of members of Nat true or false. |
-| `LevelInstances`, `LevelRaising` | Derivations of that calculus built along a formula at trees; the raising hypothesis derived for every clause but the families over a domain other than Nat and Tree, for some of which it is false in the model of the stages. |
-| `LevelTranslation`, `LevelConsistent` | Those derivations read at stages; so, given the raising hypothesis for the families left, the proofs of level 0 are consistent, prove induction along no order as long as φ(ε₀, 0), and find types only below the stage ε₀. |
+| `LevelInstances`, `LevelRaising`, `LevelFamilies`, `LevelUsing` | Derivations of that calculus built along a formula at trees; the raising lemma derived wherever the type is no family over a domain other than Nat and Tree (false in the model of the stages for some families that are); the test of the fragment on the sequents rules are applied to. |
+| `LevelTranslation`, `LevelConsistent` | Those derivations read at stages; so, with no hypothesis, the proofs of level 0 that take apart no family over another domain are consistent, prove induction along no order as long as φ(ε₀, 0), and find types only below the stage ε₀. |
 | `DenoteLists`, `DenoteCantor`, `DenoteVeblen`, `DenotePowers`, `DenoteTowers`, `DenoteEpsilon`, `DenoteSums`, `DenoteEpsilonFunction`, `DenoteAgreement` | The notation programs of the language's ordinal theorems as functions on trees, and the ordinals their orders are laid along. |
 
 The clauses of the type predicates are not an inductive definition:
@@ -605,23 +605,36 @@ height (`identity`, `restage`).
 ### The proofs of level 0, at stages
 
 `LevelEmbedding`, `LevelKernel`, `LevelTranslation`, `LevelNumerals`,
-`LevelInstances`, `LevelRaising` and `LevelConsistent` apply the
-calculus with stages to the kernel. The fragment (`level-zero`) has
-every rule, a predicate folded only when it is evaluation or a type
-predicate of level 0. Excluded middle and the model of the types are
-not used; one lemma is a hypothesis for some of the clauses, and for
-some of those it is false.
+`LevelFamilies`, `LevelUsing`, `LevelInstances`, `LevelRaising` and
+`LevelConsistent` apply the calculus with stages to the kernel. The
+fragment (`level-zero`) has every rule, a predicate folded only when it
+is evaluation or a type predicate of level 0, and a type predicate of
+level 0 unfolded only when the type, its first argument, is rigid: a
+term every instance of which is no Pi, Isect, Sigma or Set over a domain
+other than Nat and Tree, as its shape shows (`LevelFamilies.rigid`: an
+atom, a pair not headed by one of those four names, or one of them with
+the domain written `Nat` or `Tree`). In ordinary terms its proofs may
+take apart numbers, trees, identities, and the functions, pairs, subsets
+and intersections over numbers and trees, at any family; they may build
+families over other domains, for instance functions on functions, but
+not take one apart (apply such a function, take such a pair apart), nor
+a type given only by a variable. The test is on the sequents a rule
+is applied to (`LevelUsing`, `Step.Using` with that). Excluded middle
+and the model of the types are not used, and nothing is assumed.
 
 First the proofs become derivations of `Tait` (`LevelEmbedding`). An
 atom of evaluation is decided by evaluating, one of a type predicate of
 another level is false, and the atoms of `SameType 0` and `SameMember 0`
 are left open. A proof is then a derivation of what it proves beside the
 negations of its hypotheses and of four closure axioms, that each type
-predicate of level 0 holds where its clauses do and its clauses where it
-holds: folding or unfolding an atom is an instance of one of them, the
-other rules are those of `Embedding` with the four among the hypotheses
-(they name no name), and evaluation is as in `WithEvaluation`. Cut
-elimination keeps the four in the sequent.
+predicate of level 0 holds where its clauses do, and its clauses where
+it holds and its first argument is soft (no family over another domain:
+a premise of equations only). Folding or unfolding an atom is an
+instance of one of them, the premise of an unfolding derived from its
+truth at the rigid term; the other rules are those of `Embedding` with
+the four among the hypotheses (they name no name), and evaluation is as
+in `WithEvaluation`. Cut elimination keeps the four in the sequent, and
+may instantiate them at any trees.
 
 The calculus with stages for the kernel (`LevelKernel`), a tree put for
 each name, decides the atoms `LevelEmbedding` decides, and the atoms of
@@ -635,10 +648,12 @@ A derivation with no cut, of height α, is read at the stages β and
 β, positive ones at β + ω^α, the closure axioms left out. An instance
 that folds an atom becomes a fold, its premise read twice, at β and at
 δ₁ + g for δ₁ = β + ω^α₀, followed by a cut against the other premise.
-An instance that unfolds an atom becomes a cut against its negation
+An instance that unfolds an atom at a first argument that is not soft
+is cut against the refutation of its premise, which has no atom of level
+0. One at a soft first argument becomes a cut against its negation
 unfolded at γ₁ = β + ω^α₀: for every pair below γ₁ the other premise,
 read at γ₁, assumes the clause with what it assumes at a stage above the
-pair's, and that is the hypothesis:
+pair's, and that is what the raising lemma gives:
 
 ```agda
 Raising : Set
@@ -664,20 +679,18 @@ type at δ₁, at whatever stage it was found a member, is one at δ₁ + 1
 (at δ₁ for members of Pi and Isect, whose type is found at δ₁). For Nat
 and Tree that is derived too: a numeral is a member of Nat at every
 stage, a tree one of Tree at every stage from 1, and nothing else is.
-What is left is the hypothesis for the families over other domains:
+So the lemma holds, with no hypothesis, at every first argument that is
+soft, and the translation needs it nowhere else:
 
 ```agda
-data Hard : Kind → List (Term 0) → Set where
-  type-hard : Binder s → ∀ d f d′ f′ → ¬ Base d → Hard type (lift (former′ s d f) ∷ lift (former′ s d′ f′) ∷ [])
-  member-hard : Pointwise s → ∀ d f a b → ¬ Base d → Hard member (lift (former′ s d f) ∷ lift a ∷ lift b ∷ [])
-
-RaisingHard = ∀ k ts → Hard k ts → RaisingAt k ts
+raising-soft : ∀ k x u → Soft x → RaisingAt k (lift x ∷ u)
 raising : RaisingHard → Raising
 ```
 
-where `Binder` holds of Pi, Isect, Sigma and Set, `Pointwise` of Pi and
-Isect, `Base` of Nat and Tree, and `RaisingAt k ts` is the body of
-`Raising` at `k` and `ts`.
+where `Soft x` says that x is no Pi, Isect, Sigma or Set over a domain
+other than Nat and Tree, `RaisingAt k ts` is the body of `Raising` at
+`k` and `ts`, and `RaisingHard` asks for it at the families over other
+domains, of types and of members of Pi and Isect.
 
 For the families of types that hypothesis is false in the model of the
 stages, in which an atom holds at a stage when what it unfolds to holds
@@ -708,14 +721,12 @@ the heights below ω^ω^τ and the cuts below ω^τ, for τ = ω^α. With
 `LevelBounded` (`LevelConsistent`):
 
 ```agda
-Raises = ∀ η → LevelRaising.RaisingHard η
-
-consistent-level-zero : Raises → ∀ π → level-zero π ≡ true → check π ≡ just ([] ⊦ Bot) → ⊥
+consistent-level-zero : ∀ π → level-zero π ≡ true → check π ≡ just ([] ⊦ Bot) → ⊥
 not-along-φ-ε₀-level-zero :
-  Raises → ∀ Prec p₀ → level-free Prec ≡ true → ∀ π → level-zero π ≡ true → check π ≡ just ([] ⊦ TI Prec p₀)
+  ∀ Prec p₀ → level-free Prec ≡ true → ∀ π → level-zero π ≡ true → check π ≡ just ([] ⊦ TI Prec p₀)
   → ∀ η (f : O → Tree) → ¬ (∀ {β γ} → β < γ → γ < φ ε₀ 𝟘 → f β ≺ f γ)
 types-below-ε₀ :
-  Raises → ∀ π d d′ → level-zero π ≡ true → check π ≡ just ([] ⊦ EqType (+ 0) (embed d) (embed d′))
+  ∀ π d d′ → level-zero π ≡ true → check π ≡ just ([] ⊦ EqType (+ 0) (embed d) (embed d′))
   → ∀ η → Σ[ γ ∈ O ] γ < ε₀ × Σ[ α ∈ O ] α < ε₀ × Σ[ ρ ∈ O ] ρ < ε₀
     × ⊢[ α , ω^⟨ ρ ⟩ ] pos (stage type γ) (lift d ∷ lift d′ ∷ []) ∷ []
 ```
@@ -738,15 +749,16 @@ the stages relative to the set out of reach.
 
 What this does not say:
 
-- The three theorems assume `RaisingHard`, which is false for some
-  families of types; until the calculus is changed they give nothing.
-  A change would have to make a domain found a type have all its
-  members by the next stage: for instance fold a family over d only
-  when T(d, d) has been found, and show that a type found equal to
-  itself has all its members at the next stage (not established), with
-  the translation deriving T(d, d) from the T(d, d′) a proof gives at
-  some higher stage. That needs the symmetry and transitivity of the
-  stages up to a rise in stage, as derivations; not done.
+- The three theorems are for the fragment only: proofs that take apart
+  a family over a domain other than Nat and Tree, or a type given by a
+  variable, are outside it. For the whole of level 0 the calculus would
+  have to change so that a domain found a type has all its members by
+  the next stage: for instance fold a family over d only when T(d, d)
+  has been found, show that a type found equal to itself has all its
+  members at the next stage (not established), and have the translation
+  derive T(d, d) from the T(d, d′) a proof gives at some higher stage,
+  which needs the symmetry and transitivity of the stages up to a rise
+  in stage, as derivations; not done.
 - The bound on induction is for orders with no atom of level 0.
 - The checker of the whole logic is not covered: only proofs that fold
   no type predicate of another level.
