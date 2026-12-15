@@ -42,17 +42,17 @@ histories : ∀ e s → C.history e s ≡ Read.history (proj₁ e) s
 histories e zero = refl
 histories e (suc s) = cong (stage (proj₁ e) s ++_) (histories e s)
 
+bests : ∀ p e s → C.best p e s ≡ Read.best (proj₁ p) (proj₁ e) s
+bests p e zero = refl
+bests p e (suc s) = cong (λ b → better b (report (proj₁ p) (proj₁ e) s)) (bests p e s)
+
+selects : ∀ m (a i j : Code) → proj₁ (select m a i j) ≡ select m (proj₁ a) (proj₁ i) (proj₁ j)
+selects nothing a i j = refl
+selects (just r) a i j with r mod 2
+... | Fin.zero = refl
+... | Fin.suc _ = refl
+
 private
-  bests : ∀ p e s → C.best p e s ≡ Read.best (proj₁ p) (proj₁ e) s
-  bests p e zero = refl
-  bests p e (suc s) = cong (λ b → better b (report (proj₁ p) (proj₁ e) s)) (bests p e s)
-
-  selects : ∀ m (a i j : Code) → proj₁ (select m a i j) ≡ select m (proj₁ a) (proj₁ i) (proj₁ j)
-  selects nothing a i j = refl
-  selects (just r) a i j with r mod 2
-  ... | Fin.zero = refl
-  ... | Fin.suc _ = refl
-
   -- Every atom of the programs is in the stock.
   opaque
     unfolding fix body maker builder interpreter case none unpairer appender stager historian
