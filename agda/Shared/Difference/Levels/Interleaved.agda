@@ -55,42 +55,41 @@ lowerOf (just c) = lower (split c)
 upperOf nothing = nothing
 upperOf (just c) = upper (split c)
 
-private
-  twice : ∀ r → ℕ.suc (ℕ.suc r) mod 2 ≡ r mod 2
-  twice r = fromℕ<-cong _ _ refl _ _
+twice : ∀ r → ℕ.suc (ℕ.suc r) mod 2 ≡ r mod 2
+twice r = fromℕ<-cong _ _ refl _ _
 
-  parities : ∀ c → c mod 2 ≡ parity c
-  parities ℕ.zero = refl
-  parities (ℕ.suc ℕ.zero) = refl
-  parities (ℕ.suc (ℕ.suc c)) = trans (twice c) (parities c)
+parities : ∀ c → c mod 2 ≡ parity c
+parities ℕ.zero = refl
+parities (ℕ.suc ℕ.zero) = refl
+parities (ℕ.suc (ℕ.suc c)) = trans (twice c) (parities c)
 
-  through : ∀ {A : Set} r (a i j : A) → select (just r) a i j ≡ by (r mod 2) i j
-  through r a i j with r mod 2
-  ... | zero = refl
-  ... | suc zero = refl
+through : ∀ {A : Set} r (a i j : A) → select (just r) a i j ≡ by (r mod 2) i j
+through r a i j with r mod 2
+... | zero = refl
+... | suc zero = refl
 
-  chosen : ∀ {A : Set} r (a i j : A) → select (just r) a i j ≡ by (parity r) i j
-  chosen r a i j = trans (through r a i j) (cong (λ b → by b i j) (parities r))
+chosen : ∀ {A : Set} r (a i j : A) → select (just r) a i j ≡ by (parity r) i j
+chosen r a i j = trans (through r a i j) (cong (λ b → by b i j) (parities r))
 
-  parted : ∀ c → split c ≡ by (parity c) (inj₁ (half c)) (inj₂ (half c))
-  parted ℕ.zero = refl
-  parted (ℕ.suc ℕ.zero) = refl
-  parted (ℕ.suc (ℕ.suc c)) with split c | parted c
-  ... | inj₁ _ | eq with parity c | eq
-  ...   | zero | refl = refl
-  ...   | suc zero | ()
-  parted (ℕ.suc (ℕ.suc c)) | inj₂ _ | eq with parity c | eq
-  ...   | zero | ()
-  ...   | suc zero | refl = refl
+parted : ∀ c → split c ≡ by (parity c) (inj₁ (half c)) (inj₂ (half c))
+parted ℕ.zero = refl
+parted (ℕ.suc ℕ.zero) = refl
+parted (ℕ.suc (ℕ.suc c)) with split c | parted c
+... | inj₁ _ | eq with parity c | eq
+...   | zero | refl = refl
+...   | suc zero | ()
+parted (ℕ.suc (ℕ.suc c)) | inj₂ _ | eq with parity c | eq
+...   | zero | ()
+...   | suc zero | refl = refl
 
-  sucBy : ∀ b x y → ℕ.suc (by b x y) ≡ by b (ℕ.suc x) (ℕ.suc y)
-  sucBy zero x y = refl
-  sucBy (suc zero) x y = refl
+sucBy : ∀ b x y → ℕ.suc (by b x y) ≡ by b (ℕ.suc x) (ℕ.suc y)
+sucBy zero x y = refl
+sucBy (suc zero) x y = refl
 
-  halfSuc : ∀ k → half (ℕ.suc k) ≡ by (parity k) (half k) (ℕ.suc (half k))
-  halfSuc ℕ.zero = refl
-  halfSuc (ℕ.suc ℕ.zero) = refl
-  halfSuc (ℕ.suc (ℕ.suc k)) = trans (cong ℕ.suc (halfSuc k)) (sucBy (parity k) _ _)
+halfSuc : ∀ k → half (ℕ.suc k) ≡ by (parity k) (half k) (ℕ.suc (half k))
+halfSuc ℕ.zero = refl
+halfSuc (ℕ.suc ℕ.zero) = refl
+halfSuc (ℕ.suc (ℕ.suc k)) = trans (cong ℕ.suc (halfSuc k)) (sucBy (parity k) _ _)
 
 -- A tree whose left half has length n halves to one of length ⌊n/2⌋.
 halfStep : Tree

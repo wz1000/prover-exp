@@ -85,6 +85,7 @@ import Shared.Difference.Levels.Search
 import Shared.Difference.Levels.Separation
 import Shared.Difference.Levels.Theorem
 import Shared.Difference.Levels.Tracking
+import Shared.Difference.Levels.TreeOrders
 import Shared.Difference.Levels.Trees
 import Shared.Difference.Levels.TreeSwitching
 import Shared.Difference.Levels.TwoTests
