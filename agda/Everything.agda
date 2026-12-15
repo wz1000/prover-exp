@@ -35,6 +35,7 @@ import Base.Programs.Programs
 import Base.Programs.Transport
 import Base.Programs.Unfolded
 import Base.Programs.Uniqueness
+import Base.Search.Witnesses
 import Conditional.Continuity.Continuity
 import Markov.Accessibility.Conservation
 import Markov.Accessibility.Converse
@@ -44,6 +45,7 @@ import Markov.Accessibility.Termination
 import Markov.Kernel.Results
 import Markov.Kernel.Signed
 import Markov.Ordinals.MarkovBounds
+import Markov.Search.Witnesses
 import Shared.Accessibility.Converse
 import Shared.Accessibility.Countermodels
 import Shared.Accessibility.Encoding
@@ -203,6 +205,7 @@ import Shared.Search.AtomSearch
 import Shared.Search.Identifiers
 import Shared.Search.SpareAtoms
 import Shared.Search.Support
+import Shared.Search.Witnesses
 import Shared.Semantics.Boundaries
 import Shared.Semantics.Signed.Agreement
 import Shared.Semantics.Signed.Formation
