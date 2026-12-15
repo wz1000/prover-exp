@@ -765,6 +765,26 @@ tests =
                       `Imp` (Ex "i" . Ex "j") (Imp (Equal (bound I1) (bound IZ)) Bot `And` together)
                   )
         ]
+    , testCase "tree equality uses only decidable atoms and pure tree rules" $ do
+        loaded <- checked "theories/Shared/Mathematics/equality.px"
+        let leaf i = All "l" . All "r" $ Imp (Equal (bound i) (bound I1 :. bound IZ)) Bot
+            eq = Equal (bound I1) (bound IZ)
+            decided = Or eq (Imp eq Bot)
+            both = All "x" . All "y"
+            pureTree (Proof rule) = case rule of
+              EqDec {} -> False
+              Clash {} -> False
+              Fold {} -> False
+              Unfold {} -> False
+              EvalRun {} -> False
+              MarkovNil -> False
+              _ -> all pureTree rule
+        case lookup "decidable_atoms_suffice_for_decidable_tree_equality" loaded.proved of
+          Nothing -> assertFailure "missing derivation of decidable equality"
+          Just thm -> do
+            thm.hyps @?= mempty
+            thm.concl @?= Imp (both (Imp (leaf I3) (Imp (leaf I2) decided))) (both decided)
+            pureTree thm.proof @?= True
     , testGroup "groups" [rests checked "theories/Shared/Mathematics/groups.px" "cayley"]
     , testGroup "sets" [rests checked "theories/Shared/Mathematics/cantor.px" "cantor"]
     , testGroup "numbers" [rests checked "theories/Shared/Mathematics/arithmetic.px" "addition_associates"]

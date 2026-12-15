@@ -1,0 +1,30 @@
+import ../Evaluation/evaluation
+
+define equalOrDifferent(x, y) := x = y \/ not (x = y)
+define decidableAtoms() := forall x y. atomic(x) -> atomic(y) -> equalOrDifferent(x, y)
+
+theorem decidable_atoms_suffice_for_decidable_tree_equality :
+  decidableAtoms() -> forall x y. equalOrDifferent(x, y)
+proof
+  intro compare x
+  induction x as l r onLeft onRight
+  { intro y
+    induction y as a b onA onB
+    { exact compare[x, y] atom (the (atomic(y))) }
+    { right exact atom[a, b] }
+  }
+  { intro y
+    induction y as a b onA onB
+    { right intro same
+      apply atom[l, r]
+      symmetry exact same
+    }
+    { cases onLeft[a]
+      { cases onRight[b]
+        { left rewrite (the (l = a)) rewrite (the (r = b)) reflexivity }
+        { right intro same cases same as [first second] contradiction }
+      }
+      { right intro same cases same as [first second] contradiction }
+    }
+  }
+qed
