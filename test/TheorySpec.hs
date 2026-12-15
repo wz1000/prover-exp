@@ -937,6 +937,38 @@ tests =
                       `Imp` (returns atLevelZero (bound IZ) "True" `Imp` (refuted `Imp` Bot))
                 )
         ]
+    , sharing "classical truth" $ \theories ->
+        [ rests theories "theories/Shared/Truth/negative.px" "the_negative_of_an_abstraction"
+        , rests theories "theories/Shared/Truth/classical.px" "a_scoped_formula_coincides_classically"
+        , rests theories "theories/Shared/Reflection/classicalsequents.px" "induction_is_classically_sound"
+        , rests theories "theories/Shared/Reflection/classicalfolding.px" "running_is_classically_sound"
+        , rests theories "theories/Base/Reflection/classical.px" "the_classical_logic_of_trees_is_consistent"
+        , rests theories "theories/Base/Reflection/peano.px" "the_checker_proves_each_by_name"
+        , rests
+            theories
+            "theories/Base/Reflection/classicalarithmetic.px"
+            "classical_arithmetic_is_consistent"
+        , testCase "accepts no proof of what is false from excluded middle with evaluation" $ do
+            loaded <- theories "theories/Base/Reflection/classical.px"
+            mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved
+            let global name =
+                  maybe (assertFailure "a function is missing") pure $
+                    Map.lookup name loaded.context.globals
+            baseChecker <- global "checkBase"
+            withEvaluation <- global "withEvaluation"
+            areWithEvaluation <- global "areWithEvaluation"
+            areExcludedMiddle <- global "areExcludedMiddle"
+            let refuted =
+                  returns baseChecker (list [bound I2, bound I1]) (list ["Proved", bound IZ, "Bot"])
+            fmap (.concl) (lookup "the_classical_logic_of_trees_with_evaluation_is_consistent" loaded.proved)
+              @?= Just
+                ( All "proofs" . All "d" . All "g" $
+                    returns areWithEvaluation (bound I2) "True"
+                      `Imp` ( returns withEvaluation (bound I1) "True"
+                                `Imp` (returns areExcludedMiddle (bound IZ) "True" `Imp` (refuted `Imp` Bot))
+                            )
+                )
+        ]
     , sharing "incompleteness" $ \theories ->
         [ rests theories "theories/Shared/Search/search.px" "the_search_finds_a_tree_made_of_the_atoms"
         , rests theories "theories/Shared/Search/dovetail.px" "dovetail_only_returns_on_success"
