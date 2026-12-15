@@ -73,7 +73,9 @@ import Shared.Difference.Levels.Cantor
 import Shared.Difference.Levels.CantorPX
 import Shared.Difference.Levels.CantorTrees
 import Shared.Difference.Levels.Classes
+import Shared.Difference.Levels.CnfBlock
 import Shared.Difference.Levels.Decoded
+import Shared.Difference.Levels.Epsilon
 import Shared.Difference.Levels.Examples
 import Shared.Difference.Levels.Form
 import Shared.Difference.Levels.Forward
