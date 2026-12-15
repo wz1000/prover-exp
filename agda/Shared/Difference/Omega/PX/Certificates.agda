@@ -52,15 +52,22 @@ module Cell (p : Code) (n : ℕ) (candidate : Fin n → Code) where
     least : ∀ s t → C.best p (index s) t ≡ Read.best (proj₁ p) (tree s) t
     least s t = bests p (index s) t
 
+  private
+    lifted : ∀ m r → lift m ≡ inj₁ (finite r) ↔ m ≡ just r
+    lifted nothing r = (λ ()) , (λ ())
+    lifted (just q) r = (λ { refl → refl }) , (λ { refl → refl })
+
+    below : ∀ m r → T._≺_ (inj₁ (finite r)) (lift m) ↔ Below m r
+    below nothing r = (λ _ → tt) , (λ _ → tt)
+    below (just q) r = (λ { (low _ lt) → lt ; (high e _ _) → ⊥-elim e }) , (λ lt → low (λ ()) lt)
+
   ranked : ∀ s t r → rank s t ≡ inj₁ (finite r) ↔ Read.best (proj₁ p) (tree s) t ≡ just r
-  ranked s t r rewrite least s t with Read.best (proj₁ p) (tree s) t
-  ... | nothing = (λ ()) , (λ ())
-  ... | just q = (λ { refl → refl }) , (λ { refl → refl })
+  ranked s t r = subst (λ m → rank s t ≡ inj₁ (finite r) ↔ m ≡ just r) (least s t)
+    (lifted (C.best p (index s) t) r)
 
   lower : ∀ s t r → T._≺_ (inj₁ (finite r)) (rank s t) ↔ Below (Read.best (proj₁ p) (tree s) t) r
-  lower s t r rewrite least s t with Read.best (proj₁ p) (tree s) t
-  ... | nothing = (λ _ → tt) , (λ _ → tt)
-  ... | just q = (λ { (low _ lt) → lt ; (high e _ _) → ⊥-elim e }) , (λ lt → low (λ ()) lt)
+  lower s t r = subst (λ m → T._≺_ (inj₁ (finite r)) (rank s t) ↔ Below m r) (least s t)
+    (below (C.best p (index s) t) r)
 
   -- A cell's stage is a record of its requested rank exactly when the program says so.
   recorded : ∀ (w : Ticket) j r →
@@ -70,9 +77,9 @@ module Cell (p : Code) (n : ℕ) (candidate : Fin n → Code) where
     where
       s = Ticket.key w j
       to : ∀ t → Ticket.drop w j t × rank s t ≡ inj₁ (finite r) → record? (proj₁ p) (tree s) r t ≡ true
-      to zero (_ , eq) rewrite least s zero = ⊥-elim (absurd eq)
+      to zero (_ , eq) = ⊥-elim (absurd (proj₁ (ranked s zero r) eq))
         where
-          absurd : inj₂ tt ≡ inj₁ (finite r) → ⊥
+          absurd : Read.best (proj₁ p) (tree s) zero ≡ just r → ⊥
           absurd ()
       to (suc t) (drop , eq) = record-complete (proj₁ p) (tree s) r t (proj₁ (ranked s (suc t) r) eq)
         (proj₁ (lower s t r) (subst (λ v → T._≺_ v (rank s t)) eq drop))
