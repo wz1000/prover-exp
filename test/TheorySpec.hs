@@ -1017,6 +1017,21 @@ tests =
                   call runner (entry :. numeral 3)
             trial 0 @?= Right Zero
             trial 1 @?= Right (numeral 4)
+        , rests theories "theories/Base/BusyBeaver/limit.px"
+            "the_limit_program_outgrows_every_program_licensed_at_any_finite_stage"
+        , testCase "the limit runs a later certificate and builds a generation" $ do
+            driver <- theories "theories/Base/BusyBeaver/limit.px"
+            let global name = maybe (assertFailure "missing program") pure $
+                  Map.lookup name driver.context.globals
+                call = Recheck.answer ticketBudget
+            axiom <- global "axiomAt"
+            packet <- global "newPacket"
+            trial <- global "omegaTrial"
+            beaver <- global "omegaBeaver"
+            let entry = call axiom Zero >>= call packet
+            (entry >>= \p -> call trial ((Nil :. numeral 1 :. p) :. numeral 3))
+              @?= Right (numeral 4)
+            (call beaver Nil >>= \f -> call f Zero) @?= Right (numeral 2)
         , testCase "the height cost of one more stage" $ do
             driver <- theories "theories/Base/BusyBeaver/progression.px"
             let call name = Recheck.answer ticketBudget (driver.context.globals Map.! name)

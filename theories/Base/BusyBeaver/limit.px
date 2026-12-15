@@ -1,0 +1,144 @@
+import progression
+import ../../Shared/BusyBeaver/generation
+
+def omegaTrial = fun request ->
+  case request of
+    { (Nil :: i :: packet) :: x -> makeStage (axiomAt i) (packet :: x)
+    ; _ -> 0 }
+
+define finiteLicense(i, f, ps, d) :=
+  exists h. returns1(axiomAt, i, h) /\ licensedUnder(h, f, ps, d)
+
+theorem using_a_computed_stage :
+  forall i h t x y. returns1(axiomAt, i, h) -> returns1(stage(h), t :: x, y)
+    -> returns1(omegaTrial, (Nil :: i :: t) :: x, y)
+proof
+  intro i h t x y built called
+  cases called as [fuel ran] symex ran depth 1
+  evaluate
+qed
+
+theorem the_union_of_the_finite_stages_is_total : allGuestsReturn(omegaTrial)
+proof
+  intro t x
+  cases a_tree_is_a_pair_or_not[t] as [tag rest pair]
+  { rewrite pair
+    by_cases tag = Nil as yes
+    { rewrite yes
+      cases a_tree_is_a_pair_or_not[rest] as [i packet parts]
+      { rewrite parts
+        cases every_finite_stage_is_sound[i] as [h built valid scoped]
+        cases (a_true_hypothesis_gives_a_total_family valid)[packet, x] as [y called]
+        exists y exact using_a_computed_stage built called
+      }
+      { exists 0 evaluate }
+    }
+    { exists 0 evaluate }
+  }
+  { exists 0 evaluate }
+qed
+
+notation ticket(i, f, ps, d) := Nil :: i :: f :: ps :: d
+
+theorem the_union_realizes_every_program_from_a_finite_stage :
+  forall i f ps d. finiteLicense(i, f, ps, d) -> realizes(omegaTrial, ticket(i, f, ps, d), f)
+proof
+  intro i f ps d permit x y
+  cases permit as [h built allowed]
+  cases every_finite_stage_is_sound[i] as [a made valid scoped]
+  rewrite (evaluates_one_value made built) in valid
+  split
+  { intro called
+    exact using_a_computed_stage built
+      (a_program_proved_total_under_the_hypothesis_runs allowed called)
+  }
+  { intro ran
+    cases (totality_under_a_true_hypothesis valid allowed)[x] as [v called]
+    have trial := using_a_computed_stage built
+      (a_program_proved_total_under_the_hypothesis_runs allowed called)
+    rewrite (evaluates_one_value ran trial)
+    exact called
+  }
+qed
+
+def omegaBeaver = fun stock x ->
+  if isNumber x then diagonalGeneration omegaTrial stock x else race omegaTrial [x] x
+
+notation limitProgram(u) :=
+  Clo [u] code[x, stock](
+    if isNumber x then diagonalGeneration omegaTrial stock x else race omegaTrial [x] x)
+
+theorem the_limit_program_is_total :
+  forall u. returns1(omegaBeaver, u, limitProgram(u)) /\ everywhere(limitProgram(u))
+proof
+  intro u
+  split { evaluate }
+  { intro x
+    cases isNumber_always_returns[x] as [b test]
+    by_cases b = True as yes
+    { rewrite yes in test
+      cases the_diagonal_runs_even_before_the_stock_fits[omegaTrial, u, x]
+        the_union_of_the_finite_stages_is_total as [z run]
+      exists z evaluate
+    }
+    { cases the_race_beats_every_numeric_result[omegaTrial, [x], x]
+        the_union_of_the_finite_stages_is_total as [r ran isR larger beats]
+      exists r evaluate
+    }
+  }
+qed
+
+theorem no_finite_stage_certifies_the_limit_program :
+  forall u i ps d. not finiteLicense(i, limitProgram(u), ps, d)
+proof
+  intro u i ps d permit
+  let t := ticket(i, limitProgram(u), ps, d)
+  cases the_race_beats_every_numeric_result[omegaTrial, [t], t]
+    the_union_of_the_finite_stages_is_total as [r ran isR larger beats]
+  have actual : returns1(limitProgram(u), t, r) { evaluate }
+  cases (the_union_realizes_every_program_from_a_finite_stage permit)[t, r] as [to from]
+  exact no_tick_precedes_itself isR (beats the_first_is_among[t, Nil] (to actual) isR)
+qed
+
+theorem the_limit_program_outgrows_every_fixed_generation :
+  forall u i t. tick(i) -> returns2(madeOf, u, t, True)
+    -> exists k. tick(k) /\ (forall n. tick(n) -> byTick(k, n)
+      -> exists p y z. returns2(generate, i, omegaTrial, p) /\ returns1(p, t :: n, y)
+        /\ returns1(limitProgram(u), n, z) /\ tick(z) /\ (tick(y) -> before(y, z)))
+proof
+  intro u i t isI made
+  cases the_diagonal_eventually_beats_every_fixed_generation
+    the_union_of_the_finite_stages_is_total isI made as [k isK after]
+  exists k split { exact isK }
+  { intro n isN late
+    cases after[n] isN late as [p y z built called ran isZ larger]
+    exists p y z
+    split { exact built }
+    { split { exact called }
+      { split { evaluate }
+        { split { exact isZ } { exact larger } }
+      }
+    }
+  }
+qed
+
+theorem the_limit_program_outgrows_every_program_licensed_at_any_finite_stage :
+  forall u i f ps d. finiteLicense(i, f, ps, d) -> returns2(madeOf, u, ticket(i, f, ps, d), True)
+    -> exists k. tick(k) /\ (forall n. tick(n) -> byTick(k, n) -> exists y z.
+        returns1(f, n, y) /\ returns1(limitProgram(u), n, z) /\ tick(z) /\ (tick(y) -> before(y, z)))
+proof
+  intro u i f ps d permit made
+  cases the_limit_program_outgrows_every_fixed_generation first_tick made as [k isK after]
+  have base : returns2(generate, 0, omegaTrial, omegaTrial) { evaluate }
+  exists k split { exact isK }
+  { intro n isN late
+    cases after[n] isN late as [p y z built called ran isZ larger]
+    rewrite (evaluates_one_value built base) in called
+    cases (the_union_realizes_every_program_from_a_finite_stage permit)[n, y] as [to from]
+    exists y z
+    split { exact from called }
+    { split { exact ran }
+      { split { exact isZ } { exact larger } }
+    }
+  }
+qed
