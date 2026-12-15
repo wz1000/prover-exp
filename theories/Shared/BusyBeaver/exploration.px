@@ -45,10 +45,83 @@ def tryPair = fun m c pair -> case pair of { [[dl, il, sl], [dr, ir, sr]] -> (ca
       (case closeUp m dl sl dr sr 400 [start] [start] of
         { Some set -> Found [dl, il, sl, dr, ir, sr, set] ; _ -> None }) }) }
 
--- A try is a pair of automata or Grams :: [h, n, fuel].
+-- Searching for one automaton of k states read on both sides: a partial
+-- automaton is a list of entries ((p :: x) :: target), and the search
+-- branches on the first entry the closure needs.
+def rec runPartial = fun es i l -> case l of
+  { x :: rest -> (case runPartial es i rest of
+      { Ok :: a -> (let key = a :: bitOf x in
+          (case lookupSlot es key of { Undef -> Need :: key ; b -> Ok :: b }))
+      ; need -> need })
+  ; _ -> Ok :: i }
+
+def rec predsPartial = fun es target side t fixed acc -> case es of
+  { ((p :: x) :: b) :: more -> predsPartial more target side t fixed
+      (if b == target then (if side == L then [t, p, x, fixed] else [t, fixed, x, p]) :: acc else acc)
+  ; _ -> acc }
+
+def lazySuccs = fun m es cfg -> case cfg of
+  { [q, a, s, b] -> (case tmSlot m q s of
+      { Act w d t -> if t == H then Bad else (if d == L
+          then (case lookupSlot es (b :: w) of
+            { Undef -> Need :: (b :: w) ; nb -> Ok :: predsPartial es a L t nb [] })
+          else (case lookupSlot es (a :: w) of
+            { Undef -> Need :: (a :: w) ; na -> Ok :: predsPartial es b R t na [] }))
+      ; _ -> Bad }) }
+
+def rec lazyClose = fun m es fuel seen todo -> case fuel of
+  { S :: f -> (case todo of
+      { cfg :: more -> (case lazySuccs m es cfg of
+          { Ok :: xs -> (case addNew xs seen more of { [seen2, todo2] -> lazyClose m es f seen2 todo2 })
+          ; Need :: key -> Need :: key
+          ; _ -> Bad })
+      ; _ -> Ok :: seen })
+  ; _ -> Bad }
+
+def rec firstMissing = fun es p -> case p of
+  { S :: rest -> (case lookupSlot es (rest :: 0) of
+      { Undef -> Need :: (rest :: 0)
+      ; _ -> (case lookupSlot es (rest :: 1) of { Undef -> Need :: (rest :: 1) ; _ -> firstMissing es rest }) })
+  ; _ -> Ok }
+
+def lazyTry = fun m es k c -> case c of
+  { Conf q l s r -> (case runPartial es 0 l of
+      { Ok :: a -> (case runPartial es 0 r of
+          { Ok :: b -> (let start = [q, a, bitOf s, b] in (case lazyClose m es 400 [start] [start] of
+              { Ok :: set -> (case firstMissing es k of { Need :: key -> Need :: key ; _ -> Ok :: set })
+              ; other -> other }))
+          ; need -> need })
+      ; need -> need }) }
+
+def rec largest = fun es top -> case es of
+  { ((p :: x) :: b) :: more -> largest more (if less top b then b else top)
+  ; _ -> top }
+
+def rec statesUpTo = fun k -> case k of { S :: j -> j :: statesUpTo j ; _ -> [] }
+
+def rec lazyBranch = fun search m k c es key limit v fuel -> if v == limit then Fail :: fuel else
+  (case search m k c ((key :: v) :: es) fuel of
+    { Found :: found -> Found :: found
+    ; Fail :: f -> lazyBranch search m k c es key limit (S :: v) f })
+
+def rec lazySearch = fun m k c es fuel -> case fuel of
+  { S :: f -> (case lazyTry m es k c of
+      { Ok :: set -> Found :: [es, set, f]
+      ; Need :: key -> (let top = S :: largest es 0 in
+          lazyBranch lazySearch m k c es key (if less top k then S :: top else k) 0 f)
+      ; _ -> Fail :: f })
+  ; _ -> Fail :: 0 }
+
+def lazyFind = fun m k budget c -> case lazySearch m k c [((0 :: 0) :: 0)] budget of
+  { Found :: found -> (case found of { [es, set, f] ->
+      (let dfa = Table :: es in let sts = statesUpTo k in Found [dfa, 0, sts, dfa, 0, sts, set]) })
+  ; _ -> None }
+
+-- A try is a pair of automata, Grams :: [h, n, fuel] or Shared :: [k, budget].
 def tryOne = fun m c try -> case try of
   { Grams :: params -> (case params of { [h, n, fuel] -> (case gramsFind m h n fuel of
       { [h2, n2, ls, rs, set] -> Found (Grams :: [h2, n2, ls, rs, set]) ; _ -> None }) })
+  ; Shared :: params -> (case params of { [k, budget] -> lazyFind m k budget c })
   ; _ -> tryPair m c try }
 
 def rec ctlFind = fun m pairs c -> case pairs of
