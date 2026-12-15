@@ -1,17 +1,6 @@
--- Over any names: the logic of trees with evaluation proves no bound on
--- the Busy Beaver function of closed programs from the size of the packet
--- diagonal of its checker on, by any proof at all, if there is always an
--- atom outside a given tree.
---
--- The packet diagonal searches all proofs, their names recoded as slots,
--- for one that it does not halt. No proof says it does not halt, whatever
--- its names; that it does not halt needs the spare atoms, to turn a hit
--- of the search back into a proof.
-
-import ../../Shared/Search/packetcorrect
-import ../../Shared/Search/orbitproof
-import ../Incompleteness/reflecting
-import threshold
+-- The packet diagonal rules out bounds over arbitrary names if no tree
+-- covers all the atoms. The last two theorems use the original premise.
+import ceiling
 
 def packetDiagonal = packetGoedel checkBase
 
@@ -26,42 +15,48 @@ proof
   evaluate within 4000000000
 qed
 
+theorem no_bound_at_the_packet_size_without_a_finite_cover :
+  (not (exists u. coversAtoms(u))) ->
+    forall g s b proofs d. returns1(packetGoedel, checkBase, g) -> sizeAtMost(g, s)
+      -> not proves(proofs, d, boundFormula(s, b))
+proof
+  intro unbounded g s b proofs d made sized
+  cases without_a_finite_cover_the_packet_diagonal_is_unsettled unbounded as [c built unknown]
+  rewrite (evaluates_one_value built made) in unknown
+  exact (an_unsettled_program_precludes_a_provable_bound unknown)[s, b, proofs, d] sized
+qed
+
+theorem no_bound_from_13508462_atoms_without_a_finite_cover :
+  (not (exists u. coversAtoms(u))) ->
+    forall s b proofs d.
+      returns2(noMoreThan, 13508462, s, True) -> not proves(proofs, d, boundFormula(s, b))
+proof
+  intro unbounded s b proofs d large
+  have sized : sizeAtMost(packetDiagonal, s) {
+    exists 13508462
+    split { exact the_packet_diagonal_has_13508462_atoms } { exact large }
+  }
+  exact (no_bound_at_the_packet_size_without_a_finite_cover unbounded)[packetDiagonal, s, b, proofs, d]
+    the_packet_diagonal_of_the_checker sized
+qed
+
+theorem spare_atoms_rule_out_a_finite_cover :
+  spareAtoms() -> not (exists u. coversAtoms(u))
+proof
+  intro spare finite
+  cases finite as [u covers]
+  cases spare[u] as [x leaf away]
+  exact away (covers[x] leaf)
+qed
+
 theorem no_bound_over_any_names_at_the_size_of_the_packet_diagonal :
   spareAtoms()
   -> forall g s b proofs d.
        returns1(packetGoedel, checkBase, g) -> sizeAtMost(g, s)
        -> not proves(proofs, d, boundFormula(s, b))
 proof
-  intro fresh g s b proofs d made sized proving
-  have mode : checkBase = checkBase \/ checkBase = checkMarkov { left reflexivity }
-  have tested : faithfulTests(checkBase) {
-    intro names proofs1 d1 goal tags verdict
-    exact recoding_preserves_both_proof_tests[names, checkBase, proofs1, d1, goal] tags verdict mode
-  }
-  cases the_fixed_diagonal[checkBase] the_logic_of_trees_with_evaluation_is_right_about_halting tested
-    as [g1 made1 concluding]
-  have same := evaluates_one_value made1 made
-  rewrite same in concluding
-  cases concluding as [neverProved withSpare]
-  cases withSpare fresh as [never neverHalts]
-  cases evaluated_or_not (the_evaluator_at_a_depth_decides[b, g, Nil]) as [v found run]
-  { have halting1 : halts(g) {
-      exists b v
-      exact run
-    }
-    exact never halting1
-  }
-  { find returns3(evalAt, b, Nil, g, None) as nothing
-    have quiet := a_small_program_without_a_value_at_the_depth_is_quiet sized nothing
-    cases quiet as [k run]
-    cases every_evaluation_is_proved_to_be_at_some_depth run as [height count proving1]
-    have premised := what_is_proved_citing_nothing_is_proved_whatever_is_cited proving1
-    have concluded :=
-      an_instance_and_a_proof_of_its_premise_prove_its_conclusion proving
-        the_bound_at_a_program[s, b, g] premised
-    exact neverProved[proofs, ImpE (AllE (Const g) d) ranProof(quietCode(s, b, g), True, height, count)]
-      concluded
-  }
+  intro fresh
+  exact no_bound_at_the_packet_size_without_a_finite_cover (spare_atoms_rule_out_a_finite_cover fresh)
 qed
 
 theorem no_bound_over_any_names_from_13508462_atoms_on :
@@ -69,14 +64,6 @@ theorem no_bound_over_any_names_from_13508462_atoms_on :
   -> forall s b proofs d.
        returns2(noMoreThan, 13508462, s, True) -> not proves(proofs, d, boundFormula(s, b))
 proof
-  intro fresh s b proofs d large
-  have sized : sizeAtMost(packetDiagonal, s) {
-    exists 13508462
-    split
-    { exact the_packet_diagonal_has_13508462_atoms }
-    { exact large }
-  }
-  exact
-    (no_bound_over_any_names_at_the_size_of_the_packet_diagonal fresh)[packetDiagonal, s, b, proofs, d]
-      the_packet_diagonal_of_the_checker sized
+  intro fresh
+  exact no_bound_from_13508462_atoms_without_a_finite_cover (spare_atoms_rule_out_a_finite_cover fresh)
 qed
