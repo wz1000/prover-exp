@@ -1,0 +1,1049 @@
+-- The standard model of arithmetic, in the logic of trees with
+-- evaluation.
+--
+-- A formula of Peano arithmetic is true of the numbers, its free variables
+-- given trees bs, when what standardOf makes of it is classically true
+-- there. Each term stands for a number; an equation is true when its
+-- sides stand for the same one, and the connectives and quantifiers do
+-- what they do classically, the quantifiers over the numerals. Truth so
+-- read is stable under double negation.
+
+import ../../../self/standard
+import classical
+
+define peanoTerm(s) := returns1(isPeanoTerm, s, True)
+
+define peanoFormula(p) := returns1(isPeanoFormula, p, True)
+
+define trueOfNumbers(bs, p) := exists q. returns1(standardOf, p, q) /\ classicallyTrue(bs, Nil, q)
+
+define numbersAlike(bs, p, cs, q) :=
+  (trueOfNumbers(bs, p) -> trueOfNumbers(cs, q)) /\ (trueOfNumbers(cs, q) -> trueOfNumbers(bs, p))
+
+notation assertedTerms(f, t) :=
+  [ Bound 0
+  , Const Nil
+  , Pair (Const App) (Pair (Const [Quote, f]) (Pair (Pair (Const Quote) (Pair t (Const Nil))) (Const Nil)))
+  , Const True
+  ]
+
+notation assertedOf(f, t) := Atomic Evaluates assertedTerms(f, t)
+
+-- Numbers.
+
+theorem a_tree_read_as_a_number_is_one : forall v. exists n. returns1(asNumber, v, n) /\ numeral(n)
+proof
+  intro v
+  cases isNumber_always_returns[v] as [w tested]
+  by_cases w = True as isTrue
+  { rewrite isTrue in tested
+    exists v
+    split
+    { evaluate }
+    { exact tested }
+  }
+  { exists 0
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+theorem a_numeral_is_read_as_itself : forall v. numeral(v) -> returns1(asNumber, v, v)
+proof
+  intro v isNumeral
+  evaluate
+qed
+
+theorem a_sum_of_numerals_is_one :
+  forall y. numeral(y) -> forall x. numeral(x) -> exists z. returns2(addition, x, y, z) /\ numeral(z)
+proof
+  intro y
+  induction y as former latter forFormer forLatter
+  { intro isNumeral x xNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    exists x
+    split
+    { evaluate }
+    { exact xNumeral }
+  }
+  { intro isNumeral x xNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have latterNumeral : numeral(latter) { evaluate }
+    cases (forLatter latterNumeral)[x] xNumeral as [z added zNumeral]
+    exists (S :: z)
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+theorem a_product_of_numerals_is_one :
+  forall y. numeral(y) -> forall x. numeral(x) -> exists z. returns2(multiplication, x, y, z) /\ numeral(z)
+proof
+  intro y
+  induction y as former latter forFormer forLatter
+  { intro isNumeral x xNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    exists 0
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { intro isNumeral x xNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have latterNumeral : numeral(latter) { evaluate }
+    cases (forLatter latterNumeral)[x] xNumeral as [z multiplied zNumeral]
+    cases (a_sum_of_numerals_is_one[x] xNumeral)[z] zNumeral as [w added wNumeral]
+    exists w
+    split
+    { evaluate }
+    { exact wNumeral }
+  }
+qed
+
+-- A term stands for a number, and what the translation makes of it for
+-- a closed term of that number, under the binder of the depth.
+
+define closesWell(s) :=
+  peanoTerm(s)
+  -> exists c.
+       returns1(termOf, s, c)
+       /\ (forall bs.
+             exists w n.
+               (forall d. returns3(valueIn, d :: bs, Nil, c, w))
+               /\ returns1(numberOf, w, n)
+               /\ returns2(numberAt, bs, s, n)
+               /\ numeral(n))
+
+define closesWellWithin(t) :=
+  closesWell(t)
+  /\ (forall a r. t = a :: r -> closesWell(a))
+  /\ (forall a b r. t = a :: b :: r -> closesWell(b))
+
+theorem a_term_closes_within : forall t. closesWellWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro isTerm
+      cases isTerm as [level testing]
+      symex testing depth 8 opaque isPeanoTerm
+      exists (Const 0)
+      split
+      { evaluate }
+      { intro bs
+        exists 0 0
+        split
+        { intro d evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headWell headFirst headSecond]
+    cases forTail as [tailWell tailFirst tailSecond]
+    split
+    { intro isTerm
+      cases isTerm as [level testing]
+      symex testing depth 8 opaque isPeanoTerm closed isNumber
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        exists (Pair (Const Number) (Bound (S :: one)))
+        split
+        { evaluate }
+        { intro bs
+          cases nth_returns[bs, one] as [entry looked]
+          cases a_tree_read_as_a_number_is_one[entry] as [n read nNumeral]
+          exists (Number :: entry) n
+          split
+          { intro d evaluate }
+          { split
+            { evaluate }
+            { split
+              { evaluate }
+              { exact nNumeral }
+            }
+          }
+        }
+      }
+      { have tailTerm : peanoTerm(tail) { evaluate }
+        cases tailWell tailTerm as [c made closing]
+        exists (Pair (Const S) c)
+        split
+        { evaluate }
+        { intro bs
+          cases closing[bs] as [w n valued numbered standing nNumeral]
+          exists (S :: w) (S :: n)
+          split
+          { intro d
+            have valuedD := valued[d]
+            evaluate
+          }
+          { split
+            { evaluate }
+            { split
+              { evaluate }
+              { evaluate }
+            }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneTerm : peanoTerm(one) { evaluate }
+        have twoTerm : peanoTerm(two) { evaluate }
+        cases (tailFirst isTail) oneTerm as [c1 made1 closing1]
+        cases (tailSecond isTail) twoTerm as [c2 made2 closing2]
+        exists (Pair (Const Plus) (Pair c1 (Pair c2 (Const Nil))))
+        split
+        { evaluate }
+        { intro bs
+          cases closing1[bs] as [w1 n1 valued1 numbered1 standing1 numeral1]
+          cases closing2[bs] as [w2 n2 valued2 numbered2 standing2 numeral2]
+          cases (a_sum_of_numerals_is_one[n2] numeral2)[n1] numeral1 as [z added zNumeral]
+          exists [Plus, w1, w2] z
+          split
+          { intro d
+            have valuedD1 := valued1[d]
+            have valuedD2 := valued2[d]
+            evaluate
+          }
+          { split
+            { evaluate }
+            { split
+              { evaluate }
+              { exact zNumeral }
+            }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneTerm : peanoTerm(one) { evaluate }
+        have twoTerm : peanoTerm(two) { evaluate }
+        cases (tailFirst isTail) oneTerm as [c1 made1 closing1]
+        cases (tailSecond isTail) twoTerm as [c2 made2 closing2]
+        exists (Pair (Const Times) (Pair c1 (Pair c2 (Const Nil))))
+        split
+        { evaluate }
+        { intro bs
+          cases closing1[bs] as [w1 n1 valued1 numbered1 standing1 numeral1]
+          cases closing2[bs] as [w2 n2 valued2 numbered2 standing2 numeral2]
+          cases (a_product_of_numerals_is_one[n2] numeral2)[n1] numeral1 as [z multiplied zNumeral]
+          exists [Times, w1, w2] z
+          split
+          { intro d
+            have valuedD1 := valued1[d]
+            have valuedD2 := valued2[d]
+            evaluate
+          }
+          { split
+            { evaluate }
+            { split
+              { evaluate }
+              { exact zNumeral }
+            }
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headWell
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem a_term_closes :
+  forall s.
+    peanoTerm(s)
+    -> exists c.
+         returns1(termOf, s, c)
+         /\ (forall bs.
+               exists w n.
+                 (forall d. returns3(valueIn, d :: bs, Nil, c, w))
+                 /\ returns1(numberOf, w, n)
+                 /\ returns2(numberAt, bs, s, n)
+                 /\ numeral(n))
+proof
+  intro s
+  cases a_term_closes_within[s] as [whole first second]
+  exact whole
+qed
+
+theorem a_term_stands_for_a_number :
+  forall s bs. peanoTerm(s) -> exists n. returns2(numberAt, bs, s, n) /\ numeral(n)
+proof
+  intro s bs isTerm
+  cases a_term_closes isTerm as [c made closing]
+  cases closing[bs] as [w n valued numbered standing nNumeral]
+  exists n
+  split
+  { exact standing }
+  { exact nNumeral }
+qed
+
+-- That a function returns True for what a term stands for, the term
+-- under the binder of the depth of the evaluation: classically true
+-- exactly when the function returns True.
+
+theorem an_assertion_is_shaped : forall f t. exists q. returns2(asserting, f, t, q) /\ shaped(q)
+proof
+  intro f t
+  exists (Ex (assertedOf(f, t)))
+  split
+  { evaluate }
+  { evaluate }
+qed
+
+theorem an_assertion_is_classically_true_when_it_holds :
+  forall bs f t v w q.
+    (forall d. returns3(valueIn, d :: bs, Nil, t, v)) -> returns1(f, v, w)
+    -> returns2(asserting, f, t, q)
+    -> (classicallyTrue(bs, Nil, q) -> w = True) /\ (w = True -> classicallyTrue(bs, Nil, q))
+proof
+  intro bs f t v w q valued ran
+  have madeQ : returns2(asserting, f, t, Ex (assertedOf(f, t))) { evaluate }
+  intro made
+  have same := evaluates_one_value made madeQ
+  rewrite same
+  have shapedA : shaped(assertedOf(f, t)) { evaluate }
+  cases
+      an_existential_is_classically_true_when_its_body_is_not_false_of_each[
+        bs, Nil, assertedOf(f, t)]
+        shapedA
+    as [forthEx backEx]
+  have atEach :
+    forall d.
+      (classicallyTrue(d :: bs, Nil, assertedOf(f, t))
+         -> not not Eval d Nil (App (Quote f) (Quote v)) True)
+      /\ (Eval d Nil (App (Quote f) (Quote v)) True
+          -> classicallyTrue(d :: bs, Nil, assertedOf(f, t))) {
+    intro d
+    have valuedD := valued[d]
+    have valuesD :
+      returns3(valuesIn, d :: bs, Nil, assertedTerms(f, t), [d, Nil, App (Quote f) (Quote v), True]) {
+      evaluate
+    }
+    cases
+        an_evaluation_is_true_when_it_holds[
+          d :: bs, Nil, assertedTerms(f, t), d, Nil, App (Quote f) (Quote v), True]
+          valuesD
+      as [forthE backE]
+    cases
+        a_predicate_is_classically_true_when_it_is_not_false[
+          d :: bs, Nil, Evaluates, assertedTerms(f, t)]
+          shapedA
+      as [forthP backP]
+    split
+    { intro claimed notRun
+      apply (forthP claimed)
+      intro trueA
+      exact notRun (forthE trueA)
+    }
+    { intro run
+      apply backP
+      intro notTrue
+      exact notTrue (backE run)
+    }
+  }
+  split
+  { intro claimed
+    have notNone := forthEx claimed
+    by_cases w = True as isTrue
+    { exact isTrue }
+    { exfalso
+      apply notNone
+      intro d claimedA
+      cases atEach[d] as [forthD backD]
+      apply (forthD claimedA)
+      intro run
+      have holds : returns1(f, v, True) {
+        exists d
+        exact run
+      }
+      have sameW := evaluates_one_value ran holds
+      exact isTrue sameW
+    }
+  }
+  { intro isTrue
+    rewrite isTrue in ran
+    cases ran as [k run]
+    apply backEx
+    intro none
+    cases atEach[k] as [forthK backK]
+    exact none[k] (backK run)
+  }
+qed
+
+-- The guard of a quantifier holds of the numerals.
+theorem the_guard_is_classically_true_of_the_numerals :
+  forall bs x q.
+    returns2(asserting, isNumber, Bound 1, q)
+    -> (classicallyTrue(x :: bs, Nil, q) -> numeral(x)) /\ (numeral(x) -> classicallyTrue(x :: bs, Nil, q))
+proof
+  intro bs x q made
+  have valued : forall d. returns3(valueIn, d :: x :: bs, Nil, Bound 1, x) {
+    intro d
+    evaluate
+  }
+  cases isNumber_always_returns[x] as [w tested]
+  cases an_assertion_is_classically_true_when_it_holds[x :: bs, isNumber, Bound 1, x, w, q] valued tested made
+    as [forth back]
+  split
+  { intro claimed
+    have isTrue := forth claimed
+    rewrite isTrue in tested
+    exact tested
+  }
+  { intro isNumeral
+    have same := evaluates_one_value tested isNumeral
+    exact back same
+  }
+qed
+
+-- What the translation makes of a formula of arithmetic is shaped.
+
+define translatesWell(p) := peanoFormula(p) -> exists q. returns1(standardOf, p, q) /\ shaped(q)
+
+define translatesWellWithin(t) :=
+  translatesWell(t)
+  /\ (forall a r. t = a :: r -> translatesWell(a))
+  /\ (forall a b r. t = a :: b :: r -> translatesWell(b))
+
+theorem the_translation_of_a_formula_within : forall t. translatesWellWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro isFormula
+      cases isFormula as [level testing]
+      symex testing depth 8 opaque isPeanoFormula closed isPeanoTerm
+      exists Bot
+      split
+      { evaluate }
+      { evaluate }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headWell headFirst headSecond]
+    cases forTail as [tailWell tailFirst tailSecond]
+    split
+    { intro isFormula
+      cases isFormula as [level testing]
+      symex testing depth 8 opaque isPeanoFormula closed isPeanoTerm
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneTerm : peanoTerm(one) { evaluate }
+        have twoTerm : peanoTerm(two) { evaluate }
+        cases a_term_closes oneTerm as [c1 made1 closing1]
+        cases a_term_closes twoTerm as [c2 made2 closing2]
+        cases an_assertion_is_shaped[sameNumber, Pair c1 c2] as [q madeQ shapedQ]
+        exists q
+        split
+        { evaluate }
+        { exact shapedQ }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        have twoFormula : peanoFormula(two) { evaluate }
+        cases (tailFirst isTail) oneFormula as [q1 made1 shaped1]
+        cases (tailSecond isTail) twoFormula as [q2 made2 shaped2]
+        exists (Imp q1 q2)
+        split
+        { evaluate }
+        { evaluate }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        have twoFormula : peanoFormula(two) { evaluate }
+        cases (tailFirst isTail) oneFormula as [q1 made1 shaped1]
+        cases (tailSecond isTail) twoFormula as [q2 made2 shaped2]
+        exists (And q1 q2)
+        split
+        { evaluate }
+        { evaluate }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        have twoFormula : peanoFormula(two) { evaluate }
+        cases (tailFirst isTail) oneFormula as [q1 made1 shaped1]
+        cases (tailSecond isTail) twoFormula as [q2 made2 shaped2]
+        exists (Or q1 q2)
+        split
+        { evaluate }
+        { evaluate }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        cases (tailFirst isTail) oneFormula as [q1 made1 shaped1]
+        cases an_assertion_is_shaped[isNumber, Bound 1] as [g madeG shapedG]
+        exists (All (Imp g q1))
+        split
+        { evaluate }
+        { evaluate }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        cases (tailFirst isTail) oneFormula as [q1 made1 shaped1]
+        cases an_assertion_is_shaped[isNumber, Bound 1] as [g madeG shapedG]
+        exists (Ex (And g q1))
+        split
+        { evaluate }
+        { evaluate }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headWell
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem the_translation_of_a_formula :
+  forall p. peanoFormula(p) -> exists q. returns1(standardOf, p, q) /\ shaped(q)
+proof
+  intro p
+  cases the_translation_of_a_formula_within[p] as [whole first second]
+  exact whole
+qed
+
+theorem truth_of_numbers_is_classical_truth_of_the_translation :
+  forall bs p q.
+    returns1(standardOf, p, q)
+    -> (trueOfNumbers(bs, p) -> classicallyTrue(bs, Nil, q))
+       /\ (classicallyTrue(bs, Nil, q) -> trueOfNumbers(bs, p))
+proof
+  intro bs p q made
+  split
+  { intro claimed
+    cases claimed as [q1 made1 true1]
+    have same := evaluates_one_value made1 made
+    rewrite same in true1
+    exact true1
+  }
+  { intro isTrue
+    exists q
+    split
+    { exact made }
+    { exact isTrue }
+  }
+qed
+
+-- Tarski's clauses, the quantifiers over the numerals.
+
+theorem an_equation_is_true_of_numbers_when_its_sides_are_one_number :
+  forall bs s t.
+    peanoTerm(s) -> peanoTerm(t)
+    -> (trueOfNumbers(bs, Equal s t)
+          -> exists n. returns2(numberAt, bs, s, n) /\ returns2(numberAt, bs, t, n))
+       /\ ((exists n. returns2(numberAt, bs, s, n) /\ returns2(numberAt, bs, t, n))
+           -> trueOfNumbers(bs, Equal s t))
+proof
+  intro bs s t sTerm tTerm
+  cases a_term_closes sTerm as [c1 made1 closing1]
+  cases a_term_closes tTerm as [c2 made2 closing2]
+  cases closing1[bs] as [w1 n1 valued1 numbered1 standing1 numeral1]
+  cases closing2[bs] as [w2 n2 valued2 numbered2 standing2 numeral2]
+  cases an_assertion_is_shaped[sameNumber, Pair c1 c2] as [q madeQ shapedQ]
+  have made : returns1(standardOf, Equal s t, q) { evaluate }
+  have valued : forall d. returns3(valueIn, d :: bs, Nil, Pair c1 c2, w1 :: w2) {
+    intro d
+    have valuedD1 := valued1[d]
+    have valuedD2 := valued2[d]
+    evaluate
+  }
+  cases truth_of_numbers_is_classical_truth_of_the_translation[bs, Equal s t, q] made
+    as [forth back]
+  by_cases n1 = n2 as sameNumbers
+  { rewrite <- sameNumbers in standing2
+    rewrite <- sameNumbers in numbered2
+    have compared : returns1(sameNumber, w1 :: w2, True) { evaluate }
+    cases
+        an_assertion_is_classically_true_when_it_holds[
+          bs, sameNumber, Pair c1 c2, w1 :: w2, True, q]
+          valued compared madeQ
+      as [forthQ backQ]
+    split
+    { intro claimed
+      exists n1
+      split
+      { exact standing1 }
+      { exact standing2 }
+    }
+    { intro equal
+      apply back
+      apply backQ
+      reflexivity
+    }
+  }
+  { have compared : returns1(sameNumber, w1 :: w2, False) { evaluate }
+    cases
+        an_assertion_is_classically_true_when_it_holds[
+          bs, sameNumber, Pair c1 c2, w1 :: w2, False, q]
+          valued compared madeQ
+      as [forthQ backQ]
+    split
+    { intro claimed
+      have never := forthQ (forth claimed)
+      contradiction
+    }
+    { intro equal
+      cases equal as [n standsS standsT]
+      have same1 := evaluates_one_value standing1 standsS
+      have same2 := evaluates_one_value standing2 standsT
+      exfalso
+      apply sameNumbers
+      rewrite same1
+      rewrite same2
+      reflexivity
+    }
+  }
+qed
+
+theorem falsity_is_not_true_of_numbers : forall bs. not trueOfNumbers(bs, Bot)
+proof
+  intro bs claimed
+  have made : returns1(standardOf, Bot, Bot) { evaluate }
+  cases truth_of_numbers_is_classical_truth_of_the_translation[bs, Bot, Bot] made as [forth back]
+  exact what_is_false_is_not_classically_true[bs, Nil] (forth claimed)
+qed
+
+theorem an_implication_is_true_of_numbers_when_it_passes_on :
+  forall bs a b.
+    peanoFormula(a) -> peanoFormula(b)
+    -> (trueOfNumbers(bs, Imp a b) -> trueOfNumbers(bs, a) -> trueOfNumbers(bs, b))
+       /\ ((trueOfNumbers(bs, a) -> trueOfNumbers(bs, b)) -> trueOfNumbers(bs, Imp a b))
+proof
+  intro bs a b isA isB
+  cases the_translation_of_a_formula isA as [qa madeA shapedA]
+  cases the_translation_of_a_formula isB as [qb madeB shapedB]
+  have made : returns1(standardOf, Imp a b, Imp qa qb) { evaluate }
+  cases truth_of_numbers_is_classical_truth_of_the_translation[bs, a, qa] madeA as [forthA backA]
+  cases truth_of_numbers_is_classical_truth_of_the_translation[bs, b, qb] madeB as [forthB backB]
+  cases truth_of_numbers_is_classical_truth_of_the_translation[bs, Imp a b, Imp qa qb] made
+    as [forth back]
+  cases an_implication_is_classically_true_when_it_passes_on[bs, Nil, qa, qb] shapedA shapedB
+    as [outImp inImp]
+  split
+  { intro claimed claimedA
+    exact backB (outImp (forth claimed) (forthA claimedA))
+  }
+  { intro passing
+    apply back
+    apply inImp
+    intro trueA
+    exact forthB (passing (backA trueA))
+  }
+qed
+
+theorem a_conjunction_is_true_of_numbers_when_both_are :
+  forall bs a b.
+    peanoFormula(a) -> peanoFormula(b)
+    -> (trueOfNumbers(bs, And a b) -> trueOfNumbers(bs, a) /\ trueOfNumbers(bs, b))
+       /\ (trueOfNumbers(bs, a) -> trueOfNumbers(bs, b) -> trueOfNumbers(bs, And a b))
+proof
+  intro bs a b isA isB
+  cases the_translation_of_a_formula isA as [qa madeA shapedA]
+  cases the_translation_of_a_formula isB as [qb madeB shapedB]
+  have made : returns1(standardOf, And a b, And qa qb) { evaluate }
+  cases truth_of_numbers_is_classical_truth_of_the_translation[bs, a, qa] madeA as [forthA backA]
+  cases truth_of_numbers_is_classical_truth_of_the_translation[bs, b, qb] madeB as [forthB backB]
+  cases truth_of_numbers_is_classical_truth_of_the_translation[bs, And a b, And qa qb] made
+    as [forth back]
+  cases a_conjunction_is_classically_true_when_both_are[bs, Nil, qa, qb] shapedA shapedB
+    as [outAnd inAnd]
+  split
+  { intro claimed
+    cases outAnd (forth claimed) as [trueA trueB]
+    split
+    { exact backA trueA }
+    { exact backB trueB }
+  }
+  { intro claimedA claimedB
+    exact back (inAnd (forthA claimedA) (forthB claimedB))
+  }
+qed
+
+theorem a_disjunction_is_true_of_numbers_when_the_two_are_not_both_false :
+  forall bs a b.
+    peanoFormula(a) -> peanoFormula(b)
+    -> (trueOfNumbers(bs, Or a b)
+          -> not (not trueOfNumbers(bs, a) /\ not trueOfNumbers(bs, b)))
+       /\ (not (not trueOfNumbers(bs, a) /\ not trueOfNumbers(bs, b))
+           -> trueOfNumbers(bs, Or a b))
+proof
+  intro bs a b isA isB
+  cases the_translation_of_a_formula isA as [qa madeA shapedA]
+  cases the_translation_of_a_formula isB as [qb madeB shapedB]
+  have made : returns1(standardOf, Or a b, Or qa qb) { evaluate }
+  cases truth_of_numbers_is_classical_truth_of_the_translation[bs, a, qa] madeA as [forthA backA]
+  cases truth_of_numbers_is_classical_truth_of_the_translation[bs, b, qb] madeB as [forthB backB]
+  cases truth_of_numbers_is_classical_truth_of_the_translation[bs, Or a b, Or qa qb] made
+    as [forth back]
+  cases
+      a_disjunction_is_classically_true_when_the_two_are_not_both_false[bs, Nil, qa, qb]
+        shapedA shapedB
+    as [outOr inOr]
+  split
+  { intro claimed neither
+    cases neither as [notA notB]
+    apply (outOr (forth claimed))
+    split
+    { intro trueA
+      exact notA (backA trueA)
+    }
+    { intro trueB
+      exact notB (backB trueB)
+    }
+  }
+  { intro notNeither
+    apply back
+    apply inOr
+    intro neither
+    cases neither as [notA notB]
+    apply notNeither
+    split
+    { intro claimedA
+      exact notA (forthA claimedA)
+    }
+    { intro claimedB
+      exact notB (forthB claimedB)
+    }
+  }
+qed
+
+theorem a_universal_is_true_of_numbers_when_its_body_is_of_each_numeral :
+  forall bs a.
+    peanoFormula(a)
+    -> (trueOfNumbers(bs, All a) -> forall x. numeral(x) -> trueOfNumbers(x :: bs, a))
+       /\ ((forall x. numeral(x) -> trueOfNumbers(x :: bs, a)) -> trueOfNumbers(bs, All a))
+proof
+  intro bs a isA
+  cases the_translation_of_a_formula isA as [qa madeA shapedA]
+  cases an_assertion_is_shaped[isNumber, Bound 1] as [g madeG shapedG]
+  have made : returns1(standardOf, All a, All (Imp g qa)) { evaluate }
+  have shapedImp : shaped(Imp g qa) { evaluate }
+  cases truth_of_numbers_is_classical_truth_of_the_translation[bs, All a, All (Imp g qa)] made
+    as [forth back]
+  cases a_universal_is_classically_true_when_its_body_is_of_each[bs, Nil, Imp g qa] shapedImp
+    as [outAll inAll]
+  split
+  { intro claimed x isNumeral
+    have each := outAll (forth claimed)
+    cases an_implication_is_classically_true_when_it_passes_on[x :: bs, Nil, g, qa] shapedG shapedA
+      as [outImp inImp]
+    cases the_guard_is_classically_true_of_the_numerals[bs, x, g] madeG as [guardOut guardIn]
+    cases truth_of_numbers_is_classical_truth_of_the_translation[x :: bs, a, qa] madeA
+      as [forthA backA]
+    exact backA (outImp each[x] (guardIn isNumeral))
+  }
+  { intro each
+    apply back
+    apply inAll
+    intro x
+    cases an_implication_is_classically_true_when_it_passes_on[x :: bs, Nil, g, qa] shapedG shapedA
+      as [outImp inImp]
+    cases the_guard_is_classically_true_of_the_numerals[bs, x, g] madeG as [guardOut guardIn]
+    cases truth_of_numbers_is_classical_truth_of_the_translation[x :: bs, a, qa] madeA
+      as [forthA backA]
+    apply inImp
+    intro guarded
+    exact forthA (each[x] (guardOut guarded))
+  }
+qed
+
+theorem an_existential_is_true_of_numbers_when_its_body_is_not_false_of_each_numeral :
+  forall bs a.
+    peanoFormula(a)
+    -> (trueOfNumbers(bs, Ex a) -> not (forall x. numeral(x) -> not trueOfNumbers(x :: bs, a)))
+       /\ (not (forall x. numeral(x) -> not trueOfNumbers(x :: bs, a)) -> trueOfNumbers(bs, Ex a))
+proof
+  intro bs a isA
+  cases the_translation_of_a_formula isA as [qa madeA shapedA]
+  cases an_assertion_is_shaped[isNumber, Bound 1] as [g madeG shapedG]
+  have made : returns1(standardOf, Ex a, Ex (And g qa)) { evaluate }
+  have shapedAnd : shaped(And g qa) { evaluate }
+  cases truth_of_numbers_is_classical_truth_of_the_translation[bs, Ex a, Ex (And g qa)] made
+    as [forth back]
+  cases
+      an_existential_is_classically_true_when_its_body_is_not_false_of_each[bs, Nil, And g qa]
+        shapedAnd
+    as [outEx inEx]
+  split
+  { intro claimed none
+    apply (outEx (forth claimed))
+    intro x both1
+    cases a_conjunction_is_classically_true_when_both_are[x :: bs, Nil, g, qa] shapedG shapedA
+      as [outAnd inAnd]
+    cases the_guard_is_classically_true_of_the_numerals[bs, x, g] madeG as [guardOut guardIn]
+    cases truth_of_numbers_is_classical_truth_of_the_translation[x :: bs, a, qa] madeA
+      as [forthA backA]
+    cases outAnd both1 as [guarded trueA]
+    exact none[x] (guardOut guarded) (backA trueA)
+  }
+  { intro notNone
+    apply back
+    apply inEx
+    intro none
+    apply notNone
+    intro x isNumeral claimedA
+    cases a_conjunction_is_classically_true_when_both_are[x :: bs, Nil, g, qa] shapedG shapedA
+      as [outAnd inAnd]
+    cases the_guard_is_classically_true_of_the_numerals[bs, x, g] madeG as [guardOut guardIn]
+    cases truth_of_numbers_is_classical_truth_of_the_translation[x :: bs, a, qa] madeA
+      as [forthA backA]
+    exact none[x] (inAnd (guardIn isNumeral) (forthA claimedA))
+  }
+qed
+
+-- Truth of numbers is stable: what is not false is true.
+theorem truth_of_numbers_is_stable :
+  forall bs p. peanoFormula(p) -> not not trueOfNumbers(bs, p) -> trueOfNumbers(bs, p)
+proof
+  intro bs p isP notNot
+  cases the_translation_of_a_formula isP as [q made shapedQ]
+  cases truth_of_numbers_is_classical_truth_of_the_translation[bs, p, q] made as [forth back]
+  apply back
+  apply classical_truth_is_stable[q, bs, Nil] shapedQ
+  intro notQ
+  apply notNot
+  intro claimed
+  exact notQ (forth claimed)
+qed
+
+-- Formulas true of numbers together, from their parts: for two
+-- assignments and two formulas of one form.
+
+theorem equations_are_alike_of_numbers :
+  forall bs cs s t s2 t2 n m.
+    peanoTerm(s) -> peanoTerm(t) -> peanoTerm(s2) -> peanoTerm(t2)
+    -> returns2(numberAt, bs, s, n) -> returns2(numberAt, cs, s2, n)
+    -> returns2(numberAt, bs, t, m) -> returns2(numberAt, cs, t2, m)
+    -> numbersAlike(bs, Equal s t, cs, Equal s2 t2)
+proof
+  intro bs cs s t s2 t2 n m isS isT isS2 isT2 numberS numberS2 numberT numberT2
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[bs, s, t] isS isT
+    as [outE inE]
+  cases an_equation_is_true_of_numbers_when_its_sides_are_one_number[cs, s2, t2] isS2 isT2
+    as [outE2 inE2]
+  split
+  { intro claimed
+    cases outE claimed as [k standsS standsT]
+    have same1 := evaluates_one_value numberS standsS
+    have same2 := evaluates_one_value numberT standsT
+    rewrite same1 in numberS2
+    rewrite same2 in numberT2
+    apply inE2
+    exists k
+    split
+    { exact numberS2 }
+    { exact numberT2 }
+  }
+  { intro claimed
+    cases outE2 claimed as [k standsS standsT]
+    have same1 := evaluates_one_value numberS2 standsS
+    have same2 := evaluates_one_value numberT2 standsT
+    rewrite same1 in numberS
+    rewrite same2 in numberT
+    apply inE
+    exists k
+    split
+    { exact numberS }
+    { exact numberT }
+  }
+qed
+
+theorem falsity_is_alike_of_numbers : forall bs cs. numbersAlike(bs, Bot, cs, Bot)
+proof
+  intro bs cs
+  split
+  { intro claimed
+    have never := falsity_is_not_true_of_numbers[bs] claimed
+    contradiction
+  }
+  { intro claimed
+    have never := falsity_is_not_true_of_numbers[cs] claimed
+    contradiction
+  }
+qed
+
+theorem implications_are_alike_of_numbers :
+  forall bs cs a b c e.
+    peanoFormula(a) -> peanoFormula(b) -> peanoFormula(c) -> peanoFormula(e)
+    -> numbersAlike(bs, a, cs, c) -> numbersAlike(bs, b, cs, e)
+    -> numbersAlike(bs, Imp a b, cs, Imp c e)
+proof
+  intro bs cs a b c e isA isB isC isE alikeA alikeB
+  cases alikeA as [forthA backA]
+  cases alikeB as [forthB backB]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[bs, a, b] isA isB as [outAB inAB]
+  cases an_implication_is_true_of_numbers_when_it_passes_on[cs, c, e] isC isE as [outCE inCE]
+  split
+  { intro claimed
+    apply inCE
+    intro trueC
+    exact forthB (outAB claimed (backA trueC))
+  }
+  { intro claimed
+    apply inAB
+    intro trueA
+    exact backB (outCE claimed (forthA trueA))
+  }
+qed
+
+theorem conjunctions_are_alike_of_numbers :
+  forall bs cs a b c e.
+    peanoFormula(a) -> peanoFormula(b) -> peanoFormula(c) -> peanoFormula(e)
+    -> numbersAlike(bs, a, cs, c) -> numbersAlike(bs, b, cs, e)
+    -> numbersAlike(bs, And a b, cs, And c e)
+proof
+  intro bs cs a b c e isA isB isC isE alikeA alikeB
+  cases alikeA as [forthA backA]
+  cases alikeB as [forthB backB]
+  cases a_conjunction_is_true_of_numbers_when_both_are[bs, a, b] isA isB as [outAB inAB]
+  cases a_conjunction_is_true_of_numbers_when_both_are[cs, c, e] isC isE as [outCE inCE]
+  split
+  { intro claimed
+    cases outAB claimed as [trueA trueB]
+    exact inCE (forthA trueA) (forthB trueB)
+  }
+  { intro claimed
+    cases outCE claimed as [trueC trueE]
+    exact inAB (backA trueC) (backB trueE)
+  }
+qed
+
+theorem disjunctions_are_alike_of_numbers :
+  forall bs cs a b c e.
+    peanoFormula(a) -> peanoFormula(b) -> peanoFormula(c) -> peanoFormula(e)
+    -> numbersAlike(bs, a, cs, c) -> numbersAlike(bs, b, cs, e)
+    -> numbersAlike(bs, Or a b, cs, Or c e)
+proof
+  intro bs cs a b c e isA isB isC isE alikeA alikeB
+  cases alikeA as [forthA backA]
+  cases alikeB as [forthB backB]
+  cases a_disjunction_is_true_of_numbers_when_the_two_are_not_both_false[bs, a, b] isA isB
+    as [outAB inAB]
+  cases a_disjunction_is_true_of_numbers_when_the_two_are_not_both_false[cs, c, e] isC isE
+    as [outCE inCE]
+  split
+  { intro claimed
+    apply inCE
+    intro neither
+    cases neither as [notC notE]
+    apply (outAB claimed)
+    split
+    { intro trueA
+      exact notC (forthA trueA)
+    }
+    { intro trueB
+      exact notE (forthB trueB)
+    }
+  }
+  { intro claimed
+    apply inAB
+    intro neither
+    cases neither as [notA notB]
+    apply (outCE claimed)
+    split
+    { intro trueC
+      exact notA (backA trueC)
+    }
+    { intro trueE
+      exact notB (backB trueE)
+    }
+  }
+qed
+
+theorem universals_are_alike_of_numbers :
+  forall bs cs a c.
+    peanoFormula(a) -> peanoFormula(c)
+    -> (forall x. numeral(x) -> numbersAlike(x :: bs, a, x :: cs, c))
+    -> numbersAlike(bs, All a, cs, All c)
+proof
+  intro bs cs a c isA isC alike
+  cases a_universal_is_true_of_numbers_when_its_body_is_of_each_numeral[bs, a] isA as [outA inA]
+  cases a_universal_is_true_of_numbers_when_its_body_is_of_each_numeral[cs, c] isC as [outC inC]
+  split
+  { intro claimed
+    apply inC
+    intro x isNumeral
+    cases alike[x] isNumeral as [forth back]
+    exact forth ((outA claimed)[x] isNumeral)
+  }
+  { intro claimed
+    apply inA
+    intro x isNumeral
+    cases alike[x] isNumeral as [forth back]
+    exact back ((outC claimed)[x] isNumeral)
+  }
+qed
+
+theorem existentials_are_alike_of_numbers :
+  forall bs cs a c.
+    peanoFormula(a) -> peanoFormula(c)
+    -> (forall x. numeral(x) -> numbersAlike(x :: bs, a, x :: cs, c))
+    -> numbersAlike(bs, Ex a, cs, Ex c)
+proof
+  intro bs cs a c isA isC alike
+  cases
+      an_existential_is_true_of_numbers_when_its_body_is_not_false_of_each_numeral[bs, a] isA
+    as [outA inA]
+  cases
+      an_existential_is_true_of_numbers_when_its_body_is_not_false_of_each_numeral[cs, c] isC
+    as [outC inC]
+  split
+  { intro claimed
+    apply inC
+    intro none
+    apply (outA claimed)
+    intro x isNumeral trueA
+    cases alike[x] isNumeral as [forth back]
+    exact none[x] isNumeral (forth trueA)
+  }
+  { intro claimed
+    apply inA
+    intro none
+    apply (outC claimed)
+    intro x isNumeral trueC
+    cases alike[x] isNumeral as [forth back]
+    exact none[x] isNumeral (back trueC)
+  }
+qed

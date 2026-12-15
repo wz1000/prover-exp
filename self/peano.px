@@ -1,0 +1,180 @@
+-- Peano arithmetic, and a checker for its proofs.
+--
+-- The system is Kleene's formal number theory (S. C. Kleene, Introduction
+-- to Metamathematics, 1952, section 19), with not A read as A -> Bot:
+--
+--   1a  A -> (B -> A)
+--   1b  (A -> B) -> ((A -> (B -> C)) -> (A -> C))
+--   2   from A and A -> B, B
+--   3   A -> (B -> A & B)
+--   4a  A & B -> A                    4b  A & B -> B
+--   5a  A -> A v B                    5b  B -> A v B
+--   6   (A -> C) -> ((B -> C) -> (A v B -> C))
+--   7   (A -> B) -> ((A -> not B) -> not A)
+--   8   not not A -> A
+--   9   from C -> A(x), C -> forall x A(x)      (x not free in C)
+--   10  forall x A(x) -> A(t)
+--   11  A(t) -> exists x A(x)
+--   12  from A(x) -> C, exists x A(x) -> C      (x not free in C)
+--   13  A(0) & forall x (A(x) -> A(x')) -> forall x A(x)
+--   14  a' = b' -> a = b                  15  not a' = 0
+--   16  a = b -> (a = c -> b = c)         17  a = b -> a' = b'
+--   18  a + 0 = a                         19  a + b' = (a + b)'
+--   20  a * 0 = 0                         21  a * b' = a * b + a
+--
+-- 13 is Kleene's induction postulate with forall x A(x) for A(x), which
+-- gives his by 10 and follows from his by 9. Variables are numbers of
+-- binders (de Bruijn): Var i under k binders is bound if i < k and
+-- otherwise the free variable i - k; a, b, c are Var 0, Var 1, Var 2. So
+-- in 9 and 12 x is Var 0 and C is moved up one to leave it free, and
+-- A(t) puts t for Var 0, which no binder can capture.
+--
+--   term    ::= Var i | 0 | S :: t | Plus s t | Times s t
+--   formula ::= Equal s t | Bot | Imp p q | And p q | Or p q | All p | Ex p
+--
+-- A proof is a tree of the postulates: P2 major minor, P9 c premise and
+-- P12 c premise for the rules, and the axioms with their formulas and
+-- terms, such as P10 a t or P18. The checker returns Some of what a proof
+-- proves, and None for any other tree.
+
+import formula
+
+def rec addition = fun m n -> case n of { 0 -> m ; S :: k -> S :: addition m k }
+
+def rec multiplication = fun m n -> case n of { 0 -> 0 ; S :: k -> addition (multiplication m k) m }
+
+def rec isPeanoTerm = fun s ->
+  case s of
+    { Var i -> isNumber i
+    ; S :: t -> isPeanoTerm t
+    ; Plus a b -> both (isPeanoTerm a) (isPeanoTerm b)
+    ; Times a b -> both (isPeanoTerm a) (isPeanoTerm b)
+    ; 0 -> True
+    ; _ -> False
+    }
+
+def rec isPeanoFormula = fun p ->
+  case p of
+    { Equal s t -> both (isPeanoTerm s) (isPeanoTerm t)
+    ; Imp a b -> both (isPeanoFormula a) (isPeanoFormula b)
+    ; And a b -> both (isPeanoFormula a) (isPeanoFormula b)
+    ; Or a b -> both (isPeanoFormula a) (isPeanoFormula b)
+    ; All a -> isPeanoFormula a
+    ; Ex a -> isPeanoFormula a
+    ; Bot -> True
+    ; _ -> False
+    }
+
+-- A term under k more binders.
+def rec liftTerm = fun k s ->
+  case s of
+    { Var i -> Var (add k i)
+    ; S :: t -> S :: liftTerm k t
+    ; Plus a b -> Plus (liftTerm k a) (liftTerm k b)
+    ; Times a b -> Times (liftTerm k a) (liftTerm k b)
+    ; _ -> s
+    }
+
+-- A term under k binders, its free variables moved up one.
+def rec shiftTerm = fun k s ->
+  case s of
+    { Var i -> if less i k then s else Var (S :: i)
+    ; S :: t -> S :: shiftTerm k t
+    ; Plus a b -> Plus (shiftTerm k a) (shiftTerm k b)
+    ; Times a b -> Times (shiftTerm k a) (shiftTerm k b)
+    ; _ -> s
+    }
+
+def rec shiftFormula = fun k p ->
+  case p of
+    { Equal s t -> Equal (shiftTerm k s) (shiftTerm k t)
+    ; Imp a b -> Imp (shiftFormula k a) (shiftFormula k b)
+    ; And a b -> And (shiftFormula k a) (shiftFormula k b)
+    ; Or a b -> Or (shiftFormula k a) (shiftFormula k b)
+    ; All a -> All (shiftFormula (S :: k) a)
+    ; Ex a -> Ex (shiftFormula (S :: k) a)
+    ; _ -> p
+    }
+
+-- A term under k binders, with u for the free variable 0 and the free
+-- variables past it moved down one.
+def rec substTerm = fun u k s ->
+  case s of
+    { Var i ->
+        if i == k
+          then liftTerm k u
+          else if less i k then s else (case i of { S :: j -> Var j ; _ -> s })
+    ; S :: t -> S :: substTerm u k t
+    ; Plus a b -> Plus (substTerm u k a) (substTerm u k b)
+    ; Times a b -> Times (substTerm u k a) (substTerm u k b)
+    ; _ -> s
+    }
+
+def rec substFormula = fun u k p ->
+  case p of
+    { Equal s t -> Equal (substTerm u k s) (substTerm u k t)
+    ; Imp a b -> Imp (substFormula u k a) (substFormula u k b)
+    ; And a b -> And (substFormula u k a) (substFormula u k b)
+    ; Or a b -> Or (substFormula u k a) (substFormula u k b)
+    ; All a -> All (substFormula u (S :: k) a)
+    ; Ex a -> Ex (substFormula u (S :: k) a)
+    ; _ -> p
+    }
+
+-- The axioms, each built from its formulas and terms.
+def postulate = fun d ->
+  case d of
+    { P1a a b -> Some (Imp a (Imp b a))
+    ; P1b a b c -> Some (Imp (Imp a b) (Imp (Imp a (Imp b c)) (Imp a c)))
+    ; P3 a b -> Some (Imp a (Imp b (And a b)))
+    ; P4a a b -> Some (Imp (And a b) a)
+    ; P4b a b -> Some (Imp (And a b) b)
+    ; P5a a b -> Some (Imp a (Or a b))
+    ; P5b a b -> Some (Imp b (Or a b))
+    ; P6 a b c -> Some (Imp (Imp a c) (Imp (Imp b c) (Imp (Or a b) c)))
+    ; P7 a b -> Some (Imp (Imp a b) (Imp (Imp a (Imp b Bot)) (Imp a Bot)))
+    ; P8 a -> Some (Imp (Imp (Imp a Bot) Bot) a)
+    ; P10 a t -> if isPeanoTerm t then Some (Imp (All a) (substFormula t 0 a)) else None
+    ; P11 a t -> if isPeanoTerm t then Some (Imp (substFormula t 0 a) (Ex a)) else None
+    ; P13 a ->
+        Some
+          (Imp
+            (And (substFormula 0 0 a) (All (Imp a (substFormula (S :: Var 0) 0 (shiftFormula 1 a)))))
+            (All a))
+    ; P14 -> Some (Imp (Equal (S :: Var 0) (S :: Var 1)) (Equal (Var 0) (Var 1)))
+    ; P15 -> Some (Imp (Equal (S :: Var 0) 0) Bot)
+    ; P16 -> Some (Imp (Equal (Var 0) (Var 1)) (Imp (Equal (Var 0) (Var 2)) (Equal (Var 1) (Var 2))))
+    ; P17 -> Some (Imp (Equal (Var 0) (Var 1)) (Equal (S :: Var 0) (S :: Var 1)))
+    ; P18 -> Some (Equal (Plus (Var 0) 0) (Var 0))
+    ; P19 -> Some (Equal (Plus (Var 0) (S :: Var 1)) (S :: Plus (Var 0) (Var 1)))
+    ; P20 -> Some (Equal (Times (Var 0) 0) 0)
+    ; P21 -> Some (Equal (Times (Var 0) (S :: Var 1)) (Plus (Times (Var 0) (Var 1)) (Var 0)))
+    ; _ -> None
+    }
+
+def rec checkPeano = fun d ->
+  case d of
+    { P2 major minor ->
+        case checkPeano major of
+          { Some (Imp a b) ->
+              case checkPeano minor of { Some a2 -> if a2 == a then Some b else None ; _ -> None }
+          ; _ -> None
+          }
+    ; P9 c premise ->
+        if isPeanoFormula c
+          then
+            (case checkPeano premise of
+              { Some (Imp c2 a) -> if c2 == shiftFormula 0 c then Some (Imp c (All a)) else None
+              ; _ -> None
+              })
+          else None
+    ; P12 c premise ->
+        if isPeanoFormula c
+          then
+            (case checkPeano premise of
+              { Some (Imp a c2) -> if c2 == shiftFormula 0 c then Some (Imp (Ex a) c) else None
+              ; _ -> None
+              })
+          else None
+    ; _ -> case postulate d of { Some p -> if isPeanoFormula p then Some p else None ; _ -> None }
+    }

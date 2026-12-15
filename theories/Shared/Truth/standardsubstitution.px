@@ -1,0 +1,1388 @@
+-- Substitution and shifting in arithmetic, in its standard model.
+--
+-- Putting a term u for the free variable k of a formula, the variables
+-- past it moved down, gives a formula true of numbers where the formula
+-- is, with the number of u for the variable k: the assignment with that
+-- number inserted at k. Moving the free variables from k up one gives a
+-- formula true where the formula is, with anything inserted at k.
+
+import standard
+
+def headOf = fun bs -> case bs of { b :: rest -> b ; _ -> [] }
+
+def tailOf = fun bs -> case bs of { b :: rest -> rest ; _ -> [] }
+
+-- An assignment with w for the variable k and the others moved up past it.
+def rec insertAt = fun k w bs ->
+  case k of { S :: j -> headOf bs :: insertAt j w (tailOf bs) ; _ -> w :: bs }
+
+-- An assignment past its first k variables.
+def rec after = fun k bs -> case k of { S :: j -> after j (tailOf bs) ; _ -> bs }
+
+theorem an_assignment_has_a_head_and_a_tail :
+  forall bs.
+    exists h t.
+      returns1(headOf, bs, h) /\ returns1(tailOf, bs, t) /\ returns2(nth, 0, bs, h)
+      /\ (forall i. exists v. returns2(nth, i, t, v) /\ returns2(nth, S :: i, bs, v))
+proof
+  intro bs
+  cases a_tree_is_a_pair_or_not[bs] as [b rest isBs]
+  { rewrite isBs
+    exists b rest
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { split
+        { evaluate }
+        { intro i
+          cases nth_returns[rest, i] as [value1 looked]
+          exists value1
+          split
+          { exact looked }
+          { evaluate }
+        }
+      }
+    }
+  }
+  { exists Nil Nil
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { split
+        { evaluate }
+        { intro i
+          exists Nil
+          split
+          { evaluate_by_cases closed nth }
+          { evaluate }
+        }
+      }
+    }
+  }
+qed
+
+define insertsWell(k) :=
+  forall w bs.
+    exists cs.
+      returns3(insertAt, k, w, bs, cs)
+      /\ returns2(nth, k, cs, w)
+      /\ (forall i.
+            returns2(less, i, k, True) -> exists v. returns2(nth, i, bs, v) /\ returns2(nth, i, cs, v))
+      /\ (forall i.
+            numeral(i) -> not returns2(less, i, k, True)
+            -> exists v. returns2(nth, i, bs, v) /\ returns2(nth, S :: i, cs, v))
+
+theorem an_insertion_puts_the_entry_in_its_place : forall k. numeral(k) -> insertsWell(k)
+proof
+  intro k
+  induction k as former latter forFormer forLatter
+  { intro isNumeral w bs
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    exists (w :: bs)
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { split
+        { intro i lessTrue
+          cases lessTrue as [level2 comparing]
+          symex comparing depth 6 opaque less
+        }
+        { intro i iNumeral notLess
+          cases nth_returns[bs, i] as [value1 looked]
+          exists value1
+          split
+          { exact looked }
+          { evaluate }
+        }
+      }
+    }
+  }
+  { intro isNumeral w bs
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have latterNumeral : numeral(latter) { evaluate }
+    cases an_assignment_has_a_head_and_a_tail[bs] as [hd tl heading tailing first rests]
+    cases (forLatter latterNumeral)[w, tl] as [cs inserted there below above]
+    exists (hd :: cs)
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { split
+        { intro i lessTrue
+          cases a_tree_is_a_pair_or_not[i] as [ihead itail isI]
+          { rewrite isI in lessTrue
+            rewrite isI
+            cases lessTrue as [level2 comparing]
+            symex comparing depth 6 opaque less
+            have lessTail : returns2(less, itail, latter, True) { evaluate }
+            cases below[itail] lessTail as [value1 inT inCs]
+            cases rests[itail] as [value2 inT2 inBs]
+            have same := evaluates_one_value inT2 inT
+            rewrite same in inBs
+            exists value1
+            split
+            { exact inBs }
+            { evaluate }
+          }
+          { cases lessTrue as [level2 comparing]
+            symex comparing depth 6 opaque less
+            exists hd
+            split
+            { exact first }
+            { evaluate }
+          }
+        }
+        { intro i iNumeral notLess
+          cases a_tree_is_a_pair_or_not[i] as [ihead itail isI]
+          { rewrite isI in iNumeral
+            rewrite isI in notLess
+            rewrite isI
+            cases iNumeral as [level2 testing2]
+            symex testing2 depth 6 opaque isNumber
+            have tailNumeral : numeral(itail) { evaluate }
+            have notLessTail : not returns2(less, itail, latter, True) {
+              intro lessTail
+              apply notLess
+              evaluate
+            }
+            cases above[itail] tailNumeral notLessTail as [value1 inT inCs]
+            cases rests[itail] as [value2 inT2 inBs]
+            have same := evaluates_one_value inT2 inT
+            rewrite same in inBs
+            exists value1
+            split
+            { exact inBs }
+            { evaluate }
+          }
+          { cases iNumeral as [level2 testing2]
+            symex testing2 depth 6 opaque isNumber
+            have lessZero : returns2(less, 0, S :: latter, True) { evaluate }
+            have never := notLess lessZero
+            contradiction
+          }
+        }
+      }
+    }
+  }
+qed
+
+-- Below a variable other than k, or at it, an index past k is the
+-- successor of one not below k.
+theorem an_index_past_another_follows_one :
+  forall k. numeral(k)
+    -> forall i. numeral(i) -> not (i = k) -> not returns2(less, i, k, True)
+       -> exists j. i = S :: j /\ not returns2(less, j, k, True)
+proof
+  intro k
+  induction k as former latter forFormer forLatter
+  { intro isNumeral i iNumeral other notLess
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    cases a_tree_is_a_pair_or_not[i] as [ihead itail isI]
+    { rewrite isI in iNumeral
+      cases iNumeral as [level2 testing2]
+      symex testing2 depth 6 opaque isNumber
+      exists itail
+      split
+      { exact isI }
+      { intro lessTrue
+        cases lessTrue as [level3 comparing]
+        symex comparing depth 6 opaque less
+      }
+    }
+    { cases iNumeral as [level2 testing2]
+      symex testing2 depth 6 opaque isNumber
+    }
+  }
+  { intro isNumeral i iNumeral other notLess
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have latterNumeral : numeral(latter) { evaluate }
+    cases a_tree_is_a_pair_or_not[i] as [ihead itail isI]
+    { rewrite isI in iNumeral
+      rewrite isI in other
+      rewrite isI in notLess
+      cases iNumeral as [level2 testing2]
+      symex testing2 depth 6 opaque isNumber
+      have tailNumeral : numeral(itail) { evaluate }
+      have otherTail : not (itail = latter) {
+        intro same
+        apply other
+        rewrite same
+        reflexivity
+      }
+      have notLessTail : not returns2(less, itail, latter, True) {
+        intro lessTail
+        apply notLess
+        evaluate
+      }
+      cases (forLatter latterNumeral)[itail] tailNumeral otherTail notLessTail
+        as [j isTail notLessJ]
+      exists itail
+      split
+      { exact isI }
+      { rewrite isTail
+        intro lessTrue
+        cases lessTrue as [level3 comparing]
+        symex comparing depth 6 opaque less
+        have lessJ : returns2(less, j, latter, True) { evaluate }
+        exact notLessJ lessJ
+      }
+    }
+    { cases iNumeral as [level2 testing2]
+      symex testing2 depth 6 opaque isNumber
+      have lessZero : returns2(less, 0, S :: latter, True) { evaluate }
+      have never := notLess lessZero
+      contradiction
+    }
+  }
+qed
+
+theorem a_sum_of_indices_is_one :
+  forall k. numeral(k) -> forall j. numeral(j) -> exists m. returns2(add, k, j, m) /\ numeral(m)
+proof
+  intro k
+  induction k as former latter forFormer forLatter
+  { intro isNumeral j jNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    exists j
+    split
+    { evaluate }
+    { exact jNumeral }
+  }
+  { intro isNumeral j jNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have latterNumeral : numeral(latter) { evaluate }
+    cases (forLatter latterNumeral)[j] jNumeral as [m added mNumeral]
+    exists (S :: m)
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+-- The variable j past k more binders is the variable j past them.
+theorem a_raised_index_is_found_past_the_binders :
+  forall k. numeral(k)
+    -> forall j bs.
+         numeral(j)
+         -> exists m rest v.
+              returns2(add, k, j, m) /\ numeral(m) /\ returns2(after, k, bs, rest)
+              /\ returns2(nth, m, bs, v) /\ returns2(nth, j, rest, v)
+proof
+  intro k
+  induction k as former latter forFormer forLatter
+  { intro isNumeral j bs jNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    cases nth_returns[bs, j] as [value1 looked]
+    exists j bs value1
+    split
+    { evaluate }
+    { split
+      { exact jNumeral }
+      { split
+        { evaluate }
+        { split
+          { exact looked }
+          { exact looked }
+        }
+      }
+    }
+  }
+  { intro isNumeral j bs jNumeral
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have latterNumeral : numeral(latter) { evaluate }
+    cases an_assignment_has_a_head_and_a_tail[bs] as [hd tl heading tailing first rests]
+    cases (forLatter latterNumeral)[j, tl] jNumeral as [m rest value1 added mNumeral past inT inRest]
+    cases rests[m] as [value2 inT2 inBs]
+    have same := evaluates_one_value inT2 inT
+    rewrite same in inBs
+    exists (S :: m) rest value1
+    split
+    { evaluate }
+    { split
+      { evaluate }
+      { split
+        { evaluate }
+        { split
+          { exact inBs }
+          { exact inRest }
+        }
+      }
+    }
+  }
+qed
+
+-- A term under k more binders stands for its number past them.
+
+define liftsWell(s) :=
+  peanoTerm(s)
+  -> forall k.
+       numeral(k)
+       -> exists s2.
+            returns2(liftTerm, k, s, s2) /\ peanoTerm(s2)
+            /\ (forall bs rest.
+                  returns2(after, k, bs, rest)
+                  -> exists n.
+                       returns2(numberAt, bs, s2, n) /\ returns2(numberAt, rest, s, n) /\ numeral(n))
+
+define liftsWellWithin(t) :=
+  liftsWell(t) /\ (forall a r. t = a :: r -> liftsWell(a)) /\ (forall a b r. t = a :: b :: r -> liftsWell(b))
+
+theorem a_lifted_term_stands_for_its_number_within : forall t. liftsWellWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro isTerm k kNumeral
+      cases isTerm as [level testing]
+      symex testing depth 8 opaque isPeanoTerm closed isNumber
+      exists 0
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { intro bs rest past
+          exists 0
+          split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headWell headFirst headSecond]
+    cases forTail as [tailWell tailFirst tailSecond]
+    split
+    { intro isTerm k kNumeral
+      cases isTerm as [level testing]
+      symex testing depth 8 opaque isPeanoTerm closed isNumber
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have oneNumeral : numeral(one) { evaluate }
+        cases (a_sum_of_indices_is_one[k] kNumeral)[one] oneNumeral as [m added mNumeral]
+        exists (Var m)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs rest past
+            cases (a_raised_index_is_found_past_the_binders[k] kNumeral)[one, bs] oneNumeral
+              as [m2 rest2 value1 added2 m2Numeral past2 inBs inRest]
+            have sameM := evaluates_one_value added2 added
+            have sameRest := evaluates_one_value past2 past
+            rewrite sameM in inBs
+            rewrite sameRest in inRest
+            cases a_tree_read_as_a_number_is_one[value1] as [n read nNumeral]
+            exists n
+            split
+            { evaluate }
+            { split
+              { evaluate }
+              { exact nNumeral }
+            }
+          }
+        }
+      }
+      { have tailTerm : peanoTerm(tail) { evaluate }
+        cases (tailWell tailTerm)[k] kNumeral as [term2 lifted t2Term keeping]
+        exists (S :: term2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs rest past
+            cases keeping[bs, rest] past as [n standsBs standsRest nNumeral]
+            exists (S :: n)
+            split
+            { evaluate }
+            { split
+              { evaluate }
+              { evaluate }
+            }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneTerm : peanoTerm(one) { evaluate }
+        have twoTerm : peanoTerm(two) { evaluate }
+        cases ((tailFirst isTail) oneTerm)[k] kNumeral as [left2 liftedA a2Term keepingA]
+        cases ((tailSecond isTail) twoTerm)[k] kNumeral as [right2 liftedB b2Term keepingB]
+        exists (Plus left2 right2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs rest past
+            cases keepingA[bs, rest] past as [n1 standsBs1 standsRest1 numeral1]
+            cases keepingB[bs, rest] past as [n2 standsBs2 standsRest2 numeral2]
+            cases (a_sum_of_numerals_is_one[n2] numeral2)[n1] numeral1 as [z added zNumeral]
+            exists z
+            split
+            { evaluate }
+            { split
+              { evaluate }
+              { exact zNumeral }
+            }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneTerm : peanoTerm(one) { evaluate }
+        have twoTerm : peanoTerm(two) { evaluate }
+        cases ((tailFirst isTail) oneTerm)[k] kNumeral as [left2 liftedA a2Term keepingA]
+        cases ((tailSecond isTail) twoTerm)[k] kNumeral as [right2 liftedB b2Term keepingB]
+        exists (Times left2 right2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs rest past
+            cases keepingA[bs, rest] past as [n1 standsBs1 standsRest1 numeral1]
+            cases keepingB[bs, rest] past as [n2 standsBs2 standsRest2 numeral2]
+            cases (a_product_of_numerals_is_one[n2] numeral2)[n1] numeral1 as [z multiplied zNumeral]
+            exists z
+            split
+            { evaluate }
+            { split
+              { evaluate }
+              { exact zNumeral }
+            }
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headWell
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem a_lifted_term_stands_for_its_number :
+  forall s. peanoTerm(s)
+    -> forall k.
+         numeral(k)
+         -> exists s2.
+              returns2(liftTerm, k, s, s2) /\ peanoTerm(s2)
+              /\ (forall bs rest.
+                    returns2(after, k, bs, rest)
+                    -> exists n.
+                         returns2(numberAt, bs, s2, n) /\ returns2(numberAt, rest, s, n) /\ numeral(n))
+proof
+  intro s
+  cases a_lifted_term_stands_for_its_number_within[s] as [whole first second]
+  exact whole
+qed
+
+-- A term with u for its variable k stands for the number the term does
+-- with the number of u inserted at k.
+
+define substitutesTermWell(s) :=
+  peanoTerm(s)
+  -> forall u k.
+       peanoTerm(u) -> numeral(k)
+       -> exists s2.
+            returns3(substTerm, u, k, s, s2) /\ peanoTerm(s2)
+            /\ (forall bs rest w cs.
+                  returns2(after, k, bs, rest) -> returns2(numberAt, rest, u, w)
+                  -> returns3(insertAt, k, w, bs, cs)
+                  -> exists n.
+                       returns2(numberAt, bs, s2, n) /\ returns2(numberAt, cs, s, n) /\ numeral(n))
+
+define substitutesTermWellWithin(t) :=
+  substitutesTermWell(t)
+  /\ (forall a r. t = a :: r -> substitutesTermWell(a))
+  /\ (forall a b r. t = a :: b :: r -> substitutesTermWell(b))
+
+theorem a_substituted_term_stands_for_its_number_within : forall t. substitutesTermWellWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro isTerm u k uTerm kNumeral
+      cases isTerm as [level testing]
+      symex testing depth 8 opaque isPeanoTerm closed isNumber
+      exists 0
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { intro bs rest w cs past valued inserted
+          exists 0
+          split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headWell headFirst headSecond]
+    cases forTail as [tailWell tailFirst tailSecond]
+    split
+    { intro isTerm u k uTerm kNumeral
+      cases isTerm as [level testing]
+      symex testing depth 8 opaque isPeanoTerm closed isNumber
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have oneNumeral : numeral(one) { evaluate }
+        by_cases one = k as atK
+        { rewrite atK
+          cases (a_lifted_term_stands_for_its_number[u] uTerm)[k] kNumeral
+            as [liftedU lifted liftedTerm keeping]
+          exists liftedU
+          split
+          { evaluate }
+          { split
+            { exact liftedTerm }
+            { intro bs rest w cs past valued inserted
+              cases keeping[bs, rest] past as [n standsBs standsRest nNumeral]
+              have same := evaluates_one_value standsRest valued
+              cases (an_insertion_puts_the_entry_in_its_place[k] kNumeral)[w, bs]
+                as [cs2 inserted2 there below above]
+              have sameCs := evaluates_one_value inserted2 inserted
+              rewrite sameCs in there
+              rewrite <- same in there
+              have readN := a_numeral_is_read_as_itself[n] nNumeral
+              exists n
+              split
+              { exact standsBs }
+              { split
+                { evaluate }
+                { exact nNumeral }
+              }
+            }
+          }
+        }
+        { cases less_always_returns[k, one] as [w2 compared]
+          by_cases w2 = True as isBelow
+          { rewrite isBelow in compared
+            exists (Var one)
+            split
+            { evaluate }
+            { split
+              { evaluate }
+              { intro bs rest w cs past valued inserted
+                cases (an_insertion_puts_the_entry_in_its_place[k] kNumeral)[w, bs]
+                  as [cs2 inserted2 there below above]
+                have sameCs := evaluates_one_value inserted2 inserted
+                rewrite sameCs in below
+                cases below[one] compared as [value1 inBs inCs]
+                cases a_tree_read_as_a_number_is_one[value1] as [n read nNumeral]
+                exists n
+                split
+                { evaluate }
+                { split
+                  { evaluate }
+                  { exact nNumeral }
+                }
+              }
+            }
+          }
+          { have notLess : not returns2(less, one, k, True) {
+              intro lessTrue
+              have same := evaluates_one_value compared lessTrue
+              exact isBelow same
+            }
+            cases (an_index_past_another_follows_one[k] kNumeral)[one] oneNumeral atK notLess
+              as [j isOne notLessJ]
+            rewrite isOne in oneNumeral
+            rewrite isOne in compared
+            rewrite isOne in atK
+            rewrite isOne
+            cases oneNumeral as [level5 testing5]
+            symex testing5 depth 6 opaque isNumber
+            have jNumeral : numeral(j) { evaluate }
+            exists (Var j)
+            split
+            { evaluate }
+            { split
+              { evaluate }
+              { intro bs rest w cs past valued inserted
+                cases (an_insertion_puts_the_entry_in_its_place[k] kNumeral)[w, bs]
+                  as [cs2 inserted2 there below above]
+                have sameCs := evaluates_one_value inserted2 inserted
+                rewrite sameCs in above
+                cases above[j] jNumeral notLessJ as [value1 inBs inCs]
+                cases a_tree_read_as_a_number_is_one[value1] as [n read nNumeral]
+                exists n
+                split
+                { evaluate }
+                { split
+                  { evaluate }
+                  { exact nNumeral }
+                }
+              }
+            }
+          }
+        }
+      }
+      { have tailTerm : peanoTerm(tail) { evaluate }
+        cases (tailWell tailTerm)[u, k] uTerm kNumeral as [term2 substituted t2Term keeping]
+        exists (S :: term2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs rest w cs past valued inserted
+            cases keeping[bs, rest, w, cs] past valued inserted as [n standsBs standsCs nNumeral]
+            exists (S :: n)
+            split
+            { evaluate }
+            { split
+              { evaluate }
+              { evaluate }
+            }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneTerm : peanoTerm(one) { evaluate }
+        have twoTerm : peanoTerm(two) { evaluate }
+        cases ((tailFirst isTail) oneTerm)[u, k] uTerm kNumeral as [left2 substA a2Term keepingA]
+        cases ((tailSecond isTail) twoTerm)[u, k] uTerm kNumeral as [right2 substB b2Term keepingB]
+        exists (Plus left2 right2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs rest w cs past valued inserted
+            cases keepingA[bs, rest, w, cs] past valued inserted as [n1 standsBs1 standsCs1 numeral1]
+            cases keepingB[bs, rest, w, cs] past valued inserted as [n2 standsBs2 standsCs2 numeral2]
+            cases (a_sum_of_numerals_is_one[n2] numeral2)[n1] numeral1 as [z added zNumeral]
+            exists z
+            split
+            { evaluate }
+            { split
+              { evaluate }
+              { exact zNumeral }
+            }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneTerm : peanoTerm(one) { evaluate }
+        have twoTerm : peanoTerm(two) { evaluate }
+        cases ((tailFirst isTail) oneTerm)[u, k] uTerm kNumeral as [left2 substA a2Term keepingA]
+        cases ((tailSecond isTail) twoTerm)[u, k] uTerm kNumeral as [right2 substB b2Term keepingB]
+        exists (Times left2 right2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs rest w cs past valued inserted
+            cases keepingA[bs, rest, w, cs] past valued inserted as [n1 standsBs1 standsCs1 numeral1]
+            cases keepingB[bs, rest, w, cs] past valued inserted as [n2 standsBs2 standsCs2 numeral2]
+            cases (a_product_of_numerals_is_one[n2] numeral2)[n1] numeral1 as [z multiplied zNumeral]
+            exists z
+            split
+            { evaluate }
+            { split
+              { evaluate }
+              { exact zNumeral }
+            }
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headWell
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem a_substituted_term_stands_for_its_number :
+  forall s. peanoTerm(s)
+    -> forall u k.
+         peanoTerm(u) -> numeral(k)
+         -> exists s2.
+              returns3(substTerm, u, k, s, s2) /\ peanoTerm(s2)
+              /\ (forall bs rest w cs.
+                    returns2(after, k, bs, rest) -> returns2(numberAt, rest, u, w)
+                    -> returns3(insertAt, k, w, bs, cs)
+                    -> exists n.
+                         returns2(numberAt, bs, s2, n) /\ returns2(numberAt, cs, s, n) /\ numeral(n))
+proof
+  intro s
+  cases a_substituted_term_stands_for_its_number_within[s] as [whole first second]
+  exact whole
+qed
+
+-- A term with its variables from k moved up stands for the number the
+-- term does where anything is inserted at k.
+
+define shiftsTermWell(s) :=
+  peanoTerm(s)
+  -> forall k.
+       numeral(k)
+       -> exists s2.
+            returns2(shiftTerm, k, s, s2) /\ peanoTerm(s2)
+            /\ (forall bs z cs.
+                  returns3(insertAt, k, z, bs, cs)
+                  -> exists n.
+                       returns2(numberAt, cs, s2, n) /\ returns2(numberAt, bs, s, n) /\ numeral(n))
+
+define shiftsTermWellWithin(t) :=
+  shiftsTermWell(t)
+  /\ (forall a r. t = a :: r -> shiftsTermWell(a))
+  /\ (forall a b r. t = a :: b :: r -> shiftsTermWell(b))
+
+theorem a_shifted_term_stands_for_its_number_within : forall t. shiftsTermWellWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro isTerm k kNumeral
+      cases isTerm as [level testing]
+      symex testing depth 8 opaque isPeanoTerm closed isNumber
+      exists 0
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { intro bs z cs inserted
+          exists 0
+          split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headWell headFirst headSecond]
+    cases forTail as [tailWell tailFirst tailSecond]
+    split
+    { intro isTerm k kNumeral
+      cases isTerm as [level testing]
+      symex testing depth 8 opaque isPeanoTerm closed isNumber
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have oneNumeral : numeral(one) { evaluate }
+        cases less_always_returns[k, one] as [w2 compared]
+        by_cases w2 = True as isBelow
+        { rewrite isBelow in compared
+          exists (Var one)
+          split
+          { evaluate }
+          { split
+            { evaluate }
+            { intro bs z cs inserted
+              cases (an_insertion_puts_the_entry_in_its_place[k] kNumeral)[z, bs]
+                as [cs2 inserted2 there below above]
+              have sameCs := evaluates_one_value inserted2 inserted
+              rewrite sameCs in below
+              cases below[one] compared as [value1 inBs inCs]
+              cases a_tree_read_as_a_number_is_one[value1] as [n read nNumeral]
+              exists n
+              split
+              { evaluate }
+              { split
+                { evaluate }
+                { exact nNumeral }
+              }
+            }
+          }
+        }
+        { have notLess : not returns2(less, one, k, True) {
+            intro lessTrue
+            have same := evaluates_one_value compared lessTrue
+            exact isBelow same
+          }
+          exists (Var (S :: one))
+          split
+          { evaluate }
+          { split
+            { evaluate }
+            { intro bs z cs inserted
+              cases (an_insertion_puts_the_entry_in_its_place[k] kNumeral)[z, bs]
+                as [cs2 inserted2 there below above]
+              have sameCs := evaluates_one_value inserted2 inserted
+              rewrite sameCs in above
+              cases above[one] oneNumeral notLess as [value1 inBs inCs]
+              cases a_tree_read_as_a_number_is_one[value1] as [n read nNumeral]
+              exists n
+              split
+              { evaluate }
+              { split
+                { evaluate }
+                { exact nNumeral }
+              }
+            }
+          }
+        }
+      }
+      { have tailTerm : peanoTerm(tail) { evaluate }
+        cases (tailWell tailTerm)[k] kNumeral as [term2 shifted t2Term keeping]
+        exists (S :: term2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs z cs inserted
+            cases keeping[bs, z, cs] inserted as [n standsCs standsBs nNumeral]
+            exists (S :: n)
+            split
+            { evaluate }
+            { split
+              { evaluate }
+              { evaluate }
+            }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneTerm : peanoTerm(one) { evaluate }
+        have twoTerm : peanoTerm(two) { evaluate }
+        cases ((tailFirst isTail) oneTerm)[k] kNumeral as [left2 shiftedA a2Term keepingA]
+        cases ((tailSecond isTail) twoTerm)[k] kNumeral as [right2 shiftedB b2Term keepingB]
+        exists (Plus left2 right2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs z cs inserted
+            cases keepingA[bs, z, cs] inserted as [n1 standsCs1 standsBs1 numeral1]
+            cases keepingB[bs, z, cs] inserted as [n2 standsCs2 standsBs2 numeral2]
+            cases (a_sum_of_numerals_is_one[n2] numeral2)[n1] numeral1 as [m added mNumeral]
+            exists m
+            split
+            { evaluate }
+            { split
+              { evaluate }
+              { exact mNumeral }
+            }
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneTerm : peanoTerm(one) { evaluate }
+        have twoTerm : peanoTerm(two) { evaluate }
+        cases ((tailFirst isTail) oneTerm)[k] kNumeral as [left2 shiftedA a2Term keepingA]
+        cases ((tailSecond isTail) twoTerm)[k] kNumeral as [right2 shiftedB b2Term keepingB]
+        exists (Times left2 right2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs z cs inserted
+            cases keepingA[bs, z, cs] inserted as [n1 standsCs1 standsBs1 numeral1]
+            cases keepingB[bs, z, cs] inserted as [n2 standsCs2 standsBs2 numeral2]
+            cases (a_product_of_numerals_is_one[n2] numeral2)[n1] numeral1 as [m multiplied mNumeral]
+            exists m
+            split
+            { evaluate }
+            { split
+              { evaluate }
+              { exact mNumeral }
+            }
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headWell
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+theorem a_shifted_term_stands_for_its_number :
+  forall s. peanoTerm(s)
+    -> forall k.
+         numeral(k)
+         -> exists s2.
+              returns2(shiftTerm, k, s, s2) /\ peanoTerm(s2)
+              /\ (forall bs z cs.
+                    returns3(insertAt, k, z, bs, cs)
+                    -> exists n.
+                         returns2(numberAt, cs, s2, n) /\ returns2(numberAt, bs, s, n) /\ numeral(n))
+proof
+  intro s
+  cases a_shifted_term_stands_for_its_number_within[s] as [whole first second]
+  exact whole
+qed
+
+-- A formula with u for its free variable k is true of numbers where the
+-- formula is, with the number of u inserted at k.
+
+define substitutesWell(p) :=
+  peanoFormula(p)
+  -> forall u k.
+       peanoTerm(u) -> numeral(k)
+       -> exists q.
+            returns3(substFormula, u, k, p, q) /\ peanoFormula(q)
+            /\ (forall bs rest w cs.
+                  returns2(after, k, bs, rest) -> returns2(numberAt, rest, u, w)
+                  -> returns3(insertAt, k, w, bs, cs) -> numbersAlike(bs, q, cs, p))
+
+define substitutesWellWithin(t) :=
+  substitutesWell(t)
+  /\ (forall a r. t = a :: r -> substitutesWell(a))
+  /\ (forall a b r. t = a :: b :: r -> substitutesWell(b))
+
+theorem a_substituted_formula_is_true_alike_within : forall t. substitutesWellWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro isFormula u k uTerm kNumeral
+      cases isFormula as [level testing]
+      symex testing depth 8 opaque isPeanoFormula closed isPeanoTerm
+      exists Bot
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { intro bs rest w cs past valued inserted
+          exact falsity_is_alike_of_numbers[bs, cs]
+        }
+      }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headWell headFirst headSecond]
+    cases forTail as [tailWell tailFirst tailSecond]
+    split
+    { intro isFormula u k uTerm kNumeral
+      cases isFormula as [level testing]
+      symex testing depth 8 opaque isPeanoFormula closed isPeanoTerm
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneTerm : peanoTerm(one) { evaluate }
+        have twoTerm : peanoTerm(two) { evaluate }
+        cases (a_substituted_term_stands_for_its_number[one] oneTerm)[u, k] uTerm kNumeral
+          as [termOne substOne termOneTerm keepingOne]
+        cases (a_substituted_term_stands_for_its_number[two] twoTerm)[u, k] uTerm kNumeral
+          as [termTwo substTwo termTwoTerm keepingTwo]
+        exists (Equal termOne termTwo)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs rest w cs past valued inserted
+            cases keepingOne[bs, rest, w, cs] past valued inserted as [n1 standsBs1 standsCs1 numeral1]
+            cases keepingTwo[bs, rest, w, cs] past valued inserted as [n2 standsBs2 standsCs2 numeral2]
+            exact
+              equations_are_alike_of_numbers[bs, cs, termOne, termTwo, one, two, n1, n2]
+                termOneTerm termTwoTerm oneTerm twoTerm standsBs1 standsCs1 standsBs2 standsCs2
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        have twoFormula : peanoFormula(two) { evaluate }
+        cases ((tailFirst isTail) oneFormula)[u, k] uTerm kNumeral as [q1 subst1 q1Formula alike1]
+        cases ((tailSecond isTail) twoFormula)[u, k] uTerm kNumeral as [q2 subst2 q2Formula alike2]
+        exists (Imp q1 q2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs rest w cs past valued inserted
+            exact
+              implications_are_alike_of_numbers[bs, cs, q1, q2, one, two]
+                q1Formula q2Formula oneFormula twoFormula
+                (alike1[bs, rest, w, cs] past valued inserted)
+                (alike2[bs, rest, w, cs] past valued inserted)
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        have twoFormula : peanoFormula(two) { evaluate }
+        cases ((tailFirst isTail) oneFormula)[u, k] uTerm kNumeral as [q1 subst1 q1Formula alike1]
+        cases ((tailSecond isTail) twoFormula)[u, k] uTerm kNumeral as [q2 subst2 q2Formula alike2]
+        exists (And q1 q2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs rest w cs past valued inserted
+            exact
+              conjunctions_are_alike_of_numbers[bs, cs, q1, q2, one, two]
+                q1Formula q2Formula oneFormula twoFormula
+                (alike1[bs, rest, w, cs] past valued inserted)
+                (alike2[bs, rest, w, cs] past valued inserted)
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        have twoFormula : peanoFormula(two) { evaluate }
+        cases ((tailFirst isTail) oneFormula)[u, k] uTerm kNumeral as [q1 subst1 q1Formula alike1]
+        cases ((tailSecond isTail) twoFormula)[u, k] uTerm kNumeral as [q2 subst2 q2Formula alike2]
+        exists (Or q1 q2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs rest w cs past valued inserted
+            exact
+              disjunctions_are_alike_of_numbers[bs, cs, q1, q2, one, two]
+                q1Formula q2Formula oneFormula twoFormula
+                (alike1[bs, rest, w, cs] past valued inserted)
+                (alike2[bs, rest, w, cs] past valued inserted)
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        have deeper : numeral(S :: k) { evaluate }
+        cases ((tailFirst isTail) oneFormula)[u, S :: k] uTerm deeper as [q1 subst1 q1Formula alike1]
+        exists (All q1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs rest w cs past valued inserted
+            apply universals_are_alike_of_numbers[bs, cs, q1, one] q1Formula oneFormula
+            intro entry entryNumeral
+            have pastX : returns2(after, S :: k, entry :: bs, rest) { evaluate }
+            have insertedX : returns3(insertAt, S :: k, w, entry :: bs, entry :: cs) { evaluate }
+            exact alike1[entry :: bs, rest, w, entry :: cs] pastX valued insertedX
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        have deeper : numeral(S :: k) { evaluate }
+        cases ((tailFirst isTail) oneFormula)[u, S :: k] uTerm deeper as [q1 subst1 q1Formula alike1]
+        exists (Ex q1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs rest w cs past valued inserted
+            apply existentials_are_alike_of_numbers[bs, cs, q1, one] q1Formula oneFormula
+            intro entry entryNumeral
+            have pastX : returns2(after, S :: k, entry :: bs, rest) { evaluate }
+            have insertedX : returns3(insertAt, S :: k, w, entry :: bs, entry :: cs) { evaluate }
+            exact alike1[entry :: bs, rest, w, entry :: cs] pastX valued insertedX
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headWell
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+-- A formula with its free variables from k moved up is true of numbers
+-- where the formula is, with anything inserted at k.
+
+define shiftsWell(p) :=
+  peanoFormula(p)
+  -> forall k.
+       numeral(k)
+       -> exists q.
+            returns2(shiftFormula, k, p, q) /\ peanoFormula(q)
+            /\ (forall bs z cs. returns3(insertAt, k, z, bs, cs) -> numbersAlike(cs, q, bs, p))
+
+define shiftsWellWithin(t) :=
+  shiftsWell(t) /\ (forall a r. t = a :: r -> shiftsWell(a)) /\ (forall a b r. t = a :: b :: r -> shiftsWell(b))
+
+theorem a_shifted_formula_is_true_alike_within : forall t. shiftsWellWithin(t)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { split
+    { intro isFormula k kNumeral
+      cases isFormula as [level testing]
+      symex testing depth 8 opaque isPeanoFormula closed isPeanoTerm
+      exists Bot
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { intro bs z cs inserted
+          exact falsity_is_alike_of_numbers[cs, bs]
+        }
+      }
+    }
+    { split
+      { intro a r same have never := atom same contradiction }
+      { intro a b r same have never := atom same contradiction }
+    }
+  }
+  { cases forHead as [headWell headFirst headSecond]
+    cases forTail as [tailWell tailFirst tailSecond]
+    split
+    { intro isFormula k kNumeral
+      cases isFormula as [level testing]
+      symex testing depth 8 opaque isPeanoFormula closed isPeanoTerm
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneTerm : peanoTerm(one) { evaluate }
+        have twoTerm : peanoTerm(two) { evaluate }
+        cases (a_shifted_term_stands_for_its_number[one] oneTerm)[k] kNumeral
+          as [termOne shiftOne termOneTerm keepingOne]
+        cases (a_shifted_term_stands_for_its_number[two] twoTerm)[k] kNumeral
+          as [termTwo shiftTwo termTwoTerm keepingTwo]
+        exists (Equal termOne termTwo)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs z cs inserted
+            cases keepingOne[bs, z, cs] inserted as [n1 standsCs1 standsBs1 numeral1]
+            cases keepingTwo[bs, z, cs] inserted as [n2 standsCs2 standsBs2 numeral2]
+            exact
+              equations_are_alike_of_numbers[cs, bs, termOne, termTwo, one, two, n1, n2]
+                termOneTerm termTwoTerm oneTerm twoTerm standsCs1 standsBs1 standsCs2 standsBs2
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        have twoFormula : peanoFormula(two) { evaluate }
+        cases ((tailFirst isTail) oneFormula)[k] kNumeral as [q1 shift1 q1Formula alike1]
+        cases ((tailSecond isTail) twoFormula)[k] kNumeral as [q2 shift2 q2Formula alike2]
+        exists (Imp q1 q2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs z cs inserted
+            exact
+              implications_are_alike_of_numbers[cs, bs, q1, q2, one, two]
+                q1Formula q2Formula oneFormula twoFormula
+                (alike1[bs, z, cs] inserted) (alike2[bs, z, cs] inserted)
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        have twoFormula : peanoFormula(two) { evaluate }
+        cases ((tailFirst isTail) oneFormula)[k] kNumeral as [q1 shift1 q1Formula alike1]
+        cases ((tailSecond isTail) twoFormula)[k] kNumeral as [q2 shift2 q2Formula alike2]
+        exists (And q1 q2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs z cs inserted
+            exact
+              conjunctions_are_alike_of_numbers[cs, bs, q1, q2, one, two]
+                q1Formula q2Formula oneFormula twoFormula
+                (alike1[bs, z, cs] inserted) (alike2[bs, z, cs] inserted)
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: two :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        have twoFormula : peanoFormula(two) { evaluate }
+        cases ((tailFirst isTail) oneFormula)[k] kNumeral as [q1 shift1 q1Formula alike1]
+        cases ((tailSecond isTail) twoFormula)[k] kNumeral as [q2 shift2 q2Formula alike2]
+        exists (Or q1 q2)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs z cs inserted
+            exact
+              disjunctions_are_alike_of_numbers[cs, bs, q1, q2, one, two]
+                q1Formula q2Formula oneFormula twoFormula
+                (alike1[bs, z, cs] inserted) (alike2[bs, z, cs] inserted)
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        have deeper : numeral(S :: k) { evaluate }
+        cases ((tailFirst isTail) oneFormula)[S :: k] deeper as [q1 shift1 q1Formula alike1]
+        exists (All q1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs z cs inserted
+            apply universals_are_alike_of_numbers[cs, bs, q1, one] q1Formula oneFormula
+            intro entry entryNumeral
+            have insertedX : returns3(insertAt, S :: k, z, entry :: bs, entry :: cs) { evaluate }
+            exact alike1[entry :: bs, z, entry :: cs] insertedX
+          }
+        }
+      }
+      { have isTail : tail = tail { reflexivity }
+        find (one :: others) = whole as parts
+        have oneFormula : peanoFormula(one) { evaluate }
+        have deeper : numeral(S :: k) { evaluate }
+        cases ((tailFirst isTail) oneFormula)[S :: k] deeper as [q1 shift1 q1Formula alike1]
+        exists (Ex q1)
+        split
+        { evaluate }
+        { split
+          { evaluate }
+          { intro bs z cs inserted
+            apply existentials_are_alike_of_numbers[cs, bs, q1, one] q1Formula oneFormula
+            intro entry entryNumeral
+            have insertedX : returns3(insertAt, S :: k, z, entry :: bs, entry :: cs) { evaluate }
+            exact alike1[entry :: bs, z, entry :: cs] insertedX
+          }
+        }
+      }
+    }
+    { split
+      { intro a r same
+        cases same as [sameHead sameTail]
+        rewrite <- sameHead
+        exact headWell
+      }
+      { intro a b r same
+        cases same as [sameHead sameTail]
+        exact tailFirst sameTail
+      }
+    }
+  }
+qed
+
+-- What the postulates of quantifiers and of induction use.
+
+theorem an_instance_is_true_of_numbers_alike :
+  forall a t.
+    peanoFormula(a) -> peanoTerm(t)
+    -> exists q.
+         returns3(substFormula, t, 0, a, q) /\ peanoFormula(q)
+         /\ (forall bs n. returns2(numberAt, bs, t, n) -> numbersAlike(bs, q, n :: bs, a))
+proof
+  intro a t isA isT
+  have zero : numeral(0) { evaluate }
+  cases a_substituted_formula_is_true_alike_within[a] as [whole first second]
+  cases (whole isA)[t, 0] isT zero as [q made qFormula alike]
+  exists q
+  split
+  { exact made }
+  { split
+    { exact qFormula }
+    { intro bs n valued
+      have past : returns2(after, 0, bs, bs) { evaluate }
+      have inserted : returns3(insertAt, 0, n, bs, n :: bs) { evaluate }
+      exact alike[bs, bs, n, n :: bs] past valued inserted
+    }
+  }
+qed
+
+theorem a_formula_moved_up_is_true_alike :
+  forall c.
+    peanoFormula(c)
+    -> exists q.
+         returns2(shiftFormula, 0, c, q) /\ peanoFormula(q)
+         /\ (forall bs x. numbersAlike(x :: bs, q, bs, c))
+proof
+  intro c isC
+  have zero : numeral(0) { evaluate }
+  cases a_shifted_formula_is_true_alike_within[c] as [whole first second]
+  cases (whole isC)[0] zero as [q made qFormula alike]
+  exists q
+  split
+  { exact made }
+  { split
+    { exact qFormula }
+    { intro bs x
+      have inserted : returns3(insertAt, 0, x, bs, x :: bs) { evaluate }
+      exact alike[bs, x, x :: bs] inserted
+    }
+  }
+qed
+
+theorem a_formula_moved_up_past_one_is_true_alike :
+  forall c.
+    peanoFormula(c)
+    -> exists q.
+         returns2(shiftFormula, S :: 0, c, q) /\ peanoFormula(q)
+         /\ (forall bs x y. numbersAlike(y :: x :: bs, q, y :: bs, c))
+proof
+  intro c isC
+  have one : numeral(S :: 0) { evaluate }
+  cases a_shifted_formula_is_true_alike_within[c] as [whole first second]
+  cases (whole isC)[S :: 0] one as [q made qFormula alike]
+  exists q
+  split
+  { exact made }
+  { split
+    { exact qFormula }
+    { intro bs x y
+      have inserted : returns3(insertAt, S :: 0, x, y :: bs, y :: x :: bs) { evaluate }
+      exact alike[y :: bs, x, y :: x :: bs] inserted
+    }
+  }
+qed

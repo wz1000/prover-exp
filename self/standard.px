@@ -1,0 +1,70 @@
+-- Arithmetic read in the logic of trees with evaluation: its standard
+-- model, the numerals.
+--
+-- A formula of Peano arithmetic becomes a formula of the logic whose
+-- quantifiers range over the trees that isNumber holds of, and an
+-- equation s = t becomes the evaluation that compares the numbers s and t
+-- stand for. A term of arithmetic becomes a term of the logic standing
+-- for the closed term with each variable given as Number :: v, v the tree
+-- the variable has; numberOf computes the number of such a term with
+-- addition and multiplication, reading a tree that is no numeral as 0.
+-- The comparison is under one more binder, for the depth of its
+-- evaluation, so the variable i of arithmetic is the bound variable i + 1
+-- there.
+
+import peano
+import meaning
+
+def asNumber = fun v -> if isNumber v then v else 0
+
+def rec numberOf = fun c ->
+  case c of
+    { Number :: v -> asNumber v
+    ; S :: t -> S :: numberOf t
+    ; Plus a b -> addition (numberOf a) (numberOf b)
+    ; Times a b -> multiplication (numberOf a) (numberOf b)
+    ; _ -> 0
+    }
+
+-- The number a term of arithmetic stands for, its variables given trees.
+def rec numberAt = fun bs s ->
+  case s of
+    { Var i -> asNumber (nth i bs)
+    ; S :: t -> S :: numberAt bs t
+    ; Plus a b -> addition (numberAt bs a) (numberAt bs b)
+    ; Times a b -> multiplication (numberAt bs a) (numberAt bs b)
+    ; _ -> 0
+    }
+
+def sameNumber = fun c ->
+  case c of { a :: b -> if numberOf a == numberOf b then True else False ; _ -> False }
+
+-- That the function f returns True for what the term t stands for.
+def asserting = fun f t ->
+  Ex
+    (Atomic Evaluates
+      [ Bound 0
+      , Const []
+      , Pair (Const App) (Pair (Const [Quote, f]) (Pair (Pair (Const Quote) (Pair t (Const []))) (Const [])))
+      , Const True
+      ])
+
+def rec termOf = fun s ->
+  case s of
+    { Var i -> Pair (Const Number) (Bound (S :: i))
+    ; S :: t -> Pair (Const S) (termOf t)
+    ; Plus a b -> Pair (Const Plus) (Pair (termOf a) (Pair (termOf b) (Const [])))
+    ; Times a b -> Pair (Const Times) (Pair (termOf a) (Pair (termOf b) (Const [])))
+    ; _ -> Const s
+    }
+
+def rec standardOf = fun p ->
+  case p of
+    { Equal s t -> asserting sameNumber (Pair (termOf s) (termOf t))
+    ; Imp a b -> Imp (standardOf a) (standardOf b)
+    ; And a b -> And (standardOf a) (standardOf b)
+    ; Or a b -> Or (standardOf a) (standardOf b)
+    ; All a -> All (Imp (asserting isNumber (Bound 1)) (standardOf a))
+    ; Ex a -> Ex (And (asserting isNumber (Bound 1)) (standardOf a))
+    ; _ -> Bot
+    }

@@ -967,6 +967,11 @@ tests =
             theories
             "theories/Base/Reflection/classicalarithmetic.px"
             "classical_arithmetic_is_consistent"
+        , rests theories "theories/Shared/Truth/standard.px" "existentials_are_alike_of_numbers"
+        , rests
+            theories
+            "theories/Shared/Truth/standardsubstitution.px"
+            "a_formula_moved_up_past_one_is_true_alike"
         , testCase "accepts no proof of what is false from excluded middle with evaluation" $ do
             loaded <- theories "theories/Base/Reflection/classical.px"
             mapM_ (\(_, thm) -> thm.hyps @?= mempty) loaded.proved

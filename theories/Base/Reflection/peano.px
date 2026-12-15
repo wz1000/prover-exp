@@ -1,8 +1,8 @@
 -- Peano arithmetic, read in the logic of trees with evaluation.
 --
 -- A number is a numeral, 0 or S :: n, and being one is isNumber returning
--- True. Addition and multiplication are the programs addition and multiplication below,
--- by recursion on the second argument as in Peano's equations, and
+-- True. Addition and multiplication are the programs addition and
+-- multiplication of self/peano.px, by recursion on the second argument as in Peano's equations, and
 -- x + y = z is said by addition x y evaluating to z at some depth, likewise
 -- x * y = z by multiplication. The axioms of arithmetic other than induction are
 -- theorems below in that reading, and so are the facts the reading
@@ -29,12 +29,9 @@
 
 import ../../../self/check
 import ../../../self/firstorder
+import ../../../self/peano
 import ../../Shared/Evaluation/evaluation
 import ../../Shared/Evaluation/bounded
-
-def rec addition = fun m n -> case n of { 0 -> m ; S :: k -> S :: addition m k }
-
-def rec multiplication = fun m n -> case n of { 0 -> 0 ; S :: k -> addition (multiplication m k) m }
 
 -- The axioms other than induction.
 
