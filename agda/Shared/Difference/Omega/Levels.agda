@@ -121,7 +121,8 @@ minimise lem H r hit = go r r ≤-refl hit
     go zero r le hit | yes (q , lt , _) = ⊥-elim (n≮0 (≤-trans lt le))
     go (suc f) r le hit | yes (q , lt , hq) = go f q (≤-pred (≤-trans lt le)) hq
 
--- The odd answer puts the point in D_ω, using excluded middle.
+-- The odd answer puts the point in D_ω, using excluded middle. This is the one
+-- classical step between the two-case form and the definition above.
 toDω : Classical → ∀ H t → Correct H t → t ≡ odd → Dω (Upto H)
 toDω lem H t (onLeast , onNone) isOdd with lem (∃ H)
 ... | no none = ⊥-elim (zeroOdd (trans (onNone (λ q hq → none (q , hq))) isOdd))

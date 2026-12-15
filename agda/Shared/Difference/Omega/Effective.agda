@@ -11,6 +11,7 @@ module Shared.Difference.Omega.Effective (N : Numbering) where
 open Numbering N
 open import Shared.Difference.Omega.Classes N
 open import Shared.Difference.Omega.Reverse N using (probe)
+open import Shared.Difference.Omega.Enumerate N using (enumerate)
 open import Shared.Difference.Omega.Levels using (Classical)
 open import Data.Product using (∃; _×_; _,_; proj₁; proj₂)
 
@@ -32,6 +33,20 @@ module Coded (S : Space) (F : Effective) where
   backwards : ∀ u A → Cases.KBy Bounded (opens u) A → Cases.MarkovBy (backward u) A
   backwards u A ok =
     Cases.represented (backward u) _ A (backs u) (Cases.backwards (opens u) A ok)
+
+  -- The classes in the two-case form of Correct.
+  Markov₂ K₂ Kᶜ₂ : Classification → Set
+  Markov₂ A = ∃ λ p → Cases.MarkovBy p A
+  K₂ A = ∃ λ U → Cases.KBy Bounded U A
+  Kᶜ₂ A = ∃ λ u → Cases.KBy Bounded (opens u) A
+
+  -- The theorem with no classical step: the Markov class is contained in the
+  -- K class, and every K class whose family has a code is a Markov class.
+  coincide₂ : ∀ A → (Markov₂ A → K₂ A) × (Kᶜ₂ A → Markov₂ A) × (Kᶜ₂ A → K₂ A)
+  coincide₂ A =
+    (λ { (p , ok) → basic (enumerate p) , Cases.forwards p A ok }) ,
+    (λ { (u , ok) → backward u , backwards u A ok }) ,
+    (λ { (u , ok) → opens u , ok })
 
   -- With excluded middle, as in the paper: the Markov class is contained in the
   -- K class, and every K class whose family has a code is a Markov class, its

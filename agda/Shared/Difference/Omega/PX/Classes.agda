@@ -15,7 +15,12 @@ open import Shared.Difference.Omega.Effective numbering using (module Coded)
 
 module _ (S : Space) where
   open Over S using (Classification; Markov; K)
-  open Coded S effective using (Kᶜ; coincide′)
+  open Coded S effective using (Kᶜ; coincide′; Markov₂; K₂; Kᶜ₂; coincide₂)
 
+  -- In the two-case form, with no classical step.
+  classes₂ : ∀ A → (Markov₂ A → K₂ A) × (Kᶜ₂ A → Markov₂ A) × (Kᶜ₂ A → K₂ A)
+  classes₂ = coincide₂
+
+  -- Read as membership in D_ω, through Levels.toDω.
   classes : Classical → ∀ A → (Markov A → K A) × (Kᶜ A → Markov A) × (Kᶜ A → K A)
   classes = coincide′
