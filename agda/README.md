@@ -87,7 +87,10 @@ for every stream of such requests; [Separation/Construction](Shared/Difference/S
 runs the priority construction of the separation on it, so that its order is a presentation of type ω, and
 by [Separation/Injury](Shared/Difference/Separation/Injury.agda) every requirement has a last attempt;
 [Separation/Reports](Shared/Difference/Separation/Reports.agda) shows that the least ranks a requirement reads
-are hits and stay or fall from stage to stage; [Separation/Objects](Shared/Difference/Separation/Objects.agda) gives its space, property and
+are hits and stay or fall from stage to stage; [Separation/Locality](Shared/Difference/Separation/Locality.agda)
+shows that after the snapshot of an attempt its requirement keeps, every code allocated later lies above
+the J codes allocated before it unless it is one of the 2N inserted below the attempt's own marker;
+[Separation/Objects](Shared/Difference/Separation/Objects.agda) gives its space, property and
 index test and states the two halves of the separation, which are not proved. [Levels/TreeSwitching](Shared/Difference/Levels/TreeSwitching.agda) and
 [Levels/PXSwitching](Shared/Difference/Levels/PXSwitching.agda) give that fixed point as one tree program and
 one PX program for every presentation whose order and slots programs compute on codes;
