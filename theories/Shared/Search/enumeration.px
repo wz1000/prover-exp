@@ -1,0 +1,203 @@
+-- A single numerical stream for all the trees over u.
+import support
+import ../Difference/catalog
+import ../Difference/General/grid
+import ../Evaluation/deciding
+
+notation listing(u) := Clo [u] code[n, u](
+  case readPair n of { k :: i ->
+    case fetch (shortPrograms u k) i of
+      { Some t -> if madeOf u t then t else u
+      ; _ -> u } })
+
+define streamOutput(f, t) := exists n. tick(n) /\ returns1(f, n, t)
+define totalStream(f) := forall n. tick(n) -> exists t. returns1(f, n, t)
+
+theorem checking_support_returns : forall t u. exists b. returns2(madeOf, u, t, b)
+proof
+  intro t
+  induction t as l r forLeft forRight
+  { intro u
+    cases occurs_returns[u, t] as [b seen]
+    evaluate_by_cases closed madeOf occurs
+  }
+  { intro u
+    cases forLeft[u] as [a leftTest]
+    cases forRight[u] as [b rightTest]
+    evaluate_by_cases closed madeOf
+  }
+qed
+
+theorem a_listed_tree_has_a_position :
+  forall xs t. oneOf(t, xs) -> exists i. tick(i) /\ returns2(fetch, xs, i, Some t)
+proof
+  intro xs
+  induction xs as x rest onX later
+  { intro t found
+    cases found as [k run]
+    symex run depth 5 opaque member
+  }
+  { intro t found
+    by_cases t = x as same
+    { rewrite same exists 0 split { exact first_tick } { evaluate } }
+    { cases later (what_is_among_is_the_first_or_among_the_rest found same) as [i num read]
+      exists (S :: i)
+      split { exact next_tick num } { evaluate }
+    }
+  }
+qed
+
+theorem every_supported_tree_is_listed :
+  forall u t. builtFrom(u, t) -> streamOutput(listing(u), t)
+proof
+  intro u t made
+  cases every_description_has_a_computable_bound made as [k count isK short]
+  cases short as [xs listed found]
+  cases a_listed_tree_has_a_position found as [i isI fetched]
+  cases every_pair_has_a_code isK isI as [n isN hK hI read write]
+  exists n
+  split { exact isN } { evaluate }
+qed
+
+theorem every_position_lists_a_supported_tree :
+  forall u n. tick(n) -> exists t. returns1(listing(u), n, t) /\ builtFrom(u, t)
+proof
+  intro u n number
+  have itself := a_tree_is_made_of_its_atoms[u]
+  cases every_number_reads_a_pair number as [k i isN isK isI read write]
+  cases short_programs_return[u, k] as [xs listed]
+  cases fetching_finds_a_variable[xs, i, 0] as [answer fetched decision]
+  cases decision as [v shape found]
+  { rewrite shape in fetched
+    cases checking_support_returns[v, u] as [b checked]
+    by_cases b = True as yes
+    { rewrite yes in checked
+      exists v split { evaluate } { exact checked }
+    }
+    { exists u split { evaluate } { exact itself } }
+  }
+  { rewrite v in fetched
+    exists u split { evaluate } { exact itself }
+  }
+qed
+
+theorem listing_has_exactly_the_given_support :
+  forall u. totalStream(listing(u)) /\
+    (forall t. (builtFrom(u, t) -> streamOutput(listing(u), t)) /\
+               (streamOutput(listing(u), t) -> builtFrom(u, t)))
+proof
+  intro u
+  split
+  { intro n valid
+    cases every_position_lists_a_supported_tree[u, n] valid as [t emits made]
+    exists t exact emits
+  }
+  { intro t
+    split
+    { exact every_supported_tree_is_listed[u, t] }
+    { intro output
+      cases output as [n valid given]
+      cases every_position_lists_a_supported_tree[u, n] valid as [v emits made]
+      rewrite (evaluates_one_value given emits)
+      exact made
+    }
+  }
+qed
+
+notation numericStock(f) := S :: Z :: f
+
+theorem numerical_inputs_need_two_atoms :
+  forall n u. tick(n) -> builtFrom(u, S) -> builtFrom(u, Z) -> builtFrom(u, n)
+proof
+  intro n
+  induction n as tag rest first smaller
+  { intro u num succMade zeroMade
+    cases num as [k run] symex run depth 5 opaque isNumber
+    exact zeroMade
+  }
+  { intro u num succMade zeroMade
+    cases num as [k run] symex run depth 5 opaque isNumber
+    have number : tick(rest) { evaluate }
+    have prior := smaller number succMade zeroMade
+    evaluate
+  }
+qed
+
+theorem every_stream_has_a_stock :
+  forall f t. streamOutput(f, t) -> builtFrom(numericStock(f), t)
+proof
+  intro f t output
+  cases output as [n number run]
+  cases the_parts_are_made_of_the_atoms_the_pair_is (a_tree_is_made_of_its_atoms[numericStock(f)])
+    as [succMade rest]
+  cases the_parts_are_made_of_the_atoms_the_pair_is rest as [zeroMade fn]
+  exact calls_preserve_support run fn (numerical_inputs_need_two_atoms number succMade zeroMade)
+qed
+
+define coversAtoms(u) := forall x. atomic(x) -> occursIn(x, u)
+define listsAll(f) := totalStream(f) /\ (forall t. streamOutput(f, t))
+
+theorem a_stock_covering_the_atoms_covers_every_tree :
+  forall t u. coversAtoms(u) -> builtFrom(u, t)
+proof
+  intro t
+  induction t as l r onLeft onRight
+  { intro u allAtoms
+    have seen := allAtoms[t] atom
+    evaluate
+  }
+  { intro u allAtoms
+    have first := onLeft allAtoms
+    have second := onRight allAtoms
+    evaluate
+  }
+qed
+
+theorem all_trees_can_be_listed_exactly_for_a_finite_alphabet :
+  ((exists u. coversAtoms(u)) -> exists f. listsAll(f)) /\
+  ((exists f. listsAll(f)) -> exists u. coversAtoms(u))
+proof
+  split
+  { intro finite
+    cases finite as [u enough]
+    cases listing_has_exactly_the_given_support[u] as [total correct]
+    exists listing(u)
+    split { exact total }
+    { intro t
+      exact every_supported_tree_is_listed (a_stock_covering_the_atoms_covers_every_tree[t, u] enough)
+    }
+  }
+  { intro stream
+    cases stream as [f total onto]
+    exists numericStock(f)
+    intro x leaf
+    exact a_supported_atom_occurs leaf (every_stream_has_a_stock (onto[x]))
+  }
+qed
+
+define missesAnAtom(f) := exists x. atomic(x) /\ not streamOutput(f, x)
+
+theorem spare_atoms_are_exactly_the_obstruction_to_listing :
+  (spareAtoms() -> forall f. missesAnAtom(f)) /\
+  ((forall f. totalStream(f) -> missesAnAtom(f)) -> spareAtoms())
+proof
+  split
+  { intro spare f
+    cases spare[numericStock(f)] as [x leaf away]
+    exists x
+    split { exact leaf }
+    { intro hit
+      exact away (a_supported_atom_occurs leaf (every_stream_has_a_stock hit))
+    }
+  }
+  { intro misses u
+    cases listing_has_exactly_the_given_support[u] as [total correct]
+    cases misses[listing(u)] total as [x leaf omitted]
+    exists x
+    split { exact leaf }
+    { intro seen
+      have made : builtFrom(u, x) { evaluate }
+      exact omitted (every_supported_tree_is_listed made)
+    }
+  }
+qed
