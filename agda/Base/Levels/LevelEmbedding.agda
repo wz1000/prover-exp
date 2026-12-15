@@ -4,14 +4,18 @@
 -- type predicates of level 0 assumed.
 --
 -- The fragment has every rule, a predicate folded only when it is
--- evaluation or a type predicate of level 0. In the calculus of `Tait` an
+-- evaluation or a type predicate of level 0, and a type predicate of level
+-- 0 unfolded only at a first argument every instance of which is no Pi,
+-- Isect, Sigma or Set over a domain other than Nat and Tree, as its shape
+-- shows (`LevelFamilies.rigid`). In the calculus of `Tait` an
 -- atom of evaluation with four arguments is decided by evaluating, one of
 -- a type predicate of another level with as many arguments as its
 -- predicate is false, and the atoms of the type predicates of level 0 are
 -- left open. A proof of the fragment is then a derivation of what it
 -- proves beside the negations of its hypotheses and of four closure
 -- axioms: that each type predicate of level 0 holds where its clauses do,
--- and its clauses where it holds. Folding or unfolding an atom of level 0
+-- and its clauses where it holds and its first argument is so, a premise
+-- made of equations only. Folding or unfolding an atom of level 0
 -- is an instance of one of them; the other rules are those of `Embedding`
 -- applied with the four among the hypotheses, and evaluation is as in
 -- `WithEvaluation`. Cut elimination keeps the four in the sequent, and
@@ -55,7 +59,7 @@ open import Base.Programs.Passed as Passed
 open import Shared.Kernel.Rules as Rules using (delete; forPairs)
 open import Shared.Reflection.FirstOrder as FirstOrder using (allowed)
 import Shared.Semantics.Semantics as Semantics
-open Semantics Evalᵣ (λ _ _ _ → ⊥) (λ _ _ _ _ → ⊥) using (⟦_⟧; embed-sem)
+open Semantics Evalᵣ (λ _ _ _ → ⊥) (λ _ _ _ _ → ⊥) using (⟦_⟧; ⟦_⟧ᵗ; embed-sem; subst-sem)
 open import Shared.Kernel.Step as Step
 import Shared.Kernel.Syntax as S
 open S using (Tree; Tm; Fm; Var; Pred; Evaluates; SameType; SameMember; bound; free; numeral)
@@ -64,6 +68,9 @@ open S.Tm
 open S.Fm
 open import Shared.ProofTheory.Tait as Tait
 open import Shared.ProofTheory.Truth as Truth using (Decided; ruled; ruled-subst; module Model)
+open import Base.Levels.LevelFamilies using (Soft; Binder; pi; isect; sigma; set; Base; base-nat; base-tree; former′; rigid; rigid-soft)
+open import Data.String using (String)
+import Base.Levels.LevelUsing as LevelUsing
 open import Base.Ordinals.UpperBound as UpperBound using (Refutes; Holds-in; Reading)
 open import Shared.Reflection.WithEvaluation as WithEvaluation using (derivable; held)
 
@@ -278,12 +285,30 @@ typed₂ = Atomic Tˡ (# 1F ∷ # 0F ∷ [])
 membered₃ : Fm 3
 membered₃ = Atomic Mˡ (# 2F ∷ # 1F ∷ # 0F ∷ [])
 
+-- The first argument is no family of types over a domain other than Nat
+-- and Tree: an atom of level 0 is unfolded only then.
+
+private
+  family-at : String → Fm 2
+  family-at s =
+    Imp (Equal (var (free (slot 0))) (atom s ∙ (# 1F ∙ (# 0F ∙ atom "Nil"))))
+      (Or (Equal (# 1F) (atom "Nat")) (Equal (# 1F) (atom "Tree")))
+
+soft-at : Fm 0
+soft-at = All (All (And (family-at "Pi") (And (family-at "Isect") (And (family-at "Sigma") (family-at "Set")))))
+
+soft₂ : Fm 2
+soft₂ = S.subst as-two soft-at
+
+soft₃ : Fm 3
+soft₃ = S.subst as-three soft-at
+
 closure : List (Fm 0)
 closure =
   All (All (Imp clauses₂ typed₂))
-    ∷ All (All (Imp typed₂ clauses₂))
+    ∷ All (All (Imp soft₂ (Imp typed₂ clauses₂)))
     ∷ All (All (All (Imp clauses₃ membered₃)))
-    ∷ All (All (All (Imp membered₃ clauses₃)))
+    ∷ All (All (All (Imp soft₃ (Imp membered₃ clauses₃))))
     ∷ []
 
 -- They name no name.
@@ -354,6 +379,34 @@ instance₃ η a b c C =
       ground (ground (ground (wk³-lift (η (slot (suc (suc (suc i)))))) (⇑ (⇑ (s ▸)))) (⇑ (t ▸))) (u ▸)
     alike (free (named y)) =
       ground (ground (ground (wk³-lift (η (named y))) (⇑ (⇑ (s ▸)))) (⇑ (t ▸))) (u ▸)
+
+-- At a first argument that is soft, that premise holds, and is derived.
+
+private
+  sem-val : ∀ η (a : Tm 0) → ⟦ a ⟧ᵗ (env η) ≡ val η a
+  sem-val η (atom s) = refl
+  sem-val η (l ∙ r) = cong₂ _∙_ (sem-val η l) (sem-val η r)
+  sem-val η (var (free x)) = refl
+
+  base-or : ∀ {d} → Base d → (d ≡ atom "Nat") ⊎ (d ≡ atom "Tree")
+  base-or base-nat = inj₁ refl
+  base-or base-tree = inj₂ refl
+
+  soft-true : ∀ η (a : Tm 0) rest → Soft (val η a) → ⟦ S.subst (place (a ∷ rest)) soft-at ⟧ (env η)
+  soft-true η a rest sft =
+    proj₂ (subst-sem (place (a ∷ rest)) soft-at (env η)) λ d f → case pi , case isect , case sigma , case set
+    where
+      case : ∀ {s d f} → Binder s → ⟦ a ⟧ᵗ (env η) ≡ former′ s d f → (d ≡ atom "Nat") ⊎ (d ≡ atom "Tree")
+      case b e = base-or (sft b (trans (sym (sem-val η a)) e))
+
+  soft-derived :
+    ∀ {Δ k} η (a : Tm 0) rest → Soft (val η a)
+    → by-outside ⊢[ fin (suc (depth (S.subst (place (a ∷ rest)) soft-at))) ∣ k ]
+        close η (S.subst (place (a ∷ rest)) soft-at) ∷ Δ
+  soft-derived η a rest sft =
+    holding η (S.subst (place (a ∷ rest)) soft-at)
+      (Std.true-is-held η (S.subst (place (a ∷ rest)) soft-at) (ruled-subst outside (place (a ∷ rest)) soft-at)
+        (soft-true η a rest sft))
 
 -- What the fragment proves, with the closure among the hypotheses.
 
@@ -457,21 +510,39 @@ private
       atoms η = cong₂ _∷_ (trans (term-val a) (sym (ground (wk-lift (val η a)) (val η b ▸))))
         (cong (_∷ []) (term-val b))
 
-  unfold-type : ∀ {g} a b → E (g ⊦ Atomic Tˡ (a ∷ b ∷ [])) → E (g ⊦ unfold Tˡ (a ∷ b ∷ []))
-  unfold-type {g} a b (h , sh , ρ , d) =
-    (h ⊕ H) ⊕ 𝟙 ⊕ 𝟙 ⊕ 𝟙 , small-3 (small sh (small-fin _)) , ρ , λ η →
+  unfold-type :
+    ∀ {g} a b → (∀ η → Soft (val η a)) → E (g ⊦ Atomic Tˡ (a ∷ b ∷ [])) → E (g ⊦ unfold Tˡ (a ∷ b ∷ []))
+  unfold-type {g} a b sft (h , sh , ρ , d) =
+    I ⊕ H′ ⊕ 𝟙 ⊕ 𝟙 ⊕ 𝟙 , small (small (small (small I-small (small-fin k′)) (small-fin 1)) (small-fin 1)) (small-fin 1) ,
+    ρ , λ η →
       some (there (axiom-at η g (there (here refl)))) (val η a) (<⊕𝟙 _)
         (some (here refl) (val η b) (<⊕𝟙 _)
           (both (here refl)
-            (≤-< (≤⊕ h H) (<⊕𝟙 _)) (weaken (keep (λ m → there (there (there m))))
-              (subst (λ C → by-outside ⊢[ h ∣ ρ ] pos Tˡ C ∷ negs η (g ++ closure)) (atoms η) (d η)))
-            (≤-< (⊕≤ h H) (<⊕𝟙 _))
-              (excluded (depth (unfold Tˡ (a ∷ b ∷ [])))
-                (close η (unfold Tˡ (a ∷ b ∷ []))) (ℕₚ.≤-reflexive (rank-form ⟪ η ⟫ (unfold Tˡ (a ∷ b ∷ []))))
-                (there (there (there (here refl)))) (here (sym (refuted η))))))
+            (secondˢ I H′) (premise η)
+            (firstˢ I H′)
+              (both (here refl)
+                (≤-< (≤⊕ h H) (<⊕𝟙 _)) (weaken (keep (λ m → there (there (there (there m)))))
+                  (subst (λ C → by-outside ⊢[ h ∣ ρ ] pos Tˡ C ∷ negs η (g ++ closure)) (atoms η) (d η)))
+                (≤-< (⊕≤ h H) (<⊕𝟙 _))
+                  (excluded (depth (unfold Tˡ (a ∷ b ∷ [])))
+                    (close η (unfold Tˡ (a ∷ b ∷ []))) (ℕₚ.≤-reflexive (rank-form ⟪ η ⟫ (unfold Tˡ (a ∷ b ∷ []))))
+                    (there (there (there (there (here refl))))) (here (sym (refuted η)))))))
     where
-      H = fin (double (depth (unfold Tˡ (a ∷ b ∷ []))))
+      k = double (depth (unfold Tˡ (a ∷ b ∷ [])))
+      H = fin k
+      k′ = suc (depth (S.subst (place (a ∷ b ∷ [])) soft-at))
+      H′ = fin k′
+      I = (h ⊕ H) ⊕ 𝟙
+      I-small : I < ω²
+      I-small = small (small sh (small-fin k)) (small-fin 1)
       F = λ η → form (↑ (↑ ⟪ η ⟫)) clauses₂
+
+      softly : ∀ η → Z₂ (val η a) (val η b) (~ ~ form (↑ (↑ ⟪ η ⟫)) soft₂) ≡ close η (S.subst (place (a ∷ b ∷ [])) soft-at)
+      softly η = trans (cong (Z₂ (val η a) (val η b)) (~~ (form (↑ (↑ ⟪ η ⟫)) soft₂))) (instance₂ η a b soft-at)
+
+      premise : ∀ η {Δ} → by-outside ⊢[ H′ ∣ ρ ] Z₂ (val η a) (val η b) (~ ~ form (↑ (↑ ⟪ η ⟫)) soft₂) ∷ Δ
+      premise η {Δ} =
+        subst (λ C → by-outside ⊢[ H′ ∣ ρ ] C ∷ Δ) (sym (softly η)) (soft-derived η a (b ∷ []) (sft η))
 
       refuted : ∀ η → Z₂ (val η a) (val η b) (~ F η) ≡ ~ close η (unfold Tˡ (a ∷ b ∷ []))
       refuted η =
@@ -515,24 +586,45 @@ private
         trans (cong (Z₃ (val η a) (val η b) (val η c)) (~~ (F η))) (instance₃ η a b c (clauses-of Mˡ))
 
   unfold-member :
-    ∀ {g} a b c → E (g ⊦ Atomic Mˡ (a ∷ b ∷ c ∷ [])) → E (g ⊦ unfold Mˡ (a ∷ b ∷ c ∷ []))
-  unfold-member {g} a b c (h , sh , ρ , d) =
-    (h ⊕ H) ⊕ 𝟙 ⊕ 𝟙 ⊕ 𝟙 ⊕ 𝟙 , small-4 (small sh (small-fin _)) , ρ , λ η →
-      some (there (axiom-at η g {All (All (All (Imp membered₃ clauses₃)))} (there (there (there (here refl))))))
+    ∀ {g} a b c → (∀ η → Soft (val η a)) → E (g ⊦ Atomic Mˡ (a ∷ b ∷ c ∷ [])) → E (g ⊦ unfold Mˡ (a ∷ b ∷ c ∷ []))
+  unfold-member {g} a b c sft (h , sh , ρ , d) =
+    I ⊕ H′ ⊕ 𝟙 ⊕ 𝟙 ⊕ 𝟙 ⊕ 𝟙 ,
+    small (small (small (small (small I-small (small-fin k′)) (small-fin 1)) (small-fin 1)) (small-fin 1)) (small-fin 1) ,
+    ρ , λ η →
+      some (there (axiom-at η g {All (All (All (Imp soft₃ (Imp membered₃ clauses₃))))} (there (there (there (here refl))))))
         (val η a) (<⊕𝟙 _)
         (some (here refl) (val η b) (<⊕𝟙 _)
           (some (here refl) (val η c) (<⊕𝟙 _)
             (both (here refl)
-              (≤-< (≤⊕ h H) (<⊕𝟙 _)) (weaken (keep (λ m → there (there (there (there m)))))
-                (subst (λ C → by-outside ⊢[ h ∣ ρ ] pos Mˡ C ∷ negs η (g ++ closure)) (at-three η a b c) (d η)))
-              (≤-< (⊕≤ h H) (<⊕𝟙 _))
-                (excluded (depth (unfold Mˡ (a ∷ b ∷ c ∷ [])))
-                  (close η (unfold Mˡ (a ∷ b ∷ c ∷ [])))
-                  (ℕₚ.≤-reflexive (rank-form ⟪ η ⟫ (unfold Mˡ (a ∷ b ∷ c ∷ []))))
-                  (there (there (there (there (here refl))))) (here (sym (refuted η)))))))
+              (secondˢ I H′) (premise η)
+              (firstˢ I H′)
+                (both (here refl)
+                  (≤-< (≤⊕ h H) (<⊕𝟙 _)) (weaken (keep (λ m → there (there (there (there (there m))))))
+                    (subst (λ C → by-outside ⊢[ h ∣ ρ ] pos Mˡ C ∷ negs η (g ++ closure)) (at-three η a b c) (d η)))
+                  (≤-< (⊕≤ h H) (<⊕𝟙 _))
+                    (excluded (depth (unfold Mˡ (a ∷ b ∷ c ∷ [])))
+                      (close η (unfold Mˡ (a ∷ b ∷ c ∷ [])))
+                      (ℕₚ.≤-reflexive (rank-form ⟪ η ⟫ (unfold Mˡ (a ∷ b ∷ c ∷ []))))
+                      (there (there (there (there (there (here refl)))))) (here (sym (refuted η))))))))
     where
-      H = fin (double (depth (unfold Mˡ (a ∷ b ∷ c ∷ []))))
+      k = double (depth (unfold Mˡ (a ∷ b ∷ c ∷ [])))
+      H = fin k
+      k′ = suc (depth (S.subst (place (a ∷ b ∷ c ∷ [])) soft-at))
+      H′ = fin k′
+      I = (h ⊕ H) ⊕ 𝟙
+      I-small : I < ω²
+      I-small = small (small sh (small-fin k)) (small-fin 1)
       F = λ η → form (↑ (↑ (↑ ⟪ η ⟫))) clauses₃
+
+      softly :
+        ∀ η → Z₃ (val η a) (val η b) (val η c) (~ ~ form (↑ (↑ (↑ ⟪ η ⟫))) soft₃)
+          ≡ close η (S.subst (place (a ∷ b ∷ c ∷ [])) soft-at)
+      softly η =
+        trans (cong (Z₃ (val η a) (val η b) (val η c)) (~~ (form (↑ (↑ (↑ ⟪ η ⟫))) soft₃))) (instance₃ η a b c soft-at)
+
+      premise : ∀ η {Δ} → by-outside ⊢[ H′ ∣ ρ ] Z₃ (val η a) (val η b) (val η c) (~ ~ form (↑ (↑ (↑ ⟪ η ⟫))) soft₃) ∷ Δ
+      premise η {Δ} =
+        subst (λ C → by-outside ⊢[ H′ ∣ ρ ] C ∷ Δ) (sym (softly η)) (soft-derived η a (b ∷ c ∷ []) (sft η))
 
       refuted : ∀ η → Z₃ (val η a) (val η b) (val η c) (~ F η) ≡ ~ close η (unfold Mˡ (a ∷ b ∷ c ∷ []))
       refuted η =
@@ -550,6 +642,13 @@ allowedᴸ (Fold (SameMember (+ zero)) _ _) = true
 allowedᴸ (Fold _ _ _) = false
 allowedᴸ _ = true
 
+-- A type predicate of level 0 unfolded only at a first argument every
+-- instance of which is soft.
+admitsᴸ : Rule Sequent → Bool
+admitsᴸ (Unfold (_ ⊦ Atomic (SameType (+ zero)) (a ∷ _ ∷ []))) = rigid a
+admitsᴸ (Unfold (_ ⊦ Atomic (SameMember (+ zero)) (a ∷ _ ∷ _ ∷ []))) = rigid a
+admitsᴸ _ = true
+
 private
   fiction-type : ∀ l η (a b : Tm 0) → l ≢ + zero → Fiction by-outside (SameType l) (terms ⟪ η ⟫ (a ∷ b ∷ []))
   fiction-type (+ zero) η a b d = ⊥-elim (d refl)
@@ -562,20 +661,22 @@ private
   fiction-member (+ suc _) η a b c d = refl , λ ()
   fiction-member -[1+ _ ] η a b c d = refl , λ ()
 
-  unfold-step : ∀ {g} p args → length args ≡ arity p → E (g ⊦ Atomic p args) → E (g ⊦ unfold p args)
-  unfold-step Evaluates args l e = unfolding-evaluation args l e
-  unfold-step (SameType (+ zero)) (a ∷ b ∷ []) _ e = unfold-type a b e
-  unfold-step (SameType (+ suc k)) (a ∷ b ∷ []) _ e =
+  unfold-step :
+    ∀ {g} p args → length args ≡ arity p → admitsᴸ (Unfold (g ⊦ Atomic p args)) ≡ true
+    → E (g ⊦ Atomic p args) → E (g ⊦ unfold p args)
+  unfold-step Evaluates args l _ e = unfolding-evaluation args l e
+  unfold-step (SameType (+ zero)) (a ∷ b ∷ []) _ ok e = unfold-type a b (rigid-soft a ok) e
+  unfold-step (SameType (+ suc k)) (a ∷ b ∷ []) _ _ e =
     void (SameType (+ suc k)) (a ∷ b ∷ []) (unfold (SameType (+ suc k)) (a ∷ b ∷ []))
       (λ η → fiction-type (+ suc k) η a b λ ()) e
-  unfold-step (SameType -[1+ k ]) (a ∷ b ∷ []) _ e =
+  unfold-step (SameType -[1+ k ]) (a ∷ b ∷ []) _ _ e =
     void (SameType -[1+ k ]) (a ∷ b ∷ []) (unfold (SameType -[1+ k ]) (a ∷ b ∷ []))
       (λ η → fiction-type -[1+ k ] η a b λ ()) e
-  unfold-step (SameMember (+ zero)) (a ∷ b ∷ c ∷ []) _ e = unfold-member a b c e
-  unfold-step (SameMember (+ suc k)) (a ∷ b ∷ c ∷ []) _ e =
+  unfold-step (SameMember (+ zero)) (a ∷ b ∷ c ∷ []) _ ok e = unfold-member a b c (rigid-soft a ok) e
+  unfold-step (SameMember (+ suc k)) (a ∷ b ∷ c ∷ []) _ _ e =
     void (SameMember (+ suc k)) (a ∷ b ∷ c ∷ []) (unfold (SameMember (+ suc k)) (a ∷ b ∷ c ∷ []))
       (λ η → fiction-member (+ suc k) η a b c λ ()) e
-  unfold-step (SameMember -[1+ k ]) (a ∷ b ∷ c ∷ []) _ e =
+  unfold-step (SameMember -[1+ k ]) (a ∷ b ∷ c ∷ []) _ _ e =
     void (SameMember -[1+ k ]) (a ∷ b ∷ c ∷ []) (unfold (SameMember -[1+ k ]) (a ∷ b ∷ c ∷ []))
       (λ η → fiction-member -[1+ k ] η a b c λ ()) e
 
@@ -678,84 +779,54 @@ private
         (cond agree))
   logic (Cited n s) _ e refl = e
 
-  step-embedsᴸ : ∀ r {s} → allowedᴸ (forget r) ≡ true → Premises E r → step r ≡ just s → E s
-  step-embedsᴸ (Fold p args (g ⊦ q)) a e ok
+  step-embedsᴸ :
+    ∀ r {s} → allowedᴸ (forget r) ≡ true → admitsᴸ r ≡ true → Premises E r → step r ≡ just s → E s
+  step-embedsᴸ (Fold p args (g ⊦ q)) a _ e ok
     with then-just (does (length args ≟ᴺ arity p) ∧ does (q ≟ᶠ unfold p args)) ok
   ... | passed , refl with both-true (does (length args ≟ᴺ arity p)) passed
   ... | sameˡ , sameᵖ with is (q ≟ᶠ unfold p args) sameᵖ
   ... | refl = fold-step p args a (is (length args ≟ᴺ arity p) sameˡ) e
-  step-embedsᴸ (Unfold (g ⊦ Atomic p args)) _ e ok with then-just (does (length args ≟ᴺ arity p)) ok
-  ... | passed , refl = unfold-step p args (is (length args ≟ᴺ arity p) passed) e
-  step-embedsᴸ (Unfold (g ⊦ Equal _ _)) _ _ ()
-  step-embedsᴸ (Unfold (g ⊦ Bot)) _ _ ()
-  step-embedsᴸ (Unfold (g ⊦ And _ _)) _ _ ()
-  step-embedsᴸ (Unfold (g ⊦ Or _ _)) _ _ ()
-  step-embedsᴸ (Unfold (g ⊦ Imp _ _)) _ _ ()
-  step-embedsᴸ (Unfold (g ⊦ All _)) _ _ ()
-  step-embedsᴸ (Unfold (g ⊦ Ex _)) _ _ ()
-  step-embedsᴸ (EvalRun budget r code) _ _ ok with eval budget r code in ran
-  step-embedsᴸ (EvalRun budget r code) _ _ refl | just (v , depth) =
+  step-embedsᴸ (Unfold (g ⊦ Atomic p args)) _ ad e ok with then-just (does (length args ≟ᴺ arity p)) ok
+  ... | passed , refl = unfold-step p args (is (length args ≟ᴺ arity p) passed) ad e
+  step-embedsᴸ (Unfold (g ⊦ Equal _ _)) _ _ _ ()
+  step-embedsᴸ (Unfold (g ⊦ Bot)) _ _ _ ()
+  step-embedsᴸ (Unfold (g ⊦ And _ _)) _ _ _ ()
+  step-embedsᴸ (Unfold (g ⊦ Or _ _)) _ _ _ ()
+  step-embedsᴸ (Unfold (g ⊦ Imp _ _)) _ _ _ ()
+  step-embedsᴸ (Unfold (g ⊦ All _)) _ _ _ ()
+  step-embedsᴸ (Unfold (g ⊦ Ex _)) _ _ _ ()
+  step-embedsᴸ (EvalRun budget r code) _ _ _ ok with eval budget r code in ran
+  step-embedsᴸ (EvalRun budget r code) _ _ _ refl | just (v , depth) =
     𝟘 , small-fin 0 , 0 , λ η → fact (here refl) (run-fact η {budget} {r} {code} {v} {depth} ran)
-  step-embedsᴸ (Assume p) _ e ok = logic (Assume p) refl e ok
-  step-embedsᴸ (ImpI p a) _ e ok = logic (ImpI p a) refl e ok
-  step-embedsᴸ (ImpE a b) _ e ok = logic (ImpE a b) refl e ok
-  step-embedsᴸ (AndI a b) _ e ok = logic (AndI a b) refl e ok
-  step-embedsᴸ (AndE1 a) _ e ok = logic (AndE1 a) refl e ok
-  step-embedsᴸ (AndE2 a) _ e ok = logic (AndE2 a) refl e ok
-  step-embedsᴸ (OrI1 a q) _ e ok = logic (OrI1 a q) refl e ok
-  step-embedsᴸ (OrI2 p a) _ e ok = logic (OrI2 p a) refl e ok
-  step-embedsᴸ (OrE a b c) _ e ok = logic (OrE a b c) refl e ok
-  step-embedsᴸ (BotE p a) _ e ok = logic (BotE p a) refl e ok
-  step-embedsᴸ (AllI x a) _ e ok = logic (AllI x a) refl e ok
-  step-embedsᴸ (AllE t a) _ e ok = logic (AllE t a) refl e ok
-  step-embedsᴸ (ExI q t a) _ e ok = logic (ExI q t a) refl e ok
-  step-embedsᴸ (ExE x a b) _ e ok = logic (ExE x a b) refl e ok
-  step-embedsᴸ (Refl t) _ e ok = logic (Refl t) refl e ok
-  step-embedsᴸ (Subst m a b) _ e ok = logic (Subst m a b) refl e ok
-  step-embedsᴸ (PairInj1 a) _ e ok = logic (PairInj1 a) refl e ok
-  step-embedsᴸ (PairInj2 a) _ e ok = logic (PairInj2 a) refl e ok
-  step-embedsᴸ (Clash a) _ e ok = logic (Clash a) refl e ok
-  step-embedsᴸ (EqDec s t) _ e ok = logic (EqDec s t) refl e ok
-  step-embedsᴸ (Induct m a b) _ e ok = logic (Induct m a b) refl e ok
-  step-embedsᴸ (Cited n a) _ e ok = logic (Cited n a) refl e ok
+  step-embedsᴸ (Assume p) _ _ e ok = logic (Assume p) refl e ok
+  step-embedsᴸ (ImpI p a) _ _ e ok = logic (ImpI p a) refl e ok
+  step-embedsᴸ (ImpE a b) _ _ e ok = logic (ImpE a b) refl e ok
+  step-embedsᴸ (AndI a b) _ _ e ok = logic (AndI a b) refl e ok
+  step-embedsᴸ (AndE1 a) _ _ e ok = logic (AndE1 a) refl e ok
+  step-embedsᴸ (AndE2 a) _ _ e ok = logic (AndE2 a) refl e ok
+  step-embedsᴸ (OrI1 a q) _ _ e ok = logic (OrI1 a q) refl e ok
+  step-embedsᴸ (OrI2 p a) _ _ e ok = logic (OrI2 p a) refl e ok
+  step-embedsᴸ (OrE a b c) _ _ e ok = logic (OrE a b c) refl e ok
+  step-embedsᴸ (BotE p a) _ _ e ok = logic (BotE p a) refl e ok
+  step-embedsᴸ (AllI x a) _ _ e ok = logic (AllI x a) refl e ok
+  step-embedsᴸ (AllE t a) _ _ e ok = logic (AllE t a) refl e ok
+  step-embedsᴸ (ExI q t a) _ _ e ok = logic (ExI q t a) refl e ok
+  step-embedsᴸ (ExE x a b) _ _ e ok = logic (ExE x a b) refl e ok
+  step-embedsᴸ (Refl t) _ _ e ok = logic (Refl t) refl e ok
+  step-embedsᴸ (Subst m a b) _ _ e ok = logic (Subst m a b) refl e ok
+  step-embedsᴸ (PairInj1 a) _ _ e ok = logic (PairInj1 a) refl e ok
+  step-embedsᴸ (PairInj2 a) _ _ e ok = logic (PairInj2 a) refl e ok
+  step-embedsᴸ (Clash a) _ _ e ok = logic (Clash a) refl e ok
+  step-embedsᴸ (EqDec s t) _ _ e ok = logic (EqDec s t) refl e ok
+  step-embedsᴸ (Induct m a b) _ _ e ok = logic (Induct m a b) refl e ok
+  step-embedsᴸ (Cited n a) _ _ e ok = logic (Cited n a) refl e ok
 
--- The test, as `uses` of the rules allowed.
-open Using allowedᴸ (λ _ → ⊤) (λ _ _ _ _ → tt) public using () renaming (uses to level-zero)
+-- The test, as `uses` of the rules allowed, each unfolding of a type
+-- predicate of level 0 at a rigid first argument.
+open LevelUsing allowedᴸ admitsᴸ public using () renaming (uses to level-zero)
 
 private
-  open Using allowedᴸ E step-embedsᴸ using (uses; within; checked)
-  open Using allowedᴸ (λ _ → ⊤) (λ _ _ _ _ → tt) using () renaming (within to within′)
-
-  mutual
-    agree : ∀ π → level-zero π ≡ uses π
-    agree (proof r) = cong (allowedᴸ (forget r) ∧_) (agree-within r)
-
-    agree-within : ∀ r → within′ r ≡ within r
-    agree-within (Assume p) = refl
-    agree-within (ImpI p a) = agree a
-    agree-within (ImpE a b) = cong₂ _∧_ (agree a) (agree b)
-    agree-within (AndI a b) = cong₂ _∧_ (agree a) (agree b)
-    agree-within (AndE1 a) = agree a
-    agree-within (AndE2 a) = agree a
-    agree-within (OrI1 a q) = agree a
-    agree-within (OrI2 p a) = agree a
-    agree-within (OrE a b c) = cong₂ _∧_ (agree a) (cong₂ _∧_ (agree b) (agree c))
-    agree-within (BotE p a) = agree a
-    agree-within (AllI x a) = agree a
-    agree-within (AllE t a) = agree a
-    agree-within (ExI q t a) = agree a
-    agree-within (ExE x a b) = cong₂ _∧_ (agree a) (agree b)
-    agree-within (Refl t) = refl
-    agree-within (Subst motive a b) = cong₂ _∧_ (agree a) (agree b)
-    agree-within (PairInj1 a) = agree a
-    agree-within (PairInj2 a) = agree a
-    agree-within (Clash a) = agree a
-    agree-within (EqDec s t) = refl
-    agree-within (Induct motive a b) = cong₂ _∧_ (agree a) (agree b)
-    agree-within (Fold predicate args a) = agree a
-    agree-within (Unfold a) = agree a
-    agree-within (EvalRun budget env code) = refl
-    agree-within (Cited name a) = agree a
+  module Embedded = LevelUsing.Checked allowedᴸ admitsᴸ E step-embedsᴸ
 
 -- What a proof of level 0 proves has, for every choice of trees, a
 -- derivation beside the negated closure, below ω² with cuts below a rank;
@@ -764,7 +835,7 @@ private
 embedding-level-zero :
   ∀ π {g p} → level-zero π ≡ true → check π ≡ just (g ⊦ p)
   → Σ[ h ∈ O ] h < ω² × Σ[ ρ ∈ ℕ ] (∀ η → by-outside ⊢[ h ∣ ρ ] close η p ∷ negs η (g ++ closure))
-embedding-level-zero π used accepted = checked π (trans (sym (agree π)) used) accepted
+embedding-level-zero π used accepted = Embedded.checked π used accepted
 
 cut-free-level-zero :
   ∀ π {g p} → level-zero π ≡ true → check π ≡ just (g ⊦ p)

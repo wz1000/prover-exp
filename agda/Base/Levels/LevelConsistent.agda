@@ -1,8 +1,8 @@
 {-# OPTIONS --safe #-}
 
--- The proofs of level 0 prove no falsity, and induction along no order
--- as long as φ(ε₀, 0), by cut elimination and the stages, given the
--- raising hypothesis.
+-- The proofs of level 0 that unfold no family of types over a domain
+-- other than Nat and Tree prove no falsity, and induction along no order
+-- as long as φ(ε₀, 0), by cut elimination and the stages.
 --
 -- A proof of the fragment of `LevelEmbedding` is a derivation with no
 -- cut beside the negated closure axioms; read at stages from 0
@@ -33,7 +33,6 @@ import Base.Levels.LevelBounded as LevelBounded
 open import Base.Levels.LevelFormulas as LevelFormulas
 import Base.Levels.LevelKernel as LevelKernel
 import Base.Levels.LevelNumerals as LevelNumerals
-import Base.Levels.LevelRaising as LevelRaising
 import Base.Levels.LevelTranslation as LevelTranslation
 open import Shared.Kernel.Step as Step using (Proof; check; _⊦_)
 import Shared.Kernel.Syntax as S
@@ -45,12 +44,6 @@ open import Shared.Ordinals.VeblenArithmetic as VeblenArithmetic using (𝟘; φ
 import Shared.ProofTheory.CutElimination as CutElimination
 import Data.Fin
 
--- The raising hypothesis for the clauses that ask for the members of a
--- domain other than Nat and Tree, at every choice of trees for the names;
--- for the others it is derived (`LevelRaising`).
-Raises : Set
-Raises = ∀ η → LevelRaising.RaisingHard η
-
 private
   η₀ : Trees
   η₀ _ = S.atom "Nil"
@@ -59,21 +52,21 @@ private
     (LevelKernel.Fact η) (LevelKernel.Fiction η) (LevelKernel.never-both η) (LevelKernel.Complex η)
     (LevelKernel.complex? η) (LevelKernel.not-fact η) (LevelKernel.not-fiction η) (LevelKernel.clause η)
 
-  module Tr η (raises : Raises) = LevelTranslation η (LevelRaising.raising η (raises η))
+  module Tr η = LevelTranslation η
 
 -- No falsity.
 
-consistent-level-zero : Raises → ∀ π → level-zero π ≡ true → check π ≡ just ([] ⊦ S.Bot) → ⊥
-consistent-level-zero raises π used accepted with cut-free-level-zero π used accepted
-... | h , _ , ρ , d = B.consistent η₀ (Tr.τ η₀ raises (CutElimination.tower ρ h) 𝟘) (Tr.translate η₀ raises (d η₀) split 𝟘)
+consistent-level-zero : ∀ π → level-zero π ≡ true → check π ≡ just ([] ⊦ S.Bot) → ⊥
+consistent-level-zero π used accepted with cut-free-level-zero π used accepted
+... | h , _ , ρ , d = B.consistent η₀ (Tr.τ η₀ (CutElimination.tower ρ h) 𝟘) (Tr.translate η₀ (d η₀) split 𝟘)
   where
-    split : Tr.Split η₀ raises _ _
+    split : Tr.Split η₀ _ _
     split (here e) = inj₁ (here e)
-    split (there (here refl)) = inj₂ (Tr.closure-axf η₀ raises (here refl))
-    split (there (there (here refl))) = inj₂ (Tr.closure-axf η₀ raises (there (here refl)))
-    split (there (there (there (here refl)))) = inj₂ (Tr.closure-axf η₀ raises (there (there (here refl))))
+    split (there (here refl)) = inj₂ (Tr.closure-axf η₀ (here refl))
+    split (there (there (here refl))) = inj₂ (Tr.closure-axf η₀ (there (here refl)))
+    split (there (there (there (here refl)))) = inj₂ (Tr.closure-axf η₀ (there (there (here refl))))
     split (there (there (there (there (here refl))))) =
-      inj₂ (Tr.closure-axf η₀ raises (there (there (there (here refl)))))
+      inj₂ (Tr.closure-axf η₀ (there (there (there (here refl)))))
 
 -- A tree proved to be a type is one at a stage below ε₀.
 
@@ -83,28 +76,28 @@ private
   embedded κ (l S.∙ r) = cong₂ T._∙_ (embedded κ l) (embedded κ r)
 
 types-below-ε₀ :
-  Raises → ∀ π (d d′ : Tree) → level-zero π ≡ true
+  ∀ π (d d′ : Tree) → level-zero π ≡ true
   → check π ≡ just ([] ⊦ S.Atomic (S.SameType (+ zero)) (S.embed d ∷ S.embed d′ ∷ []))
   → ∀ η → Σ[ γ ∈ O ] γ < ε₀ × Σ[ α ∈ O ] α < ε₀ × Σ[ ρ ∈ O ] ρ < ε₀
     × LevelKernel.⊢[_,_]_ η α ω^⟨ ρ ⟩ (pos (stage type γ) (T.lift d ∷ T.lift d′ ∷ []) ∷ [])
-types-below-ε₀ raises π d d′ used accepted η with cut-free-level-zero π used accepted
+types-below-ε₀ π d d′ used accepted η with cut-free-level-zero π used accepted
 ... | h , _ , ρ , der =
-  τ , Tr.τ-below-ε₀ η raises a , Tr.Hgt η raises τ , Tr.Hgt-below-ε₀ η raises (Tr.τ-below-ε₀ η raises a) ,
-  τ , Tr.τ-below-ε₀ η raises a ,
-  subst (λ ts → LevelKernel.⊢[_,_]_ η (Tr.Hgt η raises τ) ω^⟨ τ ⟩ (pos (stage type τ) ts ∷ []))
+  τ , Tr.τ-below-ε₀ η a , Tr.Hgt η τ , Tr.Hgt-below-ε₀ η (Tr.τ-below-ε₀ η a) ,
+  τ , Tr.τ-below-ε₀ η a ,
+  subst (λ ts → LevelKernel.⊢[_,_]_ η (Tr.Hgt η τ) ω^⟨ τ ⟩ (pos (stage type τ) ts ∷ []))
     (cong₂ (λ u v → u ∷ v ∷ []) (embedded ⟪ η ⟫ d) (embedded ⟪ η ⟫ d′))
-    (Tr.translate η raises (der η) split 𝟘)
+    (Tr.translate η (der η) split 𝟘)
   where
     a = CutElimination.tower ρ h
-    τ = Tr.τ η raises a 𝟘
+    τ = Tr.τ η a 𝟘
 
-    split : Tr.Split η raises _ _
+    split : Tr.Split η _ _
     split (here e) = inj₁ (here e)
-    split (there (here refl)) = inj₂ (Tr.closure-axf η raises (here refl))
-    split (there (there (here refl))) = inj₂ (Tr.closure-axf η raises (there (here refl)))
-    split (there (there (there (here refl)))) = inj₂ (Tr.closure-axf η raises (there (there (here refl))))
+    split (there (here refl)) = inj₂ (Tr.closure-axf η (here refl))
+    split (there (there (here refl))) = inj₂ (Tr.closure-axf η (there (here refl)))
+    split (there (there (there (here refl)))) = inj₂ (Tr.closure-axf η (there (there (here refl))))
     split (there (there (there (there (here refl))))) =
-      inj₂ (Tr.closure-axf η raises (there (there (there (here refl)))))
+      inj₂ (Tr.closure-axf η (there (there (there (here refl)))))
 
 -- The atoms decided, read as they are: a base for the boundedness theorem.
 
@@ -221,26 +214,26 @@ ti-read η Prec p₀ τ =
 -- level 0 being read with the atoms decided as they are.
 
 not-along-φ-ε₀-level-zero :
-  Raises → ∀ Prec p₀ → level-free Prec ≡ true → ∀ π → level-zero π ≡ true → check π ≡ just ([] ⊦ TI Prec p₀)
+  ∀ Prec p₀ → level-free Prec ≡ true → ∀ π → level-zero π ≡ true → check π ≡ just ([] ⊦ TI Prec p₀)
   → ∀ η (f : O → Tree)
   → ¬ (∀ {β γ} → β < γ → γ < φ ε₀ 𝟘 → B.Bounded._≺_ η p₀ (told-base η p₀) (order η Prec) (f β) (f γ))
-not-along-φ-ε₀-level-zero raises Prec p₀ free π used accepted η with cut-free-level-zero π used accepted
+not-along-φ-ε₀-level-zero Prec p₀ free π used accepted η with cut-free-level-zero π used accepted
 ... | h , _ , ρ , d =
   B.Bounded.not-along-φ-ε₀ η p₀ (told-base η p₀) (order η Prec)
-    (Tr.τ-below-ε₀ η raises a) (<-trans (Tr.Hgt-below-ε₀ η raises (Tr.τ-below-ε₀ η raises a)) (<φ {ε₀} {𝟘}))
-    (subst (λ A → LevelKernel.⊢[_,_]_ η (Tr.Hgt η raises τ) ω^⟨ τ ⟩ (A ∷ []))
+    (Tr.τ-below-ε₀ η a) (<-trans (Tr.Hgt-below-ε₀ η (Tr.τ-below-ε₀ η a)) (<φ {ε₀} {𝟘}))
+    (subst (λ A → LevelKernel.⊢[_,_]_ η (Tr.Hgt η τ) ω^⟨ τ ⟩ (A ∷ []))
       (trans (ti-read η Prec p₀ τ)
         (cong (B.Bounded.TI η p₀ (told-base η p₀)) (stage-free (↑ (↑ ⟪ η ⟫)) Prec free τ 𝟘 𝟘 𝟘)))
-      (Tr.translate η raises (d η) split 𝟘))
+      (Tr.translate η (d η) split 𝟘))
     (λ ())
   where
     a = CutElimination.tower ρ h
-    τ = Tr.τ η raises a 𝟘
+    τ = Tr.τ η a 𝟘
 
-    split : Tr.Split η raises _ _
+    split : Tr.Split η _ _
     split (here e) = inj₁ (here e)
-    split (there (here refl)) = inj₂ (Tr.closure-axf η raises (here refl))
-    split (there (there (here refl))) = inj₂ (Tr.closure-axf η raises (there (here refl)))
-    split (there (there (there (here refl)))) = inj₂ (Tr.closure-axf η raises (there (there (here refl))))
+    split (there (here refl)) = inj₂ (Tr.closure-axf η (here refl))
+    split (there (there (here refl))) = inj₂ (Tr.closure-axf η (there (here refl)))
+    split (there (there (there (here refl)))) = inj₂ (Tr.closure-axf η (there (there (here refl))))
     split (there (there (there (there (here refl))))) =
-      inj₂ (Tr.closure-axf η raises (there (there (there (here refl)))))
+      inj₂ (Tr.closure-axf η (there (there (there (here refl)))))

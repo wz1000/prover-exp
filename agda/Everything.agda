@@ -13,6 +13,7 @@ import Base.Levels.LevelConsistent
 import Base.Levels.LevelDecided
 import Base.Levels.LevelEmbedding
 import Base.Levels.LevelExact
+import Base.Levels.LevelFamilies
 import Base.Levels.LevelFormulas
 import Base.Levels.LevelInstances
 import Base.Levels.LevelKernel
@@ -21,6 +22,7 @@ import Base.Levels.LevelNumerals
 import Base.Levels.LevelRaising
 import Base.Levels.LevelStages
 import Base.Levels.LevelTranslation
+import Base.Levels.LevelUsing
 import Base.Ordinals.Exact
 import Base.Ordinals.ExactEvaluation
 import Base.Ordinals.UpperBound

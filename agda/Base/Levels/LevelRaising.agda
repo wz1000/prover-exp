@@ -38,6 +38,9 @@ open import Relation.Nullary using (Dec; yes; no; ¬_)
 open import Base.Levels.LevelFormulas as LevelFormulas
 open import Base.Levels.LevelKernel η
 open import Base.Levels.LevelInstances η
+open import Base.Levels.LevelFamilies public
+  using (former′; Binder; pi; isect; sigma; set; Pointwise; Base; base-nat; base-tree; Soft; soft?; pointwise-binder)
+open import Base.Levels.LevelFamilies using (_≟ᵗ_; former-injective; Formed; formed; unformed; formed?; binder?; pointwise?; base?)
 import Shared.Kernel.Syntax as S
 open S using (Tree)
 import Shared.ProofTheory.Tait as T
@@ -178,27 +181,6 @@ clauses₂-written = refl
 clauses₃-written : Clauses₃ ≡ C₃
 clauses₃-written = refl
 
--- Trees, the families of types among them, and the members that ask for
--- the members of a domain.
-
-former′ : String → Tree → Tree → Tree
-former′ s d f = S.atom s S.∙ (d S.∙ (f S.∙ S.atom "Nil"))
-
-data Binder : String → Set where
-  pi : Binder "Pi"
-  isect : Binder "Isect"
-  sigma : Binder "Sigma"
-  set : Binder "Set"
-
-data Pointwise : String → Set where
-  pi : Pointwise "Pi"
-  isect : Pointwise "Isect"
-
--- The domains whose members are known at every stage.
-data Base : Tree → Set where
-  base-nat : Base (S.atom "Nat")
-  base-tree : Base (S.atom "Tree")
-
 -- The clauses for which the hypothesis is left.
 data Hard : Kind → List (Term 0) → Set where
   type-hard :
@@ -216,48 +198,6 @@ RaisingHard : Set
 RaisingHard = ∀ k ts → Hard k ts → RaisingAt k ts
 
 private
-  _≟ᵗ_ : (x y : Tree) → Dec (x ≡ y)
-  x ≟ᵗ y with lift {0} x ≟ᵀ lift y
-  ... | yes e = yes (lift-injective e)
-  ... | no nq = no λ e → nq (cong lift e)
-
-  former-injective : ∀ {s d f s′ d′ f′} → former′ s d f ≡ former′ s′ d′ f′ → (s ≡ s′) × (d ≡ d′)
-  former-injective refl = refl , refl
-
-  data Formed : Tree → Set where
-    formed : ∀ s d f → Formed (former′ s d f)
-    unformed : ∀ {x} → (∀ {s d f} → x ≢ former′ s d f) → Formed x
-
-  formed? : ∀ x → Formed x
-  formed? (S.atom _) = unformed λ ()
-  formed? ((_ S.∙ _) S.∙ _) = unformed λ ()
-  formed? (S.atom _ S.∙ S.atom _) = unformed λ ()
-  formed? (S.atom _ S.∙ (_ S.∙ S.atom _)) = unformed λ ()
-  formed? (S.atom _ S.∙ (_ S.∙ (_ S.∙ (_ S.∙ _)))) = unformed λ ()
-  formed? (S.atom s S.∙ (d S.∙ (f S.∙ S.atom n))) with n ≟ˢ "Nil"
-  ... | yes refl = formed s d f
-  ... | no nq = unformed λ { refl → nq refl }
-
-  binder? : ∀ s → Dec (Binder s)
-  binder? s with s ≟ˢ "Pi" | s ≟ˢ "Isect" | s ≟ˢ "Sigma" | s ≟ˢ "Set"
-  ... | yes refl | _ | _ | _ = yes pi
-  ... | no _ | yes refl | _ | _ = yes isect
-  ... | no _ | no _ | yes refl | _ = yes sigma
-  ... | no _ | no _ | no _ | yes refl = yes set
-  ... | no a | no b | no c | no d = no λ { pi → a refl ; isect → b refl ; sigma → c refl ; set → d refl }
-
-  pointwise? : ∀ s → Dec (Pointwise s)
-  pointwise? s with s ≟ˢ "Pi" | s ≟ˢ "Isect"
-  ... | yes refl | _ = yes pi
-  ... | no _ | yes refl = yes isect
-  ... | no a | no b = no λ { pi → a refl ; isect → b refl }
-
-  base? : ∀ d → Dec (Base d)
-  base? d with d ≟ᵗ S.atom "Nat" | d ≟ᵗ S.atom "Tree"
-  ... | yes refl | _ = yes base-nat
-  ... | no _ | yes refl = yes base-tree
-  ... | no a | no b = no λ { base-nat → a refl ; base-tree → b refl }
-
   lift-unlift : (t : Term 0) → lift (unlift t) ≡ t
   lift-unlift (T.atom s) = refl
   lift-unlift (l T.∙ r) = cong₂ T._∙_ (lift-unlift l) (lift-unlift r)
@@ -510,8 +450,17 @@ private
         weaken (<⇒≤ (fin<ω (depth C₃))) ≤-refl
           (F.refute 𝟘 δ₁ {A = C₃} {ρ = env₃ (former′ s d f) y z} (zero-ref s d f y z (≤-trans (≤⊕ δ₁ 𝟘) (not<-≤ nz))))
 
-  type-at : RaisingHard → ∀ x y → RaisingAt type (lift x ∷ lift y ∷ [])
-  type-at hard x y δ₁ δ₂ γ θ o l u with formed? x | formed? y
+  TypeLeft : Tree → Tree → Set
+  TypeLeft x y =
+    ∀ {s d f d′ f′} → Binder s → ¬ Base d → x ≡ former′ s d f → y ≡ former′ s d′ f′
+    → RaisingAt type (lift x ∷ lift y ∷ [])
+
+  MemberLeft : Tree → Tree → Tree → Set
+  MemberLeft x y z =
+    ∀ {s d f} → Pointwise s → ¬ Base d → x ≡ former′ s d f → RaisingAt member (lift x ∷ lift y ∷ lift z ∷ [])
+
+  type-at : ∀ x y → TypeLeft x y → RaisingAt type (lift x ∷ lift y ∷ [])
+  type-at x y hard δ₁ δ₂ γ θ o l u with formed? x | formed? y
   ... | unformed nx | _ = type-raise x y δ₁ δ₂ γ θ o l u λ _ e _ _ _ → ⊥-elim (nx e)
   ... | formed s d f | unformed ny = type-raise _ y δ₁ δ₂ γ θ o l u λ _ _ e′ _ _ → ⊥-elim (ny e′)
   ... | formed s d f | formed s′ d′ f′ with binder? s | s ≟ˢ s′
@@ -522,30 +471,57 @@ private
       ⊥-elim (nq (trans (proj₁ (former-injective e)) (sym (proj₁ (former-injective e′)))))
   ...   | yes b | yes refl with base? d
   ...     | yes bd = type-raise _ _ δ₁ δ₂ γ θ o l u (type-leaves b d f d′ f′ bd δ₁ δ₂ γ θ o l u)
-  ...     | no nb = hard type _ (type-hard b d f d′ f′ nb) δ₁ δ₂ γ θ o l u
+  ...     | no nb = hard b nb refl refl δ₁ δ₂ γ θ o l u
 
-  member-at : RaisingHard → ∀ x y z → RaisingAt member (lift x ∷ lift y ∷ lift z ∷ [])
-  member-at hard x y z δ₁ δ₂ γ θ o l u with formed? x
+  member-at : ∀ x y z → MemberLeft x y z → RaisingAt member (lift x ∷ lift y ∷ lift z ∷ [])
+  member-at x y z hard δ₁ δ₂ γ θ o l u with formed? x
   ... | unformed nx = member-raise x y z δ₁ δ₂ γ θ o l u λ _ e _ _ → ⊥-elim (nx e)
   ... | formed s d f with pointwise? s
   ...   | no np =
     member-raise _ y z δ₁ δ₂ γ θ o l u λ w e _ _ → ⊥-elim (np (subst Pointwise (sym (proj₁ (former-injective e))) w))
   ...   | yes w with base? d
   ...     | yes bd = member-raise _ y z δ₁ δ₂ γ θ o l u (member-leaves w d f y z bd δ₁ δ₂ γ θ o l u)
-  ...     | no nb = hard member _ (member-hard w d f y z nb) δ₁ δ₂ γ θ o l u
+  ...     | no nb = hard w nb refl δ₁ δ₂ γ θ o l u
+
+  -- At any arguments, from what is given for the families left.
+  raising-from :
+    ∀ k ts → (∀ x y → ts ≡ lift x ∷ lift y ∷ [] → TypeLeft x y)
+    → (∀ x y z → ts ≡ lift x ∷ lift y ∷ lift z ∷ [] → MemberLeft x y z) → RaisingAt k ts
+  raising-from type [] _ _ _ _ _ _ _ _ _ = same′ (here refl)
+  raising-from type (_ ∷ []) _ _ _ _ _ _ _ _ _ = same′ (here refl)
+  raising-from type (u ∷ v ∷ []) ht _ =
+    subst (RaisingAt type) (cong₂ (λ a b → a ∷ b ∷ []) (lift-unlift u) (lift-unlift v))
+      (type-at (unlift u) (unlift v)
+        (ht (unlift u) (unlift v) (sym (cong₂ (λ a b → a ∷ b ∷ []) (lift-unlift u) (lift-unlift v)))))
+  raising-from type (_ ∷ _ ∷ _ ∷ _) _ _ _ _ _ _ _ _ _ = same′ (here refl)
+  raising-from member [] _ _ _ _ _ _ _ _ _ = same′ (here refl)
+  raising-from member (_ ∷ []) _ _ _ _ _ _ _ _ _ = same′ (here refl)
+  raising-from member (_ ∷ _ ∷ []) _ _ _ _ _ _ _ _ _ = same′ (here refl)
+  raising-from member (u ∷ v ∷ w ∷ []) _ hm =
+    subst (RaisingAt member) ts≡
+      (member-at (unlift u) (unlift v) (unlift w) (hm (unlift u) (unlift v) (unlift w) (sym ts≡)))
+    where
+      ts≡ = cong₂ _∷_ (lift-unlift u) (cong₂ (λ a b → a ∷ b ∷ []) (lift-unlift v) (lift-unlift w))
+  raising-from member (_ ∷ _ ∷ _ ∷ _ ∷ _) _ _ _ _ _ _ _ _ _ = same′ (here refl)
 
 -- The raising hypothesis, from that for the clauses left.
 raising : RaisingHard → Raising
-raising hard type [] _ _ _ _ _ _ _ _ = same′ (here refl)
-raising hard type (_ ∷ []) _ _ _ _ _ _ _ _ = same′ (here refl)
-raising hard type (u ∷ v ∷ []) _ =
-  subst (RaisingAt type) (cong₂ (λ a b → a ∷ b ∷ []) (lift-unlift u) (lift-unlift v)) (type-at hard (unlift u) (unlift v))
-raising hard type (_ ∷ _ ∷ _ ∷ _) _ _ _ _ _ _ _ _ = same′ (here refl)
-raising hard member [] _ _ _ _ _ _ _ _ = same′ (here refl)
-raising hard member (_ ∷ []) _ _ _ _ _ _ _ _ = same′ (here refl)
-raising hard member (_ ∷ _ ∷ []) _ _ _ _ _ _ _ _ = same′ (here refl)
-raising hard member (u ∷ v ∷ w ∷ []) _ =
-  subst (RaisingAt member)
-    (cong₂ _∷_ (lift-unlift u) (cong₂ (λ a b → a ∷ b ∷ []) (lift-unlift v) (lift-unlift w)))
-    (member-at hard (unlift u) (unlift v) (unlift w))
-raising hard member (_ ∷ _ ∷ _ ∷ _ ∷ _) _ _ _ _ _ _ _ _ = same′ (here refl)
+raising hard k ts _ =
+  raising-from k ts
+    (λ { x y e b nb refl refl → hard type _ (type-hard b _ _ _ _ nb) })
+    (λ { x y z e w nb refl → hard member _ (member-hard w _ _ y z nb) })
+
+-- What a clause whose first argument is soft unfolds to is raised, with no
+-- hypothesis: the families left have a first argument that is not.
+raising-soft : ∀ k x u → Soft x → RaisingAt k (lift x ∷ u)
+raising-soft k x u sft =
+  raising-from k (lift x ∷ u)
+    (λ x′ y e b nb ex _ → ⊥-elim (nb (sft b (trans (head-eq e) ex))))
+    (λ x′ y z e w nb ex → ⊥-elim (nb (sft (pointwise-binder w) (trans (head-eq e) ex))))
+  where
+    head : List (Term 0) → Term 0
+    head (t ∷ _) = t
+    head [] = Closing.nil
+
+    head-eq : ∀ {x′ v} → lift x ∷ u ≡ lift x′ ∷ v → x ≡ x′
+    head-eq e = lift-injective (cong head e)

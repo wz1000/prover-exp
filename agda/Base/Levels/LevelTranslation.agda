@@ -23,9 +23,15 @@ open import Shared.Ordinals.VeblenArithmetic as VeblenArithmetic using (ω^⟨_�
 -- above, and the raising hypothesis takes it there from the pair. Atoms of
 -- members of Nat are decided: their clauses are then true or false, which
 -- is given here.
-module Base.Levels.LevelTranslation (η : Trees) (raising : LevelKernel.Raising η) where
+module Base.Levels.LevelTranslation (η : Trees) where
 
 open import Base.Levels.LevelNumerals η using (numeral-true; numeral-false)
+open import Base.Levels.LevelRaising η using (RaisingAt; raising-soft; former)
+open import Base.Levels.LevelInstances η using (Env; _,,_; ε; inst; inst-two; inst-three; depth; fin; fin<ω)
+import Base.Levels.LevelInstances η as LevelInstances
+open import Base.Levels.LevelFamilies using (Soft; Hardened; hardened; soft-or-hard; Binder; pi; isect; sigma; set; Base; base-nat; base-tree)
+import Base.Levels.LevelFamilies as LevelFamilies
+open import Data.String using (String)
 
 open import Data.Bool using (true; false)
 open import Data.Empty using (⊥; ⊥-elim)
@@ -46,7 +52,8 @@ open import Relation.Nullary using (yes; no; ¬_)
 
 import Shared.Ordinals.Cantor as C
 open import Shared.ProofTheory.Closing as Closing using (form; ↑; ⟪_⟫; close; nil)
-open import Base.Levels.LevelEmbedding as LevelEmbedding using (by-outside; outside; clauses₂; clauses₃; typed₂; membered₃; Z₂; Z₃; Tˡ; Mˡ; closure)
+open import Base.Levels.LevelEmbedding as LevelEmbedding
+  using (by-outside; outside; clauses₂; clauses₃; typed₂; membered₃; Z₂; Z₃; Tˡ; Mˡ; closure; soft₂; soft₃)
 open import Base.Levels.LevelFormulas as LevelFormulas hiding (staged; srank; ~_; stage; type; member; Atom)
 open LevelFormulas using (Atom)
 open import Base.Levels.LevelKernel η
@@ -70,13 +77,31 @@ private
   κ₂ = ↑ (↑ ⟪ η ⟫)
   κ₃ = ↑ (↑ (↑ ⟪ η ⟫))
 
-bodyᵀ⁺ bodyᵀ⁻ : T.Form 2
+bodyᵀ⁺ bodyᵀ⁻ bodyᵀ⁻ʳ : T.Form 2
 bodyᵀ⁺ = T.~ form κ₂ (Imp clauses₂ typed₂)
-bodyᵀ⁻ = T.~ form κ₂ (Imp typed₂ clauses₂)
+bodyᵀ⁻ = T.~ form κ₂ (Imp soft₂ (Imp typed₂ clauses₂))
+bodyᵀ⁻ʳ = T.~ form κ₂ (Imp typed₂ clauses₂)
 
-bodyᴹ⁺ bodyᴹ⁻ : T.Form 3
+bodyᴹ⁺ bodyᴹ⁻ bodyᴹ⁻ʳ : T.Form 3
 bodyᴹ⁺ = T.~ form κ₃ (Imp clauses₃ membered₃)
-bodyᴹ⁻ = T.~ form κ₃ (Imp membered₃ clauses₃)
+bodyᴹ⁻ = T.~ form κ₃ (Imp soft₃ (Imp membered₃ clauses₃))
+bodyᴹ⁻ʳ = T.~ form κ₃ (Imp membered₃ clauses₃)
+
+-- The premise that the first argument is soft, written out.
+soft-case : ∀ {m} → Term (ℕ.suc (ℕ.suc m)) → String → T.Form (ℕ.suc (ℕ.suc m))
+soft-case x s =
+  T.or (T.ne x (former s (T.var (suc zero)) (T.var zero)))
+    (T.or (T.eq (T.var (suc zero)) (T.atom "Nat")) (T.eq (T.var (suc zero)) (T.atom "Tree")))
+
+softly : ∀ {m} → Term (ℕ.suc (ℕ.suc m)) → T.Form m
+softly x =
+  T.all (T.all (T.and (soft-case x "Pi") (T.and (soft-case x "Isect") (T.and (soft-case x "Sigma") (soft-case x "Set")))))
+
+soft₂-written : form κ₂ soft₂ ≡ softly (T.var (suc (suc (suc zero))))
+soft₂-written = refl
+
+soft₃-written : form κ₃ soft₃ ≡ softly (T.var (suc (suc (suc (suc zero)))))
+soft₃-written = refl
 
 data Axf : T.Form 0 → Set where
   t⁺₀ : Axf (T.ex (T.ex bodyᵀ⁺))
@@ -85,6 +110,7 @@ data Axf : T.Form 0 → Set where
   t⁻₀ : Axf (T.ex (T.ex bodyᵀ⁻))
   t⁻₁ : ∀ s → Axf (T.ex (substᶠ (⇑ (s ▸)) bodyᵀ⁻))
   t⁻₂ : ∀ s t → Axf (Z₂ s t bodyᵀ⁻)
+  t⁻₃ : ∀ s t → Soft s → Axf (Z₂ s t bodyᵀ⁻ʳ)
   m⁺₀ : Axf (T.ex (T.ex (T.ex bodyᴹ⁺)))
   m⁺₁ : ∀ s → Axf (T.ex (T.ex (substᶠ (⇑ (⇑ (s ▸))) bodyᴹ⁺)))
   m⁺₂ : ∀ s t → Axf (T.ex (substᶠ (⇑ (t ▸)) (substᶠ (⇑ (⇑ (s ▸))) bodyᴹ⁺)))
@@ -93,6 +119,7 @@ data Axf : T.Form 0 → Set where
   m⁻₁ : ∀ s → Axf (T.ex (T.ex (substᶠ (⇑ (⇑ (s ▸))) bodyᴹ⁻)))
   m⁻₂ : ∀ s t → Axf (T.ex (substᶠ (⇑ (t ▸)) (substᶠ (⇑ (⇑ (s ▸))) bodyᴹ⁻)))
   m⁻₃ : ∀ s t u → Axf (Z₃ s t u bodyᴹ⁻)
+  m⁻₄ : ∀ s t u → Soft s → Axf (Z₃ s t u bodyᴹ⁻ʳ)
 
 -- The negated closure axioms are among them.
 closure-axf : ∀ {h} → h ∈ closure → Axf (T.~ close η h)
@@ -338,10 +365,10 @@ private
 -- negation unfolded, the raising hypothesis at each pair.
 
   unfold-use :
-    ∀ {a a₀ a₁ Δ} k ts (A B : T.Form 0) → a₀ C.< a → a₁ C.< a
+    ∀ {a a₀ a₁ Δ} k ts → RaisingAt k ts → (A B : T.Form 0) → a₀ C.< a → a₁ C.< a
     → (∀ β γ → staged β γ A ≡ pos (stage k γ) ts) → B ≡ T.~ clause k ts
     → (∀ β → Read a₀ β (A ∷ Δ)) → (∀ β → Read a₁ β (B ∷ Δ)) → ∀ β → Read a β Δ
-  unfold-use {a} {a₀} {a₁} {Δ} k ts A B p₀ p₁ eA eB dA dB β with complex? k ts
+  unfold-use {a} {a₀} {a₁} {Δ} k ts raising A B p₀ p₁ eA eB dA dB β with complex? k ts
   ... | yes c =
     cut′ (pos (stage k γ₁) ts) (ω^-mono (w< wγ₁)) (hgt< (w< wγ₁)) (hgt+ (w< w₂)) D unfolding-it
     where
@@ -388,7 +415,7 @@ private
           K₂ = ~ staged (δ₁ ⊕ gap k) δ₂ K
 
           R : ⊢[ Hgt γ₁ , ω^⟨ γ₁ ⟩ ] K₁ ∷ K₂ ∷ staged τ₂ δ₂ K ∷ []
-          R = raising k ts c δ₁ δ₂ τ₂ γ₁ (ordered P) (<⇒≤ (<-trans (under P) γ₁<τ₂)) (under P)
+          R = raising δ₁ δ₂ τ₂ γ₁ (ordered P) (<⇒≤ (<-trans (under P) γ₁<τ₂)) (under P)
 
           R′ : ⊢[ Hgt γ₁ , ω^⟨ τ a β ⟩ ] staged τ₂ γ₁ K ∷ K₁ ∷ K₂ ∷ Λ
           R′ = rank-up (ω^-≤ (<⇒≤ (w< wγ₁)))
@@ -430,6 +457,49 @@ private
       τ₀ = τ a₀ β
       τ₀<τ = ⊕-monoʳ β (below p₀)
 
+-- An instance of an unfolding axiom at a first argument that is not
+-- soft: the premise that it is is false, and is cut against its
+-- refutation, which has no atom of level 0.
+
+private
+  open LevelInstances.Following using (Ref; ref-all; ref-or; ref-ne; ref-eq; ref-and-l; ref-and-r)
+
+  cut-false :
+    ∀ {a a₀ Δ m} (A : T.Form 0) (X : T.Form m) (ρ : Env m) → A ≡ inst ρ X
+    → (∀ β′ γ′ → Ref β′ γ′ X ρ) → a₀ C.< a → (∀ β → Read a₀ β (A ∷ Δ)) → ∀ β → Read a β Δ
+  cut-false {a} {a₀} {Δ} A X ρ e r p dA β =
+    cut′ (staged β τ₀ A) (staged-below A (β<τ a β) τ₀<τ) (hgt< τ₀<τ) short
+      (inside₁ (≼-refl _) (here refl) ≤-refl (<⇒≤ τ₀<τ) there (dA β))
+      (subst (λ X′ → ⊢[ fin (depth X) , ω^⟨ τ a β ⟩ ] ~ staged β τ₀ X′ ∷ map (staged β (τ a β)) Δ) (sym e)
+        (LevelInstances.Following.refute β τ₀ {A = X} {ρ = ρ} (r β τ₀)))
+    where
+      τ₀ = τ a₀ β
+      τ₀<τ = ⊕-monoʳ β (below p)
+
+      short : fin (depth X) < Hgt (τ a β)
+      short = <-≤ (fin<ω (depth X)) (ω^-≤ (ω^-≤ (𝟘≤ {τ a β})))
+
+  -- That premise refuted at a family over another domain.
+  wrong :
+    ∀ {β′ γ′ m} (ρ : Env m) (x : Term (ℕ.suc (ℕ.suc m))) {s₀ D} F → ¬ Base D
+    → sub (LevelInstances.close (ρ ,, D ,, F)) x ≡ lift (LevelFamilies.former′ s₀ D F)
+    → Ref β′ γ′ (soft-case x s₀) (ρ ,, D ,, F)
+  wrong ρ x {D = D} F nbd e =
+    ref-or (ref-ne e)
+      (ref-or (ref-eq λ n → nbd (subst Base (sym (T.lift-injective {u = D} {v = S.atom "Nat"} n)) base-nat))
+        (ref-eq λ n → nbd (subst Base (sym (T.lift-injective {u = D} {v = S.atom "Tree"} n)) base-tree)))
+
+  unsoft :
+    ∀ {β′ γ′ m} (ρ : Env m) (x : Term (ℕ.suc (ℕ.suc m))) {s}
+    → (∀ D F → sub (LevelInstances.close (ρ ,, D ,, F)) x ≡ lift s) → Hardened s → Ref β′ γ′ (softly x) ρ
+  unsoft ρ x at (hardened {d = D} F pi nbd) = ref-all D (ref-all F (ref-and-l (wrong ρ x F nbd (at D F))))
+  unsoft ρ x at (hardened {d = D} F isect nbd) =
+    ref-all D (ref-all F (ref-and-r (ref-and-l (wrong ρ x F nbd (at D F)))))
+  unsoft ρ x at (hardened {d = D} F sigma nbd) =
+    ref-all D (ref-all F (ref-and-r (ref-and-r (ref-and-l (wrong ρ x F nbd (at D F))))))
+  unsoft ρ x at (hardened {d = D} F set nbd) =
+    ref-all D (ref-all F (ref-and-r (ref-and-r (ref-and-r (wrong ρ x F nbd (at D F))))))
+
 -- The translation.
 
 translate : ∀ {a Γ Δ} → by-outside T.⊢[ a ∣ 0 ] Γ → Split Γ Δ → ∀ β → Read a β Δ
@@ -437,6 +507,18 @@ translate : ∀ {a Γ Δ} → by-outside T.⊢[ a ∣ 0 ] Γ → Split Γ Δ →
 -- An instance of a closure axiom made: the derivation above, read as it is.
 passed :
   ∀ {a a₀ Γ Δ A} → Axf A → a₀ C.< a → by-outside T.⊢[ a₀ ∣ 0 ] A ∷ Γ → Split Γ Δ → ∀ β → Read a β Δ
+
+-- An instance of an unfolding axiom whose first argument is soft, read on;
+-- one whose first argument is not, refuted by its premise.
+type-soft :
+  ∀ {a a₀ a₁ Γ Δ} s t → Soft s ⊎ Hardened s → a₀ C.< a → a₁ C.< a
+  → by-outside T.⊢[ a₀ ∣ 0 ] Z₂ s t (T.~ T.~ form κ₂ soft₂) ∷ Γ → by-outside T.⊢[ a₁ ∣ 0 ] Z₂ s t bodyᵀ⁻ʳ ∷ Γ
+  → Split Γ Δ → ∀ β → Read a β Δ
+
+member-soft :
+  ∀ {a a₀ a₁ Γ Δ} s t u → Soft s ⊎ Hardened s → a₀ C.< a → a₁ C.< a
+  → by-outside T.⊢[ a₀ ∣ 0 ] Z₃ s t u (T.~ T.~ form κ₃ soft₃) ∷ Γ → by-outside T.⊢[ a₁ ∣ 0 ] Z₃ s t u bodyᴹ⁻ʳ ∷ Γ
+  → Split Γ Δ → ∀ β → Read a β Δ
 
 translate (T.same m) sp β with sp m
 ... | inj₁ m′ = same′ (∈-map⁺ (staged β _) m′)
@@ -477,8 +559,12 @@ translate {a} {Δ = Δ} (T.both {A = A} {B = B} {β = a₀} {γ = a₁} m p d p�
   fold-use type (T.sub (t ▸) (T.wk (lift s)) ∷ lift t ∷ []) A B p p′
     (trans (cong (Z₂ s t) (T.~~ Clauses₂)) (clause-type s t)) (λ _ _ → refl)
     (λ β′ → translate d (read sp) β′) (λ β′ → translate e (read sp) β′) β
-... | inj₂ (t⁻₂ s t) =
-  unfold-use type (T.sub (t ▸) (T.wk (lift s)) ∷ lift t ∷ []) A B p p′ (λ _ _ → refl)
+... | inj₂ (t⁻₂ s t) = type-soft s t (soft-or-hard s) p p′ d e sp β
+... | inj₂ (t⁻₃ s t sft) =
+  unfold-use type (T.sub (t ▸) (T.wk (lift s)) ∷ lift t ∷ [])
+    (subst (RaisingAt type) (cong (_∷ lift t ∷ []) (sym (Closing.ground (Closing.wk-lift s) (t ▸))))
+      (raising-soft type s (lift t ∷ []) sft))
+    A B p p′ (λ _ _ → refl)
     (trans (cong (substᶠ (t ▸)) (T.~-sub (⇑ (s ▸)) Clauses₂))
       (trans (T.~-sub (t ▸) (substᶠ (⇑ (s ▸)) Clauses₂)) (cong T.~_ (clause-type s t))))
     (λ β′ → translate d (read sp) β′) (λ β′ → translate e (read sp) β′) β
@@ -487,15 +573,22 @@ translate {a} {Δ = Δ} (T.both {A = A} {B = B} {β = a₀} {γ = a₁} m p d p�
     (T.sub (u ▸) (T.sub (⇑ (t ▸)) (T.wk (T.wk (lift s)))) ∷ T.sub (u ▸) (T.wk (lift t)) ∷ lift u ∷ []) A B p p′
     (trans (cong (Z₃ s t u) (T.~~ Clauses₃)) (clause-member s t u)) (λ _ _ → refl)
     (λ β′ → translate d (read sp) β′) (λ β′ → translate e (read sp) β′) β
-... | inj₂ (m⁻₃ s t u) =
+... | inj₂ (m⁻₃ s t u) = member-soft s t u (soft-or-hard s) p p′ d e sp β
+... | inj₂ (m⁻₄ s t u sft) =
   unfold-use member
-    (T.sub (u ▸) (T.sub (⇑ (t ▸)) (T.wk (T.wk (lift s)))) ∷ T.sub (u ▸) (T.wk (lift t)) ∷ lift u ∷ []) A B p p′
+    (T.sub (u ▸) (T.sub (⇑ (t ▸)) (T.wk (T.wk (lift s)))) ∷ T.sub (u ▸) (T.wk (lift t)) ∷ lift u ∷ [])
+    (subst (RaisingAt member) (cong (_∷ (T.sub (u ▸) (T.wk (lift t)) ∷ lift u ∷ [])) (sym head))
+      (raising-soft member s (T.sub (u ▸) (T.wk (lift t)) ∷ lift u ∷ []) sft))
+    A B p p′
     (λ _ _ → refl)
     (trans (cong (λ X → substᶠ (u ▸) (substᶠ (⇑ (t ▸)) X)) (T.~-sub (⇑ (⇑ (s ▸))) Clauses₃))
       (trans (cong (substᶠ (u ▸)) (T.~-sub (⇑ (t ▸)) (substᶠ (⇑ (⇑ (s ▸))) Clauses₃)))
         (trans (T.~-sub (u ▸) (substᶠ (⇑ (t ▸)) (substᶠ (⇑ (⇑ (s ▸))) Clauses₃)))
           (cong T.~_ (clause-member s t u)))))
     (λ β′ → translate d (read sp) β′) (λ β′ → translate e (read sp) β′) β
+  where
+    head : T.sub (u ▸) (T.sub (⇑ (t ▸)) (T.wk (T.wk (lift s)))) ≡ lift s
+    head = Closing.ground (Closing.ground (trans (cong T.wk (Closing.wk-lift s)) (Closing.wk-lift s)) (⇑ (t ▸))) (u ▸)
 translate {a} (T.left {A = A} {B = B} {β = a₀} m p d) sp β with sp m
 ... | inj₁ m′ =
   left′ (∈-map⁺ (staged β (τ a β)) m′) (hgt< (⊕-monoʳ β (below p)))
@@ -536,4 +629,18 @@ translate (T.cut C () _ _ _ _) sp β
 passed {a} {a₀} x p d sp β =
   height-up (<⇒≤ (hgt< (⊕-monoʳ β (below p))))
     (inside ≤-refl (<⇒≤ (⊕-monoʳ β (below p))) (λ m → m) (translate d (left-out x sp) β))
+
+type-soft s t (inj₁ sft) p p′ d e sp β = passed (t⁻₃ s t sft) p′ e sp β
+type-soft s t (inj₂ hrd) p p′ d e sp β =
+  cut-false (Z₂ s t (T.~ T.~ form κ₂ soft₂)) (softly (T.var (suc (suc (suc zero))))) (ε ,, s ,, t)
+    (trans (cong (Z₂ s t) (T.~~ (form κ₂ soft₂)))
+      (trans (inst-two s t (form κ₂ soft₂)) (cong (inst (ε ,, s ,, t)) soft₂-written)))
+    (λ _ _ → unsoft (ε ,, s ,, t) _ (λ _ _ → refl) hrd) p (λ β′ → translate d (read sp) β′) β
+
+member-soft s t u (inj₁ sft) p p′ d e sp β = passed (m⁻₄ s t u sft) p′ e sp β
+member-soft s t u (inj₂ hrd) p p′ d e sp β =
+  cut-false (Z₃ s t u (T.~ T.~ form κ₃ soft₃)) (softly (T.var (suc (suc (suc (suc zero)))))) (ε ,, s ,, t ,, u)
+    (trans (cong (Z₃ s t u) (T.~~ (form κ₃ soft₃)))
+      (trans (inst-three s t u (form κ₃ soft₃)) (cong (inst (ε ,, s ,, t ,, u)) soft₃-written)))
+    (λ _ _ → unsoft (ε ,, s ,, t ,, u) _ (λ _ _ → refl) hrd) p (λ β′ → translate d (read sp) β′) β
 

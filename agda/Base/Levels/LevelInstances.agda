@@ -118,6 +118,28 @@ staged-inst β γ ρ t A =
     at zero = refl
     at (suc i) = Closing.ground (Closing.wk-lift (ρ i)) (t ▸)
 
+-- The instances of the closure axioms at two and at three trees.
+
+inst-two : ∀ s t (A : T.Form 2) → T.substᶠ (t ▸) (T.substᶠ (⇑ (s ▸)) A) ≡ inst (ε ,, s ,, t) A
+inst-two s t A = trans (substᶠ-∘ (⇑ (s ▸)) (t ▸) A) (substᶠ-cong at A)
+  where
+    at : ∀ i → sub (t ▸) (⇑ (s ▸) i) ≡ close (ε ,, s ,, t) i
+    at zero = refl
+    at (suc zero) = Closing.ground (Closing.wk-lift s) (t ▸)
+
+inst-three :
+  ∀ s t u (A : T.Form 3)
+  → T.substᶠ (u ▸) (T.substᶠ (⇑ (t ▸)) (T.substᶠ (⇑ (⇑ (s ▸))) A)) ≡ inst (ε ,, s ,, t ,, u) A
+inst-three s t u A =
+  trans (cong (T.substᶠ (u ▸)) (substᶠ-∘ (⇑ (⇑ (s ▸))) (⇑ (t ▸)) A))
+    (trans (substᶠ-∘ _ (u ▸) A) (substᶠ-cong at A))
+  where
+    at : ∀ i → sub (u ▸) (sub (⇑ (t ▸)) (⇑ (⇑ (s ▸)) i)) ≡ close (ε ,, s ,, t ,, u) i
+    at zero = refl
+    at (suc zero) = Closing.ground (Closing.wk-lift t) (u ▸)
+    at (suc (suc zero)) =
+      Closing.ground (Closing.ground (trans (cong T.wk (Closing.wk-lift s)) (Closing.wk-lift s)) (⇑ (t ▸))) (u ▸)
+
 srank-inst : ∀ β γ (ρ : Env m) (A : T.Form m) → srank (staged β γ (inst ρ A)) ≡ srank (staged β γ A)
 srank-inst β γ ρ A = trans (cong srank (sym (staged-sub β γ (close ρ) A))) (srank-sub (close ρ) (staged β γ A))
 
@@ -207,6 +229,7 @@ module Following (β γ : O) where
 
   data Ref : ∀ {m} → T.Form m → Env m → Set where
     ref-eq : ∀ {m s t} {ρ : Env m} → sub (close ρ) s ≢ sub (close ρ) t → Ref (T.eq s t) ρ
+    ref-ne : ∀ {m s t} {ρ : Env m} → sub (close ρ) s ≡ sub (close ρ) t → Ref (T.ne s t) ρ
     ref-zero :
       ∀ {m q us k} {ρ : Env m} → typed q (length (T.subs (close ρ) us)) ≡ just k → Complex k (T.subs (close ρ) us)
       → γ ≤ 𝟘 → Ref (T.pos q us) ρ
@@ -234,6 +257,7 @@ module Following (β γ : O) where
 
   refute : ∀ {m A} {ρ : Env m} {Γ κ} → Ref A ρ → ⊢[ fin (depth A) , κ ] ~ staged β γ (inst ρ A) ∷ Γ
   refute (ref-eq d) = apart′ d (here refl)
+  refute {ρ = ρ} {Γ} {κ} (ref-ne {s = s} e) = subst (λ v → ⊢[ 𝟘 , κ ] eq (sub (close ρ) s) v ∷ Γ) e (same′ (here refl))
   refute {A = T.pos q us} {ρ} {Γ} {κ} (ref-zero {k = k} e c z) =
     subst (λ X → ⊢[ 𝟘 , κ ] ~ X ∷ Γ) (sym (staged-pos-stage {β = β} {γ = γ} e))
       (unfold′ c (here refl) (λ _ → 𝟘) (λ P → ⊥-elim (no-pair z P)) λ P → ⊥-elim (no-pair z P))
