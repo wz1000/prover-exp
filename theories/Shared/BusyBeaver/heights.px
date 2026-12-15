@@ -1,0 +1,110 @@
+import growth
+
+def rec fitsHeight = fun n t ->
+  case t of
+    { a :: b -> case n of
+        { S :: k -> if fitsHeight k a then fitsHeight k b else False
+        ; _ -> False }
+    ; _ -> True }
+
+theorem growing_after_the_last_round :
+  forall n. tick(n) -> forall ts xs ys.
+    returns2(iterate, n, ts, xs) -> returns1(grow, xs, ys)
+    -> returns2(iterate, S :: n, ts, ys)
+proof
+  intro n
+  induction n as tag rest forTag forRest
+  { intro isN ts xs ys rounds last
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    cases rounds as [level run] symex run depth 4 opaque iterate
+    exact iterating_once_grows last
+  }
+  { intro isN ts xs ys rounds last
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    have valid : tick(rest) { evaluate }
+    cases grow_returns[ts] as [us first]
+    cases iterate_returns[rest, us] as [vs middle]
+    rewrite (evaluates_one_value rounds (iterating_once_more first middle)) in last
+    exact iterating_once_more first ((forRest valid) middle last)
+  }
+qed
+
+theorem one_more_round_includes_each_pair :
+  forall n u l r. tick(n) -> shortAt(u, n, l) -> shortAt(u, n, r) -> shortAt(u, S :: n, l :: r)
+proof
+  intro n u l r isN leftPart rightPart
+  cases atomsOf_returns[u] as [ts leaves]
+  cases iterate_returns[n, ts] as [xs all]
+  cases grow_returns[xs] as [ys grown]
+  have catalog := making_a_catalogue leaves all
+  cases leftPart as [a first foundL]
+  cases rightPart as [b second foundR]
+  rewrite (evaluates_one_value first catalog) in foundL
+  rewrite (evaluates_one_value second catalog) in foundR
+  exists ys
+  split { exact making_a_catalogue leaves ((growing_after_the_last_round[n] isN) all grown) }
+        { exact growing_pairs_what_there_was grown foundL foundR }
+qed
+
+theorem height_is_enough_to_reach_every_tree_over_the_stock :
+  forall t u n. tick(n) -> returns2(madeOf, u, t, True)
+    -> returns2(fitsHeight, n, t, True) -> shortAt(u, n, t)
+proof
+  intro t
+  induction t as l r forLeft forRight
+  { intro u n isN made fits
+    cases made as [fuel run] symex run depth 4 opaque madeOf occurs
+    have leaf : occursIn(t, u) { evaluate }
+    cases atomsOf_returns[u] as [ts leaves]
+    cases iterate_returns[n, ts] as [xs all]
+    exists xs
+    split { exact making_a_catalogue leaves all }
+          { exact iterating_keeps_what_there_was all (what_occurs_is_among_the_atoms leaves leaf) }
+  }
+  { intro u n isN made fits
+    cases the_parts_are_made_of_the_atoms_the_pair_is made as [leftPart rightPart]
+    cases tick_cases isN as [k eq isK]
+    { rewrite h in fits cases fits as [fuel run] symex run depth 6 opaque fitsHeight }
+    { rewrite eq in fits rewrite eq
+      cases fits as [fuel run] symex run depth 8 opaque fitsHeight
+      have smallL : returns2(fitsHeight, k, l, True) { evaluate }
+      have smallR : returns2(fitsHeight, k, r, True) { evaluate }
+      exact one_more_round_includes_each_pair isK
+        (forLeft isK leftPart smallL) (forRight isK rightPart smallR)
+    }
+  }
+qed
+
+theorem every_score_at_the_renewed_height_counts :
+  forall g u n. allGuestsReturn(g) -> tick(n) ->
+    exists a b r z.
+      returns1(fastDiagonal, n, a) /\ tick(r) /\ byTick(a, r)
+      /\ returns3(diagonalGeneration, g, u, n, z) /\ tick(z)
+      /\ returns2(fastGrowing, S :: n, n, b) /\ before(b, z)
+      /\ (returns2(fitsHeight, r, u, True) -> forall t v.
+          returns2(madeOf, u, t, True) -> returns2(fitsHeight, r, t, True)
+          -> returns1(g, t :: r, v) -> tick(v) -> before(v, z))
+proof
+  intro g u n total isN
+  cases a_small_seed_reaches_a_fast_growing_proof_budget[g, u, n] total isN
+    as [p a b r z built first isR low room ran isZ high larger beats]
+  exists a b r z
+  split { exact low }
+  { split { exact isR }
+    { split { exact room }
+      { split { exact ran }
+        { split { exact isZ }
+          { split { exact high }
+            { split { exact larger }
+              { intro fitsStock t v made fits
+                have self := height_is_enough_to_reach_every_tree_over_the_stock
+                  isR (a_tree_is_made_of_its_atoms[u]) fitsStock
+                exact (beats self)[t, v] (height_is_enough_to_reach_every_tree_over_the_stock isR made fits)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
