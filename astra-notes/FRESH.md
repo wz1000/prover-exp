@@ -6,7 +6,7 @@ What would `fresh : () → Atom` buy us? For the [incompleteness argument](MARKO
 
 [The current search](../self/search.px) starts with the leaves of a tree `u`. It repeatedly adds every pair of trees seen so far. This enumerates arbitrarily large trees over those leaves. A larger stock can introduce a new proof of size three, even when we have enumerated all trees of size a million over the old stock.
 
-[Support.preserves](../agda/Shared/Semantics/Boundaries.lagda.md) shows that a run produces only atoms present in its code, its environment or the special closure tag `Clo`. Even a counter of unbounded value only adds `S` and `Z`. The strings naming the atoms are opaque to the program.
+[Agda](../agda/Shared/Semantics/Boundaries.lagda.md) and [PX](../theories/Shared/Search/support.px) show that a run produces only atoms present in its code, its environment or the special closure tag `Clo`. Even a counter of unbounded value only adds `S` and `Z`. [PX characterizes exactly when one numerical stream can list every tree](ATOMS.md#what-follows-inside-px). The checker can number the names, but those numbers are opaque to the program.
 
 ## A new name on each call
 

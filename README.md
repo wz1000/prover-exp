@@ -82,7 +82,9 @@ If using a checkout-local library list, supply `--library-file=../vendor/librari
 
 ## Programs
 
-A closed [tree](src/Kernel/Tree.hs) is a text atom or a binary pair `x :: y`. Lists end in the atom `Nil`. The constructor notation `C x y` denotes `[C, x, y]`. A numeral has a special representation, `0 = Z` and `1 = S :: Z`. In particular `S :: n` and `[S, n]` are different. All of these are inspectable, including closures `Clo saved body`. There are no opaque function identities.
+A closed [tree](src/Kernel/Tree.hs) is a named atom or a binary pair `x :: y`. Lists end in the atom `Nil`. The constructor notation `C x y` denotes `[C, x, y]`. A numeral has a special representation, `0 = Z` and `1 = S :: Z`. In particular `S :: n` and `[S, n]` are different. All of these are inspectable, including closures `Clo saved body`. There are no opaque function identities.
+
+[Kernel.Atom](src/Kernel/Atom.hs) stores common tags compactly and provides a reversible numbering for all names. PX programs observe equality of atoms. See [which names PX needs](astra-notes/ATOMS.md) for the consequences for equality, enumeration and proof search.
 
 The [compiler](src/Surface/Compile.hs) turns functions, recursive definitions, local bindings and pattern matches into [eight instructions](src/Kernel/Code.hs). It quotes global values, captures needed locals, implements recursion by self-application and compiles patterns to tests and bindings. Evaluation is eager.
 

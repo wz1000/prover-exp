@@ -4,7 +4,7 @@ The spelling of an auxiliary name matters only through the equality tests the pr
 
 [One closed program](#one-program-in-the-empty-environment) escapes **both** evaluation fragments. Neither the base fragment nor its Markov extension can prove that this program has no result, even with arbitrary names in the proof. This common example uses Markov in the reflecting logic. There is also a base-only construction for the base fragment. Both proofs of unprovability are independent of any assumption about fresh atoms.
 
-Proving that the program really has no result, and hence that the fragments cannot prove it halts either, uses one explicit premise about unused atoms. [Safe Agda](../agda/Shared/Agreement/SpareAgreement.agda) verifies the exact premise in the string model. The program itself never calls a name generator.
+[The packet diagonal has no result](../theories/Shared/Search/demand.px) if no tree covers every atom. To turn a hit into an actual proof, the original argument uses a spare atom for every tree. [Safe Agda](../agda/Shared/Agreement/SpareAgreement.agda) verifies that premise in the string model. Combining the two kinds of diagonal gives [incompleteness without an alphabet assumption](ATOMS.md#what-proof-search-actually-needs).
 
 ## Which names can move?
 
@@ -128,7 +128,7 @@ Both commands check the derivations without running the diagonal.
 1. Suppose a concrete bundle proves `itLoops g`. [Coverage](../theories/Shared/Search/packetsearch.px) makes the search return, so `g` halts. Soundness applied to **that very bundle** gives `¬H(g)`. This contradiction rules out every proof of nonhalting immediately. The names we need for the simulation are already present in the proposed proof.
 2. Suppose `g` halts. [Inverting its search](../theories/Shared/Search/packetcorrect.px) gives a successful symbolic test. To turn this into a concrete bundle we now need names for the slots. Given `spareAtoms`, [realization](../theories/Shared/Search/realize.px) and the converse simulation supply an accepted proof of `itLoops g`. Part 1 rules this out. Hence `¬H(g)`, and soundness excludes every proof of `itHalts g`.
 
-The distinction matters. An unprovable assertion of nonhalting alone could be false. Part 2 establishes its truth in the intended model. The implication from a proof to a run in part 1 would still work if the search also had spurious successes.
+For part 2 alone we can weaken the supply hypothesis. [A hit needs only finitely many names](../theories/Shared/Search/packetcorrect.px). Since the goal is a contradiction, we need only refute failure of this request. [PX proves](../theories/Shared/Search/demand.px) this assuming that no single tree covers all atoms. With a cover, the [original diagonal at that stock](../theories/Base/Incompleteness/alphabet.px) escapes arbitrary proofs directly.
 
 ### Why one program works for both fragments
 
@@ -159,7 +159,7 @@ The hypothesis is a sentence of the existing logic.
 spareAtoms() = ∀u. ∃x. atomic(x) ∧ ¬returns2(occurs, x, u, True)
 ```
 
-Repeatedly include each chosen name in the next tree to avoid. [PX proves](../theories/Shared/Search/realize.px) this gives as many distinct positions as a packet can address. The argument never extracts a PX function choosing a name. To see why a pure PX chooser is impossible, take a tree containing all the names in its code, its environment and the application wrapper, including `Clo`. [Support preservation](../agda/Shared/Semantics/Boundaries.lagda.md) forces any output atom to occur in that tree.
+Repeatedly include each chosen name in the next tree to avoid. [PX proves](../theories/Shared/Search/realize.px) this gives as many distinct positions as a packet can address. The argument never extracts a PX function choosing a name. [PX refutes such a chooser](../theories/Shared/Search/support.px) by applying it to itself.
 
 [Safe Agda](../agda/Shared/Search/SpareAtoms.agda) takes an actual string outside the leaves of `u` and constructs an evaluation of the compiled `occurs` closure returning `False`. At a pair, raise the two child runs to a common depth. Determinism then rules out `True` at any depth. [The Haskell test](../test/TheorySpec.hs) extracts the premise from `two_fitting_packets_share_one_supply`. [The generated Agda module](../agda/Shared/Agreement/SpareAgreement.agda) embeds that formula, including the closure, and checks its validity at every assignment by applying the Agda proof.
 
