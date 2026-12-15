@@ -102,8 +102,12 @@ ordinal below ω^ω in Cantor normal form, with its normal form; [Levels/CantorT
 so that at every such level, ω·k and ω^k among them, the classes are related as at ω with no hypothesis.
 [Levels/CnfBlock](Shared/Difference/Levels/CnfBlock.agda) gives the power block of ω^a for a Cantor normal form
 a, with the natural sum by insertion of exponents, and [Levels/Epsilon](Shared/Difference/Levels/Epsilon.agda)
-presents every ordinal below ε₀ in Cantor normal form, with its normal form; there the classes are related
-as at ω given tree or PX programs comparing its codes, which are not written.
+presents every ordinal below ε₀ in Cantor normal form, with its normal form.
+[Levels/EpsilonTerms](Shared/Difference/Levels/EpsilonTerms.agda) writes its decisions as Boolean functions
+the way programs compute them, and [Levels/EpsilonPX](Shared/Difference/Levels/EpsilonPX.agda) computes its
+order and slots by PX programs that apply themselves, decoding codes to terms, checking them and comparing
+them, so that at every level below ε₀ the classes are related as at ω for PX programs with no hypothesis;
+for tree programs they are related given programs comparing its codes, which are not written.
 
 ## Checking it
 
