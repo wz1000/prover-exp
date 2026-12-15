@@ -702,9 +702,12 @@ tests =
             "covering_the_original_generalizations_requires_every_atom"
         , rests theories "theories/Shared/Search/numbered.px"
             "a_stream_covers_all_numbered_witnesses_exactly_for_a_finite_alphabet"
+        , rests theories "theories/Shared/Search/witnesses.px"
+            "a_stream_misses_every_direct_spare_solution_to_its_own_request"
         , testCase "the variable numbering and stock proofs replay" $ do
             theories "theories/Shared/Checking/variables.px" >>= replay
             theories "theories/Shared/Search/numbered.px" >>= replay
+            theories "theories/Shared/Search/witnesses.px" >>= replay
         , testCase "PX computes an absent binary key for every table" $ do
             loaded <- theories "theories/Shared/Search/keys.px"
             let global name = maybe (assertFailure "missing function") pure (Map.lookup name loaded.context.globals)

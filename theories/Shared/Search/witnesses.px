@@ -1,0 +1,126 @@
+import ../Checking/variables
+import enumeration
+
+-- Fold the leaves of u onto the final conjunct and its proof.
+def rec excludeLeaves = fun u q ->
+  case u of
+    { l :: r -> excludeLeaves l (excludeLeaves r q)
+    ; _ -> And (Imp (Equal (Bound 0) (Const u)) Bot) q
+    }
+
+def refutation = fun p -> ImpI p (Clash (Assume p))
+
+def rec refuteLeaves = fun x u d ->
+  case u of
+    { l :: r -> refuteLeaves x l (refuteLeaves x r d)
+    ; _ -> AndI (refutation (Equal (Const x) (Const u))) d
+    }
+
+def outsideLeaves = fun u -> excludeLeaves u (notPair (Bound 0))
+
+def outsideProof = fun x u ->
+  let equation = Equal (Const x) (Pair (Free Nil) (Free [I])) in
+  let leaf = AllI Nil (AllI [I] (refutation equation)) in
+  [Nil, ExI (outsideLeaves u) (Const x) (refuteLeaves x u leaf)]
+
+notation fillWitness(x, q) :=
+  App (App (App (Quote overTerms) (App (Quote fillTerm) (Quote (Const x)))) (Quote 0)) (Quote q)
+
+define provesInstance(x, q, d, p) :=
+  returns2(numberedFormula, 1, q, True) /\ evaluates(Nil, fillWitness(x, q), p)
+  /\ returns3(numberedGiven, Nil, Nil, d, Proved Nil p)
+
+theorem excluding_the_leaves_preserves_a_witness :
+  forall u x q d p. atomic(x) -> not occursIn(x, u) -> provesInstance(x, q, d, p)
+    -> exists r e s. returns2(excludeLeaves, u, q, r) /\ returns3(refuteLeaves, x, u, d, e)
+      /\ provesInstance(x, r, e, s)
+proof
+  intro u
+  induction u as l h leftSide rightSide
+  { intro x q d p leaf away proved
+    have ne : not (x = u) {
+      intro eq
+      apply away
+      rewrite eq
+      evaluate
+    }
+    cases proved as [valid filled checked]
+    exists (And (Imp (Equal (Bound 0) (Const u)) Bot) q)
+           (AndI (ImpI (Equal (Const x) (Const u)) (Clash (Assume (Equal (Const x) (Const u))))) d)
+           (And (Imp (Equal (Const x) (Const u)) Bot) p)
+    split { evaluate }
+    { split { evaluate }
+      { split { evaluate }
+        { split { evaluate } { evaluate } }
+      }
+    }
+  }
+  { intro x q d p leaf away proved
+    have outsideL : not occursIn(x, l) {
+      intro seen
+      exact away (what_occurs_in_the_first_occurs_in_the_pair[x, l, h] seen)
+    }
+    have outsideR : not occursIn(x, h) {
+      intro seen
+      exact away (what_occurs_in_the_second_occurs_in_the_pair[x, l, h] seen)
+    }
+    cases rightSide[x, q, d, p] leaf outsideR proved as [r e s built checked first]
+    cases leftSide[x, r, e, s] leaf outsideL first as [t b v made verified final]
+    exists t b v
+    split { evaluate }
+    { split { evaluate } { exact final } }
+  }
+qed
+
+notation leafSentence(t) := All (All (Imp (Equal t (Pair (Bound 1) (Bound 0))) Bot))
+notation differentFromPair(x) := Equal (Const x) (Pair (Free Nil) (Free [I]))
+notation leafEvidence(x) :=
+  AllI Nil (AllI [I] (ImpI (differentFromPair(x)) (Clash (Assume (differentFromPair(x))))))
+
+theorem a_supplied_spare_leaf_gives_a_checked_numbered_proof :
+  forall u x. atomic(x) -> not occursIn(x, u)
+    -> exists q d. returns1(outsideLeaves, u, q)
+      /\ returns2(outsideProof, x, u, literalBundle(Nil, q, x, d))
+      /\ returns1(checkNumberedBase, literalBundle(Nil, q, x, d), Proved Nil (Ex q))
+proof
+  intro u x leaf away
+  have start : provesInstance(x, leafSentence(Bound 2), leafEvidence(x), leafSentence(Const x)) {
+    split { evaluate }
+    { split { evaluate } { evaluate } }
+  }
+  cases excluding_the_leaves_preserves_a_witness[u, x, leafSentence(Bound 2), leafEvidence(x),
+      leafSentence(Const x)] leaf away start as [q d p built made valid filled checked]
+  exists q d
+  split { evaluate }
+  { split { evaluate } { evaluate } }
+qed
+
+define spareProof(u, q, es, x, d) :=
+  atomic(x) /\ not occursIn(x, u)
+    /\ returns1(checkNumberedBase, literalBundle(es, q, x, d), Proved Nil (Ex q))
+
+theorem a_stream_misses_every_direct_spare_solution_to_its_own_request :
+  forall f. (exists a. atomic(a) /\ not occursIn(a, numericStock(f))) ->
+    exists q. returns1(outsideLeaves, numericStock(f), q)
+    /\ (exists x d. spareProof(numericStock(f), q, Nil, x, d))
+    /\ (forall es x d. spareProof(numericStock(f), q, es, x, d)
+        -> not streamOutput(f, literalBundle(es, q, x, d)))
+proof
+  intro f spare
+  cases spare as [a leaf away]
+  cases a_supplied_spare_leaf_gives_a_checked_numbered_proof[numericStock(f), a] leaf away
+    as [q d built made accepted]
+  exists q
+  split { exact built }
+  { split
+    { exists a d
+      split { exact leaf } { split { exact away } { exact accepted } }
+    }
+    { intro es x e solution listed
+      cases solution as [atom outside checked]
+      have supported := every_stream_has_a_stock listed
+      have literal := a_stock_covering_a_literal_proof_covers_its_witness supported
+      exact outside (a_supported_atom_occurs atom literal)
+    }
+  }
+qed

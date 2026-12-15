@@ -58,7 +58,8 @@ proof
   }
 qed
 
-notation witnessProof(a) := [Nil, ExI (reflexiveBody()) (Const a) (Refl (Const a))]
+notation literalBundle(es, q, a, d) := [es, ExI q (Const a) d]
+notation witnessProof(a) := literalBundle(Nil, reflexiveBody(), a, Refl (Const a))
 define witnessesCovered(u) :=
   forall d. returns1(checkNumberedBase, d, Proved Nil (Ex (reflexiveBody()))) -> builtFrom(u, d)
 
@@ -69,11 +70,10 @@ proof
   evaluate
 qed
 
-theorem covering_all_numbered_proofs_of_one_existential_requires_every_atom :
-  forall u. witnessesCovered(u) -> coversAtoms(u)
+theorem a_stock_covering_a_literal_proof_covers_its_witness :
+  forall u es q a d. builtFrom(u, literalBundle(es, q, a, d)) -> builtFrom(u, a)
 proof
-  intro u covers a leaf
-  have made := covers[witnessProof(a)] (any_literal_is_a_witness[a])
+  intro u es q a d made
   cases the_parts_are_made_of_the_atoms_the_pair_is made as [table rest]
   cases the_parts_are_made_of_the_atoms_the_pair_is rest as [proofTree end]
   cases the_parts_are_made_of_the_atoms_the_pair_is proofTree as [rule arguments]
@@ -81,6 +81,15 @@ proof
   cases the_parts_are_made_of_the_atoms_the_pair_is after as [witness later]
   cases the_parts_are_made_of_the_atoms_the_pair_is witness as [tag fields]
   cases the_parts_are_made_of_the_atoms_the_pair_is fields as [literal last]
+  exact literal
+qed
+
+theorem covering_all_numbered_proofs_of_one_existential_requires_every_atom :
+  forall u. witnessesCovered(u) -> coversAtoms(u)
+proof
+  intro u covers a leaf
+  have made := covers[witnessProof(a)] (any_literal_is_a_witness[a])
+  have literal := a_stock_covering_a_literal_proof_covers_its_witness made
   have here : occursIn(a, a) { evaluate }
   exact what_occurs_in_what_is_made_of_atoms_occurs_among_them literal here
 qed
