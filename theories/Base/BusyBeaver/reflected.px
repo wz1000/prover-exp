@@ -1,0 +1,150 @@
+import ../Reflection/levels
+import ../../Shared/Checking/checker
+import ../../Shared/BusyBeaver/race
+
+notation testCall(f) :=
+  Pair (Const App) (Pair (Const (Quote f))
+    (Pair (Pair (Const Quote) (Pair (Bound 2) (Const Nil))) (Const Nil)))
+
+notation totalClaim(f) :=
+  All (Ex (Ex (Atomic Evaluates [Bound 1, Const Nil, testCall(f), Bound 0])))
+
+def totalFormula = fun f ->
+  let call = Pair (Const App) (Pair (Const (Quote f))
+    (Pair (Pair (Const Quote) (Pair (Bound 2) (Const Nil))) (Const Nil))) in
+  All (Ex (Ex (Atomic Evaluates [Bound 1, Const Nil, call, Bound 0])))
+
+define licensed(k, f, ps, d) :=
+  returns1(checkBase, [ps, d], Proved Nil totalClaim(f))
+  /\ (exists m. returns1(selectLevel, [ps, d], Some m) /\ levelWithin(m, k))
+
+define totalReflection(k) :=
+  forall f ps d. licensed(k, f, ps, d) -> forall x. exists y. returns1(f, x, y)
+
+notation runner(k) := Clo [k] code[request, ceiling](
+  case request of
+    { (f :: ps :: d) :: x ->
+        if checkBase [ps, d] == Proved Nil (totalFormula f)
+          then (case selectLevel [ps, d] of
+            { Some m -> if levelAtMost m ceiling then f x else 0
+            ; _ -> 0 })
+          else 0
+    ; _ -> 0 })
+
+theorem the_runner_executes_every_licensed_program :
+  forall k f ps d x y. licensed(k, f, ps, d) -> returns1(f, x, y)
+    -> returns1(runner(k), (f :: ps :: d) :: x, y)
+proof
+  intro k f ps d x y license called
+  cases license as [checked m selected within]
+  cases called as [fuel ran] symex ran depth 1
+  evaluate
+qed
+
+theorem testing_the_level_always_finishes :
+  forall m k. exists b. returns2(levelAtMost, m, k, b)
+proof
+  intro m
+  induction m as tag rest forTag forRest
+  { intro k evaluate_by_cases closed levelAtMost }
+  { intro k
+    evaluate_by_cases closed levelAtMost
+    cases forRest[b] as [flag compared]
+    evaluate
+  }
+qed
+
+theorem checking_before_running_makes_every_trial_total :
+  forall k. totalReflection(k) -> allGuestsReturn(runner(k))
+proof
+  intro k reflect t x
+  cases a_tree_is_a_pair_or_not[t] as [f rest pair]
+  { rewrite pair
+    cases a_tree_is_a_pair_or_not[rest] as [ps d bundle]
+    { rewrite bundle
+      cases the_checker_always_returns[[ps, d]] as [v checked result]
+      by_cases v = Proved Nil totalClaim(f) as valid
+      { rewrite valid in checked
+        cases a_level_is_selected_for_every_proof_the_checker_accepts checked as [m selected]
+        cases testing_the_level_always_finishes[m, k] as [b comparison]
+        by_cases b = True as under
+        { rewrite under in comparison
+          have permit : licensed(k, f, ps, d) {
+            split { exact checked }
+            { exists m split { exact selected } { exact comparison } }
+          }
+          cases (reflect permit)[x] as [y ran]
+          exists y exact the_runner_executes_every_licensed_program permit ran
+        }
+        { exists 0 evaluate }
+      }
+      { exists 0 evaluate }
+    }
+    { exists 0 evaluate }
+  }
+  { exists 0 evaluate }
+qed
+
+theorem eventual_domination_from_a_totality_proof :
+  forall k u f ps d. totalReflection(k) -> licensed(k, f, ps, d) ->
+    returns2(madeOf, u, f :: ps :: d, True) ->
+    exists i. returns2(budget, f :: ps :: d, 0, i) /\ tick(i) /\
+      (forall n. tick(n) -> byTick(i, n) -> exists y r.
+        returns1(f, n, y) /\ returns3(challengeAt, runner(k), u, n, r)
+        /\ tick(r) /\ before(n, r) /\ (tick(y) -> before(y, r)))
+proof
+  intro k u f ps d reflect permit made
+  cases every_description_has_a_computable_bound made as [i size isI small]
+  exists i
+  split { exact size }
+  { split { exact isI }
+    { intro n isN covered
+      cases (reflect permit)[n] as [y called]
+      have guest := the_runner_executes_every_licensed_program permit called
+      have present := a_short_packet_stays_short isI isN covered small
+      cases the_challenge_beats_every_guest_in_budget[runner(k), u, n]
+          (checking_before_running_makes_every_trial_total reflect) isN
+        as [r won isR larger beats]
+      exists y r
+      split { exact called }
+      { split { exact won }
+        { split { exact isR } { split { exact larger } { exact beats present guest } } }
+      }
+    }
+  }
+qed
+
+-- The packet supplies its own stock and size. No global enumeration is needed.
+notation outgrow(k) :=
+  Clo [runner(k)] code[x, g](race g (shortPrograms x (budget x 0)) x)
+
+theorem the_diagonal_beats_the_program_in_its_input :
+  forall k x. totalReflection(k) -> exists r. returns1(outgrow(k), x, r) /\ tick(r)
+    /\ (forall f ps d y. x = f :: ps :: d -> licensed(k, f, ps, d)
+        -> returns1(f, x, y) -> tick(y) -> before(y, r))
+proof
+  intro k x reflect
+  cases each_program_supplies_its_own_slice[x] as [n size isN short]
+  cases short as [ts listed found]
+  cases the_race_beats_every_numeric_result[runner(k), ts, x]
+    (checking_before_running_makes_every_trial_total reflect) as [r raced isR above beats]
+  exists r
+  split { evaluate }
+  { split { exact isR }
+    { intro f ps d y shape license ran isY
+      have guest := the_runner_executes_every_licensed_program license ran
+      rewrite <- shape in guest
+      exact beats found guest isY
+    }
+  }
+qed
+
+theorem no_totality_certificate_for_the_diagonal :
+  forall k. totalReflection(k) -> forall ps d. not licensed(k, outgrow(k), ps, d)
+proof
+  intro k reflect ps d permit
+  cases the_diagonal_beats_the_program_in_its_input[k, outgrow(k) :: ps :: d] reflect
+    as [r ran isR larger]
+  have same : outgrow(k) :: ps :: d = outgrow(k) :: ps :: d { reflexivity }
+  exact no_tick_precedes_itself isR (larger[outgrow(k), ps, d, r] same permit ran isR)
+qed

@@ -1176,6 +1176,9 @@ tests =
             "theories/Base/Incompleteness/unprovedconsistency.px"
             "the_consistency_sentence_is_true_and_not_proved_if_the_steps_are"
         ]
+    , sharing "reflected beavers" $ \theories ->
+        [ rests theories "theories/Base/BusyBeaver/reflected.px" "no_totality_certificate_for_the_diagonal"
+        ]
     , sharing "busy beaver thresholds" $ \theories ->
         [ rests theories "theories/Base/BusyBeaver/bound.px" "the_bound_at_a_program"
         , rests
