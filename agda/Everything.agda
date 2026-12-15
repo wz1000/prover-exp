@@ -105,8 +105,10 @@ import Shared.Difference.Omega.PX.Certificates
 import Shared.Difference.Omega.PX.Classes
 import Shared.Difference.Omega.PX.Codes
 import Shared.Difference.Omega.PX.Complexity
+import Shared.Difference.Omega.PX.Coverage
 import Shared.Difference.Omega.PX.Evaluator
 import Shared.Difference.Omega.PX.Fixed
+import Shared.Difference.Omega.PX.Forward
 import Shared.Difference.Omega.PX.Grid
 import Shared.Difference.Omega.PX.Interpreter
 import Shared.Difference.Omega.PX.Names

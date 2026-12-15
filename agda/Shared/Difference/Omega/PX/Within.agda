@@ -60,22 +60,23 @@ module _ (S : Space) where
   open Coded S effective using (Markov₂; Kᶜ₂)
   module PO = Pn.On S
 
-  private
-    inopen : ∀ u k x q → InOpen (opens u) k x q ↔ Pn.Hits u k (E x) q
-    inopen u k x q = to , from
-      where
-        to : InOpen (opens u) k x q → Pn.Hits u k (E x) q
-        to (z , v , eq , ev) = proj₁ (diagonal (P.nat z)) , v ,
-          (numeral (proj₂ (diagonal (P.nat z))) , sound _ Nil _ eq) , ev
+  -- A point lies in an open of the family a code describes exactly when the
+  -- code gives, on [k, q, i] for some i, a basis index of an open around it.
+  inopen : ∀ u k x q → InOpen (opens u) k x q ↔ Pn.Hits u k (E x) q
+  inopen u k x q = to , from
+    where
+      to : InOpen (opens u) k x q → Pn.Hits u k (E x) q
+      to (z , v , eq , ev) = proj₁ (diagonal (P.nat z)) , v ,
+        (numeral (proj₂ (diagonal (P.nat z))) , sound _ Nil _ eq) , ev
 
-        from : Pn.Hits u k (E x) q → InOpen (opens u) k x q
-        from (i , v , (_ , run′) , ev) with evaluates run′
-        ... | d , value with reached i d
-        ...   | s , at = P.num s , v , opened , ev
-          where
-            opened : opens u k q (P.num s) ≡ just v
-            opened = subst (λ m → opensAt (proj₁ u) k q (diagonal m) ≡ just v) (sym (P.decode s))
-              (subst (λ m → opensAt (proj₁ u) k q m ≡ just v) (sym at) value)
+      from : Pn.Hits u k (E x) q → InOpen (opens u) k x q
+      from (i , v , (_ , run′) , ev) with evaluates run′
+      ... | d , value with reached i d
+      ...   | s , at = P.num s , v , opened , ev
+        where
+          opened : opens u k q (P.num s) ≡ just v
+          opened = subst (λ m → opensAt (proj₁ u) k q (diagonal m) ≡ just v) (sym (P.decode s))
+            (subst (λ m → opensAt (proj₁ u) k q m ≡ just v) (sym at) value)
 
   markov-ν : ∀ A → Markov₂ A → PO.Markov A
   markov-ν A (p , ok) = on-wrapped p , λ x f computes →
