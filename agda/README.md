@@ -58,8 +58,9 @@ bounds Kolmogorov complexity with PX as the machine and the length of names by e
 [PX/Transfer](Shared/Difference/Omega/PX/Transfer.agda) proves that the classes pass to any machine
 with computable translations to and from PX that keep what programs compute and lengthen them
 by a constant.
-[Histories](Shared/Difference/Histories.agda) and
-[Budget](Shared/Difference/Budget.agda) check parts of the [presentation arguments](../astra-notes/PRESENTATIONS.md).
+[Histories](Shared/Difference/Histories.agda), [Budget](Shared/Difference/Budget.agda) and
+[Requirement](Shared/Difference/Requirement.agda) check parts of the [presentation arguments](../astra-notes/PRESENTATIONS.md);
+Requirement checks one requirement of the separation against the reports of one bounded test.
 [Levels/Presentation](Shared/Difference/Levels/Presentation.agda) defines level α of the hierarchy for an
 ordinal given by a presentation, and [Levels/Classes](Shared/Difference/Levels/Classes.agda) the two classes
 there; at the natural presentation of ω both are those above.

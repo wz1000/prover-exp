@@ -143,6 +143,7 @@ import Shared.Difference.Opens
 import Shared.Difference.Patterns
 import Shared.Difference.PowerBlock
 import Shared.Difference.Pullback
+import Shared.Difference.Requirement
 import Shared.Difference.Score
 import Shared.Difference.Selection
 import Shared.Difference.Translation
