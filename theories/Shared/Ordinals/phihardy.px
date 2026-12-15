@@ -1,0 +1,861 @@
+-- The Hardy hierarchy along the Veblen terms, and the theorem that each
+-- of its functions below φ(ω, 0) returns a numeral on every numeral.
+
+import phiinduction
+import hardy
+
+-- Induction along an order, of the family that says that prog has a value
+-- with the property at a: if prog returns n at 0, and at a member that is
+-- not 0 returns, at n, what it returns at some member below and some
+-- numeral m, and the property passes from m to n, then prog has a value
+-- with the property at every member and numeral.
+
+define stepsAlong(m, l, prog, post) :=
+  answersOnPairs(post)
+  /\ (forall t n. atomic(t) -> numeral(n) -> returns2(prog, t, n, n) /\ returns2(post, n, n, True))
+  /\ (forall x xs n.
+        returns1(m, x :: xs, True) -> numeral(n)
+        -> exists b k.
+             returns1(m, b, True) /\ returns2(l, b, x :: xs, True) /\ numeral(k)
+             /\ (forall r.
+                   returns2(prog, b, k, r) -> returns2(post, k, r, True)
+                   -> returns2(prog, x :: xs, n, r) /\ returns2(post, n, r, True)))
+
+theorem what_steps_along_an_inductive_order_keeps_its_property :
+  forall m l prog post.
+    inductionAlong(m, l) -> stepsAlong(m, l, prog, post)
+    -> forall a n. returns1(m, a, True) -> numeral(n) -> hardyHas(post, prog, a, n)
+proof
+  intro m l prog post induct steps
+  cases steps as [answering atZero atStep]
+  have props := the_hardy_family_makes_propositions[post, prog] answering
+  have isProg : progressiveAlong(m, l, hardyFamily(post, prog)) {
+    intro a aIn lower
+    apply the_hardy_family_holds_of_what_it_says[post, prog, a] answering
+    intro n isN
+    cases a_tree_is_a_pair_or_not[a] as [x xs isA]
+    { rewrite isA in aIn
+      cases atStep[x, xs, n] aIn isN as [b k bIn bBelow isK passing]
+      rewrite <- isA in bBelow
+      have lowerHas := what_the_hardy_family_says[post, prog, b] answering (lower[b] bIn bBelow)
+      cases lowerHas[k] isK as [r ranR keptR]
+      rewrite isA
+      exists r
+      exact passing[r] ranR keptR
+    }
+    { exists n
+      exact atZero[a, n] h isN
+    }
+  }
+  intro a n aIn isN
+  have holding := (induct[hardyFamily(post, prog)] props isProg)[a] aIn
+  exact (what_the_hardy_family_says[post, prog, a] answering holding)[n] isN
+qed
+
+-- Fundamental sequences for the terms of phi: lists of principal terms
+-- a :: x, standing for φ(a, x), none greater than the one before, and in
+-- each x not [b :: z] with a below b (see phi). The index that is an atom
+-- is 0, and an index that is not is above it. Only the last principal
+-- term φ(a, x) of a term changes. φ(0, 0) = 1 steps down to 0. If x is 0,
+-- or x = x' + 1, φ(a, x) at n is φ(0, x') taken n times when a is 0, and
+-- otherwise φ(b, ·) applied k times to 0, or to φ(a, x') + 1, for the
+-- index b below a and the count k that step gives: over the numbers b is
+-- a - 1 and k is n. If x is a limit, φ(a, x) at n is φ(a, x at n). Each
+-- φ is put in normal form by phiOf.
+
+-- The last principal term.
+def rec lastOf = fun t ->
+  case t of { p :: rest -> (case rest of { q :: more -> lastOf rest ; _ -> p }) ; _ -> [] }
+
+-- Whether a principal term is φ(0, 0): its index and its term are atoms.
+def isOne = fun p ->
+  case p of
+    { a :: x -> (case a of { c :: cs -> False ; _ -> (case x of { y :: ys -> False ; _ -> True }) })
+    ; _ -> False
+    }
+
+def endsInOne = fun t -> isOne (lastOf t)
+
+-- φ(b, ·) applied k times to y.
+def rec phiIterate = fun l b k y -> case k of { S :: j -> [phiOf l b (phiIterate l b j y)] ; _ -> y }
+
+def phiFrom = fun l step a n y -> case step a n of { [b, k] -> phiIterate l b k y ; _ -> [] }
+
+def rec phiLowered = fun l step t n ->
+  case t of
+    { p :: rest ->
+        (case rest of
+          { q :: more -> p :: phiLowered l step rest n
+          ; _ ->
+              (case p of
+                { a :: x ->
+                    (case x of
+                      { y :: ys ->
+                          (if endsInOne x
+                            then
+                              (case a of
+                                { c :: cs ->
+                                    phiFrom l step a n [phiOf l a (phiLowered l step x n), lastOf x]
+                                ; _ -> copies (phiOf l a (phiLowered l step x n)) n
+                                })
+                            else [phiOf l a (phiLowered l step x n)])
+                      ; _ -> (case a of { c :: cs -> phiFrom l step a n [] ; _ -> [] })
+                      })
+                ; _ -> []
+                })
+          })
+    ; _ -> []
+    }
+
+-- Over the numbers: the number before, n times.
+def numberStep = fun a n -> case a of { S :: b -> [b, n] ; _ -> [] }
+
+def rec phiHardy = fun t n ->
+  case t of
+    { p :: rest -> phiHardy (phiLowered numberBelow numberStep t n) (if endsInOne t then S :: n else n)
+    ; _ -> n
+    }
+
+-- At φ(ω, 0), whose fundamental sequence is φ(n, 0).
+def phiHardyAtPhiOmegaZero = fun n -> phiHardy [[n]] n
+
+theorem omega_steps_down_to_n :
+  returnsFour(phiLowered, numberBelow, numberStep, [[0, [0]]], 3, [[0], [0], [0]])
+proof
+  evaluate
+qed
+
+theorem the_phi_hardy_function_at_epsilon_zero_at_two : returns2(phiHardy, [[1]], 2, 4)
+proof
+  evaluate
+qed
+
+theorem the_phi_hardy_function_at_phi_omega_zero_at_one : returns1(phiHardyAtPhiOmegaZero, 1, 2)
+proof
+  evaluate
+qed
+
+define isPhiTerm(m, l, t) := descends(phiMember(m, l), phiOrd(m, l), t)
+
+theorem lastOf_returns : forall t. exists o. returns1(lastOf, t, o)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { evaluate_by_cases closed lastOf }
+  { cases forTail as [o ran]
+    evaluate_by_cases closed lastOf
+  }
+qed
+
+theorem isOne_returns : forall p. exists w. returns1(isOne, p, w)
+proof
+  intro p
+  evaluate_by_cases
+qed
+
+theorem endsInOne_returns : forall t. exists w. returns1(endsInOne, t, w)
+proof
+  intro t
+  cases lastOf_returns[t] as [o ranO]
+  cases isOne_returns[o] as [w ranW]
+  exists w
+  evaluate
+qed
+
+-- What is below one principal term starts no higher.
+theorem what_is_below_one_principal_term_is_bounded_by_it :
+  forall m l p u.
+    anOrder(m, l) -> lexLess(phiOrd(m, l), u, [p]) -> returns3(boundedBy, phiOrd(m, l), p, u, True)
+proof
+  intro m l p u order lexed
+  cases a_tree_is_a_pair_or_not[u] as [r rest isU]
+  { rewrite isU
+    rewrite isU in lexed
+    have less := the_first_of_a_list_below_one_principal_term[m, l, r, rest, p] order lexed
+    have atMost := what_is_less_is_at_most less
+    evaluate
+  }
+  { evaluate_by_cases }
+qed
+
+-- φ(b, z) is below φ(a, x) when b is below a and z below φ(a, x).
+theorem phi_with_a_lesser_index_is_below :
+  forall m l b z v a x.
+    anOrder(m, l) -> returns1(m, b, True) -> returns1(m, a, True) -> returns2(l, b, a, True)
+    -> returns3(phiOf, l, b, z, v) -> lexLess(phiOrd(m, l), z, [a :: x])
+    -> phiLess(m, l, v, a :: x)
+proof
+  intro m l b z v a x order bIn aIn less made lexed
+  cases (unfixed_returns[m, l] order)[b, z] as [w ran]
+  by_cases w = True as isTrue
+  { rewrite isTrue in ran
+    rewrite (evaluates_one_value made (phi_of_what_is_unfixed ran))
+    exact below_by_a_lesser_index[m, l, b, z, a, x] bIn aIn less lexed
+  }
+  { cases what_is_not_unfixed ran isTrue as [c y isZ bLess]
+    rewrite isZ in made
+    rewrite isZ in lexed
+    rewrite (evaluates_one_value made (phi_of_a_fixed_point[l, b, c, y] bLess))
+    exact the_first_of_a_list_below_one_principal_term[m, l, c :: y, Nil, a :: x] order lexed
+  }
+qed
+
+-- φ(a, z) is below φ(a, x) when z is below x.
+theorem phi_with_the_same_index_is_below :
+  forall m l a z v x.
+    anOrder(m, l) -> linearOn(m, l) -> returns1(m, a, True) -> isPhiTerm(m, l, z)
+    -> returns3(phiOf, l, a, z, v) -> lexLess(phiOrd(m, l), z, x)
+    -> phiLess(m, l, v, a :: x)
+proof
+  intro m l a z v x order linear aIn zTerm made lexed
+  cases (unfixed_returns[m, l] order)[a, z] as [w ran]
+  by_cases w = True as isTrue
+  { rewrite isTrue in ran
+    rewrite (evaluates_one_value made (phi_of_what_is_unfixed ran))
+    exact below_by_the_same_index[m, l, a, z, x] order linear aIn lexed
+  }
+  { cases what_is_not_unfixed ran isTrue as [c y isZ aLess]
+    rewrite isZ in made
+    rewrite isZ in lexed
+    rewrite isZ in zTerm
+    rewrite (evaluates_one_value made (phi_of_a_fixed_point[l, a, c, y] aLess))
+    cases the_parts_of_a_descending_list zTerm as [cyIn restTerm bounded]
+    cases the_parts_of_a_principal_term[m, l, c, y] cyIn as [cIn yTerm cyUnfixed]
+    exact below_by_a_greater_index[m, l, c, y, a, x] order linear cIn aIn aLess lexed
+  }
+qed
+
+-- Applying φ(b, ·) to a term below φ(a, x), with b below a, stays
+-- below it.
+theorem iterating_a_lesser_phi_stays_below :
+  forall k m l b y a x.
+    anOrder(m, l) -> returns1(m, b, True) -> returns1(m, a, True) -> returns2(l, b, a, True)
+    -> isPhiTerm(m, l, y) -> lexLess(phiOrd(m, l), y, [a :: x])
+    -> exists u.
+         returnsFour(phiIterate, l, b, k, y, u) /\ isPhiTerm(m, l, u)
+         /\ lexLess(phiOrd(m, l), u, [a :: x])
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro m l b y a x order bIn aIn less yTerm yBelow
+    exists y
+    split { evaluate_by_cases closed phiIterate } { split { exact yTerm } { exact yBelow } }
+  }
+  { intro m l b y a x order bIn aIn less yTerm yBelow
+    by_cases head = S as isS
+    { rewrite isS
+      cases forTail[m, l, b, y, a, x] order bIn aIn less yTerm yBelow as [w ranW wTerm wBelow]
+      cases phi_of_a_term_is_a_principal_term[m, l, b, w] order bIn wTerm as [v made vIn]
+      have vBelow := phi_with_a_lesser_index_is_below[m, l, b, w, v, a, x] order bIn aIn less made wBelow
+      exists [v]
+      split { evaluate }
+      { split
+        { exact one_principal_term_is_a_term[m, l, v] vIn }
+        { exact lexically_below_by_the_first[phiOrd(m, l), v, Nil, a :: x, Nil] vBelow }
+      }
+    }
+    { exists y
+      split { evaluate } { split { exact yTerm } { exact yBelow } }
+    }
+  }
+qed
+
+-- φ(b, ·) below φ(a, x), taken n times.
+theorem copies_of_a_lesser_principal_term_stay_below :
+  forall n m l v p.
+    anOrder(m, l) -> returns1(phiMember(m, l), v, True) -> phiLess(m, l, v, p)
+    -> exists u.
+         returns2(copies, v, n, u) /\ isPhiTerm(m, l, u) /\ lexLess(phiOrd(m, l), u, [p])
+         /\ returns3(boundedBy, phiOrd(m, l), v, u, True)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro m l v p order vIn vBelow
+    exists Nil
+    split { evaluate_by_cases closed copies }
+    { split { exact the_empty_list_descends[phiMember(m, l), phiOrd(m, l)] }
+      { split { evaluate } { evaluate } }
+    }
+  }
+  { intro m l v p order vIn vBelow
+    by_cases head = S as isS
+    { rewrite isS
+      cases forTail[m, l, v, p] order vIn vBelow as [u ran uTerm uBelow uBound]
+      exists (v :: u)
+      split { evaluate }
+      { split
+        { cases vIn as [levelV runV]
+          symex runV depth 1
+          evaluate
+        }
+        { split
+          { exact lexically_below_by_the_first[phiOrd(m, l), v, u, p, Nil] vBelow }
+          { evaluate }
+        }
+      }
+    }
+    { exists Nil
+      split { evaluate }
+      { split { exact the_empty_list_descends[phiMember(m, l), phiOrd(m, l)] }
+        { split { evaluate } { evaluate } }
+      }
+    }
+  }
+qed
+
+theorem a_descending_list_of_its_parts :
+  forall m l x xs.
+    returns1(m, x, True) -> returns3(boundedBy, l, x, xs, True) -> descends(m, l, xs)
+    -> descends(m, l, x :: xs)
+proof
+  intro m l x xs xIn bounded rest
+  cases xIn as [level running]
+  symex running depth 1
+  evaluate
+qed
+
+theorem the_last_of_a_term_is_a_principal_term :
+  forall t m l o.
+    isPhiTerm(m, l, t) -> returns1(lastOf, t, o) -> (exists p ps. t = p :: ps)
+    -> returns1(phiMember(m, l), o, True)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { intro m l o tTerm ran isPair
+    cases isPair as [p ps same]
+    have never := atom same
+    contradiction
+  }
+  { intro m l o tTerm ran isPair
+    cases the_parts_of_a_descending_list tTerm as [headIn tailTerm bounded]
+    cases a_tree_is_a_pair_or_not[tail] as [q more isTail]
+    { cases lastOf_returns[tail] as [o2 ran2]
+      have whole : returns1(lastOf, head :: tail, o2) {
+        rewrite isTail
+        rewrite isTail in ran2
+        evaluate
+      }
+      rewrite (evaluates_one_value ran whole)
+      have tailPair : exists p ps. tail = p :: ps {
+        exists q more
+        exact isTail
+      }
+      exact forTail[m, l, o2] tailTerm ran2 tailPair
+    }
+    { cases ran as [level running]
+      symex running depth 4 opaque lastOf
+      exact headIn
+    }
+  }
+qed
+
+-- The index is least when it is an atom.
+define atomsAreLeast(m, l) :=
+  forall c d.
+    returns1(m, c, True) -> atomic(c) -> returns1(m, d, True) -> not (d = c)
+    -> returns2(l, c, d, True)
+
+-- φ(0, 0) is no greater than any principal term.
+theorem one_is_at_most_every_principal_term :
+  forall m l o v.
+    anOrder(m, l) -> linearOn(m, l) -> atomsAreLeast(m, l)
+    -> returns1(phiMember(m, l), o, True) -> returns1(isOne, o, True)
+    -> returns1(phiMember(m, l), v, True)
+    -> atMostBy(phiOrd(m, l), o, v)
+proof
+  intro m l o v order linear least oIn oOne vIn
+  cases a_tree_is_a_pair_or_not[o] as [c w isO]
+  { rewrite isO in oIn
+    rewrite isO in oOne
+    rewrite isO
+    cases the_parts_of_a_principal_term[m, l, c, w] oIn as [cIn wTerm cwUnfixed]
+    cases a_tree_is_a_pair_or_not[c] as [c1 c2 isC]
+    { rewrite isC in oOne
+      cases oOne as [levelOne testingOne]
+      symex testingOne depth 4
+    }
+    { have cAtom := h
+      cases a_tree_is_a_pair_or_not[w] as [w1 w2 isW]
+      { rewrite isW in oOne
+        cases oOne as [levelOne testingOne]
+        symex testingOne depth 4
+      }
+      { cases wTerm as [levelW testingW]
+        symex testingW depth 6 opaque isDescending
+        cases a_tree_is_a_pair_or_not[v] as [vIndex vTerm isV]
+        { rewrite isV in vIn
+          rewrite isV
+          cases the_parts_of_a_principal_term[m, l, vIndex, vTerm] vIn as [dIn yTerm dyUnfixed]
+          by_cases vIndex = c as same
+          { rewrite same
+            cases a_tree_is_a_pair_or_not[vTerm] as [vFirst vRest isY]
+            { rewrite isY
+              have lexed : lexLess(phiOrd(m, l), Nil, vFirst :: vRest) { evaluate }
+              exact what_is_less_is_at_most
+                (below_by_the_same_index[m, l, c, Nil, vFirst :: vRest] order linear cIn lexed)
+            }
+            { cases yTerm as [levelY testingY]
+              symex testingY depth 6 opaque isDescending
+              exact each_is_at_most_itself[phiOrd(m, l), c :: Nil]
+            }
+          }
+          { have less := least[c, vIndex] cIn cAtom dIn same
+            have lexed : lexLess(phiOrd(m, l), Nil, [vIndex :: vTerm]) { evaluate }
+            exact what_is_less_is_at_most
+              (below_by_a_lesser_index[m, l, c, Nil, vIndex, vTerm] cIn dIn less lexed)
+          }
+        }
+        { have never : returns1(phiMember(m, l), v, False) { evaluate }
+          have same := evaluates_one_value vIn never
+          contradiction
+        }
+      }
+    }
+  }
+  { have never : returns1(phiMember(m, l), o, False) { evaluate }
+    have same := evaluates_one_value oIn never
+    contradiction
+  }
+qed
+
+-- step gives, of an index that is not an atom, an index below it and a
+-- count.
+define phiSteps(m, l, step) :=
+  forall a n.
+    returns1(m, a, True) -> (exists c cs. a = c :: cs)
+    -> exists b k. returns2(step, a, n, [b, k]) /\ returns1(m, b, True) /\ returns2(l, b, a, True)
+
+-- At every n a term steps down to a term: below it if it is not 0, and
+-- with a first principal term no greater than its own.
+define lowersWell(m, l, step, t) :=
+  forall n.
+    isPhiTerm(m, l, t)
+    -> exists u.
+         returnsFour(phiLowered, l, step, t, n, u) /\ isPhiTerm(m, l, u)
+         /\ (forall p ps.
+               t = p :: ps
+               -> lexLess(phiOrd(m, l), u, t) /\ returns3(boundedBy, phiOrd(m, l), p, u, True))
+
+-- A term of one principal term φ(a, x) steps down below it, if x does.
+theorem one_principal_term_steps_below :
+  forall m l step a x n.
+    anOrder(m, l) -> linearOn(m, l) -> atomsAreLeast(m, l) -> phiSteps(m, l, step)
+    -> returns1(phiMember(m, l), a :: x, True) -> lowersWell(m, l, step, x)
+    -> exists u.
+         returnsFour(phiLowered, l, step, [a :: x], n, u) /\ isPhiTerm(m, l, u)
+         /\ lexLess(phiOrd(m, l), u, [a :: x])
+proof
+  intro m l step a x n order linear least steps pIn xWell
+  cases the_parts_of_a_principal_term[m, l, a, x] pIn as [aIn xTerm unfixedAX]
+  cases a_tree_is_a_pair_or_not[x] as [y ys isX]
+  { cases xWell[n] xTerm as [lower ranLower lowerTerm lowerAll]
+    cases lowerAll[y, ys] isX as [lowerLex lowerBound]
+    cases phi_of_a_term_is_a_principal_term[m, l, a, lower] order aIn lowerTerm as [v made vIn]
+    have vBelow :=
+      phi_with_the_same_index_is_below[m, l, a, lower, v, x] order linear aIn lowerTerm made lowerLex
+    cases lastOf_returns[x] as [o ranO]
+    cases isOne_returns[o] as [w oOne]
+    have ranW : returns1(endsInOne, x, w) { evaluate }
+    by_cases w = True as isEnd
+    { rewrite isEnd in ranW
+      rewrite isEnd in oOne
+      cases a_tree_is_a_pair_or_not[a] as [c cs isA]
+      { have xPair : exists p ps. x = p :: ps {
+          exists y ys
+          exact isX
+        }
+        have oIn := the_last_of_a_term_is_a_principal_term[x, m, l, o] xTerm ranO xPair
+        have oAtMost := one_is_at_most_every_principal_term[m, l, o, v] order linear least oIn oOne vIn
+        have oBound : returns3(boundedBy, phiOrd(m, l), v, [o], True) { evaluate }
+        have startTerm : isPhiTerm(m, l, [v, o]) {
+          exact a_descending_list_of_its_parts[phiMember(m, l), phiOrd(m, l), v, [o]]
+            vIn oBound (one_principal_term_is_a_term[m, l, o] oIn)
+        }
+        have startBelow := lexically_below_by_the_first[phiOrd(m, l), v, [o], a :: x, Nil] vBelow
+        have aPair : exists d ds. a = d :: ds {
+          exists c cs
+          exact isA
+        }
+        cases steps[a, n] aIn aPair as [b k ranStep bIn bLess]
+        cases iterating_a_lesser_phi_stays_below[k, m, l, b, [v, o], a, x]
+          order bIn aIn bLess startTerm startBelow
+          as [u ranU uTerm uBelow]
+        exists u
+        split
+        { rewrite isA in made
+          rewrite isA in ranStep
+          rewrite isA
+          rewrite isX in ranLower
+          rewrite isX in ranW
+          rewrite isX in ranO
+          rewrite isX
+          cases ranStep as [levelStep runStep]
+          symex runStep depth 2
+          evaluate
+        }
+        { split { exact uTerm } { exact uBelow } }
+      }
+      { cases copies_of_a_lesser_principal_term_stay_below[n, m, l, v, a :: x] order vIn vBelow
+          as [u ranU uTerm uBelow uBound]
+        exists u
+        split
+        { rewrite isX in ranLower
+          rewrite isX in ranW
+          rewrite isX
+          evaluate
+        }
+        { split { exact uTerm } { exact uBelow } }
+      }
+    }
+    { exists [v]
+      split
+      { rewrite isX in ranLower
+        rewrite isX in ranW
+        rewrite isX
+        evaluate
+      }
+      { split
+        { exact one_principal_term_is_a_term[m, l, v] vIn }
+        { exact lexically_below_by_the_first[phiOrd(m, l), v, Nil, a :: x, Nil] vBelow }
+      }
+    }
+  }
+  { cases xTerm as [levelX testingX]
+    symex testingX depth 6 opaque isDescending
+    have nothingBelow : lexLess(phiOrd(m, l), Nil, [a :: Nil]) { evaluate }
+    have nothingTerm := the_empty_list_descends[phiMember(m, l), phiOrd(m, l)]
+    cases a_tree_is_a_pair_or_not[a] as [c cs isA]
+    { have aPair : exists d ds. a = d :: ds {
+        exists c cs
+        exact isA
+      }
+      cases steps[a, n] aIn aPair as [lowerIndex count ranStep bIn bLess]
+      cases iterating_a_lesser_phi_stays_below[count, m, l, lowerIndex, Nil, a, Nil]
+        order bIn aIn bLess nothingTerm nothingBelow
+        as [stepped ranU uTerm uBelow]
+      exists stepped
+      split
+      { rewrite isA in ranStep
+        rewrite isA
+        cases ranStep as [levelStep runStep]
+        symex runStep depth 2
+        evaluate
+      }
+      { split { exact uTerm } { exact uBelow } }
+    }
+    { exists Nil
+      split { evaluate } { split { exact nothingTerm } { exact nothingBelow } }
+    }
+  }
+qed
+
+-- Every term steps down to a term below it: the members of the
+-- fundamental sequences, and the predecessors, are terms below the term.
+theorem the_fundamental_sequences_step_below :
+  forall m l step.
+    anOrder(m, l) -> linearOn(m, l) -> atomsAreLeast(m, l) -> phiSteps(m, l, step)
+    -> forall t. lowersWell(m, l, step, t) /\ (forall a x. t = a :: x -> lowersWell(m, l, step, x))
+proof
+  intro m l step order linear least steps t
+  have principalOrder := the_principal_terms_are_an_order[m, l] order linear
+  induction t as head tail forHead forTail
+  { split
+    { intro n tTerm
+      exists Nil
+      split { evaluate_by_cases closed phiLowered }
+      { split
+        { exact the_empty_list_descends[phiMember(m, l), phiOrd(m, l)] }
+        { intro p ps same
+          have never := atom same
+          contradiction
+        }
+      }
+    }
+    { intro a x same
+      have never := atom same
+      contradiction
+    }
+  }
+  { cases forHead as [headWell headInner]
+    cases forTail as [tailWell tailInner]
+    split
+    { intro n tTerm
+      cases the_parts_of_a_descending_list tTerm as [headIn tailTerm bounded]
+      cases a_tree_is_a_pair_or_not[tail] as [q more isTail]
+      { cases tailWell[n] tailTerm as [rest ranRest restTerm restAll]
+        cases restAll[q, more] isTail as [restLex restBound]
+        rewrite isTail in bounded
+        have qAtMost : atMostBy(phiOrd(m, l), q, head) {
+          cases bounded as [levelB bounding]
+          symex bounding depth 6 opaque noGreaterThan
+          evaluate
+        }
+        have headBound : returns3(boundedBy, phiOrd(m, l), head, rest, True) {
+          cases a_tree_is_a_pair_or_not[rest] as [r rs isRest]
+          { rewrite isRest in restBound
+            rewrite isRest
+            have rAtMost : atMostBy(phiOrd(m, l), r, q) {
+              cases restBound as [levelR boundingR]
+              symex boundingR depth 6 opaque noGreaterThan
+              evaluate
+            }
+            have further :=
+              at_most_is_transitive[phiMember(m, l), phiOrd(m, l), r, q, head]
+                principalOrder rAtMost qAtMost
+            evaluate
+          }
+          { evaluate_by_cases }
+        }
+        exists (head :: rest)
+        split
+        { rewrite isTail in ranRest
+          rewrite isTail
+          evaluate
+        }
+        { split
+          { exact a_descending_list_of_its_parts[phiMember(m, l), phiOrd(m, l), head, rest]
+              headIn headBound restTerm
+          }
+          { intro p ps same
+            cases same as [sameP samePs]
+            rewrite <- sameP
+            rewrite isTail in restLex
+            split
+            { rewrite isTail
+              exact lexically_below_by_the_rest[phiMember(m, l), phiOrd(m, l), head, rest, q :: more]
+                principalOrder restLex
+            }
+            { evaluate }
+          }
+        }
+      }
+      { cases tailTerm as [levelT testingT]
+        symex testingT depth 6 opaque isDescending
+        cases a_tree_is_a_pair_or_not[head] as [pIndex pArg isHead]
+        { rewrite isHead in headIn
+          have xWell := headInner[pIndex, pArg] isHead
+          cases one_principal_term_steps_below[m, l, step, pIndex, pArg, n]
+            order linear least steps headIn xWell
+            as [stepped ran uTerm uBelow]
+          exists stepped
+          split
+          { rewrite isHead
+            exact ran
+          }
+          { split
+            { exact uTerm }
+            { intro p ps same
+              cases same as [sameP samePs]
+              rewrite <- sameP
+              rewrite isHead
+              split
+              { exact uBelow }
+              { exact what_is_below_one_principal_term_is_bounded_by_it[m, l, pIndex :: pArg, stepped]
+                  order uBelow
+              }
+            }
+          }
+        }
+        { have never : returns1(phiMember(m, l), head, False) { evaluate }
+          have same := evaluates_one_value headIn never
+          contradiction
+        }
+      }
+    }
+    { intro a x same
+      cases same as [sameA sameX]
+      rewrite <- sameX
+      exact tailWell
+    }
+  }
+qed
+
+-- Over the numbers.
+
+notation numberPrincipals() := phiMember(isNumber, numberBelow)
+
+notation numberPrincipalOrder() := phiOrd(isNumber, numberBelow)
+
+theorem the_numbers_step_down : phiSteps(isNumber, numberBelow, numberStep)
+proof
+  intro a n aIn aPair
+  cases aPair as [c cs isA]
+  rewrite isA in aIn
+  rewrite isA
+  cases aIn as [levelA testingA]
+  symex testingA depth 4 opaque isNumber
+  have csIn : returns1(isNumber, cs, True) { evaluate }
+  exists cs n
+  split { evaluate } { split { exact csIn } { exact the_number_before_is_below[cs] } }
+qed
+
+theorem the_atomic_number_is_least : atomsAreLeast(isNumber, numberBelow)
+proof
+  intro c d cIn cAtom dIn differs
+  cases cIn as [levelC testingC]
+  symex testingC depth 4 opaque isNumber
+  exact zero_is_below_every_other_number[d] dIn differs
+qed
+
+theorem every_term_over_the_numbers_steps_below :
+  forall t. lowersWell(isNumber, numberBelow, numberStep, t)
+proof
+  intro t
+  cases (the_fundamental_sequences_step_below[isNumber, numberBelow, numberStep]
+      the_numbers_are_an_order the_numbers_are_linearly_ordered the_atomic_number_is_least
+      the_numbers_step_down)[t]
+    as [tWell inner]
+  exact tWell
+qed
+
+-- A program that is H along the terms, with the fundamental sequences
+-- that step gives: at 0 it returns n, and at a term t that is not 0 what
+-- it returns at the term t steps down to at n, and n + 1 or n as t ends
+-- in 1 or not.
+define phiHardyLike(prog, l, step) :=
+  (forall t n. atomic(t) -> returns2(prog, t, n, n))
+  /\ (forall x xs n u r.
+        returnsFour(phiLowered, l, step, x :: xs, n, u)
+        -> (returns1(endsInOne, x :: xs, True)
+            -> returns2(prog, u, S :: n, r) -> returns2(prog, x :: xs, n, r))
+           /\ ((exists w. returns1(endsInOne, x :: xs, w) /\ not (w = True))
+               -> returns2(prog, u, n, r) -> returns2(prog, x :: xs, n, r)))
+
+theorem the_hardy_function_steps_along_the_terms :
+  forall m l step prog post.
+    anOrder(m, l) -> linearOn(m, l) -> atomsAreLeast(m, l) -> phiSteps(m, l, step)
+    -> phiHardyLike(prog, l, step) -> keptByHardy(post)
+    -> stepsAlong(phiTerms(m, l), phiTermOrder(m, l), prog, post)
+proof
+  intro m l step prog post order linear least steps hardyLike kept
+  cases kept as [answering atZero atStep]
+  cases hardyLike as [likeZero likeStep]
+  have principalOrder := the_principal_terms_are_an_order[m, l] order linear
+  have stepping := the_fundamental_sequences_step_below[m, l, step] order linear least steps
+  split { exact answering }
+  { split
+    { intro t n tAtom isN
+      split { exact likeZero[t, n] tAtom } { exact atZero[n] isN }
+    }
+    { intro x xs n tIn isN
+      have tTerm :=
+        (isDescending_answers_as_lists_of[phiMember(m, l), phiOrd(m, l)] principalOrder)
+          [x :: xs, True] tIn
+      cases stepping[x :: xs] as [tWell inner]
+      cases tWell[n] tTerm as [u ranU uTerm uAll]
+      have same : x :: xs = x :: xs { reflexivity }
+      cases uAll[x, xs] same as [uLex uBound]
+      have uIn := lists_of_answer_as_isDescending[phiMember(m, l), phiOrd(m, l), u, True] uTerm
+      have uBelow := lex_of_answers_as_lexBelow[phiOrd(m, l), u, x :: xs, True] uLex
+      cases endsInOne_returns[x :: xs] as [w ranW]
+      by_cases w = True as isEnd
+      { rewrite isEnd in ranW
+        exists u (S :: n)
+        split { exact uIn }
+        { split { exact uBelow }
+          { split { evaluate }
+            { intro r ranR keptR
+              cases likeStep[x, xs, n, u, r] ranU as [whenEnd whenNot]
+              split { exact whenEnd ranW ranR } { exact atStep[n, r] isN keptR }
+            }
+          }
+        }
+      }
+      { have notEnd : exists v. returns1(endsInOne, x :: xs, v) /\ not (v = True) {
+          exists w
+          split { exact ranW } { exact isEnd }
+        }
+        exists u n
+        split { exact uIn }
+        { split { exact uBelow }
+          { split { exact isN }
+            { intro r ranR keptR
+              cases likeStep[x, xs, n, u, r] ranU as [whenEnd whenNot]
+              split { exact whenNot notEnd ranR } { exact keptR }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem the_hardy_function_over_the_numbers_is_hardy_like :
+  phiHardyLike(phiHardy, numberBelow, numberStep)
+proof
+  split
+  { intro t n tAtom
+    evaluate_by_cases closed phiHardy
+  }
+  { intro x xs n u r ranU
+    split
+    { intro ranW ranR
+      evaluate
+    }
+    { intro notEnd ranR
+      cases notEnd as [w ranW isNot]
+      evaluate
+    }
+  }
+qed
+
+-- H along the terms over the numbers steps as H does.
+theorem the_hardy_function_steps_along_the_terms_over_the_numbers :
+  forall post.
+    keptByHardy(post)
+    -> stepsAlong(phiTerms(isNumber, numberBelow), phiTermOrder(isNumber, numberBelow), phiHardy, post)
+proof
+  intro post kept
+  exact the_hardy_function_steps_along_the_terms[isNumber, numberBelow, numberStep, phiHardy, post]
+    the_numbers_are_an_order the_numbers_are_linearly_ordered the_atomic_number_is_least
+    the_numbers_step_down the_hardy_function_over_the_numbers_is_hardy_like kept
+qed
+
+-- Every H_t with t a term over the numbers, below φ(ω, 0), returns a
+-- numeral on every numeral: by transfinite induction up to φ(ω, 0) for
+-- the family of propositions that says so of each t.
+theorem phi_hardy_returns_a_numeral_below_phi_omega_zero :
+  forall t n.
+    returns1(phiTerms(isNumber, numberBelow), t, True) -> numeral(n)
+    -> exists r. returns2(phiHardy, t, n, r) /\ numeral(r)
+proof
+  intro t n tIn isN
+  cases (what_steps_along_an_inductive_order_keeps_its_property
+      [phiTerms(isNumber, numberBelow), phiTermOrder(isNumber, numberBelow), phiHardy, returnsNumeral]
+      transfinite_induction_up_to_phi_omega_zero
+      (the_hardy_function_steps_along_the_terms_over_the_numbers[returnsNumeral]
+        a_numeral_is_kept_by_hardy))[t, n] tIn isN
+    as [r ran kept]
+  exists r
+  split { exact ran }
+  { cases kept as [level call]
+    symex call depth 4 opaque isNumber
+    evaluate
+  }
+qed
+
+theorem phi_of_a_number_and_zero_is_a_term :
+  forall n. numeral(n) -> returns1(phiTerms(isNumber, numberBelow), [[n]], True)
+proof
+  intro n isN
+  have unfixedN : returns3(unfixed, numberBelow, n, Nil, True) { evaluate }
+  have pIn :=
+    a_principal_term_of_its_parts[isNumber, numberBelow, n, Nil] isN
+      the_empty_list_descends[phiMember(isNumber, numberBelow), phiOrd(isNumber, numberBelow)]
+      unfixedN
+  exact lists_of_answer_as_isDescending[numberPrincipals(), numberPrincipalOrder(), [[n]], True]
+    (one_principal_term_is_a_term[isNumber, numberBelow, [n]] pIn)
+qed
+
+-- The diagonal n ↦ H_(φ(n, 0))(n), the Hardy function at φ(ω, 0),
+-- returns a numeral on every numeral.
+theorem phi_hardy_at_phi_omega_zero_returns_a_numeral :
+  forall n. numeral(n) -> exists r. returns1(phiHardyAtPhiOmegaZero, n, r) /\ numeral(r)
+proof
+  intro n isN
+  cases phi_hardy_returns_a_numeral_below_phi_omega_zero[[[n]], n]
+    (phi_of_a_number_and_zero_is_a_term[n] isN) isN
+    as [r ran isR]
+  exists r
+  split { evaluate } { exact isR }
+qed
