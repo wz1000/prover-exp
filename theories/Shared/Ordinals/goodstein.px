@@ -1005,57 +1005,74 @@ qed
 
 theorem what_reaches_zero_counts_its_steps :
   forall k t b.
-    returns3(goodsteinAfter, t, b, k, Nil)
-    -> exists m. returns2(stepsToZero, t, b, m) /\ numeral(m) /\ returns3(goodsteinAfter, t, b, m, Nil)
+    numeral(k) -> returns3(goodsteinAfter, t, b, k, Nil)
+    -> exists m d.
+         returns2(stepsToZero, t, b, m) /\ numeral(m) /\ returns3(goodsteinAfter, t, b, m, Nil)
+         /\ numeral(d) /\ returns2(add, m, d, k)
 proof
   intro k
   induction k as head tail forHead forTail
-  { intro t b
-    have computed : returns3(goodsteinAfter, t, b, k, t) { evaluate }
+  { intro t b kNumeral
+    cases kNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have computed : returns3(goodsteinAfter, t, b, 0, t) { evaluate }
     intro reached
     have same := evaluates_one_value computed reached
     rewrite same
-    exists 0
+    exists 0 0
     split
     { evaluate }
     { split
       { evaluate }
-      { evaluate }
-    }
-  }
-  { intro t b
-    by_cases t = Nil as isNil
-    { rewrite isNil
-      intro reached
-      exists 0
-      split
-      { evaluate }
       { split
-        { evaluate }
-        { evaluate }
-      }
-    }
-    { cases a_goodstein_step_returns[t, b] as [next ranNext]
-      cases goodsteinAfter_returns[tail, next, S :: b] as [w ranW]
-      by_cases head = S as isS
-      { rewrite isS
-        have computed : returns3(goodsteinAfter, t, b, S :: tail, w) { evaluate }
-        intro reached
-        have same := evaluates_one_value reached computed
-        rewrite <- same in ranW
-        cases forTail[next, S :: b] ranW as [m ranM mNumeral reachedM]
-        exists (S :: m)
-        split
         { evaluate }
         { split
           { evaluate }
           { evaluate }
         }
       }
-      { have computed : returns3(goodsteinAfter, t, b, head :: tail, t) { evaluate }
-        intro reached
-        have same := evaluates_one_value computed reached
-        contradiction
+    }
+  }
+  { intro t b kNumeral
+    cases kNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have tailNumeral : numeral(tail) { evaluate }
+    by_cases t = Nil as isNil
+    { rewrite isNil
+      intro reached
+      exists 0 (S :: tail)
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { evaluate }
+            { evaluate }
+          }
+        }
+      }
+    }
+    { cases a_goodstein_step_returns[t, b] as [next ranNext]
+      cases goodsteinAfter_returns[tail, next, S :: b] as [w ranW]
+      have computed : returns3(goodsteinAfter, t, b, S :: tail, w) { evaluate }
+      intro reached
+      have same := evaluates_one_value reached computed
+      rewrite <- same in ranW
+      cases forTail[next, S :: b] tailNumeral ranW as [m d ranM mNumeral reachedM dNumeral added]
+      exists (S :: m) d
+      split
+      { evaluate }
+      { split
+        { evaluate }
+        { split
+          { evaluate }
+          { split
+            { exact dNumeral }
+            { evaluate }
+          }
+        }
       }
     }
   }
@@ -1068,7 +1085,8 @@ proof
   intro n isNumeral
   cases the_hereditary_base_two_notation_is_a_notation[n] as [t ranT tOk]
   cases every_goodstein_sequence_from_a_notation_ends[t, 2] tOk as [k kNumeral reached]
-  cases what_reaches_zero_counts_its_steps[k, t, 2] reached as [m ranM mNumeral reachedM]
+  cases what_reaches_zero_counts_its_steps[k, t, 2] kNumeral reached
+    as [m d ranM mNumeral reachedM dNumeral added]
   have two : numeral(2) { evaluate }
   cases adding_numerals[m, 2] mNumeral two as [base ranBase baseNumeral]
   exists m
@@ -1077,6 +1095,39 @@ proof
   { split
     { exact mNumeral }
     { evaluate }
+  }
+qed
+
+-- The sequence passes only through notations.
+theorem the_sequence_keeps_notations :
+  forall k t b w. ordinal(t) -> returns3(goodsteinAfter, t, b, k, w) -> ordinal(w)
+proof
+  intro k
+  induction k as head tail forHead forTail
+  { intro t b w tOk
+    have computed : returns3(goodsteinAfter, t, b, k, t) { evaluate }
+    intro ran
+    have same := evaluates_one_value ran computed
+    rewrite same
+    exact tOk
+  }
+  { intro t b w tOk
+    cases one_less_in_a_base_is_a_notation[b, t] tOk as [next ranNext nextOk]
+    cases goodsteinAfter_returns[tail, next, S :: b] as [w1 ran1]
+    by_cases head = S as isS
+    { rewrite isS
+      have computed : returns3(goodsteinAfter, t, b, S :: tail, w1) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      exact forTail[next, S :: b, w1] nextOk ran1
+    }
+    { have computed : returns3(goodsteinAfter, t, b, head :: tail, t) { evaluate }
+      intro ran
+      have same := evaluates_one_value ran computed
+      rewrite same
+      exact tOk
+    }
   }
 qed
 

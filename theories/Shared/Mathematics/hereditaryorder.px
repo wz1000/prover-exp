@@ -522,3 +522,60 @@ proof
     }
   }
 qed
+
+-- The Goodstein function counts the steps before the sequence is 0: it
+-- is 0 there and at no step before.
+theorem the_goodstein_function_counts_the_steps_to_zero :
+  forall n k.
+    numeral(n) -> returns1(goodsteinLength, n, k)
+    -> returns2(goodstein, n, k, 0)
+       /\ (forall j. numeral(j) -> noMoreThan(S :: j, k) -> exists g. returns2(goodstein, n, j, S :: g))
+proof
+  intro n k isNumeral
+  cases the_hereditary_base_two_notation_is_a_notation[n] as [h ranH hOk]
+  cases every_goodstein_sequence_from_a_notation_ends[h, 2] hOk as [k0 k0Numeral reached]
+  cases what_reaches_zero_counts_its_steps[k0, h, 2] k0Numeral reached
+    as [m d ranM mNumeral reachedM dNumeral added]
+  have computedK : returns1(goodsteinLength, n, m) { evaluate }
+  intro ranK
+  have sameK := evaluates_one_value ranK computedK
+  rewrite sameK
+  have two : numeral(2) { evaluate }
+  cases adding_numerals[m, 2] mNumeral two as [base ranBase baseNumeral]
+  split
+  { evaluate }
+  { intro j jNumeral less
+    cases goodsteinAfter_returns[j, h, 2] as [w ranW]
+    by_cases w = Nil as isNil
+    { rewrite isNil in ranW
+      cases what_reaches_zero_counts_its_steps[j, h, 2] jNumeral ranW
+        as [m2 d2 ranM2 m2Numeral reachedM2 d2Numeral added2]
+      have sameM := evaluates_one_value ranM2 ranM
+      rewrite sameM in added2
+      have atMostJ : noMoreThan(m, j) {
+        exists d2
+        split
+        { exact d2Numeral }
+        { exact added2 }
+      }
+      have jMore : numeral(S :: j) { evaluate }
+      have bad := no_more_than_is_transitive jMore less atMostJ
+      have never := nothing_is_less_than_itself jNumeral bad
+      contradiction
+    }
+    { have wOk := the_sequence_keeps_notations[j, h, 2, w] hOk ranW
+      cases a_tree_is_a_pair_or_not[w] as [x xs isW]
+      { rewrite isW in ranW
+        cases a_notation_that_is_not_zero_is_worth_a_successor[x, xs, S :: j] as [u ranU uNumeral]
+        have zero := adding_zero jNumeral
+        have one := adding_a_successor[j, 0, j] jNumeral zero
+        have twoMore := adding_a_successor[j, S :: 0, S :: j] jNumeral one
+        exists u
+        evaluate
+      }
+      { cases wOk as [level testing]
+        symex testing depth 6 opaque isOrdinal
+      }
+    }
+  }
+qed

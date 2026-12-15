@@ -792,7 +792,7 @@ tests =
         , rests
             theories
             "theories/Shared/Mathematics/hereditaryorder.px"
-            "the_goodstein_sequence_is_the_classical_one"
+            "the_goodstein_function_counts_the_steps_to_zero"
         , rests
             theories
             "theories/Shared/Reflection/liftedzero.px"
