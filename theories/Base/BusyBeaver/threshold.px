@@ -1,0 +1,175 @@
+-- The logic of trees with evaluation proves no bound on the Busy Beaver
+-- function of closed programs from the size of goedel(w) on, by proofs
+-- made of the atoms of w and of goedel(w); while PX proves that goedel(w)
+-- does not halt.
+--
+-- A proof of the bound, taken at goedel(w), and the logic's own proof
+-- that goedel(w) is small enough and has no value at the depth, make by
+-- modus ponens a proof that goedel(w) does not halt, made of those atoms;
+-- and there is none (G. Chaitin; A. Yedidia and S. Aaronson,
+-- arXiv:1605.04343, for set theory and Turing machines).
+
+import ../Incompleteness/counting
+import ../Incompleteness/derivability
+import ../Incompleteness/unprovable
+import bound
+
+-- From a proof of a universal, of implications, and one of the premise
+-- of its instance at a tree, one of the conclusion of that instance.
+theorem an_instance_and_a_proof_of_its_premise_prove_its_conclusion :
+  forall proofs d e q c a r.
+    proves(proofs, d, All q) -> returns2(instantiate, Const c, q, Imp a r)
+    -> provesWhateverIsCited(e, a) -> proves(proofs, ImpE (AllE (Const c) d) e, r)
+proof
+  intro proofs d e q c a r proving filled premised
+  cases proving as [allOk isWith checking]
+  cases premised as [eWith eChecks]
+  cases checking as [level running]
+  symex running depth 12 opaque checkGiven checkAll
+  find Eval levelA [d, checkGiven, table, Nil] bodyA (Proved Nil (All q)) as lastRun
+  have ran : returns3(checkGiven, table, Nil, d, Proved Nil (All q)) { evaluate }
+  have built : returns2(checkAll, Nil, proofs, table) { evaluate }
+  have eRan := eChecks[table]
+  split
+  { exact allOk }
+  { split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+theorem a_number_is_made_of_S_and_Z : forall n. returns1(isNumber, n, True) -> aDepth(n)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro numbered
+    cases numbered as [level testing]
+    symex testing depth 6 opaque isNumber
+    evaluate
+  }
+  { intro numbered
+    cases numbered as [level testing]
+    symex testing depth 6 opaque isNumber
+    have tailNumbered : returns1(isNumber, tail, True) { evaluate }
+    have tailMade := forTail tailNumbered
+    evaluate
+  }
+qed
+
+theorem what_is_made_of_S_and_Z_is_made_of_the_stock :
+  forall u t. returns2(madeOf, u, theTags(), True) -> aDepth(t) -> returns2(madeOf, u, t, True)
+proof
+  intro u t tagsU made
+  cases tagsU as [level3 tagging]
+  symex tagging depth 100 opaque occurs
+  have digits :
+    forall atom1. returns2(occurs, atom1, [S, Z], True) -> returns2(occurs, atom1, u, True) {
+    intro atom1 occurring
+    cases occurring as [level1 looking]
+    symex looking depth 12
+    { evaluate }
+    { evaluate }
+    { evaluate }
+  }
+  exact what_is_made_of_some_atoms_is_made_of_more made digits
+qed
+
+-- The code has a value somewhere, by running it, in a proof made of the
+-- atoms of a stock that has those of the code, of the value and of the
+-- rules.
+theorem a_value_within_the_stock_is_proved_by_running :
+  forall u k c v.
+    returns2(madeOf, u, theTags(), True) -> returns2(madeOf, u, c, True)
+    -> returns2(madeOf, u, v, True) -> Eval k Nil c v
+    -> exists height count.
+         returns2(madeOf, u, ranProof(c, v, height, count), True)
+         /\ provesWhateverIsCited(ranProof(c, v, height, count), evaluatesSomewhere(Nil, c, v))
+proof
+  intro u k c v tagsU cMade vMade run
+  cases found_at_every_depth[k, c] run as [d withSpends]
+  cases withSpends[0] as [needed enough]
+  cases some_count_of_ones_pays_for_any_number[needed] as [count rest paid countMade]
+  cases enough paid as [mid ran after]
+  have depthMade := the_depth_the_interpreter_gives_is_made_of_S_and_Z ran
+  have depthU := what_is_made_of_S_and_Z_is_made_of_the_stock tagsU depthMade
+  cases tagsU as [level3 tagging]
+  symex tagging depth 100 opaque occurs
+  have ones :
+    forall atom1. returns2(occurs, atom1, [I, Nil], True) -> returns2(occurs, atom1, u, True) {
+    intro atom1 occurring
+    cases occurring as [level1 looking]
+    symex looking depth 12
+    { evaluate }
+    { evaluate }
+  }
+  have countU := what_is_made_of_some_atoms_is_made_of_more countMade ones
+  exists d count
+  split
+  { evaluate }
+  { split
+    { evaluate }
+    { intro table
+      evaluate
+    }
+  }
+qed
+
+-- The atoms of the rules used below and of the test.
+notation boundTags() := AllE :: quietWithin :: theTags()
+
+-- So if what the logic proves of halting is so: for every stock w whose
+-- atoms with those of goedel(w) include these, at every size s from that
+-- of goedel(w) on and at every depth b, no proof made of the atoms of w
+-- and of goedel(w) proves that b bounds the function at size s.
+theorem no_bound_is_proved_from_the_stock_at_the_size_of_its_diagonal :
+  rightAboutHalting()
+  -> forall w s b proofs d.
+       returns2(madeOf, w :: goedel(w), boundTags(), True)
+       -> returns1(isNumber, s, True) -> returns1(isNumber, b, True)
+       -> sizeAtMost(goedel(w), s)
+       -> returns2(madeOf, w :: goedel(w), [proofs, d], True)
+       -> not proves(proofs, d, boundFormula(s, b))
+proof
+  intro isRight w s b proofs d stocked sNumber bNumber sized made proving
+  have never := (the_program_does_not_halt isRight)[w]
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[b, goedel(w), Nil]) as [v found run]
+  { have halting1 : halts(goedel(w)) {
+      exists b v
+      exact run
+    }
+    exact never halting1
+  }
+  { find returns3(evalAt, b, Nil, goedel(w), None) as nothing
+    have quiet := a_small_program_without_a_value_at_the_depth_is_quiet sized nothing
+    cases quiet as [k run]
+    cases the_parts_are_made_of_the_atoms_the_pair_is stocked as [allEMade rest1]
+    cases the_parts_are_made_of_the_atoms_the_pair_is rest1 as [quietMade tagsU]
+    cases a_pair_is_made_of_the_atoms_of_its_parts[w, goedel(w)] as [wMade gMade]
+    have sMade := what_is_made_of_S_and_Z_is_made_of_the_stock tagsU (a_number_is_made_of_S_and_Z sNumber)
+    have bMade := what_is_made_of_S_and_Z_is_made_of_the_stock tagsU (a_number_is_made_of_S_and_Z bNumber)
+    have tagsAgain := tagsU
+    cases tagsAgain as [level3 tagging]
+    symex tagging depth 100 opaque occurs
+    have codeMade : returns2(madeOf, w :: goedel(w), quietCode(s, b, goedel(w)), True) { evaluate }
+    have trueMade : returns2(madeOf, w :: goedel(w), True, True) { evaluate }
+    cases a_value_within_the_stock_is_proved_by_running tagsU codeMade trueMade run
+      as [height count premiseMade premised]
+    have concluded :=
+      an_instance_and_a_proof_of_its_premise_prove_its_conclusion proving
+        the_bound_at_a_program[s, b, goedel(w)] premised
+    have allMade :
+      returns2(
+        madeOf, w :: goedel(w),
+        [proofs, ImpE (AllE (Const goedel(w)) d) ranProof(quietCode(s, b, goedel(w)), True, height, count)],
+        True) {
+      cases the_parts_are_made_of_the_atoms_the_pair_is made as [proofsMade restMade]
+      cases the_parts_are_made_of_the_atoms_the_pair_is restMade as [dMade nilMade]
+      evaluate
+    }
+    exact
+      (that_it_does_not_halt_is_not_proved_by_its_atoms isRight)[
+        w, proofs,
+        ImpE (AllE (Const goedel(w)) d) ranProof(quietCode(s, b, goedel(w)), True, height, count)]
+        allMade concluded
+  }
+qed
