@@ -69,7 +69,9 @@ the tracking of tests given block by block, and [Levels/Trees](Shared/Difference
 [Levels/Theorem](Shared/Difference/Levels/Theorem.agda) the two classes on any effective space;
 [Levels/Examples](Shared/Difference/Levels/Examples.agda) computes the family at ω·2 for tree programs.
 [Levels/Decoded](Shared/Difference/Levels/Decoded.agda) tracks the index tests of Levels/Classes at any
-presentation, so that the class theorem holds there for every numbering with the fixed point it names;
+presentation, so that the class theorem holds there for every numbering with the fixed point it names,
+and [Levels/Interleaved](Shared/Difference/Levels/Interleaved.agda) builds that fixed point at ω·2 for tree
+programs by splitting a test into its two blocks;
 [Levels/OmegaSquared](Shared/Difference/Levels/OmegaSquared.agda) gives ω² and its normal form, one power
 block with a single exponent. [Levels/Separation](Shared/Difference/Levels/Separation.agda) states the
 separation claimed for one presentation of ω, which is not proved, and shows that a presentation with a

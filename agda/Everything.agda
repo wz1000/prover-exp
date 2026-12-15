@@ -74,6 +74,7 @@ import Shared.Difference.Levels.Decoded
 import Shared.Difference.Levels.Examples
 import Shared.Difference.Levels.Form
 import Shared.Difference.Levels.Forward
+import Shared.Difference.Levels.Interleaved
 import Shared.Difference.Levels.OmegaSquared
 import Shared.Difference.Levels.OmegaTwo
 import Shared.Difference.Levels.Presentation
