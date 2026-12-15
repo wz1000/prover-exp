@@ -1,0 +1,103 @@
+import rankgrowth
+import towers
+
+def rec rankHeight = fun k ->
+  case k of { [] -> [] ; _ :: j -> S :: rankHeight j }
+
+define towerRank(m, k) :=
+  forall n. counter(n) -> exists raw t. returns2(rankTower, k, n, raw)
+    /\ returns1(m, t, True) /\ returns1(projectRank, t, raw)
+
+theorem one_more_rank :
+  forall m l k. towerRank(m, k) -> towerRank(phiTerms(m, l), Nil :: k)
+proof
+  intro m l k tower n count
+  cases tower[n] count as [raw t computed member proj]
+  have zero := the_empty_list_descends[phiMember(m, l), phiOrd(m, l)]
+  have clear : returns3(unfixed, l, t, Nil, True) { evaluate }
+  have entry := a_principal_term_of_its_parts[m, l, t, Nil] member zero clear
+  have term := one_principal_term_is_a_term[m, l, [t]] entry
+  exists [raw] [[t]]
+  split { evaluate }
+  { split
+    { exact lists_of_answer_as_isDescending[phiMember(m, l), phiOrd(m, l), [[t]], True] term }
+    { evaluate }
+  }
+qed
+
+theorem every_finite_tower_has_a_ranking :
+  forall k. counter(k) -> exists h m l.
+    returns1(rankHeight, k, h) /\ returns2(phiTowerOf, [isNumber, numberBelow], h, [m, l])
+    /\ anOrder(m, l) /\ linearOn(m, l) /\ ranked(m, l) /\ towerRank(m, k)
+proof
+  intro k
+  induction k as a j forA forJ
+  { intro ok
+    cases ok as [fuel test]
+    symex test depth 5 opaque isCounter
+    exists Nil isNumber numberBelow
+    split { evaluate }
+    { split { evaluate }
+      { split { exact the_numbers_are_an_order }
+        { split { exact the_numbers_are_linearly_ordered }
+          { split { exact numbers_are_ranked }
+            { intro n count
+              cases counters_project_from_numbers[n] count as [num isNum projected]
+              exists n num
+              split { evaluate }
+              { split { exact isNum } { exact projected } }
+            }
+          }
+        }
+      }
+    }
+  }
+  { intro ok
+    cases ok as [fuel test]
+    symex test depth 5 opaque isCounter
+    have prev : counter(j) { evaluate }
+    cases forJ prev as [height ind less heightOf made order linear ranking tower]
+    exists (S :: height) phiTerms(ind, less) phiTermOrder(ind, less)
+    split { evaluate }
+    { split
+      { exact a_tower_one_higher_is_the_terms_over_it[[isNumber, numberBelow], height, ind, less] made }
+      { split { exact the_terms_are_an_order order linear }
+        { split { exact the_terms_are_linearly_ordered order linear }
+          { split { exact phi_preserves_ranking[ind, less] order linear ranking }
+            { exact one_more_rank[ind, less, j] tower }
+          }
+        }
+      }
+    }
+  }
+qed
+
+define towerInductive(h) :=
+  forall m l. returns2(phiTowerOf, [isNumber, numberBelow], h, [m, l]) -> inductionAlong(m, l)
+
+theorem growth_at_an_inductive_height :
+  forall k h. counter(k) -> returns1(rankHeight, k, h) -> towerInductive(h)
+    -> forall n. counter(n) -> exists raw. returns2(rankTower, k, n, raw) /\ rankTotal(raw)
+proof
+  intro k h count heightOf induct n ok
+  cases every_finite_tower_has_a_ranking[k] count as [height m l read made order linear ranking tower]
+  rewrite (a_program_returns_one_value read heightOf) in made
+  cases tower[n] ok as [raw t computed member proj]
+  exists raw
+  split { exact computed }
+  { exact (induction_over_a_ranking_gives_totality[m, l] ranking (induct[m, l] made))[t, raw]
+      member proj
+  }
+qed
+
+theorem the_diagonal_at_an_inductive_height :
+  forall k h. counter(k) -> returns1(rankHeight, k, h) -> towerInductive(h)
+    -> forall n. counter(n) -> exists w. returns2(diagonalRank, k, n, w) /\ counter(w)
+proof
+  intro k h count heightOf induct n ok
+  cases (growth_at_an_inductive_height[k, h] count heightOf induct)[n] ok as [raw computed total]
+  have once : counter([Nil]) { evaluate }
+  cases (a_total_rank_iterates[[Nil]] once)[raw, n] total ok as [w ran result]
+  exists w
+  split { evaluate } { exact result }
+qed

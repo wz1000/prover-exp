@@ -1,0 +1,145 @@
+import rankdescent
+
+def rankPost = fun n raw -> isCounter raw
+
+def rankStep = fun t n ->
+  case t of { [] -> [] :: n ; _ :: _ -> growRank (cutRank t n) n n }
+
+def rankAt = fun t n -> rankStep (projectRank t) (projectRank n)
+
+theorem rank_post_answers : answersOnPairs(rankPost)
+proof
+  intro n raw
+  have test : exists w. returns1(isCounter, raw, w) {
+    induction raw as a x forA forX
+    { by_cases raw = Nil as zero
+      { rewrite zero exists True evaluate }
+      { exists False evaluate }
+    }
+    { by_cases a = Nil as zero
+      { rewrite zero
+        cases forX as [value computed]
+        exists value evaluate
+      }
+      { exists False evaluate }
+    }
+  }
+  cases test as [value computed]
+  exists value evaluate
+qed
+
+define rankTotal(raw) :=
+  forall n. counter(n) -> exists w. returns2(rankStep, raw, n, w) /\ counter(w)
+
+theorem a_rank_step_iterates :
+  forall t n w i z.
+    returns2(rankStep, t, n, w) -> returns3(growRank, t, i, w, z)
+    -> returns3(growRank, t, Nil :: i, n, z)
+proof
+  intro t n w i z step ran
+  cases step as [fuel call]
+  symex call depth 6 opaque growRank cutRank
+  { evaluate }
+  { symex call1 depth 3 evaluate }
+qed
+
+theorem a_total_rank_iterates :
+  forall i. counter(i) -> forall t n. rankTotal(t) -> counter(n)
+    -> exists w. returns3(growRank, t, i, n, w) /\ counter(w)
+proof
+  intro i
+  induction i as head rest forHead forRest
+  { intro count t n total isN
+    cases count as [fuel test]
+    symex test depth 5 opaque isCounter
+    exists n
+    split { evaluate } { exact isN }
+  }
+  { intro count t n total isN
+    cases count as [fuel test]
+    symex test depth 5 opaque isCounter
+    have isRest : counter(rest) { evaluate }
+    cases total[n] isN as [value step isValue]
+    cases (forRest isRest)[t, value] total isValue as [result ran isResult]
+    exists result
+    split { exact a_rank_step_iterates[t, n, value, rest, result] step ran }
+    { exact isResult }
+  }
+qed
+
+theorem a_rank_computation_projects :
+  forall t n w. returns2(rankAt, t, n, w) ->
+    exists r i. returns1(projectRank, t, r) /\ returns1(projectRank, n, i)
+                /\ returns2(rankStep, r, i, w)
+proof
+  intro t n w ran
+  cases ran as [fuel call]
+  symex call depth 2
+  symex call1 depth 2 opaque projectRank
+  symex call2 depth 2 opaque projectRank
+  find Eval fuelR (amountR :: envR) bodyR w as result
+  find Eval fuelT (t :: envT) codeT rankR as seenT
+  exists rankR amountR
+  split { evaluate } { split { evaluate } { evaluate } }
+qed
+
+theorem what_the_rank_family_says :
+  forall t raw. returns1(projectRank, t, raw) -> holdsAt(hardyFamily(rankPost, rankAt), t)
+    -> rankTotal(raw)
+proof
+  intro t raw proj holding n count
+  cases counters_project_from_numbers[n] count as [num isNum atN]
+  have total := what_the_hardy_family_says[rankPost, rankAt, t] rank_post_answers holding
+  cases total[num] isNum as [w ran kept]
+  exists w
+  split
+  { cases a_rank_computation_projects[t, num, w] ran as [r i seen read step]
+    rewrite (a_program_returns_one_value proj seen)
+    rewrite (a_program_returns_one_value atN read)
+    exact step
+  }
+  { cases kept as [fuel call]
+    symex call depth 4 opaque isCounter
+    evaluate
+  }
+qed
+
+theorem the_rank_family_is_progressive :
+  forall m l. ranked(m, l) -> progressiveAlong(m, l, hardyFamily(rankPost, rankAt))
+proof
+  intro m l ranking t member lower
+  cases ranking[t] member as [raw proj drops]
+  apply the_hardy_family_holds_of_what_it_says[rankPost, rankAt, t] rank_post_answers
+  intro n isN
+  cases projecting_a_number[n] isN as [count atN countOk down]
+  cases a_tree_is_a_pair_or_not[t] as [p ps same]
+  { cases drops[p, ps] same as [shape step]
+    cases step[count] countOk as [smaller b ran atB bIn less]
+    have total := what_the_rank_family_says[b, smaller] atB (lower[b] bIn less)
+    cases (a_total_rank_iterates[count] countOk)[smaller, count] total countOk as [w result ok]
+    exists w
+    split
+    { cases shape as [i x pair]
+      rewrite pair in proj
+      rewrite pair in ran
+      evaluate
+    }
+    { evaluate }
+  }
+  { have zero := atomic_ranks_are_zero[t] h
+    rewrite (a_program_returns_one_value proj zero) in proj
+    exists (Nil :: count)
+    split { evaluate } { evaluate }
+  }
+qed
+
+theorem induction_over_a_ranking_gives_totality :
+  forall m l. ranked(m, l) -> inductionAlong(m, l)
+    -> forall t raw. returns1(m, t, True) -> returns1(projectRank, t, raw) -> rankTotal(raw)
+proof
+  intro m l ranking induct t raw member proj
+  have props := the_hardy_family_makes_propositions[rankPost, rankAt] rank_post_answers
+  have prog := the_rank_family_is_progressive[m, l] ranking
+  have holding := (induct[hardyFamily(rankPost, rankAt)] props prog)[t] member
+  exact what_the_rank_family_says[t, raw] proj holding
+qed

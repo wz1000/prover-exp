@@ -887,6 +887,8 @@ tests =
             "the_hardy_function_at_epsilon_zero_eventually_dominates_below_epsilon_zero"
         , rests theories "theories/Shared/Ordinals/phihardy.px" "phi_hardy_at_phi_omega_zero_returns_a_numeral"
         , rests theories "theories/Shared/Ordinals/rankdescent.px" "phi_preserves_ranking"
+        , rests theories "theories/Shared/Ordinals/rankgrowth.px" "induction_over_a_ranking_gives_totality"
+        , rests theories "theories/Shared/Ordinals/ranktower.px" "the_diagonal_at_an_inductive_height"
         , rests
             theories
             "theories/Shared/Ordinals/phihardyhigh.px"
