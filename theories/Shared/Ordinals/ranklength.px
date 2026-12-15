@@ -1,0 +1,167 @@
+import rankfast
+
+define longRank(t, k) :=
+  exists d. returns1(rankValue, t, d) /\ numeral(d) /\ byTick(k, d)
+
+theorem any_rank_has_length : forall t. longRank(t, 0)
+proof
+  intro t
+  induction t as a x forA forX
+  { exists 0
+    split { evaluate }
+    { split { exact first_tick } { left reflexivity } }
+  }
+  { cases forX as [d ran isD order]
+    exists (S :: d)
+    split { evaluate }
+    { split { exact next_tick isD } { exact zero_is_no_greater[S :: d] (next_tick isD) } }
+  }
+qed
+
+theorem a_rank_one_longer :
+  forall t k a. longRank(t, k) -> longRank(a :: t, S :: k)
+proof
+  intro t k a bound
+  cases bound as [d ran isD order]
+  exists (S :: d)
+  split { evaluate }
+  { split { exact next_tick isD } { exact by_tick_on_successors[k, d] order } }
+qed
+
+theorem the_tail_is_long_enough :
+  forall a t k. longRank(a :: t, S :: k) -> longRank(t, k)
+proof
+  intro a t k bound
+  cases any_rank_has_length[t] as [d ran isD ge]
+  have more : returns1(rankValue, a :: t, S :: d) { evaluate }
+  cases bound as [e measured isE order]
+  rewrite (a_program_returns_one_value measured more) in order
+  exists d
+  split { exact ran }
+  { split { exact isD } { exact by_tick_on_predecessors[k, d] order } }
+qed
+
+theorem nesting_provides_length :
+  forall x. numeral(x) -> forall n i t k.
+    returns1(projectRank, x, n) -> numeral(k) -> longRank(t, k)
+    -> exists w. returns3(nestRank, n, i, t, w) /\ longRank(w, k) /\ longRank(w, x)
+proof
+  intro x
+  induction x as head tail forHead forTail
+  { intro isX n i t k atX isK bound
+    cases isX as [fuel test]
+    symex test depth 4 opaque isNumber
+    have zero : returns1(projectRank, 0, Nil) { evaluate }
+    rewrite (a_program_returns_one_value atX zero)
+    exists t
+    split { evaluate }
+    { split { exact bound } { exact any_rank_has_length[t] } }
+  }
+  { intro isX n i t k atX isK bound
+    cases isX as [fuel test]
+    symex test depth 4 opaque isNumber
+    have isTail : numeral(tail) { evaluate }
+    cases projecting_a_number[tail] isTail as [prev earlier ok down]
+    have more := projecting_a_successor[tail, prev] earlier
+    rewrite (a_program_returns_one_value atX more)
+    cases (forTail isTail)[prev, i, t, k] earlier isK bound as [nested ran lengthK lengthT]
+    cases lengthK as [d measured isD order]
+    exists (i :: nested)
+    split { evaluate }
+    { split
+      { exists (S :: d)
+        split { evaluate }
+        { split { exact next_tick isD }
+          { right exact through_then_before isK isD order }
+        }
+      }
+      { exact a_rank_one_longer[nested, tail, i] lengthT }
+    }
+  }
+qed
+
+theorem a_cut_with_an_argument :
+  forall a p ps n w. returns2(cutRank, a :: p :: ps, n, w)
+    -> exists d. returns2(cutRank, p :: ps, n, d)
+      /\ (w = a :: d \/ (exists i. returns3(nestRank, n, i, a :: d, w)))
+proof
+  intro a p ps n w cut
+  cases cut as [fuel run]
+  symex run depth 14 opaque cutRank nestRank
+  { find Eval depthD [n, p :: ps, cutRank] bodyD lower as callD
+    exists lower
+    split { evaluate } { left reflexivity }
+  }
+  { find Eval depthD [n, p :: ps, cutRank] bodyD lower as callD
+    find Eval depthI [n, a, cutRank] bodyI indexR as callI
+    exists lower
+    split { evaluate } { right exists indexR evaluate }
+  }
+qed
+
+theorem a_cut_at_a_nonzero_index :
+  forall a b t n w. returns2(cutRank, (a :: b) :: t, n, w)
+    -> exists i y. returns3(nestRank, n, i, y, w)
+proof
+  intro a b t n w cut
+  cases cut as [fuel run]
+  symex run depth 14 opaque cutRank nestRank
+  { find Eval depthI [n, a :: b, cutRank] bodyI indexR as callI
+    exists indexR Nil
+    evaluate
+  }
+  { find Eval depthI [n, a :: b, cutRank] bodyI indexR as callI
+    find Eval depthD [n, t, cutRank] bodyD lower as callD
+    exists indexR ((a :: b) :: lower)
+    evaluate
+  }
+qed
+
+theorem a_nonzero_index_unfolds_at_least_the_input_length :
+  forall a b t x n w. numeral(x) -> returns1(projectRank, x, n)
+    -> returns2(cutRank, (a :: b) :: t, n, w) -> longRank(w, x)
+proof
+  intro a b t x n w isX atX cut
+  cases a_cut_at_a_nonzero_index[a, b, t, n, w] cut as [i y nested]
+  cases (nesting_provides_length[x] isX)[n, i, y, 0] atX first_tick (any_rank_has_length[y])
+    as [z ran ok bound]
+  rewrite (evaluates_one_value nested ran)
+  exact bound
+qed
+
+theorem a_rank_loses_at_most_one_place :
+  forall t a k x n w. numeral(k) -> numeral(x) -> returns1(projectRank, x, n)
+    -> longRank(t, k) -> returns2(cutRank, a :: t, n, w) -> longRank(w, k)
+proof
+  intro t
+  induction t as p ps forP forPs
+  { intro a k x n w isK isX atX bound cut
+    have empty : returns1(rankValue, t, 0) { evaluate }
+    cases bound as [d ran isD order]
+    rewrite (a_program_returns_one_value ran empty) in order
+    cases order as [fuel test]
+    { rewrite order1 exact any_rank_has_length[w] }
+    { exfalso
+      apply none_before_zero[k]
+      exists fuel exact test
+    }
+  }
+  { intro a k x n w isK isX atX bound cut
+    cases tick_cases isK as [j same isJ]
+    { rewrite h exact any_rank_has_length[w] }
+    { rewrite same in bound
+      rewrite same
+      have prev := the_tail_is_long_enough[p, ps, j] bound
+      cases a_cut_with_an_argument[a, p, ps, n, w] cut as [d ran shape]
+      have lower := forPs[p, j, x, n, d] isJ isX atX prev ran
+      have enough := a_rank_one_longer[d, j, a] lower
+      cases shape as [i nested]
+      { rewrite shape1 exact enough }
+      { cases (nesting_provides_length[x] isX)[n, i, a :: d, S :: j] atX (next_tick isJ) enough
+          as [z computed result ok]
+        rewrite (evaluates_one_value nested computed)
+        exact result
+      }
+    }
+  }
+qed

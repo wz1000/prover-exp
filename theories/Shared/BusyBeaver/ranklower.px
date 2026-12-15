@@ -1,0 +1,70 @@
+import rankbound
+import ../Ordinals/rankcompare
+
+theorem fourfold_growth_dominates_two_more_indices :
+  forall n. numeral(n) -> byTick(1, n) -> exists y r.
+    returns2(fastGrowing, S :: S :: n, n, y) /\ numeral(y)
+    /\ returns1(fourfoldGrowth, n, r) /\ numeral(r) /\ byTick(y, r)
+proof
+  intro n isN ge
+  cases counter_conversion[n] isN as [raw inputN proj count back]
+  cases four_rank_layers_are_total[raw] count as [w ran ok]
+  cases growth_at_a_nonzero_index[[[raw]], Nil, Nil, n, raw, w] isN ge proj ran
+    as [y r fast isY value isR yr]
+  exists y r
+  split { exact fast }
+  { split { exact isY }
+    { split { evaluate }
+      { split { exact isR } { exact yr } }
+    }
+  }
+qed
+
+theorem the_contestant_scores_at_least_f_six_at_four :
+  exists y r. returns2(fastGrowing, 6, 4, y) /\ scoredAtSize(3929, r)
+    /\ byTick(y, r) /\ (exists w. returns1(beaverFour, Nil, w) /\ returns1(rankValue, w, r))
+proof
+  have isFour : numeral(4) { evaluate }
+  have ge : byTick(1, 4) { right evaluate }
+  cases fourfold_growth_dominates_two_more_indices[4] isFour ge as [y r fast isY run isR bound]
+  cases fourfold_growth_bounds_the_scores[4] isFour as [m result added scored got]
+  have sum : returns2(add, 4, 3925, 3929) { evaluate }
+  rewrite (evaluates_one_value added sum) in scored
+  rewrite (a_program_returns_one_value got run) in scored
+  cases the_blank_tape_entry_returns as [w value ran ok back same isValue]
+  rewrite (a_program_returns_one_value same run) in back
+  exists y r
+  split { exact fast }
+  { split { exact scored }
+    { split { exact bound }
+      { exists w split { exact ran } { exact back } }
+    }
+  }
+qed
+
+theorem fourfold_growth_scores_above_ackermann :
+  forall n. numeral(n) -> byTick(2, n)
+    -> exists m ack y r.
+      returns2(add, n, 3925, m) /\ scoredAtSize(m, r) /\ returns1(fourfoldGrowth, n, r)
+      /\ returns2(ackermann, n, n, ack) /\ returns2(fastGrowing, S :: S :: n, n, y)
+      /\ before(ack, y) /\ byTick(y, r)
+proof
+  intro n isN ge
+  have one := next_tick first_tick
+  have le : byTick(1, 2) { right evaluate }
+  have large := ticks_compose one (next_tick one) isN le ge
+  cases fourfold_growth_dominates_two_more_indices[n] isN large as [y r fast isY run isR bound]
+  cases two_more_indices_beat_ackermann[n] isN ge as [ack z ackRan fastZ isAck isZ beat]
+  rewrite (evaluates_one_value fastZ fast) in beat
+  cases fourfold_growth_bounds_the_scores[n] isN as [m result added scored got]
+  rewrite (a_program_returns_one_value got run) in scored
+  exists m ack y r
+  split { exact added }
+  { split { exact scored }
+    { split { exact run }
+      { split { exact ackRan }
+        { split { exact fast } { split { exact beat } { exact bound } } }
+      }
+    }
+  }
+qed

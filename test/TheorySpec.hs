@@ -891,7 +891,10 @@ tests =
         , rests theories "theories/Shared/Ordinals/ranktower.px" "the_diagonal_at_an_inductive_height"
         , rests theories "theories/Shared/Ordinals/rankvalues.px" "a_counter_has_a_value"
         , rests theories "theories/Shared/Ordinals/rankfast.px" "the_bottom_diagonal_beats_ackermann"
+        , rests theories "theories/Shared/Ordinals/ranklength.px" "a_rank_loses_at_most_one_place"
+        , rests theories "theories/Shared/Ordinals/rankcompare.px" "two_more_indices_beat_ackermann"
         , rests theories "theories/Shared/BusyBeaver/rankbound.px" "fourfold_growth_bounds_the_scores"
+        , rests theories "theories/Shared/BusyBeaver/ranklower.px" "fourfold_growth_scores_above_ackermann"
         , rests
             theories
             "theories/Shared/Ordinals/phihardyhigh.px"

@@ -1,0 +1,329 @@
+import ranklength
+
+notation rankRun(t, i, n) :=
+  App (App (App (Quote growRank) (Quote t)) (Quote i)) (Quote n)
+
+theorem a_nonzero_rank_calls_a_lower_rank :
+  forall level a x i n z. Eval (S :: level) Nil rankRun(a :: x, Nil :: i, n) z
+    -> exists d w. returns2(cutRank, a :: x, n, d)
+      /\ Eval level Nil rankRun(d, n, n) w
+      /\ Eval level Nil rankRun(a :: x, i, w) z
+proof
+  intro level a x i n z run
+  symex run depth 14 opaque growRank cutRank
+  find Eval depthR [n, n, growRank, lower] bodyR firstResult as recR
+  exists lower firstResult
+  split { evaluate } { split { evaluate } { evaluate } }
+qed
+
+define dominatesRun(k, c, x, out) :=
+  exists y r. returns3(fastIterate, k, c, x, y) /\ numeral(y)
+    /\ numeral(r) /\ returns1(projectRank, r, out) /\ byTick(y, r)
+
+-- A nonzero index unfolds to at least x entries on every input from x on.
+define coversRank(t, k, x) :=
+  longRank(t, k) \/ (exists a b tail. t = (a :: b) :: tail /\ byTick(k, S :: x))
+
+theorem coverage_increases_with_the_input :
+  forall t k x r. numeral(k) -> numeral(x) -> numeral(r)
+    -> byTick(x, r) -> coversRank(t, k, x) -> coversRank(t, k, r)
+proof
+  intro t k x r isK isX isR xr covered
+  cases covered as [u rest]
+  { left exists u exact rest }
+  { cases rest as [b tail shape le]
+    right exists u b tail
+    split { exact shape }
+    { exact ticks_compose isK (next_tick isX) (next_tick isR) le (by_tick_on_successors[x, r] xr) }
+  }
+qed
+
+theorem cutting_a_covered_rank :
+  forall a t j x n w. numeral(j) -> numeral(x) -> returns1(projectRank, x, n)
+    -> coversRank(a :: t, S :: j, x) -> returns2(cutRank, a :: t, n, w)
+    -> coversRank(w, j, x)
+proof
+  intro a t j x n w isJ isX atX covered cut
+  left
+  cases covered as [p info]
+  { have long : longRank(a :: t, S :: j) { exists p exact info }
+    have enough := the_tail_is_long_enough[a, t, j] long
+    exact a_rank_loses_at_most_one_place[t, a, j, x, n, w] isJ isX atX enough cut
+  }
+  { cases info as [ps rest shape le]
+    rewrite shape in cut
+    cases a_nonzero_index_unfolds_at_least_the_input_length[p, ps, rest, x, n, w] isX atX cut
+      as [d measured isD bound]
+    exists d
+    split { exact measured }
+    { split { exact isD }
+      { exact ticks_compose isJ isX isD (by_tick_on_predecessors[j, x] le) bound }
+    }
+  }
+qed
+
+define dominatesAt(level) :=
+  forall t i n out. Eval level Nil rankRun(t, i, n) out
+    -> forall k c x. numeral(k) -> numeral(c) -> numeral(x) -> byTick(1, x)
+      -> returns1(projectRank, c, i) -> returns1(projectRank, x, n)
+      -> coversRank(t, k, x) -> dominatesRun(k, c, x, out)
+
+theorem an_iteration_bound_includes_the_first_step :
+  forall k j x out. numeral(k) -> numeral(j) -> numeral(x)
+    -> dominatesRun(k, S :: j, x, out)
+    -> exists y r. fastStep(k, x, y)
+      /\ numeral(r) /\ returns1(projectRank, r, out) /\ byTick(y, r)
+proof
+  intro k j x out isK isJ isX bound
+  cases bound as [z r ran isZ isR atR zr]
+  cases fast_growing_steps[k, x] isK isX as [y once isY step xy]
+  cases iterating_once_more_applies_it_last[j, k, y] isJ isK isY as [u w first last both isU yu]
+  rewrite (evaluates_one_value (step[j, u] first) ran) in yu
+  exists y r
+  split
+  { split { exact once }
+    { split { exact isY } { split { exact step } { exact xy } } }
+  }
+  { split { exact isR }
+    { split { exact atR } { exact ticks_compose isY isZ isR yu zr } }
+  }
+qed
+
+theorem the_first_growth_call :
+  forall level. dominatesAt(level) -> forall a t n w out k x.
+    numeral(k) -> numeral(x) -> byTick(1, x) -> returns1(projectRank, x, n)
+    -> coversRank(a :: t, k, x) -> returns2(cutRank, a :: t, n, w)
+    -> Eval level Nil rankRun(w, n, n) out
+    -> exists y r. fastStep(k, x, y)
+      /\ numeral(r) /\ returns1(projectRank, r, out) /\ byTick(y, r)
+proof
+  intro level lower a t n w out k x isK isX large atX lengthK cut ran
+  cases tick_cases isK as [j same isJ]
+  { rewrite h
+    have covers : coversRank(w, 0, x) { left exact any_rank_has_length[w] }
+    have bound := (lower[w, n, n, out] ran)[0, x, x] first_tick isX isX large atX atX
+      covers
+    cases tick_cases isX as [prev next prevOk]
+    { rewrite h1 in large
+      exfalso exact nothing_after_zero_is_at_most_zero[0] large
+    }
+    { rewrite next in bound
+      rewrite next
+      exact an_iteration_bound_includes_the_first_step[0, prev, S :: prev, out]
+        first_tick prevOk (next_tick prevOk) bound
+    }
+  }
+  { rewrite same in lengthK
+    rewrite same
+    have reduced := cutting_a_covered_rank[a, t, j, x, n, w] isJ isX atX lengthK cut
+    cases (lower[w, n, n, out] ran)[j, x, x] isJ isX isX large atX atX reduced
+      as [y r fast isY isR atR yr]
+    have once : returns3(fastIterate, S :: j, 1, x, y) { evaluate }
+    cases fast_growing_steps[S :: j, x] (next_tick isJ) isX as [z ranZ isZ step xz]
+    rewrite (evaluates_one_value once ranZ) in yr
+    exists z r
+    split
+    { split { exact ranZ }
+      { split { exact isZ } { split { exact step } { exact xz } } }
+    }
+    { split { exact isR } { split { exact atR } { exact yr } } }
+  }
+qed
+
+theorem the_remaining_growth_calls :
+  forall level. dominatesAt(level) -> forall t i w out k j x y r.
+    numeral(k) -> numeral(j) -> numeral(x) -> byTick(1, x)
+    -> returns1(projectRank, j, i) -> coversRank(t, k, x)
+    -> fastStep(k, x, y) -> numeral(r) -> returns1(projectRank, r, w) -> byTick(y, r)
+    -> Eval level Nil rankRun(t, i, w) out -> dominatesRun(k, S :: j, x, out)
+proof
+  intro level lower t i w out k j x y r isK isJ isX large atJ lengthK growth isR atR yr ran
+  cases growth as [once isY step xy]
+  have one := next_tick first_tick
+  have ge := ticks_compose one isY isR (ticks_compose one isX isY large xy) yr
+  have covered := coverage_increases_with_the_input[t, k, x, r]
+    isK isX isR (ticks_compose isX isY isR xy yr) lengthK
+  cases (lower[t, i, w, out] ran)[k, j, r] isK isJ isR ge atJ atR covered
+    as [u v fast isU isV atV uv]
+  cases iterates_are_monotone[r, k, j, y] isR isK isJ isY yr
+    as [p q first second isP isQ pq]
+  rewrite (evaluates_one_value second fast) in pq
+  exists p v
+  split { exact step[j, p] first }
+  { split { exact isP }
+    { split { exact isV }
+      { split { exact atV } { exact ticks_compose isP isU isV pq uv } }
+    }
+  }
+qed
+
+theorem growing_at_an_atom :
+  forall t i n out. atomic(t) -> returns3(growRank, t, Nil :: i, n, out)
+    -> forall k c x. numeral(k) -> numeral(c) -> numeral(x)
+      -> returns1(projectRank, c, Nil :: i) -> returns1(projectRank, x, n)
+      -> coversRank(t, k, x) -> dominatesRun(k, c, x, out)
+proof
+  intro t i n out atom ran k c x isK isC isX atC atX lengthK
+  have lengthOnly : longRank(t, k) {
+    cases lengthK as [p info]
+    { exists p exact info }
+    { cases info as [ps tail pair le]
+      exfalso exact atom[p :: ps, tail] pair
+    }
+  }
+  cases lengthOnly as [d measured isD order]
+  have empty : d = 0 {
+    cases measured as [fuel run]
+    symex run depth 4 opaque rankValue
+    reflexivity
+  }
+  rewrite empty in order
+  cases tick_cases isK as [j same isJ]
+  { rewrite h
+    have zeroRank : t = Nil {
+      cases ran as [fuel run]
+      symex run depth 14 opaque growRank cutRank
+      reflexivity
+    }
+    rewrite zeroRank in ran
+    have zero : returns1(projectRank, 0, Nil) { evaluate }
+    cases ((the_finite_ranks_are_the_fast_growing_hierarchy[0] first_tick)[Nil] zero)
+      [c, x, Nil :: i, n] isC isX atC atX
+      as [y w fast isY atY grew]
+    rewrite (evaluates_one_value ran grew)
+    exists y y
+    split { exact fast }
+    { split { exact isY }
+      { split { exact isY } { split { exact atY } { left reflexivity } } }
+    }
+  }
+  { rewrite same in order
+    exfalso exact nothing_after_zero_is_at_most_zero[j] order
+  }
+qed
+
+theorem rank_growth_at_depth :
+  forall level. dominatesAt(level)
+proof
+  intro level
+  induction level as tag rest forTag forRest
+  { intro t i n out run
+    symex run depth 1
+  }
+  { intro t i n out run k c x isK isC isX large atC atX lengthK
+    have tagS : tag = S {
+      symex run depth 1
+      reflexivity
+    }
+    rewrite tagS in run
+    cases tick_cases isC as [j shape isJ]
+    { rewrite h in atC
+      have zero : returns1(projectRank, 0, Nil) { evaluate }
+      have returnsN : returns3(growRank, t, Nil, n, n) { evaluate }
+      rewrite (a_program_returns_one_value atC zero) in run
+      have returnsOut : returns3(growRank, t, Nil, n, out) { exists (S :: rest) exact run }
+      rewrite (evaluates_one_value returnsOut returnsN)
+      rewrite h
+      exists x x
+      split { evaluate }
+      { split { exact isX }
+        { split { exact isX } { split { exact atX } { left reflexivity } } }
+      }
+    }
+    { cases projecting_a_number[j] isJ as [prev earlier ok down]
+      have more := projecting_a_successor[j, prev] earlier
+      rewrite shape in atC
+      rewrite (a_program_returns_one_value atC more) in run
+      rewrite shape
+      cases a_tree_is_a_pair_or_not[t] as [a tail pair]
+      { rewrite pair in run
+        rewrite pair in lengthK
+        cases a_nonzero_rank_calls_a_lower_rank[rest, a, tail, prev, n, out] run
+          as [d w cut first remaining]
+        cases (the_first_growth_call[rest] forRest)[a, tail, n, d, w, k, x]
+          isK isX large atX lengthK cut first as [y r step isR atR yr]
+        exact (the_remaining_growth_calls[rest] forRest)[a :: tail, prev, w, out, k, j, x, y, r]
+          isK isJ isX large earlier lengthK step isR atR yr remaining
+      }
+      { have computed : returns3(growRank, t, Nil :: prev, n, out) { exists (S :: rest) exact run }
+        exact (growing_at_an_atom[t, prev, n, out] h computed)
+          [k, S :: j, x] isK (next_tick isJ) isX more atX lengthK
+      }
+    }
+  }
+qed
+
+-- n applications at any rank with nonzero index dominate f_(n+2)(n).
+theorem growth_at_a_nonzero_index :
+  forall a b t x n out.
+    numeral(x) -> byTick(1, x) -> returns1(projectRank, x, n)
+    -> returns3(growRank, (a :: b) :: t, n, n, out)
+    -> exists y r. returns2(fastGrowing, S :: S :: x, x, y) /\ numeral(y)
+      /\ returns1(rankValue, out, r) /\ numeral(r) /\ byTick(y, r)
+proof
+  intro a b t x n out isX large atX ran
+  have covered : coversRank((a :: b) :: t, S :: x, x) {
+    right exists a b t
+    split { reflexivity } { left reflexivity }
+  }
+  cases ran as [fuel run]
+  cases ((rank_growth_at_depth[fuel])[(a :: b) :: t, n, n, out] run)[S :: x, x, x]
+    (next_tick isX) isX isX large atX atX covered as [y r fast isY isR atR yr]
+  exists y r
+  split { evaluate }
+  { split { exact isY }
+    { split { exact a_projected_numeral_is_recovered[r, out] isR atR }
+      { split { exact isR } { exact yr } }
+    }
+  }
+qed
+
+theorem raising_a_finite_index :
+  forall k x. numeral(k) -> numeral(x) -> byTick(1, x)
+    -> exists y z. returns2(fastGrowing, k, x, y) /\ returns2(fastGrowing, S :: k, x, z)
+      /\ numeral(y) /\ numeral(z) /\ byTick(y, z)
+proof
+  intro k x isK isX large
+  cases tick_cases isX as [j same isJ]
+  { rewrite h in large exfalso exact nothing_after_zero_is_at_most_zero[0] large }
+  { rewrite same
+    cases fast_growing_steps[k, S :: j] isK (next_tick isJ) as [y once isY step xy]
+    cases iterating_once_more_applies_it_last[j, k, y] isJ isK isY as [z last ran next both isZ yz]
+    have iter := step[j, z] ran
+    exists y z
+    split { evaluate }
+    { split { evaluate }
+      { split { exact isY } { split { exact isZ } { exact yz } } }
+    }
+  }
+qed
+
+theorem two_more_indices_beat_ackermann :
+  forall x. numeral(x) -> byTick(2, x) -> exists ack z.
+    returns2(ackermann, x, x, ack) /\ returns2(fastGrowing, S :: S :: x, x, z)
+    /\ numeral(ack) /\ numeral(z) /\ before(ack, z)
+proof
+  intro x isX ge
+  have one := next_tick first_tick
+  have le : byTick(1, 2) { right evaluate }
+  have large := ticks_compose one (next_tick one) isX le ge
+  cases raising_a_finite_index[x, x] isX isX large as [v y low middle isV isY vy]
+  have diagonal : returns1(fastDiagonal, x, v) { evaluate }
+  cases raising_a_finite_index[S :: x, x] (next_tick isX) isX large
+    as [w z middle2 high isW isZ wz]
+  rewrite (evaluates_one_value middle2 middle) in wz
+  cases the_ackermann_diagonal_is_below_the_fast_growing_diagonal[x] isX ge
+    as [ack result ran diag beats]
+  rewrite (a_program_returns_one_value diag diagonal) in beats
+  cases ackermann_returns_numerals[x, x] isX isX as [num computed isNum]
+  rewrite (evaluates_one_value computed ran) in isNum
+  exists ack z
+  split { exact ran }
+  { split { exact high }
+    { split { exact isNum }
+      { split { exact isZ }
+        { exact below_then_no_greater isNum isV isZ beats (ticks_compose isV isY isZ vy wz) }
+      }
+    }
+  }
+qed
