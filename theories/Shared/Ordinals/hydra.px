@@ -68,6 +68,39 @@ def rec battle = fun strategy state k ->
     ; _ -> state
     }
 
+-- A tree with its subtrees listed in order, at every depth.
+def rec listedInOrder = fun t -> case t of { x :: xs -> insertExponent (listedInOrder x) (listedInOrder xs) ; _ -> [] }
+
+-- That the battle from a state ends, as a proposition, as for the
+-- Goodstein sequence: k is a numeral and after k steps the hydra is
+-- dead; some k passes; and that from every step.
+
+def battleEndsAt = fun strategy state k ->
+  both (isNumber k) (case battle strategy state k of { t :: m -> t == [] ; _ -> False })
+
+def battleEndsWithin = fun strategy state k -> Id Tree (battleEndsAt strategy state k) True
+
+def battleEnds = fun strategy t n ->
+  Set (Id Tree [] [])
+    (Clo
+      [Sigma Tree
+         (Clo [strategy, t :: n] (App (App (App (Quote battleEndsWithin) (Var 1)) (Var 2)) (Var 0)))]
+      (Var 1))
+
+def battleEndsFrom = fun strategy t ->
+  Isect Tree (Clo [strategy, t] (App (App (App (Quote battleEnds) (Var 1)) (Var 2)) (Var 0)))
+
+notation battleWithin(strategy, state) := Clo [strategy, state] code[k, strategy, state](battleEndsWithin strategy state k)
+
+notation battleEndsIn(strategy, state) := some(battleWithin(strategy, state))
+
+notation battleInEachStep(strategy, t) := Clo [strategy, t] code[n, strategy, t](battleEnds strategy t n)
+
+notation hydraFamily(strategy) := Clo [strategy] code[t, strategy](battleEndsFrom strategy t)
+
+-- A strategy answers with a path for every hydra and step.
+define answersEverywhere(strategy) := forall t n. exists p. returns2(strategy, t, n, p)
+
 -- Cutting the middle head of a hydra with three heads in a row on a
 -- neck, at step 1: the neck keeps two heads and a copy grows beside it.
 theorem a_cut_at_step_one : returns3(cutHead, 1, [0, 1], [[[], [], []]], [[[], []], [[], []]])
@@ -1107,5 +1140,344 @@ proof
       }
     }
     { exact members }
+  }
+qed
+
+-- The battle, as a proposition.
+
+theorem battle_returns :
+  forall strategy k state.
+    answersEverywhere(strategy) -> exists w. returns3(battle, strategy, state, k, w)
+proof
+  intro strategy k
+  induction k as head tail forHead forTail
+  { intro state answers
+    exists state
+    evaluate
+  }
+  { intro state answers
+    by_cases head = S as isS
+    { rewrite isS
+      cases a_tree_is_a_pair_or_not[state] as [t n isState]
+      { rewrite isState
+        cases answers[t, n] as [p ranP]
+        cases cutHead_returns[t] as [tReturns tMembers]
+        cases tReturns[n, p] as [next ranNext]
+        cases forTail[next :: S :: n] answers as [w ran]
+        cases ranP as [level calling]
+        symex calling depth 2
+        exists w
+        evaluate
+      }
+      { exists state
+        evaluate
+      }
+    }
+    { exists state
+      evaluate
+    }
+  }
+qed
+
+theorem battleEndsAt_returns :
+  forall strategy state k.
+    answersEverywhere(strategy) -> exists w. returns3(battleEndsAt, strategy, state, k, w)
+proof
+  intro strategy state k answers
+  cases isNumber_always_returns[k] as [p ranP]
+  cases battle_returns[strategy, k, state] answers as [r ranR]
+  cases a_tree_is_a_pair_or_not[r] as [h m isR]
+  { rewrite isR in ranR
+    by_cases h = Nil as isNil
+    { rewrite isNil in ranR
+      cases both_returns[p, True] as [w ranW]
+      exists w
+      evaluate
+    }
+    { cases both_returns[p, False] as [w ranW]
+      exists w
+      evaluate
+    }
+  }
+  { cases both_returns[p, False] as [w ranW]
+    exists w
+    evaluate
+  }
+qed
+
+theorem what_the_battle_within_makes :
+  forall strategy state k w.
+    returns3(battleEndsAt, strategy, state, k, w)
+    -> applies(battleWithin(strategy, state), k, Id Tree w True)
+proof
+  intro strategy state k w ran
+  evaluate
+qed
+
+theorem the_battle_within_is_a_family :
+  forall strategy state. answersEverywhere(strategy) -> family(battleWithin(strategy, state))
+proof
+  intro strategy state answers k
+  cases battleEndsAt_returns[strategy, state, k] answers as [w ran]
+  exists (Id Tree w True)
+  split
+  { exact what_the_battle_within_makes ran }
+  { exact an_identity_of_trees_is_a_type[w, True] }
+qed
+
+theorem the_end_of_the_battle_is_a_proposition :
+  forall strategy state. answersEverywhere(strategy) -> proposition(battleEndsIn(strategy, state))
+proof
+  intro strategy state answers
+  split
+  { exact some_is_a_type (the_battle_within_is_a_family[strategy, state] answers) }
+  { intro w u member
+    exact what_is_inhabited_stands member
+  }
+qed
+
+theorem a_battle_passes_the_test_only_when_won :
+  forall strategy state k.
+    answersEverywhere(strategy) -> returns3(battleEndsAt, strategy, state, k, True)
+    -> exists m. numeral(k) /\ returns3(battle, strategy, state, k, Nil :: m)
+proof
+  intro strategy state k answers
+  cases isNumber_always_returns[k] as [p ranP]
+  cases battle_returns[strategy, k, state] answers as [r ranR]
+  by_cases p = True as isNumeral
+  { rewrite isNumeral in ranP
+    cases a_tree_is_a_pair_or_not[r] as [h m isR]
+    { rewrite isR in ranR
+      by_cases h = Nil as isNil
+      { rewrite isNil in ranR
+        intro passed
+        exists m
+        split
+        { exact ranP }
+        { exact ranR }
+      }
+      { have computed : returns3(battleEndsAt, strategy, state, k, False) { evaluate }
+        intro passed
+        have same := evaluates_one_value passed computed
+        contradiction
+      }
+    }
+    { have computed : returns3(battleEndsAt, strategy, state, k, False) { evaluate }
+      intro passed
+      have same := evaluates_one_value passed computed
+      contradiction
+    }
+  }
+  { have computed : returns3(battleEndsAt, strategy, state, k, False) {
+      cases a_tree_is_a_pair_or_not[r] as [h m isR]
+      { rewrite isR in ranR
+        by_cases h = Nil as isNil
+        { rewrite isNil in ranR
+          evaluate
+        }
+        { evaluate }
+      }
+      { evaluate }
+    }
+    intro passed
+    have same := evaluates_one_value passed computed
+    contradiction
+  }
+qed
+
+theorem what_ends_is_won :
+  forall strategy state.
+    answersEverywhere(strategy) -> stands(battleEndsIn(strategy, state))
+    -> exists k m. numeral(k) /\ returns3(battle, strategy, state, k, Nil :: m)
+proof
+  intro strategy state answers standing
+  cases some_has_one standing as [k u member applying inside]
+  cases battleEndsAt_returns[strategy, state, k] answers as [w ranW]
+  rewrite (a_program_returns_one_value applying (what_the_battle_within_makes ranW)) in inside
+  have passed := a_test_that_stands_passed (an_identity_with_a_member_stands inside)
+  rewrite passed in ranW
+  cases a_battle_passes_the_test_only_when_won[strategy, state, k] answers ranW as [m kNumeral won]
+  exists k m
+  split
+  { exact kNumeral }
+  { exact won }
+qed
+
+theorem what_is_won_ends :
+  forall strategy state k m.
+    answersEverywhere(strategy) -> numeral(k) -> returns3(battle, strategy, state, k, Nil :: m)
+    -> stands(battleEndsIn(strategy, state))
+proof
+  intro strategy state k m answers kNumeral won
+  have yes : returns3(battleEndsAt, strategy, state, k, True) { evaluate }
+  exact some_stands (the_battle_within_is_a_family[strategy, state] answers)
+    (what_the_battle_within_makes yes) an_equation_stands[True]
+qed
+
+theorem what_the_battle_in_each_step_makes :
+  forall strategy t n. applies(battleInEachStep(strategy, t), n, battleEndsIn(strategy, t :: n))
+proof
+  intro strategy t n
+  evaluate
+qed
+
+theorem the_battle_in_each_step_is_a_family :
+  forall strategy t. answersEverywhere(strategy) -> family(battleInEachStep(strategy, t))
+proof
+  intro strategy t answers n
+  cases the_end_of_the_battle_is_a_proposition[strategy, t :: n] answers as [isType canonical]
+  exists battleEndsIn(strategy, t :: n)
+  split
+  { exact what_the_battle_in_each_step_makes[strategy, t, n] }
+  { exact isType }
+qed
+
+theorem what_the_hydra_family_makes :
+  forall strategy t. applies(hydraFamily(strategy), t, every(battleInEachStep(strategy, t)))
+proof
+  intro strategy t
+  evaluate
+qed
+
+theorem the_hydra_family_makes_propositions :
+  forall strategy. answersEverywhere(strategy) -> propositions(hydraFamily(strategy))
+proof
+  intro strategy answers t
+  exists every(battleInEachStep(strategy, t))
+  split
+  { exact what_the_hydra_family_makes[strategy, t] }
+  { apply a_universal_is_a_proposition (the_battle_in_each_step_is_a_family[strategy, t] answers)
+    intro n u ran
+    rewrite (a_program_returns_one_value ran what_the_battle_in_each_step_makes[strategy, t, n])
+    exact the_end_of_the_battle_is_a_proposition[strategy, t :: n] answers
+  }
+qed
+
+theorem what_the_hydra_family_says :
+  forall strategy t.
+    answersEverywhere(strategy) -> holdsAt(hydraFamily(strategy), t)
+    -> forall n. exists k m. numeral(k) /\ returns3(battle, strategy, t :: n, k, Nil :: m)
+proof
+  intro strategy t answers holding n
+  cases holding as [u ran standing]
+  rewrite (a_program_returns_one_value ran what_the_hydra_family_makes[strategy, t]) in standing
+  have atN := every_holds_of_each standing what_the_battle_in_each_step_makes[strategy, t, n]
+  exact what_ends_is_won[strategy, t :: n] answers (what_is_inhabited_stands atN)
+qed
+
+theorem the_hydra_family_holds_of_what_it_says :
+  forall strategy t.
+    answersEverywhere(strategy)
+    -> (forall n. exists k m. numeral(k) /\ returns3(battle, strategy, t :: n, k, Nil :: m))
+    -> holdsAt(hydraFamily(strategy), t)
+proof
+  intro strategy t answers winning
+  exists every(battleInEachStep(strategy, t))
+  split
+  { exact what_the_hydra_family_makes[strategy, t] }
+  { apply every_stands (the_battle_in_each_step_is_a_family[strategy, t] answers)
+    intro n u ran
+    rewrite (a_program_returns_one_value ran what_the_battle_in_each_step_makes[strategy, t, n])
+    cases winning[n] as [k m kNumeral won]
+    exact what_is_won_ends[strategy, t :: n, k, m] answers kNumeral won
+  }
+qed
+
+-- If Hercules wins against every hydra below t, from every step, he
+-- wins against t: one cut leaves a hydra below it.
+theorem the_hydra_family_is_progressive :
+  forall strategy. answersEverywhere(strategy) -> progressive(hydraFamily(strategy))
+proof
+  intro strategy answers t tOk lower
+  apply the_hydra_family_holds_of_what_it_says[strategy, t] answers
+  intro n
+  cases a_tree_is_a_pair_or_not[t] as [x xs isT]
+  { rewrite isT in tOk
+    rewrite isT in lower
+    rewrite isT
+    cases answers[x :: xs, n] as [p ranP]
+    cases cutHead_returns[x :: xs] as [tReturns tMembers]
+    cases tReturns[n, p] as [next ranNext]
+    cases a_cut_leaves_a_hydra_below[x :: xs] as [tCuts tMembersCut]
+    have notNil : not (x :: xs = Nil) {
+      intro bad
+      contradiction
+    }
+    cases tCuts[n, p, next] tOk notNil ranNext as [nextBelow nextOk]
+    have holdsNext :=
+      (what_holds_below_holds_of_each[hydraFamily(strategy), x :: xs]
+        (the_hydra_family_makes_propositions[strategy] answers) lower)[next] nextOk nextBelow
+    cases (what_the_hydra_family_says[strategy, next] answers holdsNext)[S :: n]
+      as [k m kNumeral won]
+    cases ranP as [level calling]
+    symex calling depth 2
+    exists (S :: k) m
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { cases tOk as [level testing]
+    symex testing depth 4 opaque isOrdinal
+    exists 0 n
+    split
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+-- Every strategy wins against every hydra listed in order, from any
+-- step: by transfinite induction up to ε₀ for the family that says so.
+theorem every_strategy_wins_from_every_step :
+  forall strategy t n.
+    answersEverywhere(strategy) -> ordinal(t)
+    -> exists k m. numeral(k) /\ returns3(battle, strategy, t :: n, k, Nil :: m)
+proof
+  intro strategy t n answers tOk
+  have holding :=
+    transfinite_induction_up_to_epsilon_zero[hydraFamily(strategy), t]
+      (the_hydra_family_makes_propositions[strategy] answers)
+      (the_hydra_family_is_progressive[strategy] answers) tOk
+  exact (what_the_hydra_family_says[strategy, t] answers holding)[n]
+qed
+
+-- Every finite tree, with its subtrees listed in order, is a hydra.
+theorem listing_in_order_gives_a_notation : forall t. exists h. returns1(listedInOrder, t, h) /\ ordinal(h)
+proof
+  intro t
+  induction t as x xs forX forXs
+  { exists Nil
+    split
+    { evaluate }
+    { evaluate }
+  }
+  { cases forX as [hx ranX hxOk]
+    cases forXs as [hxs ranXs hxsOk]
+    cases insertExponent_returns[hxs, hx] as [h ran]
+    cases insertion_keeps_a_notation[hxs, hx, h] hxsOk hxOk ran as [hOk keeps]
+    exists h
+    split
+    { evaluate }
+    { exact hOk }
+  }
+qed
+
+-- The theorem of Kirby and Paris: whatever strategy Hercules follows,
+-- the battle against any hydra, starting at step 1, ends with the
+-- hydra dead after finitely many steps.
+theorem hercules_wins_with_every_strategy :
+  forall strategy t.
+    answersEverywhere(strategy)
+    -> exists h k m.
+         returns1(listedInOrder, t, h) /\ numeral(k) /\ returns3(battle, strategy, h :: 1, k, Nil :: m)
+proof
+  intro strategy t answers
+  cases listing_in_order_gives_a_notation[t] as [h ranH hOk]
+  cases every_strategy_wins_from_every_step[strategy, h, 1] answers hOk as [k m kNumeral won]
+  exists h k m
+  split
+  { exact ranH }
+  { split
+    { exact kNumeral }
+    { exact won }
   }
 qed
