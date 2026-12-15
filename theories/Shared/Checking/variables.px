@@ -1,0 +1,136 @@
+import ../../../self/numbered
+import ../Search/keys
+import ../Search/atoms
+
+notation indexAtoms() := [I, O]
+
+theorem positive_indices_use_only_bits_and_nil :
+  forall x. returns1(positiveKey, x, True) -> builtFrom(indexAtoms(), x)
+proof
+  intro x
+  induction x as head tail forHead forTail
+  { intro good
+    cases good as [k run]
+    symex run depth 8 opaque positiveKey
+  }
+  { intro good
+    cases good as [k run]
+    symex run depth 8 opaque positiveKey
+    { evaluate }
+    { have inner : returns1(positiveKey, tail, True) { evaluate }
+      have made := forTail inner
+      evaluate
+    }
+    { have inner : returns1(positiveKey, tail, True) { evaluate }
+      have made := forTail inner
+      evaluate
+    }
+  }
+qed
+
+notation reflexiveBody() := Equal (Bound 0) (Bound 0)
+notation generalizing(x) := [Nil, AllI x (Refl (Free x))]
+
+theorem every_index_generalizes_in_the_numbered_checker :
+  forall x. returns1(isIndex, x, True)
+    -> returns1(checkNumberedBase, generalizing(x), Proved Nil (All (reflexiveBody())))
+proof
+  intro x valid
+  evaluate
+qed
+
+theorem the_numbered_checker_can_generalize_with_a_fresh_identifier :
+  forall table. exists x.
+    returns1(freshKey, table, x) /\ returns2(pairedWith, x, table, None)
+    /\ builtFrom(indexAtoms(), x)
+    /\ returns1(checkNumberedBase, generalizing(x), Proved Nil (All (reflexiveBody())))
+proof
+  intro table
+  cases every_table_has_a_computable_fresh_binary_key[table] as [x ran positive unused]
+  exists x
+  split { exact ran }
+  { split { exact unused }
+    { split { exact positive_indices_use_only_bits_and_nil positive }
+      { have valid : returns1(isIndex, x, True) { evaluate_by_cases closed positiveKey }
+        exact every_index_generalizes_in_the_numbered_checker valid
+      }
+    }
+  }
+qed
+
+notation witnessProof(a) := [Nil, ExI (reflexiveBody()) (Const a) (Refl (Const a))]
+define witnessesCovered(u) :=
+  forall d. returns1(checkNumberedBase, d, Proved Nil (Ex (reflexiveBody()))) -> builtFrom(u, d)
+
+theorem any_literal_is_a_witness :
+  forall a. returns1(checkNumberedBase, witnessProof(a), Proved Nil (Ex (reflexiveBody())))
+proof
+  intro a
+  evaluate
+qed
+
+theorem covering_all_numbered_proofs_of_one_existential_requires_every_atom :
+  forall u. witnessesCovered(u) -> coversAtoms(u)
+proof
+  intro u covers a leaf
+  have made := covers[witnessProof(a)] (any_literal_is_a_witness[a])
+  cases the_parts_are_made_of_the_atoms_the_pair_is made as [table rest]
+  cases the_parts_are_made_of_the_atoms_the_pair_is rest as [proofTree end]
+  cases the_parts_are_made_of_the_atoms_the_pair_is proofTree as [rule arguments]
+  cases the_parts_are_made_of_the_atoms_the_pair_is arguments as [body after]
+  cases the_parts_are_made_of_the_atoms_the_pair_is after as [witness later]
+  cases the_parts_are_made_of_the_atoms_the_pair_is witness as [tag fields]
+  cases the_parts_are_made_of_the_atoms_the_pair_is fields as [literal last]
+  have here : occursIn(a, a) { evaluate }
+  exact what_occurs_in_what_is_made_of_atoms_occurs_among_them literal here
+qed
+
+theorem a_stock_covering_every_atom_covers_all_numbered_witnesses :
+  forall u. coversAtoms(u) -> witnessesCovered(u)
+proof
+  intro u cover d accepted
+  exact a_stock_covering_the_atoms_covers_every_tree[d, u] cover
+qed
+
+notation nameStock() := [AllI, Refl, Free, I, O]
+
+theorem one_stock_covers_every_numbered_generalization :
+  forall x. returns1(isIndex, x, True) -> builtFrom(nameStock(), generalizing(x))
+proof
+  intro x valid
+  by_cases x = Nil as zero
+  { rewrite zero evaluate }
+  { cases valid as [k running]
+    symex running depth 8 opaque positiveKey
+    have positive : returns1(positiveKey, x, True) { evaluate }
+    have bits := positive_indices_use_only_bits_and_nil positive
+    have supported : builtFrom(nameStock(), x) {
+      apply what_is_made_of_some_atoms_is_made_of_more[indexAtoms(), nameStock(), x] bits
+      intro symbol there
+      have first := what_occurs_in_the_second_occurs_in_the_pair[symbol, Free, indexAtoms()] there
+      have second := what_occurs_in_the_second_occurs_in_the_pair[symbol, Refl, Free :: indexAtoms()] first
+      exact what_occurs_in_the_second_occurs_in_the_pair[symbol, AllI, Refl :: Free :: indexAtoms()] second
+    }
+    evaluate
+  }
+qed
+
+theorem every_atom_generalizes_in_the_original_checker :
+  forall x. atomic(x) -> returns1(checkBase, generalizing(x), Proved Nil (All (reflexiveBody())))
+proof
+  intro x leaf
+  evaluate
+qed
+
+theorem covering_the_original_generalizations_requires_every_atom :
+  forall u. (forall x. atomic(x) -> builtFrom(u, generalizing(x))) -> coversAtoms(u)
+proof
+  intro u covers a leaf
+  have made := covers[a] leaf
+  cases the_parts_are_made_of_the_atoms_the_pair_is made as [table rest]
+  cases the_parts_are_made_of_the_atoms_the_pair_is rest as [proofTree end]
+  cases the_parts_are_made_of_the_atoms_the_pair_is proofTree as [rule arguments]
+  cases the_parts_are_made_of_the_atoms_the_pair_is arguments as [name more]
+  have here : occursIn(a, a) { evaluate }
+  exact what_occurs_in_what_is_made_of_atoms_occurs_among_them name here
+qed

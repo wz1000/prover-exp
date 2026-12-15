@@ -698,6 +698,13 @@ tests =
         , testCase "the sharing and fresh key proofs replay" $ do
             theories "theories/Shared/Checking/sharing.px" >>= replay
             theories "theories/Shared/Search/keys.px" >>= replay
+        , rests theories "theories/Shared/Checking/variables.px"
+            "covering_the_original_generalizations_requires_every_atom"
+        , rests theories "theories/Shared/Search/numbered.px"
+            "a_stream_covers_all_numbered_witnesses_exactly_for_a_finite_alphabet"
+        , testCase "the variable numbering and stock proofs replay" $ do
+            theories "theories/Shared/Checking/variables.px" >>= replay
+            theories "theories/Shared/Search/numbered.px" >>= replay
         , testCase "PX computes an absent binary key for every table" $ do
             loaded <- theories "theories/Shared/Search/keys.px"
             let global name = maybe (assertFailure "missing function") pure (Map.lookup name loaded.context.globals)

@@ -1,0 +1,50 @@
+import ../Checking/variables
+import enumeration
+
+theorem a_stream_covers_the_numbered_generalizations :
+  exists f. totalStream(f) /\
+    (forall x. returns1(isIndex, x, True) -> streamOutput(f, generalizing(x)))
+proof
+  cases listing_has_exactly_the_given_support[nameStock()] as [total exactRange]
+  exists listing(nameStock())
+  split { exact total }
+  { intro x valid
+    exact every_supported_tree_is_listed (one_stock_covers_every_numbered_generalization valid)
+  }
+qed
+
+theorem a_stream_covering_the_original_generalizations_requires_a_finite_alphabet :
+  forall f. (forall x. atomic(x) -> streamOutput(f, generalizing(x))) -> coversAtoms(numericStock(f))
+proof
+  intro f listed
+  apply covering_the_original_generalizations_requires_every_atom
+  intro x leaf
+  exact every_stream_has_a_stock (listed[x] leaf)
+qed
+
+define coversWitnesses(f) :=
+  forall d. returns1(checkNumberedBase, d, Proved Nil (Ex (reflexiveBody()))) -> streamOutput(f, d)
+
+theorem a_stream_covers_all_numbered_witnesses_exactly_for_a_finite_alphabet :
+  ((exists u. coversAtoms(u)) -> exists f. totalStream(f) /\ coversWitnesses(f)) /\
+  ((exists f. coversWitnesses(f)) -> exists u. coversAtoms(u))
+proof
+  split
+  { intro finite
+    cases finite as [u cover]
+    cases listing_has_exactly_the_given_support[u] as [total exactRange]
+    exists listing(u)
+    split { exact total }
+    { intro d accepted
+      have enough := a_stock_covering_every_atom_covers_all_numbered_witnesses[u] cover
+      exact every_supported_tree_is_listed (enough[d] accepted)
+    }
+  }
+  { intro stream
+    cases stream as [f onto]
+    exists numericStock(f)
+    apply covering_all_numbered_proofs_of_one_existential_requires_every_atom
+    intro d accepted
+    exact every_stream_has_a_stock (onto[d] accepted)
+  }
+qed
