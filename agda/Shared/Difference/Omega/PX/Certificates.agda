@@ -40,6 +40,11 @@ private
   _↔_ : Set → Set → Set
   A ↔ B = (A → B) × (B → A)
 
+  -- What holds of every entry of the list at m holds of the members of the list at u = m.
+  member-at : ∀ {A : Set} (E : A → Set) (f : ℕ → List A) {m u} → m ≡ u →
+    (∀ c → E (lookup (f m) c)) → ∀ x → x ∈ f u → E x
+  member-at E f refl all x seen = let b , eq = locate seen in subst E eq (all b)
+
 module Cell (p : Code) (n : ℕ) (candidate : Fin n → Code) where
   open Simulation p n candidate
   open Stages using (Ticket)
@@ -84,11 +89,15 @@ module Cell (p : Code) (n : ℕ) (candidate : Fin n → Code) where
       to (suc t) (drop , eq) = record-complete (proj₁ p) (tree s) r t (proj₁ (ranked s (suc t) r) eq)
         (proj₁ (lower s t r) (subst (λ v → T._≺_ v (rank s t)) eq drop))
 
-      from : ∀ t → record? (proj₁ p) (tree s) r t ≡ true → Ticket.drop w j t × rank s t ≡ inj₁ (finite r)
-      from t eq with record-sound (proj₁ p) (tree s) r t eq
-      ... | u , refl , now , before =
+      at : ∀ u → Read.best (proj₁ p) (tree s) (suc u) ≡ just r → Below (Read.best (proj₁ p) (tree s) u) r →
+        Ticket.drop w j (suc u) × rank s (suc u) ≡ inj₁ (finite r)
+      at u now before =
         let eq′ = proj₂ (ranked s (suc u) r) now
         in subst (λ v → T._≺_ v (rank s u)) (sym eq′) (proj₂ (lower s u r) before) , eq′
+
+      from : ∀ t → record? (proj₁ p) (tree s) r t ≡ true → Ticket.drop w j t × rank s t ≡ inj₁ (finite r)
+      from t eq = let u , is , now , before = record-sound (proj₁ p) (tree s) r t eq in
+        subst (λ t → Ticket.drop w j t × rank s t ≡ inj₁ (finite r)) (sym is) (at u now before)
 
   -- What the cell of the strategy (a, i, j) demands of a point before stage t
   -- is what the program lists.
@@ -117,26 +126,21 @@ module Cell (p : Code) (n : ℕ) (candidate : Fin n → Code) where
       where
         to : (∀ u → u < t → ∀ x → x ∈ C.history (candidate (T.source s (rank s u))) u → E x) →
           ∀ x → x ∈ Shared.Difference.Omega.PX.Stages.elements (listed t) → E x
-        to all x mem with prefix-member _ _ _ _ _ t x mem
-        ... | u , lt , seen = all u lt x (subst (x ∈_) (sym (chosen u)) seen)
+        to all x mem = let u , lt , seen = prefix-member _ _ _ _ _ t x mem in
+          all u lt x (subst (x ∈_) (sym (chosen u)) seen)
 
         from : (∀ x → x ∈ Shared.Difference.Omega.PX.Stages.elements (listed t) → E x) →
           ∀ u → u < t → ∀ x → x ∈ C.history (candidate (T.source s (rank s u))) u → E x
         from all u lt x seen = all x (member-prefix _ _ _ _ _ t x u lt (subst (x ∈_) (chosen u) seen))
 
+    private
+      copied : ℕ → List Tree
+      copied u = C.history (candidate (T.source s (rank s u))) u
+
     -- The same in the form of the certificates' demands.
     needs : ∀ t (E : Tree → Set) →
       (∀ (u : Fin t) b → E (lookup (C.history (candidate (T.source s (rank s (toℕ u)))) (toℕ u)) b)) ↔
       (∀ x → x ∈ Shared.Difference.Omega.PX.Stages.elements (listed t) → E x)
-    needs t E = (λ all → proj₁ (demands t E) (λ u lt x seen → at u lt x seen all)) ,
+    needs t E =
+      (λ all → proj₁ (demands t E) λ u lt → member-at E copied (toℕ-fromℕ< lt) (all (fromℕ< lt))) ,
       (λ all u b → proj₂ (demands t E) all (toℕ u) (toℕ<n u) _ (∈-lookup b))
-      where
-        at : ∀ u → u < t → ∀ x → x ∈ C.history (candidate (T.source s (rank s u))) u →
-          (∀ (v : Fin t) b → E (lookup (C.history (candidate (T.source s (rank s (toℕ v)))) (toℕ v)) b)) → E x
-        at u lt x seen all with locate seen
-        ... | b , eq = subst E eq (shift (toℕ-fromℕ< lt) (all (fromℕ< lt)))
-          where
-            shift : ∀ {m} → m ≡ u →
-              (∀ c → E (lookup (C.history (candidate (T.source s (rank s m))) m) c)) →
-              E (lookup (C.history (candidate (T.source s (rank s u))) u) b)
-            shift refl f = f b
