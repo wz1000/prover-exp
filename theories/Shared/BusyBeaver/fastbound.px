@@ -1,10 +1,12 @@
 -- The bound of hardybound against functions one knows: a closed program
 -- of size n + 5035 scores at least H_(tower k)(n) for every n ≥ max(k, 1),
--- and at least f_n(n), the diagonal of the fast-growing hierarchy, for
--- every n ≥ 3.
+-- at least H_a(n) for every a below ε₀ and every n at least 1, the
+-- height of a tower above a and the forks of a, and at least f_n(n), the
+-- diagonal of the fast-growing hierarchy, for every n ≥ 3.
 
 import hardybound
 import ../Ordinals/hardyfast
+import ../Ordinals/hardyreach
 
 theorem the_scores_at_size_n_plus_5035_are_eventually_above_each_tower :
   forall k n t.
@@ -20,6 +22,35 @@ proof
   rewrite (evaluates_one_value ranR2 ranR) in scored
   exists m r s
   split { exact added } { split { exact scored } { split { exact ranS } { exact sr } } }
+qed
+
+theorem the_scores_at_size_n_plus_5035_eventually_dominate_every_hardy_function_below_epsilon_zero :
+  forall a.
+    ordinal(a)
+    -> exists k m.
+         numeral(k) /\ numeral(m) /\ returns2(size, a, 0, m)
+         /\ (forall n.
+               numeral(n) -> (exists i. n = S :: i) -> byTick(k, n) -> byTick(m, n)
+               -> exists p r s.
+                    returns2(add, n, 5035, p) /\ scoredAtSize(p, r) /\ returns2(hardy, a, n, s)
+                    /\ byTick(s, r))
+proof
+  intro a aOk
+  cases the_hardy_function_at_epsilon_zero_eventually_dominates_below_epsilon_zero[a] aOk
+    as [k m isK isM ranM dominated]
+  exists k m
+  split { exact isK }
+  { split { exact isM }
+    { split { exact ranM }
+      { intro n isN positive kn mn
+        cases dominated[n] isN positive kn mn as [s r ranS ranR sr]
+        cases the_hardy_function_at_epsilon_zero_bounds_the_scores[n] isN as [p r2 added scored ranR2]
+        rewrite (evaluates_one_value ranR2 ranR) in scored
+        exists p r s
+        split { exact added } { split { exact scored } { split { exact ranS } { exact sr } } }
+      }
+    }
+  }
 qed
 
 theorem the_scores_at_size_n_plus_5035_are_above_the_fast_growing_diagonal :

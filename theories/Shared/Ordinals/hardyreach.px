@@ -1,0 +1,697 @@
+-- Every notation a below b is reached from b by steps at every n at
+-- least the forks of a, so H_ε₀ is eventually above every H_a with a
+-- below ε₀.
+
+import hardygrowth
+
+-- The forks of t, and k more.
+def rec size = fun t k -> case t of { x :: xs -> S :: size x (size xs k) ; _ -> k }
+
+theorem by_tick_on_successors : forall i j. byTick(i, j) -> byTick(S :: i, S :: j)
+proof
+  intro i j order
+  cases order as [levelO runO]
+  { left
+    rewrite order1
+    reflexivity
+  }
+  { have early : before(i, j) {
+      exists levelO
+      exact runO
+    }
+    right
+    exact before_successors early
+  }
+qed
+
+theorem size_grows :
+  forall t k. numeral(k) -> exists m. returns2(size, t, k, m) /\ numeral(m) /\ byTick(k, m)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { intro k isK
+    exists k
+    split { evaluate } { split { exact isK } { left reflexivity } }
+  }
+  { intro k isK
+    cases forTail[k] isK as [m1 ran1 isM1 km1]
+    cases forHead[m1] isM1 as [m2 ran2 isM2 m1m2]
+    exists (S :: m2)
+    split { evaluate }
+    { split { exact next_tick isM2 }
+      { right
+        exact through_then_before isK isM2 (ticks_compose isK isM1 isM2 km1 m1m2)
+      }
+    }
+  }
+qed
+
+theorem size_is_monotone :
+  forall t k l.
+    numeral(k) -> numeral(l) -> byTick(k, l)
+    -> exists m p. returns2(size, t, k, m) /\ returns2(size, t, l, p) /\ numeral(m) /\ numeral(p) /\ byTick(m, p)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { intro k l isK isL kl
+    exists k l
+    split { evaluate } { split { evaluate } { split { exact isK } { split { exact isL } { exact kl } } } }
+  }
+  { intro k l isK isL kl
+    cases forTail[k, l] isK isL kl as [m1 p1 ranM1 ranP1 isM1 isP1 m1p1]
+    cases forHead[m1, p1] isM1 isP1 m1p1 as [m2 p2 ranM2 ranP2 isM2 isP2 m2p2]
+    exists (S :: m2) (S :: p2)
+    split { evaluate }
+    { split { evaluate }
+      { split { exact next_tick isM2 }
+        { split { exact next_tick isP2 } { exact by_tick_on_successors m2p2 } }
+      }
+    }
+  }
+qed
+
+-- c taken n times has at least n forks.
+theorem copies_have_at_least_as_many_forks :
+  forall n c.
+    numeral(n) -> exists q m. returns2(copies, c, n, q) /\ returns2(size, q, 0, m) /\ numeral(m) /\ byTick(n, m)
+proof
+  intro n
+  induction n as head tail forHead forTail
+  { intro c isN
+    cases isN as [levelN testingN]
+    symex testingN depth 4 opaque isNumber
+    exists Nil 0
+    split { evaluate } { split { evaluate } { split { exact first_tick } { left reflexivity } } }
+  }
+  { intro c isN
+    cases tick_cases isN as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      cases forTail[c] tailOk as [q m made ranM isM tailM]
+      cases size_grows[c, m] isM as [m2 ranM2 isM2 mm2]
+      exists (c :: q) (S :: m2)
+      split { evaluate }
+      { split { evaluate }
+        { split { exact next_tick isM2 }
+          { exact by_tick_on_successors (ticks_compose tailOk isM isM2 tailM mm2) }
+        }
+      }
+    }
+  }
+qed
+
+-- A limit steps down at n to a notation with at least n forks.
+theorem a_limit_steps_down_to_at_least_n_forks :
+  forall x n w c.
+    ordinal(x) -> numeral(n) -> (exists z zs. x = z :: zs) -> returns1(isSuccessor, x, w) -> not (w = True)
+    -> returns2(lowered, x, n, c) -> exists m. returns2(size, c, 0, m) /\ numeral(m) /\ byTick(n, m)
+proof
+  intro x
+  induction x as head tail forHead forTail
+  { intro n w c xOk isN pair
+    cases pair as [z zs isX]
+    exfalso
+    exact atom[z, zs] isX
+  }
+  { intro n w c xOk isN pair ranW notSucc ranC
+    cases the_parts_of_an_ordinal xOk as [headOk tailOk bounded]
+    cases a_tree_is_a_pair_or_not[tail] as [f fs isTail]
+    { cases isSuccessor_returns[tail] as [w2 ranW2]
+      cases lowered_returns[tail, n] as [c2 ranC2]
+      have tailPair : exists z zs. tail = z :: zs {
+        exists f fs
+        exact isTail
+      }
+      have further := forTail[n, w2, c2] tailOk isN tailPair ranW2
+      rewrite isTail in ranW2
+      rewrite isTail in ranC2
+      have again : returns1(isSuccessor, head :: f :: fs, w2) { evaluate }
+      have againC : returns2(lowered, head :: f :: fs, n, head :: c2) { evaluate }
+      rewrite isTail in ranW
+      rewrite isTail in ranC
+      rewrite (evaluates_one_value ranW again) in notSucc
+      rewrite (evaluates_one_value ranC againC)
+      rewrite <- isTail in ranC2
+      cases further notSucc ranC2 as [m ranM isM nm]
+      cases size_grows[head, m] isM as [m2 ranM2 isM2 mm2]
+      exists (S :: m2)
+      split { evaluate }
+      { split { exact next_tick isM2 }
+        { right
+          exact through_then_before isN isM2 (ticks_compose isN isM isM2 nm mm2)
+        }
+      }
+    }
+    { cases tailOk as [levelT testingT]
+      symex testingT depth 4 opaque isOrdinal
+      cases a_tree_is_a_pair_or_not[head] as [hd tl isHead]
+      { cases isSuccessor_returns[head] as [headW ranU]
+        cases lowered_returns[head, n] as [c1 ranC1]
+        have headPair : exists z zs. head = z :: zs {
+          exists hd tl
+          exact isHead
+        }
+        by_cases headW = True as headSucc
+        { rewrite headSucc in ranU
+          cases copies_have_at_least_as_many_forks[n, c1] isN as [q m made ranM isM nm]
+          rewrite isHead in ranU
+          rewrite isHead in ranC1
+          have againC : returns2(lowered, [hd :: tl], n, q) { evaluate }
+          rewrite isHead in ranC
+          rewrite (evaluates_one_value ranC againC)
+          exists m
+          split { exact ranM } { split { exact isM } { exact nm } }
+        }
+        { cases forHead[n, headW, c1] headOk isN headPair ranU headSucc ranC1 as [m ranM isM nm]
+          rewrite isHead in ranU
+          rewrite isHead in ranC1
+          have againC : returns2(lowered, [hd :: tl], n, [c1]) { evaluate }
+          rewrite isHead in ranC
+          rewrite (evaluates_one_value ranC againC)
+          exists (S :: m)
+          split { evaluate }
+          { split { exact next_tick isM }
+            { right
+              exact through_then_before isN isM nm
+            }
+          }
+        }
+      }
+      { cases headOk as [levelH testingH]
+        symex testingH depth 4 opaque isOrdinal
+        have succ : returns1(isSuccessor, [Nil], True) { evaluate }
+        have same := evaluates_one_value ranW succ
+        contradiction
+      }
+    }
+  }
+qed
+
+theorem by_tick_on_predecessors : forall i j. byTick(S :: i, S :: j) -> byTick(i, j)
+proof
+  intro i j order
+  cases order as [levelO runO]
+  { left
+    exact levelO
+  }
+  { have early : before(S :: i, S :: j) {
+      exists levelO
+      exact runO
+    }
+    right
+    exact before_predecessors early
+  }
+qed
+
+theorem what_bounds_says :
+  forall x y ys. not (y = x) -> returns2(bounds, x, y :: ys, True) -> below(y, x)
+proof
+  intro x y ys differ
+  cases precedes_returns[x, y] as [v ranV]
+  have again : returns2(bounds, x, y :: ys, v) { evaluate }
+  intro bounded
+  rewrite (evaluates_one_value again bounded) in ranV
+  exact ranV
+qed
+
+-- No numeral S :: i is at most 0.
+theorem nothing_after_zero_is_at_most_zero : forall i. not byTick(S :: i, 0)
+proof
+  intro i order
+  cases order as [levelO runO]
+  { contradiction }
+  { have early : before(S :: i, 0) {
+      exists levelO
+      exact runO
+    }
+    exact none_before_zero[S :: i] early
+  }
+qed
+
+-- e precedes itself in no notation.
+theorem precedes_itself_otherwise : forall e. exists w. returns2(precedes, e, e, w) /\ not (w = True)
+proof
+  intro e
+  cases precedes_returns[e, e] as [w ran]
+  exists w
+  split { exact ran }
+  { intro same
+    rewrite same in ran
+    exact nothing_is_below_itself[e] ran
+  }
+qed
+
+-- A notation e :: ys of at most n forks is no greater than e taken n times.
+theorem a_notation_is_no_greater_than_its_first_exponent_taken_its_forks_times :
+  forall ys e n m q.
+    ordinal(e :: ys) -> numeral(n) -> returns2(size, e :: ys, 0, m) -> byTick(m, n)
+    -> returns2(copies, e, n, q) -> e :: ys = q \/ below(e :: ys, q)
+proof
+  intro ys
+  induction ys as head tail forHead forTail
+  { intro e n m q eysOk isN
+    cases the_parts_of_an_ordinal eysOk as [eOk ysOk bounded]
+    cases ysOk as [levelY testingY]
+    symex testingY depth 4 opaque isOrdinal
+    cases size_grows[e, 0] first_tick as [m1 ranM1 isM1 zeroM1]
+    have again : returns2(size, [e], 0, S :: m1) { evaluate }
+    intro ranM mn made
+    rewrite (evaluates_one_value ranM again) in mn
+    cases tick_cases isN as [n1 shape n1Ok]
+    { rewrite h in mn
+      exfalso
+      exact nothing_after_zero_is_at_most_zero[m1] mn
+    }
+    { cases copies_returns[n1, e] as [q1 made1]
+      have againQ : returns2(copies, e, S :: n1, e :: q1) { evaluate }
+      rewrite shape in made
+      rewrite (evaluates_one_value made againQ)
+      cases a_tree_is_a_pair_or_not[q1] as [g gs isQ1]
+      { rewrite isQ1
+        cases precedes_itself_otherwise[e] as [w ranSelf notSelf]
+        right
+        evaluate
+      }
+      { cases copies_of_an_ordinal[n1, e] eOk as [q2 made2 q2Ok q2Bounds]
+        rewrite (evaluates_one_value made2 made1) in q2Ok
+        cases q2Ok as [levelQ testingQ]
+        symex testingQ depth 4 opaque isOrdinal
+        left
+        reflexivity
+      }
+    }
+  }
+  { intro e n m q eysOk isN
+    cases the_parts_of_an_ordinal eysOk as [eOk ysOk bounded]
+    cases the_parts_of_an_ordinal ysOk as [headOk tailOk bounded2]
+    cases size_grows[tail, 0] first_tick as [m0 ranM0 isM0 zeroM0]
+    cases size_grows[head, m0] isM0 as [m3 ranM3 isM3 m0m3]
+    have ranM1 : returns2(size, head :: tail, 0, S :: m3) { evaluate }
+    have isM1 := next_tick isM3
+    cases size_grows[e, S :: m3] isM1 as [m2 ranM2 isM2 m1m2]
+    have again : returns2(size, e :: head :: tail, 0, S :: m2) { evaluate }
+    intro ranM mn made
+    rewrite (evaluates_one_value ranM again) in mn
+    cases tick_cases isN as [n1 shape n1Ok]
+    { rewrite h in mn
+      exfalso
+      exact nothing_after_zero_is_at_most_zero[m2] mn
+    }
+    { rewrite shape in mn
+      have m2n1 := by_tick_on_predecessors mn
+      have m1n1 := ticks_compose isM1 isM2 n1Ok m1m2 m2n1
+      cases copies_returns[n1, e] as [q1 made1]
+      have againQ : returns2(copies, e, S :: n1, e :: q1) { evaluate }
+      rewrite shape in made
+      rewrite (evaluates_one_value made againQ)
+      cases precedes_itself_otherwise[e] as [w ranSelf notSelf]
+      by_cases head = e as same
+      { rewrite same in ysOk
+        rewrite same in ranM1
+        cases forTail[e, n1, S :: m3, q1] ysOk n1Ok ranM1 m1n1 made1 as [equal lower]
+        { left
+          rewrite same
+          rewrite h
+          reflexivity
+        }
+        { right
+          rewrite same
+          evaluate
+        }
+      }
+      { have headBelow := what_bounds_says[e, head, tail] same bounded
+        cases tick_cases n1Ok as [n2 shape2 n2Ok]
+        { rewrite h in m1n1
+          exfalso
+          exact nothing_after_zero_is_at_most_zero[m3] m1n1
+        }
+        { cases copies_returns[n2, e] as [q2 made2]
+          have againQ1 : returns2(copies, e, S :: n2, e :: q2) { evaluate }
+          rewrite shape2 in made1
+          rewrite (evaluates_one_value made1 againQ1)
+          right
+          evaluate
+        }
+      }
+    }
+  }
+qed
+
+theorem what_is_below_a_pair :
+  forall y ys x xs. below(y :: ys, x :: xs) -> below(y, x) \/ (y = x /\ below(ys, xs))
+proof
+  intro y ys x xs
+  cases precedes_returns[x, y] as [w1 ran1]
+  by_cases w1 = True as isW1
+  { intro under
+    left
+    rewrite isW1 in ran1
+    exact ran1
+  }
+  { by_cases y = x as same
+    { rewrite same in ran1
+      rewrite same
+      cases precedes_returns[xs, ys] as [w2 ran2]
+      have again : returns2(precedes, x :: ys, x :: xs, w2) { evaluate }
+      intro under
+      rewrite (evaluates_one_value again under) in ran2
+      right
+      split { reflexivity } { exact ran2 }
+    }
+    { have again : returns2(precedes, y :: ys, x :: xs, False) { evaluate }
+      intro under
+      have never := evaluates_one_value again under
+      contradiction
+    }
+  }
+qed
+
+theorem zero_is_at_most_every_notation : forall c. ordinal(c) -> Nil = c \/ below(Nil, c)
+proof
+  intro c cOk
+  cases a_tree_is_a_pair_or_not[c] as [z zs isC]
+  { right
+    rewrite isC
+    exact zero_is_below_what_has_an_exponent[z, zs]
+  }
+  { cases cOk as [levelC testingC]
+    symex testingC depth 4 opaque isOrdinal
+    left
+    reflexivity
+  }
+qed
+
+theorem nothing_is_after_what_is_before_it :
+  forall i j. numeral(i) -> numeral(j) -> before(i, j) -> not byTick(j, i)
+proof
+  intro i j isI isJ early later
+  exact no_tick_precedes_itself[i] isI (below_then_no_greater[i, j, i] isI isJ isI early later)
+qed
+
+-- Each part of y :: ys has fewer forks.
+theorem the_parts_have_fewer_forks :
+  forall y ys m.
+    returns2(size, y :: ys, 0, m)
+    -> exists m0 my.
+         returns2(size, ys, 0, m0) /\ returns2(size, y, 0, my) /\ numeral(m0) /\ numeral(my)
+         /\ numeral(m) /\ before(m0, m) /\ before(my, m)
+proof
+  intro y ys
+  cases size_grows[ys, 0] first_tick as [m0 ran0 isM0 zeroM0]
+  cases size_grows[y, m0] isM0 as [m1 ran1 isM1 m0m1]
+  cases size_is_monotone[y, 0, m0] first_tick isM0 zeroM0 as [my m2 ranMy ranM2 isMy isM2 mym2]
+  rewrite (evaluates_one_value ranM2 ran1) in mym2
+  have again : returns2(size, y :: ys, 0, S :: m1) { evaluate }
+  intro m ranM
+  rewrite (evaluates_one_value ranM again)
+  exists m0 my
+  split { exact ran0 }
+  { split { exact ranMy }
+    { split { exact isM0 }
+      { split { exact isMy }
+        { split { exact next_tick isM1 }
+          { split { exact through_then_before isM0 isM1 m0m1 }
+            { exact through_then_before isMy isM1 mym2 }
+          }
+        }
+      }
+    }
+  }
+qed
+
+-- What is below b and has at most n forks is no greater than b at n.
+theorem what_is_below_is_at_most_where_it_steps :
+  forall b a n m.
+    ordinal(b) -> ordinal(a) -> numeral(n) -> below(a, b) -> returns2(size, a, 0, m) -> byTick(m, n)
+    -> exists c. returns2(lowered, b, n, c) /\ (a = c \/ below(a, c))
+proof
+  intro b
+  induction b as head tail forHead forTail
+  { intro a n m bOk aOk isN under
+    cases bOk as [levelB testingB]
+    symex testingB depth 4 opaque isOrdinal
+    exfalso
+    exact nothing_is_below_zero[a] under
+  }
+  { intro a n m bOk aOk isN under ranM mn
+    cases the_parts_of_an_ordinal bOk as [headOk tailOk bounded]
+    cases a_tree_is_a_pair_or_not[a] as [y ys isA]
+    { rewrite isA in aOk
+      rewrite isA in under
+      rewrite isA in ranM
+      rewrite isA
+      cases the_parts_of_an_ordinal aOk as [yOk ysOk aBounded]
+      cases the_parts_have_fewer_forks[y, ys, m] ranM as [m0 my ranM0 ranMy isM0 isMy isM m0m mym]
+      have m0n : byTick(m0, n) {
+        right
+        exact below_then_no_greater[m0, m, n] isM0 isM isN m0m mn
+      }
+      have myn : byTick(my, n) {
+        right
+        exact below_then_no_greater[my, m, n] isMy isM isN mym mn
+      }
+      cases a_tree_is_a_pair_or_not[tail] as [f fs isTail]
+      { cases what_is_below_a_pair[y, ys, head, tail] under as [headUnder sameAndUnder]
+        { cases lowered_returns[tail, n] as [c2 ranC2]
+          have whole : returns2(lowered, head :: tail, n, head :: c2) {
+            rewrite isTail
+            rewrite isTail in ranC2
+            evaluate
+          }
+          exists (head :: c2)
+          split { exact whole }
+          { right
+            evaluate
+          }
+        }
+        { cases forTail[ys, n, m0] tailOk ysOk isN sameAndUnder ranM0 m0n as [c2 ranC2 near]
+          have whole : returns2(lowered, head :: tail, n, head :: c2) {
+            rewrite isTail
+            rewrite isTail in ranC2
+            evaluate
+          }
+          exists (head :: c2)
+          split { exact whole }
+          { rewrite headUnder
+            cases near as [equal lower]
+            { left
+              rewrite near1
+              reflexivity
+            }
+            { right
+              cases precedes_itself_otherwise[head] as [w ranSelf notSelf]
+              evaluate
+            }
+          }
+        }
+      }
+      { cases tailOk as [levelT testingT]
+        symex testingT depth 4 opaque isOrdinal
+        cases what_is_below_a_pair[y, ys, head, Nil] under as [headUnder sameAndUnder]
+        { have yBelow : below(y, head) {
+            exists headUnder
+            exact sameAndUnder
+          }
+          cases a_tree_is_a_pair_or_not[head] as [z zs isHead]
+          { cases forHead[y, n, my] headOk yOk isN yBelow ranMy myn as [c1 ranC1 near]
+            cases isSuccessor_returns[head] as [headW ranU]
+            have headPair : exists p ps. head = p :: ps {
+              exists z zs
+              exact isHead
+            }
+            by_cases headW = True as headSucc
+            { rewrite headSucc in ranU
+              cases copies_returns[n, c1] as [q madeQ]
+              have whole : returns2(lowered, [head], n, q) {
+                rewrite isHead
+                rewrite isHead in ranU
+                rewrite isHead in ranC1
+                evaluate
+              }
+              exists q
+              split { exact whole }
+              { cases near as [equal lower]
+                { rewrite near1
+                  rewrite near1 in aOk
+                  rewrite near1 in ranM
+                  exact a_notation_is_no_greater_than_its_first_exponent_taken_its_forks_times[ys, c1, n, m, q]
+                    aOk isN ranM mn madeQ
+                }
+                { cases tick_cases isN as [n1 shape n1Ok]
+                  { rewrite h1 in mn
+                    rewrite h1 in isN
+                    exfalso
+                    exact none_before_zero[m0] (below_then_no_greater[m0, m, 0] isM0 isM isN m0m mn)
+                  }
+                  { cases copies_returns[n1, c1] as [q1 made1]
+                    have againQ : returns2(copies, c1, S :: n1, c1 :: q1) { evaluate }
+                    rewrite shape in madeQ
+                    rewrite (evaluates_one_value madeQ againQ)
+                    right
+                    evaluate
+                  }
+                }
+              }
+            }
+            { have whole : returns2(lowered, [head], n, [c1]) {
+                rewrite isHead
+                rewrite isHead in ranU
+                rewrite isHead in ranC1
+                evaluate
+              }
+              exists [c1]
+              split { exact whole }
+              { cases near as [equal lower]
+                { exfalso
+                  cases a_limit_steps_down_to_at_least_n_forks[head, n, headW, c1]
+                    headOk isN headPair ranU headSucc ranC1
+                    as [mf ranMf isMf nmf]
+                  rewrite near1 in ranMy
+                  rewrite (evaluates_one_value ranMy ranMf) in mym
+                  exact nothing_is_after_what_is_before_it[mf, n] isMf isN
+                    (below_then_no_greater[mf, m, n] isMf isM isN mym mn) nmf
+                }
+                { right
+                  evaluate
+                }
+              }
+            }
+          }
+          { cases headOk as [levelH testingH]
+            symex testingH depth 4 opaque isOrdinal
+            exfalso
+            exact nothing_is_below_zero[y] yBelow
+          }
+        }
+        { exfalso
+          exact nothing_is_below_zero[ys] sameAndUnder
+        }
+      }
+    }
+    { cases aOk as [levelA testingA]
+      symex testingA depth 4 opaque isOrdinal
+      cases lowering_goes_below[n, head :: tail] bOk as [c ranC cOk cBelow]
+      exists c
+      split { exact ranC } { exact zero_is_at_most_every_notation[c] cOk }
+    }
+  }
+qed
+
+-- What is below b and has at most n forks is reached from b by steps at
+-- n: by induction on the steps b takes down to 0.
+theorem what_is_below_is_reached_by_steps_at_least_its_forks :
+  forall j b a n m.
+    numeral(j) -> ordinal(b) -> numeral(n) -> returns3(stepsDown, b, n, j, Nil)
+    -> ordinal(a) -> below(a, b) -> returns2(size, a, 0, m) -> byTick(m, n) -> reached(a, b, n)
+proof
+  intro j
+  induction j as head tail forHead forTail
+  { intro b a n m isJ bOk isN ran aOk under
+    cases isJ as [levelJ testingJ]
+    symex testingJ depth 4 opaque isNumber
+    cases ran as [level running]
+    symex running depth 4 opaque stepsDown
+    exfalso
+    exact nothing_is_below_zero[a] under
+  }
+  { intro b a n m isJ bOk isN
+    cases tick_cases isJ as [prev shape tailOk]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead
+      rewrite <- isTail in tailOk
+      cases lowering_goes_below[n, b] bOk as [c ranC cOk cBelow]
+      cases stepsDown_returns[tail, c, n] as [d ranD]
+      have again : returns3(stepsDown, b, n, S :: tail, d) { evaluate }
+      intro ran aOk under ranM mn
+      rewrite (evaluates_one_value again ran) in ranD
+      cases what_is_below_is_at_most_where_it_steps[b, a, n, m] bOk aOk isN under ranM mn
+        as [c2 ranC2 near]
+      rewrite (evaluates_one_value ranC2 ranC) in near
+      cases near as [equal lower]
+      { rewrite near1
+        exact what_is_reached_after_one_step_is_reached[b, n, c, c] ranC (each_is_reached_from_itself[c, n])
+      }
+      { have lowerBelow : below(a, c) {
+          exists equal
+          exact lower
+        }
+        exact what_is_reached_after_one_step_is_reached[b, n, c, a] ranC
+          (forTail[c, a, n, m] tailOk cOk isN ranD aOk lowerBelow ranM mn)
+      }
+    }
+  }
+qed
+
+theorem every_notation_is_below_a_tower :
+  forall a. ordinal(a) -> exists k t. numeral(k) /\ returns1(tower, k, t) /\ below(a, t)
+proof
+  intro a
+  induction a as head tail forHead forTail
+  { intro aOk
+    exists (S :: 0) [Nil]
+    split { evaluate } { split { evaluate } { evaluate } }
+  }
+  { intro aOk
+    cases the_parts_of_an_ordinal aOk as [headOk tailOk bounded]
+    cases forHead headOk as [height lower isHeight ran isUnder]
+    exists (S :: height) [lower]
+    split { exact next_tick isHeight } { split { evaluate } { evaluate } }
+  }
+qed
+
+-- For a below the tower of height k, H_a(n) ≤ H_ε₀(n) for every n at
+-- least 1, k and the forks of a.
+theorem the_hardy_function_at_epsilon_zero_is_eventually_above_every_one_below_it :
+  forall a k t m n.
+    ordinal(a) -> numeral(k) -> returns1(tower, k, t) -> below(a, t) -> returns2(size, a, 0, m)
+    -> numeral(n) -> (exists i. n = S :: i) -> byTick(k, n) -> byTick(m, n)
+    -> exists r s.
+         returns2(hardy, a, n, r) /\ returns1(hardyAtEpsilonZero, n, s) /\ numeral(r) /\ numeral(s)
+         /\ byTick(r, s)
+proof
+  intro a k t m n aOk isK ranT under ranM isN positive kn mn
+  cases a_tower_is_an_ordinal[k] as [t2 ranT2 tOk]
+  rewrite (evaluates_one_value ranT2 ranT) in tOk
+  cases every_notation_descends_to_zero[t, n] tOk isN as [j isJ ranJ]
+  have reachA :=
+    what_is_below_is_reached_by_steps_at_least_its_forks[j, t, a, n, m] isJ tOk isN ranJ aOk under ranM mn
+  cases a_tower_is_an_ordinal[n] as [u ranU uOk]
+  have reachT := a_lower_tower_is_reached_from_a_higher[k, n, n, t, u] isK isN isN positive kn ranT ranU
+  have reach := reaching_is_transitive[u, t, a, n] reachA reachT
+  have same : byTick(n, n) { left reflexivity }
+  cases hardy_dominates_where_it_reaches[u, a, n, n] uOk isN isN reach same as [r s ranR ranS isR isS rs]
+  exists r s
+  split { exact ranR } { split { evaluate } { split { exact isR } { split { exact isS } { exact rs } } } }
+qed
+
+-- Every a below ε₀ has such a k and such forks.
+theorem the_hardy_function_at_epsilon_zero_eventually_dominates_below_epsilon_zero :
+  forall a.
+    ordinal(a)
+    -> exists k m.
+         numeral(k) /\ numeral(m) /\ returns2(size, a, 0, m)
+         /\ (forall n.
+               numeral(n) -> (exists i. n = S :: i) -> byTick(k, n) -> byTick(m, n)
+               -> exists r s.
+                    returns2(hardy, a, n, r) /\ returns1(hardyAtEpsilonZero, n, s) /\ byTick(r, s))
+proof
+  intro a aOk
+  cases every_notation_is_below_a_tower[a] aOk as [k t isK ranT under]
+  cases size_grows[a, 0] first_tick as [m ranM isM zeroM]
+  exists k m
+  split { exact isK }
+  { split { exact isM }
+    { split { exact ranM }
+      { intro n isN positive kn mn
+        cases the_hardy_function_at_epsilon_zero_is_eventually_above_every_one_below_it[a, k, t, m, n]
+          aOk isK ranT under ranM isN positive kn mn
+          as [r s ranR ranS isR isS rs]
+        exists r s
+        split { exact ranR } { split { exact ranS } { exact rs } }
+      }
+    }
+  }
+qed
