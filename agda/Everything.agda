@@ -69,6 +69,8 @@ import Shared.Difference.Copy
 import Shared.Difference.Examples
 import Shared.Difference.Finite
 import Shared.Difference.Histories
+import Shared.Difference.Levels.Classes
+import Shared.Difference.Levels.Presentation
 import Shared.Difference.Matrix
 import Shared.Difference.Omega.Arrays
 import Shared.Difference.Omega.Classes

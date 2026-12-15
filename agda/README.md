@@ -55,6 +55,9 @@ by a constant, and [PX/Cells](Shared/Difference/Omega/PX/Cells.agda) gives the p
 parts of the forward translation as PX programs.
 [Histories](Shared/Difference/Histories.agda) and
 [Budget](Shared/Difference/Budget.agda) check parts of the [presentation arguments](../astra-notes/PRESENTATIONS.md).
+[Levels/Presentation](Shared/Difference/Levels/Presentation.agda) defines level α of the hierarchy for an
+ordinal given by a presentation, and [Levels/Classes](Shared/Difference/Levels/Classes.agda) the two classes
+there; at the natural presentation of ω both are those above.
 
 ## Checking it
 
