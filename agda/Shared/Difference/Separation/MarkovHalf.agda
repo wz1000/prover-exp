@@ -29,7 +29,7 @@ module Shared.Difference.Separation.MarkovHalf (N : Numbering)
 
 open Numbering N hiding (fix; fixed; Point; report; grows)
 open import Shared.Difference.Separation.Construction N tokens family bound
-open import Shared.Difference.Separation.Locality N tokens family bound using (made-mono; count-mono)
+open import Shared.Difference.Separation.Locality N tokens family bound using (made-mono; count-mono; module Moves)
 open import Shared.Difference.Separation.Markers N tokens family bound
 open import Shared.Difference.Separation.Objects N tokens obs tokens-obs family bound
 open import Shared.Difference.Separation.KHalf N tokens obs tokens-obs family bound
@@ -55,6 +55,7 @@ open import Data.List.Relation.Unary.Any using (Any; here; there)
 open import Data.Maybe using (just; nothing; maybe′)
 open import Data.Nat using (zero; suc; _+_; _*_; _∸_; _⊔_; _/_; _≤_; _<_; _≡ᵇ_; _<ᵇ_; _≤ᵇ_; z≤n; s≤s)
 import Data.Nat.Properties as ℕₚ
+import Data.Nat.DivMod as DivMod
 open import Data.Product using (Σ; ∃; _,_; proj₁; proj₂)
 open import Data.Sum using (_⊎_; inj₁; inj₂)
 open import Data.Unit using (tt)
@@ -91,6 +92,9 @@ private
 
   true≢false : true ≡ false → ⊥
   true≢false ()
+
+  zero≢suc : ∀ {n} → 0 ≡ suc n → ⊥
+  zero≢suc ()
 
   ∧-left : ∀ a {b} → a ∧ b ≡ true → a ≡ true
   ∧-left true _ = refl
@@ -463,3 +467,358 @@ module Budgeted (lem : Classical) (e : Code) (τ : ℕ) (follow : ∀ t τ′ �
     ; (no nl) → let c0 = trans (cong Track.changes (quiet t nl)) (proj₂ (budget t) nl) in
         (λ lt′ → let _ , _ , _ , sn , _ , ph = newMarker t τ (ℕₚ.≮⇒≥ nl , lt′) in launchBudget (suc t) (A (suc t)) sn ph c0) ,
         λ _ → c0 }
+
+  -- A change at a stage.
+  Changes : ℕ → Set
+  Changes t = changesAt (suc t) ≡ suc (changesAt t)
+
+  launchedAt : ∀ t → Changes t → τ < made (states t)
+  launchedAt t ch = case τ ℕₚ.<? made (states t) of λ
+    { (yes lt) → lt
+    ; (no nl) → ⊥-elim (ℕₚ.1+n≢n (sym (trans (sym (cong Track.changes (quiet t nl))) ch))) }
+
+  private
+    onTurn : ∀ {g b b′ c c′} → (∃ λ δ → Change g b b′ δ × c′ ≡ δ + c) → c′ ≡ suc c → g ≡ just (not b)
+    onTurn (_ , keep , e) ch = ⊥-elim (ℕₚ.1+n≢n (trans (sym ch) e))
+    onTurn (_ , turn g , e) ch = g
+
+    onSpent : ∀ φ d {x b b′ c c′} → (∃ λ δ → Change (guess φ x) b b′ δ × c′ ≡ δ + c) → c′ ≡ suc c →
+      1 ≤ allow φ d x b
+    onSpent φ d (_ , keep , e) ch = ⊥-elim (ℕₚ.1+n≢n (trans (sym ch) e))
+    onSpent φ d (_ , turn g , e) ch = spent φ d (turn g)
+
+  turned : ∀ t → Changes t → guess (phase (A t)) (shown t) ≡ just (not (bitAt t))
+  turned t ch = onTurn (changed t (launchedAt t ch)) ch
+
+  -- A change is paid by the budget of the rounds so far.
+  afterChange : ∀ t → Changes t → suc (changesAt t) ≤ capA (A t)
+  afterChange t ch = ℕₚ.≤-trans (subst (_≤ changesAt t + allow (phase (A t)) (dOf (A t)) (shown t) (bitAt t))
+      (ℕₚ.+-comm (changesAt t) 1)
+      (ℕₚ.+-monoʳ-≤ (changesAt t) (onSpent (phase (A t)) (dOf (A t)) (changed t lt) ch)))
+    (proj₁ (budget t) lt)
+    where lt = launchedAt t ch
+
+  private
+    guessTrue : ∀ x {v} → guess positive x ≡ just v → v ≡ true
+    guessTrue (one σ) refl = refl
+
+    notFalse : ∀ {b} → not b ≡ true → b ≡ false
+    notFalse {false} _ = refl
+
+    evenZero : ∀ c → c ≤ 1 → parity c ≡ false → c ≡ 0
+    evenZero zero _ _ = refl
+    evenZero (suc zero) _ ()
+    evenZero (suc (suc c)) (s≤s ()) _
+
+  -- Before the snapshot an index changes at most once, towards yes.
+  preFirst : ∀ t → snap (A t) ≡ nothing → Changes t → changesAt t ≡ 0
+  preFirst t sn ch = evenZero (changesAt t)
+    (ℕₚ.≤-pred (subst (suc (changesAt t) ≤_) (cong (maybe′ (λ S → capTo S (round (A t))) 2) sn) (afterChange t ch)))
+    (trans (sym (bit-parity e t)) (notFalse (guessTrue (shown t)
+      (subst (λ φ → guess φ (shown t) ≡ just (not (bitAt t))) (proj₂ (proj₁ (rounded t τ lt) sn)) (turned t ch)))))
+    where lt = launchedAt t ch
+
+  -- The budget of the rounds so far: two per round, one less for each designated round.
+  oneIf : Bool → ℕ
+  oneIf true = 1
+  oneIf false = 0
+
+  des : Snap → ℕ → ℕ
+  des S zero = 0
+  des S (suc j) = des S j + oneIf (desig S (suc j))
+
+  private
+    swap : ∀ a x b y → (a + x) + (b + y) ≡ (a + b) + (x + y)
+    swap a x b y = trans (ℕₚ.+-assoc a x (b + y)) (trans (cong (a +_) (trans (sym (ℕₚ.+-assoc x b y))
+      (trans (cong (_+ y) (ℕₚ.+-comm x b)) (ℕₚ.+-assoc b x y)))) (sym (ℕₚ.+-assoc a b (x + y))))
+
+    capOne : ∀ d → capOf d + oneIf d ≡ 2
+    capOne true = refl
+    capOne false = refl
+
+  capTo-des : ∀ S j → capTo S j + des S j ≡ suc j * 2
+  capTo-des S zero = refl
+  capTo-des S (suc j) = trans (swap (capTo S j) (capOf (desig S (suc j))) (des S j) (oneIf (desig S (suc j))))
+    (trans (cong₂ _+_ (capTo-des S j) (capOne (desig S (suc j)))) (ℕₚ.+-comm (suc j * 2) 2))
+
+  capTo-mono : ∀ S {j j′} → j ≤ j′ → capTo S j ≤ capTo S j′
+  capTo-mono S {j} {j′} le with ℕₚ.m≤n⇒m<n∨m≡n le
+  ... | inj₂ refl = ℕₚ.≤-refl
+  ... | inj₁ (s≤s {n = j″} lt) = ℕₚ.≤-trans (capTo-mono S lt) (ℕₚ.m≤m+n _ _)
+
+  des-mono : ∀ S {j j′} → j ≤ j′ → des S j ≤ des S j′
+  des-mono S {j} {j′} le with ℕₚ.m≤n⇒m<n∨m≡n le
+  ... | inj₂ refl = ℕₚ.≤-refl
+  ... | inj₁ (s≤s {n = j″} lt) = ℕₚ.≤-trans (des-mono S lt) (ℕₚ.m≤m+n _ _)
+
+  capTo-bound : ∀ S j → capTo S j ≤ suc j * 2
+  capTo-bound S j = subst (capTo S j ≤_) (capTo-des S j) (ℕₚ.m≤m+n _ _)
+
+  private
+    does-yes : ∀ {P : Set} (d : Dec P) → P → does d ≡ true
+    does-yes (yes _) _ = refl
+    does-yes (no n) p = ⊥-elim (n p)
+
+    block-div : ∀ p r n → r < suc n → (p * suc n + r) / suc n ≡ p
+    block-div p r n lt = trans (cong (_/ suc n) (ℕₚ.+-comm (p * suc n) r))
+      (trans (DivMod.+-distrib-/ r (p * suc n) (subst₂ (λ x y → x + y < suc n) (sym (DivMod.m<n⇒m%n≡m lt))
+        (sym (DivMod.m*n%n≡0 p (suc n))) (subst (_< suc n) (sym (ℕₚ.+-identityʳ r)) lt)))
+        (cong₂ _+_ (DivMod.m<n⇒m/n≡0 lt) (DivMod.m*n/n≡m p (suc n))))
+
+  -- An index of the early list is designated in a block of rounds.
+  designatedBlock : ∀ S p → nth (Snap.early S) p ≡ just e → ∀ r → r < suc (Snap.J S) * 2 →
+    r ≤ des S (p * (suc (Snap.J S) * 2) + r)
+  designatedBlock S p np zero _ = z≤n
+  designatedBlock S p np (suc r) lt = subst (λ j → suc r ≤ des S j) (sym (ℕₚ.+-suc (p * turns) r))
+    (subst (λ k → suc r ≤ des S (p * turns + r) + k) (sym (cong oneIf (does-yes (lem (Designated S (suc (p * turns + r))))
+      (subst (λ j → nth (Snap.early S) j ≡ just e) (sym (trans (cong (_/ turns) (sym (ℕₚ.+-suc (p * turns) r)))
+        (block-div p (suc r) (suc (Snap.J S * 2)) lt))) np))))
+      (subst (_≤ des S (p * turns + r) + 1) (ℕₚ.+-comm r 1)
+        (ℕₚ.+-monoˡ-≤ 1 (designatedBlock S p np r (ℕₚ.<-trans (ℕₚ.n<1+n r) lt)))))
+    where turns = suc (Snap.J S) * 2
+
+  -- So an early index's budget for the whole schedule is 2 N + 1.
+  earlyBound : ∀ S p → nth (Snap.early S) p ≡ just e → p < length (Snap.early S) →
+    capTo S (Snap.J S + pairsOf S) ≤ suc (pairsOf S * 2)
+  earlyBound S p np pm = ℕₚ.+-cancelʳ-≤ (suc (J * 2)) _ _
+    (ℕₚ.≤-trans (ℕₚ.+-monoʳ-≤ (capTo S (J + Np)) (ℕₚ.≤-trans (designatedBlock S p np (suc (J * 2)) ℕₚ.≤-refl)
+      (des-mono S inBlock)))
+      (ℕₚ.≤-reflexive (trans (capTo-des S (J + Np)) total)))
+    where
+      J = Snap.J S
+      Np = pairsOf S
+      turns = suc J * 2
+      inBlock : p * turns + suc (J * 2) ≤ J + Np
+      inBlock = ℕₚ.≤-trans (ℕₚ.<⇒≤ (ℕₚ.+-monoʳ-< (p * turns) ℕₚ.≤-refl))
+        (ℕₚ.≤-trans (subst (_≤ length (Snap.early S) * turns) (ℕₚ.+-comm turns (p * turns)) (ℕₚ.*-monoˡ-≤ turns pm))
+          (ℕₚ.m≤n+m Np J))
+      total : suc (J + Np) * 2 ≡ suc (Np * 2) + suc (J * 2)
+      total = cong suc (trans (cong suc (trans (ℕₚ.*-distribʳ-+ 2 J Np) (ℕₚ.+-comm (J * 2) (Np * 2))))
+        (sym (ℕₚ.+-suc (Np * 2) (J * 2))))
+
+  -- A launched attempt keeps its marker.
+  markerSame : ∀ {t u} → τ < made (states t) → t ≤ u → marker (A u) ≡ marker (A t)
+  markerSame {t} {u} lt le with ℕₚ.m≤n⇒m<n∨m≡n le
+  ... | inj₂ refl = refl
+  ... | inj₁ (s≤s {n = u′} tu) = trans (marker-step u′ τ (ℕₚ.<-≤-trans lt (made-mono tu))) (markerSame lt tu)
+
+  markerAt : ∀ {t u} → τ < made (states t) → τ < made (states u) → marker (A u) ≡ marker (A t)
+  markerAt {t} {u} lt lu = case ℕₚ.≤-total t u of λ
+    { (inj₁ tu) → markerSame lt tu
+    ; (inj₂ ut) → sym (markerSame lu ut) }
+
+  private
+    flip² : ∀ c → flip (flip c) ≡ c
+    flip² zero = refl
+    flip² (suc zero) = refl
+
+    bit-even : ∀ n → O.bit (n * 2) ≡ zero
+    bit-even zero = refl
+    bit-even (suc n) = trans (flip² (O.bit (n * 2))) (bit-even n)
+
+  colourKey : ∀ c {k} → Built.keyOf c ≡ k → Built.colour c ≡ O.bit (O.offset k)
+  colourKey c eq = cong (λ k → O.bit (O.offset k)) eq
+
+  bit-sub : ∀ n k → k ≤ n * 2 → O.bit (n * 2 ∸ k) ≡ O.bit k
+  bit-sub zero zero _ = refl
+  bit-sub (suc n) zero _ = bit-even (suc n)
+  bit-sub (suc n) (suc zero) _ = cong flip (bit-even n)
+  bit-sub (suc n) (suc (suc k)) (s≤s (s≤s le)) = trans (bit-sub n k le) (sym (flip² (O.bit k)))
+
+  -- The stage of τ's snapshot.
+  SnapshotAt : ℕ → Set
+  SnapshotAt t₀ = τ < made (states t₀) × Step.snapping (states t₀) t₀ τ ≡ true
+
+  -- A snapshot is taken at some stage.
+  snapTaken : ∀ t {S} → τ < made (states t) → snap (A t) ≡ just S → ∃ λ u → u < t × SnapshotAt u
+  snapTaken zero ()
+  snapTaken (suc t) {S} lt sn = case oldOrNew t τ lt of λ
+    { (inj₁ old) → byBool (Step.snapping (states t) t τ)
+        (λ sp → t , ℕₚ.≤-refl , old , sp)
+        (λ ns → let u , ut , su = snapTaken t old (trans (sym (Moves.snap-kept (states t) t τ ns))
+                      (trans (cong snap (sym (Facts.attempts′-old (states t) t old))) sn))
+                in u , ℕₚ.m≤n⇒m≤1+n ut , su)
+    ; (inj₂ new) → let _ , _ , _ , ns , _ = newMarker t τ new in ⊥-elim (nothing≢just (trans (sym ns) sn)) }
+
+  -- A change comes from a prediction other than the bit.
+  changeData : ∀ t → Changes t → ∃ λ v → predicts e t ≡ just v × v ≡ not (bitAt t)
+  changeData t ch = case tracked-step e t of λ
+    { (inj₁ eq) → ⊥-elim (ℕₚ.1+n≢n (sym (trans (sym (cong Track.changes eq)) ch)))
+    ; (inj₂ (v , p , vn , _)) → v , p , vn }
+
+  -- And reports the next rank of the attempt's list.
+  reportsIssued : ∀ t → Changes t → index e t ≡ issued (A t) e (changesAt t)
+  reportsIssued t ch = let v , p , vn = changeData t ch
+                           τ′ , ft , eq = index-change e t p vn
+    in subst (λ x → index e t ≡ issued (attempts (states t) x) e (changesAt t)) (follow t τ′ ft) eq
+
+  snapPersist : ∀ {t u S} → τ < made (states t) → t ≤ u → snap (A t) ≡ just S → snap (A u) ≡ just S
+  snapPersist {t} {u} lt le sn with ℕₚ.m≤n⇒m<n∨m≡n le
+  ... | inj₂ refl = sn
+  ... | inj₁ (s≤s {n = u′} tu) = snapSame u′ τ (ℕₚ.<-≤-trans lt (made-mono tu)) (snapPersist lt tu sn)
+
+  private
+    ∈-nth : ∀ {X : Set} (xs : List X) {x} → x ∈ xs → ∃ λ p → nth xs p ≡ just x × p < length xs
+    ∈-nth (y ∷ ys) (here refl) = 0 , refl , s≤s z≤n
+    ∈-nth (y ∷ ys) (there m) = let p , np , pl = ∈-nth ys m in suc p , np , s≤s pl
+
+    below2 : ∀ n x → suc x ≤ n → n ∸ suc x < n
+    below2 n x le = ℕₚ.∸-monoʳ-< {m = n} {n = suc x} {o = 0} (s≤s z≤n) le
+
+  -- What every change reports.
+  Ranked : Set
+  Ranked = ∃ λ (rank : ℕ → ℕ) →
+    (∀ t → Changes t → index e t ≡ just (rank (changesAt t))) ×
+    (∀ t₁ t₂ → Changes t₁ → Changes t₂ → changesAt t₂ ≡ suc (changesAt t₁) →
+      Built.keyOf (rank (changesAt t₂)) O.≺ Built.keyOf (rank (changesAt t₁))) ×
+    (∀ t → Changes t → Built.colour (rank (changesAt t)) ≡ O.bit (suc (changesAt t)))
+
+  -- An attempt that never takes its snapshot: one change, to its odd marker.
+  module Unsnapped (never : ¬ ∃ SnapshotAt) (L₀ : ℕ) (lL : τ < made (states L₀)) where
+    M₀ = marker (A L₀)
+
+    nosnap : ∀ t → τ < made (states t) → snap (A t) ≡ nothing
+    nosnap t lt = byMaybe (snap (A t)) refl
+      where
+        byMaybe : ∀ m → snap (A t) ≡ m → snap (A t) ≡ nothing
+        byMaybe nothing eq = eq
+        byMaybe (just S) eq = let u , _ , su = snapTaken t lt eq in ⊥-elim (never (u , su))
+
+    zeroAt : ∀ t → Changes t → changesAt t ≡ 0
+    zeroAt t ch = preFirst t (nosnap t (launchedAt t ch)) ch
+
+    ranked : Ranked
+    ranked = (λ _ → suc M₀) , reports , (λ t₁ t₂ _ ch₂ eq → ⊥-elim (zero≢suc (trans (sym (zeroAt t₂ ch₂)) eq))) , colours
+      where
+        reports : ∀ t → Changes t → index e t ≡ just (suc M₀)
+        reports t ch = trans (reportsIssued t ch) (trans (cong (issued (A t) e) (zeroAt t ch))
+          (trans (issued-pre (A t) e (nosnap t lt)) (cong (λ m → just (suc m)) (markerAt {L₀} {t} lL lt))))
+          where lt = launchedAt t ch
+
+        colours : ∀ t → Changes t → Built.colour (suc M₀) ≡ O.bit (suc (changesAt t))
+        colours t ch = trans (colourKey (suc M₀) (proj₁ (proj₂ (keyed L₀ τ lL))))
+          (cong (λ c → O.bit (suc c)) (sym (zeroAt t ch)))
+
+  -- An attempt that takes its snapshot at t₀: the early or the late list.
+  module Snapped (t₀ : ℕ) (at₀ : SnapshotAt t₀) where
+    lt₀ = proj₁ at₀
+    i₀ = req (A t₀)
+    acts₀ : Acts i₀ t₀
+    acts₀ = Moves.snapping-acts (states t₀) t₀ (proj₂ at₀) refl
+    cur₀ : current (states t₀) i₀ ≡ just τ
+    cur₀ = Moving.isCurrent-elim (states t₀) t₀ τ (∧-left (Step.isCurrent (states t₀) t₀ τ) (proj₂ at₀))
+
+    open SnapKeys i₀ τ t₀ acts₀ cur₀
+
+    early : Bool
+    early = len e ≤ᵇ t₀
+
+    rankBy : Bool → ℕ → ℕ
+    rankBy true = rankE M Sn
+    rankBy false = rankL Sn
+
+    afterSnap : ∀ t → t₀ < t → snap (A t) ≡ just Sn
+    afterSnap t lt = snapPersist (ℕₚ.<-≤-trans lt₀ (made-mono (ℕₚ.n≤1+n t₀))) lt
+      (trans (cong snap (Facts.attempts′-old (states t₀) t₀ lt₀)) (cong snap (Moves.moved-snapping (states t₀) t₀ τ (proj₂ at₀))))
+
+    beforeSnap : ∀ t → t ≤ t₀ → τ < made (states t) → snap (A t) ≡ nothing
+    beforeSnap t le lt = byMaybe (snap (A t)) refl
+      where
+        byMaybe : ∀ m → snap (A t) ≡ m → snap (A t) ≡ nothing
+        byMaybe nothing eq = eq
+        byMaybe (just S) eq = ⊥-elim (nothing≢just (trans (sym unsnapped₀) (snapPersist lt le eq)))
+
+    -- A change before the snapshot is the first, by an early index.
+    pre : ∀ t → Changes t → t ≤ t₀ → changesAt t ≡ 0 × early ≡ true
+    pre t ch le = preFirst t (beforeSnap t le (launchedAt t ch)) ch ,
+      fromT (ℕₚ.≤⇒≤ᵇ (ℕₚ.≤-trans (proj₁ (proj₂ (proj₂ (predicts-just e t (proj₁ (proj₂ (changeData t ch))))))) le))
+
+    -- A change after it finds a rank in the list.
+    post : ∀ t → Changes t → t₀ < t → (early ≡ true → changesAt t ≤ pairsOf Sn * 2) ×
+      (early ≡ false → changesAt t < roundsOf Sn * 2)
+    post t ch lt = (λ ee → let p , np , pm = ∈-nth (Snap.early Sn) (listed t₀ e (ℕₚ.≤ᵇ⇒≤ (len e) t₀ (subst T (sym ee) tt)))
+                             in ℕₚ.≤-pred (ℕₚ.≤-trans spentAll (earlyBound Sn p np pm))) ,
+      (λ _ → ℕₚ.≤-trans spentAll (capTo-bound Sn (J + Np)))
+      where
+        sn = afterSnap t lt
+        r< : round (A t) < roundsOf Sn
+        r< = proj₂ (rounded t τ (launchedAt t ch)) Sn sn
+        spentAll : suc (changesAt t) ≤ capTo Sn (J + Np)
+        spentAll = ℕₚ.≤-trans (subst (suc (changesAt t) ≤_) (capA≡ (A t) sn) (afterChange t ch))
+          (capTo-mono Sn (ℕₚ.≤-pred r<))
+
+    countBound : ∀ t → Changes t → (early ≡ true → changesAt t ≤ pairsOf Sn * 2) × (early ≡ false → changesAt t < roundsOf Sn * 2)
+    countBound t ch = case ℕₚ.≤-<-connex t t₀ of λ
+      { (inj₁ le) → let c0 , ee = pre t ch le in (λ _ → subst (_≤ _) (sym c0) z≤n) , (λ ef → ⊥-elim (true≢false (trans (sym ee) ef)))
+      ; (inj₂ lt) → post t ch lt }
+
+    M≡ : ∀ t → τ < made (states t) → marker (A t) ≡ M
+    M≡ t lt = markerAt {t₀} {t} lt₀ lt
+
+    reports : ∀ t → Changes t → index e t ≡ just (rankBy early (changesAt t))
+    reports t ch = trans (reportsIssued t ch) (case ℕₚ.≤-<-connex t t₀ of λ
+      { (inj₁ le) → let c0 , ee = pre t ch le in
+          subst (λ b → issued (A t) e (changesAt t) ≡ just (rankBy b (changesAt t))) (sym ee)
+            (trans (cong (issued (A t) e) c0) (trans (issued-pre (A t) e (beforeSnap t le lt))
+              (trans (cong (λ m → just (suc m)) (M≡ t lt)) (cong (λ c → just (rankE M Sn c)) (sym c0)))))
+      ; (inj₂ after) → byBool early
+          (λ ee → subst (λ b → issued (A t) e (changesAt t) ≡ just (rankBy b (changesAt t))) (sym ee)
+            (trans (issued-early (A t) e Sn (changesAt t) (afterSnap t after) ee (s≤s (ℕₚ.m≤n⇒m≤1+n (proj₁ (post t ch after) ee))))
+              (cong (λ m → just (rankE m Sn (changesAt t))) (M≡ t lt))))
+          (λ ef → subst (λ b → issued (A t) e (changesAt t) ≡ just (rankBy b (changesAt t))) (sym ef)
+            (issued-late (A t) e Sn (changesAt t) (afterSnap t after) ef (proj₂ (post t ch after) ef))) })
+      where
+        lt = launchedAt t ch
+
+    private
+      k₀ = proj₁ (keyed t₀ τ lt₀)
+      k₁ = proj₁ (proj₂ (keyed t₀ τ lt₀))
+
+    fallsE : ∀ c → suc c ≤ pairsOf Sn * 2 → Built.keyOf (rankE M Sn (suc c)) O.≺ Built.keyOf (rankE M Sn c)
+    fallsE zero _ = subst₂ O._≺_ (sym k₀) (sym k₁) (O.offsets (s≤s z≤n))
+    fallsE (suc zero) le = subst₂ O._≺_ (sym (lowKey (pairsOf Sn * 2 ∸ 1) (below2 _ 0 (ℕₚ.≤-trans (s≤s z≤n) le))))
+      (sym k₀) O.tiers
+    fallsE (suc (suc k)) le = subst₂ O._≺_
+      (sym (lowKey (pairsOf Sn * 2 ∸ suc (suc k)) (below2 _ (suc k) (ℕₚ.≤-trans (ℕₚ.n≤1+n _) le))))
+      (sym (lowKey (pairsOf Sn * 2 ∸ suc k) (below2 _ k (ℕₚ.≤-trans (ℕₚ.≤-trans (ℕₚ.n≤1+n _) (ℕₚ.n≤1+n _)) le))))
+      (O.offsets (ℕₚ.∸-monoʳ-< (ℕₚ.n<1+n (suc k)) (ℕₚ.≤-trans (ℕₚ.n≤1+n _) le)))
+
+    fallsL : ∀ c → suc c < roundsOf Sn * 2 → Built.keyOf (rankL Sn (suc c)) O.≺ Built.keyOf (rankL Sn c)
+    fallsL c lt = subst₂ O._≺_ (sym (lateKey (roundsOf Sn * 2 ∸ suc (suc c)) (below2 _ (suc c) lt)))
+      (sym (lateKey (roundsOf Sn * 2 ∸ suc c) (below2 _ c (ℕₚ.<⇒≤ lt))))
+      (O.offsets (ℕₚ.∸-monoʳ-< (ℕₚ.n<1+n (suc c)) lt))
+
+    colourE : ∀ c → c ≤ pairsOf Sn * 2 → Built.colour (rankE M Sn c) ≡ O.bit (suc c)
+    colourE zero _ = colourKey (suc M) k₁
+    colourE (suc zero) _ = colourKey M k₀
+    colourE (suc (suc k)) le = trans (colourKey (J + (pairsOf Sn * 2 ∸ suc k)) (lowKey (pairsOf Sn * 2 ∸ suc k)
+      (below2 _ k (ℕₚ.≤-trans (ℕₚ.n≤1+n _) le))))
+      (trans (bit-sub (pairsOf Sn) (suc k) (ℕₚ.≤-trans (ℕₚ.n≤1+n _) le)) (sym (flip² (O.bit (suc k)))))
+
+    colourL : ∀ c → c < roundsOf Sn * 2 → Built.colour (rankL Sn c) ≡ O.bit (suc c)
+    colourL c lt = trans (colourKey (Snap.late Sn + (roundsOf Sn * 2 ∸ suc c)) (lateKey (roundsOf Sn * 2 ∸ suc c) (below2 _ c lt)))
+      (bit-sub (roundsOf Sn) (suc c) lt)
+
+    ranked : Ranked
+    ranked = rankBy early , reports , falls , colours
+      where
+        falls : ∀ t₁ t₂ → Changes t₁ → Changes t₂ → changesAt t₂ ≡ suc (changesAt t₁) →
+          Built.keyOf (rankBy early (changesAt t₂)) O.≺ Built.keyOf (rankBy early (changesAt t₁))
+        falls t₁ t₂ ch₁ ch₂ eq = byBool early
+          (λ ee → subst (λ b → Built.keyOf (rankBy b (changesAt t₂)) O.≺ Built.keyOf (rankBy b (changesAt t₁))) (sym ee)
+            (subst (λ c → Built.keyOf (rankE M Sn c) O.≺ Built.keyOf (rankE M Sn (changesAt t₁))) (sym eq)
+              (fallsE (changesAt t₁) (subst (_≤ _) eq (proj₁ (countBound t₂ ch₂) ee)))))
+          (λ ef → subst (λ b → Built.keyOf (rankBy b (changesAt t₂)) O.≺ Built.keyOf (rankBy b (changesAt t₁))) (sym ef)
+            (subst (λ c → Built.keyOf (rankL Sn c) O.≺ Built.keyOf (rankL Sn (changesAt t₁))) (sym eq)
+              (fallsL (changesAt t₁) (subst (_< _) eq (proj₂ (countBound t₂ ch₂) ef)))))
+
+        colours : ∀ t → Changes t → Built.colour (rankBy early (changesAt t)) ≡ O.bit (suc (changesAt t))
+        colours t ch = byBool early
+          (λ ee → subst (λ b → Built.colour (rankBy b (changesAt t)) ≡ O.bit (suc (changesAt t))) (sym ee)
+            (colourE (changesAt t) (proj₁ (countBound t ch) ee)))
+          (λ ef → subst (λ b → Built.colour (rankBy b (changesAt t)) ≡ O.bit (suc (changesAt t))) (sym ef)
+            (colourL (changesAt t) (proj₂ (countBound t ch) ef)))
+
+  ranked : Ranked
+  ranked = decide (lem (∃ SnapshotAt)) (λ { (t₀ , at₀) → Snapped.ranked t₀ at₀ })
+    (λ never → Unsnapped.ranked never (suc (suc τ)) (launched τ))
