@@ -4,9 +4,9 @@
 -- is a side of an attempt with its final designation; its basic opens are
 -- the observations all of whose tokens it holds at some stage, and finite
 -- intersections join token lists. The property is the designation. The index
--- test follows, for each index, the attempt of the first token it shows: in
--- the attempt's current round, while exactly one private token is shown, it
--- predicts the designation of that side, and each change of prediction issues
+-- test follows, for each index, the attempt of the first token it shows: once
+-- the attempt is launched, in its current round, while exactly one private
+-- token is shown, it predicts the designation of that side, and each change of prediction issues
 -- the next rank of the index's list, the marker pair then the pairs inserted
 -- below it for an index of length at most the snapshot's stage, the pairs
 -- appended at the snapshot for the others. Stated here, not proved: that this
@@ -110,21 +110,28 @@ follows e (suc t) with follows e t
 ... | just τ = just τ
 ... | nothing = firstTag (stage e t)
 
+-- The membership bit of a designation.
+dbit : Fin 2 → Bool
+dbit zero = false
+dbit (suc _) = true
+
+-- While exactly one private token of the round is shown, the designation of its side.
+alone : Attempt → Bool → Bool → Maybe Bool
+alone A true false = just (dbit (designation A first))
+alone A false true = just (dbit (designation A second))
+alone A _ _ = nothing
+
+-- The bit predicted for attempt τ at stage t, once it is launched.
+predictsOn : Code → ℕ → ℕ → Maybe Bool
+predictsOn e t τ = if τ <ᵇ made (states t)
+  then alone A (shows e t (own τ (round A) first)) (shows e t (own τ (round A) second))
+  else nothing
+  where A = attempts (states t) τ
+
 -- The bit index e predicts at stage t, if it predicts one.
 predicts : Code → ℕ → Maybe Bool
 predicts e t with len e ≤ᵇ t | follows e t
-... | true | just τ = alone (shows e t (own τ j first)) (shows e t (own τ j second))
-  where
-    A = attempts (states t) τ
-    j = round A
-    bit : Side → Bool
-    bit σ with designation A σ
-    ... | zero = false
-    ... | suc _ = true
-    alone : Bool → Bool → Maybe Bool
-    alone true false = just (bit first)
-    alone false true = just (bit second)
-    alone _ _ = nothing
+... | true | just τ = predictsOn e t τ
 ... | _ | _ = nothing
 
 same : Bool → Bool → Bool
