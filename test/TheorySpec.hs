@@ -456,6 +456,7 @@ tests =
         , rests theories "theories/Shared/BusyBeaver/languages.px" "a_passed_certificate_never_halts"
         , rests theories "theories/Shared/BusyBeaver/states.px" "a_checked_state_set_keeps_the_machine_running"
         , rests theories "theories/Shared/BusyBeaver/extension.px" "a_stuck_step_has_no_action"
+        , rests theories "theories/Shared/BusyBeaver/symmetry.px" "the_swapped_machine_extends_the_renamed_table"
         , rests theories "theories/Shared/BusyBeaver/exploration.px" "exploring_covers_the_node"
         , rests theories "theories/Shared/BusyBeaver/two.px" "the_two_state_busy_beaver"
         , rests theories "theories/Shared/BusyBeaver/three.px" "the_three_state_busy_beaver"

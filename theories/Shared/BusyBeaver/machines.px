@@ -6,8 +6,9 @@
 -- first; cells past the end of either list are blank (0). A transition is
 -- Act w d t: write w, move d (L or R), go to state t, or halt if t is H.
 -- Any symbol other than 0 is read as 1. A machine is any tree: tmSlot
--- reads it as a list of rows [a0, a1], or as Table :: entries, a list of
--- (state :: bit) :: action; a slot holding no action is undefined.
+-- reads it as a list of rows [a0, a1], as Table :: entries, a list of
+-- (state :: bit) :: action, or as another machine with two states
+-- exchanged; a slot holding no action is undefined.
 
 import ../Difference/clock
 import ../Mathematics/arithmetic
@@ -27,8 +28,14 @@ def rec rowSlot = fun m q s -> case m of
       ; _ -> Undef })
   ; _ -> Undef }
 
-def tmSlot = fun m q s -> case m of
+def swapState = fun a b q -> if q == a then b else (if q == b then a else q)
+
+def swapAct = fun a b x -> case x of { Act w d t -> Act w d (swapState a b t) ; _ -> x }
+
+-- (Swap :: (a :: b)) :: m is m with the states a and b exchanged.
+def rec tmSlot = fun m q s -> case m of
   { Table :: es -> lookupSlot es (q :: bitOf s)
+  ; (Swap :: (a :: b)) :: inner -> swapAct a b (tmSlot inner (swapState a b q) s)
   ; _ -> rowSlot m q s }
 
 def tmResult = fun t c -> if t == H then Stops c else Going c
@@ -354,30 +361,66 @@ theorem a_slot_reads_a_bit :
   forall m q s t b v. slotOf(m, q, s, v) -> returns1(bitOf, s, b) ->
     returns1(bitOf, t, b) -> slotOf(m, q, t, v)
 proof
-  intro m q s t b v reading bit other
-  cases bit as [n1 bitting]
-  cases other as [n2 otherBit]
-  symex bitting depth 3
-  { symex otherBit depth 3
-    exact reading
-  }
-  { symex otherBit depth 3
-    cases reading as [n looking]
-    symex looking depth 6 opaque rowSlot lookupSlot
-    { evaluate }
-    { find Eval fuel env inner v as rows
+  intro m
+  induction m as head inner forHead ih
+  { intro q s t b v reading bit other
+    cases bit as [n1 bitting]
+    cases other as [n2 otherBit]
+    symex bitting depth 3
+    { symex otherBit depth 3
+      exact reading
+    }
+    { symex otherBit depth 3
+      cases reading as [n looking]
+      symex looking depth 7 opaque rowSlot lookupSlot tmSlot
+      find Eval rowDepth rowEnv rowCode v as rows
       have row : returns3(rowSlot, m, q, s, v) { evaluate }
       have sBit : returns1(bitOf, s, 1) { evaluate }
       have tBit : returns1(bitOf, t, 1) { evaluate }
       have moved := a_row_reads_a_bit row sBit tBit
       evaluate
     }
-    { find Eval fuel env inner v as rows
-      have row : returns3(rowSlot, m, q, s, v) { evaluate }
-      have sBit : returns1(bitOf, s, 1) { evaluate }
-      have tBit : returns1(bitOf, t, 1) { evaluate }
-      have moved := a_row_reads_a_bit row sBit tBit
-      evaluate
+  }
+  { intro q s t b v reading bit other
+    cases bit as [n1 bitting]
+    cases other as [n2 otherBit]
+    symex bitting depth 3
+    { symex otherBit depth 3
+      exact reading
+    }
+    { symex otherBit depth 3
+      cases reading as [n looking]
+      symex looking depth 10 opaque rowSlot lookupSlot tmSlot swapState swapAct
+      { evaluate }
+      { find Eval stateDepth [q, swapA, swapB] stateCode swapped as stateBody
+        find Eval innerDepth [s, inner, swapped, innerSelf] innerCode innerValue as innerBody
+        have innerSlot : slotOf(inner, swapped, s, innerValue) { evaluate }
+        have sBit : returns1(bitOf, s, 1) { evaluate }
+        have tBit : returns1(bitOf, t, 1) { evaluate }
+        have moved := ih innerSlot sBit tBit
+        evaluate
+      }
+      { find Eval rowDepth rowEnv rowCode v as rows
+        have row : returns3(rowSlot, head :: inner, q, s, v) { evaluate }
+        have sBit : returns1(bitOf, s, 1) { evaluate }
+        have tBit : returns1(bitOf, t, 1) { evaluate }
+        have moved := a_row_reads_a_bit row sBit tBit
+        evaluate
+      }
+      { find Eval rowDepth rowEnv rowCode v as rows
+        have row : returns3(rowSlot, head :: inner, q, s, v) { evaluate }
+        have sBit : returns1(bitOf, s, 1) { evaluate }
+        have tBit : returns1(bitOf, t, 1) { evaluate }
+        have moved := a_row_reads_a_bit row sBit tBit
+        evaluate
+      }
+      { find Eval rowDepth rowEnv rowCode v as rows
+        have row : returns3(rowSlot, head :: inner, q, s, v) { evaluate }
+        have sBit : returns1(bitOf, s, 1) { evaluate }
+        have tBit : returns1(bitOf, t, 1) { evaluate }
+        have moved := a_row_reads_a_bit row sBit tBit
+        evaluate
+      }
     }
   }
 qed

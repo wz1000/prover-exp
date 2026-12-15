@@ -1,0 +1,404 @@
+-- Renaming states. A machine with two states a and b exchanged runs as the
+-- machine does, with a and b exchanged in each configuration; it halts at
+-- the same time leaving the same tape. So in the tree of partial machines
+-- a new state need only be tried under one name.
+
+import extension
+
+def swapConf = fun a b c -> case c of { Conf q l s r -> Conf (swapState a b q) l s r }
+
+def actAvoids = fun a b act -> case act of
+  { Act w d t -> if t == a then False else (if t == b then False else True)
+  ; _ -> True }
+
+-- Neither a nor b is a state or a target of the table entries.
+def rec avoidsBoth = fun a b es -> case es of
+  { ((k :: bit) :: act) :: rest ->
+      if k == a then False else (if k == b then False else
+        (if actAvoids a b act then avoidsBoth a b rest else False))
+  ; [] -> True
+  ; _ -> False }
+
+define swapsTo(a, b, q, p) := returns3(swapState, a, b, q, p)
+
+theorem swapping_twice_returns : forall a b q p. swapsTo(a, b, q, p) -> swapsTo(a, b, p, q)
+proof
+  intro a b q p swapping
+  cases swapping as [n running]
+  by_cases b = a as same
+  { rewrite same in running
+    rewrite same
+    symex running depth 5
+    { evaluate }
+    { evaluate }
+  }
+  { have differ : not (a = b) { intro both apply same symmetry exact both }
+    symex running depth 5
+    { evaluate }
+    { evaluate }
+    { evaluate }
+  }
+qed
+
+theorem swapping_fixes_the_halting_state :
+  forall a b p. tick(a) -> tick(b) -> swapsTo(a, b, H, p) -> p = H
+proof
+  intro a b p isA isB swapping
+  cases isA as [na testA]
+  cases isB as [nb testB]
+  cases swapping as [n running]
+  symex running depth 5
+  { symex testA depth 5 opaque isNumber }
+  { symex testB depth 5 opaque isNumber }
+  { reflexivity }
+qed
+
+theorem swapping_keeps_working_states :
+  forall a b t p. tick(a) -> tick(b) -> swapsTo(a, b, t, p) -> not (t = H) -> not (p = H)
+proof
+  intro a b t p isA isB swapping working halting
+  apply working
+  rewrite halting in swapping
+  have back := swapping_twice_returns swapping
+  exact swapping_fixes_the_halting_state isA isB back
+qed
+
+theorem a_slot_of_the_swapped_machine :
+  forall a b m q p s v w. swapsTo(a, b, q, p) -> slotOf(m, p, s, v) ->
+    returns3(swapAct, a, b, v, w) -> slotOf((Swap :: (a :: b)) :: m, q, s, w)
+proof
+  intro a b m q p s v w swapping reading acting
+  evaluate
+qed
+
+define confSwap(a, b, c, d) := returns3(swapConf, a, b, c, d)
+
+theorem a_step_of_the_swapped_machine :
+  forall a b m c d c2 d2. tick(a) -> tick(b) -> steps(m, c, d) -> confSwap(a, b, c, c2) ->
+    confSwap(a, b, d, d2) -> steps((Swap :: (a :: b)) :: m, c2, d2)
+proof
+  intro a b m c d c2 d2 isA isB stepping first second
+  cases stepping as [n running]
+  symex running depth 6 opaque tmSlot
+  find Eval slotDepth (symbol :: m :: state :: slotSelf) slotCode (Act wsym dmove tnext) as slotBody
+  have slot : slotOf(m, state, symbol, Act wsym dmove tnext) { evaluate }
+  find not (tnext = H) as working
+  cases first as [n1 swappingC]
+  symex swappingC depth 5 opaque swapState
+  find Eval fromDepth [state, a, b] fromCode newState as fromBody
+  have fromSwap : swapsTo(a, b, state, newState) { evaluate }
+  cases second as [n2 swappingD]
+  symex swappingD depth 5 opaque swapState
+  find Eval toDepth [tnext, a, b] toCode newTarget as toBody
+  have toSwap : swapsTo(a, b, tnext, newTarget) { evaluate }
+  have acting : returns3(swapAct, a, b, Act wsym dmove tnext, Act wsym dmove newTarget) { evaluate }
+  have slot2 := a_slot_of_the_swapped_machine (swapping_twice_returns fromSwap) slot acting
+  have working2 := swapping_keeps_working_states isA isB toSwap working
+  evaluate
+qed
+
+theorem a_halt_of_the_swapped_machine :
+  forall a b m c d c2 d2. tick(a) -> tick(b) -> stops(m, c, d) -> confSwap(a, b, c, c2) ->
+    confSwap(a, b, d, d2) -> stops((Swap :: (a :: b)) :: m, c2, d2)
+proof
+  intro a b m c d c2 d2 isA isB stepping first second
+  cases stepping as [n running]
+  symex running depth 6 opaque tmSlot
+  find Eval slotDepth (symbol :: m :: state :: slotSelf) slotCode (Act wsym dmove H) as slotBody
+  have slot : slotOf(m, state, symbol, Act wsym dmove H) { evaluate }
+  cases first as [n1 swappingC]
+  symex swappingC depth 5 opaque swapState
+  find Eval fromDepth [state, a, b] fromCode newState as fromBody
+  have fromSwap : swapsTo(a, b, state, newState) { evaluate }
+  cases second as [n2 swappingD]
+  symex swappingD depth 5 opaque swapState
+  find Eval toDepth [H, a, b] toCode newTarget as toBody
+  have toSwap : swapsTo(a, b, H, newTarget) { evaluate }
+  have fixed := swapping_fixes_the_halting_state isA isB toSwap
+  rewrite fixed in toSwap
+  have acting : returns3(swapAct, a, b, Act wsym dmove H, Act wsym dmove H) { evaluate }
+  have slot2 := a_slot_of_the_swapped_machine (swapping_twice_returns fromSwap) slot acting
+  rewrite fixed
+  evaluate
+qed
+
+theorem every_state_swaps : forall a b q. exists p. swapsTo(a, b, q, p)
+proof
+  intro a b q
+  by_cases q = a as isA
+  { exists b rewrite isA evaluate }
+  { by_cases q = b as isB
+    { exists a rewrite isB in isA rewrite isB evaluate }
+    { exists q evaluate }
+  }
+qed
+
+theorem a_step_goes_between_configurations :
+  forall m c d. steps(m, c, d) -> exists q l s r. d = Conf q l s r
+proof
+  intro m c d stepping
+  cases stepping as [n running]
+  symex running depth 6 opaque tmSlot
+  find Eval slotDepth (symbol :: m :: state :: slotSelf) slotCode (Act wsym dmove tnext) as slotBody
+  have isD : d = d { reflexivity }
+  find (Conf dq dl ds dr) = wholeD as partsD
+  exists dq dl ds dr
+  reflexivity
+qed
+
+theorem a_reached_configuration_swaps :
+  forall a b m c d. steps(m, c, d) -> exists d2. confSwap(a, b, d, d2)
+proof
+  intro a b m c d stepping
+  cases a_step_goes_between_configurations stepping as [q l s r shape]
+  cases every_state_swaps[a, b, q] as [p swapping]
+  exists (Conf p l s r)
+  rewrite shape
+  evaluate
+qed
+
+theorem a_run_of_the_swapped_machine :
+  forall k a b m c d c2 d2. tick(a) -> tick(b) -> runs(m, k, c, d) -> confSwap(a, b, c, c2) ->
+    confSwap(a, b, d, d2) -> runs((Swap :: (a :: b)) :: m, k, c2, d2)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro a b m c d c2 d2 isA isB running first second
+    cases running as [n going]
+    symex going depth 7 opaque tmRun tmStep
+    have same := evaluates_one_value first second
+    rewrite same
+    evaluate
+  }
+  { intro a b m c d c2 d2 isA isB running first second
+    by_cases tag = S as isS
+    { rewrite isS in running
+      rewrite isS
+      cases a_run_starts_with_a_step running as [e one more]
+      cases a_reached_configuration_swaps[a, b] one as [e2 middle]
+      exact a_step_then_a_run (a_step_of_the_swapped_machine isA isB one first middle)
+        (ih isA isB more middle second)
+    }
+    { cases running as [n going]
+      symex going depth 7 opaque tmRun tmStep
+    }
+  }
+qed
+
+theorem a_step_then_an_ending :
+  forall m c d j e. steps(m, c, d) -> endsAfter(m, j, d, e) -> endsAfter(m, S :: j, c, e)
+proof
+  intro m c d j e first rest
+  evaluate
+qed
+
+theorem an_ending_of_the_swapped_machine :
+  forall k a b m c d c2 d2. tick(a) -> tick(b) -> endsAfter(m, k, c, d) -> confSwap(a, b, c, c2) ->
+    confSwap(a, b, d, d2) -> endsAfter((Swap :: (a :: b)) :: m, k, c2, d2)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro a b m c d c2 d2 isA isB ending first second
+    cases ending as [n going]
+    symex going depth 7 opaque tmRun tmStep
+  }
+  { intro a b m c d c2 d2 isA isB ending first second
+    cases how_a_run_ends ending as [j e shape one more]
+    { cases shape as [isS isRest]
+      rewrite <- isRest in more
+      cases a_reached_configuration_swaps[a, b] one as [e2 middle]
+      have step2 := a_step_of_the_swapped_machine isA isB one first middle
+      have rest2 := ih isA isB more middle second
+      rewrite isS
+      exact a_step_then_an_ending step2 rest2
+    }
+    { find Eval stopDepth Nil (App (App (Quote tmStep) (Quote m)) (Quote c)) (Stops d) as late
+      have stopping : stops(m, c, d) { exists stopDepth exact late }
+      have stop2 := a_halt_of_the_swapped_machine isA isB stopping first second
+      rewrite j
+      evaluate
+    }
+  }
+qed
+
+theorem a_halt_goes_to_a_configuration :
+  forall m c d. stops(m, c, d) -> exists q l s r. d = Conf q l s r
+proof
+  intro m c d stepping
+  cases stepping as [n running]
+  symex running depth 6 opaque tmSlot
+  have isD : d = d { reflexivity }
+  find (Conf dq dl ds dr) = wholeD as partsD
+  exists dq dl ds dr
+  reflexivity
+qed
+
+theorem an_ending_goes_to_a_configuration :
+  forall k m c d. endsAfter(m, k, c, d) -> exists q l s r. d = Conf q l s r
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro m c d ending
+    cases ending as [n going]
+    symex going depth 7 opaque tmRun tmStep
+  }
+  { intro m c d ending
+    cases how_a_run_ends ending as [j e shape one more]
+    { cases shape as [isS isRest]
+      rewrite <- isRest in more
+      exact ih more
+    }
+    { find Eval stopDepth Nil (App (App (Quote tmStep) (Quote m)) (Quote c)) (Stops d) as late
+      have stopping : stops(m, c, d) { exists stopDepth exact late }
+      exact a_halt_goes_to_a_configuration stopping
+    }
+  }
+qed
+
+theorem swapping_leaves_the_start :
+  forall a b. tick(a) -> tick(b) -> not (a = 0) -> not (b = 0) -> confSwap(a, b, startConf, startConf)
+proof
+  intro a b isA isB notA notB
+  have zeroA : not (0 = a) { intro same apply notA symmetry exact same }
+  have zeroB : not (0 = b) { intro same apply notB symmetry exact same }
+  evaluate
+qed
+
+theorem swapping_leaves_the_ones :
+  forall a b d d2 o. confSwap(a, b, d, d2) -> returns1(tmOnes, d, o) -> returns1(tmOnes, d2, o)
+proof
+  intro a b d d2 o swapping counting
+  cases swapping as [n running]
+  symex running depth 5 opaque swapState
+  cases counting as [n2 counted]
+  symex counted depth 10 opaque countOnes
+  evaluate
+qed
+
+theorem swapping_configurations_twice_returns :
+  forall a b d d2. confSwap(a, b, d, d2) -> confSwap(a, b, d2, d)
+proof
+  intro a b d d2 swapping
+  cases swapping as [n running]
+  symex running depth 5 opaque swapState
+  find Eval swapDepth [dq, a, b] swapCode newState as swapBody
+  have there : swapsTo(a, b, dq, newState) { evaluate }
+  have back := swapping_twice_returns there
+  evaluate
+qed
+
+theorem looking_past_an_entry :
+  forall k0 b0 act0 rest k b v. returns2(lookupSlot, ((k0 :: b0) :: act0) :: rest, k :: b, v) ->
+    (k0 = k /\ b0 = b /\ v = act0) \/
+    (not ((k0 :: b0) = (k :: b)) /\ returns2(lookupSlot, rest, k :: b, v))
+proof
+  intro k0 b0 act0 rest k b v looking
+  cases looking as [n running]
+  symex running depth 4 opaque lookupSlot
+  { left split { reflexivity } { split { reflexivity } { reflexivity } } }
+  { right split { assumption } { evaluate } }
+qed
+
+theorem a_looked_up_slot_is_a_table_slot :
+  forall es k s b v. returns1(bitOf, s, b) -> returns2(lookupSlot, es, k :: b, v) ->
+    slotOf(Table :: es, k, s, v)
+proof
+  intro es k s b v bit looking
+  evaluate
+qed
+
+theorem swapping_passes_over_other_states :
+  forall a b q. not (q = a) -> not (q = b) -> swapsTo(a, b, q, q)
+proof
+  intro a b q notA notB
+  evaluate
+qed
+
+theorem swapping_stays_below :
+  forall a b x y n. swapsTo(a, b, x, y) -> before(x, n) -> before(a, n) -> before(b, n) ->
+    before(y, n)
+proof
+  intro a b x y n swapping belowX belowA belowB
+  cases swapping as [k running]
+  symex running depth 5
+  { assumption }
+  { assumption }
+  { assumption }
+qed
+
+theorem a_table_slot_is_looked_up :
+  forall es k s v. slotOf(Table :: es, k, s, v) ->
+    exists b. returns1(bitOf, s, b) /\ returns2(lookupSlot, es, k :: b, v)
+proof
+  intro es k s v slot
+  cases slot as [n running]
+  symex running depth 4 opaque lookupSlot bitOf
+  find Eval bitDepth [s] bitCode sb as bitBody
+  exists sb
+  split { evaluate } { evaluate }
+qed
+
+-- What an avoiding table says of each of its slots.
+theorem an_avoiding_table_avoids_its_slots :
+  forall es a b k s w d t. returns3(avoidsBoth, a, b, es, True) ->
+    slotOf(Table :: es, k, s, Act w d t) ->
+    not (k = a) /\ not (k = b) /\ not (t = a) /\ not (t = b)
+proof
+  intro es
+  induction es as head tail forHead ih
+  { intro a b k s w d t avoiding slot
+    cases slot as [n looking]
+    symex looking depth 6 opaque bitOf
+  }
+  { intro a b k s w d t avoiding slot
+    cases avoiding as [n checking]
+    symex checking depth 6 opaque avoidsBoth actAvoids
+    find Eval restDepth [tail, a, b, restSelf] restCode True as restBody
+    have restAvoids : returns3(avoidsBoth, a, b, tail, True) { evaluate }
+    find Eval actDepth [entryAct, a, b] actCode True as actBody
+    have actOk : returns3(actAvoids, a, b, entryAct, True) { evaluate }
+    cases a_table_slot_is_looked_up slot as [sb bitS look]
+    cases looking_past_an_entry look as [found sameB sameAct]
+    { rewrite <- sameAct in actOk
+      cases actOk as [n3 acting]
+      symex acting depth 4
+      rewrite <- found
+      split { assumption } { split { assumption } { split { assumption } { assumption } } }
+    }
+    { have restSlot : slotOf(Table :: tail, k, s, Act w d t) { evaluate }
+      exact ih restAvoids restSlot
+    }
+  }
+qed
+
+theorem the_swapped_machine_extends_the_renamed_table :
+  forall f t q sb w d es m. not (t = f) -> not (q = f) -> not (q = t) ->
+    returns3(avoidsBoth, f, t, es, True) ->
+    extends(m, Table :: (((q :: sb) :: Act w d t) :: es)) ->
+    extends((Swap :: (f :: t)) :: m, Table :: (((q :: sb) :: Act w d f) :: es))
+proof
+  intro f t q sb w d es m differ notF notT avoiding wider
+  intro k s w2 d2 t2 slot
+  cases a_table_slot_is_looked_up slot as [bs bitS look]
+  cases looking_past_an_entry look as [sameK sameB sameAct]
+  { symex sameAct depth 0
+    rewrite <- sameK
+    have oldLook : returns2(lookupSlot, ((q :: sb) :: Act w d t) :: es, q :: sb, Act w d t)
+      { evaluate }
+    rewrite <- sameB in bitS
+    have oldSlot := wider (a_looked_up_slot_is_a_table_slot bitS oldLook)
+    have acting : returns3(swapAct, f, t, Act w d t, Act w d f) { evaluate }
+    exact a_slot_of_the_swapped_machine (swapping_passes_over_other_states notF notT) oldSlot acting
+  }
+  { have restLook : returns2(lookupSlot, es, k :: bs, Act w2 d2 t2) { exists sameB exact sameAct }
+    have fewer := an_avoiding_table_avoids_its_slots avoiding
+      (a_looked_up_slot_is_a_table_slot bitS restLook)
+    cases fewer as [kF kT tF tT]
+    have oldLook : returns2(lookupSlot, ((q :: sb) :: Act w d t) :: es, k :: bs, Act w2 d2 t2)
+      { evaluate }
+    have oldSlot := wider (a_looked_up_slot_is_a_table_slot bitS oldLook)
+    have acting : returns3(swapAct, f, t, Act w2 d2 t2, Act w2 d2 t2) { evaluate }
+    exact a_slot_of_the_swapped_machine (swapping_passes_over_other_states kF kT) oldSlot acting
+  }
+qed
+

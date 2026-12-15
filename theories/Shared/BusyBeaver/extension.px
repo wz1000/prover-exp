@@ -13,7 +13,7 @@ proof
   intro m m2 c d wider stepping
   cases stepping as [n running]
   symex running depth 6 opaque tmSlot tmResult
-  find Eval slotDepth [symbol, m, state] slotCode (Act wsym dmove tnext) as slotBody
+  find Eval slotDepth (symbol :: m :: state :: slotSelf) slotCode (Act wsym dmove tnext) as slotBody
   have slot : slotOf(m, state, symbol, Act wsym dmove tnext) { evaluate }
   have slot2 := wider slot
   evaluate
@@ -25,7 +25,7 @@ proof
   intro m m2 c d wider stepping
   cases stepping as [n running]
   symex running depth 6 opaque tmSlot tmResult
-  find Eval slotDepth [symbol, m, state] slotCode (Act wsym dmove tnext) as slotBody
+  find Eval slotDepth (symbol :: m :: state :: slotSelf) slotCode (Act wsym dmove tnext) as slotBody
   have slot : slotOf(m, state, symbol, Act wsym dmove tnext) { evaluate }
   have slot2 := wider slot
   evaluate
@@ -173,10 +173,10 @@ proof
   intro m q l s r w d t stuck slot
   cases stuck as [n stepping]
   symex stepping depth 6 opaque tmSlot
-  find Eval slotDepth [s, m, q] slotCode found as slotBody
+  find Eval slotDepth (s :: m :: q :: slotSelf) slotCode found as slotBody
   cases slot as [n2 looking]
-  symex looking depth 3 closed tmSlot
-  find Eval actDepth [s, m, q] slotCode (Act w d t) as actBody
+  symex looking depth 6 closed tmSlot
+  find Eval actDepth (s :: m :: q :: slotSelf) slotCode (Act w d t) as actBody
   have same := evaluation_has_one_value slotBody actBody
   symex same depth 0
 qed

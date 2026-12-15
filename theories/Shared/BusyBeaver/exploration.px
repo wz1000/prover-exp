@@ -6,7 +6,7 @@
 -- language must hold the configuration. Nodes are [time, configuration,
 -- table entries].
 
-import extension
+import symmetry
 import states
 
 -- Finding a certificate: the closure of a configuration under two automata.
@@ -76,6 +76,22 @@ def rec everyChild = fun go acts -> case acts of
   { a :: more -> if go a then everyChild go more else False
   ; _ -> True }
 
+def rec firstFree = fun q es k ->
+  if k == q then firstFree q es (S :: k)
+  else (if avoidsBoth k k es then k else firstFree q es (S :: k))
+
+-- An action to a state t that neither the table nor the current state q
+-- uses, when the first such state f is another: its child is the child
+-- for f with f and t exchanged.
+def renamedTo = fun n q es a -> case a of
+  { Act w d t -> (let f = firstFree q es 1 in
+      if t == f then None else (if t == H then None else (if t == 0 then None else
+      (if q == t then None else (if f == 0 then None else (if q == f then None else
+      (if less f n then (if avoidsBoth f t es then Some f else None) else None)))))))
+  ; _ -> None }
+
+def renamed = fun n q es a -> case renamedTo n q es a of { Some f -> True ; _ -> False }
+
 -- One step of the run at a node, with self to explore what follows. A
 -- new table is first asked for a closed set of states.
 def exploreNode = fun self ctx g node -> case ctx of
@@ -86,9 +102,10 @@ def exploreNode = fun self ctx g node -> case ctx of
         ; Stuck -> (case c of { Conf q l s r ->
             if less q n
             then (let key = q :: bitOf s in everyChild (fun a ->
+              (if renamed n q es a then True else
               (let child = (key :: a) :: es in
                if statesCheck (Table :: child) (statesFind (Table :: child) c) c then True
-               else self ctx g [j, c, child])) acts)
+               else self ctx g [j, c, child]))) acts)
             else False })
         ; _ -> False }) }) }
 
@@ -193,6 +210,112 @@ proof
   }
 qed
 
+theorem the_swapped_machine_is_a_machine :
+  forall n a b m. tick(a) -> tick(b) -> before(a, n) -> before(b, n) -> machine(n, m) ->
+    machine(n, (Swap :: (a :: b)) :: m)
+proof
+  intro n a b m isA isB belowA belowB isMachine q s below bit
+  cases every_state_swaps[a, b, q] as [p swapping]
+  have belowP := swapping_stays_below swapping below belowA belowB
+  cases isMachine belowP bit as [act isAction slot]
+  cases isAction as [w d t shape wOk dOk tOk]
+  cases every_state_swaps[a, b, t] as [t2 swapT]
+  exists (Act w d t2)
+  split
+  { exists w d t2
+    split { reflexivity }
+    { split { exact wOk }
+      { split { exact dOk }
+        { by_cases t = H as isH
+          { left
+            rewrite isH in swapT
+            exact swapping_fixes_the_halting_state isA isB swapT
+          }
+          { right
+            have belowT : before(t, n) { cases tOk as [kk run] { contradiction } { exists kk exact run } }
+            exact swapping_stays_below swapT belowT belowA belowB
+          }
+        }
+      }
+    }
+  }
+  { rewrite shape in slot
+    have acting : returns3(swapAct, a, b, Act w d t, Act w d t2) { evaluate }
+    exact a_slot_of_the_swapped_machine swapping slot acting
+  }
+qed
+
+-- Exchanging two unused states turns one child into the other.
+theorem a_renamed_child_is_covered :
+  forall n bound sigma f t q sb w d es. before(f, n) -> before(t, n) ->
+    not (f = 0) -> not (t = 0) -> not (t = f) -> not (q = f) -> not (q = t) ->
+    returns3(avoidsBoth, f, t, es, True) ->
+    coveredBy(n, bound, sigma, ((q :: sb) :: Act w d f) :: es) ->
+    coveredBy(n, bound, sigma, ((q :: sb) :: Act w d t) :: es)
+proof
+  intro n bound sigma f t q sb w d es belowF belowT zeroF zeroT differ notF notT avoiding covered
+  intro m wider isMachine k e halting
+  have isF := a_smaller_number_is_a_number belowF
+  have isT := a_smaller_number_is_a_number belowT
+  have wider2 := the_swapped_machine_extends_the_renamed_table differ notF notT avoiding wider
+  have isMachine2 := the_swapped_machine_is_a_machine isF isT belowF belowT isMachine
+  cases an_ending_goes_to_a_configuration halting as [eq el en er shape]
+  cases every_state_swaps[f, t, eq] as [p swapping]
+  have endSwap : confSwap(f, t, e, Conf p el en er) { rewrite shape evaluate }
+  have ending2 := an_ending_of_the_swapped_machine isF isT halting
+    (swapping_leaves_the_start isF isT zeroF zeroT) endSwap
+  cases covered wider2 isMachine2 ending2 as [early o counted few]
+  split { exact early }
+  { exists o
+    split { exact swapping_leaves_the_ones (swapping_configurations_twice_returns endSwap) counted }
+    { exact few }
+  }
+qed
+
+define renamesTo(n, q, es, a, v) :=
+  evaluates(Nil, App (App (App (App (Quote renamedTo) (Quote n)) (Quote q)) (Quote es)) (Quote a), v)
+
+define renames(n, q, es, a, v) :=
+  evaluates(Nil, App (App (App (App (Quote renamed) (Quote n)) (Quote q)) (Quote es)) (Quote a), v)
+
+theorem a_renamed_action_has_a_new_name :
+  forall n q es a. renames(n, q, es, a, True) -> exists f. renamesTo(n, q, es, a, Some f)
+proof
+  intro n q es a renaming
+  cases renaming as [k running]
+  symex running depth 8 opaque renamedTo
+  find Eval renDepth renEnv renCode (Some other) as renBody
+  exists other
+  evaluate
+qed
+
+theorem a_kept_name_is_not_renamed :
+  forall n q es a. renamesTo(n, q, es, a, None) -> renames(n, q, es, a, False)
+proof
+  intro n q es a keeping
+  evaluate
+qed
+
+theorem what_a_renaming_says :
+  forall n q es w d t f. renamesTo(n, q, es, Act w d t, Some f) ->
+    before(f, n) /\ not (f = 0) /\ not (t = 0) /\ not (t = f) /\ not (q = f) /\ not (q = t) /\
+    returns3(avoidsBoth, f, t, es, True) /\ renamesTo(n, q, es, Act w d f, None)
+proof
+  intro n q es w d t f renaming
+  cases renaming as [k running]
+  symex running depth 6 opaque firstFree less avoidsBoth
+  split { evaluate }
+  { split { assumption }
+    { split { assumption }
+      { split { assumption }
+        { split { assumption }
+          { split { assumption } { split { evaluate } { evaluate } } }
+        }
+      }
+    }
+  }
+qed
+
 define explores(self, ctx, g, node) :=
   evaluates(Nil, App (App (App (App (Quote exploreNode) (Quote self)) (Quote ctx)) (Quote g)) (Quote node), True)
 
@@ -269,6 +392,31 @@ proof
       { intro wsym dmove tnext
         exact a_stuck_step_has_no_action[Table :: es, cq, cl, cs, cr, wsym, dmove, tnext] stuck
       }
+    have kept : forall act. oneOf(act, acts) -> renamesTo(n, cq, es, act, None) ->
+        coveredBy(n, bound, sigma, ((cq :: keyBit) :: act) :: es)
+      { intro act isIn
+        have fill := filling_a_slot_extends_the_table[cq, cs, keyBit, act, es] bit undefined
+        have childRuns := a_run_is_a_run_of_an_extension fill running
+        cases every_child_passes children isIn as [kk calling]
+        symex calling depth 8 opaque bitOf statesCheck statesFind renamed
+        { find Eval renDepth renEnv renCode True as renBody
+          have renaming : renames(n, cq, es, act, True) { evaluate }
+          intro keeping
+          have same := evaluates_one_value renaming (a_kept_name_is_not_renamed keeping)
+          symex same depth 0
+        }
+        { intro keeping
+          find Eval checkDepth [whole, chosenSet, childTable] checkCode True as checkBody
+          have checked : returns3(statesCheck, childTable, chosenSet, whole, True) { evaluate }
+          exact running_on_from_the_node_covers_it[n, bound, sigma] childRuns
+            (a_checked_state_set_keeps_the_machine_running checked)
+        }
+        { intro keeping
+          have childRun : returns3(self, [n, bound, sigma, acts, trusted, pairs], g,
+            [j, Conf cq cl cs cr, ((cq :: keyBit) :: act) :: es], True) { evaluate }
+          exact sound childRun childRuns isJ within
+        }
+      }
     intro m2 wider isMachine
     cases isMachine smaller (a_bit_is_zero_or_one bit) as [chosen isAction slot]
     have own := a_slot_reads_a_bit slot (a_bit_is_its_own_bit bit) bit
@@ -276,7 +424,33 @@ proof
     have childRuns := a_run_is_a_run_of_an_extension fill running
     have outer := a_machine_extends_the_filled_table wider own bit
     cases every_child_passes children (listed isAction) as [kk calling]
-    symex calling depth 4 opaque bitOf statesCheck statesFind
+    symex calling depth 8 opaque bitOf statesCheck statesFind renamed
+    { find Eval renDepth renEnv renCode True as renBody
+      have renamingChosen : renames(n, cq, es, chosen, True) { evaluate }
+      cases a_renamed_action_has_a_new_name renamingChosen as [other renaming]
+      have actionCopy := isAction
+      cases actionCopy as [cw cd ct shape wOk dOk tOk]
+      rewrite shape in renaming
+      cases what_a_renaming_says renaming as [belowF zeroF zeroT differ notF notT avoiding keeping]
+      have isOther : action(n, Act cw cd other)
+        { exists cw cd other
+          split { reflexivity } { split { exact wOk } { split { exact dOk } { right exact belowF } } }
+        }
+      have coveredOther := kept (listed isOther) keeping
+      have belowT : before(ct, n)
+        { cases tOk as [kt run]
+          { exfalso
+            cases renaming as [kr ren]
+            rewrite tOk1 in ren
+            symex ren depth 6 opaque firstFree less avoidsBoth
+          }
+          { exists kt exact run }
+        }
+      have coveredChosen := a_renamed_child_is_covered belowF belowT zeroF zeroT differ notF notT
+        avoiding coveredOther
+      rewrite shape in outer
+      exact coveredChosen outer isMachine
+    }
     { find Eval checkDepth [whole, chosenSet, childTable] checkCode True as checkBody
       have checked : returns3(statesCheck, childTable, chosenSet, whole, True) { evaluate }
       exact (running_on_from_the_node_covers_it[n, bound, sigma] childRuns

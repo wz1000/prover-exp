@@ -137,8 +137,8 @@ proof
     symex testing depth 7 opaque statesClosed member closed tmSlot
     by_cases p = head as same
     { rewrite same in step
-      find Eval zeroDepth [0, dfa, head] zeroCode zeroValue as zeroBody
-      find Eval oneDepth [1, dfa, head] oneCode oneValue as oneBody
+      find Eval zeroDepth (0 :: dfa :: head :: slotSelf) zeroCode zeroValue as zeroBody
+      find Eval oneDepth (1 :: dfa :: head :: slotSelf) oneCode oneValue as oneBody
       have zeroStep : slotOf(dfa, head, 0, zeroValue) { evaluate }
       have oneStep : slotOf(dfa, head, 1, oneValue) { evaluate }
       by_cases x = 0 as isZero
@@ -169,10 +169,10 @@ proof
   symex testing depth 6 opaque tmSlot member
   { split { intro yes evaluate } { intro no contradiction } }
   { split { intro yes contradiction } { intro no evaluate } }
-  { find Eval slotDepth [x, dfa, p] slotCode slotValue as slotBody
+  { find Eval slotDepth (x :: dfa :: p :: slotSelf) slotCode slotValue as slotBody
     cases step as [stepDepth stepRun]
-    symex stepRun depth 3 closed tmSlot
-    find Eval targetDepth [x, dfa, p] slotCode target as targetBody
+    symex stepRun depth 6 closed tmSlot
+    find Eval targetDepth (x :: dfa :: p :: slotSelf) slotCode target as targetBody
     have same := evaluation_has_one_value slotBody targetBody
     contradiction
   }
@@ -190,16 +190,16 @@ proof
   intro m dl il sl dr ir sr set q a s b passing
   cases passing as [n testing]
   symex testing depth 7 opaque tmSlot predsOk
-  { find Eval actDepth [s, m, q] actCode (Act writeSym L targetState) as actBody
-    find Eval nbDepth [writeSym, dr, b] nbCode nbValue as nbBody
+  { find Eval actDepth (s :: m :: q :: slotSelf) actCode (Act writeSym L targetState) as actBody
+    find Eval nbDepth (writeSym :: dr :: b :: slotSelf) nbCode nbValue as nbBody
     exists writeSym L targetState
     split { evaluate }
     { split { assumption }
       { left split { reflexivity } { exists nbValue split { evaluate } { evaluate } } }
     }
   }
-  { find Eval actDepth [s, m, q] actCode (Act writeSym moveDir targetState) as actBody
-    find Eval naDepth [writeSym, dl, a] naCode naValue as naBody
+  { find Eval actDepth (s :: m :: q :: slotSelf) actCode (Act writeSym moveDir targetState) as actBody
+    find Eval naDepth (writeSym :: dl :: a :: slotSelf) naCode naValue as naBody
     exists writeSym moveDir targetState
     split { evaluate }
     { split { assumption }
@@ -245,7 +245,7 @@ proof
   intro dfa i l a reading
   cases reading as [n running]
   symex running depth 7 opaque runDfa tmSlot
-  { find Eval slotDepth [nearest, dfa, innerState] slotCode a as slotBody
+  { find Eval slotDepth (nearest :: dfa :: innerState :: slotSelf) slotCode a as slotBody
     find Eval runDepth [further, i, dfa, self] runCode innerState as runBody
     right
     exists nearest further innerState
@@ -268,7 +268,7 @@ proof
   { intro dfa i ss a kept start reading
     cases reading as [n running]
     symex running depth 7 opaque runDfa tmSlot
-    find Eval slotDepth [head, dfa, innerState] slotCode a as slotBody
+    find Eval slotDepth (head :: dfa :: innerState :: slotSelf) slotCode a as slotBody
     have inner : returns3(runDfa, dfa, i, tail, innerState) { evaluate }
     have stepOn : slotOf(dfa, innerState, head, a) { evaluate }
     exact a_closed_state_list_holds_every_step kept (ih kept start inner) stepOn

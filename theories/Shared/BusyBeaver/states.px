@@ -76,7 +76,7 @@ proof
   intro m q b all staying
   cases staying as [n testing]
   symex testing depth 6 opaque tmSlot member
-  find Eval slotDepth [b, m, q] slotCode (Act wsym dmove tnext) as slotBody
+  find Eval slotDepth (b :: m :: q :: slotSelf) slotCode (Act wsym dmove tnext) as slotBody
   exists wsym dmove tnext
   split { evaluate } { split { assumption } { evaluate } }
 qed
