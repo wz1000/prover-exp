@@ -1,0 +1,524 @@
+-- Of two notations hereditary in a base, the one below is worth less
+-- there. So a number has only one hereditary notation in each base, and
+-- the notation the Goodstein sequence passes at k is the hereditary
+-- notation of its member in base k + 2.
+--
+-- Both are proved together, by induction on the notation: one hereditary
+-- in base b that starts with fewer than j copies of the power b^v and
+-- has no greater power is worth less than j b^v.
+
+import hereditary
+
+-- Arithmetic.
+
+theorem one_more_is_no_less : forall a. numeral(a) -> noMoreThan(a, S :: a)
+proof
+  intro a isNumeral
+  have zero := adding_zero isNumeral
+  exists 1
+  split
+  { evaluate }
+  { exact adding_a_successor[a, 0, a] isNumeral zero }
+qed
+
+theorem adding_keeps_the_order :
+  forall p a b pa pb.
+    numeral(p) -> numeral(a) -> noMoreThan(a, b) -> returns2(add, p, a, pa) -> returns2(add, p, b, pb)
+    -> noMoreThan(pa, pb)
+proof
+  intro p a b pa pb pNumeral aNumeral isNoMore addedA addedB
+  cases isNoMore as [d dNumeral added]
+  cases adding_numerals[p, a] pNumeral aNumeral as [pa2 ranPa2 paNumeral]
+  have samePa := evaluates_one_value ranPa2 addedA
+  rewrite samePa in paNumeral
+  cases adding_numerals[pa, d] paNumeral dNumeral as [x ranX xNumeral]
+  have together := addition_associates[p, a, d, pa, b, x] pNumeral addedA added ranX
+  have sameX := evaluates_one_value together addedB
+  rewrite sameX in ranX
+  exists d
+  split
+  { exact dNumeral }
+  { exact ranX }
+qed
+
+theorem powers_grow :
+  forall d e v w p q.
+    numeral(v) -> numeral(d) -> returns2(add, v, d, w)
+    -> returns2(exponential, S :: S :: e, v, p) -> returns2(exponential, S :: S :: e, w, q)
+    -> noMoreThan(p, q)
+proof
+  intro d
+  induction d as head tail forHead forTail
+  { intro e v w p q vNumeral dNumeral added ranP ranQ
+    cases dNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have zero := adding_zero vNumeral
+    have sameW := evaluates_one_value added zero
+    rewrite sameW in ranQ
+    have sameP := evaluates_one_value ranP ranQ
+    rewrite sameP
+    cases exponentials_are_numerals[v, S :: S :: e] as [q2 ranQ2 qNumeral]
+    have sameQ := evaluates_one_value ranQ2 ranQ
+    rewrite sameQ in qNumeral
+    exact nothing_is_more_than_itself qNumeral
+  }
+  { intro e v w p q vNumeral dNumeral added ranP ranQ
+    cases dNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have tailNumeral : numeral(tail) { evaluate }
+    cases adding_numerals[v, tail] vNumeral tailNumeral as [w1 ranW1 w1Numeral]
+    have moved := adding_a_successor[v, tail, w1] vNumeral ranW1
+    have sameW := evaluates_one_value added moved
+    cases exponentials_are_numerals[w1, S :: S :: e] as [q1 ranQ1 q1Numeral]
+    have lower := forTail[e, v, w1, p, q1] vNumeral tailNumeral ranW1 ranP ranQ1
+    cases powers_are_not_zero[w1, S :: e] as [q2 ranQ2 q2Numeral]
+    have sameQ1 := evaluates_one_value ranQ1 ranQ2
+    rewrite sameQ1 in lower
+    rewrite sameQ1 in ranQ1
+    cases a_power_is_less_than_the_next[e, q2] q2Numeral as [following ranFollowing further]
+    have computed : returns2(exponential, S :: S :: e, S :: w1, following) { evaluate }
+    rewrite sameW in ranQ
+    have sameFollowing := evaluates_one_value ranQ computed
+    rewrite sameFollowing
+    cases exponentials_are_numerals[v, S :: S :: e] as [p2 ranP2 pNumeral]
+    have sameP := evaluates_one_value ranP2 ranP
+    rewrite sameP in pNumeral
+    have more : numeral(S :: q2) { evaluate }
+    have step := no_more_than_is_transitive more (one_more_is_no_less more) further
+    exact no_more_than_is_transitive pNumeral lower step
+  }
+qed
+
+theorem a_multiple_is_no_less :
+  forall j p m. numeral(p) -> returns2(multiply, S :: j, p, m) -> noMoreThan(p, m)
+proof
+  intro j p m pNumeral
+  cases multiplying_numerals[j, p] pNumeral as [mj ranMj mjNumeral]
+  cases adding_numerals[p, mj] pNumeral mjNumeral as [x ranX xNumeral]
+  have computed : returns2(multiply, S :: j, p, x) { evaluate }
+  intro multiplied
+  have same := evaluates_one_value computed multiplied
+  rewrite same in ranX
+  exists mj
+  split
+  { exact mjNumeral }
+  { exact ranX }
+qed
+
+theorem the_first_power_is_no_more_than_the_notation :
+  forall y ys b vt vy py.
+    returns2(baseValue, b, y, vy) -> returns2(exponential, b, vy, py) -> returns2(baseValue, b, y :: ys, vt)
+    -> noMoreThan(py, vt)
+proof
+  intro y ys b vt vy py ranY ranPy
+  cases a_notation_is_worth_a_numeral[ys, b] as [vys ranYs ysNumeral]
+  cases exponentials_are_numerals[vy, b] as [py2 ranPy2 pyNumeral]
+  have samePy := evaluates_one_value ranPy2 ranPy
+  rewrite samePy in pyNumeral
+  cases adding_numerals[py, vys] pyNumeral ysNumeral as [x ranX xNumeral]
+  have computed : returns2(baseValue, b, y :: ys, x) { evaluate }
+  intro valued
+  have same := evaluates_one_value computed valued
+  rewrite same in ranX
+  exists vys
+  split
+  { exact ysNumeral }
+  { exact ranX }
+qed
+
+theorem nothing_is_less_than_itself : forall v. numeral(v) -> not noMoreThan(S :: v, v)
+proof
+  intro v
+  induction v as head tail forHead forTail
+  { intro isNumeral isNoMore
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    cases isNoMore as [d dNumeral added]
+    cases added as [level2 running]
+    symex running depth 6 opaque add
+  }
+  { intro isNumeral isNoMore
+    cases isNumeral as [level testing]
+    symex testing depth 6 opaque isNumber
+    have tailNumeral : numeral(tail) { evaluate }
+    exact forTail tailNumeral (no_more_than_without_successors isNoMore)
+  }
+qed
+
+theorem one_is_no_more_than_a_successor : forall q. numeral(q) -> noMoreThan(1, S :: q)
+proof
+  intro q isNumeral
+  exists q
+  split
+  { exact isNumeral }
+  { evaluate }
+qed
+
+-- The steps of the programs, as equations between their values.
+
+theorem what_a_pair_is_worth :
+  forall b y ys v vy py vys.
+    returns2(baseValue, b, y, vy) -> returns2(exponential, b, vy, py) -> returns2(baseValue, b, ys, vys)
+    -> returns2(baseValue, b, y :: ys, v) -> returns2(add, py, vys, v)
+proof
+  intro b y ys v vy py vys ranVy ranPy ranVys
+  cases exponentials_are_numerals[vy, b] as [py2 ranPy2 pyNumeral]
+  have samePy := evaluates_one_value ranPy2 ranPy
+  rewrite samePy in pyNumeral
+  cases adding_to_a_numeral_returns[py, vys] pyNumeral as [x ranX]
+  have computed : returns2(baseValue, b, y :: ys, x) { evaluate }
+  intro valued
+  have same := evaluates_one_value valued computed
+  rewrite same
+  exact ranX
+qed
+
+theorem what_one_more_multiple_is :
+  forall j p m1 m.
+    numeral(p) -> returns2(multiply, j, p, m1) -> returns2(multiply, S :: j, p, m) -> returns2(add, p, m1, m)
+proof
+  intro j p m1 m pNumeral ranM1
+  cases adding_to_a_numeral_returns[p, m1] pNumeral as [x ranX]
+  have computed : returns2(multiply, S :: j, p, x) { evaluate }
+  intro ranM
+  have same := evaluates_one_value ranM computed
+  rewrite same
+  exact ranX
+qed
+
+theorem what_the_next_power_is :
+  forall b v p q.
+    returns2(exponential, b, v, p) -> returns2(exponential, b, S :: v, q) -> returns2(multiply, b, p, q)
+proof
+  intro b v p q ranP
+  cases exponentials_are_numerals[v, b] as [p2 ranP2 pNumeral]
+  have sameP := evaluates_one_value ranP2 ranP
+  rewrite sameP in pNumeral
+  cases multiplying_numerals[b, p] pNumeral as [x ranX xNumeral]
+  have computed : returns2(exponential, b, S :: v, x) { evaluate }
+  intro ranQ
+  have same := evaluates_one_value ranQ computed
+  rewrite same
+  exact ranX
+qed
+
+-- Copies.
+
+theorem fewer_copies_than_some_number : forall x r j. returns3(fewerCopies, x, r, j, True) -> exists k. j = S :: k
+proof
+  intro x r j fewer
+  cases a_tree_is_a_pair_or_not[j] as [jHead jTail isJ]
+  { rewrite isJ in fewer
+    rewrite isJ
+    by_cases jHead = S as isS
+    { rewrite isS
+      exists jTail
+      reflexivity
+    }
+    { cases fewer as [level running]
+      symex running depth 6 opaque fewerCopies
+    }
+  }
+  { cases fewer as [level running]
+    symex running depth 6 opaque fewerCopies
+  }
+qed
+
+theorem fewer_copies_after_one :
+  forall x xs k. returns3(fewerCopies, x, x :: xs, S :: k, True) -> returns3(fewerCopies, x, xs, k, True)
+proof
+  intro x xs k fewer
+  cases fewer as [level running]
+  symex running depth 6 opaque fewerCopies
+  evaluate
+qed
+
+theorem the_parts_of_a_hereditary_notation :
+  forall c x xs.
+    hereditaryIn(c, x :: xs)
+    -> hereditaryIn(c, x) /\ hereditaryIn(c, xs) /\ returns2(bounds, x, xs, True)
+       /\ returns3(fewerCopies, x, xs, c, True)
+proof
+  intro c x xs isHereditary
+  cases isHereditary as [isOrd digits]
+  cases the_parts_of_an_ordinal isOrd as [xOk xsOk bounded]
+  cases the_digits_of_the_parts[c, x, xs] digits as [xDigits fewer xsDigits]
+  split
+  { split
+    { exact xOk }
+    { exact xDigits }
+  }
+  { split
+    { split
+      { exact xsOk }
+      { exact xsDigits }
+    }
+    { split
+      { exact bounded }
+      { exact fewer }
+    }
+  }
+qed
+
+theorem what_is_below_a_greater_exponent_is_below_it :
+  forall y ys x. returns2(bounds, x, y :: ys, True) -> not (x = y) -> below(y, x)
+proof
+  intro y ys x bounded differ
+  cases bounded as [level bounding]
+  symex bounding depth 6 opaque atMost
+  have notAbove : notAbove(y, x) { evaluate }
+  cases notAbove as [level2 comparing]
+  symex comparing depth 6 opaque precedes
+  evaluate
+qed
+
+-- The induction, in base e + 2.
+
+-- s, with no exponent above x, starts with fewer than j copies of x: it
+-- is worth less than j times the power that x stands for.
+define valueBoundedBy(e, s) :=
+  forall x j vx p vs m.
+    hereditaryIn(S :: e, s) -> hereditaryIn(S :: e, x) -> returns2(bounds, x, s, True)
+    -> returns3(fewerCopies, x, s, j, True)
+    -> returns2(baseValue, S :: S :: e, x, vx) -> returns2(exponential, S :: S :: e, vx, p)
+    -> returns2(baseValue, S :: S :: e, s, vs) -> returns2(multiply, j, p, m)
+    -> noMoreThan(S :: vs, m)
+
+-- What is above s is worth more.
+define valueOrderedBy(e, s) :=
+  forall t vs vt.
+    hereditaryIn(S :: e, s) -> hereditaryIn(S :: e, t) -> below(s, t)
+    -> returns2(baseValue, S :: S :: e, s, vs) -> returns2(baseValue, S :: S :: e, t, vt)
+    -> noMoreThan(S :: vs, vt)
+
+-- So y :: ys is worth less than the power after the one y stands for.
+theorem worth_less_than_the_power_after_the_first :
+  forall e y ys vy q vs.
+    numeral(e) -> valueBoundedBy(e, ys) -> hereditaryIn(S :: e, y :: ys)
+    -> returns2(baseValue, S :: S :: e, y, vy) -> returns2(exponential, S :: S :: e, S :: vy, q)
+    -> returns2(baseValue, S :: S :: e, y :: ys, vs)
+    -> noMoreThan(S :: vs, q)
+proof
+  intro e y ys vy q vs eNumeral bounded isHereditary ranVy ranQ valued
+  cases the_parts_of_a_hereditary_notation[S :: e, y, ys] isHereditary as [yH ysH yBounds yFewer]
+  cases a_notation_is_worth_a_numeral[ys, S :: S :: e] as [vys ranVys vysNumeral]
+  cases exponentials_are_numerals[vy, S :: S :: e] as [py ranPy pyNumeral]
+  cases multiplying_numerals[S :: e, py] pyNumeral as [m1 ranM1 m1Numeral]
+  have less := bounded[y, S :: e, vy, py, vys, m1] ysH yH yBounds yFewer ranVy ranPy ranVys ranM1
+  have sum := what_a_pair_is_worth[S :: S :: e, y, ys, vs, vy, py, vys] ranVy ranPy ranVys valued
+  have power := what_the_next_power_is[S :: S :: e, vy, py, q] ranPy ranQ
+  have parts := what_one_more_multiple_is[S :: e, py, m1, q] pyNumeral ranM1 power
+  have moved := adding_a_successor[py, vys, vs] pyNumeral sum
+  have more : numeral(S :: vys) { evaluate }
+  exact adding_keeps_the_order[py, S :: vys, m1, S :: vs, q] pyNumeral more less moved parts
+qed
+
+theorem hereditary_notations_are_worth_as_they_are_ordered :
+  forall e. numeral(e) -> forall s. valueBoundedBy(e, s) /\ valueOrderedBy(e, s)
+proof
+  intro e eNumeral s
+  induction s as head tail forHead forTail
+  { split
+    { intro x j vx p vs m sH xH xBounds fewer ranVx ranP
+      have zero : returns2(baseValue, S :: S :: e, s, 0) { evaluate }
+      intro ranVs ranM
+      cases fewer_copies_than_some_number[x, s, j] fewer as [k isJ]
+      rewrite isJ in ranM
+      have sameVs := evaluates_one_value ranVs zero
+      rewrite sameVs
+      cases powers_are_not_zero[vx, S :: e] as [p1 ranP1 p1Numeral]
+      have sameP := evaluates_one_value ranP ranP1
+      rewrite sameP in ranM
+      have pMore : numeral(S :: p1) { evaluate }
+      have pBig := a_multiple_is_no_less[k, S :: p1, m] pMore ranM
+      have one : numeral(1) { evaluate }
+      exact no_more_than_is_transitive one (one_is_no_more_than_a_successor p1Numeral) pBig
+    }
+    { intro t vs vt sH tH isBelow
+      have zero : returns2(baseValue, S :: S :: e, s, 0) { evaluate }
+      intro ranVs ranVt
+      cases a_tree_is_a_pair_or_not[t] as [y ys isT]
+      { rewrite isT in ranVt
+        have sameVs := evaluates_one_value ranVs zero
+        rewrite sameVs
+        cases a_notation_that_is_not_zero_is_worth_a_successor[y, ys, S :: e] as [u ranU uNumeral]
+        have sameVt := evaluates_one_value ranVt ranU
+        rewrite sameVt
+        exact one_is_no_more_than_a_successor uNumeral
+      }
+      { cases isBelow as [level comparing]
+        symex comparing depth 6 opaque precedes
+      }
+    }
+  }
+  { cases forHead as [headBounded headOrdered]
+    cases forTail as [tailBounded tailOrdered]
+    have bounded : valueBoundedBy(e, head :: tail) {
+      intro x j vx p vs m sH xH xBounds fewer ranVx ranP ranVs ranM
+      cases the_parts_of_a_hereditary_notation[S :: e, head, tail] sH
+        as [headH tailH headBounds headFewer]
+      cases fewer_copies_than_some_number[x, head :: tail, j] fewer as [k isJ]
+      rewrite isJ in fewer
+      rewrite isJ in ranM
+      cases exponentials_are_numerals[vx, S :: S :: e] as [p2 ranP2 pNumeral]
+      have sameP := evaluates_one_value ranP2 ranP
+      rewrite sameP in pNumeral
+      by_cases x = head as same
+      { rewrite <- same in fewer
+        rewrite <- same in ranVs
+        rewrite <- same in headBounds
+        have fewerTail := fewer_copies_after_one[x, tail, k] fewer
+        cases a_notation_is_worth_a_numeral[tail, S :: S :: e] as [vt ranVt vtNumeral]
+        cases multiplying_numerals[k, p] pNumeral as [m1 ranM1 m1Numeral]
+        have less :=
+          tailBounded[x, k, vx, p, vt, m1] tailH xH headBounds fewerTail ranVx ranP ranVt ranM1
+        have sum := what_a_pair_is_worth[S :: S :: e, x, tail, vs, vx, p, vt] ranVx ranP ranVt ranVs
+        have parts := what_one_more_multiple_is[k, p, m1, m] pNumeral ranM1 ranM
+        have moved := adding_a_successor[p, vt, vs] pNumeral sum
+        have more : numeral(S :: vt) { evaluate }
+        exact adding_keeps_the_order[p, S :: vt, m1, S :: vs, m] pNumeral more less moved parts
+      }
+      { have headBelow := what_is_below_a_greater_exponent_is_below_it[head, tail, x] xBounds same
+        cases a_notation_is_worth_a_numeral[head, S :: S :: e] as [vh ranVh vhNumeral]
+        have exponentLess := headOrdered[x, vh, vx] headH xH headBelow ranVh ranVx
+        cases exponentials_are_numerals[S :: vh, S :: S :: e] as [q ranQ qNumeral]
+        have own := worth_less_than_the_power_after_the_first[e, head, tail, vh, q, vs]
+          eNumeral tailBounded sH ranVh ranQ ranVs
+        cases exponentLess as [d dNumeral added]
+        have more : numeral(S :: vh) { evaluate }
+        have grown := powers_grow[d, e, S :: vh, vx, q, p] more dNumeral added ranQ ranP
+        have multiple := a_multiple_is_no_less[k, p, m] pNumeral ranM
+        cases a_notation_is_worth_a_numeral[head :: tail, S :: S :: e] as [vs2 ranVs2 vsNumeral]
+        have sameVs := evaluates_one_value ranVs2 ranVs
+        rewrite sameVs in vsNumeral
+        have vsMore : numeral(S :: vs) { evaluate }
+        exact no_more_than_is_transitive vsMore own (no_more_than_is_transitive qNumeral grown multiple)
+      }
+    }
+    split
+    { exact bounded }
+    { intro t vs vt sH tH isBelow ranVs ranVt
+      cases a_tree_is_a_pair_or_not[t] as [y ys isT]
+      { rewrite isT in tH
+        rewrite isT in isBelow
+        rewrite isT in ranVt
+        cases the_parts_of_a_hereditary_notation[S :: e, head, tail] sH
+          as [headH tailH headBounds headFewer]
+        cases the_parts_of_a_hereditary_notation[S :: e, y, ys] tH as [yH ysH yBounds yFewer]
+        cases a_notation_is_worth_a_numeral[head, S :: S :: e] as [vh ranVh vhNumeral]
+        cases a_notation_is_worth_a_numeral[tail, S :: S :: e] as [vtl ranVtl vtlNumeral]
+        cases a_notation_is_worth_a_numeral[ys, S :: S :: e] as [vys ranVys vysNumeral]
+        cases a_notation_is_worth_a_numeral[head :: tail, S :: S :: e] as [vs2 ranVs2 vsNumeral]
+        have sameVs := evaluates_one_value ranVs2 ranVs
+        rewrite sameVs in vsNumeral
+        have vsMore : numeral(S :: vs) { evaluate }
+        cases isBelow as [level comparing]
+        symex comparing depth 8 opaque precedes
+        { have headBelow : below(head, y) { evaluate }
+          cases a_notation_is_worth_a_numeral[y, S :: S :: e] as [vy ranVy vyNumeral]
+          have exponentLess := headOrdered[y, vh, vy] headH yH headBelow ranVh ranVy
+          cases exponentials_are_numerals[S :: vh, S :: S :: e] as [q ranQ qNumeral]
+          have own := worth_less_than_the_power_after_the_first[e, head, tail, vh, q, vs]
+            eNumeral tailBounded sH ranVh ranQ ranVs
+          cases exponentLess as [d dNumeral added]
+          cases exponentials_are_numerals[vy, S :: S :: e] as [py ranPy pyNumeral]
+          have more : numeral(S :: vh) { evaluate }
+          have grown := powers_grow[d, e, S :: vh, vy, q, py] more dNumeral added ranQ ranPy
+          have first :=
+            the_first_power_is_no_more_than_the_notation[y, ys, S :: S :: e, vt, vy, py]
+              ranVy ranPy ranVt
+          exact no_more_than_is_transitive vsMore own (no_more_than_is_transitive qNumeral grown first)
+        }
+        { have tailBelow : below(tail, ys) { evaluate }
+          have less := tailOrdered[ys, vtl, vys] tailH ysH tailBelow ranVtl ranVys
+          cases exponentials_are_numerals[vh, S :: S :: e] as [ph ranPh phNumeral]
+          have sumS := what_a_pair_is_worth[S :: S :: e, head, tail, vs, vh, ph, vtl] ranVh ranPh ranVtl ranVs
+          have sumT := what_a_pair_is_worth[S :: S :: e, head, ys, vt, vh, ph, vys] ranVh ranPh ranVys ranVt
+          have moved := adding_a_successor[ph, vtl, vs] phNumeral sumS
+          have more : numeral(S :: vtl) { evaluate }
+          exact adding_keeps_the_order[ph, S :: vtl, vys, S :: vs, vt] phNumeral more less moved sumT
+        }
+      }
+      { cases isBelow as [level comparing]
+        symex comparing depth 6 opaque precedes
+      }
+    }
+  }
+qed
+
+-- A number has only one hereditary notation in each base of at least 2.
+theorem a_number_has_one_hereditary_notation_in_a_base :
+  forall e s t v.
+    numeral(e) -> hereditaryIn(S :: e, s) -> hereditaryIn(S :: e, t)
+    -> returns2(baseValue, S :: S :: e, s, v) -> returns2(baseValue, S :: S :: e, t, v) -> s = t
+proof
+  intro e s t v eNumeral sH tH ranS ranT
+  have sOk : ordinal(s) {
+    cases sH as [isOrd digits]
+    exact isOrd
+  }
+  have tOk : ordinal(t) {
+    cases tH as [isOrd digits]
+    exact isOrd
+  }
+  cases a_notation_is_worth_a_numeral[s, S :: S :: e] as [v2 ranV2 vNumeral]
+  have sameV := evaluates_one_value ranV2 ranS
+  rewrite sameV in vNumeral
+  have ordered := hereditary_notations_are_worth_as_they_are_ordered[e] eNumeral
+  have way := of_two_ordinals_one_is_below_or_they_are_the_same[s, t] sOk tOk
+  cases way
+  { have isBelow : below(s, t) {
+      exists k
+      exact way1
+    }
+    cases ordered[s] as [sBounded sOrdered]
+    have less := sOrdered[t, v, v] sH tH isBelow ranS ranT
+    have never := nothing_is_less_than_itself vNumeral less
+    contradiction
+  }
+  { exact way1 }
+  { have isBelow : below(t, s) {
+      exists k
+      exact way1
+    }
+    cases ordered[t] as [tBounded tOrdered]
+    have less := tOrdered[s, v, v] tH sH isBelow ranT ranS
+    have never := nothing_is_less_than_itself vNumeral less
+    contradiction
+  }
+qed
+
+-- So the programs compute Goodstein's sequence as he defined it: from n,
+-- while the member at k is not 0, the member at k + 1 is one less than
+-- what the hereditary base-(k + 2) notation of the member at k is worth
+-- in base k + 3. There is such a notation, and every one gives the same.
+theorem the_goodstein_sequence_is_the_classical_one :
+  forall n k g.
+    numeral(k) -> returns2(goodstein, n, k, S :: g)
+    -> (exists r. hereditaryIn(S :: k, r) /\ returns2(baseValue, S :: S :: k, r, S :: g))
+       /\ (exists u.
+             returns2(goodstein, n, S :: k, u)
+             /\ (forall r.
+                   hereditaryIn(S :: k, r) -> returns2(baseValue, S :: S :: k, r, S :: g)
+                   -> returns2(baseValue, S :: S :: S :: k, r, S :: u)))
+proof
+  intro n k g kNumeral ranG
+  cases the_goodstein_sequence_is_goodsteins[n, k, g] kNumeral ranG
+    as [h t u ranH ranT tH valued ranU valuedNext]
+  split
+  { exists t
+    split
+    { exact tH }
+    { exact valued }
+  }
+  { exists u
+    split
+    { exact ranU }
+    { intro r rH rValued
+      have same := a_number_has_one_hereditary_notation_in_a_base[k, r, t, S :: g]
+        kNumeral rH tH rValued valued
+      rewrite same
+      exact valuedNext
+    }
+  }
+qed

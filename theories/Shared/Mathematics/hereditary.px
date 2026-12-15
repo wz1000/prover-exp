@@ -1198,8 +1198,7 @@ qed
 -- written in hereditary base 2; and while it is not 0 the member at k
 -- is what a notation hereditary in base k + 2 is worth there, and the
 -- member at k + 1 is one less than what the same notation is worth in
--- base k + 3. That a number has only one hereditary notation in a base
--- is not proved here.
+-- base k + 3. That it is the only such notation is in hereditaryorder.
 
 theorem the_goodstein_sequence_starts_at_n :
   forall n.

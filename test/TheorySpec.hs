@@ -791,6 +791,10 @@ tests =
             "the_goodstein_sequence_is_goodsteins"
         , rests
             theories
+            "theories/Shared/Mathematics/hereditaryorder.px"
+            "the_goodstein_sequence_is_the_classical_one"
+        , rests
+            theories
             "theories/Shared/Reflection/liftedzero.px"
             "what_an_identity_of_low_lying_types_says_at_level_zero"
         , rests theories "theories/Shared/Reflection/lifted.px" "holdsLowAt_returns"
