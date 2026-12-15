@@ -62,3 +62,5 @@ Single measurements using GHC 9.10.3. Allocated and live bytes are different met
 | [Three-state Busy Beaver](../theories/Shared/BusyBeaver/three.px) | 506.00 → 486.51 | 1,575 → 813 | 75.40 → 65.87 |
 
 The latter two runs used the normal driver with `--no-markov` and `+RTS -s -M5000m -A8m -F1.4`. They measure construction, with no interpreted PX replay. The large amount of transient allocation in the three-state calculation remains. Clause specialization is a separate experiment.
+
+[Theory tests](../test/TheorySpec.hs) replay the seven sharing and key proofs and the nine enumeration proofs in Haskell, checking both hypotheses and conclusions. In a separate base run, loading the enumeration script and replaying each of its nine roots took 7.43 seconds with 321 MB maximum residency. The largest table had 99 entries. Dependencies shared between different roots were replayed separately.

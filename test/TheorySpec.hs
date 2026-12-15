@@ -20,7 +20,7 @@ import DeBruijn
   , pattern IZ
   )
 import Test.Tasty (TestName, TestTree, testGroup, withResource)
-import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
+import Test.Tasty.HUnit (Assertion, assertEqual, assertFailure, testCase, (@?=))
 
 import AgdaSpec qualified
 import Encode qualified
@@ -67,6 +67,12 @@ sharing name members =
 -- | The theorems a file proves, latest first.
 theory :: FilePath -> IO [(Text, Thm)]
 theory file = (.proved) <$> checked file
+
+replay :: Loaded -> Assertion
+replay loaded = forM_ loaded.proved $ \(name, thm) ->
+  assertEqual (Text.unpack name)
+    (Right (Sequent thm.hyps thm.concl))
+    (either (Left . show) Right (checkWith thm.requires thm.proof))
 
 -- | The file's theorems are proved, down to its last, on no hypotheses.
 rests :: (FilePath -> IO Loaded) -> FilePath -> Text -> TestTree
@@ -223,9 +229,7 @@ tests =
         , proves computability "variable_at_any_depth" $
             let at depth = Eval (bound depth) (bound I1) (CVar (bound I4)) (bound IZ)
              in (All "n" . All "k" . All "j" . All "r" . All "v") (Imp (at I3) (at I2))
-        , testCase "the proofs replay" $ do
-            theorems <- theory computability
-            mapM_ (\(_, thm) -> either (Left . show) (Right . (.concl)) (check thm.proof) @?= Right thm.concl) theorems
+        , testCase "the proofs replay" (checked computability >>= replay)
         ]
     , restsWith WithMarkov checked "examples/WithMarkov/Continuity/markovkernel.px" "prefix_continuity"
     , testGroup
@@ -691,6 +695,9 @@ tests =
         [ rests theories "theories/Shared/Checking/shapes.px" "pairedWith_returns"
         , rests theories "theories/Shared/Checking/sharing.px" "any_number_of_diamonds_preserves_a_closed_result"
         , rests theories "theories/Shared/Search/keys.px" "a_fresh_key_preserves_every_successful_lookup"
+        , testCase "the sharing and fresh key proofs replay" $ do
+            theories "theories/Shared/Checking/sharing.px" >>= replay
+            theories "theories/Shared/Search/keys.px" >>= replay
         , testCase "PX computes an absent binary key for every table" $ do
             loaded <- theories "theories/Shared/Search/keys.px"
             let global name = maybe (assertFailure "missing function") pure (Map.lookup name loaded.context.globals)
@@ -1080,6 +1087,8 @@ tests =
             theories
             "theories/Shared/Search/enumeration.px"
             "spare_atoms_are_exactly_the_obstruction_to_listing"
+        , testCase "the enumeration proofs replay" $
+            theories "theories/Shared/Search/enumeration.px" >>= replay
         , rests theories "theories/Base/Incompleteness/citing.px" "every_table_extends_the_empty_one"
         , rests theories "theories/Base/Incompleteness/tableextension.px" "a_base_proof_survives_an_initial_table"
         , rests
