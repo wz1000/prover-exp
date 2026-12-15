@@ -174,6 +174,7 @@ import Shared.Evaluation.Decision
 import Shared.Evaluation.Depth
 import Shared.Kernel.Bundle
 import Shared.Kernel.Parameters
+import Shared.Kernel.Renaming
 import Shared.Ordinals.Cantor
 import Shared.Ordinals.GammaZero
 import Shared.Ordinals.Veblen
@@ -198,6 +199,7 @@ import Shared.Reflection.WithEvaluation
 import Shared.Search.Alphabet
 import Shared.Search.AtomRenaming
 import Shared.Search.AtomSearch
+import Shared.Search.Identifiers
 import Shared.Search.SpareAtoms
 import Shared.Semantics.Boundaries
 import Shared.Semantics.Signed.Agreement
