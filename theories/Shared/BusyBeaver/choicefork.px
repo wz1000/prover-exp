@@ -1,15 +1,5 @@
 import choicetrials
 
-define validChoices(g, p, ts) := forall t. oneOf(t, ts) -> soundChoice(candidate(g, p, t))
-
-theorem every_listed_choice_is_safe :
-  forall g p k h ts. choiceTier(g, p, k, h, ts) -> validChoices(g, p, ts)
-proof
-  intro g p k h ts tier t found
-  cases tier as [good bound w present win]
-  cases bound[t] found as [safe order] exact safe
-qed
-
 theorem a_safe_choice_takes_a_step :
   forall t n. soundChoice(t) -> tick(n) -> exists z. choiceStep(t, n, z)
 proof
