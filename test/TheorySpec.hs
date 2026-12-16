@@ -1081,6 +1081,8 @@ tests =
                 choose n @?= Right (if n < k then "Tree" :. "Fixed" else "Height" :. Zero)
         , rests theories "theories/Shared/BusyBeaver/loopcompiler.px"
             "the_compiled_limit_matches_the_fully_exhaustive_one"
+        , rests theories "theories/Shared/BusyBeaver/loopshift.px"
+            "the_exhaustive_limit_is_within_one_input_of_the_counter"
         , testCase "loop stages agree with nested catalogue searches" $ do
             driver <- theories "theories/Shared/BusyBeaver/loopcompiler.px"
             let apply = Recheck.answer budget

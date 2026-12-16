@@ -1,0 +1,296 @@
+import loopcompiler
+
+define strictLoops(a, b) :=
+  forall n m. tick(n) -> tick(m) -> byTick(n, m) -> exists x y.
+    loopStep(a, n, x) /\ loopStep(b, m, y) /\ before(x, y)
+
+define withinOne(p, q) :=
+  risingMap(p) /\ risingMap(q)
+    /\ (forall n x y. tick(n) -> returns1(p, n, x) -> returns1(q, n, y) -> before(x, y))
+    /\ (forall n y z. tick(n) -> returns1(q, n, y) -> returns1(p, S :: n, z) -> byTick(y, z))
+
+theorem more_calls_to_a_stronger_loop_strictly_increase_the_score :
+  forall i. tick(i) -> forall a b j n m. strictLoops(a, b) -> loopOrder(b, b)
+    -> tick(j) -> tick(n) -> tick(m) -> before(i, j) -> byTick(n, m)
+    -> exists x y. returns3(runLoops, a, i, n, x) /\ tick(x) /\ byTick(n, x)
+      /\ returns3(runLoops, b, j, m, y) /\ tick(y) /\ byTick(m, y) /\ before(x, y)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI a b j n m sim good isJ isN isM extra le
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    cases tick_cases isJ as [prev eq valid]
+    { rewrite h in extra exfalso exact none_before_zero extra }
+    { rewrite eq
+      have same : byTick(m, m) { left reflexivity }
+      cases good[m, m] isM isM same as [mid other step ignored bound]
+      cases step as [one isMid up again]
+      have sameK : byTick(prev, prev) { left reflexivity }
+      have sameX : byTick(mid, mid) { left reflexivity }
+      cases (more_iterations_preserve_the_bound[prev] valid) good valid isMid isMid sameK sameX
+        as [z w ran isZ later big isW higher weak]
+      have gained := below_then_no_greater isM isMid isZ up later
+      exists n z split { evaluate }
+      { split { exact isN } { split { left reflexivity }
+        { split { exact again[prev, z] ran }
+          { split { exact isZ }
+            { split { right exact gained } { exact no_greater_then_below isN isM isZ le gained } }
+          }
+        } }
+      }
+    }
+  }
+  { intro isI a b j n m sim good isJ isN isM extra le
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases tick_cases isJ as [prev eq valid]
+    { rewrite h in extra exfalso exact none_before_zero extra }
+    { rewrite eq in extra rewrite eq
+      cases sim[n, m] isN isM le as [startL startR first second lt]
+      cases first as [small isU up again]
+      cases second as [big isV later more]
+      have room : byTick(startL, startR) { right exact lt }
+      cases (ih prior) sim good valid isU isV (before_predecessors extra) room
+        as [lo hi leftTail isLo after rightTail isHi higher gain]
+      exists lo hi split { exact again[rest, lo] leftTail }
+      { split { exact isLo } { split { right exact below_then_no_greater isN isU isLo up after }
+        { split { exact more[prev, hi] rightTail } { split { exact isHi }
+          { split { right exact below_then_no_greater isM isV isHi later higher } { exact gain } }
+        } } }
+      }
+    }
+  }
+qed
+
+theorem strict_loop_order_survives_doubling :
+  forall p q i j. strictLoops(fullLoop(p, i), fullLoop(q, j))
+    -> loopOrder(fullLoop(q, j), fullLoop(q, j))
+    -> strictLoops(fullLoop(p, S :: i), fullLoop(q, S :: j))
+proof
+  intro p q i j sim good n m isN isM order
+  cases sim[n, m] isN isM order as [x y lo hi lt]
+  cases lo as [first isX up again]
+  cases hi as [second isY grows more]
+  have le : byTick(x, y) { right exact lt }
+  cases (more_calls_to_a_stronger_loop_strictly_increase_the_score[x] isX) sim good isY isX isY lt le
+    as [a b small isA lower big isB higher gain]
+  have cutA : returns1(splitLoop, Height :: S :: i, (Height :: i) :: (Height :: i)) { evaluate }
+  have cutB : returns1(splitLoop, Height :: S :: j, (Height :: j) :: (Height :: j)) { evaluate }
+  exists (S :: a) (S :: b)
+  split { exact a_fork_feeds_the_left_result_to_the_right_loop isN cutA lo small isA lower }
+  { split { exact a_fork_feeds_the_left_result_to_the_right_loop isM cutB hi big isB higher }
+    { exact before_successors gain }
+  }
+qed
+
+theorem one_extra_height_absorbs_one_extra_input :
+  forall p q. withinOne(p, q)
+    -> strictLoops(fullLoop(p, 0), fullLoop(q, 0)) /\ strictLoops(fullLoop(q, 0), fullLoop(p, 1))
+proof
+  intro p q close
+  cases close as [goodP goodQ low high]
+  cases goodP as [rises mono]
+  cases goodQ as [grows ordered]
+  have cut : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+  split
+  { intro n m isN isM le
+    cases rises[n] isN as [x ran isX up]
+    cases rises[m] isM as [y called isY after]
+    cases grows[m] isM as [z value isZ later]
+    exists x z split { exact an_empty_loop_calls_the_seed cut ran isX up }
+    { split { exact an_empty_loop_calls_the_seed cut value isZ later }
+      { exact no_greater_then_below isX isY isZ (mono isN isM le ran called) (low isM called value) }
+    }
+  }
+  { intro n m isN isM le
+    cases grows[n] isN as [y ran isY up]
+    cases rises[S :: n] (next_tick isN) as [x called isX later]
+    cases rises[m] isM as [r first isR above]
+    have room := after_what_is_before isN isR (no_greater_then_below isN isM isR le above)
+    have zero : byTick(0, m) {
+      cases tick_comparison first_tick isM as [d test]
+      { left exact h } { right exists d exact test }
+      { exfalso apply none_before_zero[m] exists d exact test }
+    }
+    have positive := no_greater_then_below first_tick isM isR zero above
+    have safe := two_empty_loops_are_ordered goodP cut cut
+    cases (more_iterations_preserve_the_bound[1] (next_tick first_tick)) safe isR (next_tick isN) isR
+      (after_what_is_before first_tick isR positive) room as [v w small isV after big isW further bound]
+    cases an_empty_loop_calls_the_seed cut called isX later as [one valid gain more]
+    rewrite (evaluates_one_value small one) in bound
+    have pair : returns1(splitLoop, Height :: 1, (Height :: 0) :: (Height :: 0)) { evaluate }
+    exists y (S :: w) split { exact an_empty_loop_calls_the_seed cut ran isY up }
+    { split { exact a_fork_feeds_the_left_result_to_the_right_loop isM pair
+        (an_empty_loop_calls_the_seed cut first isR above) big isW further }
+      { exact through_then_before isY isW (ticks_compose isY isX isW (high isN ran called) bound) }
+    }
+  }
+qed
+
+theorem one_height_of_slack_suffices_at_every_height :
+  forall h. tick(h) -> forall p q. withinOne(p, q)
+    -> strictLoops(fullLoop(p, h), fullLoop(q, h)) /\ strictLoops(fullLoop(q, h), fullLoop(p, S :: h))
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH p q close
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    exact one_extra_height_absorbs_one_extra_input close
+  }
+  { intro isH p q close
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases close as [goodP goodQ low high]
+    cases (ih prior) close as [first second]
+    split { exact strict_loop_order_survives_doubling first ((the_complete_tree_is_monotone[rest] prior) goodQ) }
+    { exact strict_loop_order_survives_doubling second
+        ((the_complete_tree_is_monotone[S :: rest] (next_tick prior)) goodP) }
+  }
+qed
+
+theorem the_jump_preserves_the_one_input_bound :
+  forall p q. withinOne(p, q) -> withinOne(loopLeader(p), loopLeader(q))
+proof
+  intro p q close
+  cases close as [goodP goodQ low high]
+  split { exact jumping_preserves_growth_and_monotonicity goodP }
+  { split { exact jumping_preserves_growth_and_monotonicity goodQ }
+    { split
+      { intro n x y isN ran called
+        cases (one_height_of_slack_suffices_at_every_height[n] isN) close as [first second]
+        have eq : byTick(n, n) { left reflexivity }
+        cases first[n, n] isN isN eq as [a b small big lt]
+        cases small as [one isA up again]
+        cases big as [two isB later more]
+        have leftCall : returns1(loopLeader(p), n, S :: a) { evaluate }
+        have rightCall : returns1(loopLeader(q), n, S :: b) { evaluate }
+        rewrite (evaluates_one_value ran leftCall) rewrite (evaluates_one_value called rightCall)
+        exact before_successors lt
+      }
+      { intro n y z isN ran called
+        cases (one_height_of_slack_suffices_at_every_height[n] isN) close as [first second]
+        have eq : byTick(n, n) { left reflexivity }
+        have le : byTick(n, S :: n) { right exact through_then_before isN isN eq }
+        cases second[n, S :: n] isN (next_tick isN) le as [a b small big lt]
+        cases small as [one isA up again]
+        cases big as [two isB later more]
+        have leftCall : returns1(loopLeader(q), n, S :: a) { evaluate }
+        have rightCall : returns1(loopLeader(p), S :: n, S :: b) { evaluate }
+        rewrite (evaluates_one_value ran leftCall) rewrite (evaluates_one_value called rightCall)
+        right exact before_successors lt
+      }
+    }
+  }
+qed
+
+theorem the_input_overhead_does_not_accumulate_with_the_stage :
+  forall i. tick(i) -> forall p q. withinOne(p, q) -> exists a b.
+    returns2(loopStage, p, i, a) /\ returns2(loopStage, q, i, b) /\ withinOne(a, b)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI p q close
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists p q split { evaluate } { split { evaluate } { exact close } }
+  }
+  { intro isI p q close
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) close as [slow fast built compiled near]
+    exists loopLeader(slow) loopLeader(fast) split { exact generating_the_next_loop_stage built }
+    { split { exact generating_the_next_loop_stage compiled } { exact the_jump_preserves_the_one_input_bound near } }
+  }
+qed
+
+theorem the_one_input_bound_survives_the_diagonal_limit :
+  forall p q. withinOne(p, q) -> withinOne(loopLimitOf(p), loopLimitOf(q))
+proof
+  intro p q close
+  cases close as [goodP goodQ low high]
+  split { exact the_limit_can_itself_serve_as_a_leaf goodP }
+  { split { exact the_limit_can_itself_serve_as_a_leaf goodQ }
+    { split
+      { intro n x y isN ran called
+        cases (the_input_overhead_does_not_accumulate_with_the_stage[S :: n] (next_tick isN)) close
+          as [a b first second validA validB lower upper]
+        cases validA as [rises mono]
+        cases validB as [grows ordered]
+        cases rises[n] isN as [u leftCall isU up]
+        cases grows[n] isN as [v rightCall isV more]
+        rewrite (evaluates_one_value ran (the_limit_runs_the_stage_after_its_argument first leftCall))
+        rewrite (evaluates_one_value called (the_limit_runs_the_stage_after_its_argument second rightCall))
+        exact lower isN leftCall rightCall
+      }
+      { intro n y z isN ran called
+        cases (the_input_overhead_does_not_accumulate_with_the_stage[S :: n] (next_tick isN)) close
+          as [a b first second validA validB lower upper]
+        cases validA as [rises mono]
+        cases validB as [grows ordered]
+        cases grows[n] isN as [u chosen isU up]
+        cases rises[S :: n] (next_tick isN) as [v middle isV later]
+        cases jumping_preserves_growth_and_monotonicity validA as [again increasing]
+        cases again[S :: n] (next_tick isN) as [w last isW more]
+        rewrite (evaluates_one_value ran (the_limit_runs_the_stage_after_its_argument second chosen))
+        rewrite (evaluates_one_value called
+          (the_limit_runs_the_stage_after_its_argument (generating_the_next_loop_stage first) last))
+        right exact no_greater_then_below isU isV isW (upper isN chosen middle)
+          (the_new_leaf_beats_the_old_leaf validA (next_tick isN) middle last)
+      }
+    }
+  }
+qed
+
+theorem equivalent_searches_keep_the_one_input_bound :
+  forall p q r. withinOne(p, q) -> agreesOnNumbers(p, r) -> withinOne(r, q)
+proof
+  intro p q r close same
+  cases close as [good valid low high]
+  cases a_rising_map_transfers_to_an_equivalent_program good same as [rises back]
+  split { exact rises } { split { exact valid }
+    { split
+      { intro n x y isN one two exact low isN (back isN one) two }
+      { intro n y z isN one two exact high isN one (back (next_tick isN) two) }
+    }
+  }
+qed
+
+theorem each_exhaustive_stage_is_within_one_input_of_the_counter :
+  forall p q i u. withinOne(p, q) -> tick(i) -> exists a b.
+    returns2(searchStage, u :: p, i, a) /\ returns2(loopStage, q, i, b) /\ withinOne(a, b)
+proof
+  intro p q i u close isI
+  cases close as [good valid low high]
+  have same : agreesOnNumbers(p, p) { intro n x isN ran exact ran }
+  cases (compiling_every_search_in_a_finite_stage[i] isI)[p, p, u] good same
+    as [fast slow built searched safe equal]
+  cases (the_input_overhead_does_not_accumulate_with_the_stage[i] isI) close as [a b first second near]
+  rewrite (evaluates_one_value first built) in near
+  exists slow b split { exact searched }
+  { split { exact second } { exact equivalent_searches_keep_the_one_input_bound near equal } }
+qed
+
+theorem the_exhaustive_limit_is_within_one_input_of_the_counter :
+  forall p q u n. withinOne(p, q) -> tick(n) -> exists x y z.
+    returns2(searchLimit, u :: p, n, x) /\ returns2(loopLimit, q, n, y)
+      /\ returns2(searchLimit, u :: p, S :: n, z) /\ before(x, y) /\ byTick(y, z)
+proof
+  intro p q u n close isN
+  cases close as [good valid low high]
+  cases the_one_input_bound_survives_the_diagonal_limit close as [goodP goodQ lower upper]
+  have same : agreesOnNumbers(p, p) { intro m v isM ran exact ran }
+  have other : agreesOnNumbers(q, q) { intro m v isM ran exact ran }
+  cases the_compiled_limit_matches_the_fully_exhaustive_one[p, p, u, n] good same isN
+    as [x slow first isX]
+  cases the_compiled_limit_matches_the_fully_exhaustive_one[q, q, u, n] valid other isN
+    as [y fast second isY]
+  cases the_compiled_limit_matches_the_fully_exhaustive_one[p, p, u, S :: n] good same (next_tick isN)
+    as [z later last isZ]
+  have bridge : forall t m v. returns2(loopLimit, t, m, v) -> returns1(loopLimitOf(t), m, v) {
+    intro t m v ran evaluate
+  }
+  exists x y z split { exact first } { split { exact fast } { split { exact last }
+    { split { exact lower isN (bridge slow) (bridge fast) }
+      { exact upper isN (bridge fast) (bridge later) }
+    }
+  } }
+qed
