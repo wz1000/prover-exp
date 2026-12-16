@@ -1,9 +1,7 @@
 module Matrix (machine, enter, startPass, Q (Boot, Halt), groups, row, separate) where
 
-import Data.List (nub, sort)
-import Data.Map.Strict qualified as Map
-
 import Binary
+import Packing qualified
 
 data Q
   = Boot | B2 | B3 | B4 | B5 | B6 | B7 | BIg | BIg2 | Init | Ig | Ig2 | Is2 | PStart
@@ -52,10 +50,7 @@ groups =
   ]
 
 index :: Q -> Int
-index Halt = -1
-index q = addresses Map.! q
-  where
-    addresses = Map.fromList [(p, i) | (i, group) <- zip [0..] groups, p <- group]
+index = Packing.address Halt groups
 
 enter, startPass :: Int
 enter = index NextField
@@ -260,28 +255,8 @@ row q = case q of
   HomeW -> (r0 Init, l1 HomeW)
   where bad = Nothing
 
--- A disagreement after a common sequence of reads forbids a merger.
 separate :: Q -> Q -> Bool
-separate = go []
-  where
-    go seen p q
-      | p == q || (p, q) `elem` seen = False
-      | p == Halt || q == Halt = True
-      | otherwise = any conflict [fst, snd]
-      where
-        conflict get = case (get (row p), get (row q)) of
-          (Just (a, d, x), Just (b, e, y)) ->
-            a /= b || d /= e || go ((p, q) : seen) x y
-          _ -> False
+separate = Packing.separate Halt row
 
 machine :: Machine
-machine
-  | sort (Halt : concat groups) /= [minBound .. maxBound] = error "invalid matrix packing"
-  | otherwise = Machine (map build groups) (Halting (index Fuel2, False))
-  where
-    build group = (choose (map fst rows), choose (map snd rows))
-      where rows = map row group
-    choose arms = case nub [(b, d, index q) | Just (b, d, q) <- arms] of
-      [e] -> e
-      [] -> error "unused matrix arm"
-      _ -> error "incompatible matrix phases"
+machine = Packing.pack Halt row groups (Fuel2, False)

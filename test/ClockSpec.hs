@@ -3,6 +3,7 @@ module ClockSpec (tests) where
 import Control.Monad (forM_, when)
 import Data.Array (Array, listArray, (!))
 import Data.IntSet qualified as Set
+import Data.List (tails)
 import Data.Text (Text)
 import Data.Text.IO qualified as Text
 import Test.Tasty (TestTree, testGroup)
@@ -10,6 +11,7 @@ import Test.Tasty.HUnit (Assertion, assertBool, assertEqual, testCase, (@?=))
 
 import Binary
 import Clock (argument, enter, machine, returning)
+import Clock qualified
 import Kernel.Tree
 
 type Tape = (Int, Int, Set.IntSet)
@@ -78,6 +80,11 @@ boundarySteps = forM_ [0..5] $ \i -> forM_ [0..5] $ \h -> forM_ [0..8] $ \x -> d
 tests :: (Text -> IO (Text -> [Tree] -> IO Tree)) -> TestTree
 tests loadFunctions = testGroup "reflection clock"
   [ testCase "blank tape and unique halt" boot
+  , testCase "minimum under phase merging" $ do
+      let reps = [q | q : _ <- Clock.groups]
+      length reps @?= 68
+      forM_ [(p,q) | p : rest <- tails reps, q <- rest] $ \(p,q) ->
+        assertBool (show (p,q)) (Clock.separate p q)
   , testCase "each call and return" boundarySteps
   , testCase "complete executions match PX" $ do
       px <- Text.readFile "examples/Shared/BusyBeaver/loopclock.px" >>= loadFunctions

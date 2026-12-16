@@ -1,8 +1,7 @@
-module Clock (machine, argument, enter, returning) where
+module Clock (machine, argument, enter, returning, groups, separate) where
 
 import Binary
-import Data.List (nub, sort)
-import Data.Map.Strict qualified as Map
+import Packing qualified
 
 data Q
   = Boot | B2 | B3 | B4 | B5 | B6 | B7 | B8 | B9 | B10 | B11 | B12 | B13 | B14 | B15 | B16 | B17
@@ -17,7 +16,7 @@ data Q
   | ShiftToEnd | CutX
   | RestoreH | ClearTag | Join | Forward | Take | Slide | MoveI | RemoveI | AddX | MoveX | RemoveX | Retreat | LeftI
   | Finish | RestoreI | Increment | Halt
-  deriving stock (Enum, Bounded, Eq, Ord)
+  deriving stock (Enum, Bounded, Eq, Ord, Show)
 
 argument :: Int
 argument = 4
@@ -164,20 +163,12 @@ groups =
   ]
 
 index :: Q -> Int
-index Halt = -1
-index q = addresses Map.! q
-  where
-    addresses = Map.fromList [(p, i) | (i, group) <- zip [0..] groups, p <- group]
+index = Packing.address Halt groups
+
+separate :: Q -> Q -> Bool
+separate = Packing.separate Halt row
 
 machine :: Machine
 machine
-  | sort (Halt : concat groups) /= [minBound .. maxBound] = error "invalid clock packing"
   | length seed /= fromEnum Start = error "invalid clock seed"
-  | otherwise = Machine (map build groups) (Halting (index Inspect, True))
-  where
-    build group = (choose (map fst rows), choose (map snd rows))
-      where rows = map row group
-    choose arms = case nub [(b, d, index q) | Just (b, d, q) <- arms] of
-      [edge] -> edge
-      [] -> error "unused clock arm"
-      _ -> error "incompatible clock phases"
+  | otherwise = Packing.pack Halt row groups (Inspect, True)
