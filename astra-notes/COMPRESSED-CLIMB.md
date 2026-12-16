@@ -403,6 +403,10 @@ $J^2(38)<J^7(7)=f_{\omega+2}(7)$.
 
 ### What the BMS limit means
 
+The [matrix progression](MATRIX-PROGRESSION.md) uses these same cuts
+to select both numerical calls and totality claims. It includes a PX
+program at the full limit and a proof in PX through the two-row seed.
+
 [Bashicu Matrix System, version 4](https://arxiv.org/abs/2307.04606)
 uses finite matrices as ordinal notations. A limit notation tells the
 evaluator how to choose a smaller notation using the current argument.
