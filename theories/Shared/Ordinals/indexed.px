@@ -1,0 +1,45 @@
+import allinputs
+
+theorem an_indexed_call_uses_the_program_at_its_index :
+  forall g a p x y. returns1(g, a, p) ->
+    (returns1(p, x, y) -> returns2(g, a, x, y)) /\
+    (returns2(g, a, x, y) -> returns1(p, x, y))
+proof
+  intro g a p x y built
+  split
+  { intro first
+    cases first as [fuel ran] symex ran depth 1
+    cases built as [n call] symex call depth 1 evaluate
+  }
+  { intro second
+    cases second as [fuel ran] symex ran depth 1
+    find Eval depthAt Nil (App (Quote g) (Quote a)) value as made
+    have same : returns1(g, a, value) { exists depthAt exact made }
+    rewrite (evaluates_one_value built same)
+    evaluate
+  }
+qed
+
+define indexedGrowth(m, c, g) :=
+  forall a n. returns1(m, a, True) -> tick(n) -> exists z.
+    returns2(g, a, n, z) /\ tick(z) /\ before(n, z) /\
+    (forall b y. returns1(c, a :: n, [b]) -> returns2(g, b, S :: n, y) -> tick(y) -> before(y, z))
+
+theorem indexed_totality_can_be_used_after_the_first_call :
+  forall g a p. returns1(g, a, p) ->
+    (returnsAtIndex(g, a) -> forall x. exists y. returns1(p, x, y))
+    /\ ((forall x. exists y. returns1(p, x, y)) -> returnsAtIndex(g, a))
+proof
+  intro g a p built
+  split
+  { intro total x
+    cases total[x] as [y ran]
+    cases an_indexed_call_uses_the_program_at_its_index[g, a, p, x, y] built as [to from]
+    exists y exact from ran
+  }
+  { intro total x
+    cases total[x] as [y ran]
+    cases an_indexed_call_uses_the_program_at_its_index[g, a, p, x, y] built as [to from]
+    exists y exact to ran
+  }
+qed

@@ -1,0 +1,89 @@
+import regrowth
+import ../Ordinals/forestlimit
+import ../Ordinals/indexed
+
+theorem beating_the_selected_child_beats_regrowth :
+  forall g. indexedGrowth(isForest, forestCut, g) -> forall a n r.
+    ordinal(a) -> tick(n) -> returns2(regrow, a, n, r)
+    -> exists z. returns2(g, a, n, z) /\ tick(z) /\ tick(r) /\ before(r, z)
+proof
+  intro g grows
+  have step : forall k a n r. ordinal(a) -> tick(n) ->
+    Eval k Nil (App (App (Quote regrow) (Quote a)) (Quote n)) r
+    -> exists z. returns2(g, a, n, z) /\ tick(z) /\ tick(r) /\ before(r, z) {
+    intro k
+    induction k as tag rest forTag forRest
+    { intro a n r isA isN run symex run depth 1 }
+    { intro a n r isA isN run
+      cases grows[a, n] (an_ordinal_is_a_forest isA) isN as [z won isZ higher beats]
+      symex run depth 9 opaque regrow lowered
+      { find Eval fuel [S :: n, lowerA, regrow] bodyA r as recA
+        have cut : returns2(lowered, a, S :: n, lowerA) { evaluate }
+        have sub : Eval rest Nil (App (App (Quote regrow) (Quote lowerA)) (Quote (S :: n))) r {
+          evaluate
+        }
+        cases lowering_goes_below[S :: n, a] isA as [smaller stepA isB belowA]
+        rewrite (evaluates_one_value stepA cut) in isB
+        cases forRest[lowerA, S :: n, r] isB (next_tick isN) sub as [score ran valid isR prior]
+        have raised := beats[lowerA, score]
+          (a_cut_in_a_forest_is_a_cantor_step_with_one_extra_copy cut) ran valid
+        exists z split { exact won }
+        { split { exact isZ }
+          { split { exact isR } { exact ticks_chain isZ isR valid prior raised } }
+        }
+      }
+      { exists z split { exact won }
+        { split { exact isZ } { split { exact isN } { exact higher } } }
+      }
+    }
+  }
+  intro a n r isA isN ran
+  cases ran as [fuel call]
+  exact step[fuel, a, n, r] isA isN call
+qed
+
+theorem beating_the_selected_child_beats_hardy :
+  forall g. indexedGrowth(isForest, forestCut, g) -> forall a n.
+    ordinal(a) -> tick(n) -> exists y z. returns2(hardy, a, n, y) /\ tick(y)
+      /\ returns2(g, a, n, z) /\ tick(z) /\ before(y, z)
+proof
+  intro g grows a n isA isN
+  cases every_regrowth_stage_ends[a, n] isA isN as [r ran isR]
+  cases regrowth_dominates_hardy isA isN ran as [y original isY valid less]
+  cases (beating_the_selected_child_beats_regrowth[g] grows)[a, n, r] isA isN ran
+    as [z win isZ number larger]
+  exists y z split { exact original }
+  { split { exact isY }
+    { split { exact win }
+      { split { exact isZ }
+        { cases less as [level test]
+          { rewrite less1 exact larger }
+          { have prior : before(y, r) { exists level exact test }
+            exact ticks_chain isZ isY isR prior larger
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem the_two_row_diagonal_beats_hardy_at_epsilon_zero :
+  forall g. indexedGrowth(isForest, forestCut, g) -> forall n. tick(n) ->
+    exists y z. returns1(hardyAtEpsilonZero, S :: n, y) /\ tick(y)
+      /\ returns2(g, ForestLimit, n, z) /\ tick(z) /\ before(y, z)
+proof
+  intro g grows n isN
+  have valid : returns1(isForest, ForestLimit, True) { evaluate }
+  cases grows[ForestLimit, n] valid isN as [z won isZ higher beats]
+  cases the_two_row_seed_expands_to_an_ordinal[n] as [b built isB cut]
+  cases (beating_the_selected_child_beats_hardy[g] grows)[b, S :: n] isB (next_tick isN)
+    as [y w low isY ran isW larger]
+  exists y z split { evaluate }
+  { split { exact isY }
+    { split { exact won }
+      { split { exact isZ }
+        { exact ticks_chain isZ isY isW larger (beats[b, w] cut ran isW) }
+      }
+    }
+  }
+qed
