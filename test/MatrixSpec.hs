@@ -3,7 +3,7 @@ module MatrixSpec (tests) where
 import Control.Monad (forM_)
 import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as Set
-import Data.List (intercalate)
+import Data.List (intercalate, tails)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as Text
 import Data.Text.IO qualified as Text
@@ -99,13 +99,32 @@ register = tape Matrix.startPass [] 0
 board :: Int -> Int -> Tape
 board w = tape Matrix.enter (replicate (w `div` 2 - 2) (w+1)) (4*w-3) w
 
+-- A disagreement after a common sequence of reads forbids a merger.
+separate :: [(Matrix.Q, Matrix.Q)] -> Matrix.Q -> Matrix.Q -> Bool
+separate seen p q
+  | p == q || (p, q) `elem` seen = False
+  | p == Matrix.Halt || q == Matrix.Halt = True
+  | otherwise = any conflict [fst, snd]
+  where
+    conflict get = case (get (Matrix.row p), get (Matrix.row q)) of
+      (Just (a, d, x), Just (b, e, y)) ->
+        a /= b || d /= e || separate ((p, q) : seen) x y
+      _ -> False
+
+checkMinimum :: Assertion
+checkMinimum = do
+  let reps = [q | q : _ <- Matrix.groups]
+  length reps @?= 112
+  forM_ [(p, q) | p : rest <- tails reps, q <- rest] $ \(p, q) ->
+    assertBool (show (p, q)) (separate [] p q)
+
 checkTable :: Assertion
 checkTable = do
   let arms = [((q, b), e) | (q, (z, o)) <- IntMap.toList edges, (b, e) <- [(False, z), (True, o)]]
-  (IntMap.size edges, Matrix.machine.output) @?= (113, Halting (33, False))
+  (IntMap.size edges, Matrix.machine.output) @?= (112, Halting (65, False))
   fst (edges IntMap.! 0) @?= (True, R, 1)
-  [slot | (slot, (_, _, d)) <- arms, d < 0] @?= [(33, False)]
-  assertBool "bad matrix target" $ all (\(_, (_, _, d)) -> d >= -1 && d < 113) arms
+  [slot | (slot, (_, _, d)) <- arms, d < 0] @?= [(65, False)]
+  assertBool "bad matrix target" $ all (\(_, (_, _, d)) -> d >= -1 && d < 112) arms
   let blank = (0, 0, Set.empty)
   walk 300 Matrix.startPass blank @?= (174, register 8 8)
   walk 3000 Matrix.enter blank @?= (2674, board 8 8)
@@ -145,6 +164,7 @@ checkRewrite = forM_ [2,4,6,8] $ \h -> do
 tests :: TestTree
 tests = testGroup "matrix feedback"
   [ testCase "each slot rewrite contains the raw PX cut" checkSlots
+  , testCase "minimum under phase merging" checkMinimum
   , testCase "packed table and two seeds from blank" checkTable
   , testCase "print, replenish, decrement and halt" checkFeedback
   , testCase "binary field cuts, padding and gap accounting" checkRewrite

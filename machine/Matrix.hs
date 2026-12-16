@@ -1,4 +1,4 @@
-module Matrix (machine, enter, startPass) where
+module Matrix (machine, enter, startPass, Q (Halt), groups, row) where
 
 import Data.List (nub, sort)
 import Data.Map.Strict qualified as Map
@@ -23,32 +23,35 @@ data Q
   | HomeMode | CreateSecond | CreateThird | PadBack | PadFirst | Tail | Join | AtField
   | Four | Three | Two | One | AfterOne | AfterTwo | AfterThree | CheckMore | NextOrEnd
   | Ended | Drain | JoinGap | Budget | Fuel | Fuel2 | Fuel3 | Fuel4 | HomeW
-  deriving stock (Enum, Bounded, Eq, Ord)
+  | Halt
+  deriving stock (Enum, Bounded, Eq, Ord, Show)
 
+-- The first phases form a pairwise incompatible set.
 groups :: [[Q]]
 groups =
-  [ [R4, Boot], [B2, TerminalT], [R3, B4], [B3, TerminalLast]
-  , [B5, TentativeB, CreateThird], [R2, BIg, AtomBack], [F1], [Two, B6, PadBack]
-  , [Ig2, TickAfter], [BIg2, FirstErase], [R1], [F2], [B7, RealSource, MakeSeam]
-  , [One, PadFirst], [R5, HeadMore, UndoB], [AdvancedTest], [HeadCheck], [LengthTest]
-  , [RunLeft], [HeadLeft, XLast], [SourceOrBoot, HoldLast], [F8, D2], [D4]
-  , [Fuel, AfterOne, StartB], [Is2, UndoA], [KScan], [E6], [KHold, RestoreTip], [EraseAtom]
-  , [RunCheck, ExteriorBlank], [HFind], [TickGap, D3], [D5], [Fuel2, AfterTwo], [PStart]
-  , [E7], [N5], [F5], [ReturnTop, WipeEven], [HSkip], [TickA, CreateSecond], [D6]
-  , [Fuel3, AfterThree, Ended], [PNext], [E8], [N6], [F6], [NextField, HomeMode], [WipeOdd]
-  , [PTake], [PPrep, HTake], [D7], [Drain], [Fuel4, CheckMore], [PFind], [E9], [F7]
-  , [HomeW, HBare], [SkipTwo, FinishCopy], [FuelHere], [HBack], [HW], [J3, RestoreSpan]
-  , [D8], [NextOrEnd, Four], [PFirst, NoP], [E10], [EndKind], [Init, SelectedEnd, HZero]
-  , [SkipKEnd, PastSep], [SkipThird, HPut], [R7, Regular], [HGap2], [HGap]
-  , [WsOne, StampCross], [D1], [Join, Three], [MoreFuel], [KCross], [HS], [Ig, SelectedSep]
-  , [FuseA], [HGo], [Tip], [PBack], [R6, RegularX], [LocateActive], [HWest]
-  , [WsZero, MarginWest1], [AtField], [HDivider, PWhich], [SelectedCross], [NextT, FailEnd]
-  , [HCheck], [Tail], [HRet], [LocateActiveTest], [HPeek], [HMore, TakeAmount, NewA], [PIf]
-  , [C6], [Parity0], [HRight], [JoinGap], [AmountRem], [P3], [FindEnd], [Parity1]
-  , [HRestore], [Budget, SeedA], [GapRun], [P4], [Twos]
+  [ [TerminalT, Boot], [TerminalLast, B2], [R4, B3], [F1], [R3, B4], [F2], [SkipKEnd, B5]
+  , [R2, HPut], [Four, SourceOrBoot], [TentativeB, CreateThird, B6]
+  , [WsZero, J3, MarginWest1], [HGo], [R1], [HFind], [Three, RealSource, PadBack, B7]
+  , [TickAfter, NoP], [TakeAmount, NewA, HMore], [StampCross, WsOne], [HCheck], [RunLeft]
+  , [HeadLeft, XLast], [HSkip], [Fuel3, AtomBack, BIg, AfterThree], [Two, PadFirst, Init]
+  , [MoreFuel, UndoB], [AdvancedTest], [AmountRem], [HRight], [RunCheck], [HeadCheck]
+  , [PTake], [PPrep, HTake], [FirstErase, BIg2], [Fuel4, CheckMore], [D4], [One, Ig]
+  , [UndoA, RegularX], [KScan, Ig2], [E6], [Budget, SeedA], [GapRun], [HRestore]
+  , [WipeEven, HBare, ReturnTop], [KHold, HeadMore], [HoldLast, FuelHere], [HBack], [HW]
+  , [LengthTest], [SelectedEnd, NextOrEnd], [HomeW], [D5], [AfterOne, StartB, Fuel], [E7]
+  , [NextT, FailEnd], [NextField, HZero], [WipeOdd], [R5, Is2], [EraseAtom]
+  , [MakeSeam, Regular], [HGap2], [HGap], [R7, RestoreTip], [HDivider, Ended]
+  , [SelectedSep, Join], [D6], [Fuel2, AfterTwo], [E8], [Parity0], [HS]
+  , [SkipTwo, ExteriorBlank, HomeMode], [PStart], [F5], [PBack], [D2, F8], [LocateActive]
+  , [HWest], [N5], [R6, PWhich], [Drain], [C6], [AtField], [SelectedCross], [D7], [E9]
+  , [Parity1], [SkipThird, FinishCopy], [PNext], [F6], [D3, TickGap], [LocateActiveTest]
+  , [HPeek], [N6], [PIf], [FindEnd], [RestoreSpan], [D8], [E10], [EndKind]
+  , [PFirst, PastSep], [Tip], [PFind], [F7], [TickA, CreateSecond], [P3], [D1], [KCross]
+  , [FuseA], [Tail], [HRet], [P4], [JoinGap], [Twos]
   ]
 
 index :: Q -> Int
+index Halt = -1
 index q = addresses Map.! q
   where
     addresses = Map.fromList [(p, i) | (i, group) <- zip [0..] groups, p <- group]
@@ -58,14 +61,18 @@ enter = index NextField
 startPass = index Init
 
 -- Mirror the logical tape so the first instruction is 1R1.
-l0, l1, r0, r1 :: Q -> Maybe Edge
-l0 q = Just (False, R, index q)
-l1 q = Just (True, R, index q)
-r0 q = Just (False, L, index q)
-r1 q = Just (True, L, index q)
+type Arm = Maybe (Bit, Move, Q)
 
-row :: Q -> (Maybe Edge, Maybe Edge)
+l0, l1, r0, r1 :: Q -> Arm
+l0 q = Just (False, R, q)
+l1 q = Just (True, R, q)
+r0 q = Just (False, L, q)
+r1 q = Just (True, L, q)
+
+row :: Q -> (Arm, Arm)
 row q = case q of
+  Halt -> (bad, bad)
+
   -- Blank tape
   Boot -> (l1 B2, bad)
   B2 -> (l1 B3, bad)
@@ -244,7 +251,7 @@ row q = case q of
   JoinGap -> (r1 JoinGap, r1 Budget)
   Budget -> (r1 Fuel, r1 Budget)
   Fuel -> (bad, r1 Fuel2)
-  Fuel2 -> (Just (True, R, -1), r1 Fuel3)
+  Fuel2 -> (Just (True, R, Halt), r1 Fuel3)
   Fuel3 -> (bad, r1 Fuel4)
   Fuel4 -> (bad, l0 HomeW)
   HomeW -> (r0 Init, l1 HomeW)
@@ -252,12 +259,12 @@ row q = case q of
 
 machine :: Machine
 machine
-  | sort (concat groups) /= [minBound .. maxBound] = error "invalid matrix packing"
+  | sort (Halt : concat groups) /= [minBound .. maxBound] = error "invalid matrix packing"
   | otherwise = Machine (map build groups) (Halting (index Fuel2, False))
   where
     build group = (choose (map fst rows), choose (map snd rows))
       where rows = map row group
-    choose arms = case nub [e | Just e <- arms] of
+    choose arms = case nub [(b, d, index q) | Just (b, d, q) <- arms] of
       [e] -> e
       [] -> error "unused matrix arm"
       _ -> error "incompatible matrix phases"
