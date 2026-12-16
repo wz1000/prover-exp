@@ -1,0 +1,96 @@
+import choicesearch
+
+def rec findChoice = fun job ts -> case job of { ((g :: p) :: n) :: x ->
+  case ts of
+    { t :: more -> if runChoice ((g :: p) :: Tree :: t) 1 n == x
+        then Tree :: t else findChoice job more
+    ; _ -> Nil } }
+
+def choiceSlot = fun k n -> if less n k then n else k
+
+def prefixChoice = fun cfg b i -> case cfg of { ((g :: p) :: k) :: u ->
+  if i == k then Height :: b
+  else findChoice (((g :: p) :: i) :: choiceSearch cfg b i) (shortPrograms u b) }
+
+define isPrefix(u, b, t) := t = Height :: b \/ (exists w. t = Tree :: w /\ shortAt(u, b, w))
+
+theorem finding_a_winner_returns_a_listed_tree :
+  forall ts g p n x. validChoices(g, p, ts) -> tick(n)
+    -> (exists w. oneOf(w, ts) /\ returns3(runChoice, candidate(g, p, w), 1, n, x))
+    -> exists t. oneOf(t, ts) /\ returns2(findChoice, ((g :: p) :: n) :: x, ts, Tree :: t)
+      /\ returns3(runChoice, candidate(g, p, t), 1, n, x)
+proof
+  intro ts
+  induction ts as item rest forItem ih
+  { intro g p n x good isN source
+    cases source as [w found ran]
+    cases found as [fuel test] symex test depth 5 opaque member
+  }
+  { intro g p n x good isN source
+    have first := the_first_is_among[item, rest]
+    cases a_safe_choice_takes_a_step (good[item] first) isN as [y step]
+    cases step as [value isY up more]
+    by_cases y = x as same
+    { rewrite <- same exists item split { exact first }
+      { split { evaluate } { exact value } }
+    }
+    { cases source as [w found ran]
+      have later : oneOf(w, rest) {
+        apply what_is_among_is_the_first_or_among_the_rest found
+        intro eq rewrite eq in ran exact same (evaluates_one_value value ran)
+      }
+      have tail : validChoices(g, p, rest) {
+        intro t there exact good[t] (what_is_among_the_rest_is_among[t, item, rest] there)
+      }
+      have hit : exists t. oneOf(t, rest) /\ returns3(runChoice, candidate(g, p, t), 1, n, x) {
+        exists w split { exact later } { exact ran }
+      }
+      cases ih tail isN hit as [t present selected actual]
+      exists t split { exact what_is_among_the_rest_is_among[t, item, rest] present }
+      { split { evaluate } { exact actual } }
+    }
+  }
+qed
+
+theorem a_winning_prefix_uses_one_of_k_plus_one_slots :
+  forall g p k u b n r. tick(k) -> stableLibrary(g, p, k, u) -> tick(b) -> tick(n)
+    -> returns3(choiceSearch, library(g, p, k, u), b, n, r)
+    -> exists i t. tick(i) /\ byTick(i, k) /\ returns2(choiceSlot, k, n, i)
+      /\ returns3(prefixChoice, library(g, p, k, u), b, i, t) /\ isPrefix(u, b, t)
+      /\ returns3(runChoice, (g :: p) :: t, 1, n, r)
+proof
+  intro g p k u b n r isK stable isB isN computed
+  cases (the_bounded_search_attains_the_full_maximum[b] isB) isK stable isN as [ts x listed ran best above]
+  rewrite (evaluates_one_value ran computed) in best
+  have tier := (the_permanent_leader_wins_at_every_height_after_the_cutoff[b] isB) isK stable listed
+  cases less_always_returns[k, n] as [flag tested]
+  by_cases flag = True as yes
+  { rewrite yes in tested
+    have same : not (n = k) { intro eq rewrite eq in tested exact no_tick_precedes_itself isK tested }
+    cases best as [isR later bound winner found hit]
+    have source : exists w. oneOf(w, ts) /\ returns3(runChoice, candidate(g, p, w), 1, n, r) {
+      exists winner split { exact found } { exact hit }
+    }
+    cases finding_a_winner_returns_a_listed_tree (every_listed_choice_is_safe tier) isN source
+      as [t present selected actual]
+    exists n (Tree :: t) split { exact isN }
+    { split { right exact tested }
+      { split { evaluate }
+        { split { evaluate }
+          { split
+            { right exists t split { reflexivity } { exists ts split { exact listed } { exact present } } }
+            { exact actual }
+          }
+        }
+      }
+    }
+  }
+  { have late := a_failed_less_test_gives_the_opposite_bound isN isK tested yes
+    cases the_counter_maximizes_all_late_powers tier isK (next_tick first_tick) isN late as [y done other]
+    rewrite (a_power_maximum_is_unique other best) in done
+    exists k (Height :: b) split { exact isK }
+    { split { left reflexivity }
+      { split { evaluate } { split { evaluate } { split { left reflexivity } { exact done } } } }
+    }
+  }
+qed

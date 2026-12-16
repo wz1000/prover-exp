@@ -1,0 +1,133 @@
+import choiceprefix
+
+def rec extendChoice = fun job h n -> case job of { ((g :: p) :: b) :: t ->
+  if h == b then runChoice ((g :: p) :: t) 1 n
+  else case h of { S :: j ->
+    let r = extendChoice job j n in S :: runChoice ((g :: p) :: Height :: j) r r } }
+
+theorem a_winning_score_cannot_drop_as_the_input_grows :
+  forall g p k u b n m x y. tick(k) -> stableLibrary(g, p, k, u) -> tick(b)
+    -> tick(n) -> tick(m) -> byTick(n, m)
+    -> returns3(choiceSearch, library(g, p, k, u), b, n, x)
+    -> returns3(choiceSearch, library(g, p, k, u), b, m, y)
+    -> tick(x) /\ tick(y) /\ byTick(x, y)
+proof
+  intro g p k u b n m x y isK stable isB isN isM room small big
+  cases (the_bounded_search_attains_the_full_maximum[b] isB) isK stable isN as [ts v listed first low above]
+  cases (the_bounded_search_attains_the_full_maximum[b] isB) isK stable isM as [us z built second high later]
+  rewrite (evaluates_one_value first small) in low
+  rewrite (evaluates_one_value second big) in high
+  rewrite (evaluates_one_value built listed) in high
+  cases low as [isX raised limits t found ran]
+  cases high as [isY after upper w present hit]
+  have tier := (the_permanent_leader_wins_at_every_height_after_the_cutoff[b] isB) isK stable listed
+  have good := every_listed_choice_is_safe tier
+  cases (good[t] found)[n, m] isN isM (zero_is_an_available_cutoff isN) room as [l r leftStep rightStep le]
+  cases leftStep as [value isL up more]
+  cases rightStep as [call isR higher next]
+  rewrite (evaluates_one_value value ran) in le
+  split { exact isX } { split { exact isY } { exact ticks_compose isX isR isY le (upper found call isR) } }
+qed
+
+define keepsWinning(g, p, k, u, b, t, h, n) :=
+  exists z. returns3(extendChoice, ((g :: p) :: b) :: t, h, n, z)
+    /\ returns3(choiceSearch, library(g, p, k, u), h, n, z) /\ tick(z) /\ byTick(k, z)
+
+theorem starting_with_a_winning_prefix :
+  forall g p k u b t n x. tick(x) -> byTick(k, x)
+    -> returns3(choiceSearch, library(g, p, k, u), b, n, x)
+    -> returns3(runChoice, (g :: p) :: t, 1, n, x) -> keepsWinning(g, p, k, u, b, t, b, n)
+proof
+  intro g p k u b t n x isX late ran prefix
+  exists x split { evaluate }
+  { split { exact ran } { split { exact isX } { exact late } } }
+qed
+
+theorem a_winning_prefix_needs_only_one_more_counter :
+  forall g p k u b t h n. tick(k) -> stableLibrary(g, p, k, u) -> tick(h) -> before(b, S :: h)
+    -> keepsWinning(g, p, k, u, b, t, h, n) -> keepsWinning(g, p, k, u, b, t, S :: h, n)
+proof
+  intro g p k u b t h n isK stable isH taller old
+  cases old as [r compact ran isR late]
+  have different : not ((S :: h) = b) {
+    intro eq rewrite <- eq in taller exact no_tick_precedes_itself (next_tick isH) taller
+  }
+  cases short_programs_return[u, h] as [ts listed]
+  have tier := (the_permanent_leader_wins_at_every_height_after_the_cutoff[h] isH) isK stable listed
+  cases the_counter_maximizes_all_late_powers tier isK isR isR late as [z repeated best]
+  cases best as [isZ after upper w found hit]
+  cases less_always_returns[k, r] as [flag tested]
+  have no : not (flag = True) {
+    intro eq rewrite eq in tested
+    exact no_tick_precedes_itself isK (no_greater_then_below isK isR isK late tested)
+  }
+  exists (S :: z) split { evaluate }
+  { split { evaluate }
+    { split { exact next_tick isZ }
+      { right exact through_then_before isK isZ (ticks_compose isK isR isZ late after) }
+    }
+  }
+qed
+
+theorem a_fixed_prefix_works_at_all_greater_heights :
+  forall h. tick(h) -> forall g p k u b t n. tick(k) -> stableLibrary(g, p, k, u) -> tick(b)
+    -> byTick(b, h) -> keepsWinning(g, p, k, u, b, t, b, n) -> keepsWinning(g, p, k, u, b, t, h, n)
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH g p k u b t n isK stable isB room start
+    cases room as [d ran]
+    { rewrite room1 in start rewrite room1 exact start }
+    { cases isH as [fuel test] symex test depth 5 opaque isNumber
+      exfalso apply none_before_zero[b] exists d exact ran }
+  }
+  { intro isH g p k u b t n isK stable isB room start
+    cases room as [d ran]
+    { rewrite room1 in start rewrite room1 exact start }
+    { cases isH as [fuel test] symex test depth 5 opaque isNumber
+      have prior : tick(rest) { evaluate }
+      have larger : before(b, S :: rest) { exists d exact ran }
+      exact a_winning_prefix_needs_only_one_more_counter isK stable prior larger
+        ((ih prior) isK stable isB (before_a_successor isB prior larger) start)
+    }
+  }
+qed
+
+define reusableChoices(g, p, k, u, b) :=
+  forall n. tick(n) -> exists i t. tick(i) /\ byTick(i, k) /\ returns2(choiceSlot, k, n, i)
+    /\ returns3(prefixChoice, library(g, p, k, u), b, i, t) /\ isPrefix(u, b, t)
+    /\ (forall h. tick(h) -> byTick(b, h) -> keepsWinning(g, p, k, u, b, t, h, n))
+
+theorem the_score_at_zero_certifies_a_reusable_family :
+  forall g p k u b z. tick(k) -> stableLibrary(g, p, k, u) -> tick(b)
+    -> returns3(choiceSearch, library(g, p, k, u), b, 0, z) -> byTick(k, z)
+    -> reusableChoices(g, p, k, u, b)
+proof
+  intro g p k u b z isK stable isB check late n isN
+  cases (the_bounded_search_attains_the_full_maximum[b] isB) isK stable isN as [ts r listed ran best above]
+  cases a_winning_score_cannot_drop_as_the_input_grows isK stable isB first_tick isN
+    (zero_is_an_available_cutoff isN) check ran as [isZ isR lower]
+  cases a_winning_prefix_uses_one_of_k_plus_one_slots isK stable isB isN ran
+    as [i t isI small slot generated valid selected]
+  have start := starting_with_a_winning_prefix isR (ticks_compose isK isZ isR late lower) ran selected
+  exists i t split { exact isI }
+  { split { exact small }
+    { split { exact slot }
+      { split { exact generated }
+        { split { exact valid }
+          { intro h isH room exact (a_fixed_prefix_works_at_all_greater_heights[h] isH) isK stable isB room start }
+        }
+      }
+    }
+  }
+qed
+
+theorem k_plus_one_prefixes_suffice_for_all_heights_from_k_on :
+  forall g p k u. tick(k) -> stableLibrary(g, p, k, u) -> reusableChoices(g, p, k, u, k)
+proof
+  intro g p k u isK stable
+  cases (the_bounded_search_attains_the_full_maximum[k] isK) isK stable first_tick
+    as [ts z listed ran best above]
+  apply the_score_at_zero_certifies_a_reusable_family isK stable isK ran
+  right exact above
+qed

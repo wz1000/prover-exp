@@ -938,6 +938,10 @@ tests =
             "two_separate_maxima_give_the_best_fork"
         , rests theories "theories/Shared/BusyBeaver/choicesearch.px"
             "bounded_search_agrees_with_exhaustive_search"
+        , rests theories "theories/Shared/BusyBeaver/choiceprefix.px"
+            "a_winning_prefix_uses_one_of_k_plus_one_slots"
+        , rests theories "theories/Shared/BusyBeaver/choiceextend.px"
+            "k_plus_one_prefixes_suffice_for_all_heights_from_k_on"
         , rests theories "theories/Shared/BusyBeaver/looptower.px"
             "one_rising_map_escapes_all_finite_loop_languages"
         , testCase "successive loop stages at zero" $ do
