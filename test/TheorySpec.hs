@@ -909,6 +909,25 @@ tests =
                 shapes = [Nil, fork, fork :. Nil, Nil :. fork, fork :. fork]
             map (run . ("Tree" :.)) shapes @?= map (Right . numeral) [1, 3, 7, 6, 46]
             map (run . ("Height" :.) . numeral) [0 .. 2] @?= map (Right . numeral) [1, 3, 46]
+        , rests theories "theories/Shared/BusyBeaver/loopcatalog.px"
+            "the_complete_tree_is_an_attained_maximum"
+        , rests theories "theories/Shared/BusyBeaver/looprace.px"
+            "replacing_the_entire_loop_search_by_one_counter"
+        , testCase "loop search and the counter agree for both alphabets" $ do
+            driver <- theories "theories/Shared/BusyBeaver/looprace.px"
+            let apply = Recheck.answer budget
+                program name = driver.context.globals Map.! name
+                seed = program "firstScore"
+                compete stock n = do
+                  guest <- apply (program "loopGuest") seed
+                  family <- apply (program "challengeAt") guest
+                  race <- apply family stock
+                  apply race n
+                direct n = apply (program "loopJump") seed >>= (\jump -> apply jump n)
+            forM_ (zip [0 .. 2] [2, 6, 1279]) $ \(n, answer) -> do
+              direct (numeral n) @?= Right (numeral answer)
+              forM_ [Nil, "A" :. "B"] $ \stock ->
+                compete stock (numeral n) @?= Right (numeral answer)
         , rests theories "theories/Shared/BusyBeaver/erasure.px"
             "a_faster_program_simulates_every_lower_index"
         , rests theories "theories/Shared/BusyBeaver/coregrowth.px"

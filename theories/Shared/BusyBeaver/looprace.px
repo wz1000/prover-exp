@@ -1,0 +1,121 @@
+import loopcatalog
+
+def loopGuest = fun p request -> case request of { t :: n ->
+  if isNumber n then runLoops (p :: Tree :: t) 1 n else 0 }
+
+notation loopFamily(p) := Clo [p] code[request, p](loopGuest p request)
+
+def loopJump = fun p n -> S :: runLoops (p :: Height :: n) 1 n
+
+notation loopLeader(p) := Clo [p] code[n, p](loopJump p n)
+
+theorem explicit_loop_is_a_guest :
+  forall p t n x. tick(n) -> loopStep(explicitLoop(p, t), n, x) -> returns1(loopFamily(p), t :: n, x)
+proof
+  intro p t n x isN step cases step as [value valid up more]
+  evaluate
+qed
+
+theorem a_race_cannot_exceed_a_common_bound :
+  forall ts g x b. tick(x) -> tick(b) -> byTick(x, b)
+    -> (forall t. oneOf(t, ts) -> exists y. returns1(g, t :: x, y) /\ tick(y) /\ byTick(y, b))
+    -> exists z. returns3(trials, g, ts, x, z) /\ tick(z) /\ byTick(z, b)
+proof
+  intro ts
+  induction ts as head tail forHead ih
+  { intro g x b isX isB lower within
+    cases tick_cases isX as [prev eq valid]
+    { rewrite h in lower rewrite h
+      exists 0 split { evaluate } { split { exact first_tick } { exact lower } } }
+    { rewrite eq in lower rewrite eq
+      exists (S :: prev) split { evaluate } { split { exact next_tick valid } { exact lower } } }
+  }
+  { intro g x b isX isB lower within
+    cases within[head] the_first_is_among[head, tail] as [y value isY bound]
+    have others : forall t. oneOf(t, tail) -> exists r. returns1(g, t :: x, r) /\ tick(r) /\ byTick(r, b) {
+      intro t found exact within[t] (what_is_among_the_rest_is_among[t, head, tail] found)
+    }
+    cases ih isX isB lower others as [z rest isZ high]
+    cases value as [fuel call] symex call depth 1
+    cases less_always_returns[y, z] as [flag tested]
+    by_cases flag = True as yes
+    { rewrite yes in tested
+      exists y split { evaluate } { split { exact isY } { exact bound } } }
+    { exists z split { evaluate } { split { exact isZ } { exact high } } }
+  }
+qed
+
+theorem the_loop_family_always_returns :
+  forall p. risingMap(p) -> allGuestsReturn(loopFamily(p))
+proof
+  intro p good t n
+  cases isNumber_always_returns[n] as [flag tested]
+  by_cases flag = True as yes
+  { rewrite yes in tested
+    have same : byTick(n, n) { left reflexivity }
+    have safe := every_explicit_loop_terminates_and_is_monotone[t, p] good
+    cases safe[n, n] tested tested same as [x y first second lower]
+    exists x exact explicit_loop_is_a_guest tested first
+  }
+  { exists 0 evaluate }
+qed
+
+theorem matching_numerical_bounds_give_equality :
+  forall a b. tick(a) -> tick(b) -> byTick(a, b) -> byTick(b, a) -> a = b
+proof
+  intro a b isA isB low high
+  cases low as [fuel run]
+  { exact low1 }
+  { have up : before(a, b) { exists fuel exact run }
+    exfalso exact no_tick_precedes_itself isA (below_then_no_greater isA isB isA up high)
+  }
+qed
+
+theorem the_height_counter_computes_the_exhaustive_maximum :
+  forall p h u n. risingMap(p) -> tick(h) -> tick(n) -> exists ts b.
+    returns2(shortPrograms, u, h, ts) /\ loopStep(fullLoop(p, h), n, b)
+    /\ returns3(trials, loopFamily(p), ts, n, b)
+proof
+  intro p h u n good isH isN
+  cases short_programs_return[u, h] as [ts listed]
+  cases (the_complete_tree_is_an_attained_maximum[h] isH)[p, u, ts] good listed
+    as [upper w found lower]
+  have same : byTick(n, n) { left reflexivity }
+  cases lower[n, n] isN isN same as [b y top witness reaches]
+  cases top as [compact isB more step]
+  cases witness as [ran isY up next]
+  have bounded : forall t. oneOf(t, ts) -> exists a.
+      returns1(loopFamily(p), t :: n, a) /\ tick(a) /\ byTick(a, b) {
+    intro t present
+    cases (upper[t] present)[n, n] isN isN same as [x z explicit high enough]
+    cases explicit as [call isX later law]
+    cases high as [actual isZ larger after]
+    rewrite (evaluates_one_value actual compact) in enough
+    exists x split { exact explicit_loop_is_a_guest isN explicit }
+    { split { exact isX } { exact enough } }
+  }
+  have room : byTick(n, b) { right exact more }
+  cases a_race_cannot_exceed_a_common_bound isN isB room bounded as [limit raceValue valid le]
+  cases the_trials_bound_every_guest[loopFamily(p), ts, n] (the_loop_family_always_returns good)
+    as [result computed number ahead beats]
+  have reverse := beats found (explicit_loop_is_a_guest isN witness) isY
+  rewrite (evaluates_one_value computed raceValue) in reverse
+  have eq := matching_numerical_bounds_give_equality valid isB le (ticks_compose isB isY valid reaches reverse)
+  rewrite eq in raceValue
+  exists ts b split { exact listed } { split { exact top } { exact raceValue } }
+qed
+
+theorem replacing_the_entire_loop_search_by_one_counter :
+  forall p u n. risingMap(p) -> tick(n) -> exists z.
+    returns1(loopLeader(p), n, z) /\ returns3(challengeAt, loopFamily(p), u, n, z)
+    /\ beatsAt(loopFamily(p), u, n, z)
+proof
+  intro p u n good isN
+  cases the_height_counter_computes_the_exhaustive_maximum[p, n, u, n] good isN isN as [ts b listed top raceValue]
+  cases top as [compact isB more step]
+  have won : returns3(challengeAt, loopFamily(p), u, n, S :: b) { evaluate }
+  cases the_challenge_beats_every_guest_in_budget[loopFamily(p), u, n] (the_loop_family_always_returns good) isN
+    as [z actual best]
+  rewrite (evaluates_one_value actual won) in best
+  exists (S :: b) split { evaluate } { split { exact won } { exact best } }
+qed

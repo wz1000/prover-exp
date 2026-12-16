@@ -1,0 +1,150 @@
+import loops
+import heights
+import ../Difference/observations
+
+theorem a_row_of_pairs_comes_from_its_inputs :
+  forall ys x zs t. returns2(pairsWith, x, ys, zs) -> oneOf(t, zs)
+    -> exists y. oneOf(y, ys) /\ t = x :: y
+proof
+  intro ys
+  induction ys as head tail forHead ih
+  { intro x zs t computed found
+    cases computed as [fuel value] symex value depth 5 opaque pairsWith
+    exfalso exact nothing_is_among_none found
+  }
+  { intro x zs t computed found
+    cases computed as [fuel value] symex value depth 6 opaque pairsWith
+    have isZs : zs = zs { reflexivity }
+    find (firstPair :: more) = whole as parts
+    have rest : returns2(pairsWith, x, tail, more) { evaluate }
+    by_cases t = x :: head as first
+    { exists head split { exact the_first_is_among[head, tail] } { exact first } }
+    { cases ih rest (what_is_among_is_the_first_or_among_the_rest found first) as [item later eq]
+      exists item split { exact what_is_among_the_rest_is_among[item, head, tail] later } { exact eq } }
+  }
+qed
+
+theorem a_product_contains_only_pairs_of_input_elements :
+  forall xs ys zs t. returns2(pairsOf, xs, ys, zs) -> oneOf(t, zs)
+    -> exists x y. oneOf(x, xs) /\ oneOf(y, ys) /\ t = x :: y
+proof
+  intro xs
+  induction xs as head tail forHead ih
+  { intro ys zs t computed found
+    cases computed as [fuel value] symex value depth 5 opaque pairsOf
+    exfalso exact nothing_is_among_none found
+  }
+  { intro ys zs t computed found
+    cases pairsWith_returns[ys, head] as [row first]
+    cases pairsOf_returns[tail, ys] as [more rest]
+    cases joined_returns[row, more] as [all join]
+    rewrite (evaluates_one_value computed (pairsOf_a_pair first rest join)) in found
+    cases joined_uses_only_its_inputs join found
+    { have inRow : oneOf(t, row) { evaluate }
+      cases a_row_of_pairs_comes_from_its_inputs first inRow as [y inside eq]
+      exists head y split { exact the_first_is_among[head, tail] }
+      { split { exact inside } { exact eq } }
+    }
+    { have inMore : oneOf(t, more) { evaluate }
+      cases ih rest inMore as [x y later inside eq]
+      exists x y split { exact what_is_among_the_rest_is_among[x, head, tail] later }
+      { split { exact inside } { exact eq } }
+    }
+  }
+qed
+
+theorem a_zero_height_program_is_a_leaf :
+  forall u xs t. returns1(atomsOf, u, xs) -> oneOf(t, xs)
+    -> returns1(splitLoop, Tree :: t, Nil)
+proof
+  intro u
+  induction u as l r leftPart rightPart
+  { intro xs t leaves found
+    cases leaves as [fuel value] symex value depth 5 opaque atomsOf
+    by_cases t = u as same
+    { rewrite same evaluate }
+    { exfalso exact nothing_is_among_none (what_is_among_is_the_first_or_among_the_rest found same) }
+  }
+  { intro xs t leaves found
+    cases atomsOf_returns[l] as [ls first]
+    cases atomsOf_returns[r] as [rs second]
+    cases joined_returns[ls, rs] as [all join]
+    have make : forall a b c d e. returns1(atomsOf, a, c) -> returns1(atomsOf, b, d)
+        -> returns2(joined, c, d, e) -> returns1(atomsOf, a :: b, e) {
+      intro a b c d e one two joinedParts evaluate
+    }
+    have both := make first second join
+    rewrite (evaluates_one_value leaves both) in found
+    cases joined_uses_only_its_inputs join found
+    { apply leftPart first evaluate }
+    { apply rightPart second evaluate }
+  }
+qed
+
+define loopMaximum(p, h, ts) :=
+  (forall t. oneOf(t, ts) -> loopOrder(explicitLoop(p, t), fullLoop(p, h)))
+  /\ (exists w. oneOf(w, ts) /\ loopOrder(fullLoop(p, h), explicitLoop(p, w)))
+
+theorem growing_a_catalogue_doubles_its_winning_tree :
+  forall p h ts us. risingMap(p) -> tick(h) -> loopMaximum(p, h, ts)
+    -> returns1(grow, ts, us) -> loopMaximum(p, S :: h, us)
+proof
+  intro p h ts us good isH previous grown
+  cases previous as [bound w found win]
+  have cut : returns1(splitLoop, Height :: S :: h, (Height :: h) :: (Height :: h)) { evaluate }
+  split
+  { intro t listed
+    cases pairsOf_returns[ts, ts] as [ps paired]
+    cases joined_returns[ts, ps] as [all join]
+    rewrite (evaluates_one_value grown (grow_joins paired join)) in listed
+    cases joined_uses_only_its_inputs join listed
+    { have old : oneOf(t, ts) { evaluate }
+      exact the_first_child_gives_a_lower_bound cut (bound[t] old)
+        ((the_complete_tree_is_monotone[h] isH) good)
+    }
+    { have fresh : oneOf(t, ps) { evaluate }
+      cases a_product_contains_only_pairs_of_input_elements paired fresh as [a b inA inB eq]
+      have pair : returns1(splitLoop, Tree :: (a :: b), (Tree :: a) :: (Tree :: b)) { evaluate }
+      rewrite eq exact ordered_children_give_ordered_forks pair cut (bound[a] inA) (bound[b] inB)
+    }
+  }
+  { exists (w :: w)
+    have pair : returns1(splitLoop, Tree :: (w :: w), (Tree :: w) :: (Tree :: w)) { evaluate }
+    split { exact growing_pairs_what_there_was grown found found }
+    { exact ordered_children_give_ordered_forks cut pair win win }
+  }
+qed
+
+theorem the_complete_tree_is_an_attained_maximum :
+  forall h. tick(h) -> forall p u ts. risingMap(p) ->
+    returns2(shortPrograms, u, h, ts) -> loopMaximum(p, h, ts)
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH p u ts good listed
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    cases atomsOf_returns[u] as [xs leaves]
+    have start : returns2(iterate, 0, xs, xs) { evaluate }
+    have zero := making_a_catalogue leaves start
+    rewrite (evaluates_one_value listed zero)
+    have cut : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+    split
+    { intro term found exact two_empty_loops_are_ordered good (a_zero_height_program_is_a_leaf leaves found) cut }
+    { cases every_stock_offers_a_row[u, 0] first_tick as [w others built found]
+      rewrite (evaluates_one_value built zero) in found
+      exists w split { exact found }
+      { exact two_empty_loops_are_ordered good cut (a_zero_height_program_is_a_leaf leaves found) }
+    }
+  }
+  { intro isH p u ts good listed
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases atomsOf_returns[u] as [base leaves]
+    cases iterate_returns[rest, base] as [xs beforeGrow]
+    cases grow_returns[xs] as [ys grown]
+    have next := making_a_catalogue leaves ((growing_after_the_last_round[rest] prior) beforeGrow grown)
+    rewrite (evaluates_one_value listed next)
+    exact growing_a_catalogue_doubles_its_winning_tree good prior
+      ((ih prior) good (making_a_catalogue leaves beforeGrow)) grown
+  }
+qed
