@@ -1,0 +1,150 @@
+import boost
+
+notation withClaim(h, q) := And h totalClaim(q)
+
+theorem adjoining_a_total_program_preserves_truth :
+  forall h q. readyStage(h) -> everywhere(q) -> readyStage(withClaim(h, q))
+proof
+  intro h q ready total
+  cases ready as [valid scoped]
+  cases valid as [form truth]
+  cases truth_of_a_totality_claim_is_exact[q] as [forth back]
+  have shapedClaim := totality_is_a_shaped_sentence[q]
+  split
+  { split { evaluate }
+    { exact both_true_make_a_true_conjunction form shapedClaim truth (back total) }
+  }
+  { evaluate }
+qed
+
+theorem the_last_claim_is_licensed :
+  forall h q. readyStage(h) -> licensedUnder(withClaim(h, q), q, Nil, takeNew(withClaim(h, q)))
+proof
+  intro h q ready
+  cases ready as [valid scoped]
+  have larger : returns2(isFormula, 0, withClaim(h, q), True) { evaluate }
+  split { evaluate } { exists 0 split { evaluate } { evaluate } }
+qed
+
+notation weakenTicket(h, q, f, d) :=
+  ImpE (ImpI (Imp h totalClaim(f))
+    (ImpI withClaim(h, q) (ImpE (Assume (Imp h totalClaim(f))) (AndE1 (Assume withClaim(h, q)))))) d
+
+theorem adjoining_a_claim_keeps_the_earlier_certificates :
+  forall h q f ps d. readyStage(h) -> licensedUnder(h, f, ps, d)
+    -> licensedUnder(withClaim(h, q), f, ps, weakenTicket(h, q, f, d))
+proof
+  intro h q f ps d ready old
+  cases ready as [valid scoped]
+  have larger : returns2(isFormula, 0, withClaim(h, q), True) { evaluate }
+  cases old as [checked m selected within]
+  split
+  { cases checked as [fuel ran]
+    symex ran depth 12 opaque checkGiven checkAll
+    evaluate
+  }
+  { exists m
+    split
+    { cases selected as [fuel ran]
+      symex ran depth 12 opaque levelOfAll levelOf largerLevel
+      evaluate
+    }
+    { exact within }
+  }
+qed
+
+def install = fun thunk ->
+  case thunk Nil of { u :: h :: p ->
+    let q = newScore thunk in u :: And h (totalFormula q) :: q }
+
+def rec climbFrom = fun input ->
+  case input of
+    { u :: S :: i -> install (Clo [climbFrom, u :: i] (App (Var 1) (Var 2)))
+    ; u :: rest -> u :: Equal (Const Nil) (Const Nil) :: firstScore }
+
+notation delayed(u, i) := Clo [climbFrom, u :: i] (App (Var 1) (Var 2))
+notation leader(u, i) := raised(delayed(u, i))
+define atStage(u, i, h, p) := returns1(climbFrom, u :: i, u :: h :: p)
+
+theorem rebuilding_the_context_from_the_index :
+  forall u i h p. atStage(u, i, h, p) -> prepares(delayed(u, i), u, h, p)
+proof
+  intro u i h p built evaluate
+qed
+
+theorem the_new_closure_has_only_the_builder_stock_and_index :
+  forall u i h p. atStage(u, i, h, p)
+    -> atStage(u, S :: i, withClaim(h, leader(u, i)), leader(u, i))
+proof
+  intro u i h p built
+  have ready := rebuilding_the_context_from_the_index built
+  evaluate
+qed
+
+define strongStage(u, i, h, p) :=
+  atStage(u, i, h, p) /\ readyStage(h) /\ advancesOnNumbers(p) /\ atLeastFast(p, i)
+
+theorem each_stage_has_the_matching_fast_bound :
+  forall i. tick(i) -> forall u. exists h p. strongStage(u, i, h, p)
+proof
+  intro i
+  induction i as tag rest forTag forRest
+  { intro isI stock
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists startStage() firstScore
+    split { evaluate }
+    { split { exact the_initial_stage_is_ready } { exact the_initial_score_is_successor } }
+  }
+  { intro isI stock
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases (forRest isRest)[stock] as [hyp previous built ready rises bound]
+    have prepared := rebuilding_the_context_from_the_index built
+    cases ready as [valid scoped]
+    cases the_jump_is_total_and_advances prepared valid rises as [total grows]
+    have faster := a_jump_also_raises_the_fast_index prepared valid rises isRest bound
+    exists withClaim(hyp, leader(stock, rest)) leader(stock, rest)
+    split { exact the_new_closure_has_only_the_builder_stock_and_index built }
+    { split { exact adjoining_a_total_program_preserves_truth ready total }
+      { split { exact grows }
+        { exact a_strict_fast_bound_suffices faster }
+      }
+    }
+  }
+qed
+
+theorem the_new_theorem_beats_the_programs_of_the_previous_theory :
+  forall u i. tick(i) -> exists h p k q.
+    atStage(u, i, h, p) /\ atStage(u, S :: i, k, q)
+    /\ (forall f ps d. licensedUnder(h, f, ps, d) -> exists e. licensedUnder(k, f, ps, e))
+    /\ licensedUnder(k, q, Nil, takeNew(k)) /\ (forall ps d. not licensedUnder(h, q, ps, d))
+    /\ aboveFast(q, S :: i)
+    /\ (forall n. tick(n) -> exists z. returns1(q, n, z) /\ tick(z) /\ before(n, z)
+          /\ (forall y. returns1(p, n, y) -> before(y, z))
+          /\ (forall f ps d y. licensedUnder(h, f, ps, d) -> shortAt(u, n, f :: ps :: d)
+                -> returns1(f, n, y) -> tick(y) -> before(y, z)))
+proof
+  intro u i isI
+  cases (each_stage_has_the_matching_fast_bound[i] isI)[u] as [h p built ready rises bound]
+  have prepared := rebuilding_the_context_from_the_index built
+  cases ready as [valid scoped]
+  exists h p withClaim(h, leader(u, i)) leader(u, i)
+  split { exact built }
+  { split { exact the_new_closure_has_only_the_builder_stock_and_index built }
+    { split
+      { intro f ps d old
+        exists weakenTicket(h, leader(u, i), f, d)
+        exact adjoining_a_claim_keeps_the_earlier_certificates[h, leader(u, i), f, ps, d] ready old
+      }
+      { split { exact the_last_claim_is_licensed[h, leader(u, i)] ready }
+        { split { exact the_old_stage_cannot_certify_the_jump prepared valid }
+          { split { exact a_jump_also_raises_the_fast_index prepared valid rises isI bound }
+            { intro n isN
+              exact the_score_beats_its_predecessor_and_the_licensed_programs prepared valid rises isN
+            }
+          }
+        }
+      }
+    }
+  }
+qed
