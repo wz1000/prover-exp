@@ -3,6 +3,7 @@
 [First-order PX program](../examples/Shared/BusyBeaver/loopclock.px) ·
 [Internal comparison with Climb](../theories/Shared/BusyBeaver/loopgain.px) ·
 [Internal growth bound](../theories/Shared/BusyBeaver/loopbound.px) ·
+[Competing leaves and the two-shape theorem](CHOICE-LOOPS.md) ·
 [Busy Beaver constructions](BUSY-BEAVER-GUIDE.md)
 
 There is a small language in which the best program of a given height

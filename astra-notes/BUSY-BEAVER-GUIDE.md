@@ -2,6 +2,7 @@
 
 [The 111-state machine](MATRIX-MACHINE.md) ·
 [Exact loop reflection in PX](LOOP-REFLECTION.md) ·
+[Competing loop programs](CHOICE-LOOPS.md) ·
 [The single-call bound](MATRIX-MACHINE.md#can-the-lower-bound-be-written-as-one-fast-growing-call) ·
 [Saved comparison tables](CHAMPIONS.md)
 
@@ -273,6 +274,12 @@ The [first-order loop clock](LOOP-REFLECTION.md) removes every layer
 of search in a restricted language. PX proves exact agreement with
 the exhaustive evaluator and a strict gain over Climb's reduced PX
 program. Its binary cost is open.
+
+When a leaf can call either a fixed stage or the diagonal limit,
+[two trees suffice](CHOICE-LOOPS.md#two-shapes-from-the-structure-of-totality-proofs)
+for the exact maximum. They differ only at the leftmost leaf. The
+ordering of stages matters. For two arbitrary advancing monotone
+leaves every complete labelling can be necessary.
 
 The design problem is to keep a consequence of reflection that
 pays for its states. A concrete [next test](COMPRESSED-CLIMB.md#keeping-one-more-proof-on-the-tape)
