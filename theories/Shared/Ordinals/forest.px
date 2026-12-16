@@ -1,0 +1,56 @@
+import allinputs
+import ladder
+import hardyreach
+
+
+def forestCut = fun request ->
+  case request of { a :: n ->
+    case a of
+      { ForestLimit -> [tower (S :: n)]
+      ; _ :: _ -> [lowered a (S :: n)]
+      ; _ -> Nil } }
+
+theorem a_cut_in_a_forest_is_a_cantor_step_with_one_extra_copy :
+  forall x xs i b. returns2(lowered, x :: xs, S :: i, b) ->
+    returns1(forestCut, (x :: xs) :: i, [b])
+proof
+  intro x xs i b step evaluate
+qed
+
+theorem the_forest_expansion_strictly_descends : expandsBy(isOrdinal, precedes, forestCut)
+proof
+  intro a i valid isI
+  cases a_tree_is_a_pair_or_not[a] as [x xs pair]
+  { rewrite pair in valid rewrite pair
+    cases lowering_goes_below[S :: i, x :: xs] valid as [b step isB under]
+    have same : x :: xs = x :: xs { reflexivity }
+    cases under[x, xs] same as [less bounded]
+    right exists b
+    split { exact a_cut_in_a_forest_is_a_cantor_step_with_one_extra_copy step }
+    { split { exact isB } { exact less } }
+  }
+  { cases valid as [fuel test] symex test depth 5 opaque isOrdinal
+    left evaluate
+  }
+qed
+
+theorem the_two_row_seed_expands_to_an_ordinal :
+  forall n. exists b. returns1(tower, S :: n, b) /\ ordinal(b)
+    /\ returns1(forestCut, ForestLimit :: n, [b])
+proof
+  intro n
+  cases a_tower_is_an_ordinal[S :: n] as [b built isB]
+  exists b split { exact built } { split { exact isB } { evaluate } }
+qed
+
+theorem the_first_branch_of_omega_is_one :
+  returns1(forestCut, [[Nil]] :: 0, [[Nil]])
+proof
+  evaluate
+qed
+
+theorem the_two_row_seed_at_two_produces_omega_to_the_omega :
+  returns1(forestCut, ForestLimit :: 2, [[[[Nil]]]])
+proof
+  evaluate
+qed

@@ -1,6 +1,11 @@
 import orders
 import hardy
+import ../Difference/clock
 
+define expandsBy(m, l, c) :=
+  forall a i. returns1(m, a, True) -> tick(i) ->
+    returns1(c, a :: i, Nil) \/ (exists b. returns1(c, a :: i, [b])
+      /\ returns1(m, b, True) /\ returns2(l, b, a, True))
 def anyAnswer = fun x y -> True
 
 def haltsAt = fun g a x ->
