@@ -1,0 +1,203 @@
+import ladder
+import ../../Shared/BusyBeaver/erasure
+
+theorem a_new_leader_simulates_one_more_index :
+  forall d u h p i. prepares(d, u, h, p) -> holdsHere(h)
+    -> advancesOnNumbers(p) -> simulatesCore(p, i) -> simulatesCore(raised(d), S :: i)
+proof
+  intro d u h p i prepared valid rises sim n m isN isM order
+  have safe := a_true_hypothesis_gives_a_total_family valid
+  cases erasing_the_guests_preserves_a_lower_bound_at_the_next_stage[joint(stage(h), p), i, u, n, m]
+    (combining_total_families_is_safe safe rises)
+    (removing_arbitrary_guests_can_only_lower_the_bound safe rises sim) isN isM order
+    as [a z step won isZ bound]
+  exists a z split { exact step }
+  { split { exact the_numerical_branch_runs_the_promotion prepared isM won }
+    { split { exact isZ } { exact bound } }
+  }
+qed
+
+define coversEarlier(p, i) := forall k. tick(k) -> byTick(k, i) -> simulatesCore(p, k)
+
+theorem the_generated_program_covers_all_lower_erased_stages :
+  forall i. tick(i) -> forall u. exists h p.
+    atStage(u, i, h, p) /\ readyStage(h) /\ advancesOnNumbers(p) /\ coversEarlier(p, i)
+proof
+  intro i
+  induction i as tag rest forTag forRest
+  { intro isI stock
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    cases the_initial_score_is_successor as [rises bound]
+    exists startStage() firstScore
+    split { evaluate }
+    { split { exact the_initial_stage_is_ready }
+      { split { exact rises }
+        { intro j isJ le
+          cases le as [d run]
+          { rewrite le1 exact the_initial_challenge_covers_two_successors }
+          { exfalso
+            have impossible : before(j, 0) { exists d exact run }
+            exact none_before_zero impossible
+          }
+        }
+      }
+    }
+  }
+  { intro isI stock
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases (forRest isRest)[stock] as [hyp previous built ready rises covered]
+    have prepared := rebuilding_the_context_from_the_index built
+    cases ready as [valid scoped]
+    cases the_jump_is_total_and_advances prepared valid rises as [total grows]
+    exists withClaim(hyp, leader(stock, rest)) leader(stock, rest)
+    split { exact the_new_closure_has_only_the_builder_stock_and_index built }
+    { split { exact adjoining_a_total_program_preserves_truth ready total }
+      { split { exact grows }
+        { intro j isJ le
+          cases le as [d run]
+          { rewrite le1
+            have same : byTick(rest, rest) { left reflexivity }
+            exact a_new_leader_simulates_one_more_index prepared valid rises (covered[rest] isRest same)
+          }
+          { have lt : before(j, S :: rest) { exists d exact run }
+            have old := covered[j] isJ (before_a_successor isJ isRest lt)
+            apply a_faster_program_simulates_every_lower_index old grows
+            intro arg number value answer prior actual
+            cases the_score_beats_its_predecessor_and_the_licensed_programs prepared valid rises number
+              as [win won isWin larger beats extra]
+            rewrite (evaluates_one_value actual won)
+            exact beats prior
+          }
+        }
+      }
+    }
+  }
+qed
+
+def fullCall = fun u n ->
+  case climbFrom (u :: n) of { stock :: h :: p -> S :: p n }
+
+def rec fullRounds = fun u count n ->
+  case count of
+    { S :: j -> fullRounds u j (fullCall u n)
+    ; _ -> n }
+
+def fullEntry = fun u ->
+  let r = fullCall u 4 in fullRounds u r r
+
+theorem the_full_diagonal_covers_the_erased_diagonal :
+  forall u n m. tick(n) -> tick(m) -> byTick(n, m) -> exists a b.
+    coreStep(n, n, a) /\ returns2(fullCall, u, m, b) /\ tick(b) /\ before(m, b) /\ byTick(a, b)
+proof
+  intro u n m isN isM order
+  cases (the_generated_program_covers_all_lower_erased_stages[m] isM)[u]
+    as [h p built ready rises covered]
+  cases (covered[n] isN order)[n, m] isN isM order as [a y core ran isY lower]
+  cases rises[m] isM as [z got isZ larger]
+  rewrite (evaluates_one_value got ran) in larger
+  exists a (S :: y) split { exact core }
+  { split
+    { cases ran as [fuel call] symex call depth 1 evaluate }
+    { split { exact next_tick isY }
+      { split { exact ticks_chain (next_tick isY) isM isY larger (before_next isY) }
+        { exact lower }
+      }
+    }
+  }
+qed
+
+theorem the_full_rounds_are_extensive :
+  forall j. tick(j) -> forall u m. tick(m) -> exists z.
+    returns3(fullRounds, u, j, m, z) /\ tick(z) /\ byTick(m, z)
+proof
+  intro j
+  induction j as tag rest forTag forRest
+  { intro isJ stock arg number
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    exists arg split { evaluate }
+    { split { exact number } { left reflexivity } }
+  }
+  { intro isJ stock arg number
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    have valid : tick(rest) { evaluate }
+    have same : byTick(arg, arg) { left reflexivity }
+    cases the_full_diagonal_covers_the_erased_diagonal[stock, arg, arg] number number same
+      as [lo hi core step isHi grows lower]
+    cases (forRest valid)[stock, hi] isHi as [out ran isOut later]
+    exists out split { evaluate }
+    { split { exact isOut }
+      { right exact below_then_no_greater number isHi isOut grows later }
+    }
+  }
+qed
+
+theorem the_comparison_survives_different_numbers_of_rounds :
+  forall c. tick(c) -> forall u j n m. tick(j) -> tick(n) -> tick(m)
+    -> byTick(c, j) -> byTick(n, m) -> exists a b.
+      returns2(coreRounds, c, n, a) /\ tick(a) /\ byTick(n, a)
+      /\ returns3(fullRounds, u, j, m, b) /\ tick(b) /\ byTick(a, b)
+proof
+  intro c
+  induction c as tag rest forTag forRest
+  { intro isC stock j n m isJ isN isM room order
+    cases isC as [fuel test] symex test depth 5 opaque isNumber
+    cases (the_full_rounds_are_extensive[j] isJ)[stock, m] isM as [out ran isOut later]
+    exists n out split { evaluate }
+    { split { exact isN }
+      { split { left reflexivity }
+        { split { exact ran }
+          { split { exact isOut } { exact ticks_compose isN isM isOut order later } }
+        }
+      }
+    }
+  }
+  { intro isC stock j n m isJ isN isM room order
+    cases isC as [fuel test] symex test depth 5 opaque isNumber
+    have valid : tick(rest) { evaluate }
+    cases tick_cases isJ as [prev eq isPrev]
+    { rewrite h in room exfalso exact nothing_after_zero_is_at_most_zero[rest] room }
+    { rewrite eq in room rewrite eq
+      cases the_full_diagonal_covers_the_erased_diagonal[stock, n, m] isN isM order
+        as [lo hi core step isHi grows lower]
+      cases core as [first isLo up more]
+      cases (forRest valid)[stock, prev, lo, hi] isPrev isLo isHi
+        (by_tick_on_predecessors[rest, prev] room) lower as [out win bare isOut later ran isWin bound]
+      exists out win split { evaluate }
+      { split { exact isOut }
+        { split { right exact below_then_no_greater isN isLo isOut up later }
+          { split { evaluate } { split { exact isWin } { exact bound } } }
+        }
+      }
+    }
+  }
+qed
+
+theorem both_entries_halt_and_the_reflective_one_scores_at_least_as_high :
+  forall u. exists r s a b.
+    returns3(coreCalls, 4, 1, 4, r) /\ returns2(fullCall, u, 4, s) /\ byTick(r, s)
+    /\ returns1(coreEntry, Nil, a) /\ tick(a) /\ byTick(r, a)
+    /\ returns1(fullEntry, u, b) /\ tick(b) /\ byTick(a, b)
+proof
+  intro u
+  have four : tick(4) { evaluate }
+  have same : byTick(4, 4) { left reflexivity }
+  cases the_full_diagonal_covers_the_erased_diagonal[u, 4, 4] four four same
+    as [r s core step isS grows lower]
+  cases core as [first isR up more]
+  cases (the_comparison_survives_different_numbers_of_rounds[r] isR)[u, s, r, s]
+    isS isR isS lower lower as [a b bare isA later ran isB bound]
+  exists r s a b
+  split { exact first }
+  { split { exact step }
+    { split { exact lower }
+      { split { evaluate }
+        { split { exact isA }
+          { split { exact later }
+            { split { evaluate } { split { exact isB } { exact bound } } }
+          }
+        }
+      }
+    }
+  }
+qed
