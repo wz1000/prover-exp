@@ -337,6 +337,109 @@ $$
 These are lower bounds from this particular machine. There is no claim
 of a record or of a binary implementation of full PX reflection.
 
+## Comparison with the records
+
+The [saved table](CHAMPIONS.md#2-symbols) is from
+[BusyBeaverWiki revision 13003](https://wiki.bbchallenge.org/w/index.php?title=Champions&oldid=13003).
+The machine here has 65 working states. Its **entire running time** $T$
+sits between the *reported lower bounds* for seven and eight states.
+These are benchmarks, not exact values for either champion.
+
+With $F(x)=f_x(x)$, $J(x)=F^x(x)=f_{\omega+1}(x)$ and superscripts
+denoting iteration, the external comparison is
+
+$$
+ J(30)<T<J^2(7)<J^2(38)<f_{\omega+2}(7)\le F_{B_8}(7).
+$$
+
+The seven-state row is marked as a claim. The
+[eight-state proof](https://github.com/maxilism/busy-beaver-research/blob/bcea68f723331b92d13e0522fc91298fb720d553/proofs/bb8/g12-return/README.md)
+uses the same $f$ as PX and reports a runtime above $J^2(38)$.
+The [65-state BMS-65-x7 construction](https://github.com/hzyhhzy/busy-beaver-results/blob/c4dbb7181b8401cbb8dba271fc38f9202edc08dc/bb64-65/README.md)
+reports more than $F_{B_8}(7)$ steps. The wiki flags that construction
+as awaiting independent verification. This comparison does not check
+its transition table.
+
+### An upper bound for our actual machine
+
+For $x\ge4$, $Q_k(x)\le f_{2k+2}(x)$. Here we use that $f_j$ is
+increasing in its argument, exceeds the argument and is nondecreasing
+in the finite index on this range. These facts follow together by
+induction from the iteration rule. The base case uses $f_2(x)=x2^x$.
+For the step put $j=2k+2$ and $b=Q_k(x)$. Then
+
+$$
+ Q_{k+1}(x)=1+Q_k^b(b)
+ \le f_j^{b+1}(b)
+ \le f_{j+1}^2(b)
+ \le f_{j+1}^3(x)
+ \le f_{j+2}(x).
+$$
+
+The second application of $f_{j+1}$ covers the extra iteration. The
+next inequality uses $b\le f_j(x)\le f_{j+1}(x)$.
+Since $F(x)\ge 2x+2$ for $x\ge4$,
+
+$$
+ D(x)\le f_{2x+2}(x)\le F^2(x),\qquad
+ r\le f_{10}(4)\le F(10),\qquad A\le F^{2r}(r).
+$$
+
+Count calls across the entire run. Each base call adds two to the
+argument and each completed non-base call adds one on its final
+return. No other operation changes that argument. Hence there are
+at most $A-4$ calls, each with one call row and one return row in
+the cost table above. Ranks and outer counters never exceed $A$.
+Each row costs at most $40A^2$, so
+
+$$
+ T\le 19+80A^3 < A2^A \le F(A)\le F^{2r+1}(r).
+$$
+
+Here $A>r>f_4(4)>30$. Set $u=J(7)$. Since $F(7)>10$,
+$F^2(7)>r$ and $u>2r+1$. Consequently $T<F^u(u)=J^2(7)$.
+The lower bound follows from $T>A>J(r)$. Finally $J(7)>38$ gives
+$J^2(38)<J^7(7)=f_{\omega+2}(7)$.
+
+### What the BMS limit means
+
+[Bashicu Matrix System, version 4](https://arxiv.org/abs/2307.04606)
+uses finite matrices as ordinal notations. A limit notation tells the
+evaluator how to choose a smaller notation using the current argument.
+Write $B_h$ for the two columns $0^h$ and $1^h$ side by side. The
+[record's convention](https://github.com/hzyhhzy/busy-beaver-results/blob/c4dbb7181b8401cbb8dba271fc38f9202edc08dc/bb68/README.md)
+takes $\Lambda=\lim(\mathrm{BMS})$ with $\Lambda[x]=B_{x+1}$.
+Thus $F_\Lambda(7)=F_{B_8}(7)$. The eight is the **height** of a
+matrix with just two columns. It is unrelated to the finite level
+$f_8$. Capital $F$ with a matrix subscript uses $x+1$ iterations at a
+successor, whereas the project's $f$ uses $x$.
+
+For a concrete comparison, the
+[BM4 expansion rule](https://arxiv.org/pdf/2307.04606#page=1)
+gives $B_1[x]$ as $x+1$ zero columns. Thus $B_1$ denotes $\omega$
+and $F_{B_1}(x)\ge f_\omega(x)$ for $x\ge 7$. Expanding $B_2$ at $x$
+gives the single row $0,1,\ldots,x$. These rows correspond to towers
+of $\omega$ of increasing height, approaching $\varepsilon_0$.
+In general $B_h[7]$ for $h\ge2$ starts with $B_{h-1}$, ignoring
+all-zero padding rows.
+
+Why does this prefix suffice even at the fixed argument 7? Every
+nonempty index gives a function above its argument. At a limit,
+expanding at a positive input retains the prefix through the penultimate
+column and appends at least one column. A successor deletes a final
+zero column and iterates the resulting function. By well-founded
+induction, extending a prefix cannot decrease its value at any $x\ge7$.
+More precisely, an extension of $B_1$ by at least $j$ columns gives
+at least $f_{\omega+j}(x)$. A limit expansion keeps the length bound.
+For $j>0$ a successor leaves at least $j-1$ extra columns and iterates
+the resulting bound at least $x$ times. For $j=0$ use the prefix
+comparison. Thus $B_2[7]$ already has more than the two extra columns
+needed to reach $f_{\omega+2}(7)$, and all higher $B_h$ retain that
+bound at 7.
+
+The comparison concerns the reduced machine. It gives no upper bound
+on the full PX computation that runs arbitrary certified programs.
+
 ## Keeping one more proof on the tape
 
 A useful next experiment is to retain a selected competitor in addition
