@@ -314,3 +314,74 @@ pass clears the [68-state branching machine's upper bound](BRANCH-CLOCK.md#upper
 of $F_{\omega^2}(9)$. For example $H_3(6)\ge H_2(H_2(6))>H_2(9)$
 and $Y>H_8(6)$. The new result measures the gain within this family.
 It assigns no proof-theoretic ordinal to PX.
+
+## Using the diagonal as the next operation
+
+There is a stronger [internal PX result](../theories/Shared/BusyBeaver/reflectionlimit.px)
+beyond the two-pass table. The previous construction gives an
+operation on seeds,
+
+$$
+ A_\omega(p)(x)=D_p(x)=A_{x+2}(p)(x).
+$$
+
+To use this as an input to $L$, PX has to prove its progression
+property for **every** admissible $p$. For $n\le m$, compare the
+operations at depths $n+2$ and $m+2$ on the same seed and then
+increase the argument. Each row also dominates $p$, so the diagonal
+has both required properties. The catalogue implementation agrees
+on all numerals for any two equivalent initial seeds.
+
+The standard comparator now begins at
+$B_\omega(p)(x)=B_x(p)(x)$. It too accepts an arbitrary seed.
+If the small seed is bounded on ordered inputs by the large seed,
+$B_\omega$ applied to the small one is bounded by $A_\omega$
+applied to the large one. The proof uses the finite comparison at
+depth $n$ and the extra room up to depth $m+2$.
+
+This uniformity lets us iterate both operations above the limit.
+Write $A_{\omega+j}=L^j(A_\omega)$ and lift the standard comparator
+using $x$ iterations as before. The ordinal convention at the new
+limits is
+
+$$
+ (\alpha+\omega^\omega)[n]=\alpha+\omega^n,\qquad
+ (\omega^{\omega\cdot2})[n]=\omega^{\omega+n},
+$$
+
+with the first prefix divisible by $\omega^\omega$. The same prefix
+calculation as before identifies the standard operation at lift $j$
+with appending $\omega^{\omega+j}$ to a suitable prefix.
+
+PX proves that for every $j>0$ and $n$ the compiled answer
+$A_{\omega+j}(p)(n)$ strictly exceeds $F_{\omega^{\omega+j}}(n)$
+for the recorded successor seed. Taking $j=n$ and handling zero
+by the first diagonal gives
+
+$$
+ \boxed{
+  \texttt{secondSearch}(p,n)=\texttt{secondDiagonal}(p,n)
+  >F_{\omega^{\omega\cdot2}}(n).
+ }
+$$
+
+At input 6 even one lift above the limit clears the two-pass
+binary upper bound. Indeed $F_{\omega^{\omega+1}}(6)$ starts
+at index $\omega^\omega\cdot6$, covering the ordinary successor
+of $\omega^\omega$ and hence at least seven iterations of $G$.
+That comparison uses the external index argument.
+
+The implementation question is concrete. In the two-pass table,
+the first answer becomes a single new rank at the bottom marker.
+The new program needs to install a fresh finite-depth computation
+**above a suspended seed**, potentially many times at different
+inputs. In a stack interpreter one could add a limit letter whose
+action on input $x$ is to replace itself by the finite letter
+$x+2$ and then evaluate the resulting stack. Returning must also
+restore the limit letter. The current difference encoding uses a
+fixed finite endpoint per pass. A binary encoding for these nested
+returns remains open.
+
+```sh
+cabal run -v0 prover-exp -- theories/Shared/BusyBeaver/reflectionlimit.px
+```

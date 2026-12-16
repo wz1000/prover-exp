@@ -1012,6 +1012,22 @@ tests =
             "the_depth_clock_is_the_exhaustive_reflection_diagonal"
         , rests theories "theories/Shared/BusyBeaver/reflectionfeedback.px"
             "the_blank_entry_runs_both_passes"
+        , rests theories "theories/Shared/BusyBeaver/reflectionlimit.px"
+            "the_second_diagonal_beats_omega_to_the_double_omega"
+        , testCase "the diagonal can itself start a progression" $ do
+            driver <- theories "theories/Shared/BusyBeaver/reflectionlimit.px"
+            let call = Recheck.answer budget
+                program name = driver.context.globals Map.! name
+                run name = call (program name)
+                row name k = do
+                  make <- run name (numeral k)
+                  seed <- run "recordScore" (program "firstScore")
+                  leaf <- call make seed
+                  call leaf Zero
+            forM_ [0..4] $ \k -> do
+              row "beyondReflection" k @?= Right (numeral (9+k))
+              row "beyondSearch" k @?= Right (numeral (9+k))
+            forM_ [0,1] $ \n -> run "omegaDouble" (numeral n) @?= Right (numeral (2*n+1))
         , testCase "omega powers agree with the two-rank hierarchy" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectionbound.px"
             let call = Recheck.answer budget

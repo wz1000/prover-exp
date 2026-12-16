@@ -1,0 +1,235 @@
+import reflectionsearch
+import reflectionbound
+
+def depthMaker = fun p -> Clo [p] (App (App (Quote reflectionDiagonal) (Var 1)) (Var 0))
+def catalogueMaker = fun p -> Clo [p] (App (App (Quote exhaustiveReflection) (Var 1)) (Var 0))
+
+notation depthMap(p) := Clo [p] code[n, p](reflectionDiagonal p n)
+notation catalogueMap(p) := Clo [p] code[n, p](exhaustiveReflection p n)
+
+def standardDepth = fun p n -> buildStages liftLimit finiteMaker n p n
+def standardMaker = fun p -> Clo [p] (App (App (Quote standardDepth) (Var 1)) (Var 0))
+notation standardMap(p) := Clo [p] code[n, p](standardDepth p n)
+
+define diagonalRow(p, n, op, q, x) :=
+  layer(S :: S :: n, op) /\ returns1(op, p, q) /\ risingMap(q) /\ seedOrder(p, q)
+    /\ returns1(q, n, x) /\ returns1(depthMap(p), n, x) /\ tick(x) /\ before(n, x)
+
+theorem each_diagonal_input_has_a_dominating_row :
+  forall p n. risingMap(p) -> tick(n) -> exists op q x. diagonalRow(p, n, op, q, x)
+proof
+  intro p n good isN
+  cases every_finite_reflection_depth_yields_a_progression (next_tick (next_tick isN)) as [op made steps]
+  cases steps good as [q built valid above]
+  cases valid as [rises mono]
+  cases rises[n] isN as [x ran isX up]
+  have direct := executing_the_reflection_diagonal made built ran
+  exists op q x split { exact made } { split { exact built } { split { exact valid }
+    { split { exact above } { split { exact ran } { split { evaluate }
+      { split { exact isX } { exact up } }
+    } } }
+  } }
+qed
+
+theorem variable_depth_preserves_progressions :
+  forall p. risingMap(p) -> risingMap(depthMap(p)) /\ seedOrder(p, depthMap(p))
+proof
+  intro p good
+  have valid : risingMap(depthMap(p)) {
+    split
+    { intro n isN
+      cases each_diagonal_input_has_a_dominating_row good isN
+        as [op q x built made safe above called ran isX up]
+      exists x split { exact ran } { split { exact isX } { exact up } }
+    }
+    { intro n m x y isN isM le first second
+      cases each_diagonal_input_has_a_dominating_row good isN
+        as [op a u built made validA lower called ran isU up]
+      cases each_diagonal_input_has_a_dominating_row good isM
+        as [top b v full generated validB upper other last isV after]
+      have order := by_tick_on_successors[S :: n, S :: m] (by_tick_on_successors[n, m] le)
+      have sim := (higher_reflection_depth_dominates_lower_depth[S :: S :: m] (next_tick (next_tick isM)))
+        (next_tick (next_tick isN)) order built full good made generated
+      rewrite (evaluates_one_value first ran)
+      rewrite (evaluates_one_value second last)
+      exact seed_order_compares_actual_calls validA validB sim isN isM le called other
+    }
+  }
+  split { exact valid }
+  { apply ordered_calls_give_ordered_seeds good valid
+    intro n m x y isN isM le first second
+    cases each_diagonal_input_has_a_dominating_row good isM
+      as [top b v full generated safe upper other last isV after]
+    rewrite (evaluates_one_value second last)
+    exact seed_order_compares_actual_calls good safe upper isN isM le first other
+  }
+qed
+
+theorem the_diagonal_starts_another_compilable_progression :
+  implementsProgression(depthMaker, catalogueMaker)
+proof
+  split
+  { intro p good
+    exists depthMap(p) split { evaluate } { exact variable_depth_preserves_progressions good }
+  }
+  { intro p q good same
+    cases variable_depth_preserves_progressions good as [valid higher]
+    exists depthMap(p) catalogueMap(q)
+    split { evaluate } { split { evaluate } { split { exact valid }
+      { intro n z isN ran
+        cases the_reflection_diagonal_eliminates_every_catalogue good same isN as [x fast slow isX up]
+        have called : returns1(depthMap(p), n, x) { evaluate }
+        rewrite (evaluates_one_value ran called) evaluate
+      }
+    } }
+  }
+qed
+
+theorem the_diagonal_covers_the_omega_power_limit_for_arbitrary_seeds :
+  coversHierarchy(standardMaker, depthMaker)
+proof
+  cases the_diagonal_starts_another_compilable_progression as [steps compile]
+  split { exact steps }
+  { intro p q good bound
+    cases variable_depth_preserves_progressions good as [valid order]
+    exists standardMap(p) depthMap(q)
+    split { evaluate } { split { evaluate } { split { exact valid }
+      { intro n m isN isM le
+        cases every_power_of_omega_is_covered_at_its_depth isN as [small big built made ready covers]
+        cases covers good bound as [a b first second safe higher]
+        cases higher[n, m] isN isM le as [x y ran isX called isY earlier]
+        cases each_diagonal_input_has_a_dominating_row good isM
+          as [op c z full generated validC lower third last isZ up]
+        have room : byTick(n, S :: S :: m) {
+          have fits : byTick(n, S :: m) { right exact through_then_before isN isM le }
+          right exact through_then_before isN (next_tick isM) fits
+        }
+        have sim := (higher_reflection_depth_dominates_lower_depth[S :: S :: m] (next_tick (next_tick isM)))
+          isN room made full good second generated
+        have same : byTick(m, m) { left reflexivity }
+        have later := seed_order_compares_actual_calls safe validC sim isM isM same called third
+        cases first as [cost term] symex term depth 1
+        cases ran as [fuel call] symex call depth 1
+        exists x z split { evaluate } { split { exact isX }
+          { split { exact last } { split { exact isZ } { exact ticks_compose isX isY isZ earlier later } } }
+        }
+      }
+    } }
+  }
+qed
+
+define beyondDepth(k, small, fast, slow) :=
+  returns3(buildStages, liftLimit, standardMaker, k, small)
+    /\ returns3(buildStages, liftStages, depthMaker, k, fast)
+    /\ returns3(buildStages, liftStages, catalogueMaker, k, slow)
+    /\ coversHierarchy(small, fast) /\ implementsProgression(fast, slow)
+
+theorem every_finite_lift_above_the_limit_is_still_compilable :
+  forall k. tick(k) -> exists small fast slow. beyondDepth(k, small, fast, slow)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro isK
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    exists standardMaker depthMaker catalogueMaker
+    split { evaluate } { split { evaluate } { split { evaluate }
+      { split { exact the_diagonal_covers_the_omega_power_limit_for_arbitrary_seeds }
+        { exact the_diagonal_starts_another_compilable_progression } }
+    } }
+  }
+  { intro isK
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases ih prior as [small fast slow built made listed covers matches]
+    exists limiting(small) lifting(fast) lifting(slow)
+    split { evaluate } { split { evaluate } { split { evaluate }
+      { split { exact lifting_covers_a_limit_with_the_standard_input_index covers }
+        { exact lifting_preserves_compilation matches } }
+    } }
+  }
+qed
+
+def beyondOmega = fun k n -> buildStages liftLimit standardMaker k firstScore n
+def beyondReflection = fun k p n -> buildStages liftStages depthMaker k p n
+def beyondSearch = fun k p n -> buildStages liftStages catalogueMaker k p n
+
+theorem running_both_lifts_above_the_limit :
+  forall k fast slow p n y.
+    returns3(buildStages, liftStages, depthMaker, k, fast)
+    -> returns3(buildStages, liftStages, catalogueMaker, k, slow)
+    -> returns1(raised(fast, p), n, y) -> returns1(raised(slow, p), n, y)
+    -> returns3(beyondReflection, S :: k, p, n, y) /\ returns3(beyondSearch, S :: k, p, n, y)
+proof
+  intro k fast slow p n y made listed value searched
+  split { cases value as [cost run] symex run depth 1 evaluate }
+  { cases searched as [cost run] symex run depth 1 evaluate }
+qed
+
+theorem a_lift_after_the_limit_strictly_beats_the_corresponding_power :
+  forall k n. tick(k) -> tick(n) -> exists x y.
+    returns2(beyondOmega, S :: k, n, x) /\ tick(x)
+      /\ returns3(beyondReflection, S :: k, doubleLeaf(), n, y)
+      /\ returns3(beyondSearch, S :: k, doubleLeaf(), n, y) /\ tick(y) /\ before(x, y)
+proof
+  intro k n isK isN
+  cases every_finite_lift_above_the_limit_is_still_compilable isK
+    as [small fast slow built made listed covers matches]
+  cases covers as [steps higher]
+  have good := the_double_leaf_is_a_rising_map
+  cases (hierarchy_coverage_iterates[n] isN) covers good the_recorded_successor_covers_successor
+    as [a b generated compiled valid bound]
+  have same : byTick(n, n) { left reflexivity }
+  cases bound[n, n] isN isN same as [x z ran isX called isZ le]
+  have room : byTick(n, S :: n) { right exact before_next isN }
+  cases the_raised_program_beats_every_stage_within_its_input_budget steps good isN isN room compiled
+    as [v y old isV value isY gain]
+  rewrite (evaluates_one_value old called) in gain
+  cases lifting_preserves_compilation matches as [next compile]
+  have identity : agreesOnNumbers(doubleLeaf(), doubleLeaf()) { intro i w isI call exact call }
+  cases compile good identity as [p q first second safe equal]
+  rewrite (evaluates_one_value first (the_lift_builds_the_raised_program[fast, doubleLeaf()])) in equal
+  rewrite (evaluates_one_value second (the_lift_builds_the_raised_program[slow, doubleLeaf()])) in equal
+  have searched := equal isN value
+  cases running_both_lifts_above_the_limit made listed value searched as [direct exhaustive]
+  cases ran as [cost call] symex call depth 1
+  exists x y split { evaluate } { split { exact isX }
+    { split { exact direct } { split { exact exhaustive }
+      { split { exact isY } { exact no_greater_then_below isX isZ isY le gain } }
+    } }
+  }
+qed
+
+def omegaDouble = fun n -> beyondOmega n n
+
+def secondDiagonal = fun p n -> beyondReflection n p n
+def secondSearch = fun p n -> beyondSearch n p n
+
+theorem the_second_diagonal_beats_omega_to_the_double_omega :
+  forall n. tick(n) -> exists x y. returns1(omegaDouble, n, x)
+    /\ returns2(secondDiagonal, doubleLeaf(), n, y) /\ returns2(secondSearch, doubleLeaf(), n, y)
+    /\ tick(x) /\ tick(y) /\ before(x, y)
+proof
+  intro n isN
+  cases tick_cases isN as [k eq isK]
+  { rewrite h
+    have same : agreesOnNumbers(doubleLeaf(), doubleLeaf()) { intro i v valid called exact called }
+    cases the_reflection_diagonal_eliminates_every_catalogue the_double_leaf_is_a_rising_map same first_tick
+      as [y fast slow isY up]
+    have one : returns1(omegaToOmega, 0, 1) { evaluate }
+    cases the_reflection_diagonal_beats_omega_to_omega first_tick as [x middle z first extra diag isX isMid isZ lt more]
+    rewrite (evaluates_one_value diag fast) in lt
+    rewrite (evaluates_one_value first one) in lt
+    exists 1 y split { evaluate } { split { evaluate } { split { evaluate }
+      { split { exact next_tick first_tick } { split { exact isY } { exact lt } } }
+    } }
+  }
+  { rewrite eq
+    cases a_lift_after_the_limit_strictly_beats_the_corresponding_power isK (next_tick isK)
+      as [x y standard isX fast slow isY gain]
+    exists x y split { evaluate } { split { evaluate }
+      { split { evaluate }
+        { split { exact isX } { split { exact isY } { exact gain } } }
+      }
+    }
+  }
+qed
