@@ -1,0 +1,188 @@
+import looprace
+
+def chooseLabel = fun p t -> case t of { Tree :: a -> a ; _ -> p }
+
+def rec runChoice = fun task count n ->
+  case count of
+    { S :: j -> case task of { (g :: p) :: t ->
+        let y = case splitLoop t of
+          { a :: b ->
+              let r = runChoice ((g :: p) :: a) 1 n in
+              S :: runChoice ((g :: p) :: b) r r
+          ; _ -> g (chooseLabel p t :: n) }
+        in runChoice task j y }
+    ; _ -> n }
+
+notation candidate(g, p, t) := (g :: p) :: Tree :: t
+notation champion(g, p, h) := (g :: p) :: Height :: h
+
+define choiceStep(t, n, z) :=
+  returns3(runChoice, t, 1, n, z) /\ tick(z) /\ before(n, z)
+    /\ (forall j w. returns3(runChoice, t, j, z, w) -> returns3(runChoice, t, S :: j, n, w))
+
+define followsFrom(k, a, b) :=
+  forall n m. tick(n) -> tick(m) -> byTick(k, n) -> byTick(n, m) -> exists x y.
+    choiceStep(a, n, x) /\ choiceStep(b, m, y) /\ byTick(x, y)
+
+define soundChoice(t) := followsFrom(0, t, t)
+
+define leafOrder(g, k, a, b) :=
+  forall n m. tick(n) -> tick(m) -> byTick(k, n) -> byTick(n, m) -> exists x y.
+    returns1(g, a :: n, x) /\ tick(x) /\ before(n, x)
+      /\ returns1(g, b :: m, y) /\ tick(y) /\ before(m, y) /\ byTick(x, y)
+
+theorem zero_is_an_available_cutoff :
+  forall n. tick(n) -> byTick(0, n)
+proof
+  intro n isN
+  cases tick_comparison first_tick isN as [d ran]
+  { left exact h } { right exists d exact ran }
+  { exfalso apply none_before_zero[n] exists d exact ran }
+qed
+
+theorem a_choice_leaf_runs_the_named_program :
+  forall g p t a n z. returns1(splitLoop, t, Nil) -> returns2(chooseLabel, p, t, a)
+    -> returns1(g, a :: n, z) -> tick(z) -> before(n, z) -> choiceStep((g :: p) :: t, n, z)
+proof
+  intro g p t a n z empty label call isZ up
+  cases call as [fuel value] symex value depth 1
+  split { evaluate }
+  { split { exact isZ } { split { exact up } { intro j w more evaluate } } }
+qed
+
+theorem comparing_leaves_after_a_cutoff :
+  forall g p t v a b k.
+    returns1(splitLoop, t, Nil) -> returns2(chooseLabel, p, t, a)
+    -> returns1(splitLoop, v, Nil) -> returns2(chooseLabel, p, v, b)
+    -> leafOrder(g, k, a, b) -> followsFrom(k, (g :: p) :: t, (g :: p) :: v)
+proof
+  intro g p t v a b k emptyT labelT emptyV labelV order n m isN isM late room
+  cases order[n, m] isN isM late room as [x y lo isX up hi isY after less]
+  exists x y
+  split { exact a_choice_leaf_runs_the_named_program emptyT labelT lo isX up }
+  { split { exact a_choice_leaf_runs_the_named_program emptyV labelV hi isY after } { exact less } }
+qed
+
+theorem every_repetition_stays_above_the_cutoff :
+  forall j. tick(j) -> forall k a b m. tick(k) -> followsFrom(k, a, b) -> tick(m) -> byTick(k, m)
+    -> exists z. returns3(runChoice, b, j, m, z) /\ tick(z) /\ byTick(m, z)
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro isJ k a b m isK order isM late
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    exists m split { evaluate } { split { exact isM } { left reflexivity } }
+  }
+  { intro isJ k a b m isK order isM late
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    have same : byTick(m, m) { left reflexivity }
+    cases order[m, m] isM isM late same as [ignored mid first second bound]
+    cases second as [one isMid up more]
+    have later : byTick(k, mid) { right exact no_greater_then_below isK isM isMid late up }
+    cases (ih prior) isK order isMid later as [out ran isOut after]
+    exists out split { exact more[rest, out] ran }
+    { split { exact isOut } { right exact below_then_no_greater isM isMid isOut up after } }
+  }
+qed
+
+theorem comparing_repetitions_after_a_cutoff :
+  forall i. tick(i) -> forall k a b j n m. tick(k) -> followsFrom(k, a, b)
+    -> tick(j) -> tick(n) -> tick(m) -> byTick(k, n) -> byTick(i, j) -> byTick(n, m)
+    -> exists x y. returns3(runChoice, a, i, n, x) /\ tick(x) /\ byTick(n, x)
+      /\ returns3(runChoice, b, j, m, y) /\ tick(y) /\ byTick(m, y) /\ byTick(x, y)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI k a b j n m isK sim isJ isN isM late room order
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    cases (every_repetition_stays_above_the_cutoff[j] isJ) isK sim isM
+      (ticks_compose isK isN isM late order) as [out ran isOut after]
+    exists n out split { evaluate }
+    { split { exact isN } { split { left reflexivity }
+      { split { exact ran }
+        { split { exact isOut }
+          { split { exact after } { exact ticks_compose isN isM isOut order after } }
+        }
+      } }
+    }
+  }
+  { intro isI k a b j n m isK sim isJ isN isM late room order
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases tick_cases isJ as [prev eq valid]
+    { rewrite h in room exfalso exact nothing_after_zero_is_at_most_zero[rest] room }
+    { rewrite eq in room rewrite eq
+      cases sim[n, m] isN isM late order as [startL startR lo hi less]
+      cases lo as [leftRun isL leftUp leftMore]
+      cases hi as [rightRun isR rightUp rightMore]
+      have later : byTick(k, startL) { right exact no_greater_then_below isK isN isL late leftUp }
+      cases (ih prior) isK sim valid isL isR later (by_tick_on_predecessors[rest, prev] room) less
+        as [endL endR one isX after two isY further result]
+      exists endL endR split { exact leftMore[rest, endL] one }
+      { split { exact isX }
+        { split { right exact below_then_no_greater isN isL isX leftUp after }
+          { split { exact rightMore[prev, endR] two }
+            { split { exact isY }
+              { split { right exact below_then_no_greater isM isR isY rightUp further } { exact result } }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem feeding_a_choice_once :
+  forall g p t a b n r z. tick(n) -> returns1(splitLoop, t, a :: b)
+    -> choiceStep((g :: p) :: a, n, r) -> returns3(runChoice, (g :: p) :: b, r, r, z)
+    -> tick(z) -> byTick(r, z) -> choiceStep((g :: p) :: t, n, S :: z)
+proof
+  intro g p t a b n r z isN cut first ran isZ order
+  cases first as [once isR up step]
+  split { evaluate }
+  { split { exact next_tick isZ }
+    { split { exact ticks_chain (next_tick isZ) isN isR up (through_then_before isR isZ order) }
+      { intro j w rest evaluate }
+    }
+  }
+qed
+
+theorem the_cutoff_is_preserved_when_choices_are_combined :
+  forall k g p a b u v l r. tick(k)
+    -> returns1(splitLoop, a, u :: v) -> returns1(splitLoop, b, l :: r)
+    -> followsFrom(k, (g :: p) :: u, (g :: p) :: l)
+    -> followsFrom(k, (g :: p) :: v, (g :: p) :: r)
+    -> followsFrom(k, (g :: p) :: a, (g :: p) :: b)
+proof
+  intro k g p a b u v l r isK cutA cutB first second n m isN isM late order
+  cases first[n, m] isN isM late order as [x y lo hi bound]
+  cases lo as [leftRun isX leftUp leftMore]
+  cases hi as [rightRun isY rightUp rightMore]
+  have later : byTick(k, x) { right exact no_greater_then_below isK isN isX late leftUp }
+  cases (comparing_repetitions_after_a_cutoff[x] isX) isK second isY isX isY later bound bound
+    as [z w small isZ after big isW further final]
+  exists (S :: z) (S :: w)
+  split { exact feeding_a_choice_once isN cutA lo small isZ after }
+  { split { exact feeding_a_choice_once isM cutB hi big isW further }
+    { exact by_tick_on_successors[z, w] final }
+  }
+qed
+
+theorem taking_a_larger_right_loop_preserves_the_left_bound :
+  forall k g p a b l r. tick(k) -> returns1(splitLoop, b, l :: r)
+    -> followsFrom(k, (g :: p) :: a, (g :: p) :: l)
+    -> soundChoice((g :: p) :: r) -> followsFrom(k, (g :: p) :: a, (g :: p) :: b)
+proof
+  intro k g p a b l r isK cut first second n m isN isM late order
+  cases first[n, m] isN isM late order as [x y lo hi bound]
+  cases hi as [once isY up step]
+  cases (every_repetition_stays_above_the_cutoff[y] isY)
+    first_tick second isY (zero_is_an_available_cutoff isY) as [z ran isZ later]
+  exists x (S :: z) split { exact lo }
+  { split { exact feeding_a_choice_once isM cut hi ran isZ later }
+    { cases lo as [called isX grows more]
+      right exact through_then_before isX isZ (ticks_compose isX isY isZ bound later)
+    }
+  }
+qed

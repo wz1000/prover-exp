@@ -1,0 +1,101 @@
+import choiceorder
+
+define stableLibrary(g, p, k, u) :=
+  exists xs. returns1(atomsOf, u, xs) /\ oneOf(p, xs)
+    /\ (forall t. oneOf(t, xs) -> leafOrder(g, 0, t, t) /\ leafOrder(g, k, t, p))
+
+define choiceTier(g, p, k, h, ts) :=
+  soundChoice(champion(g, p, h))
+    /\ (forall t. oneOf(t, ts) ->
+        soundChoice(candidate(g, p, t)) /\ followsFrom(k, candidate(g, p, t), champion(g, p, h)))
+    /\ (exists w. oneOf(w, ts) /\ followsFrom(0, champion(g, p, h), candidate(g, p, w)))
+
+theorem the_permanent_leader_is_a_leaf :
+  forall g p k u ts. stableLibrary(g, p, k, u) -> returns1(atomsOf, u, ts)
+    -> choiceTier(g, p, k, 0, ts)
+proof
+  intro g p k u ts stable listed
+  cases stable as [xs leaves found order]
+  rewrite (evaluates_one_value listed leaves)
+  have cut : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+  have label : returns2(chooseLabel, p, Height :: 0, p) { evaluate }
+  cases order[p] found as [safe late]
+  split { exact comparing_leaves_after_a_cutoff cut label cut label safe }
+  { split
+    { intro t present
+      cases order[t] present as [good le]
+      have name : returns2(chooseLabel, p, Tree :: t, t) { evaluate }
+      have atom := a_zero_height_program_is_a_leaf leaves present
+      split { exact comparing_leaves_after_a_cutoff atom name atom name good }
+      { exact comparing_leaves_after_a_cutoff atom name cut label le }
+    }
+    { exists p split { exact found }
+      { have name : returns2(chooseLabel, p, Tree :: p, p) { evaluate }
+        exact comparing_leaves_after_a_cutoff cut label (a_zero_height_program_is_a_leaf leaves found) name safe
+      }
+    }
+  }
+qed
+
+theorem the_permanent_leader_doubles_with_each_tier :
+  forall g p k h ts us. tick(k) -> choiceTier(g, p, k, h, ts)
+    -> returns1(grow, ts, us) -> choiceTier(g, p, k, S :: h, us)
+proof
+  intro g p k h ts us isK previous grown
+  cases previous as [safe bound w found win]
+  have cut : returns1(splitLoop, Height :: S :: h, (Height :: h) :: (Height :: h)) { evaluate }
+  split { exact the_cutoff_is_preserved_when_choices_are_combined first_tick cut cut safe safe }
+  { split
+    { intro t listed
+      cases pairsOf_returns[ts, ts] as [ps paired]
+      cases joined_returns[ts, ps] as [all join]
+      rewrite (evaluates_one_value grown (grow_joins paired join)) in listed
+      cases joined_uses_only_its_inputs join listed
+      { have old : oneOf(t, ts) { evaluate }
+        cases bound[t] old as [good le]
+        split { exact good }
+        { exact taking_a_larger_right_loop_preserves_the_left_bound isK cut le safe }
+      }
+      { have fresh : oneOf(t, ps) { evaluate }
+        cases a_product_contains_only_pairs_of_input_elements paired fresh as [a b inA inB eq]
+        have pair : returns1(splitLoop, Tree :: (a :: b), (Tree :: a) :: (Tree :: b)) { evaluate }
+        cases bound[a] inA as [safeA leftLe]
+        cases bound[b] inB as [safeB rightLe]
+        rewrite eq
+        split { exact the_cutoff_is_preserved_when_choices_are_combined first_tick pair pair safeA safeB }
+        { exact the_cutoff_is_preserved_when_choices_are_combined isK pair cut leftLe rightLe }
+      }
+    }
+    { exists (w :: w)
+      have pair : returns1(splitLoop, Tree :: (w :: w), (Tree :: w) :: (Tree :: w)) { evaluate }
+      split { exact growing_pairs_what_there_was grown found found }
+      { exact the_cutoff_is_preserved_when_choices_are_combined first_tick cut pair win win }
+    }
+  }
+qed
+
+theorem the_permanent_leader_wins_at_every_height_after_the_cutoff :
+  forall h. tick(h) -> forall g p k u ts. tick(k) -> stableLibrary(g, p, k, u)
+    -> returns2(shortPrograms, u, h, ts) -> choiceTier(g, p, k, h, ts)
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH g p k u ts isK stable listed
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    cases atomsOf_returns[u] as [xs leaves]
+    have start : returns2(iterate, 0, xs, xs) { evaluate }
+    rewrite (evaluates_one_value listed (making_a_catalogue leaves start))
+    exact the_permanent_leader_is_a_leaf stable leaves
+  }
+  { intro isH g p k u ts isK stable listed
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases atomsOf_returns[u] as [base leaves]
+    cases iterate_returns[rest, base] as [xs beforeGrow]
+    cases grow_returns[xs] as [ys grown]
+    have next := making_a_catalogue leaves ((growing_after_the_last_round[rest] prior) beforeGrow grown)
+    rewrite (evaluates_one_value listed next)
+    exact the_permanent_leader_doubles_with_each_tier isK
+      ((ih prior) isK stable (making_a_catalogue leaves beforeGrow)) grown
+  }
+qed
