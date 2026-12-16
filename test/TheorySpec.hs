@@ -899,6 +899,8 @@ tests =
             "a_faster_program_simulates_every_lower_index"
         , rests theories "theories/Shared/BusyBeaver/coregrowth.px"
             "the_erased_entry_beats_its_seed_many_fast_diagonals"
+        , rests theories "theories/Shared/Ordinals/allinputs.px"
+            "induction_for_totality_on_arbitrary_trees"
         , rests theories "theories/Shared/BusyBeaver/balanced.px"
             "a_balanced_description_doubles_the_number_of_leaves_at_each_height"
         , rests

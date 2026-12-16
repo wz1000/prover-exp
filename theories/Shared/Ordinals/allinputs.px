@@ -1,0 +1,103 @@
+import orders
+import hardy
+
+def anyAnswer = fun x y -> True
+
+def haltsAt = fun g a x ->
+  Set (Id Tree [] [])
+    (Clo
+      [Sigma Tree
+        (Clo [anyAnswer, g, a, x]
+          (App (App (App (App (App (Quote hardyFoundWithin) (Var 1)) (Var 2)) (Var 3)) (Var 4))
+            (Var 0)))]
+      (Var 1))
+
+def haltsAtAll = fun g a ->
+  Isect Tree (Clo [g, a] (App (App (App (Quote haltsAt) (Var 1)) (Var 2)) (Var 0)))
+
+notation onTrees(g, a) := Clo [g, a] code[x, g, a](haltsAt g a x)
+notation totalAtIndex(g) := Clo [g] code[a, g](haltsAtAll g a)
+define returnsAtIndex(g, a) := forall x. exists y. returns2(g, a, x, y)
+
+theorem the_trivial_postcondition_returns : answersOnPairs(anyAnswer)
+proof
+  intro x y exists True evaluate
+qed
+
+theorem the_condition_at_one_tree :
+  forall g a x. applies(onTrees(g, a), x, haltsWith(anyAnswer, g, a, x))
+proof
+  intro g a x evaluate
+qed
+
+theorem the_condition_at_every_tree :
+  forall g a. applies(totalAtIndex(g), a, every(onTrees(g, a)))
+proof
+  intro g a evaluate
+qed
+
+theorem the_condition_on_trees_is_a_family : forall g a. family(onTrees(g, a))
+proof
+  intro g a x
+  cases halting_with_a_value_is_a_proposition[anyAnswer, g, a, x]
+    the_trivial_postcondition_returns as [formed canonical]
+  exists haltsWith(anyAnswer, g, a, x)
+  split { exact the_condition_at_one_tree[g, a, x] } { exact formed }
+qed
+
+theorem totality_at_each_index_is_a_proposition : forall g. propositions(totalAtIndex(g))
+proof
+  intro g a
+  exists every(onTrees(g, a))
+  split { exact the_condition_at_every_tree[g, a] }
+  { apply a_universal_is_a_proposition the_condition_on_trees_is_a_family[g, a]
+    intro x t ran
+    rewrite (a_program_returns_one_value ran the_condition_at_one_tree[g, a, x])
+    exact halting_with_a_value_is_a_proposition[anyAnswer, g, a, x] the_trivial_postcondition_returns
+  }
+qed
+
+theorem totality_at_an_index_covers_every_tree :
+  forall g a. holdsAt(totalAtIndex(g), a) -> returnsAtIndex(g, a)
+proof
+  intro g a holds x
+  cases holds as [t ran standing]
+  rewrite (a_program_returns_one_value ran the_condition_at_every_tree[g, a]) in standing
+  cases what_halts_with_a_value_has_one the_trivial_postcondition_returns
+    (every_holds_of_each standing the_condition_at_one_tree[g, a, x]) as [y computed kept]
+  exists y exact computed
+qed
+
+theorem returning_at_every_tree_gives_totality_at_the_index :
+  forall g a. returnsAtIndex(g, a) -> holdsAt(totalAtIndex(g), a)
+proof
+  intro g a total
+  exists every(onTrees(g, a))
+  split { exact the_condition_at_every_tree[g, a] }
+  { apply every_stands the_condition_on_trees_is_a_family[g, a]
+    intro x t ran
+    rewrite (a_program_returns_one_value ran the_condition_at_one_tree[g, a, x])
+    apply what_has_a_value_halts_with_one the_trivial_postcondition_returns
+    cases total[x] as [y computed]
+    exists y split { exact computed } { evaluate }
+  }
+qed
+
+theorem induction_for_totality_on_arbitrary_trees :
+  forall m l g. inductionAlong(m, l) ->
+    (forall a. returns1(m, a, True) ->
+      (forall b. returns1(m, b, True) -> returns2(l, b, a, True) -> returnsAtIndex(g, b))
+      -> returnsAtIndex(g, a))
+    -> forall a. returns1(m, a, True) -> returnsAtIndex(g, a)
+proof
+  intro m l g inductionRule step a valid
+  have progressive : progressiveAlong(m, l, totalAtIndex(g)) {
+    intro t ok earlier
+    apply returning_at_every_tree_gives_totality_at_the_index
+    apply step[t] ok
+    intro b member less
+    exact totality_at_an_index_covers_every_tree (earlier[b] member less)
+  }
+  exact totality_at_an_index_covers_every_tree
+    ((inductionRule[totalAtIndex(g)] totality_at_each_index_is_a_proposition[g] progressive)[a] valid)
+qed
