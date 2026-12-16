@@ -1,0 +1,143 @@
+import choiceschedule
+import loopseed
+import ../Difference/tracker
+import ../Mathematics/arithmetic
+
+def pairedBudget = fun f n -> score (recordScore f n) Even
+
+def splitBudget = fun f request -> case request of { a :: n ->
+  pairedBudget f (if a == parity n then S :: n else n) }
+
+def fullBudget = fun f n -> pairedBudget f (S :: n)
+
+notation budgetRows(f) := Clo [f] code[request, f](splitBudget f request)
+notation budgetLeader(f) := Clo [f] code[n, f](fullBudget f n)
+
+theorem an_even_score_covers_its_cost :
+  forall n. tick(n) -> forall x. returns2(score, n, Even, x) -> byTick(n, x)
+proof
+  intro n
+  induction n as tag rest forTag ih
+  { intro isN x computed
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    cases computed as [cost run] symex run depth 6 opaque score
+    left reflexivity
+  }
+  { intro isN x computed
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases every_cost_has_a_score[rest, Even] prior as [small ran valid]
+    have step : forall a b. returns2(score, a, Even, b) -> returns2(score, S :: a, Even, S :: S :: b) {
+      intro input result value evaluate
+    }
+    rewrite (evaluates_one_value computed (step ran))
+    right exact before_successors (through_then_before prior valid ((ih prior) ran))
+  }
+qed
+
+theorem equal_or_larger_costs_preserve_even_scores :
+  forall n m x y. tick(n) -> tick(m) -> byTick(n, m)
+    -> returns2(score, n, Even, x) -> returns2(score, m, Even, y) -> byTick(x, y)
+proof
+  intro n m x y isN isM room first second
+  cases room as [d ran]
+  { rewrite room1 in first left exact evaluates_one_value first second }
+  { have low : before(n, m) { exists d exact ran }
+    right exact lower_cost_beats_either_vote isM isN low first second }
+qed
+
+theorem shifting_an_even_score_preserves_the_parity_of_the_shift :
+  forall n. tick(n) -> forall h x z a. tick(h) -> returns1(parity, h, a)
+    -> returns2(score, n, Even, x) -> returns2(add, h, x, z) -> returns1(parity, z, a)
+proof
+  intro n
+  induction n as tag rest forTag ih
+  { intro isN h x z a isH colour scored shifted
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    cases scored as [cost run] symex run depth 6 opaque score
+    rewrite (evaluates_one_value shifted (adding_zero isH)) exact colour
+  }
+  { intro isN h x z a isH colour scored shifted
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases scored as [cost run] symex run depth 6 opaque score
+    have form : x = x { reflexivity }
+    find (S :: S :: small) = whole as parts
+    have part : returns2(score, rest, Even, small) { evaluate }
+    cases add_returns[h, small] isH as [mid plus]
+    have bit := (ih prior) isH colour part plus
+    rewrite (evaluates_one_value shifted (adding_a_successor isH (adding_a_successor isH plus)))
+    evaluate
+  }
+qed
+
+define pairedResult(f, n, x) :=
+  returns2(pairedBudget, f, n, x) /\ tick(x) /\ before(n, x)
+    /\ (forall y. returns1(f, n, y) -> tick(y) -> before(y, x))
+    /\ (exists r. returns2(recordScore, f, n, r) /\ tick(r) /\ returns2(score, r, Even, x))
+
+theorem the_paired_budget_covers_the_guest :
+  forall f n. runsOnNumbers(f) -> tick(n) -> exists x. pairedResult(f, n, x)
+proof
+  intro f n total isN
+  cases (the_record_covers_every_earlier_input[n] isN) total as [r value isR up beats history]
+  cases every_cost_has_a_score[r, Even] isR as [x ran isX]
+  have le := (an_even_score_covers_its_cost[r] isR) ran
+  exists x split { evaluate }
+  { split { exact isX }
+    { split { exact below_then_no_greater isN isR isX up le }
+      { split
+        { intro y called isY exact below_then_no_greater isY isR isX (beats called isY) le }
+        { exists r split { exact value } { split { exact isR } { exact ran } } }
+      }
+    }
+  }
+qed
+
+theorem the_paired_budget_is_monotone :
+  forall f n m x y. runsOnNumbers(f) -> tick(n) -> tick(m) -> byTick(n, m)
+    -> pairedResult(f, n, x) -> pairedResult(f, m, y) -> byTick(x, y)
+proof
+  intro f n m x y total isN isM room first second
+  cases first as [value isX up beats r low isR scored]
+  cases second as [call isY more covers s high isS computed]
+  cases (the_record_covers_every_earlier_input[m] isM) total as [z ran isZ later higher history]
+  cases history isN room low as [valid bound]
+  rewrite (evaluates_one_value ran high) in bound
+  exact equal_or_larger_costs_preserve_even_scores isR isS bound scored computed
+qed
+
+theorem one_extra_budget_step_strictly_improves_the_score :
+  forall f n x y. runsOnNumbers(f) -> tick(n)
+    -> pairedResult(f, n, x) -> pairedResult(f, S :: n, y) -> before(x, y)
+proof
+  intro f n x y total isN first second
+  cases first as [value isX up beats r low isR scored]
+  cases second as [call isY more covers s high isS computed]
+  have climb : forall p k v. runsOnNumbers(p) -> tick(k) -> returns2(recordScore, p, k, v)
+      -> tick(v) -> exists w. returns2(recordScore, p, S :: k, w) /\ before(v, w) {
+    intro p k v terminates isK prior isV
+    cases terminates[S :: k] (next_tick isK) as [ans called]
+    cases scoring_keeps_the_old_and_new_bounds[v, ans] isV as [best scoreRan number old fresh]
+    cases called as [fuel ran] symex ran depth 1
+    exists (S :: best) split { evaluate } { exact through_then_before isV number old }
+  }
+  cases climb total isN low isR as [z ran grown]
+  rewrite (evaluates_one_value ran high) in grown
+  exact lower_cost_beats_either_vote isS isR grown scored computed
+qed
+
+theorem the_full_budget_follows_the_parity_schedule :
+  forall f. runsOnNumbers(f) -> followsSchedule(budgetLeader(f), parity, parity)
+proof
+  intro f total h n isH isN origin
+  cases origin as [i x isI value shifted]
+  cases the_paired_budget_covers_the_guest total (next_tick isI) as [y first isY up beats r low isR scored]
+  have leader : forall p j out. returns2(pairedBudget, p, S :: j, out) -> returns1(budgetLeader(p), j, out) {
+    intro p j out ran evaluate
+  }
+  rewrite (evaluates_one_value value (leader first)) in shifted
+  cases every_numeral_has_a_parity[h] isH as [[a colour bit] next]
+  exists a split { exact colour }
+  { exact (shifting_an_even_score_preserves_the_parity_of_the_shift[r] isR) isH colour scored shifted }
+qed

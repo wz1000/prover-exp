@@ -1,0 +1,153 @@
+import choicebudget
+
+theorem each_row_uses_one_of_two_adjacent_budgets :
+  forall f a n. runsOnNumbers(f) -> tick(n) -> exists x y z.
+    pairedResult(f, n, x) /\ pairedResult(f, S :: n, y)
+      /\ returns1(budgetRows(f), a :: n, z) /\ tick(z) /\ before(n, z) /\ byTick(x, z) /\ byTick(z, y)
+proof
+  intro f a n total isN
+  cases the_paired_budget_covers_the_guest total isN as [x low]
+  cases the_paired_budget_covers_the_guest total (next_tick isN) as [y high]
+  cases low as [small isX up beats witness]
+  cases high as [big isY after covers other]
+  have less := one_extra_budget_step_strictly_improves_the_score total isN low high
+  cases every_numeral_has_a_parity[n] isN as [[b colour bit] next]
+  by_cases a = b as same
+  { rewrite same exists x y y split { exact low }
+    { split { exact high }
+      { split { evaluate }
+        { split { exact isY }
+          { split { exact ticks_chain isY isN isX up less }
+            { split { right exact less } { left reflexivity } }
+          }
+        }
+      }
+    }
+  }
+  { exists x y x split { exact low }
+    { split { exact high }
+      { split { evaluate }
+        { split { exact isX }
+          { split { exact up } { split { left reflexivity } { right exact less } } }
+        }
+      }
+    }
+  }
+qed
+
+theorem both_budget_rows_are_monotone :
+  forall f a. runsOnNumbers(f) -> leafOrder(budgetRows(f), 0, a, a)
+proof
+  intro f a total n m isN isM start room
+  cases each_row_uses_one_of_two_adjacent_budgets[f, a, n] total isN
+    as [l r x small high ran isX up lower upper]
+  cases each_row_uses_one_of_two_adjacent_budgets[f, a, m] total isM
+    as [v w y low big call isY grows bound ceiling]
+  exists x y split { exact ran }
+  { split { exact isX }
+    { split { exact up }
+      { split { exact call }
+        { split { exact isY }
+          { split { exact grows }
+            { cases room as [d test]
+              { rewrite room1 in ran left exact evaluates_one_value ran call }
+              { have lt : before(n, m) { exists d exact test }
+                have le := the_paired_budget_is_monotone total (next_tick isN) isM
+                  (after_what_is_before isN isM lt) high low
+                cases high as [first isR after beats record]
+                cases low as [second isV later covers cost]
+                exact ticks_compose isX isR isY upper (ticks_compose isR isV isY le bound)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem parity_picks_the_better_budget :
+  forall f. runsOnNumbers(f) -> bestLeaves(budgetRows(f), [Even, Odd], budgetLeader(f), parity)
+proof
+  intro f total
+  split { intro t listed exact both_budget_rows_are_monotone[f, t] total }
+  { intro n isN
+    cases every_numeral_has_a_parity[n] isN as [[a colour bit] next]
+    cases the_paired_budget_covers_the_guest total (next_tick isN) as [x high]
+    cases high as [value isX up beats record]
+    exists a x split { exact colour }
+    { split
+      { cases bit { rewrite bit1 evaluate } { rewrite bit1 evaluate } }
+      { split { evaluate }
+        { split { evaluate }
+          { split { exact isX }
+            { split { exact ticks_chain isX isN (next_tick isN) (before_next isN) up }
+              { intro t y listed ran
+                cases each_row_uses_one_of_two_adjacent_budgets[f, t, n] total isN
+                  as [l r z low top actual isZ higher lower upper]
+                cases top as [call isR more covers cost]
+                rewrite (evaluates_one_value call value) in upper
+                rewrite (evaluates_one_value ran actual) exact upper
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem two_fixed_trees_suffice_for_the_alternating_budgets :
+  forall f h n. runsOnNumbers(f) -> tick(h) -> tick(n)
+    -> scheduledMaximum(budgetRows(f), Even :: Odd, [Even, Odd], budgetLeader(f), parity, parity, h, n)
+proof
+  intro f h n total isH isN
+  have leaves : returns1(atomsOf, Even :: Odd, [Even, Odd]) { evaluate }
+  exact a_schedule_on_leaf_answers_justifies_greedy_evaluation leaves (parity_picks_the_better_budget total)
+    (the_full_budget_follows_the_parity_schedule total) isH isN
+qed
+
+define strictlyWinsAt(g, a, b, n) :=
+  exists x y. returns1(g, a :: n, x) /\ returns1(g, b :: n, y)
+    /\ tick(x) /\ tick(y) /\ before(y, x)
+
+theorem the_matching_parity_strictly_wins :
+  forall f n a b. runsOnNumbers(f) -> tick(n) -> returns1(parity, n, a) -> not (b = a)
+    -> strictlyWinsAt(budgetRows(f), a, b, n)
+proof
+  intro f n a b total isN colour different
+  cases the_paired_budget_covers_the_guest total isN as [x low]
+  cases the_paired_budget_covers_the_guest total (next_tick isN) as [y high]
+  cases low as [small isX up beats witness]
+  cases high as [big isY after covers other]
+  exists y x split { evaluate }
+  { split { evaluate }
+    { split { exact isY }
+      { split { exact isX } { exact one_extra_budget_step_strictly_improves_the_score total isN low high } }
+    }
+  }
+qed
+
+theorem both_budgets_keep_winning_above_every_cutoff :
+  forall f k. runsOnNumbers(f) -> tick(k) -> exists n. tick(n) /\ byTick(k, n)
+    /\ strictlyWinsAt(budgetRows(f), Even, Odd, n)
+    /\ strictlyWinsAt(budgetRows(f), Odd, Even, S :: n)
+proof
+  intro f k total isK
+  cases every_cost_has_a_score[k, Even] isK as [n scored isN]
+  have bit : Even = Odd \/ Even = Even { right reflexivity }
+  have even := the_parity_of_a_score_is_its_vote isK bit scored
+  have odd : returns1(parity, S :: n, Odd) {
+    have one : returns1(parity, 1, Odd) { evaluate }
+    have addOne : returns2(add, 1, n, S :: n) { evaluate }
+    exact (shifting_an_even_score_preserves_the_parity_of_the_shift[k] isK) (next_tick first_tick) one scored addOne
+  }
+  have distinct : not (Odd = Even) { intro eq contradiction }
+  have reverse : not (Even = Odd) { intro eq contradiction }
+  exists n split { exact isN }
+  { split { exact (an_even_score_covers_its_cost[k] isK) scored }
+    { split { exact the_matching_parity_strictly_wins total isN even distinct }
+      { exact the_matching_parity_strictly_wins total (next_tick isN) odd reverse }
+    }
+  }
+qed

@@ -940,6 +940,42 @@ tests =
             "a_common_winner_on_shifted_answers_wins_every_repetition"
         , rests theories "theories/Shared/BusyBeaver/choiceschedule.px"
             "a_schedule_on_leaf_answers_justifies_greedy_evaluation"
+        , rests theories "theories/Shared/BusyBeaver/choicebudget.px"
+            "the_full_budget_follows_the_parity_schedule"
+        , rests theories "theories/Shared/BusyBeaver/choicealternating.px"
+            "both_budgets_keep_winning_above_every_cutoff"
+        , testCase "competing loops alternate budgets without switching during repetition" $ do
+            driver <- theories "theories/Shared/BusyBeaver/choicealternating.px"
+            let program name = driver.context.globals Map.! name
+                apply = Recheck.answer ticketBudget
+                call name a b c = apply (program name) a >>= (\f -> apply f b) >>= (\f -> apply f c)
+                label i = if even i then "Even" else "Odd"
+                tree 0 a = a
+                tree h a = tree (h - 1) a :. tree (h - 1) (label (h - 1))
+                rows = apply (program "splitBudget") (program "firstScore")
+                plan h a = call "scheduledTree" (program "parity") (numeral h) a
+                counter h n = do
+                  p <- apply (program "fullBudget") (program "firstScore")
+                  call "runLoops" (p :. "Height" :. numeral h) (numeral 1) (numeral n)
+                fixed h n = do
+                  g <- rows
+                  t <- plan h (label n)
+                  call "runChoice" ((g :. Nil) :. "Tree" :. t) (numeral 1) (numeral n)
+                exhaustive h n = do
+                  g <- rows
+                  family <- apply (program "powerGuest") ((g :. Nil) :. numeral 1)
+                  catalogue <- apply (program "shortPrograms") ("Even" :. "Odd")
+                  ts <- apply catalogue (numeral h)
+                  call "trials" family ts (numeral n)
+            forM_ [0 .. 5] $ \i -> do
+              forM_ ["Even", "Odd"] $ \a -> do
+                plan i a @?= Right (tree i a)
+                let row = rows >>= (\g -> apply g (a :. numeral i))
+                row @?= Right (numeral (2 * i + if a == label i then 6 else 4))
+            forM_ [(0, 0, 6), (0, 1, 8), (1, 0, 763)] $ \(h, n, x) -> do
+              counter h n @?= Right (numeral x)
+              fixed h n @?= Right (numeral x)
+              exhaustive h n @?= Right (numeral x)
         , rests theories "theories/Shared/BusyBeaver/choicesearch.px"
             "bounded_search_agrees_with_exhaustive_search"
         , rests theories "theories/Shared/BusyBeaver/choiceprefix.px"
