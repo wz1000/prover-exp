@@ -208,6 +208,12 @@ states. We have no general compiler for all of the reflective PX code.
 
 ### Specializing a recurrence
 
+* **61 or 68 states**. The [branching clock](BRANCH-CLOCK.md)
+  computes the largest compiled answer among all competition trees
+  of depth at most $n+1$ with successor at every leaf. Copying $x+1$
+  ones gives it an extra height on each stage change. At input 4 it
+  outlasts the original 68-state reflection clock in 61 states. At
+  input 8 it runs for more than $F_{\omega^2}(8)$ steps in 68 states.
 * **65 states**. [Climb](COMPRESSED-CLIMB.md#what-remains-on-a-binary-tape)
   keeps the predecessor, removes all other competitors and uses a
   convenient successor offset. Now $Q_0(x)=x+2$ and
@@ -280,8 +286,9 @@ implementation of a phase.
 The [first-order loop clock](LOOP-REFLECTION.md) removes every layer
 of search in a restricted language. PX proves exact agreement with
 the exhaustive evaluator and a strict gain over Climb's reduced PX
-program. The [68-state table](REFLECTION-CLOCK.md#packing-and-reproduction)
-includes the blank-tape writer.
+program. The [original table](REFLECTION-CLOCK.md#packing-and-reproduction)
+and [both branching tables](BRANCH-CLOCK.md#packing-and-reproduction)
+include the blank-tape writer.
 
 When a leaf can call either a fixed stage or the diagonal limit,
 [two trees suffice](CHOICE-LOOPS.md#two-shapes-from-the-structure-of-totality-proofs)

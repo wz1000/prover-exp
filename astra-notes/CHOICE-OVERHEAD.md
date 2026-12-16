@@ -235,16 +235,18 @@ jump increment.
 
 ### A link back to the two-rank clock
 
-Here is a further paper consequence. If every leaf has the same
-record $p$, **the exhaustive answer depends only on the height**
+If every leaf uses the same total guest with record $p$,
+[PX proves](../theories/Shared/BusyBeaver/choicedepth.px) that
+**the exhaustive answer depends only on the height**
 of the hierarchy. At height $d$ it is $J^d(p)$. Induct on the
 tree. One child has height $d-1$ and its answer dominates the
 other child's on every input, since a jump beats its seed.
 The complete tree over that winning child attains the mixed
 maximum. This gives exactly one more jump.
 
-Among all shapes of height $d$, the complete hierarchy maximizes
-the counter as well. Each child counter is bounded by the complete
+Among all shapes of height at most $d$, the complete hierarchy
+[maximizes the counter](../theories/Shared/BusyBeaver/branchmaximum.px).
+Each child counter is bounded by the complete
 one at height $d-1$ by induction and monotonicity of the fork and
 jump. For a shorter child, first extend it by joining it to a copy
 of itself, which increases its answers. If $K_d$ denotes this
@@ -262,7 +264,10 @@ At depth $n+1$ the exhaustive value on $n$ is the original
 $\mathrm{clock}(n)$. The stronger reset gives a value strictly
 between $\mathrm{clock}(n)$ and $\mathrm{clock}(n+1)$, since
 the upper computation at $n+1$ can also afford one more stage.
-The 68-state table uses the original reset.
+[PX checks this strict comparison](../theories/Shared/BusyBeaver/branchclockproof.px)
+and [a stronger lower bound](../theories/Shared/BusyBeaver/branchbound.px).
+The [branching clock](BRANCH-CLOCK.md) implements the new reset
+in 61 states at input 4 and 68 states at input 8.
 
 For a fixed **number of leaves**, the complete hierarchy may exceed
 the available budget. Which grouping at a given height gives the
@@ -271,7 +276,7 @@ largest counter under that additional constraint?
 ## Rechecking
 
 ```sh
-cabal run -v0 prover-exp -- theories/Shared/BusyBeaver/choicebranch.px
+cabal run -v0 prover-exp -- theories/Shared/BusyBeaver/branchbound.px
 cabal run -v0 prover-exp -- theories/Base/BusyBeaver/certifiedpair.px
 ```
 
@@ -280,6 +285,5 @@ in Base. The Base import loads the self-checker soundness proof.
 The isolated regression test took 228 seconds with one worker and
 5,453 MiB of total memory reported by GHC with
 `+RTS -A12m -M7200m -F1.5 -s`. The results require no new kernel
-rules, Markov's principle or Agda postulates. The [68-state machine](REFLECTION-CLOCK.md)
-implements the single-guest diagonal. A state count for compiling
-a general branching competition remains open.
+rules, Markov's principle or Agda postulates. A state count for
+compiling a general competition with different guests remains open.

@@ -15,6 +15,8 @@ $$
 
 The scans also give $T<F_{\omega^2}(5)$. Our 65-state Climb
 machine finishes before this machine has written its final result.
+The [branching clock](BRANCH-CLOCK.md) outlasts this machine
+in 61 states by resetting the height to $x+1$.
 
 There are two parts to the argument. PX proves [the search reduction](../theories/Shared/BusyBeaver/loopclockproof.px)
 and [the fast-growing lower bounds](../theories/Shared/BusyBeaver/loopbound.px).
