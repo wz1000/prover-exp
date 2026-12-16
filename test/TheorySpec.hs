@@ -941,6 +941,20 @@ tests =
                   apply stage Zero
             map run [0 .. 6] @?= map (Right . numeral) [1 .. 7]
             (apply (program "loopLimit") seed >>= (\f -> apply f Zero)) @?= Right (numeral 2)
+        , rests theories "theories/Shared/BusyBeaver/loopcompiler.px"
+            "the_compiled_limit_matches_the_fully_exhaustive_one"
+        , testCase "loop stages agree with nested catalogue searches" $ do
+            driver <- theories "theories/Shared/BusyBeaver/loopcompiler.px"
+            let apply = Recheck.answer budget
+                program name = driver.context.globals Map.! name
+                seed = program "firstScore"
+                at name p i n = do
+                  stages <- apply (program name) p
+                  stage <- apply stages (numeral i)
+                  apply stage (numeral n)
+            forM_ [(0, 5, 6), (1, 1, 6), (2, 0, 3), (3, 0, 4)] $ \(i, n, answer) -> do
+              at "loopStage" seed i n @?= Right (numeral answer)
+              at "searchStage" (Nil :. seed) i n @?= Right (numeral answer)
         , rests theories "theories/Shared/BusyBeaver/erasure.px"
             "a_faster_program_simulates_every_lower_index"
         , rests theories "theories/Shared/BusyBeaver/coregrowth.px"

@@ -1,0 +1,145 @@
+import looptower
+
+def searchLoops = fun up n -> case up of { u :: p ->
+  challengeAt (Clo [p] (App (App (Quote loopGuest) (Var 1)) (Var 0))) u n }
+
+notation exhaustive(u, p) := Clo [u :: p] code[n, up](searchLoops up n)
+
+def rec searchStage = fun up i ->
+  case up of { u :: p ->
+    case i of
+      { S :: j -> Clo [u :: searchStage up j] (App (App (Quote searchLoops) (Var 1)) (Var 0))
+      ; _ -> p } }
+
+def searchLimit = fun up n -> searchStage up (S :: n) n
+
+define agreesOnNumbers(p, q) :=
+  forall n z. tick(n) -> returns1(p, n, z) -> returns1(q, n, z)
+
+theorem a_rising_map_transfers_to_an_equivalent_program :
+  forall p q. risingMap(p) -> agreesOnNumbers(p, q) -> risingMap(q) /\ agreesOnNumbers(q, p)
+proof
+  intro p q good same
+  cases good as [rises mono]
+  have back : agreesOnNumbers(q, p) {
+    intro n z isN ran
+    cases rises[n] isN as [y called isY up]
+    rewrite (evaluates_one_value ran (same isN called)) exact called
+  }
+  split
+  { split
+    { intro n isN
+      cases rises[n] isN as [y ran isY up]
+      exists y split { exact same isN ran } { split { exact isY } { exact up } }
+    }
+    { intro n m a b isN isM order one two
+      exact mono isN isM order (back isN one) (back isM two)
+    }
+  }
+  { exact back }
+qed
+
+theorem equivalent_leaves_give_ordered_counters :
+  forall h. tick(h) -> forall p q. risingMap(p) -> agreesOnNumbers(p, q)
+    -> loopOrder(fullLoop(p, h), fullLoop(q, h))
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH p q good same
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have cut : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+    intro n m isN isM order
+    cases good as [rises mono]
+    cases rises[n] isN as [low first isLow less]
+    cases rises[m] isM as [high second isHigh more]
+    exists low high
+    split { exact an_empty_loop_calls_the_seed cut first isLow less }
+    { split { exact an_empty_loop_calls_the_seed cut (same isM second) isHigh more }
+      { exact mono isN isM order first second }
+    }
+  }
+  { intro isH p q good same
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have valid : tick(rest) { evaluate }
+    have sub := (ih valid) good same
+    have cut : returns1(splitLoop, Height :: S :: rest, (Height :: rest) :: (Height :: rest)) { evaluate }
+    exact ordered_children_give_ordered_forks cut cut sub sub
+  }
+qed
+
+theorem equivalent_leaves_give_the_same_counter_result :
+  forall p q h n. risingMap(p) -> agreesOnNumbers(p, q) -> tick(h) -> tick(n)
+    -> exists z. returns3(runLoops, fullLoop(p, h), 1, n, z)
+      /\ returns3(runLoops, fullLoop(q, h), 1, n, z)
+proof
+  intro p q h n good same isH isN
+  cases a_rising_map_transfers_to_an_equivalent_program good same as [valid back]
+  have forward := (equivalent_leaves_give_ordered_counters[h] isH) good same
+  have reverse := (equivalent_leaves_give_ordered_counters[h] isH) valid back
+  have eq : byTick(n, n) { left reflexivity }
+  cases forward[n, n] isN isN eq as [x y lo hi lower]
+  cases reverse[n, n] isN isN eq as [a b first second upper]
+  cases lo as [leftCall isX up step]
+  cases hi as [rightCall isY raised more]
+  cases first as [runA isA above next]
+  cases second as [runB isB higher after]
+  rewrite (evaluates_one_value runA rightCall) in upper
+  rewrite (evaluates_one_value runB leftCall) in upper
+  rewrite <- (matching_numerical_bounds_give_equality isX isY lower upper) in rightCall
+  exists x split { exact leftCall } { exact rightCall }
+qed
+
+theorem a_compiled_jump_matches_an_exhaustive_search :
+  forall p q u. risingMap(p) -> agreesOnNumbers(p, q) -> agreesOnNumbers(loopLeader(p), exhaustive(u, q))
+proof
+  intro p q u good same n z isN ran
+  cases a_rising_map_transfers_to_an_equivalent_program good same as [valid back]
+  cases equivalent_leaves_give_the_same_counter_result good same isN isN as [x fast slow]
+  have fastStep : returns1(loopLeader(p), n, S :: x) { evaluate }
+  have slowStep : returns1(loopLeader(q), n, S :: x) { evaluate }
+  cases replacing_the_entire_loop_search_by_one_counter[q, u, n] valid isN as [answer compact raceValue winsAll]
+  rewrite (evaluates_one_value compact slowStep) in raceValue
+  rewrite (evaluates_one_value ran fastStep)
+  evaluate
+qed
+
+theorem compiling_every_search_in_a_finite_stage :
+  forall i. tick(i) -> forall p q u. risingMap(p) -> agreesOnNumbers(p, q) ->
+    exists a b. returns2(loopStage, p, i, a) /\ returns2(searchStage, u :: q, i, b)
+      /\ risingMap(a) /\ agreesOnNumbers(a, b)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI p q u good same
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists p q split { evaluate } { split { evaluate } { split { exact good } { exact same } } }
+  }
+  { intro isI p q u good same
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior)[p, q, u] good same as [fast slow built searched valid equal]
+    exists loopLeader(fast) exhaustive(u, slow)
+    split { exact generating_the_next_loop_stage built }
+    { split { evaluate }
+      { split { exact jumping_preserves_growth_and_monotonicity valid }
+        { exact a_compiled_jump_matches_an_exhaustive_search[fast, slow, u] valid equal }
+      }
+    }
+  }
+qed
+
+theorem the_compiled_limit_matches_the_fully_exhaustive_one :
+  forall p q u n. risingMap(p) -> agreesOnNumbers(p, q) -> tick(n) ->
+    exists z. returns1(loopLimitOf(p), n, z) /\ returns2(searchLimit, u :: q, n, z) /\ tick(z)
+proof
+  intro p q u n good same isN
+  cases (compiling_every_search_in_a_finite_stage[S :: n] (next_tick isN))[p, q, u] good same
+    as [a b built searched valid equal]
+  cases valid as [rises mono]
+  cases rises[n] isN as [z called isZ grows]
+  exists z split { exact the_limit_runs_the_stage_after_its_argument built called }
+  { have actual := equal isN called
+    cases actual as [fuel call] symex call depth 1
+    split { evaluate } { exact isZ }
+  }
+qed

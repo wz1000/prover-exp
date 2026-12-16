@@ -139,14 +139,14 @@ proof
 qed
 
 theorem ordered_children_give_ordered_forks :
-  forall p a b u v l r. returns1(splitLoop, a, u :: v) -> returns1(splitLoop, b, l :: r)
-    -> loopOrder(p :: u, p :: l) -> loopOrder(p :: v, p :: r) -> loopOrder(p :: a, p :: b)
+  forall p q a b u v l r. returns1(splitLoop, a, u :: v) -> returns1(splitLoop, b, l :: r)
+    -> loopOrder(p :: u, q :: l) -> loopOrder(p :: v, q :: r) -> loopOrder(p :: a, q :: b)
 proof
-  intro p a b u v l r cutA cutB first second n m isN isM order
+  intro p q a b u v l r cutA cutB first second n m isN isM order
   cases first[n, m] isN isM order as [x y lo hi bound]
   cases lo as [leftRun isX leftUp leftMore]
   cases hi as [rightRun isY rightUp rightMore]
-  cases (more_iterations_preserve_the_bound[x] isX)[p :: v, p :: r, y, x, y]
+  cases (more_iterations_preserve_the_bound[x] isX)[p :: v, q :: r, y, x, y]
     second isY isX isY bound bound as [z w small isZ later big isW further final]
   exists (S :: z) (S :: w)
   split { exact a_fork_feeds_the_left_result_to_the_right_loop isN cutA lo small isZ later }
