@@ -1,0 +1,102 @@
+import choicefork
+
+def rightChoice = fun cfg h r -> case cfg of { ((g :: p) :: k) :: u ->
+  if less r k then
+    trials (Clo [(g :: p) :: r] (App (App (Quote powerGuest) (Var 1)) (Var 0))) (shortPrograms u h) r
+  else runChoice ((g :: p) :: Height :: h) r r }
+
+def rec choiceSearch = fun cfg h n -> case h of
+  { S :: j -> S :: rightChoice cfg j (choiceSearch cfg j n)
+  ; _ -> case cfg of { ((g :: p) :: k) :: u ->
+      trials (Clo [(g :: p) :: 1] (App (App (Quote powerGuest) (Var 1)) (Var 0))) (atomsOf u) n } }
+
+notation library(g, p, k, u) := ((g :: p) :: k) :: u
+
+theorem a_failed_less_test_gives_the_opposite_bound :
+  forall r k flag. tick(r) -> tick(k) -> returns2(less, r, k, flag)
+    -> not (flag = True) -> byTick(k, r)
+proof
+  intro r k flag isR isK tested no
+  cases tick_comparison isK isR as [d ran]
+  { left assumption }
+  { right exists d exact ran }
+  { have lt : before(r, k) { exists d exact ran }
+    exfalso exact no (evaluates_one_value tested lt) }
+qed
+
+theorem the_right_search_can_stop_at_the_cutoff :
+  forall g p k u h ts r. choiceTier(g, p, k, h, ts) -> returns2(shortPrograms, u, h, ts)
+    -> tick(k) -> tick(r) -> exists z.
+      returns3(rightChoice, library(g, p, k, u), h, r, z) /\ powerBest(g, p, ts, r, r, z)
+proof
+  intro g p k u h ts r tier listed isK isR
+  cases less_always_returns[k, r] as [flag tested]
+  by_cases flag = True as yes
+  { rewrite yes in tested
+    cases racing_powers_selects_a_fixed_program tier isR isR as [z ran best]
+    exists z split { evaluate } { exact best }
+  }
+  { cases the_counter_maximizes_all_late_powers tier isK isR isR
+      (a_failed_less_test_gives_the_opposite_bound isR isK tested yes) as [z ran best]
+    exists z split { evaluate } { exact best }
+  }
+qed
+
+theorem the_bounded_search_attains_the_full_maximum :
+  forall h. tick(h) -> forall g p k u n. tick(k) -> stableLibrary(g, p, k, u) -> tick(n)
+    -> exists ts r. returns2(shortPrograms, u, h, ts) /\ returns3(choiceSearch, library(g, p, k, u), h, n, r)
+      /\ powerBest(g, p, ts, 1, n, r) /\ before(h, r)
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH g p k u n isK stable isN
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    cases atomsOf_returns[u] as [xs leaves]
+    have start : returns2(iterate, 0, xs, xs) { evaluate }
+    have tier := the_permanent_leader_is_a_leaf stable leaves
+    cases racing_powers_selects_a_fixed_program tier (next_tick first_tick) isN as [winning ran best]
+    cases the_best_single_run_is_a_step (every_listed_choice_is_safe tier) isN best as [winner found step]
+    cases step as [call isR up more]
+    exists xs winning split { exact making_a_catalogue leaves start }
+    { split { evaluate }
+      { split { exact best } { exact no_greater_then_below first_tick isN isR (zero_is_an_available_cutoff isN) up } }
+    }
+  }
+  { intro isH g p k u n isK stable isN
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior)[g, p, k, u, n] isK stable isN as [ts winning listed ran leftBest above]
+    cases leftBest as [isR later upper firstTree present first]
+    have tier := (the_permanent_leader_wins_at_every_height_after_the_cutoff[rest] prior) isK stable listed
+    cases the_right_search_can_stop_at_the_cutoff tier listed isK isR as [z selected rightBest]
+    cases rightBest as [isZ after covers secondTree found second]
+    cases grow_returns[ts] as [us grown]
+    have next : returns2(shortPrograms, u, S :: rest, us) {
+      cases atomsOf_returns[u] as [base leaves]
+      cases iterate_returns[rest, base] as [xs all]
+      rewrite (evaluates_one_value listed (making_a_catalogue leaves all)) in grown
+      exact making_a_catalogue leaves ((growing_after_the_last_round[rest] prior) all grown)
+    }
+    exists us (S :: z) split { exact next }
+    { split { evaluate }
+      { split
+        { exact two_separate_maxima_give_the_best_fork (every_listed_choice_is_safe tier) grown isN leftBest rightBest }
+        { exact before_successors (below_then_no_greater prior isR isZ above after) }
+      }
+    }
+  }
+qed
+
+theorem bounded_search_agrees_with_exhaustive_search :
+  forall g p k u h n. tick(k) -> stableLibrary(g, p, k, u) -> tick(h) -> tick(n)
+    -> exists ts r. returns2(shortPrograms, u, h, ts) /\ returns3(choiceSearch, library(g, p, k, u), h, n, r)
+      /\ returns3(trials, powerFamily(g, p, 1), ts, n, r) /\ before(h, r)
+proof
+  intro g p k u h n isK stable isH isN
+  cases (the_bounded_search_attains_the_full_maximum[h] isH) isK stable isN as [ts r listed ran best above]
+  have tier := (the_permanent_leader_wins_at_every_height_after_the_cutoff[h] isH) isK stable listed
+  cases racing_powers_selects_a_fixed_program tier (next_tick first_tick) isN as [z full other]
+  rewrite (a_power_maximum_is_unique other best) in full
+  exists ts r split { exact listed }
+  { split { exact ran } { split { exact full } { exact above } } }
+qed

@@ -1,0 +1,87 @@
+import choicetrials
+
+define validChoices(g, p, ts) := forall t. oneOf(t, ts) -> soundChoice(candidate(g, p, t))
+
+theorem every_listed_choice_is_safe :
+  forall g p k h ts. choiceTier(g, p, k, h, ts) -> validChoices(g, p, ts)
+proof
+  intro g p k h ts tier t found
+  cases tier as [good bound w present win]
+  cases bound[t] found as [safe order] exact safe
+qed
+
+theorem a_safe_choice_takes_a_step :
+  forall t n. soundChoice(t) -> tick(n) -> exists z. choiceStep(t, n, z)
+proof
+  intro t n safe isN
+  have same : byTick(n, n) { left reflexivity }
+  cases safe[n, n] isN isN (zero_is_an_available_cutoff isN) same as [x y step other lower]
+  exists x exact step
+qed
+
+theorem the_best_single_run_is_a_step :
+  forall g p ts n x. validChoices(g, p, ts) -> tick(n) -> powerBest(g, p, ts, 1, n, x)
+    -> exists t. oneOf(t, ts) /\ choiceStep(candidate(g, p, t), n, x)
+proof
+  intro g p ts n x good isN best
+  cases best as [isX later upper t present ran]
+  cases a_safe_choice_takes_a_step (good[t] present) isN as [z step]
+  cases step as [value isZ up more]
+  exists t split { exact present } { rewrite (evaluates_one_value ran value) exact step }
+qed
+
+theorem maximizing_the_left_input_covers_every_pair :
+  forall g p ts n r z a b. validChoices(g, p, ts) -> tick(n)
+    -> powerBest(g, p, ts, 1, n, r) -> powerBest(g, p, ts, r, r, z)
+    -> oneOf(a, ts) -> oneOf(b, ts)
+    -> exists x. choiceStep(candidate(g, p, a :: b), n, x) /\ byTick(x, S :: z)
+proof
+  intro g p ts n r z a b good isN leftBest rightBest inA inB
+  cases leftBest as [isR later upper first present hit]
+  cases rightBest as [isZ after covers second found selected]
+  cases a_safe_choice_takes_a_step (good[a] inA) isN as [y leftStep]
+  cases leftStep as [call isY up more]
+  have room := upper inA call isY
+  cases (comparing_repetitions_after_a_cutoff[y] isY) first_tick (good[b] inB)
+    isR isY isR (zero_is_an_available_cutoff isY) room room
+    as [v w small isV low big isW high le]
+  have cut : returns1(splitLoop, Tree :: (a :: b), (Tree :: a) :: (Tree :: b)) { evaluate }
+  exists (S :: v) split { exact feeding_a_choice_once isN cut leftStep small isV low }
+  { exact by_tick_on_successors[v, z] (ticks_compose isV isW isZ le (covers inB big isW)) }
+qed
+
+theorem two_separate_maxima_give_the_best_fork :
+  forall g p ts us n r z. validChoices(g, p, ts) -> returns1(grow, ts, us) -> tick(n)
+    -> powerBest(g, p, ts, 1, n, r) -> powerBest(g, p, ts, r, r, z)
+    -> powerBest(g, p, us, 1, n, S :: z)
+proof
+  intro g p ts us n r z good grown isN leftBest rightBest
+  cases leftBest as [isR later upper first present hit]
+  cases rightBest as [isZ after covers second found selected]
+  have raises := through_then_before isR isZ after
+  split { exact next_tick isZ }
+  { split { right exact no_greater_then_below isN isR (next_tick isZ) later raises }
+    { split
+      { intro t y listed ran isY
+        cases pairsOf_returns[ts, ts] as [ps paired]
+        cases joined_returns[ts, ps] as [all join]
+        rewrite (evaluates_one_value grown (grow_joins paired join)) in listed
+        cases joined_uses_only_its_inputs join listed
+        { have old : oneOf(t, ts) { evaluate }
+          right exact no_greater_then_below isY isR (next_tick isZ) (upper old ran isY) raises
+        }
+        { have fresh : oneOf(t, ps) { evaluate }
+          cases a_product_contains_only_pairs_of_input_elements paired fresh as [a b inA inB eq]
+          cases maximizing_the_left_input_covers_every_pair good isN leftBest rightBest inA inB as [x step bound]
+          cases step as [call isX up more]
+          rewrite eq in ran rewrite (evaluates_one_value ran call) exact bound
+        }
+      }
+      { cases the_best_single_run_is_a_step good isN leftBest as [a inA step]
+        have cut : returns1(splitLoop, Tree :: (a :: second), (Tree :: a) :: (Tree :: second)) { evaluate }
+        cases feeding_a_choice_once isN cut step selected isZ after as [ran valid up more]
+        exists (a :: second) split { exact growing_pairs_what_there_was grown inA found } { exact ran }
+      }
+    }
+  }
+qed
