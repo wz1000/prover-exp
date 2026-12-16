@@ -909,8 +909,37 @@ tests =
             "ascent_is_checked_separately_at_each_row"
         , rests theories "theories/Shared/Ordinals/matrixseed.px"
             "the_raw_and_forest_seed_agree_up_to_zero_padding"
+        , testCase "raw BM4 and forest cuts agree through six nodes" $ do
+            driver <- theories "theories/Shared/Ordinals/matrixseed.px"
+            let cut name a n = Recheck.answer budget (driver.context.globals Map.! name) (a :. numeral n)
+                forests :: Int -> [Tree]
+                forests 0 = [Nil]
+                forests n = [a :. b | k <- [0 .. n - 1], a <- forests k, b <- forests (n - 1 - k)]
+                preorder d (a :. b) = d : (preorder (d + 1) a ++ preorder d b)
+                preorder _ _ = []
+                columns a =
+                  let ds = reverse (preorder 0 a)
+                   in if all (== 0) ds then list (map (const Nil) ds) else list [list [numeral d] | d <- ds]
+            forM_ (concatMap forests [0 .. 6]) $ \a ->
+              forM_ [0 .. 3] $ \n -> do
+                expected <- case cut "forestCut" a n of
+                  Right Nil -> pure Nil
+                  Right (b :. Nil) -> pure (list [columns b])
+                  other -> assertFailure (show other)
+                assertEqual (show (a, n)) (Right expected) (cut "matrixCut" (columns a) n)
         , rests theories "theories/Shared/Ordinals/matrixlimit.px"
             "the_matrix_limit_at_seven_is_the_eight_row_seed"
+        , testCase "matrix seed cuts through eight rows" $ do
+            driver <- theories "theories/Shared/Ordinals/matrixlimit.px"
+            let call name = Recheck.answer budget (driver.context.globals Map.! name)
+                column h v = list (replicate h (numeral v))
+            forM_ [1 .. 8] $ \h -> do
+              let seed = list [column h 1, column h 0]
+              call "matrixStep" ("MatrixLimit" :. numeral (h - 1)) @?= Right (list [seed])
+              forM_ [0 .. 7] $ \n -> do
+                let rows = if n == 0 then 0 else h - 1
+                    expected = list (map (column rows) (reverse [0 .. n]))
+                assertEqual (show (h, n)) (Right (list [expected])) (call "matrixStep" (seed :. numeral n))
         , rests theories "theories/Shared/BusyBeaver/matrixcore.px"
             "entering_the_diagonal_saves_a_return_to_the_limit"
         , rests theories "theories/Shared/BusyBeaver/forestgrowth.px"
