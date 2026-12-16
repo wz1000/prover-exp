@@ -1,0 +1,223 @@
+import looprace
+
+def rec loopStage = fun p i ->
+  case i of
+    { S :: j -> Clo [loopStage p j] (App (App (Quote loopJump) (Var 1)) (Var 0))
+    ; _ -> p }
+
+def loopLimit = fun p n -> loopStage p (S :: n) n
+
+notation loopLimitOf(p) := Clo [p] code[n, p](loopLimit p n)
+
+theorem jumping_preserves_growth_and_monotonicity :
+  forall p. risingMap(p) -> risingMap(loopLeader(p))
+proof
+  intro p good
+  split
+  { intro n isN
+    cases replacing_the_entire_loop_search_by_one_counter[p, Nil, n] good isN
+      as [z value won isZ grows best]
+    exists z split { exact value } { split { exact isZ } { exact grows } }
+  }
+  { intro n m a b isN isM order first second
+    have sim := (raising_the_height_cannot_reduce_a_score[m] isM) isN order good
+    cases sim[n, m] isN isM order as [x y lo hi le]
+    cases lo as [call isX up more]
+    cases hi as [run isY later next]
+    have low : returns1(loopLeader(p), n, S :: x) { evaluate }
+    have high : returns1(loopLeader(p), m, S :: y) { evaluate }
+    rewrite (evaluates_one_value first low)
+    rewrite (evaluates_one_value second high)
+    exact by_tick_on_successors[x, y] le
+  }
+qed
+
+theorem the_new_leaf_beats_each_loop_once_its_tree_fits :
+  forall p t n u. risingMap(p) -> tick(n) -> shortAt(u, n, t) -> exists x y.
+    loopStep(explicitLoop(p, t), n, x) /\ returns1(loopLeader(p), n, y) /\ tick(y) /\ before(x, y)
+proof
+  intro p t n u good isN fits
+  have sim := every_explicit_loop_terminates_and_is_monotone[t, p] good
+  have same : byTick(n, n) { left reflexivity }
+  cases sim[n, n] isN isN same as [x other step next lower]
+  cases step as [ran isX later law]
+  cases replacing_the_entire_loop_search_by_one_counter[p, u, n] good isN as [y value raceRun isY more beats]
+  exists x y split { exact step }
+  { split { exact value }
+    { split { exact isY } { exact beats fits (explicit_loop_is_a_guest isN step) isX } }
+  }
+qed
+
+theorem the_new_leaf_beats_the_old_leaf :
+  forall p n a b. risingMap(p) -> tick(n) -> returns1(p, n, a) -> returns1(loopLeader(p), n, b)
+    -> before(a, b)
+proof
+  intro p n a b good isN old new
+  have leaf : shortAt(Nil, 0, Nil) { exists [Nil] split { evaluate } { evaluate } }
+  have low : byTick(0, n) {
+    cases tick_comparison first_tick isN as [amount proofN]
+    { left exact h } { right exists amount exact proofN }
+    { exfalso apply none_before_zero[n] exists amount exact proofN }
+  }
+  cases the_new_leaf_beats_each_loop_once_its_tree_fits[p, Nil, n, Nil]
+    good isN (a_short_packet_stays_short first_tick isN low leaf) as [x y step actual isY larger]
+  cases good as [rises mono]
+  cases rises[n] isN as [z value isZ grows]
+  have empty : returns1(splitLoop, Tree :: Nil, Nil) { evaluate }
+  cases an_empty_loop_calls_the_seed empty value isZ grows as [called valid up law]
+  cases step as [one isX later more]
+  rewrite (evaluates_one_value old value)
+  rewrite (evaluates_one_value new actual)
+  rewrite (evaluates_one_value one called) in larger
+  exact larger
+qed
+
+theorem generating_the_next_loop_stage :
+  forall p i q. returns2(loopStage, p, i, q) -> returns2(loopStage, p, S :: i, loopLeader(q))
+proof
+  intro p i q made evaluate
+qed
+
+theorem each_loop_stage_is_a_rising_map :
+  forall i. tick(i) -> forall p. risingMap(p)
+    -> exists q. returns2(loopStage, p, i, q) /\ risingMap(q)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI p good
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists p split { evaluate } { exact good }
+  }
+  { intro isI p good
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) good as [base built valid]
+    exists loopLeader(base)
+    split { exact generating_the_next_loop_stage built }
+    { exact jumping_preserves_growth_and_monotonicity valid }
+  }
+qed
+
+theorem later_loop_stages_improve_the_score :
+  forall j. tick(j) -> forall i p q r n x y. tick(i) -> byTick(i, j) -> risingMap(p)
+    -> returns2(loopStage, p, i, q) -> returns2(loopStage, p, j, r)
+    -> tick(n) -> returns1(q, n, x) -> returns1(r, n, y) -> byTick(x, y)
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro isJ i p q r n x y isI le good first second isN low high
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    cases le as [d run]
+    { rewrite le1 in first rewrite (evaluates_one_value first second) in low
+      left exact evaluates_one_value low high }
+    { exfalso apply none_before_zero[i] exists d exact run }
+  }
+  { intro isJ i p q r n x y isI le good first second isN low high
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    cases le as [d run]
+    { rewrite le1 in first rewrite (evaluates_one_value first second) in low
+      left exact evaluates_one_value low high }
+    { have lt : before(i, S :: rest) { exists d exact run }
+      have prior : tick(rest) { evaluate }
+      cases (each_loop_stage_is_a_rising_map[rest] prior) good as [base built safe]
+      rewrite (evaluates_one_value second (generating_the_next_loop_stage built)) in high
+      cases safe as [rises mono]
+      cases rises[n] isN as [mid called isMid up]
+      have lower := (ih prior) isI (before_a_successor isI prior lt) good first built isN low called
+      have higher := the_new_leaf_beats_the_old_leaf safe isN called high
+      cases (each_loop_stage_is_a_rising_map[i] isI) good as [old made advances ordered]
+      rewrite (evaluates_one_value made first) in advances
+      cases advances[n] isN as [num actual isNum grows]
+      rewrite (evaluates_one_value actual low) in isNum
+      cases jumping_preserves_growth_and_monotonicity safe as [more better]
+      cases more[n] isN as [top out isTop later]
+      rewrite (evaluates_one_value out high) in isTop
+      right exact no_greater_then_below isNum isMid isTop lower higher
+    }
+  }
+qed
+
+theorem the_limit_runs_the_stage_after_its_argument :
+  forall p n q z. returns2(loopStage, p, S :: n, q) -> returns1(q, n, z)
+    -> returns1(loopLimitOf(p), n, z)
+proof
+  intro p n q z made value
+  cases value as [fuel call] symex call depth 1 evaluate
+qed
+
+theorem the_limit_can_itself_serve_as_a_leaf :
+  forall p. risingMap(p) -> risingMap(loopLimitOf(p))
+proof
+  intro p good
+  split
+  { intro n isN
+    cases (each_loop_stage_is_a_rising_map[S :: n] (next_tick isN)) good as [q built rises mono]
+    cases rises[n] isN as [x ran isX up]
+    exists x split { exact the_limit_runs_the_stage_after_its_argument built ran }
+    { split { exact isX } { exact up } }
+  }
+  { intro n m x y isN isM order lo hi
+    cases (each_loop_stage_is_a_rising_map[S :: n] (next_tick isN)) good as [q first rises mono]
+    cases (each_loop_stage_is_a_rising_map[S :: m] (next_tick isM)) good as [r second grows ordered]
+    cases rises[n] isN as [a ran isA above]
+    cases grows[n] isN as [b middle isB later]
+    cases grows[m] isM as [c called isC after]
+    rewrite (evaluates_one_value lo (the_limit_runs_the_stage_after_its_argument first ran))
+    rewrite (evaluates_one_value hi (the_limit_runs_the_stage_after_its_argument second called))
+    have earlier := (later_loop_stages_improve_the_score[S :: m] (next_tick isM)) (next_tick isN)
+      (by_tick_on_successors[n, m] order) good first second isN ran middle
+    exact ticks_compose isA isB isC earlier (ordered isN isM order middle called)
+  }
+qed
+
+theorem the_limit_beats_each_finite_loop_at_its_original_price :
+  forall p i q t u n. risingMap(p) -> tick(i) -> returns2(loopStage, p, i, q)
+    -> tick(n) -> byTick(i, n) -> shortAt(u, n, t)
+    -> exists x z. loopStep(explicitLoop(q, t), n, x) /\ returns1(loopLimitOf(p), n, z)
+        /\ tick(z) /\ before(x, z)
+proof
+  intro p i q t u n good isI made isN le fits
+  cases (each_loop_stage_is_a_rising_map[i] isI) good as [old built valid]
+  rewrite (evaluates_one_value built made) in valid
+  cases the_new_leaf_beats_each_loop_once_its_tree_fits valid isN fits as [x y step value isY up]
+  cases step as [ran isX larger law]
+  cases (each_loop_stage_is_a_rising_map[S :: n] (next_tick isN)) good as [r top rises mono]
+  cases rises[n] isN as [z called isZ above]
+  have lower := (later_loop_stages_improve_the_score[S :: n] (next_tick isN))
+    (next_tick isI) (by_tick_on_successors[i, n] le) good
+    (generating_the_next_loop_stage made) top isN value called
+  exists x z split { exact step }
+  { split { exact the_limit_runs_the_stage_after_its_argument top called }
+    { split { exact isZ } { exact below_then_no_greater isX isY isZ up lower } }
+  }
+qed
+
+define escapesLoops(p, f) :=
+  forall i t. tick(i) -> exists q b.
+    returns2(loopStage, p, i, q) /\ tick(b) /\ (forall n. tick(n) -> byTick(b, n) ->
+      exists x z. returns1(loopFamily(q), t :: n, x) /\ tick(x)
+        /\ returns1(f, n, z) /\ tick(z) /\ before(x, z))
+
+theorem one_rising_map_escapes_all_finite_loop_languages :
+  forall p. risingMap(p) -> risingMap(loopLimitOf(p)) /\ escapesLoops(p, loopLimitOf(p))
+proof
+  intro p good
+  split { exact the_limit_can_itself_serve_as_a_leaf good }
+  { intro i t isI
+    cases (each_loop_stage_is_a_rising_map[i] isI) good as [q built valid]
+    cases each_program_supplies_its_own_slice[t] as [h count isH small]
+    cases ticks_meet isI isH as [b isB index size]
+    exists q b split { exact built }
+    { split { exact isB }
+      { intro n isN late
+        have le := ticks_compose isI isB isN index late
+        have fits := a_short_packet_stays_short isH isN (ticks_compose isH isB isN size late) small
+        cases the_limit_beats_each_finite_loop_at_its_original_price good isI built isN le fits
+          as [x z step ran isZ larger]
+        cases step as [actual isX up more]
+        exists x z split { exact explicit_loop_is_a_guest isN step }
+        { split { exact isX } { split { exact ran } { split { exact isZ } { exact larger } } } }
+      }
+    }
+  }
+qed

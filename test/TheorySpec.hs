@@ -928,6 +928,19 @@ tests =
               direct (numeral n) @?= Right (numeral answer)
               forM_ [Nil, "A" :. "B"] $ \stock ->
                 compete stock (numeral n) @?= Right (numeral answer)
+        , rests theories "theories/Shared/BusyBeaver/looptower.px"
+            "one_rising_map_escapes_all_finite_loop_languages"
+        , testCase "successive loop stages at zero" $ do
+            driver <- theories "theories/Shared/BusyBeaver/looptower.px"
+            let apply = Recheck.answer budget
+                program name = driver.context.globals Map.! name
+                seed = program "firstScore"
+                run i = do
+                  stages <- apply (program "loopStage") seed
+                  stage <- apply stages (numeral i)
+                  apply stage Zero
+            map run [0 .. 6] @?= map (Right . numeral) [1 .. 7]
+            (apply (program "loopLimit") seed >>= (\f -> apply f Zero)) @?= Right (numeral 2)
         , rests theories "theories/Shared/BusyBeaver/erasure.px"
             "a_faster_program_simulates_every_lower_index"
         , rests theories "theories/Shared/BusyBeaver/coregrowth.px"
