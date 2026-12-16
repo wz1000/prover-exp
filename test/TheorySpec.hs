@@ -982,6 +982,8 @@ tests =
               exhaustive h n @?= Right (numeral x)
         , rests theories "theories/Shared/BusyBeaver/choiceleft.px"
             "a_winning_tree_projects_to_an_optimal_label"
+        , rests theories "theories/Shared/BusyBeaver/choicecover.px"
+            "doubling_a_strict_winner_beats_a_whole_round"
         , rests theories "theories/Shared/BusyBeaver/choicelift.px"
             "the_schedule_extends_even_the_tied_winning_leaves"
         , rests theories "theories/Shared/BusyBeaver/choiceminimum.px"

@@ -1,0 +1,177 @@
+import choiceleft
+
+define outgrows(a, b) :=
+  forall n m. tick(n) -> tick(m) -> byTick(n, m) -> exists x y.
+    choiceStep(a, n, x) /\ choiceStep(b, m, y) /\ before(x, y)
+
+theorem a_strict_choice_bound_is_a_bound :
+  forall a b. outgrows(a, b) -> followsFrom(0, a, b)
+proof
+  intro a b strict n m isN isM late le
+  cases strict[n, m] isN isM le as [x y first second lt]
+  exists x y split { exact first } { split { exact second } { right exact lt } }
+qed
+
+theorem a_pair_strictly_beats_everything_covered_by_its_left_child :
+  forall g p a b t. followsFrom(0, t, candidate(g, p, a)) -> soundChoice(candidate(g, p, b))
+    -> outgrows(t, candidate(g, p, a :: b))
+proof
+  intro g p a b t leftBound safe n m isN isM order
+  cases leftBound[n, m] isN isM (zero_is_an_available_cutoff isN) order as [x y lo hi bound]
+  cases lo as [first isX grows again]
+  cases hi as [second isY up more]
+  cases (every_repetition_stays_above_the_cutoff[y] isY)
+    first_tick safe isY (zero_is_an_available_cutoff isY) as [z ran isZ later]
+  have cut : returns1(splitLoop, Tree :: (a :: b), (Tree :: a) :: (Tree :: b)) { evaluate }
+  exists x (S :: z) split { exact lo }
+  { split { exact feeding_a_choice_once isM cut hi ran isZ later }
+    { exact through_then_before isX isZ (ticks_compose isX isY isZ bound later) }
+  }
+qed
+
+theorem a_pair_strictly_beats_everything_covered_by_its_right_child :
+  forall g p a b t. soundChoice(t) -> soundChoice(candidate(g, p, a))
+    -> followsFrom(0, t, candidate(g, p, b)) -> outgrows(t, candidate(g, p, a :: b))
+proof
+  intro g p a b t good safe rightBound n m isN isM order
+  cases a_safe_choice_takes_a_step safe isM as [r first]
+  cases first as [called isR up again]
+  have positive := no_greater_then_below first_tick isM isR (zero_is_an_available_cutoff isM) up
+  have room : byTick(n, r) { right exact no_greater_then_below isN isM isR order up }
+  cases (comparing_repetitions_after_a_cutoff[1] (next_tick first_tick)) first_tick rightBound
+    isR isN isR (zero_is_an_available_cutoff isN) (after_what_is_before first_tick isR positive) room
+    as [x y small isX later big isY after le]
+  cases a_safe_choice_takes_a_step good isN as [z step]
+  cases step as [once isZ grows more]
+  have cut : returns1(splitLoop, Tree :: (a :: b), (Tree :: a) :: (Tree :: b)) { evaluate }
+  exists x (S :: y) split { rewrite (evaluates_one_value small once) exact step }
+  { split { exact feeding_a_choice_once isM cut first big isY after }
+    { exact through_then_before isX isY le }
+  }
+qed
+
+theorem a_strict_gain_on_the_left_survives_a_fork :
+  forall g p a b w. outgrows(candidate(g, p, a), candidate(g, p, w))
+    -> followsFrom(0, candidate(g, p, b), candidate(g, p, w)) -> soundChoice(candidate(g, p, w))
+    -> outgrows(candidate(g, p, a :: b), candidate(g, p, w :: w))
+proof
+  intro g p a b w first second good n m isN isM order
+  cases first[n, m] isN isM order as [x y lo hi lt]
+  cases lo as [leftRun isX leftUp leftMore]
+  cases hi as [rightRun isY rightUp rightMore]
+  have same : byTick(x, x) { left reflexivity }
+  cases (comparing_repetitions_after_a_cutoff[x] isX) first_tick second isX isX isX
+    (zero_is_an_available_cutoff isX) same same as [z v small isZ after mid isV later le]
+  have room : byTick(x, y) { right exact lt }
+  cases (an_extra_repetition_strictly_improves_the_result[x] isX) good isY isX isY lt room
+    as [u r lower upper isU isR gain]
+  rewrite (evaluates_one_value lower mid) in gain
+  cases (every_repetition_stays_above_the_cutoff[y] isY) first_tick good isY
+    (zero_is_an_available_cutoff isY) as [s ran isS further]
+  rewrite (evaluates_one_value ran upper) in further
+  have cutA : returns1(splitLoop, Tree :: (a :: b), (Tree :: a) :: (Tree :: b)) { evaluate }
+  have cutB : returns1(splitLoop, Tree :: (w :: w), (Tree :: w) :: (Tree :: w)) { evaluate }
+  exists (S :: z) (S :: r) split { exact feeding_a_choice_once isN cutA lo small isZ after }
+  { split { exact feeding_a_choice_once isM cutB hi upper isR further }
+    { exact before_successors (no_greater_then_below isZ isV isR le gain) }
+  }
+qed
+
+define coversLabels(g, p, u, xs) :=
+  soundChoice(candidate(g, p, u)) /\ (forall t. oneOf(t, xs) ->
+    followsFrom(0, candidate(g, p, t), candidate(g, p, u)))
+
+define beatsChoices(g, p, u, xs) :=
+  soundChoice(candidate(g, p, u)) /\ (forall t. oneOf(t, xs) ->
+    outgrows(candidate(g, p, t), candidate(g, p, u)))
+
+theorem joining_two_covers_gives_a_strict_gain :
+  forall g p l r ls rs xs. returns2(joined, ls, rs, xs) -> validChoices(g, p, xs)
+    -> coversLabels(g, p, l, ls) -> coversLabels(g, p, r, rs)
+    -> beatsChoices(g, p, l :: r, xs)
+proof
+  intro g p l r ls rs xs join valid first second
+  cases first as [safeL boundL]
+  cases second as [safeR boundR]
+  have cut : returns1(splitLoop, Tree :: (l :: r), (Tree :: l) :: (Tree :: r)) { evaluate }
+  split { exact the_cutoff_is_preserved_when_choices_are_combined first_tick cut cut safeL safeR }
+  { intro t found
+    cases joined_uses_only_its_inputs join found
+    { have old : oneOf(t, ls) { evaluate }
+      exact a_pair_strictly_beats_everything_covered_by_its_left_child (boundL[t] old) safeR
+    }
+    { have old : oneOf(t, rs) { evaluate }
+      exact a_pair_strictly_beats_everything_covered_by_its_right_child (valid[t] found) safeL (boundR[t] old)
+    }
+  }
+qed
+
+theorem a_tree_covers_every_label_it_contains :
+  forall u g p xs. returns1(atomsOf, u, xs) -> validChoices(g, p, xs) -> coversLabels(g, p, u, xs)
+proof
+  intro u
+  induction u as l r leftPart rightPart
+  { intro g p xs leaves valid
+    cases leaves as [fuel value] symex value depth 5 opaque atomsOf
+    have safe := valid[u] (the_first_is_among[u, Nil])
+    split { exact safe }
+    { intro t found
+      by_cases t = u as same
+      { rewrite same exact safe }
+      { exfalso exact nothing_is_among_none (what_is_among_is_the_first_or_among_the_rest found same) }
+    }
+  }
+  { intro g p xs leaves valid
+    cases atomsOf_returns[l] as [ls first]
+    cases atomsOf_returns[r] as [rs second]
+    cases joined_returns[ls, rs] as [both join]
+    rewrite (evaluates_one_value (atomsOf_a_pair first second join) leaves) in join
+    have goodL : validChoices(g, p, ls) { intro t found exact valid[t] (what_is_in_the_first_is_joined join found) }
+    have goodR : validChoices(g, p, rs) { intro t found exact valid[t] (what_is_in_the_second_is_joined join found) }
+    cases joining_two_covers_gives_a_strict_gain join valid (leftPart first goodL) (rightPart second goodR)
+      as [safe bound]
+    split { exact safe }
+    { intro t found exact a_strict_choice_bound_is_a_bound (bound[t] found) }
+  }
+qed
+
+theorem every_nontrivial_stock_beats_all_its_labels :
+  forall g p a b xs. returns1(atomsOf, a :: b, xs) -> validChoices(g, p, xs)
+    -> beatsChoices(g, p, a :: b, xs)
+proof
+  intro g p a b xs leaves valid
+  cases atomsOf_returns[a] as [ls first]
+  cases atomsOf_returns[b] as [rs second]
+  cases joined_returns[ls, rs] as [both join]
+  rewrite (evaluates_one_value (atomsOf_a_pair first second join) leaves) in join
+  have goodL : validChoices(g, p, ls) { intro t found exact valid[t] (what_is_in_the_first_is_joined join found) }
+  have goodR : validChoices(g, p, rs) { intro t found exact valid[t] (what_is_in_the_second_is_joined join found) }
+  exact joining_two_covers_gives_a_strict_gain join valid
+    (a_tree_covers_every_label_it_contains first goodL) (a_tree_covers_every_label_it_contains second goodR)
+qed
+
+theorem doubling_a_strict_winner_beats_a_whole_round :
+  forall g p w ts us. beatsChoices(g, p, w, ts) -> returns1(grow, ts, us)
+    -> beatsChoices(g, p, w :: w, us)
+proof
+  intro g p w ts us previous grown
+  cases previous as [safe bound]
+  have cut : returns1(splitLoop, Tree :: (w :: w), (Tree :: w) :: (Tree :: w)) { evaluate }
+  split { exact the_cutoff_is_preserved_when_choices_are_combined first_tick cut cut safe safe }
+  { intro t listed
+    cases pairsOf_returns[ts, ts] as [ps paired]
+    cases joined_returns[ts, ps] as [all join]
+    rewrite (evaluates_one_value grown (grow_joins paired join)) in listed
+    cases joined_uses_only_its_inputs join listed
+    { have old : oneOf(t, ts) { evaluate }
+      exact a_pair_strictly_beats_everything_covered_by_its_left_child
+        (a_strict_choice_bound_is_a_bound (bound[t] old)) safe
+    }
+    { have fresh : oneOf(t, ps) { evaluate }
+      cases a_product_contains_only_pairs_of_input_elements paired fresh as [a b inA inB eq]
+      rewrite eq
+      exact a_strict_gain_on_the_left_survives_a_fork (bound[a] inA)
+        (a_strict_choice_bound_is_a_bound (bound[b] inB)) safe
+    }
+  }
+qed
