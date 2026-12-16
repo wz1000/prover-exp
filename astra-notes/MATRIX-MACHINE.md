@@ -3,7 +3,7 @@
 [Source](../machine/Matrix.hs) · [Tests](../test/MatrixSpec.hs) ·
 [PX recurrence](MATRIX-PROGRESSION.md#what-survives-compression)
 
-The machine has **121 working states**, two symbols and one halt arm.
+The machine has **113 working states**, two symbols and one halt arm.
 It starts on blank tape. One pass expands a matrix until nothing is
 left. Its output determines the height of the next matrix. Once, the
 machine also copies that same output into a repetition counter.
@@ -25,7 +25,7 @@ cabal test spec --test-option=--num-threads=1 --test-option=-p --test-option='/m
 Each row has a transition for 0 followed by one for 1. Each transition
 is `[write, move, target]` with rightward move +1. The initial state is
 0 and the first transition writes 1, moves right and enters 1. State
-37 on 0 halts via target −1. The drawings below run in the opposite
+33 on 0 halts via target −1. The drawings below run in the opposite
 direction to the physical tape.
 
 The address table in `groups` is a certificate. On an overlapping read,
@@ -35,7 +35,7 @@ share an instruction if those continuations can themselves share.
 The assembler checks coverage and compatibility. A missing logical
 arm still requires a tape invariant.
 
-The tests replay both initial seeds, the second at step 3,840,886.
+The tests replay both initial seeds, the second at step 4,922,060.
 They exercise refill and halt on constructed tapes and compare
 complete cut boundaries, including the untouched counter, against a
 list calculation. They also compare the projected prefix with the

@@ -86,7 +86,7 @@ walk :: Int -> Int -> Tape -> (Int, Tape)
 walk limit goal = go 0
   where
     go !n (q, x, cells)
-      | q < 0 || n == limit || (n > 0 && q == goal && Set.member x cells) =
+      | q < 0 || n == limit || (n > 0 && q == goal && not (Set.null cells) && Set.findMin cells == x) =
           (n, (q, 0, Set.mapMonotonic (subtract x) cells))
       | otherwise =
           let (b, d, j) = (if Set.member x cells then snd else fst) (edges IntMap.! q)
@@ -102,25 +102,26 @@ board w = tape Matrix.enter (replicate (w `div` 2 - 2) (w+1)) (4*w-3) w
 checkTable :: Assertion
 checkTable = do
   let arms = [((q, b), e) | (q, (z, o)) <- IntMap.toList edges, (b, e) <- [(False, z), (True, o)]]
-  (IntMap.size edges, Matrix.machine.output) @?= (121, Halting (37, False))
+  (IntMap.size edges, Matrix.machine.output) @?= (113, Halting (33, False))
   fst (edges IntMap.! 0) @?= (True, R, 1)
-  [slot | (slot, (_, _, d)) <- arms, d < 0] @?= [(37, False)]
-  assertBool "bad matrix target" $ all (\(_, (_, _, d)) -> d >= -1 && d < 121) arms
+  [slot | (slot, (_, _, d)) <- arms, d < 0] @?= [(33, False)]
+  assertBool "bad matrix target" $ all (\(_, (_, _, d)) -> d >= -1 && d < 113) arms
   let blank = (0, 0, Set.empty)
-  walk 3000 Matrix.enter blank @?= (2510, board 8 2)
-  let (steps, next) = walk 7910 (-1) blank
-  (steps, next) @?= (7910, register 60 1)
-  walk 4000000 Matrix.enter next @?= (3832976, board 60 1)
+  walk 300 Matrix.startPass blank @?= (174, register 8 8)
+  walk 3000 Matrix.enter blank @?= (2674, board 8 8)
+  let (steps, next) = walk 8080 (-1) blank
+  (steps, next) @?= (8080, register 64 4)
+  walk 5000000 Matrix.enter next @?= (4913980, board 64 4)
 
 checkFeedback :: Assertion
 checkFeedback = do
   forM_ [8,12,16,20] $ \w -> do
-    forM_ [0,1,2,3,4,9] $ \p -> do
+    forM_ [0,1,4,5,8,9] $ \p -> do
       let (_, seedTape) = walk 150000 Matrix.enter (register w p)
       seedTape @?= board w (if p == 0 then w+1 else p)
-    forM_ [1,2,3,4,9] $ \p -> do
+    forM_ [1,4,5,8,9] $ \p -> do
       let (_, finished@(q, _, _)) = walk 500 Matrix.startPass (tape Matrix.enter [3] 33 w p)
-      if p == 3 then q @?= -1 else finished @?= register (w+36) (p-1)
+      if p == 1 then q @?= -1 else finished @?= register (w+40) (p-4)
 
 checkRewrite :: Assertion
 checkRewrite = forM_ [2,4,6,8] $ \h -> do
