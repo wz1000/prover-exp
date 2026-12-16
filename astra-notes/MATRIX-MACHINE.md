@@ -395,6 +395,95 @@ the strict benefit of admitting a checked guest concern the full
 [reflective program](MATRIX-PROGRESSION.md). Neither result has been
 transferred to this binary table.
 
+## Can the lower bound be written as one fast-growing call?
+
+Write $D=F_\Lambda$, $G=F_{\Lambda+1}$ and $N=G(D(12))$.
+For a table of **lower bounds**, the simplest entry is
+
+$$
+ BB(111)>F_{\Lambda+2}(1)=F_{\Lambda+\omega}(1).
+$$
+
+The exact expression gives more. With the [short BM4 convention](MATRIX-PROGRESSION.md#an-extra-fast-growing-step-at-the-limit)
+and the [adaptive construction's sequence](https://github.com/maxilism/busy-beaver-research/blob/c0396d03e473f79464be1397bb89949c06eae802/support/verification/adaptive-one-y-141-milestones/PROOF.md)
+$(\Lambda+\omega)[1]=\Lambda+2$, we have
+
+$$
+ G(10^{256}-1)<F_{\Lambda+2}(1)=G(D(7))
+              <N<F_{\Lambda+2}(2).
+$$
+
+Here $F_0(x)=x+1$, $F_{a+1}(x)=F_a^{x+1}(x)$ and a limit selects
+$a[x]$ at the same input. Superscripts on functions count iterations.
+In particular $F_1(x)=2x+1$ and $F_2(x)=(x+1)2^{x+1}-1$.
+
+* At input 1 the two-row seed reduces to the one-row seed and then
+  two zero columns. Thus $D(1)=F_2(1)=7$, $G(1)=D(7)$ and
+  $F_{\Lambda+2}(1)=G^2(1)=G(D(7))$.
+* For $x\ge1$ each taller seed at $x$ expands to an extension of
+  the preceding seed. By prefix comparison $D(x)\ge F_{B_1}(x)=F_{x+1}(x)$.
+  Hence $D(7)\ge F_8(7)\ge F_3(7)>F_2(2047)>10^{256}$, using
+  $F_2(7)=2047$. Strict increase of $D$ and $G$ gives the lower inequalities.
+* $D(2)\ge F_3(2)>F_2(2)=23$, so $G(2)=D^3(2)>D(12)$.
+  Hence $N<G^2(2)<G^3(2)=F_{\Lambda+2}(2)$.
+
+This last inequality bounds the **expression**. The running time
+could exceed both ends of the interval.
+
+### An obstruction to exact equality
+
+Consider any well-founded extension built **over** $D$. The base
+instruction calls $D$. A successor at $x$ runs its predecessor $x+1$
+times, starting at $x$. A limit selects another instruction in this
+system, keeping $x$ unchanged. This covers $\Lambda+k$ and
+$\Lambda+\omega$ with the sequences above, and allows arbitrary
+further limits whose branches stay in the extension.
+
+**No single instruction in this system returns $N$ on any
+$n<D(12)$.** In particular it cannot do so below $10^{256}$.
+
+1. Every completed call is a finite tree with $D$ at each leaf.
+   The leaves run in order, each on the preceding output. If there
+   are $l$ leaves the answer is $D^l(n)$. Our target is
+   $D^{D(12)+2}(12)$. Strict increase allows cancellation of the
+   last common calls. Fewer leaves would require $n\ge D(12)$.
+   More leaves would put 12 in the range of $D$, impossible since
+   $D(1)=7<12<D(2)$. Hence $n=12$ and $l=D(12)+2$.
+2. Count leaves by starting with one and adding the arity minus one
+   at each internal node. A limit adds zero. A successor reached at
+   input $x$ adds $x$. Before the first leaf, every successor adds 12.
+   If a successor occurs after the first leaf, it adds at least
+   $D(12)$. In that case there was already a branching node before
+   the first leaf, so $l\ge1+12+D(12)$, too many.
+3. This leaves $l=1+12k$ for some $k$. But $D(12)+1=13\cdot 2^j$
+   for some $j$. Indeed every nonempty seed-closure matrix acts by
+   some positive number of $F_1$ calls at this input. A single zero
+   column gives $F_1$, a successor with nonempty predecessor composes
+   such runs, and a limit retains a nonempty prefix. Now apply
+   $F_1(x)+1=2(x+1)$ at each step starting at 12.
+   Thus $D(12)+1$ is not divisible by three, whereas $l-1=12k$ is.
+
+This is a statement about the allowed operations. It makes no claim
+about a specially chosen matrix below $\Lambda$ or a limit sequence
+that jumps out of the extension.
+
+### Exact notation with a small input
+
+A Hardy-style notation for a **list** of instructions gives
+
+$$
+ N=\mathcal H_{\omega^{\Lambda+1}+\omega^\Lambda}(12).
+$$
+
+Read a formal sum of powers from the right. Delete a last exponent
+zero and increment the input. Replace a last exponent $a+1$ by
+$x+1$ copies of $a$ at current input $x$. Replace a limit exponent
+$a$ by $a[x]$. The empty list returns the input. These rules give
+$\mathcal H_{\omega^a}(x)=F_a(x)$ by induction, with the untouched
+prefix waiting to run on the result. This is just the two instructions
+$D$ then $G$ under matching conventions. It requires no identification
+of the matrix labels with a different system of ordinal notations.
+
 ## Sources
 
 * The positive cut adapts the **numerical transition data** of
