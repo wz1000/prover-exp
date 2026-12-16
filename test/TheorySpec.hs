@@ -1366,6 +1366,8 @@ tests =
             "the_next_stage_executes_the_new_program"
         , rests theories "theories/Base/BusyBeaver/certifiedloops.px"
             "compiling_a_certified_guest_removes_the_checker_and_all_loop_searches"
+        , rests theories "theories/Base/BusyBeaver/certifiedpair.px"
+            "one_extra_input_covers_both_certified_guests_through_the_limit"
         , testCase "a checked loop guest changes the answer" $ do
             driver <- theories "theories/Base/BusyBeaver/certifiedloops.px"
             example <- theories "examples/Shared/BusyBeaver/twosteps.px"

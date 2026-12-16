@@ -1,0 +1,38 @@
+import certifiedloops
+import ../../Shared/BusyBeaver/choicepair
+
+notation checkedRecord(h, f, ps, d) := rowFunction(stage(h), f :: ps :: d)
+notation checkedRace(h, f, ps, d, k, g, qs, e) :=
+  recordRace(checkedRecord(h, f, ps, d), checkedRecord(k, g, qs, e))
+
+theorem two_independent_licenses_suffice_to_remove_both_checks :
+  forall h f ps d k g qs e. holdsHere(h) -> licensedUnder(h, f, ps, d)
+    -> holdsHere(k) -> licensedUnder(k, g, qs, e)
+    -> withinOne(checkedRace(h, f, ps, d, k, g, qs, e), pairedJump(f, g))
+proof
+  intro h f ps d k g qs e validH permitF validK permitG
+  cases a_licensed_program_can_replace_its_own_proof_at_every_leaf validH permitF as [totalF first]
+  cases a_licensed_program_can_replace_its_own_proof_at_every_leaf validK permitG as [totalG second]
+  exact two_total_guests_suffice_even_when_the_search_calls_wrappers totalF totalG first second
+qed
+
+theorem one_extra_input_covers_both_certified_guests_through_the_limit :
+  forall h f ps d k g qs e u. holdsHere(h) -> licensedUnder(h, f, ps, d)
+    -> holdsHere(k) -> licensedUnder(k, g, qs, e)
+    -> (forall i. tick(i) -> exists a b.
+      returns2(searchStage, u :: checkedRace(h, f, ps, d, k, g, qs, e), i, a)
+        /\ returns2(loopStage, pairedJump(f, g), i, b) /\ withinOne(a, b))
+    /\ (forall n. tick(n) -> exists x y z.
+      returns2(searchLimit, u :: checkedRace(h, f, ps, d, k, g, qs, e), n, x)
+        /\ returns2(loopLimit, pairedJump(f, g), n, y)
+        /\ returns2(searchLimit, u :: checkedRace(h, f, ps, d, k, g, qs, e), S :: n, z)
+        /\ before(x, y) /\ byTick(y, z))
+proof
+  intro h f ps d k g qs e u validH permitF validK permitG
+  have near := two_independent_licenses_suffice_to_remove_both_checks validH permitF validK permitG
+  split
+  { intro i isI exact each_exhaustive_stage_is_within_one_input_of_the_counter
+      [checkedRace(h, f, ps, d, k, g, qs, e), pairedJump(f, g), i, u] near isI }
+  { intro n isN exact the_exhaustive_limit_is_within_one_input_of_the_counter
+      [checkedRace(h, f, ps, d, k, g, qs, e), pairedJump(f, g), u, n] near isN }
+qed
