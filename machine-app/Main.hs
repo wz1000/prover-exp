@@ -7,6 +7,7 @@ import System.Exit (die)
 import Text.Read (readMaybe)
 
 import Binary
+import BranchClock qualified
 import Climb (climb)
 import Clock qualified
 import Compiler
@@ -22,11 +23,19 @@ main = getArgs >>= \case
   ["--climb", "--table"] -> putStrLn (json climb)
   ["--clock"] -> summary Clock.machine
   ["--clock", "--table"] -> putStrLn (json Clock.machine)
+  "--branch-clock" : "4" : options -> branch BranchClock.Four options
+  "--branch-clock" : "8" : options -> branch BranchClock.Eight options
+  "--branch-clock" : options -> branch BranchClock.Eight options
   ["--regrowth"] -> summary regrowth
   ["--regrowth", "--table"] -> putStrLn (json regrowth)
   "--halt" : args -> dispatch Once args
   args -> dispatch Stream args
   where
+    branch seed = \case
+      [] -> summary (BranchClock.machine seed)
+      ["--table"] -> putStrLn (json (BranchClock.machine seed))
+      _ -> die branchUsage
+    branchUsage = "px-machine --branch-clock [4|8] [--table]"
     dispatch driver args = case args of
       [file, entry] -> load file entry >>= summary
       ["--table", file, entry] -> load file entry >>= putStrLn . json
@@ -42,6 +51,7 @@ main = getArgs >>= \case
         , "       px-machine --regrowth [--table]"
         , "       px-machine --climb [--table]"
         , "       px-machine --clock [--table]"
+        , "       " ++ branchUsage
         , "       px-machine --matrix [--table]" ]
       where
         load file entry = do

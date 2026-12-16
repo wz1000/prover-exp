@@ -1,0 +1,12 @@
+def rec branchClock = fun level count x ->
+  case count of
+    { S :: j ->
+        let y = case level of
+          { i :: S :: h ->
+              let r = branchClock (i :: h) 1 x in S :: branchClock (i :: h) r r
+          ; (S :: k) :: _ -> S :: branchClock (k :: S :: x) 1 x
+          ; _ -> S :: S :: x }
+        in branchClock level j y
+    ; _ -> x }
+
+def branchDiagonal = fun n -> branchClock ((S :: n) :: 0) 1 n

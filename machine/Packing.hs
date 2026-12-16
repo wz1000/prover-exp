@@ -1,4 +1,4 @@
-module Packing (address, separate, pack) where
+module Packing (address, separate, pack, packFrom) where
 
 import Binary
 import Data.List (nub, sort)
@@ -27,8 +27,11 @@ separate halt row = go []
           _ -> False
 
 pack :: (Ord q, Enum q, Bounded q) => q -> (q -> Row q) -> [[q]] -> (q, Bit) -> Machine
-pack halt row groups (stop, bit)
-  | sort (halt : concat groups) /= [minBound .. maxBound] = error "invalid phase partition"
+pack = packFrom minBound
+
+packFrom :: (Ord q, Enum q, Bounded q) => q -> q -> (q -> Row q) -> [[q]] -> (q, Bit) -> Machine
+packFrom first halt row groups (stop, bit)
+  | sort (halt : concat groups) /= [first .. maxBound] = error "invalid phase partition"
   | otherwise = Machine (map build groups) (Halting (index stop, bit))
   where
     index = address halt groups

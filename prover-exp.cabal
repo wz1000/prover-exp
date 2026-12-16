@@ -59,7 +59,7 @@ library
 library px-binary
   import:          lang
   hs-source-dirs:  machine
-  exposed-modules: Binary Climb Clock Compiler Matrix Regrowth Replay
+  exposed-modules: Binary BranchClock Climb Clock Compiler Matrix Regrowth Replay
   other-modules:   Packing
   build-depends:   array, base, containers, prover-exp, text
 
