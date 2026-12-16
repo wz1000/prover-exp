@@ -1,0 +1,54 @@
+import certifiedloops
+import ../../Shared/BusyBeaver/reflectionfeedback
+
+def checkedDepth = fun request n -> case request of { h :: ps :: d ->
+  let trial = Clo [h] (App (App (Quote underHypothesis) (Var 1)) (Var 0)) in
+  let f = Clo [trial :: firstScore :: ps :: d] (App (App (Quote invokeRow) (Var 1)) (Var 0)) in
+  let p = Clo [f] (App (App (Quote recordScore) (Var 1)) (Var 0)) in
+  let y = exhaustiveReflection p n in
+  case twiceDepth y of
+    { S :: k -> buildStages liftStages searchMaker k p n
+    ; _ -> 0 } }
+
+theorem successor_under_the_empty_plan :
+  Nil = Nil -> forall x. exists k y. Eval k Nil (App (Quote firstScore) (Quote x)) y
+proof
+  intro hyp x exists 1 (S :: x) evaluate
+qed
+
+theorem the_second_stack_run_matches_the_checked_search :
+  forall k n q z. tick(k) -> tick(n) -> agreesOnNumbers(doubleLeaf(), q)
+    -> returns3(depthCalls, [S :: k], 1, n, z) -> exists slow b.
+      returns3(buildStages, liftStages, searchMaker, k, slow) /\ returns1(slow, q, b) /\ returns1(b, n, z)
+proof
+  intro k n q z isK isN equal ran
+  cases every_positive_layer_compiles_an_exhaustive_progression isK
+    as [fast slow compiled listed steps compile]
+  cases compile the_double_leaf_is_a_rising_map equal as [a b made built valid same]
+  cases a_single_level_runs_its_generated_program (next_tick isK) isN
+    as [op p out generated first actual clock isOut up]
+  rewrite (evaluates_one_value generated compiled) in first
+  rewrite (evaluates_one_value first made) in actual
+  rewrite (evaluates_one_value clock ran) in actual
+  exists slow b split { exact listed } { split { exact built } { exact same isN actual } }
+qed
+
+theorem a_successor_license_eliminates_the_checker_at_both_generated_depths :
+  forall h ps d n. holdsHere(h) -> licensedUnder(h, firstScore, ps, d) -> tick(n)
+    -> exists y. returns2(checkedDepth, h :: ps :: d, n, y) /\ returns1(depthFeedback, n, y) /\ tick(y)
+proof
+  intro h ps d n valid permit isN
+  cases a_licensed_program_can_replace_its_own_proof_at_every_leaf valid permit as [total same]
+  cases equal_guests_are_interchangeable_below_all_searches total same as [good equal]
+  cases the_depth_clock_is_the_exhaustive_reflection_diagonal isN as [x clock fast slow isX up]
+  cases the_reflection_diagonal_eliminates_every_catalogue good equal isN
+    as [out compiled listed isOut higher]
+  rewrite (evaluates_one_value compiled fast) in listed
+  cases doubling_an_answer_is_positive isX up as [k made isK]
+  cases every_positive_depth_strictly_beats_its_power isK isN as [a y lower isA ran isY gain]
+  cases the_second_stack_run_matches_the_checked_search isK isN equal ran
+    as [op b complete built last]
+  cases built as [cost generator] symex generator depth 1
+  cases last as [fuel call] symex call depth 1
+  exists y split { evaluate } { split { evaluate } { exact isY } }
+qed

@@ -1441,6 +1441,22 @@ tests =
             "the_next_stage_executes_the_new_program"
         , rests theories "theories/Base/BusyBeaver/certifiedloops.px"
             "compiling_a_certified_guest_removes_the_checker_and_all_loop_searches"
+        , rests theories "theories/Base/BusyBeaver/certifiedreflection.px"
+            "a_successor_license_eliminates_the_checker_at_both_generated_depths"
+        , testCase "a successor ticket runs both reflection passes" $ do
+            driver <- theories "theories/Base/BusyBeaver/certifiedreflection.px"
+            let call = Recheck.answer ticketBudget
+                run name = call (driver.context.globals Map.! name)
+                trial ps d = do
+                  h <- run "axiomAt" Zero
+                  entry <- run "checkedDepth" (h :. ps :. d)
+                  call entry Zero
+            case lookup "successor_under_the_empty_plan" driver.proved of
+              Just thm | Just [ps, d] <- unlist (Encode.bundle thm.proof) -> do
+                trial ps d @?= Right (numeral 25)
+                trial ps Nil @?= Right (numeral 13)
+                run "depthFeedback" Zero @?= Right (numeral 25)
+              _ -> assertFailure "missing successor certificate"
         , rests theories "theories/Base/BusyBeaver/certifiedpair.px"
             "one_extra_input_covers_both_certified_guests_through_the_limit"
         , testCase "a checked loop guest changes the answer" $ do
