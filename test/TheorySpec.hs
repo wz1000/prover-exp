@@ -1194,6 +1194,8 @@ tests =
             "the_old_stage_cannot_certify_the_jump"
         , rests theories "theories/Base/BusyBeaver/ladder.px"
             "the_new_theorem_beats_the_programs_of_the_previous_theory"
+        , rests theories "theories/Base/BusyBeaver/loopladder.px"
+            "compiling_each_new_px_theorem_preserves_its_numerical_advantage"
         , rests theories "theories/Base/BusyBeaver/feedback.px"
             "both_entries_halt_and_the_reflective_one_scores_at_least_as_high"
         , rests theories "theories/Base/BusyBeaver/earlier.px"

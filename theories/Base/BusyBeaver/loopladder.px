@@ -1,0 +1,54 @@
+import certifiedloops
+import ladder
+
+theorem compiling_each_new_px_theorem_preserves_its_numerical_advantage :
+  forall u i. tick(i) -> exists h p k q.
+    atStage(u, i, h, p) /\ atStage(u, S :: i, k, q)
+    /\ licensedUnder(k, q, Nil, takeNew(k)) /\ (forall ps d. not licensedUnder(h, q, ps, d))
+    /\ escapesLoops(recordOf(q), loopLimitOf(recordOf(q)))
+    /\ (forall n. tick(n) -> exists y z.
+        returns1(q, n, y) /\ tick(y) /\ returns2(compiledLoops, q, n, z)
+        /\ returns2(checkedLoops, u :: k :: q :: Nil :: takeNew(k), n, z)
+        /\ tick(z) /\ before(y, z)
+        /\ (forall f ps d a. licensedUnder(h, f, ps, d) -> shortAt(u, n, f :: ps :: d)
+            -> returns1(f, n, a) -> tick(a) -> before(a, z)))
+proof
+  intro u i isI
+  cases the_new_theorem_beats_the_programs_of_the_previous_theory[u, i] isI
+    as [h p k q old new keeps ticket outside fast scores]
+  cases (each_stage_has_the_matching_fast_bound[S :: i] (next_tick isI))[u]
+    as [hyp current built ready rises bound]
+  cases (evaluates_one_value built new) as [same ignored]
+  cases ready as [valid scoped]
+  rewrite same in valid
+  cases compiling_a_certified_guest_removes_the_checker_and_all_loop_searches[k, q, Nil, takeNew(k), u]
+    valid ticket as [good escapes compile]
+  exists h p k q
+  split { exact old }
+  { split { exact new }
+    { split { exact ticket }
+      { split { exact outside }
+        { split { exact escapes }
+          { intro n isN
+            cases scores[n] isN as [y value isY up prior beats]
+            cases compile[n] isN as [z compact searched isZ wins]
+            have higher := wins value isY
+            exists y z split { exact value }
+            { split { exact isY }
+              { split { exact compact }
+                { split { exact searched }
+                  { split { exact isZ }
+                    { split { exact higher }
+                      { intro f ps d a permit fits ran isA
+                        exact ticks_chain isZ isA isY (beats permit fits ran isA) higher }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
