@@ -7,12 +7,15 @@ import System.Exit (die)
 import Text.Read (readMaybe)
 
 import Binary
+import Climb (climb)
 import Compiler
 import Regrowth (regrowth)
 import Replay (haltTime, replay)
 
 main :: IO ()
 main = getArgs >>= \case
+  ["--climb"] -> summary climb
+  ["--climb", "--table"] -> putStrLn (json climb)
   ["--regrowth"] -> summary regrowth
   ["--regrowth", "--table"] -> putStrLn (json regrowth)
   "--halt" : args -> dispatch Once args
@@ -30,7 +33,8 @@ main = getArgs >>= \case
       _ -> die $ unlines
         [ "usage: px-machine [--table | --replay COUNT LIMIT] FILE STREAM"
         , "       px-machine --halt [--table | --replay LIMIT] FILE ENTRY"
-        , "       px-machine --regrowth [--table]" ]
+        , "       px-machine --regrowth [--table]"
+        , "       px-machine --climb [--table]" ]
       where
         load file entry = do
           src <- Text.readFile file

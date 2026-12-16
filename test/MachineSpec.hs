@@ -1,6 +1,6 @@
 module MachineSpec (tests) where
 
-import Control.Monad (forM, forM_)
+import Control.Monad (forM, forM_, when)
 import Data.Bits (testBit)
 import Data.Either (isLeft)
 import Data.IntSet qualified as Set
@@ -9,9 +9,10 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.IO qualified as Text
 import Test.Tasty (TestTree, testGroup)
-import Test.Tasty.HUnit (Assertion, assertBool, assertFailure, testCase, (@?=))
+import Test.Tasty.HUnit (Assertion, assertBool, assertEqual, assertFailure, testCase, (@?=))
 
 import Binary
+import Climb qualified
 import Compiler
 import HistorySpec qualified
 import Kernel.Code
@@ -203,9 +204,70 @@ checkRegrowth = do
         balances = scanl (\d c -> if c == '(' then d + 1 else d - 1) (1 :: Int) suffix
         (body, rest) = splitAt (length (takeWhile (> 0) balances)) suffix
 
+checkClimb :: Assertion
+checkClimb = do
+  (length m.table, m.output) @?= (78, Halting (46, False))
+  step 0 False @?= (True, R, 1)
+  [q | (q, (z, o)) <- zip [0..] m.table, (_, _, d) <- [z, o], d < 0] @?= [46 :: Int]
+  assertBool "bad climb target" $
+    and [-1 <= d && d < 78 | (z, o) <- m.table, (_, _, d) <- [z, o]]
+  check (0, 0, Set.empty) (entering, fresh, 4, 4)
+  px <- Text.readFile "examples/Shared/BusyBeaver/erased.px" >>= loadFunctions
+  forM_ [0, 1] $ \k -> forM_ [0..8] $ \n ->
+    px "coreCalls" [numeral k, numeral 1, numeral n] >>= complete (entering, outer 0, k, n)
+  px "coreRounds" [numeral 1, numeral 1] >>= complete (done, outer 1, 3, 1)
+  forM_ [0..5] $ \k -> forM_ [0..8] $ \n -> do
+    forM_ [fresh, outer 0, outer 3 ++ "0110"] $ \frames -> do
+      let call = (entering, frames, k, n)
+      check (tape call) $ if k == 0 then (done, frames, 0, n+2)
+                                    else (entering, frames ++ "0", k-1, n)
+      forM_ [1..5] $ \r -> do
+        let pending = (done, frames ++ "0" ++ ones (r+1), k, n)
+        check (tape pending) $ if r == 1 then (done, frames, k+1, n+1)
+                                        else (entering, frames ++ "0" ++ ones r, k, n)
+      when (n > 0) $
+        check (tape (done, frames ++ "0", k, n)) (entering, frames ++ "0" ++ ones (n+1), k, n)
+    when (n > 0) $ do
+      check (tape (done, fresh, k, n)) (entering, outer (n-1), n, n)
+      forM_ [1..6] $ \r ->
+        check (tape (done, outer r, k, n)) (entering, outer (r-1), n, n)
+    let (end, _, _) = run False 100 (tape (done, outer 0, k, n))
+    end @?= -1
+  where
+    m = Climb.climb
+    entering = Climb.enter
+    done = Climb.returning
+    fresh = "1001"
+    ones n = replicate n '1'
+    outer n = ones n ++ "01"
+    step q b = (if b then snd else fst) (m.table !! q)
+    tape :: (Int, String, Int, Int) -> (Int, Int, Set.IntSet)
+    tape (q, frames, k, n) = (q, 0, Set.fromList [i | (i, '1') <- zip [-length prefix..] bits])
+      where
+        prefix = frames ++ "0" ++ ones k
+        bits = prefix ++ "10" ++ ones n
+    run :: Bool -> Int -> (Int, Int, Set.IntSet) -> (Int, Int, Set.IntSet)
+    run boundary fuel t@(q, x, cells)
+      | q == -1 || fuel == 0 = t
+      | otherwise =
+          let (b, d, next) = step q (Set.member x cells)
+              cells' = (if b then Set.insert else Set.delete) x cells
+              t' = (next, if d == R then x+1 else x-1, cells')
+          in if boundary && (next == entering || next == done) && next /= q
+             then t' else run boundary (fuel-1) t'
+    complete initial expected = do
+      let (q, _, cells) = run False 100000 (tape initial)
+          here = Set.findMax cells
+      q @?= -1
+      numeral (length (takeWhile (`Set.member` cells) [here,here-1..])) @?= expected
+    check start want = do
+      let (q, x, cells) = run True 5000 start
+      assertEqual (show (start, want)) (tape want) (q, 0, Set.map (subtract x) cells)
+
 tests :: TestTree
 tests = testGroup "binary backend"
   [ testCase "regrowth at each bracket boundary" checkRegrowth
+  , testCase "climb at each call and return" checkClimb
   , testCase "stage zero and the initial boop" $
       asPX "def stream = fun i -> i" "stream" [0 .. 7]
   , testCase "pattern matching, shadowing and structural equality" $

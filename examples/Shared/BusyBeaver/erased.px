@@ -1,0 +1,17 @@
+def rec coreCalls = fun k c x ->
+  case c of
+    { S :: j ->
+        let y = case k of
+          { S :: i ->
+              let r = coreCalls i 1 x in S :: coreCalls i r r
+          ; _ -> S :: S :: x }
+        in coreCalls k j y
+    ; _ -> x }
+
+def rec coreRounds = fun count x ->
+  case count of
+    { S :: j -> coreRounds j (coreCalls x 1 x)
+    ; _ -> x }
+
+def coreEntry = fun blank ->
+  let r = coreCalls 4 1 4 in coreRounds r r
