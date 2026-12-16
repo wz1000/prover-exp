@@ -211,7 +211,7 @@ checkClimb = do
   [q | (q, (z, o)) <- zip [0..] m.table, (_, _, d) <- [z, o], d < 0] @?= [50 :: Int]
   assertBool "bad climb target" $
     and [-1 <= d && d < 65 | (z, o) <- m.table, (_, _, d) <- [z, o]]
-  check (0, 0, Set.empty) (entering, fresh, 4, 4)
+  check 19 (0, 0, Set.empty) (entering, fresh, 4, 4)
   px <- Text.readFile "examples/Shared/BusyBeaver/erased.px" >>= loadFunctions
   forM_ [0, 1] $ \k -> forM_ [0..8] $ \n ->
     px "coreCalls" [numeral k, numeral 1, numeral n] >>= complete (entering, outer 0, k, n)
@@ -219,20 +219,25 @@ checkClimb = do
   forM_ [0..5] $ \k -> forM_ [0..8] $ \n -> do
     forM_ [fresh, outer 0, outer 3 ++ "0110"] $ \frames -> do
       let call = (entering, frames, k, n)
-      check (tape call) $ if k == 0 then (done, frames, 0, n+2)
-                                    else (entering, frames ++ "0", k-1, n)
+      if k == 0
+        then check (2*n+8) (tape call) (done, frames, 0, n+2)
+        else check (2*k+4) (tape call) (entering, frames ++ "0", k-1, n)
       forM_ [1..5] $ \r -> do
         let pending = (done, frames ++ "0" ++ ones (r+1), k, n)
-        check (tape pending) $ if r == 1 then (done, frames, k+1, n+1)
-                                        else (entering, frames ++ "0" ++ ones r, k, n)
+        if r == 1
+          then check (2*k+2*n+18) (tape pending) (done, frames, k+1, n+1)
+          else check (2*k+2*n+15) (tape pending) (entering, frames ++ "0" ++ ones r, k, n)
       when (n > 0) $
-        check (tape (done, frames ++ "0", k, n)) (entering, frames ++ "0" ++ ones (n+1), k, n)
+        check (2*n*n+7*n+7+2*k*(n+1)) (tape (done, frames ++ "0", k, n))
+          (entering, frames ++ "0" ++ ones (n+1), k, n)
     when (n > 0) $ do
-      check (tape (done, fresh, k, n)) (entering, outer (n-1), n, n)
+      check (4*n*n+12*n+21+2*k) (tape (done, fresh, k, n)) (entering, outer (n-1), n, n)
       forM_ [1..6] $ \r ->
-        check (tape (done, outer r, k, n)) (entering, outer (r-1), n, n)
-    let (end, _, _) = run False 100 (tape (done, outer 0, k, n))
-    end @?= -1
+        check (2*n*n+5*n+(2*r+10)*k+4*r+29) (tape (done, outer r, k, n))
+          (entering, outer (r-1), n, n)
+    let (steps, (end, _, cells)) = run False 100 (tape (done, outer 0, k, n))
+        (_, _, expected) = tape (done, fresh, k, n)
+    (steps, end, cells) @?= (k+6, -1, expected)
   where
     m = Climb.climb
     entering = Climb.enter
@@ -246,24 +251,27 @@ checkClimb = do
       where
         prefix = frames ++ "0" ++ ones k
         bits = prefix ++ "10" ++ ones n
-    run :: Bool -> Int -> (Int, Int, Set.IntSet) -> (Int, Int, Set.IntSet)
-    run boundary fuel t@(q, x, cells)
-      | q == -1 || fuel == 0 = t
-      | otherwise =
-          let (b, d, next) = step q (Set.member x cells)
-              cells' = (if b then Set.insert else Set.delete) x cells
-              x' = if d == R then x+1 else x-1
-              t' = (next, x', cells')
-              call = next == entering && Set.member x' cells'
-          in if boundary && (call || next == done) && next /= q
-             then t' else run boundary (fuel-1) t'
+    run :: Bool -> Int -> (Int, Int, Set.IntSet) -> (Int, (Int, Int, Set.IntSet))
+    run boundary limit = go 0
+      where
+        go !steps t@(q, x, cells)
+          | q == -1 || steps == limit = (steps, t)
+          | otherwise =
+              let (b, d, next) = step q (Set.member x cells)
+                  cells' = (if b then Set.insert else Set.delete) x cells
+                  x' = if d == R then x+1 else x-1
+                  t' = (next, x', cells')
+                  call = next == entering && Set.member x' cells'
+              in if boundary && (call || next == done) && next /= q
+                 then (steps+1, t') else go (steps+1) t'
     complete initial expected = do
-      let (q, _, cells) = run False 100000 (tape initial)
+      let (_, (q, _, cells)) = run False 100000 (tape initial)
           here = Set.findMax cells
       q @?= -1
       numeral (length (takeWhile (`Set.member` cells) [here,here-1..])) @?= expected
-    check start want = do
-      let (q, x, cells) = run True 5000 start
+    check cost start want = do
+      let (steps, (q, x, cells)) = run True 5000 start
+      assertEqual (show (start, want)) cost steps
       assertEqual (show (start, want)) (tape want) (q, 0, Set.map (subtract x) cells)
 
 tests :: TestTree
