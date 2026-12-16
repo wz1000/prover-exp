@@ -1049,6 +1049,8 @@ tests =
             "the_short_leader_is_available_to_the_proof_race"
         , rests theories "theories/Base/BusyBeaver/powers.px"
             "two_more_levels_of_pairing_reach_an_exponential_fast_index"
+        , rests theories "theories/Base/BusyBeaver/nodetrials.px"
+            "all_trials_at_a_node_return"
         , testCase "a two-fork shortcut runs its full certificate" $ do
             driver <- theories "theories/Base/BusyBeaver/packed.px"
             let call name = Recheck.answer ticketBudget (driver.context.globals Map.! name)

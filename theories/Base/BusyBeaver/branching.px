@@ -1,0 +1,88 @@
+import ladder
+import ../../Shared/Ordinals/allinputs
+
+def rec assembleClaims = fun s a t ->
+  case s of { make :: cut :: u ->
+    case t of
+      { i :: rest ->
+          if isNumber i then
+            case cut (a :: i) of
+              { b :: _ -> And (assembleClaims s b rest) (totalFormula (make (s :: b)))
+              ; _ -> Equal (Const Nil) (Const Nil) }
+          else And (assembleClaims s a i) (assembleClaims s a rest)
+      ; _ -> Equal (Const Nil) (Const Nil) } }
+
+def useClaims = fun frame request ->
+  case frame of { s :: a ->
+    case request of
+      { (Nil :: t :: packet) :: x ->
+          makeStage (assembleClaims s a t) (packet :: x)
+      ; _ -> 0 } }
+
+def directCall = fun frame x ->
+  case frame of { s :: a ->
+    case s of { make :: cut :: u ->
+      if isNumber x then case cut (a :: x) of
+        { b :: _ -> make (s :: b) (S :: x)
+        ; _ -> S :: x }
+      else 0 } }
+
+def tryAt = fun frame request ->
+  case request of { t :: x ->
+    if t == Nil then directCall frame x else useClaims frame request }
+
+def atNode = fun frame x ->
+  case frame of { (make :: cut :: u) :: a ->
+    let g = tryAt frame in
+    if isNumber x then amplifyChallenge g (Nil :: u) x else race g [x] x }
+
+def makeNode = fun frame x -> atNode frame x
+
+notation system(c, u) := makeNode :: c :: u
+notation node(c, u, a) := Clo [system(c, u) :: a] code[x, frame](atNode frame x)
+notation trialsAt(c, u, a) :=
+  Clo [system(c, u) :: a] code[request, frame](
+    case request of { t :: x ->
+      if t == Nil then directCall frame x else useClaims frame request })
+notation bundle(t, f, ps, d) := Nil :: t :: f :: ps :: d
+
+define builds(c, u, a, t, h) := returns3(assembleClaims, system(c, u), a, t, h)
+define admits(c, u, a, t, f, ps, d) :=
+  exists h. builds(c, u, a, t, h) /\ licensedUnder(h, f, ps, d)
+define certifiedAt(c, u, a, f) := exists t ps d. admits(c, u, a, t, f, ps, d)
+
+theorem constructing_a_node :
+  forall c u a. returns1(makeNode, system(c, u) :: a, node(c, u, a))
+proof
+  intro c u a evaluate
+qed
+
+theorem constructing_the_trials_at_a_node :
+  forall c u a. returns1(tryAt, system(c, u) :: a, trialsAt(c, u, a))
+proof
+  intro c u a evaluate
+qed
+
+theorem taking_one_branch_adjoins_its_totality_claim :
+  forall c u a i b t h. tick(i) -> returns1(c, a :: i, [b]) -> builds(c, u, b, t, h)
+    -> builds(c, u, a, i :: t, withClaim(h, node(c, u, b)))
+proof
+  intro c u a i b t h isI edge built
+  cases edge as [fuel run] symex run depth 1
+  evaluate
+qed
+
+theorem conjoining_two_ready_hypotheses :
+  forall h k. readyStage(h) -> readyStage(k) -> readyStage(And h k)
+proof
+  intro h k one two
+  cases one as [validH scopedH]
+  cases two as [validK scopedK]
+  cases validH as [formH truthH]
+  cases validK as [formK truthK]
+  split
+  { split { evaluate }
+    { exact both_true_make_a_true_conjunction formH formK truthH truthK }
+  }
+  { evaluate }
+qed

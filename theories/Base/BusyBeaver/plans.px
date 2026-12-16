@@ -1,0 +1,49 @@
+import branching
+
+define allPlans(c, u, a) :=
+  forall t. exists h. builds(c, u, a, t, h) /\ readyStage(h)
+
+define lowerTotal(m, l, c, u, a) :=
+  forall b. returns1(m, b, True) -> returns2(l, b, a, True) -> everywhere(node(c, u, b))
+
+theorem every_finite_choice_of_lower_claims_is_ready :
+  forall m l c u. anOrder(m, l) -> expandsBy(m, l, c) ->
+    forall a. returns1(m, a, True) -> lowerTotal(m, l, c, u, a) -> allPlans(c, u, a)
+proof
+  intro m l c u order expands
+  cases order as [answers compares chain]
+  have all : forall t a. returns1(m, a, True) -> lowerTotal(m, l, c, u, a) ->
+    exists h. builds(c, u, a, t, h) /\ readyStage(h) {
+    intro t
+    induction t as i rest forI forRest
+    { intro a valid belowA
+      exists startStage() split { evaluate } { exact the_initial_stage_is_ready }
+    }
+    { intro a valid belowA
+      cases isNumber_always_returns[i] as [flag tested]
+      by_cases flag = True as yes
+      { rewrite yes in tested
+        cases expands[a, i] valid tested as [b edge member less]
+        { symex h depth 1
+          exists startStage() split { evaluate } { exact the_initial_stage_is_ready }
+        }
+        { have belowB : lowerTotal(m, l, c, u, b) {
+            intro z isZ prior
+            exact belowA[z] isZ (chain[z, b, a] prior less)
+          }
+          cases forRest[b] member belowB as [hyp built ready]
+          exists withClaim(hyp, node(c, u, b))
+          split { exact taking_one_branch_adjoins_its_totality_claim tested edge built }
+            { exact adjoining_a_total_program_preserves_truth ready (belowA[b] member less) }
+        }
+      }
+      { cases forI[a] valid belowA as [leftHyp first leftReady]
+        cases forRest[a] valid belowA as [rightHyp second rightReady]
+        exists (And leftHyp rightHyp)
+        split { evaluate } { exact conjoining_two_ready_hypotheses leftReady rightReady }
+      }
+    }
+  }
+  intro a valid belowA t
+  exact all[t, a] valid belowA
+qed

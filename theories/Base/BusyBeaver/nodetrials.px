@@ -1,0 +1,66 @@
+import plans
+
+theorem an_accepted_ticket_runs_at_its_node :
+  forall c u a t f ps d x y. admits(c, u, a, t, f, ps, d) -> returns1(f, x, y) ->
+    returns1(trialsAt(c, u, a), bundle(t, f, ps, d) :: x, y)
+proof
+  intro c u a t f ps d x y accepted answer
+  cases accepted as [h built permit]
+  have ran := a_program_proved_total_under_the_hypothesis_runs permit answer
+  cases ran as [fuel call] symex call depth 1 evaluate
+qed
+
+theorem the_empty_ticket_runs_the_selected_child :
+  forall c u a n b y. tick(n) -> returns1(c, a :: n, [b]) -> returns1(node(c, u, b), S :: n, y)
+    -> returns1(trialsAt(c, u, a), Nil :: n, y)
+proof
+  intro c u a n b y isN cut answer
+  cases cut as [level compute] symex compute depth 1
+  cases answer as [fuel call] symex call depth 1 evaluate
+qed
+
+theorem every_nonempty_ticket_returns :
+  forall c u a. allPlans(c, u, a) -> forall t x. not (t = Nil)
+    -> exists y. returns1(trialsAt(c, u, a), t :: x, y)
+proof
+  intro c u a ready t x nonempty
+  cases a_tree_is_a_pair_or_not[t] as [tag rest pair]
+  { rewrite pair
+    by_cases tag = Nil as yes
+    { rewrite yes
+      cases a_tree_is_a_pair_or_not[rest] as [plan packet parts]
+      { rewrite parts
+        cases ready[plan] as [hyp built valid scoped]
+        cases (a_true_hypothesis_gives_a_total_family valid)[packet, x] as [y ran]
+        cases ran as [fuel call] symex call depth 1
+        exists y evaluate
+      }
+      { exists 0 evaluate }
+    }
+    { exists 0 evaluate }
+  }
+  { exists 0 evaluate }
+qed
+
+theorem all_trials_at_a_node_return :
+  forall m l c u a. anOrder(m, l) -> expandsBy(m, l, c) ->
+    returns1(m, a, True) -> lowerTotal(m, l, c, u, a) -> allGuestsReturn(trialsAt(c, u, a))
+proof
+  intro m l c u a order expands valid prior t x
+  by_cases t = Nil as empty
+  { rewrite empty
+    cases isNumber_always_returns[x] as [flag tested]
+    by_cases flag = True as yes
+    { rewrite yes in tested
+      cases expands[a, x] valid tested as [b edge member less]
+      { symex h depth 1 exists (S :: x) evaluate }
+      { cases (prior[b] member less)[S :: x] as [y answer]
+        exists y exact the_empty_ticket_runs_the_selected_child tested edge answer
+      }
+    }
+    { exists 0 evaluate }
+  }
+  { have ready := (every_finite_choice_of_lower_claims_is_ready[m, l, c, u] order expands)[a] valid prior
+    exact (every_nonempty_ticket_returns ready)[t, x] empty
+  }
+qed
