@@ -1,0 +1,115 @@
+import forest
+
+def isForest = fun a -> if a == ForestLimit then True else isOrdinal a
+def beforeForest = fun b a -> if b == ForestLimit then False else if a == ForestLimit then True else precedes b a
+
+theorem an_ordinal_is_a_forest : forall a. ordinal(a) -> returns1(isForest, a, True)
+proof
+  intro a valid
+  by_cases a = ForestLimit as root
+  { rewrite root evaluate }
+  { evaluate }
+qed
+
+theorem no_ordinal_is_the_two_row_seed : forall a. ordinal(a) -> not (a = ForestLimit)
+proof
+  intro a valid same rewrite same in valid
+  have no : returns1(isOrdinal, ForestLimit, False) { evaluate }
+  have impossible := evaluates_one_value valid no
+  contradiction
+qed
+
+theorem the_forest_order_is_transitive :
+  forall a b c. returns2(beforeForest, a, b, True) -> returns2(beforeForest, b, c, True)
+    -> returns2(beforeForest, a, c, True)
+proof
+  intro a b c first second
+  cases first as [fuel run] symex run depth 6 opaque precedes
+  { cases second as [level tested] symex tested depth 6 opaque precedes }
+  { have ab : below(a, b) { evaluate }
+    cases second as [level tested] symex tested depth 6 opaque precedes
+    { evaluate }
+    { have bc : below(b, c) { evaluate }
+      have ac := below_is_transitive ab bc
+      evaluate
+    }
+  }
+qed
+
+theorem the_forests_form_an_order : anOrder(isForest, beforeForest)
+proof
+  split
+  { intro a cases isOrdinal_returns[a] as [v tested]
+    evaluate_by_cases closed isForest
+  }
+  { split
+    { intro a b cases precedes_returns[b, a] as [v tested]
+      evaluate_by_cases closed beforeForest
+    }
+    { exact the_forest_order_is_transitive }
+  }
+qed
+
+theorem the_ordinary_order_extends_to_forests :
+  forall a b. ordinal(a) -> ordinal(b) -> below(a, b) -> returns2(beforeForest, a, b, True)
+proof
+  intro a b isA isB order
+  have low := no_ordinal_is_the_two_row_seed isA
+  have high := no_ordinal_is_the_two_row_seed isB
+  evaluate
+qed
+
+theorem induction_through_the_two_row_seed : inductionAlong(isForest, beforeForest)
+proof
+  intro f props advance
+  have step : progressiveAlong(isOrdinal, precedes, f) {
+    intro a isA prior
+    have proper := no_ordinal_is_the_two_row_seed isA
+    apply advance[a] (an_ordinal_is_a_forest isA)
+    intro b isB under
+    cases under as [fuel run] symex run depth 6 opaque precedes
+    have lower : ordinal(b) {
+      cases isB as [time tested] symex tested depth 5 opaque isOrdinal evaluate
+    }
+    have order : below(b, a) { evaluate }
+    exact prior[b] lower order
+  }
+  have all := induction_along_the_notations_below_epsilon_zero[f] props step
+  intro a isA
+  apply advance[a] isA
+  intro b isB under
+  have proper : not (b = ForestLimit) {
+    intro same
+    have no : returns2(beforeForest, ForestLimit, a, False) { evaluate }
+    rewrite same in under
+    have impossible := evaluates_one_value under no contradiction
+  }
+  have ok : ordinal(b) {
+    cases isB as [time tested] symex tested depth 5 opaque isOrdinal evaluate
+  }
+  exact all[b] ok
+qed
+
+theorem forest_cut_descends_including_at_the_limit :
+  expandsBy(isForest, beforeForest, forestCut)
+proof
+  intro a i isA isI
+  by_cases a = ForestLimit as root
+  { rewrite root
+    cases the_two_row_seed_expands_to_an_ordinal[i] as [b towerB isB cut]
+    have proper := no_ordinal_is_the_two_row_seed isB
+    right exists b split { exact cut }
+    { split { exact an_ordinal_is_a_forest isB } { evaluate } }
+  }
+  { have valid : ordinal(a) {
+      cases isA as [fuel ran] symex ran depth 5 opaque isOrdinal evaluate
+    }
+    cases the_forest_expansion_strictly_descends[a, i] valid isI as [b cut isB lower]
+    { left exists b exact h }
+    { right exists b split { exact cut }
+      { split { exact an_ordinal_is_a_forest isB }
+        { exact the_ordinary_order_extends_to_forests isB valid lower }
+      }
+    }
+  }
+qed

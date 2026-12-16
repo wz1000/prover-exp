@@ -903,6 +903,8 @@ tests =
             "induction_for_totality_on_arbitrary_trees"
         , rests theories "theories/Shared/Ordinals/forest.px"
             "the_two_row_seed_at_two_produces_omega_to_the_omega"
+        , rests theories "theories/Shared/Ordinals/forestlimit.px"
+            "forest_cut_descends_including_at_the_limit"
         , rests theories "theories/Shared/BusyBeaver/balanced.px"
             "a_balanced_description_doubles_the_number_of_leaves_at_each_height"
         , rests
