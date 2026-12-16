@@ -911,6 +911,8 @@ tests =
             "the_raw_and_forest_seed_agree_up_to_zero_padding"
         , rests theories "theories/Shared/Ordinals/matrixlimit.px"
             "the_matrix_limit_at_seven_is_the_eight_row_seed"
+        , rests theories "theories/Shared/BusyBeaver/matrixcore.px"
+            "entering_the_diagonal_saves_a_return_to_the_limit"
         , rests theories "theories/Shared/BusyBeaver/forestgrowth.px"
             "the_two_row_diagonal_beats_hardy_at_epsilon_zero"
         , rests theories "theories/Shared/BusyBeaver/balanced.px"

@@ -1,0 +1,58 @@
+import ../Ordinals/matrixlimit
+
+-- A numeral frame repeats a race. Again takes its count from the result.
+def rec runMatrix = fun stack n ->
+  case stack of
+    { S :: rest -> runMatrix rest (S :: n)
+    ; (a :: Again) :: rest -> runMatrix ((a :: n) :: rest) n
+    ; (a :: S :: k) :: rest ->
+        let back = (a :: k) :: rest in
+        case matrixStep (a :: n) of
+          { b :: _ -> runMatrix ((b :: 1) :: (b :: Again) :: S :: back) (S :: n)
+          ; _ -> runMatrix back (S :: S :: n) }
+    ; _ :: rest -> runMatrix rest n
+    ; _ -> n }
+
+def matrixCore = fun a n -> runMatrix [a :: 1, a :: Again] n
+def matrixCoreEntry = fun n -> matrixCore MatrixLimit n
+
+theorem the_terminal_matrix_race_adds_two :
+  forall n. returns2(runMatrix, [Nil :: 1], n, S :: S :: n)
+proof
+  intro n evaluate
+qed
+
+theorem a_frame_takes_the_previous_result_as_its_count :
+  forall a rest n z. returns2(runMatrix, (a :: n) :: rest, n, z) ->
+    returns2(runMatrix, (a :: Again) :: rest, n, z)
+proof
+  intro a rest n z ran evaluate
+qed
+
+theorem a_matrix_race_saves_the_parent_and_calls_the_child :
+  forall a n b k rest z. returns1(matrixStep, a :: n, [b]) ->
+    returns2(runMatrix, (b :: 1) :: (b :: Again) :: S :: (a :: k) :: rest, S :: n, z) ->
+    returns2(runMatrix, (a :: S :: k) :: rest, n, z)
+proof
+  intro a n b k rest z branch ran
+  cases branch as [fuel cut] symex cut depth 1
+  evaluate
+qed
+
+theorem the_terminal_matrix_program_at_zero_returns_six :
+  returns2(matrixCore, Nil, 0, 6)
+proof
+  evaluate
+qed
+
+theorem entering_the_diagonal_saves_a_return_to_the_limit :
+  forall n b z. returns1(matrixSeed, S :: n, b) ->
+    returns2(runMatrix, [b :: 1, b :: Again, S, MatrixLimit :: 0, MatrixLimit :: Again], S :: n, z) ->
+    returns1(matrixCoreEntry, n, z)
+proof
+  intro n b z seed rest
+  have branch : returns1(matrixStep, MatrixLimit :: n, [b]) { evaluate }
+  have initial := a_matrix_race_saves_the_parent_and_calls_the_child
+    [MatrixLimit, n, b, 0, [MatrixLimit :: Again], z] branch rest
+  evaluate
+qed
