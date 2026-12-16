@@ -8,6 +8,7 @@ import Text.Read (readMaybe)
 
 import Binary
 import Climb (climb)
+import Clock qualified
 import Compiler
 import Matrix qualified
 import Regrowth (regrowth)
@@ -19,6 +20,8 @@ main = getArgs >>= \case
   ["--matrix", "--table"] -> putStrLn (json Matrix.machine)
   ["--climb"] -> summary climb
   ["--climb", "--table"] -> putStrLn (json climb)
+  ["--clock"] -> summary Clock.machine
+  ["--clock", "--table"] -> putStrLn (json Clock.machine)
   ["--regrowth"] -> summary regrowth
   ["--regrowth", "--table"] -> putStrLn (json regrowth)
   "--halt" : args -> dispatch Once args
@@ -38,6 +41,7 @@ main = getArgs >>= \case
         , "       px-machine --halt [--table | --replay LIMIT] FILE ENTRY"
         , "       px-machine --regrowth [--table]"
         , "       px-machine --climb [--table]"
+        , "       px-machine --clock [--table]"
         , "       px-machine --matrix [--table]" ]
       where
         load file entry = do

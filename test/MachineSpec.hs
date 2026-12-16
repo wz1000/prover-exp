@@ -13,6 +13,7 @@ import Test.Tasty.HUnit (Assertion, assertBool, assertEqual, assertFailure, test
 
 import Binary
 import Climb qualified
+import ClockSpec qualified
 import Compiler
 import HistorySpec qualified
 import Kernel.Code
@@ -279,6 +280,7 @@ tests :: TestTree
 tests = testGroup "binary backend"
   [ testCase "regrowth at each bracket boundary" checkRegrowth
   , testCase "climb at each call and return" checkClimb
+  , ClockSpec.tests loadFunctions
   , MatrixSpec.tests
   , testCase "stage zero and the initial boop" $
       asPX "def stream = fun i -> i" "stream" [0 .. 7]
