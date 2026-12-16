@@ -1,0 +1,80 @@
+import nodetrials
+import ../../Shared/Ordinals/indexed
+
+def nodeProgram = fun s a -> makeNode (s :: a)
+notation programs(c, u) := Clo [system(c, u)] code[a, s](makeNode (s :: a))
+
+theorem building_the_indexed_program :
+  forall c u. returns1(nodeProgram, system(c, u), programs(c, u))
+proof
+  intro c u evaluate
+qed
+
+theorem selecting_a_node :
+  forall c u a. returns1(programs(c, u), a, node(c, u, a))
+proof
+  intro c u a evaluate
+qed
+
+theorem the_numerical_argument_uses_the_node_trials :
+  forall c u a n z. tick(n) -> returns3(amplifyChallenge, trialsAt(c, u, a), Nil :: u, n, z)
+    -> returns1(node(c, u, a), n, z)
+proof
+  intro c u a n z isN ran
+  have setup := constructing_the_trials_at_a_node[c, u, a]
+  evaluate
+qed
+
+theorem a_node_with_total_trials_is_total :
+  forall c u a. allGuestsReturn(trialsAt(c, u, a)) -> everywhere(node(c, u, a))
+proof
+  intro c u a safe x
+  cases isNumber_always_returns[x] as [flag tested]
+  by_cases flag = True as yes
+  { rewrite yes in tested
+    cases the_first_result_can_set_the_number_of_future_challenges[trialsAt(c, u, a), Nil :: u, x]
+      safe tested as [r z first best many ran isZ later]
+    exists z exact the_numerical_argument_uses_the_node_trials tested ran
+  }
+  { cases the_race_beats_every_numeric_result[trialsAt(c, u, a), [x], x] safe
+      as [r ran isR up beats]
+    have setup := constructing_the_trials_at_a_node[c, u, a]
+    exists r evaluate
+  }
+qed
+
+theorem induction_justifies_every_node :
+  forall m l c u. anOrder(m, l) -> inductionAlong(m, l) -> expandsBy(m, l, c) ->
+    forall a. returns1(m, a, True) -> everywhere(node(c, u, a))
+proof
+  intro m l c u order along expands
+  have step : forall a. returns1(m, a, True) ->
+      (forall b. returns1(m, b, True) -> returns2(l, b, a, True) -> returnsAtIndex(programs(c, u), b))
+      -> returnsAtIndex(programs(c, u), a) {
+    intro a valid beforeA
+    have prior : lowerTotal(m, l, c, u, a) {
+      intro b member lower
+      cases indexed_totality_can_be_used_after_the_first_call (selecting_a_node[c, u, b])
+        as [to from]
+      exact to (beforeA[b] member lower)
+    }
+    cases indexed_totality_can_be_used_after_the_first_call (selecting_a_node[c, u, a])
+      as [to from]
+    exact from (a_node_with_total_trials_is_total (all_trials_at_a_node_return order expands valid prior))
+  }
+  intro a valid
+  cases indexed_totality_can_be_used_after_the_first_call (selecting_a_node[c, u, a]) as [to from]
+  exact to ((induction_for_totality_on_arbitrary_trees[m, l, programs(c, u)] along step)[a] valid)
+qed
+
+theorem every_stage_has_sound_claims_and_total_trials :
+  forall m l c u a. anOrder(m, l) -> inductionAlong(m, l) -> expandsBy(m, l, c) ->
+    returns1(m, a, True) -> allPlans(c, u, a) /\ allGuestsReturn(trialsAt(c, u, a))
+proof
+  intro m l c u a order along expands valid
+  have prior : lowerTotal(m, l, c, u, a) {
+    intro b member lower exact (induction_justifies_every_node[m, l, c, u] order along expands)[b] member
+  }
+  split { exact (every_finite_choice_of_lower_claims_is_ready[m, l, c, u] order expands)[a] valid prior }
+    { exact all_trials_at_a_node_return order expands valid prior }
+qed

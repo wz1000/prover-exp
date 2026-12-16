@@ -1053,6 +1053,8 @@ tests =
             "two_more_levels_of_pairing_reach_an_exponential_fast_index"
         , rests theories "theories/Base/BusyBeaver/nodetrials.px"
             "all_trials_at_a_node_return"
+        , rests theories "theories/Base/BusyBeaver/nodetotal.px"
+            "every_stage_has_sound_claims_and_total_trials"
         , testCase "a two-fork shortcut runs its full certificate" $ do
             driver <- theories "theories/Base/BusyBeaver/packed.px"
             let call name = Recheck.answer ticketBudget (driver.context.globals Map.! name)
