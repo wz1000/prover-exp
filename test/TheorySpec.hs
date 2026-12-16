@@ -1006,6 +1006,25 @@ tests =
             "the_reflection_diagonal_escapes_every_fixed_depth_and_stage"
         , rests theories "theories/Shared/BusyBeaver/reflectionsearch.px"
             "the_reflection_diagonal_eliminates_every_catalogue"
+        , rests theories "theories/Shared/BusyBeaver/reflectionbound.px"
+            "the_reflection_diagonal_beats_omega_to_omega"
+        , testCase "omega powers agree with the two-rank hierarchy" $ do
+            driver <- theories "theories/Shared/BusyBeaver/reflectionbound.px"
+            let call = Recheck.answer budget
+                run name = call (driver.context.globals Map.! name)
+                power k n = run "omegaPower" (numeral k) >>= (\f -> call f (numeral n))
+                block i h n = do
+                  row <- run "blockCalls" (numeral i :. numeral h)
+                  once <- call row (numeral 1)
+                  call once (numeral n)
+            forM_ [0..2] $ \n -> do
+              power 0 n @?= Right (numeral (2*n + 1))
+              power 1 n @?= block 1 0 n
+            power 1 2 @?= Right (numeral 23)
+            forM_ [0,1] $ \n -> do
+              power 2 n @?= run "atOmegaSquared" (numeral n)
+              run "omegaToOmega" (numeral n) @?= power n n
+            forM_ [1..5] $ \k -> power k 1 @?= Right (numeral 3)
         , testCase "lifting a loop progression builds new operations" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectionsearch.px"
             let call = Recheck.answer budget

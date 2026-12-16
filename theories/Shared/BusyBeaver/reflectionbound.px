@@ -1,0 +1,217 @@
+import reflection
+import loopbound
+
+def finiteStep = fun p n -> runLoops (p :: Height :: 0) (S :: n) n
+def finiteMaker = fun p -> Clo [p] (App (App (Quote finiteStep) (Var 1)) (Var 0))
+
+def atLimit = fun task n -> case task of { op :: p -> buildStages op p n n }
+def makeLimit = fun op p -> Clo [op :: p] (App (App (Quote atLimit) (Var 1)) (Var 0))
+def liftLimit = fun op -> Clo [op] (App (App (Quote makeLimit) (Var 1)) (Var 0))
+
+notation finiteSuccessor(p) := Clo [p] code[n, p](finiteStep p n)
+notation limitStep(op, p) := Clo [op :: p] code[n, task](atLimit task n)
+notation limiting(op) := Clo [op] code[p, op](makeLimit op p)
+
+def omegaPower = fun k n -> buildStages liftLimit finiteMaker k firstScore n
+def omegaToOmega = fun n -> omegaPower n n
+
+define coveredMap(p, q) :=
+  forall n m. tick(n) -> tick(m) -> byTick(n, m) -> exists x y.
+    returns1(p, n, x) /\ tick(x) /\ returns1(q, m, y) /\ tick(y) /\ byTick(x, y)
+
+define coversHierarchy(small, big) :=
+  progression(big) /\ (forall p q. risingMap(q) -> coveredMap(p, q)
+    -> exists a b. returns1(small, p, a) /\ returns1(big, q, b) /\ risingMap(b) /\ coveredMap(a, b))
+
+theorem a_bounded_map_stays_bounded_under_iteration :
+  forall i. tick(i) -> forall p q n m. risingMap(q) -> coveredMap(p, q)
+    -> tick(n) -> tick(m) -> byTick(n, m) -> exists x y.
+      returns3(runLoops, fullLoop(p, 0), i, n, x) /\ tick(x)
+        /\ returns3(runLoops, fullLoop(q, 0), i, m, y) /\ tick(y) /\ byTick(x, y)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI p q n m good bound isN isM le
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists n m split { evaluate }
+    { split { exact isN } { split { evaluate } { split { exact isM } { exact le } } } }
+  }
+  { intro isI p q n m good bound isN isM le
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases bound[n, m] isN isM le as [lo hi first isLo second isHi order]
+    cases (ih prior) good bound isLo isHi order as [leftOut rightOut slow isU fast isV lower]
+    cases first as [cost call] symex call depth 1
+    cases second as [amount ran] symex ran depth 1
+    exists leftOut rightOut split { evaluate }
+    { split { exact isU } { split { evaluate } { split { exact isV } { exact lower } } } }
+  }
+qed
+
+theorem a_fork_covers_the_fast_growing_successor :
+  coversHierarchy(finiteMaker, forkMaker)
+proof
+  split { exact the_fork_starts_a_progression }
+  { intro p q good bound
+    cases the_composition_is_between_successive_rounds good good as [other fast compare]
+    exists finiteSuccessor(p) composeLeaves(q, q) split { evaluate }
+    { split { evaluate } { split { exact fast }
+      { intro n m isN isM le
+        cases good as [rises mono]
+        cases rises[m] isM as [r ran isR up]
+        have earlier := no_greater_then_below isN isM isR le up
+        have room := after_what_is_before isN isR earlier
+        have start : byTick(n, r) { right exact earlier }
+        cases (a_bounded_map_stays_bounded_under_iteration[S :: n] (next_tick isN)) good bound isN isR start
+          as [x y small isX big isY lower]
+        have sim := (the_complete_tree_is_monotone[0] first_tick) good
+        have same : byTick(r, r) { left reflexivity }
+        cases (more_iterations_preserve_the_bound[S :: n] (next_tick isN)) sim isR isR isR room same
+          as [u v short isU later long isV after upper]
+        rewrite (evaluates_one_value short big) in upper
+        have step := the_paired_leaf_takes_one_step isM ran isR up long isV after
+        exists x (S :: v) split { evaluate } { split { exact isX }
+          { split { exact an_empty_counter_returns_the_seed_value fast isM step }
+            { split { exact next_tick isV }
+              { right exact through_then_before isX isV (ticks_compose isX isY isV lower upper) }
+            }
+          }
+        }
+      }
+    } }
+  }
+qed
+
+theorem hierarchy_coverage_iterates :
+  forall i. tick(i) -> forall small big p q. coversHierarchy(small, big)
+    -> risingMap(q) -> coveredMap(p, q) -> exists a b.
+      returns3(buildStages, small, p, i, a) /\ returns3(buildStages, big, q, i, b)
+        /\ risingMap(b) /\ coveredMap(a, b)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI small big p q covers good bound
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists p q split { evaluate } { split { evaluate } { split { exact good } { exact bound } } }
+  }
+  { intro isI small big p q covers good bound
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) covers good bound as [lo hi first second valid earlier]
+    cases covers as [steps higher]
+    cases higher valid earlier as [slow fast next last safe above]
+    exists slow fast split { exact extending_a_progression_by_one_stage first next }
+    { split { exact extending_a_progression_by_one_stage second last }
+      { split { exact safe } { exact above } }
+    }
+  }
+qed
+
+theorem lifting_covers_a_limit_with_the_standard_input_index :
+  forall small big. coversHierarchy(small, big) -> coversHierarchy(limiting(small), lifting(big))
+proof
+  intro small big covers
+  cases covers as [steps higher]
+  have raisedSteps := a_progression_can_be_raised_to_a_new_progression steps
+  split { exact raisedSteps }
+  { intro p q good bound
+    have made := the_lift_builds_the_raised_program[big, q]
+    cases raisedSteps good as [out created valid order]
+    rewrite (evaluates_one_value created made) in valid
+    exists limitStep(small, p) raised(big, q)
+    split { evaluate } { split { exact made } { split { exact valid }
+      { intro n m isN isM le
+        cases (hierarchy_coverage_iterates[n] isN) covers good bound
+          as [a b built compiled safe lower]
+        cases lower[n, m] isN isM le as [x y ran isX called isY previous]
+        have room : byTick(n, S :: m) { right exact through_then_before isN isM le }
+        cases the_raised_program_beats_every_stage_within_its_input_budget steps good isN isM room compiled
+          as [old z first isOld last isZ gain]
+        rewrite (evaluates_one_value first called) in gain
+        cases ran as [cost call] symex call depth 1
+        exists x z split { evaluate } { split { exact isX }
+          { split { exact last }
+            { split { exact isZ }
+              { right exact no_greater_then_below isX isY isZ previous gain }
+            }
+          }
+        }
+      }
+    } }
+  }
+qed
+
+theorem every_power_of_omega_is_covered_at_its_depth :
+  forall k. tick(k) -> exists small big.
+    returns3(buildStages, liftLimit, finiteMaker, k, small) /\ layer(k, big) /\ coversHierarchy(small, big)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro isK
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    exists finiteMaker forkMaker
+    split { evaluate } { split { evaluate } { exact a_fork_covers_the_fast_growing_successor } }
+  }
+  { intro isK
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases ih prior as [small big first second covers]
+    exists limiting(small) lifting(big)
+    split { evaluate } { split { exact the_next_layer_is_a_lift second }
+      { exact lifting_covers_a_limit_with_the_standard_input_index covers } }
+  }
+qed
+
+theorem the_recorded_successor_covers_successor :
+  coveredMap(firstScore, doubleLeaf())
+proof
+  intro n m isN isM le
+  have plus := recording_successor_adds_two isM
+  exists (S :: n) (S :: S :: m) split { evaluate } { split { exact next_tick isN }
+    { split { evaluate } { split { exact next_tick (next_tick isM) }
+      { right exact through_then_before (next_tick isN) (next_tick isM) (by_tick_on_successors[n, m] le) }
+    } }
+  }
+qed
+
+theorem reflection_beats_every_power_that_fits :
+  forall n k. tick(n) -> tick(k) -> byTick(k, S :: n) -> exists x z.
+    returns2(omegaPower, k, n, x) /\ tick(x) /\ returns2(reflectionDiagonal, doubleLeaf(), n, z)
+      /\ tick(z) /\ before(x, z)
+proof
+  intro n k isN isK fits
+  cases every_power_of_omega_is_covered_at_its_depth isK as [small big built made steps covers]
+  have good := the_double_leaf_is_a_rising_map
+  cases covers good the_recorded_successor_covers_successor as [p q first second valid bound]
+  have same : byTick(n, n) { left reflexivity }
+  cases bound[n, n] isN isN same as [x y ran isX called isY le]
+  have zero : returns3(buildStages, big, doubleLeaf(), 0, doubleLeaf()) { evaluate }
+  have room := by_tick_on_successors[0, n] (zero_is_an_available_cutoff isN)
+  cases the_reflection_diagonal_escapes_every_fixed_depth_and_stage good isK (next_tick first_tick)
+    isN fits room made (extending_a_progression_by_one_stage zero second)
+    as [beforeLast z previous validY last isZ gain]
+  rewrite (evaluates_one_value previous called) in gain
+  cases first as [cost generate] symex generate depth 1
+  cases ran as [fuel call] symex call depth 1
+  exists x z split { evaluate } { split { exact isX } { split { exact last }
+    { split { exact isZ } { exact no_greater_then_below isX isY isZ le gain } }
+  } }
+qed
+
+theorem the_reflection_diagonal_beats_omega_to_omega :
+  forall n. tick(n) -> exists x y z. returns1(omegaToOmega, n, x)
+    /\ returns2(omegaPower, S :: n, n, y) /\ returns2(reflectionDiagonal, doubleLeaf(), n, z)
+    /\ tick(x) /\ tick(y) /\ tick(z) /\ before(x, z) /\ before(y, z)
+proof
+  intro n isN
+  have fits : byTick(n, S :: n) { right exact before_next isN }
+  have same : byTick(S :: n, S :: n) { left reflexivity }
+  cases reflection_beats_every_power_that_fits isN isN fits as [x z atN isX ran isZ first]
+  cases reflection_beats_every_power_that_fits isN (next_tick isN) same as [y w next isY called isW second]
+  rewrite (evaluates_one_value called ran) in second
+  exists x y z split { evaluate } { split { exact next } { split { exact ran }
+    { split { exact isX } { split { exact isY } { split { exact isZ }
+      { split { exact first } { exact second } }
+    } } }
+  } }
+qed
