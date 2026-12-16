@@ -4,8 +4,7 @@ import generator
 define holdsHere(h) := shaped(h) /\ trueIn(Nil, Nil, h)
 
 define licensedUnder(h, f, ps, d) :=
-  returns1(checkBase, [ps, d], Proved Nil (Imp h totalClaim(f)))
-  /\ (exists m. returns1(selectLevel, [ps, d], Some m) /\ levelWithin(m, 0))
+  licensedBy(checkBase, selectLevel, levelAtMost, h, f, ps, d)
 
 def underHypothesis = fun h request ->
   case request of

@@ -1,13 +1,7 @@
 import ../Reflection/levels
 import ../../Shared/Checking/checker
 import ../../Shared/BusyBeaver/race
-
-notation testCall(f) :=
-  Pair (Const App) (Pair (Const (Quote f))
-    (Pair (Pair (Const Quote) (Pair (Bound 2) (Const Nil))) (Const Nil)))
-
-notation totalClaim(f) :=
-  All (Ex (Ex (Atomic Evaluates [Bound 1, Const Nil, testCall(f), Bound 0])))
+import ../../Shared/BusyBeaver/claims
 
 def totalFormula = fun f ->
   let call = Pair (Const App) (Pair (Const (Quote f))

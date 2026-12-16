@@ -1,0 +1,12 @@
+import ../Evaluation/evaluation
+
+notation testCall(f) :=
+  Pair (Const App) (Pair (Const (Quote f))
+    (Pair (Pair (Const Quote) (Pair (Bound 2) (Const Nil))) (Const Nil)))
+
+notation totalClaim(f) :=
+  All (Ex (Ex (Atomic Evaluates [Bound 1, Const Nil, testCall(f), Bound 0])))
+
+define licensedBy(checker, selector, cmp, h, f, ps, d) :=
+  returns1(checker, [ps, d], Proved Nil (Imp h totalClaim(f)))
+  /\ (exists m. returns1(selector, [ps, d], Some m) /\ returns2(cmp, m, 0, True))
