@@ -1024,6 +1024,8 @@ tests =
               at "searchStage" (Nil :. seed) i n @?= Right (numeral answer)
         , rests theories "theories/Shared/BusyBeaver/loopseed.px"
             "a_row_running_a_program_agrees_on_numbers"
+        , rests theories "theories/Shared/BusyBeaver/choiceseed.px"
+            "the_two_shape_program_beats_the_recorded_guest"
         , rests theories "theories/Shared/BusyBeaver/loopclockproof.px"
             "the_first_order_clock_matches_every_search_and_escapes_every_stage"
         , rests theories "theories/Shared/BusyBeaver/loopgain.px"
@@ -1275,6 +1277,8 @@ tests =
             "the_old_stage_cannot_certify_the_jump"
         , rests theories "theories/Base/BusyBeaver/ladder.px"
             "the_new_theorem_beats_the_programs_of_the_previous_theory"
+        , rests theories "theories/Base/BusyBeaver/certifiedchoices.px"
+            "two_shapes_keep_the_gain_of_every_proof_stage"
         , rests theories "theories/Base/BusyBeaver/loopladder.px"
             "compiling_each_new_px_theorem_preserves_its_numerical_advantage"
         , rests theories "theories/Base/BusyBeaver/feedback.px"

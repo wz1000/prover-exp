@@ -1,0 +1,65 @@
+import certifiedloops
+import ladder
+import ../../Shared/BusyBeaver/choiceseed
+
+theorem one_license_suffices_for_the_whole_two_shape_family :
+  forall a f ps d. holdsHere(a) -> licensedUnder(a, f, ps, d)
+    -> forall k h n. tick(k) -> tick(h) -> tick(n)
+      -> twoShapeMaximum(recordOf(f), k, h, n)
+        /\ (exists z. returns3(twoShapes, recordOf(f) :: k, h, n, z) /\ tick(z)
+          /\ (forall y. returns1(f, n, y) -> tick(y) -> before(y, z)))
+proof
+  intro a f ps d valid permit k h n isK isH isN
+  cases a_licensed_program_can_replace_its_own_proof_at_every_leaf valid permit as [total same]
+  split
+  { exact two_shapes_compute_the_full_stage_and_limit_competition
+      (recording_a_total_guest_gives_a_rising_map total) isK isH isN }
+  { exact the_two_shape_program_beats_the_recorded_guest total isK isH isN }
+qed
+
+theorem two_shapes_keep_the_gain_of_every_proof_stage :
+  forall u i. tick(i) -> exists a p b q.
+    atStage(u, i, a, p) /\ atStage(u, S :: i, b, q)
+      /\ licensedUnder(b, q, Nil, takeNew(b)) /\ (forall ps d. not licensedUnder(a, q, ps, d))
+      /\ (forall k h n. tick(k) -> tick(h) -> tick(n)
+        -> twoShapeMaximum(recordOf(q), k, h, n)
+          /\ (exists y z. returns1(q, n, y) /\ tick(y)
+            /\ returns3(twoShapes, recordOf(q) :: k, h, n, z) /\ tick(z) /\ before(y, z)
+            /\ (forall f ps d x. licensedUnder(a, f, ps, d) -> shortAt(u, n, f :: ps :: d)
+              -> returns1(f, n, x) -> tick(x) -> before(x, z))))
+proof
+  intro u i isI
+  cases the_new_theorem_beats_the_programs_of_the_previous_theory[u, i] isI
+    as [a p b q old new keeps permit outside bound scores]
+  cases (each_stage_has_the_matching_fast_bound[S :: i] (next_tick isI))[u]
+    as [hyp current built ready rises fast]
+  cases (evaluates_one_value built new) as [same ignored]
+  cases ready as [valid scoped]
+  rewrite same in valid
+  exists a p b q split { exact old }
+  { split { exact new }
+    { split { exact permit }
+      { split { exact outside }
+        { intro k h n isK isH isN
+          cases (one_license_suffices_for_the_whole_two_shape_family valid permit) isK isH isN
+            as [exactScore z ran isZ higher]
+          cases scores[n] isN as [y value isY up prior beats]
+          have more := higher value isY
+          split { exact exactScore }
+          { exists y z split { exact value }
+            { split { exact isY }
+              { split { exact ran }
+                { split { exact isZ }
+                  { split { exact more }
+                    { intro f ps d x licensed fits call isX
+                      exact ticks_chain isZ isX isY (beats licensed fits call isX) more }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
