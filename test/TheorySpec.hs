@@ -1002,6 +1002,26 @@ tests =
             "the_branch_diagonal_attains_the_maximum_up_to_its_depth"
         , rests theories "theories/Shared/BusyBeaver/branchbound.px"
             "the_stronger_reset_covers_an_extra_finite_successor"
+        , rests theories "theories/Shared/BusyBeaver/reflection.px"
+            "the_reflection_diagonal_escapes_every_fixed_depth_and_stage"
+        , testCase "lifting a loop progression builds new operations" $ do
+            driver <- theories "theories/Shared/BusyBeaver/reflection.px"
+            let call = Recheck.answer budget
+                program name = driver.context.globals Map.! name
+                seed = program "recordScore"
+                layers k = do
+                  make <- call (program "buildStages") (program "liftStages")
+                  start <- call make (program "forkMaker")
+                  op <- call start (numeral k)
+                  guest <- call seed (program "firstScore")
+                  leaf <- call op guest
+                  call leaf Zero
+            forM_ [0..8] $ \k -> layers k @?= Right (numeral (k + 7))
+            let diagonal = do
+                  guest <- call seed (program "firstScore")
+                  run <- call (program "reflectionDiagonal") guest
+                  call run Zero
+            diagonal @?= Right (numeral 9)
         , testCase "the stronger reset runs the complete branching counter" $ do
             driver <- theories "theories/Shared/BusyBeaver/branchclockproof.px"
             let call = Recheck.answer budget

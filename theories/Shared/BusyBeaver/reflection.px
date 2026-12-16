@@ -1,0 +1,334 @@
+import branchmaximum
+
+def rec buildStages = fun op p i -> case i of
+  { S :: j -> op (buildStages op p j)
+  ; _ -> p }
+
+def forkMaker = fun p -> Clo [p :: p] (App (App (Quote pairedLeaf) (Var 1)) (Var 0))
+
+def runStages = fun task x -> case task of { op :: p -> S :: buildStages op p (S :: x) x }
+
+def makeRaised = fun op p -> Clo [op :: p] (App (App (Quote runStages) (Var 1)) (Var 0))
+
+def liftStages = fun op -> Clo [op] (App (App (Quote makeRaised) (Var 1)) (Var 0))
+
+notation raised(op, p) := Clo [op :: p] code[x, task](runStages task x)
+notation lifting(op) := Clo [op] code[p, op](makeRaised op p)
+
+def reflectionDiagonal = fun p n -> buildStages liftStages forkMaker (S :: S :: n) p n
+
+define progression(op) :=
+  forall p. risingMap(p) -> exists q. returns1(op, p, q) /\ risingMap(q) /\ seedOrder(p, q)
+
+theorem seed_order_compares_actual_calls :
+  forall p q n m x y. risingMap(p) -> risingMap(q) -> seedOrder(p, q)
+    -> tick(n) -> tick(m) -> byTick(n, m)
+    -> returns1(p, n, x) -> returns1(q, m, y) -> byTick(x, y)
+proof
+  intro p q n m x y good valid order isN isM le first second
+  cases order[n, m] isN isM le as [a b small big bound]
+  rewrite (evaluates_one_value first (an_empty_counter_returns_the_seed_value good isN small))
+  rewrite (evaluates_one_value second (an_empty_counter_returns_the_seed_value valid isM big))
+  exact bound
+qed
+
+theorem ordered_calls_give_ordered_seeds :
+  forall p q. risingMap(p) -> risingMap(q)
+    -> (forall n m a b. tick(n) -> tick(m) -> byTick(n, m)
+      -> returns1(p, n, a) -> returns1(q, m, b) -> byTick(a, b))
+    -> seedOrder(p, q)
+proof
+  intro p q good valid order n m isN isM le
+  cases good as [rises mono]
+  cases valid as [grows ordered]
+  cases rises[n] isN as [a first isA up]
+  cases grows[m] isM as [b last isB after]
+  have empty : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+  exists a b split { exact an_empty_loop_calls_the_seed empty first isA up }
+  { split { exact an_empty_loop_calls_the_seed empty last isB after }
+    { exact order isN isM le first last } }
+qed
+
+theorem the_fork_starts_a_progression : progression(forkMaker)
+proof
+  intro p good
+  cases the_composition_is_between_successive_rounds good good as [other fast compare]
+  exists composeLeaves(p, p) split { evaluate }
+  { split { exact fast } { exact pairing_a_seed_with_itself_increases_the_score good } }
+qed
+
+theorem extending_a_progression_by_one_stage :
+  forall op p i a b. returns3(buildStages, op, p, i, a) -> returns1(op, a, b)
+    -> returns3(buildStages, op, p, S :: i, b)
+proof
+  intro op p i a b built next
+  cases next as [fuel ran] symex ran depth 1 evaluate
+qed
+
+theorem every_stage_can_be_used_as_a_seed :
+  forall i. tick(i) -> forall op p. progression(op) -> risingMap(p) -> exists q.
+    returns3(buildStages, op, p, i, q) /\ risingMap(q) /\ seedOrder(p, q)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI op p steps good
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists p split { evaluate } { split { exact good } { exact (the_complete_tree_is_monotone[0] first_tick) good } }
+  }
+  { intro isI op p steps good
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) steps good as [old built valid lower]
+    cases steps valid as [new next safe upper]
+    exists new split { exact extending_a_progression_by_one_stage built next }
+    { split { exact safe } { exact loop_order_is_transitive lower upper } }
+  }
+qed
+
+theorem stages_of_a_progression_are_ordered :
+  forall j. tick(j) -> forall i op p a b. tick(i) -> byTick(i, j) -> progression(op) -> risingMap(p)
+    -> returns3(buildStages, op, p, i, a) -> returns3(buildStages, op, p, j, b) -> seedOrder(a, b)
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro isJ i op p a b isI le steps good first second
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    cases le as [d run]
+    { rewrite le1 in first rewrite (evaluates_one_value first second)
+      cases (every_stage_can_be_used_as_a_seed[0] first_tick) steps good as [base start valid earlier]
+      rewrite (evaluates_one_value second start)
+      exact (the_complete_tree_is_monotone[0] first_tick) valid }
+    { exfalso apply none_before_zero[i] exists d exact run }
+  }
+  { intro isJ i op p a b isI le steps good first second
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (every_stage_can_be_used_as_a_seed[rest] prior) steps good as [mid built valid earlier]
+    cases steps valid as [end next safe upper]
+    rewrite (evaluates_one_value second (extending_a_progression_by_one_stage built next))
+    cases le as [d run]
+    { rewrite le1 in first
+      rewrite (evaluates_one_value first (extending_a_progression_by_one_stage built next))
+      exact (the_complete_tree_is_monotone[0] first_tick) safe }
+    { have lt : before(i, S :: rest) { exists d exact run }
+      exact loop_order_is_transitive ((ih prior) isI (before_a_successor isI prior lt) steps good first built) upper }
+  }
+qed
+
+theorem running_the_raised_seed :
+  forall op p n q z. returns3(buildStages, op, p, S :: n, q) -> returns1(q, n, z)
+    -> returns1(raised(op, p), n, S :: z)
+proof
+  intro op p n q z built value
+  cases value as [fuel ran] symex ran depth 1 evaluate
+qed
+
+theorem a_progression_can_be_raised_to_a_new_progression :
+  forall op. progression(op) -> progression(lifting(op))
+proof
+  intro op steps p good
+  have valid : risingMap(raised(op, p)) {
+    split
+    { intro n isN
+      cases (every_stage_can_be_used_as_a_seed[S :: n] (next_tick isN)) steps good
+        as [q built safe prior]
+      cases safe as [rises mono]
+      cases rises[n] isN as [x ran isX up]
+      exists (S :: x) split { exact running_the_raised_seed built ran }
+      { split { exact next_tick isX }
+        { exact ticks_chain (next_tick isX) isN isX up (before_next isX) } }
+    }
+    { intro n m x y isN isM le first second
+      cases (every_stage_can_be_used_as_a_seed[S :: n] (next_tick isN)) steps good
+        as [a made safeA lower]
+      cases (every_stage_can_be_used_as_a_seed[S :: m] (next_tick isM)) steps good
+        as [b built safeB upper]
+      cases safeA as [rises mono]
+      cases safeB as [grows ordered]
+      cases rises[n] isN as [u one isU up]
+      cases grows[m] isM as [v two isV later]
+      have sim := (stages_of_a_progression_are_ordered[S :: m] (next_tick isM))
+        (next_tick isN) (by_tick_on_successors[n, m] le) steps good made built
+      rewrite (evaluates_one_value first (running_the_raised_seed made one))
+      rewrite (evaluates_one_value second (running_the_raised_seed built two))
+      exact by_tick_on_successors[u, v] (seed_order_compares_actual_calls safeA safeB sim isN isM le one two)
+    }
+  }
+  exists raised(op, p) split { evaluate }
+  { split { exact valid }
+    { apply ordered_calls_give_ordered_seeds good valid
+      intro n m x y isN isM le first second
+      cases good as [rises mono]
+      cases rises[n] isN as [v called isV up]
+      rewrite (evaluates_one_value first called)
+      cases (every_stage_can_be_used_as_a_seed[S :: m] (next_tick isM)) steps good
+        as [q built safe lower]
+      cases safe as [grows ordered]
+      cases grows[m] isM as [z ran isZ later]
+      rewrite (evaluates_one_value second (running_the_raised_seed built ran))
+      right exact through_then_before isV isZ (seed_order_compares_actual_calls good safe lower isN isM le called ran)
+    }
+  }
+qed
+
+theorem every_finite_reflection_depth_yields_a_progression :
+  forall k. tick(k) -> exists op. returns3(buildStages, liftStages, forkMaker, k, op) /\ progression(op)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro isK
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    exists forkMaker split { evaluate } { exact the_fork_starts_a_progression }
+  }
+  { intro isK
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases ih prior as [op made steps]
+    exists lifting(op) split { evaluate } { exact a_progression_can_be_raised_to_a_new_progression steps }
+  }
+qed
+
+theorem the_raised_program_beats_every_stage_within_its_input_budget :
+  forall op p i n q. progression(op) -> risingMap(p) -> tick(i) -> tick(n) -> byTick(i, S :: n)
+    -> returns3(buildStages, op, p, i, q) -> exists x y.
+      returns1(q, n, x) /\ tick(x) /\ returns1(raised(op, p), n, y) /\ tick(y) /\ before(x, y)
+proof
+  intro op p i n q steps good isI isN le made
+  cases (every_stage_can_be_used_as_a_seed[i] isI) steps good as [old built valid lower]
+  rewrite (evaluates_one_value built made) in valid
+  cases (every_stage_can_be_used_as_a_seed[S :: n] (next_tick isN)) steps good as [top generated safe prior]
+  have sim := (stages_of_a_progression_are_ordered[S :: n] (next_tick isN)) isI le steps good made generated
+  have same : byTick(n, n) { left reflexivity }
+  cases sim[n, n] isN isN same as [x y low high bound]
+  cases low as [one isX up more]
+  cases high as [two isY later next]
+  exists x (S :: y) split { exact an_empty_counter_returns_the_seed_value valid isN low }
+  { split { exact isX }
+    { split { exact running_the_raised_seed generated (an_empty_counter_returns_the_seed_value safe isN high) }
+      { split { exact next_tick isY } { exact through_then_before isX isY bound } }
+    }
+  }
+qed
+
+theorem each_new_operation_bounds_the_old_operation :
+  forall op p q. progression(op) -> risingMap(p) -> returns1(op, p, q) -> seedOrder(q, raised(op, p))
+proof
+  intro op p q steps good made
+  cases steps good as [old built valid prior]
+  rewrite (evaluates_one_value built made) in valid
+  cases a_progression_can_be_raised_to_a_new_progression steps good as [new next safe higher]
+  have actual : returns1(lifting(op), p, raised(op, p)) { evaluate }
+  rewrite (evaluates_one_value next actual) in safe
+  apply ordered_calls_give_ordered_seeds valid safe
+  intro n m x y isN isM le first second
+  have start : returns3(buildStages, op, p, 0, p) { evaluate }
+  have zero : byTick(0, n) {
+    cases tick_comparison first_tick isN as [d result]
+    { left exact h } { right exists d exact result }
+    { exfalso apply none_before_zero[n] exists d exact result }
+  }
+  cases the_raised_program_beats_every_stage_within_its_input_budget steps good
+    (next_tick first_tick) isN (by_tick_on_successors[0, n] zero) (extending_a_progression_by_one_stage start made)
+    as [a b called isA ran isB lt]
+  cases safe as [rises mono]
+  cases rises[m] isM as [z last isZ up]
+  rewrite (evaluates_one_value first called)
+  rewrite (evaluates_one_value second last)
+  right exact below_then_no_greater isA isB isZ lt (mono isN isM le ran last)
+qed
+
+define layer(k, op) := returns3(buildStages, liftStages, forkMaker, k, op)
+
+theorem the_next_layer_is_a_lift :
+  forall k op. layer(k, op) -> layer(S :: k, lifting(op))
+proof
+  intro k op built evaluate
+qed
+
+theorem the_lift_builds_the_raised_program :
+  forall op p. returns1(lifting(op), p, raised(op, p))
+proof
+  intro op p evaluate
+qed
+
+theorem the_same_depth_gives_the_same_seed :
+  forall i op top p a b. tick(i) -> layer(i, op) -> layer(i, top)
+    -> risingMap(p) -> returns1(op, p, a) -> returns1(top, p, b) -> seedOrder(a, b)
+proof
+  intro i op top p a b valid lower upper good first second
+  rewrite (evaluates_one_value lower upper) in first
+  rewrite (evaluates_one_value first second)
+  cases every_finite_reflection_depth_yields_a_progression valid as [base built steps]
+  rewrite (evaluates_one_value built upper) in steps
+  cases steps good as [old actual safe order]
+  rewrite (evaluates_one_value second actual)
+  exact (the_complete_tree_is_monotone[0] first_tick) safe
+qed
+
+theorem higher_reflection_depth_dominates_lower_depth :
+  forall j. tick(j) -> forall i op top p a b. tick(i) -> byTick(i, j) -> layer(i, op) -> layer(j, top)
+    -> risingMap(p) -> returns1(op, p, a) -> returns1(top, p, b) -> seedOrder(a, b)
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro isJ i op top p a b isI le lower upper good first second
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    cases le as [d run]
+    { rewrite le1 in lower exact the_same_depth_gives_the_same_seed isJ lower upper good first second }
+    { exfalso apply none_before_zero[i] exists d exact run }
+  }
+  { intro isJ i op top p a b isI le lower upper good first second
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    cases le as [d run]
+    { rewrite le1 in lower exact the_same_depth_gives_the_same_seed isJ lower upper good first second }
+    { have prior : tick(rest) { evaluate }
+      have lt : before(i, S :: rest) { exists d exact run }
+      cases every_finite_reflection_depth_yields_a_progression prior as [base built steps]
+      cases steps good as [mid actual valid order]
+      have generated := the_next_layer_is_a_lift built
+      rewrite (evaluates_one_value upper generated) in second
+      have made := the_lift_builds_the_raised_program[base, p]
+      rewrite (evaluates_one_value second made)
+      have early := (ih prior) isI (before_a_successor isI prior lt) lower built good first actual
+      exact loop_order_is_transitive early (each_new_operation_bounds_the_old_operation steps good actual) }
+  }
+qed
+
+theorem executing_the_reflection_diagonal :
+  forall n op p q z. layer(S :: S :: n, op) -> returns1(op, p, q) -> returns1(q, n, z)
+    -> returns2(reflectionDiagonal, p, n, z)
+proof
+  intro n op p q z built made ran
+  cases made as [fuel term] symex term depth 1
+  cases ran as [cost call] symex call depth 1 evaluate
+qed
+
+theorem the_reflection_diagonal_escapes_every_fixed_depth_and_stage :
+  forall p k i n op q. risingMap(p) -> tick(k) -> tick(i) -> tick(n)
+    -> byTick(k, S :: n) -> byTick(i, S :: n) -> layer(k, op)
+    -> returns3(buildStages, op, p, i, q) -> exists x z.
+      returns1(q, n, x) /\ tick(x) /\ returns2(reflectionDiagonal, p, n, z) /\ tick(z) /\ before(x, z)
+proof
+  intro p k i n op q good isK isI isN depthFits stageFits built made
+  cases every_finite_reflection_depth_yields_a_progression isK as [actual generated steps]
+  rewrite (evaluates_one_value generated built) in steps
+  cases the_raised_program_beats_every_stage_within_its_input_budget steps good isI isN stageFits made
+    as [x y ran isX raisedCall isY gain]
+  have lifted := the_next_layer_is_a_lift built
+  have call := the_lift_builds_the_raised_program[op, p]
+  cases a_progression_can_be_raised_to_a_new_progression steps good as [mid present valid previous]
+  rewrite (evaluates_one_value present call) in valid
+  have height := next_tick (next_tick isN)
+  cases every_finite_reflection_depth_yields_a_progression height as [top full higher]
+  cases higher good as [best compiled safe above]
+  have order := (higher_reflection_depth_dominates_lower_depth[S :: S :: n] height)
+    (next_tick isK) (by_tick_on_successors[k, S :: n] depthFits) lifted full good call compiled
+  cases safe as [rises mono]
+  cases rises[n] isN as [z last isZ up]
+  have same : byTick(n, n) { left reflexivity }
+  have bound := seed_order_compares_actual_calls valid safe order isN isN same raisedCall last
+  exists x z split { exact ran }
+  { split { exact isX } { split { exact executing_the_reflection_diagonal full compiled last }
+    { split { exact isZ } { exact below_then_no_greater isX isY isZ gain bound } }
+  } }
+qed
