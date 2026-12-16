@@ -1,0 +1,219 @@
+import choicecover
+
+def stockGuest = fun t n -> runChoice t 1 n
+notation stockMap(t) := Clo [t] code[n, t](stockGuest t n)
+
+define sameSteps(t, c) := forall n. tick(n) -> exists z. choiceStep(t, n, z) /\ loopStep(c, n, z)
+
+theorem a_safe_tree_can_seed_a_height_counter :
+  forall t. soundChoice(t) -> risingMap(stockMap(t)) /\ sameSteps(t, fullLoop(stockMap(t), 0))
+proof
+  intro t good
+  have bridge : forall n z. returns3(runChoice, t, 1, n, z) -> returns1(stockMap(t), n, z) {
+    intro n z ran evaluate
+  }
+  split
+  { split
+    { intro n isN
+      cases a_safe_choice_takes_a_step good isN as [z ran isZ up more]
+      exists z split { exact bridge ran } { split { exact isZ } { exact up } }
+    }
+    { intro n m x y isN isM order lo hi
+      cases good[n, m] isN isM (zero_is_an_available_cutoff isN) order as [u v first second le]
+      cases first as [small isU up more]
+      cases second as [big isV after again]
+      rewrite (evaluates_one_value lo (bridge small))
+      rewrite (evaluates_one_value hi (bridge big)) exact le
+    }
+  }
+  { intro n isN
+    cases a_safe_choice_takes_a_step good isN as [z step]
+    cases step as [ran isZ up more]
+    have cut : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+    exists z split { exact step } { exact an_empty_loop_calls_the_seed cut (bridge ran) isZ up }
+  }
+qed
+
+theorem matching_steps_give_matching_iterations :
+  forall j. tick(j) -> forall t c n. sameSteps(t, c) -> tick(n) -> exists z.
+    returns3(runChoice, t, j, n, z) /\ returns3(runLoops, c, j, n, z) /\ tick(z) /\ byTick(n, z)
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro isJ t c n same isN
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    exists n split { evaluate } { split { evaluate } { split { exact isN } { left reflexivity } } }
+  }
+  { intro isJ t c n same isN
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases same[n] isN as [mid first second]
+    cases first as [lo isX up more]
+    cases second as [hi valid later again]
+    cases (ih prior) same isX as [z slow fast isZ le]
+    exists z split { exact more[rest, z] slow }
+    { split { exact again[rest, z] fast }
+      { split { exact isZ } { right exact below_then_no_greater isN isX isZ up le } }
+    }
+  }
+qed
+
+theorem doubling_the_tree_is_one_counter_increment :
+  forall g p w q h. sameSteps(candidate(g, p, w), fullLoop(q, h))
+    -> sameSteps(candidate(g, p, w :: w), fullLoop(q, S :: h))
+proof
+  intro g p w q h same n isN
+  cases same[n] isN as [r first second]
+  cases first as [ran isR up more]
+  cases (matching_steps_give_matching_iterations[r] isR) same isR as [z slow fast isZ le]
+  have cut : returns1(splitLoop, Tree :: (w :: w), (Tree :: w) :: (Tree :: w)) { evaluate }
+  have next : returns1(splitLoop, Height :: S :: h, (Height :: h) :: (Height :: h)) { evaluate }
+  exists (S :: z) split { exact feeding_a_choice_once isN cut first slow isZ le }
+  { exact a_fork_feeds_the_left_result_to_the_right_loop isN next second fast isZ le }
+qed
+
+define counterCover(g, p, q, h, ts, us) :=
+  exists w. oneOf(w, us) /\ beatsChoices(g, p, w, ts) /\ sameSteps(candidate(g, p, w), fullLoop(q, h))
+
+theorem a_counter_preserves_any_initial_head_start :
+  forall h. tick(h) -> forall g p u xs ys ts us.
+    beatsChoices(g, p, u, xs) -> oneOf(u, ys) -> returns2(iterate, h, xs, ts)
+    -> returns2(iterate, h, ys, us) -> counterCover(g, p, stockMap(candidate(g, p, u)), h, ts, us)
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH g p u xs ys ts us wins found first second
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    cases first as [level run] symex run depth 4 opaque iterate
+    cases second as [amount call] symex call depth 4 opaque iterate
+    cases wins as [good bound]
+    cases a_safe_tree_can_seed_a_height_counter good as [rises same]
+    exists u split { exact found } { split { exact wins } { exact same } }
+  }
+  { intro isH g p u xs ys ts us wins found first second
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases iterate_returns[rest, xs] as [asList beforeA]
+    cases iterate_returns[rest, ys] as [bsList beforeB]
+    cases grow_returns[asList] as [afterA growA]
+    cases grow_returns[bsList] as [afterB growB]
+    rewrite (evaluates_one_value first ((growing_after_the_last_round[rest] prior) beforeA growA))
+    rewrite (evaluates_one_value second ((growing_after_the_last_round[rest] prior) beforeB growB))
+    cases (ih prior) wins found beforeA beforeB as [w present best match]
+    exists (w :: w) split { exact growing_pairs_what_there_was growB present present }
+    { split { exact doubling_a_strict_winner_beats_a_whole_round best growA }
+      { exact doubling_the_tree_is_one_counter_increment match }
+    }
+  }
+qed
+
+theorem every_stock_supplies_a_label :
+  forall u xs. returns1(atomsOf, u, xs) -> exists a. oneOf(a, xs)
+proof
+  intro u
+  induction u as l r leftPart rightPart
+  { intro xs leaves
+    cases leaves as [fuel value] symex value depth 5 opaque atomsOf
+    exists u exact the_first_is_among[u, Nil]
+  }
+  { intro xs leaves
+    cases atomsOf_returns[l] as [ls first]
+    cases atomsOf_returns[r] as [rs second]
+    cases joined_returns[ls, rs] as [both join]
+    rewrite (evaluates_one_value leaves (atomsOf_a_pair first second join))
+    cases leftPart first as [a found]
+    exists a exact what_is_in_the_first_is_joined join found
+  }
+qed
+
+theorem each_round_of_a_safe_competition_is_safe :
+  forall h. tick(h) -> forall g p xs ts. validChoices(g, p, xs)
+    -> returns2(iterate, h, xs, ts) -> validChoices(g, p, ts)
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH g p xs ts good rounds
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    cases rounds as [level run] symex run depth 4 opaque iterate
+    exact good
+  }
+  { intro isH g p xs ts good rounds
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases grow_returns[xs] as [ys grown]
+    cases iterate_returns[rest, ys] as [us further]
+    rewrite (evaluates_one_value rounds (iterating_once_more grown further))
+    exact (ih prior) (growing_a_list_of_safe_choices_preserves_safety good grown) further
+  }
+qed
+
+def mixedScore = fun cfg h n -> case cfg of { (g :: p) :: u ->
+  trials (Clo [(g :: p) :: 1] (App (App (Quote powerGuest) (Var 1)) (Var 0))) (shortPrograms u h) n }
+
+theorem the_mixed_score_is_attained :
+  forall u xs g p h ts n. returns1(atomsOf, u, xs) -> validChoices(g, p, xs)
+    -> tick(h) -> returns2(iterate, h, xs, ts) -> tick(n)
+    -> exists z. returns3(mixedScore, (g :: p) :: u, h, n, z) /\ powerBest(g, p, ts, 1, n, z)
+proof
+  intro u xs g p h ts n leaves good isH rounds isN
+  cases every_stock_supplies_a_label leaves as [a found]
+  have valid := (each_round_of_a_safe_competition_is_safe[h] isH) good rounds
+  cases any_nonempty_safe_list_has_a_winning_power valid (iterating_keeps_what_there_was rounds found)
+    (next_tick first_tick) isN as [z race best]
+  have catalogue := making_a_catalogue leaves rounds
+  exists z split { evaluate } { exact best }
+qed
+
+theorem a_counter_cover_bounds_both_scores :
+  forall g p q h ts us n x z. counterCover(g, p, q, h, ts, us) -> tick(n)
+    -> powerBest(g, p, ts, 1, n, x) -> powerBest(g, p, us, 1, n, z)
+    -> exists y. loopStep(fullLoop(q, h), n, y) /\ before(x, y) /\ byTick(y, z)
+proof
+  intro g p q h ts us n x z covered isN low high
+  cases covered as [w found wins same]
+  cases wins as [safe beats]
+  cases low as [isX up bound a inA ran]
+  cases high as [isZ later upper b inB called]
+  have eq : byTick(n, n) { left reflexivity }
+  cases beats[a] inA isN isN eq as [r s first second lt]
+  cases first as [start isR small more]
+  cases second as [finish isS big again]
+  cases same[n] isN as [y selected compact]
+  cases selected as [result isY gain next]
+  exists y split { exact compact }
+  { split
+    { rewrite (evaluates_one_value ran start) rewrite (evaluates_one_value result finish) exact lt }
+    { exact upper found result isY }
+  }
+qed
+
+theorem one_extra_level_suffices_for_two_rivals :
+  forall g p a b xs h n. returns1(atomsOf, a :: b, xs) -> validChoices(g, p, xs)
+    -> returns2(fitsHeight, 1, a :: b, True) -> tick(h) -> tick(n)
+    -> exists x y z. returns3(mixedScore, (g :: p) :: (a :: b), h, n, x)
+      /\ loopStep(fullLoop(stockMap(candidate(g, p, a :: b)), h), n, y)
+      /\ returns3(mixedScore, (g :: p) :: (a :: b), S :: h, n, z)
+      /\ tick(x) /\ tick(z) /\ before(x, y) /\ byTick(y, z)
+proof
+  intro g p a b xs h n leaves good fits isH isN
+  have wins := every_nontrivial_stock_beats_all_its_labels leaves good
+  cases height_is_enough_to_reach_every_tree_over_the_stock (next_tick first_tick)
+    (a_tree_is_made_of_its_atoms[a :: b]) fits as [vs listed found]
+  cases grow_returns[xs] as [ys grown]
+  rewrite (evaluates_one_value listed (making_a_catalogue leaves (iterating_once_grows grown))) in found
+  cases iterate_returns[h, xs] as [ts lower]
+  cases iterate_returns[h, ys] as [us higher]
+  have covered := (a_counter_preserves_any_initial_head_start[h] isH) wins found lower higher
+  cases the_mixed_score_is_attained leaves good isH lower isN as [x first lo]
+  cases the_mixed_score_is_attained leaves good (next_tick isH) (iterating_once_more grown higher) isN
+    as [z last hi]
+  cases a_counter_cover_bounds_both_scores covered isN lo hi as [y compact strict le]
+  cases lo as [isX up bound source]
+  cases hi as [isZ later upper witness]
+  exists x y z split { exact first }
+  { split { exact compact }
+    { split { exact last }
+      { split { exact isX } { split { exact isZ } { split { exact strict } { exact le } } } }
+    }
+  }
+qed
