@@ -1,0 +1,138 @@
+import choicebranch
+import choiceschedule
+
+def repeatGuest = fun f t -> f
+notation constantLibrary(f) := Clo [f] code[t, f](repeatGuest f t)
+
+def rec competitionDepth = fun t -> case t of
+  { l :: r -> S :: withScore (competitionDepth l) (competitionDepth r)
+  ; _ -> 0 }
+
+define earlierRows(g, p, i) :=
+  forall t. oneOf(t, [A, B]) -> exists j q. tick(j) /\ byTick(j, i)
+    /\ returns2(loopStage, p, j, q) /\ implementsLabel(g, t, q)
+
+theorem the_deepest_child_is_always_a_winning_label :
+  forall g p i a q. risingMap(p) -> tick(i) -> earlierRows(g, p, i) -> oneOf(a, [A, B])
+    -> returns2(loopStage, p, i, q) -> implementsLabel(g, a, q)
+    -> bestLeaves(g, [A, B], q, constantLibrary(a))
+proof
+  intro g p i a q seed isI rows found built winner
+  cases winner as [good row]
+  cases good as [rises mono]
+  split
+  { intro t present
+    cases rows[t] present as [j r isJ le made named]
+    exact an_implemented_label_is_monotone named
+  }
+  { intro n isN
+    cases rises[n] isN as [x ran isX up]
+    exists a x split { evaluate }
+    { split { exact found } { split { exact ran } { split { exact row isN ran }
+      { split { exact isX } { split { exact up }
+        { intro t y present called
+          cases rows[t] present as [j r isJ le made valid selected]
+          cases valid as [grows ordered]
+          cases grows[n] isN as [z actual isZ later]
+          rewrite (evaluates_one_value called (selected isN actual))
+          exact (later_loop_stages_improve_the_score[i] isI) isJ le seed made built isN actual ran
+        }
+      } }
+    } } }
+  }
+qed
+
+theorem a_competition_between_stages_jumps_the_deeper_one :
+  forall g p i a q. risingMap(p) -> tick(i) -> earlierRows(g, p, i) -> oneOf(a, [A, B])
+    -> returns2(loopStage, p, i, q) -> implementsLabel(g, a, q)
+    -> agreesOnNumbers(loopLeader(q), mixedLeader(g, Nil, A :: B))
+proof
+  intro g p i a q seed isI rows found built winner n z isN ran
+  have leaves : returns1(atomsOf, A :: B, [A, B]) { evaluate }
+  have best := the_deepest_child_is_always_a_winning_label seed isI rows found built winner
+  have schedule : followsSchedule(q, constantLibrary(a), constantLibrary(a)) {
+    intro h m isH isM shifted exists a split { evaluate } { evaluate }
+  }
+  cases a_schedule_on_leaf_answers_justifies_greedy_evaluation leaves best schedule isN isN
+    as [ts label t y listed choose present generated included compact actual full bound]
+  have simple : returns1(loopLeader(q), n, S :: y) { evaluate }
+  have mixed : returns3(mixedScore, (g :: Nil) :: (A :: B), n, n, y) { evaluate }
+  rewrite (evaluates_one_value ran simple) evaluate
+qed
+
+theorem joining_two_stages_computes_their_maximum_depth_plus_one :
+  forall p i j a b l r k. risingMap(p) -> tick(i) -> tick(j)
+    -> returns2(loopStage, p, i, a) -> returns2(loopStage, p, j, b)
+    -> risingMap(a) -> risingMap(b) -> agreesOnNumbers(a, l) -> agreesOnNumbers(b, r)
+    -> returns2(withScore, i, j, k) -> exists q.
+        returns2(loopStage, p, S :: k, q) /\ risingMap(q) /\ agreesOnNumbers(q, mixedBranch(l, r))
+proof
+  intro p i j a b l r k seed isI isJ first second goodA goodB leftEq rightEq score
+  cases scoring_keeps_the_old_and_new_bounds[i, j] isI as [v result valid low high]
+  have leftRow : implementsLabel(alternatives(l, r), A, a) {
+    split { exact goodA } { intro n x isN ran
+      cases leftEq isN ran as [fuel call] symex call depth 1 evaluate }
+  }
+  have rightRow : implementsLabel(alternatives(l, r), B, b) {
+    split { exact goodB } { intro n x isN ran
+      cases rightEq isN ran as [fuel call] symex call depth 1 evaluate }
+  }
+  have rows : earlierRows(alternatives(l, r), p, v) {
+    intro t present
+    by_cases t = A as isA
+    { rewrite isA exists i a split { exact isI } { split { exact low }
+      { split { exact first } { exact leftRow } } } }
+    { have rest := what_is_among_is_the_first_or_among_the_rest present isA
+      by_cases t = B as isB
+      { rewrite isB exists j b split { exact isJ } { split { exact high isJ }
+        { split { exact second } { exact rightRow } } } }
+      { exfalso exact nothing_is_among_none (what_is_among_is_the_first_or_among_the_rest rest isB) }
+    }
+  }
+  rewrite (evaluates_one_value score result)
+  cases (scoring_selects_one_of_its_arguments[i, j] isJ) result
+  { rewrite h in rows rewrite h
+    have present : oneOf(B, [A, B]) { evaluate }
+    exists loopLeader(b) split { exact generating_the_next_loop_stage second }
+    { split { exact jumping_preserves_growth_and_monotonicity goodB }
+      { exact a_competition_between_stages_jumps_the_deeper_one seed isJ rows present second rightRow }
+    }
+  }
+  { rewrite h in rows rewrite h
+    have present : oneOf(A, [A, B]) { evaluate }
+    exists loopLeader(a) split { exact generating_the_next_loop_stage first }
+    { split { exact jumping_preserves_growth_and_monotonicity goodA }
+      { exact a_competition_between_stages_jumps_the_deeper_one seed isI rows present first leftRow }
+    }
+  }
+qed
+
+theorem with_a_common_guest_only_depth_matters_to_exhaustive_search :
+  forall t f. runsOnNumbers(f) -> exists i p q.
+    returns1(competitionDepth, t, i) /\ tick(i)
+      /\ returns2(loopStage, recordOf(f), i, p) /\ risingMap(p)
+      /\ returns2(branchingSearch, constantLibrary(f), t, q) /\ agreesOnNumbers(p, q)
+proof
+  intro t
+  induction t as l r leftPart rightPart
+  { intro f total
+    exists 0 recordOf(f) recordOf(f) split { evaluate }
+    { split { exact first_tick } { split { evaluate }
+      { split { exact recording_a_total_guest_gives_a_rising_map total }
+        { split { evaluate } { intro n z isN ran exact ran } }
+      }
+    } }
+  }
+  { intro f total
+    cases leftPart total as [i a u heightL isI builtA goodA first leftEq]
+    cases rightPart total as [j b v heightR isJ builtB goodB second rightEq]
+    cases scoring_keeps_the_old_and_new_bounds[i, j] isI as [k score isK low high]
+    cases joining_two_stages_computes_their_maximum_depth_plus_one
+      (recording_a_total_guest_gives_a_rising_map total) isI isJ builtA builtB goodA goodB leftEq rightEq score
+      as [q made good same]
+    exists (S :: k) q mixedBranch(u, v) split { evaluate }
+    { split { exact next_tick isK } { split { exact made }
+      { split { exact good } { split { evaluate } { exact same } } }
+    } }
+  }
+qed

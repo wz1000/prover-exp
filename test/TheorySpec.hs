@@ -994,6 +994,8 @@ tests =
             "two_interleaved_pairs_give_interleaved_compositions"
         , rests theories "theories/Shared/BusyBeaver/choicebranch.px"
             "one_input_covers_an_arbitrary_tree_of_competitions"
+        , rests theories "theories/Shared/BusyBeaver/choicedepth.px"
+            "with_a_common_guest_only_depth_matters_to_exhaustive_search"
         , testCase "nested mixed competitions share one input gap" $ do
             driver <- theories "theories/Shared/BusyBeaver/choicebranch.px"
             let call = Recheck.answer ticketBudget

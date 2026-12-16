@@ -9,6 +9,21 @@ notation composeLeaves(a, b) := Clo [a :: b] code[n, pair](pairedLeaf pair n)
 define implementsLabel(g, t, p) :=
   risingMap(p) /\ (forall n x. tick(n) -> returns1(p, n, x) -> returns1(g, t :: n, x))
 
+theorem an_implemented_label_is_monotone :
+  forall g t p. implementsLabel(g, t, p) -> leafOrder(g, 0, t, t)
+proof
+  intro g t p matches
+  cases matches as [good row]
+  cases good as [rises mono]
+  intro n m isN isM early le
+  cases rises[n] isN as [x ran isX up]
+  cases rises[m] isM as [y called isY later]
+  exists x y split { exact row isN ran }
+  { split { exact isX } { split { exact up } { split { exact row isM called }
+    { split { exact isY } { split { exact later } { exact mono isN isM le ran called } } }
+  } } }
+qed
+
 theorem a_label_can_be_replaced_by_its_implementation :
   forall g u xs t p. returns1(atomsOf, u, xs) -> oneOf(t, xs) -> implementsLabel(g, t, p)
     -> soundChoice(candidate(g, Nil, t)) /\ sameSteps(candidate(g, Nil, t), fullLoop(p, 0))
@@ -19,17 +34,7 @@ proof
   have cut := a_zero_height_program_is_a_leaf leaves found
   have label : returns2(chooseLabel, Nil, Tree :: t, t) { evaluate }
   split
-  { have order : leafOrder(g, 0, t, t) {
-      intro n m isN isM early le
-      cases rises[n] isN as [x ran isX up]
-      cases rises[m] isM as [y called isY later]
-      exists x y split { exact row isN ran }
-      { split { exact isX } { split { exact up } { split { exact row isM called }
-        { split { exact isY } { split { exact later } { exact mono isN isM le ran called } } }
-      } } }
-    }
-    exact comparing_leaves_after_a_cutoff cut label cut label order
-  }
+  { exact comparing_leaves_after_a_cutoff cut label cut label (an_implemented_label_is_monotone matches) }
   { intro n isN
     cases rises[n] isN as [x ran isX up]
     have empty : returns1(splitLoop, Height :: 0, Nil) { evaluate }
