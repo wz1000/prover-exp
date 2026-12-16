@@ -940,6 +940,8 @@ tests =
             "a_common_winner_on_shifted_answers_wins_every_repetition"
         , rests theories "theories/Shared/BusyBeaver/choiceschedule.px"
             "a_schedule_on_leaf_answers_justifies_greedy_evaluation"
+        , rests theories "theories/Shared/BusyBeaver/choiceperiod.px"
+            "adjacent_winning_scores_force_the_same_choice_after_the_first_score"
         , rests theories "theories/Shared/BusyBeaver/choicebudget.px"
             "the_full_budget_follows_the_parity_schedule"
         , rests theories "theories/Shared/BusyBeaver/choicealternating.px"

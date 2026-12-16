@@ -1,0 +1,71 @@
+import choiceschedule
+import ../Ordinals/hardyvalues
+
+define labelPeriod(s, d) :=
+  forall h. tick(h) -> exists j a. returns2(add, h, d, j) /\ tick(j)
+    /\ returns1(s, h, a) /\ returns1(s, j, a)
+
+theorem every_gap_between_winning_scores_is_a_schedule_period :
+  forall p q s n m x y d. followsSchedule(p, q, s)
+    -> tick(n) -> tick(m) -> returns1(p, n, x) -> returns1(p, m, y)
+    -> tick(x) -> tick(d) -> returns2(add, d, x, y) -> labelPeriod(s, d)
+proof
+  intro p q s n m x y d agree isN isM low high isX isD gap h isH
+  cases a_sum_of_numerals_is_a_numeral isH isD as [j offset isJ]
+  cases a_sum_of_numerals_is_a_numeral isJ isX as [z shifted isZ]
+  have first : shiftedAnswer(p, h, z) {
+    exists m y split { exact isM }
+    { split { exact high } { exact addition_associates isH offset gap shifted } }
+  }
+  have second : shiftedAnswer(p, j, z) {
+    exists n x split { exact isN } { split { exact low } { exact shifted } }
+  }
+  cases agree[h, z] isH isZ first as [a one picked]
+  cases agree[j, z] isJ isZ second as [b two selected]
+  rewrite (evaluates_one_value selected picked) in two
+  exists j a split { exact offset }
+  { split { exact isJ } { split { exact one } { exact two } } }
+qed
+
+theorem period_one_forces_a_constant_schedule :
+  forall s. labelPeriod(s, 1) -> exists a. forall h. tick(h) -> returns1(s, h, a)
+proof
+  intro s period
+  cases period[0] first_tick as [j a offset isJ first second]
+  exists a intro h
+  induction h as tag rest forTag ih
+  { intro isH
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    exact first
+  }
+  { intro isH
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases period[rest] prior as [next label plus valid ran after]
+    have succ := adding_a_successor prior (adding_zero prior)
+    rewrite (evaluates_one_value plus succ) in after
+    rewrite (evaluates_one_value ran (ih prior)) in after
+    exact after
+  }
+qed
+
+theorem adjacent_winning_scores_force_the_same_choice_after_the_first_score :
+  forall p q s n m x z. followsSchedule(p, q, s)
+    -> tick(n) -> tick(m) -> returns1(p, n, x) -> returns1(p, m, S :: x) -> tick(x)
+    -> returns1(p, 0, z) -> tick(z) -> exists a. forall h. tick(h) ->
+      exists w. returns2(add, h, z, w) /\ returns1(q, w, a)
+proof
+  intro p q s n m x z agree isN isM low high isX first isZ
+  have step : returns2(add, 1, x, S :: x) { evaluate }
+  have period := every_gap_between_winning_scores_is_a_schedule_period agree isN isM low high isX
+    (next_tick first_tick) step
+  cases period_one_forces_a_constant_schedule period as [a same]
+  exists a intro h isH
+  cases a_sum_of_numerals_is_a_numeral isH isZ as [w plus isW]
+  have origin : shiftedAnswer(p, h, w) {
+    exists 0 z split { exact first_tick } { split { exact first } { exact plus } }
+  }
+  cases agree[h, w] isH isW origin as [b scheduled picked]
+  rewrite (evaluates_one_value scheduled (same[h] isH)) in picked
+  exists w split { exact plus } { exact picked }
+qed
