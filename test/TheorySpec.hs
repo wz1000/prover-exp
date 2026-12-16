@@ -942,6 +942,36 @@ tests =
             "a_winning_prefix_uses_one_of_k_plus_one_slots"
         , rests theories "theories/Shared/BusyBeaver/choiceextend.px"
             "k_plus_one_prefixes_suffice_for_all_heights_from_k_on"
+        , rests theories "theories/Shared/BusyBeaver/choiceexample.px"
+            "the_crossing_library_needs_only_height_one_prefixes"
+        , testCase "competing loops select fixed trees and reuse their prefixes" $ do
+            driver <- theories "theories/Shared/BusyBeaver/choiceexample.px"
+            let apply = Recheck.answer budget
+                program name = driver.context.globals Map.! name
+                call name a b c = apply (program name) a >>= (\f -> apply f b) >>= (\f -> apply f c)
+                cfg = program "crossingLibrary"
+                guest = program "crossing" :. "B"
+                one = numeral 1
+                aa = "Tree" :. "A" :. "A"
+                ab = "Tree" :. "A" :. "B"
+                bb = "Height" :. one
+                full n = do
+                  family <- apply (program "powerGuest") (guest :. one)
+                  stock <- apply (program "shortPrograms") ("A" :. "B")
+                  ts <- apply stock one
+                  call "trials" family ts n
+            forM_ (zip3 [0 ..] [aa, ab, ab, ab, bb, bb] [7, 11, 17, 21, 29, 33]) $ \(i, tree, x) -> do
+              let n = numeral i
+                  compiled = do
+                    slot <- apply (program "choiceSlot") (numeral 4) >>= (\f -> apply f n)
+                    call "prefixChoice" cfg one slot
+              compiled @?= Right tree
+              call "extendChoice" ((guest :. one) :. tree) one n @?= Right (numeral x)
+              call "choiceSearch" cfg one n @?= full n
+              full n @?= Right (numeral x)
+            let onlyB = (guest :. Zero) :. "B"
+            call "choiceSearch" onlyB (numeral 2) Zero @?= Right (numeral 338)
+            call "extendChoice" ((guest :. Zero) :. "Height" :. Zero) (numeral 2) Zero @?= Right (numeral 338)
         , rests theories "theories/Shared/BusyBeaver/looptower.px"
             "one_rising_map_escapes_all_finite_loop_languages"
         , testCase "successive loop stages at zero" $ do

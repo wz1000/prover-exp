@@ -1,0 +1,182 @@
+import choiceextend
+
+def crossing = fun request -> case request of
+  { A :: n -> S :: S :: n
+  ; B :: n -> if less n 4 then S :: n else S :: S :: S :: n }
+
+def greedyLeaf = fun request -> case request of { tag :: n ->
+  withScore (crossing (A :: n)) (crossing (B :: n)) }
+
+def crossingLibrary = ((crossing :: B) :: 4) :: A :: B
+notation twoMore(n) := S :: S :: n
+notation threeMore(n) := S :: S :: S :: n
+
+theorem adding_two_advances :
+  forall n. tick(n) -> before(n, twoMore(n))
+proof
+  intro n isN
+  exact ticks_chain (next_tick (next_tick isN)) isN (next_tick isN) (before_next isN) (before_next (next_tick isN))
+qed
+
+theorem adding_three_advances :
+  forall n. tick(n) -> before(n, threeMore(n))
+proof
+  intro n isN
+  exact ticks_chain (next_tick (next_tick (next_tick isN))) isN (next_tick isN)
+    (before_next isN) (adding_two_advances (next_tick isN))
+qed
+
+theorem the_second_leaf_adds_three_from_four_on :
+  forall n. tick(n) -> byTick(4, n) -> returns1(crossing, B :: n, threeMore(n))
+proof
+  intro n isN late
+  have four : tick(4) { evaluate }
+  cases less_always_returns[4, n] as [flag tested]
+  have no : not (flag = True) {
+    intro eq rewrite eq in tested
+    exact no_tick_precedes_itself four (no_greater_then_below four isN four late tested)
+  }
+  evaluate
+qed
+
+theorem the_second_leaf_is_monotone :
+  leafOrder(crossing, 0, B, B)
+proof
+  intro n m isN isM start room
+  have four : tick(4) { evaluate }
+  cases less_always_returns[4, n] as [first tested]
+  by_cases first = True as small
+  { rewrite small in tested
+    cases less_always_returns[4, m] as [second compared]
+    by_cases second = True as early
+    { rewrite early in compared
+      exists (S :: n) (S :: m) split { evaluate }
+      { split { exact next_tick isN }
+        { split { exact before_next isN }
+          { split { evaluate }
+            { split { exact next_tick isM }
+              { split { exact before_next isM } { exact by_tick_on_successors[n, m] room } }
+            }
+          }
+        }
+      }
+    }
+    { exists (S :: n) threeMore(m) split { evaluate }
+      { split { exact next_tick isN }
+        { split { exact before_next isN }
+          { split { evaluate }
+            { split { exact next_tick (next_tick (next_tick isM)) }
+              { split { exact adding_three_advances isM }
+                { right exact no_greater_then_below (next_tick isN) (next_tick isM) (next_tick (next_tick (next_tick isM)))
+                    (by_tick_on_successors[n, m] room) (adding_two_advances (next_tick isM)) }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  { have late := a_failed_less_test_gives_the_opposite_bound isN four tested small
+    exists threeMore(n) threeMore(m)
+    split { exact the_second_leaf_adds_three_from_four_on isN late }
+    { split { exact next_tick (next_tick (next_tick isN)) }
+      { split { exact adding_three_advances isN }
+        { split { exact the_second_leaf_adds_three_from_four_on isM (ticks_compose four isN isM late room) }
+          { split { exact next_tick (next_tick (next_tick isM)) }
+            { split { exact adding_three_advances isM }
+              { exact by_tick_on_successors (by_tick_on_successors (by_tick_on_successors[n, m] room)) }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem the_crossing_library_stabilizes_at_four :
+  stableLibrary(crossing, B, 4, A :: B)
+proof
+  have four : tick(4) { evaluate }
+  exists [A, B] split { evaluate }
+  { split { evaluate }
+    { intro t found
+      by_cases t = A as first
+      { rewrite first split
+        { intro n m isN isM start room
+          exists twoMore(n) twoMore(m) split { evaluate }
+          { split { exact next_tick (next_tick isN) }
+            { split { exact adding_two_advances isN }
+              { split { evaluate }
+                { split { exact next_tick (next_tick isM) }
+                  { split { exact adding_two_advances isM }
+                    { exact by_tick_on_successors (by_tick_on_successors[n, m] room) }
+                  }
+                }
+              }
+            }
+          }
+        }
+        { intro n m isN isM late room
+          exists twoMore(n) threeMore(m) split { evaluate }
+          { split { exact next_tick (next_tick isN) }
+            { split { exact adding_two_advances isN }
+              { split { exact the_second_leaf_adds_three_from_four_on isM (ticks_compose four isN isM late room) }
+                { split { exact next_tick (next_tick (next_tick isM)) }
+                  { split { exact adding_three_advances isM }
+                    { right exact through_then_before (next_tick (next_tick isN)) (next_tick (next_tick isM))
+                        (by_tick_on_successors (by_tick_on_successors[n, m] room)) }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      { have later := what_is_among_is_the_first_or_among_the_rest found first
+        by_cases t = B as second
+        { rewrite second split { exact the_second_leaf_is_monotone }
+          { intro n m isN isM late room
+            exact the_second_leaf_is_monotone[n, m] isN isM (zero_is_an_available_cutoff isN) room
+          }
+        }
+        { exfalso exact nothing_is_among_none (what_is_among_is_the_first_or_among_the_rest later second) }
+      }
+    }
+  }
+qed
+
+theorem switching_leaves_beats_every_fixed_height_one_program :
+  returns3(runChoice, candidate(greedyLeaf, B, A :: A), 1, 0, 8)
+    /\ powerBest(crossing, B, [A, B, A :: A, A :: B, B :: A, B :: B], 1, 0, 7)
+    /\ before(7, 8)
+proof
+  have four : tick(4) { evaluate }
+  have one := next_tick first_tick
+  have value : returns3(choiceSearch, crossingLibrary, 1, 0, 7) { evaluate }
+  have list : returns2(shortPrograms, A :: B, 1, [A, B, A :: A, A :: B, B :: A, B :: B]) { evaluate }
+  cases (the_bounded_search_attains_the_full_maximum[1] one) four the_crossing_library_stabilizes_at_four first_tick
+    as [ts x listed ran best above]
+  rewrite (evaluates_one_value listed list) in best
+  rewrite (evaluates_one_value ran value) in best
+  split { evaluate } { split { exact best } { evaluate } }
+qed
+
+theorem the_mixed_pair_beats_both_pure_pairs :
+  returns3(runChoice, candidate(crossing, B, A :: B), 1, 2, 17)
+    /\ returns3(runChoice, candidate(crossing, B, A :: A), 1, 2, 13)
+    /\ returns3(runChoice, candidate(crossing, B, B :: B), 1, 2, 11)
+    /\ returns3(choiceSearch, crossingLibrary, 1, 2, 17)
+proof
+  split { evaluate }
+  { split { evaluate } { split { evaluate } { evaluate } } }
+qed
+
+theorem the_crossing_library_needs_only_height_one_prefixes :
+  reusableChoices(crossing, B, 4, A :: B, 1)
+proof
+  have four : tick(4) { evaluate }
+  have value : returns3(choiceSearch, crossingLibrary, 1, 0, 7) { evaluate }
+  apply the_score_at_zero_certifies_a_reusable_family four the_crossing_library_stabilizes_at_four
+    (next_tick first_tick) value
+  right evaluate
+qed
