@@ -990,6 +990,26 @@ tests =
             "one_extra_input_also_covers_the_limit_of_the_competition"
         , rests theories "theories/Shared/BusyBeaver/choicepair.px"
             "two_total_guests_suffice_even_when_the_search_calls_wrappers"
+        , rests theories "theories/Shared/BusyBeaver/loopinterleave.px"
+            "two_interleaved_pairs_give_interleaved_compositions"
+        , rests theories "theories/Shared/BusyBeaver/choicebranch.px"
+            "one_input_covers_an_arbitrary_tree_of_competitions"
+        , testCase "nested mixed competitions share one input gap" $ do
+            driver <- theories "theories/Shared/BusyBeaver/choicebranch.px"
+            let call = Recheck.answer ticketBudget
+                library = Clo Nil (CQuote identity)
+                run name t n = do
+                  build <- call (driver.context.globals Map.! name) library
+                  entry <- call build t
+                  call entry (numeral n)
+                pair = "A" :. "B"
+                examples =
+                  [ ("A", 1, 1), (pair, 2, 4), (pair :. "C", 3, 10)
+                  , ((pair :. "C") :. "D", 4, 22) ]
+            forM_ examples $ \(t,x,y) -> do
+              run "branchingSearch" t 0 @?= Right (numeral x)
+              run "branchingCounter" t 0 @?= Right (numeral y)
+            run "branchingSearch" pair 1 @?= Right (numeral 6)
         , testCase "two recorded guests stay within one input across stages" $ do
             driver <- theories "theories/Shared/BusyBeaver/choicepair.px"
             let call = Recheck.answer ticketBudget

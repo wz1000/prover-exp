@@ -1,0 +1,137 @@
+import choicepair
+
+define interleaved(p, q) :=
+  risingMap(p) /\ risingMap(q)
+    /\ (forall n x y. tick(n) -> returns1(p, n, x) -> returns1(q, n, y) -> byTick(x, y))
+    /\ (forall n y z. tick(n) -> returns1(q, n, y) -> returns1(p, S :: n, z) -> before(y, z))
+
+define interleavedLoops(a, b) := loopOrder(a, b) /\ strictOnLarger(b, a)
+
+theorem interleaved_seeds_have_ordered_initial_steps :
+  forall p q. interleaved(p, q) -> interleavedLoops(fullLoop(p, 0), fullLoop(q, 0))
+proof
+  intro p q near
+  cases near as [goodP goodQ low high]
+  cases goodP as [rises mono]
+  cases goodQ as [grows ordered]
+  have empty : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+  split
+  { intro n m isN isM order
+    cases rises[n] isN as [x ran isX up]
+    cases grows[n] isN as [y called isY later]
+    cases grows[m] isM as [z actual isZ big]
+    exists x z split { exact an_empty_loop_calls_the_seed empty ran isX up }
+    { split { exact an_empty_loop_calls_the_seed empty actual isZ big }
+      { exact ticks_compose isX isY isZ (low isN ran called) (ordered isN isM order called actual) }
+    }
+  }
+  { intro n m isN isM lt
+    cases grows[n] isN as [x ran isX up]
+    cases rises[S :: n] (next_tick isN) as [y called isY later]
+    cases rises[m] isM as [z actual isZ big]
+    exists x z split { exact an_empty_loop_calls_the_seed empty ran isX up }
+    { split { exact an_empty_loop_calls_the_seed empty actual isZ big }
+      { exact below_then_no_greater isX isY isZ (high isN ran called)
+          (mono (next_tick isN) isM (after_what_is_before isN isM lt) called actual) }
+    }
+  }
+qed
+
+theorem interleaved_loops_stay_interleaved_at_every_height :
+  forall h. tick(h) -> forall p q. risingMap(p) -> interleavedLoops(fullLoop(p, 0), fullLoop(q, 0))
+    -> interleavedLoops(fullLoop(p, h), fullLoop(q, h))
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH p q good near
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    exact near
+  }
+  { intro isH p q good near
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) good near as [low high]
+    have cut : returns1(splitLoop, Height :: S :: rest, (Height :: rest) :: (Height :: rest)) { evaluate }
+    split { exact ordered_children_give_ordered_forks cut cut low low }
+    { intro n m isN isM lt
+      cases high[n, m] isN isM lt as [midA midB one two gain]
+      cases one as [first isR up again]
+      cases two as [second isS later more]
+      cases (more_calls_to_a_stronger_loop_strictly_increase_the_score[midA] isR)
+        high ((the_complete_tree_is_monotone[rest] prior) good) isS isR isS gain gain
+        as [endA endB small isV after big isW raised strict]
+      exists (S :: endA) (S :: endB)
+      split { exact a_fork_feeds_the_left_result_to_the_right_loop isN cut one small isV after }
+      { split { exact a_fork_feeds_the_left_result_to_the_right_loop isM cut two big isW raised }
+        { exact before_successors strict }
+      }
+    }
+  }
+qed
+
+theorem an_empty_counter_returns_the_seed_value :
+  forall p n x. risingMap(p) -> tick(n) -> loopStep(fullLoop(p, 0), n, x) -> returns1(p, n, x)
+proof
+  intro p n x good isN step
+  cases good as [rises mono]
+  cases rises[n] isN as [y ran isY up]
+  have empty : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+  cases an_empty_loop_calls_the_seed empty ran isY up as [called valid above more]
+  cases step as [actual isX later again]
+  rewrite (evaluates_one_value actual called) exact ran
+qed
+
+theorem the_paired_leaf_takes_one_step :
+  forall p a n r z. tick(n) -> returns1(p, n, r) -> tick(r) -> before(n, r)
+    -> returns3(runLoops, fullLoop(a, 0), r, r, z) -> tick(z) -> byTick(r, z)
+    -> loopStep(fullLoop(composeLeaves(p, a), 0), n, S :: z)
+proof
+  intro p a n r z isN first isR up calls isZ le
+  have value : returns1(composeLeaves(p, a), n, S :: z) {
+    cases first as [fuel ran] symex ran depth 1 evaluate
+  }
+  have empty : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+  exact an_empty_loop_calls_the_seed empty value (next_tick isZ)
+    (ticks_chain (next_tick isZ) isN isR up (through_then_before isR isZ le))
+qed
+
+theorem two_interleaved_pairs_give_interleaved_compositions :
+  forall p q a b. interleaved(p, q) -> interleaved(a, b)
+    -> interleavedLoops(fullLoop(composeLeaves(p, a), 0), fullLoop(composeLeaves(q, b), 0))
+proof
+  intro p q a b first second
+  cases first as [goodP goodQ low high]
+  cases second as [goodA goodB small big]
+  cases interleaved_seeds_have_ordered_initial_steps first as [lower upper]
+  cases interleaved_seeds_have_ordered_initial_steps second as [forward back]
+  split
+  { intro n m isN isM le
+    cases lower[n, m] isN isM le as [r s one two order]
+    cases one as [called isR up more]
+    cases two as [ran isS later again]
+    cases (more_iterations_preserve_the_bound[r] isR) forward isS isR isS order order
+      as [v w slow isV after fast isW above bound]
+    exists (S :: v) (S :: w)
+    split { exact the_paired_leaf_takes_one_step isN
+        (an_empty_counter_returns_the_seed_value goodP isN one) isR up slow isV after }
+    { split { exact the_paired_leaf_takes_one_step isM
+        (an_empty_counter_returns_the_seed_value goodQ isM two) isS later fast isW above }
+      { exact by_tick_on_successors[v, w] bound }
+    }
+  }
+  { intro n m isN isM lt
+    cases upper[n, m] isN isM lt as [r s one two gain]
+    cases one as [called isR up more]
+    cases two as [ran isS later again]
+    cases (more_calls_to_a_stronger_loop_strictly_increase_the_score[r] isR)
+      back ((the_complete_tree_is_monotone[0] first_tick) goodA) isS isR isS gain gain
+      as [v w fast isV after slow isW above bound]
+    exists (S :: v) (S :: w)
+    split { exact the_paired_leaf_takes_one_step isN
+        (an_empty_counter_returns_the_seed_value goodQ isN one) isR up fast isV after }
+    { split { exact the_paired_leaf_takes_one_step isM
+        (an_empty_counter_returns_the_seed_value goodP isM two) isS later slow isW above }
+      { exact before_successors bound }
+    }
+  }
+qed

@@ -1,0 +1,160 @@
+import loopinterleave
+
+def branchRows = fun pair request -> case pair of { p :: a -> case request of
+  { A :: n -> p n
+  ; B :: n -> a n } }
+
+notation alternatives(p, a) := Clo [p :: a] code[request, pair](branchRows pair request)
+notation mixedBranch(p, a) := mixedLeader(alternatives(p, a), Nil, A :: B)
+notation fastBranch(p, a) := loopLeader(composeLeaves(p, a))
+
+define branchBounds(p, a, h, n) :=
+  exists x y z. returns3(mixedScore, (alternatives(p, a) :: Nil) :: (A :: B), h, n, x)
+    /\ returns3(runLoops, fullLoop(composeLeaves(p, a), h), 1, n, y)
+    /\ returns3(mixedScore, (alternatives(p, a) :: Nil) :: (A :: B), S :: h, n, z)
+    /\ tick(x) /\ tick(z) /\ before(x, y) /\ byTick(y, z)
+
+theorem the_composition_is_between_successive_rounds :
+  forall p a. risingMap(p) -> risingMap(a) ->
+    risingMap(mixedBranch(p, a)) /\ risingMap(composeLeaves(p, a))
+      /\ (forall h n. tick(h) -> tick(n) -> branchBounds(p, a, h, n))
+proof
+  intro p a goodP goodA
+  have leftRow : implementsLabel(alternatives(p, a), A, p) {
+    split { exact goodP }
+    { intro n x isN ran cases ran as [fuel call] symex call depth 1 evaluate }
+  }
+  have rightRow : implementsLabel(alternatives(p, a), B, a) {
+    split { exact goodA }
+    { intro n x isN ran cases ran as [fuel call] symex call depth 1 evaluate }
+  }
+  cases two_implementations_realize_the_stock_tree leftRow rightRow as [rivals rises same]
+  cases rivals as [fits xs leaves good]
+  cases a_rising_map_transfers_to_an_equivalent_program rises same as [valid back]
+  split { exact a_mixed_jump_can_be_used_as_a_new_leaf leaves good }
+  { split { exact valid }
+    { intro h n isH isN
+      cases one_extra_level_suffices_for_two_rivals leaves good fits isH isN
+        as [x y z first middle last isX isZ lt le]
+      cases middle as [counter isY up more]
+      cases equivalent_leaves_give_the_same_counter_result rises same isH isN as [w old new]
+      rewrite (evaluates_one_value old counter) in new
+      exists x y z split { exact first } { split { exact new } { split { exact last }
+        { split { exact isX } { split { exact isZ } { split { exact lt } { exact le } } } }
+      } }
+    }
+  }
+qed
+
+theorem merging_two_competitions_preserves_the_same_input_gap :
+  forall p q a b. interleaved(p, q) -> interleaved(a, b)
+    -> interleaved(mixedBranch(p, a), fastBranch(q, b))
+proof
+  intro p q a b first second
+  cases first as [goodP goodQ low high]
+  cases second as [goodA goodB smaller larger]
+  cases the_composition_is_between_successive_rounds goodP goodA as [slow valid compare]
+  cases the_composition_is_between_successive_rounds goodQ goodB as [other fast ignored]
+  have base := two_interleaved_pairs_give_interleaved_compositions first second
+  split { exact slow }
+  { split { exact jumping_preserves_growth_and_monotonicity fast }
+    { split
+      { intro n u v isN ran called
+        cases (interleaved_loops_stay_interleaved_at_every_height[n] isN) valid base as [forward back]
+        have eq : byTick(n, n) { left reflexivity }
+        cases forward[n, n] isN isN eq as [r s one two le]
+        cases one as [leftCall isR up again]
+        cases two as [rightCall isS later more]
+        cases compare[n, n] isN isN as [x y z lower mid upper isX isZ gain bound]
+        rewrite (evaluates_one_value mid leftCall) in gain
+        have lo : returns1(mixedBranch(p, a), n, S :: x) { evaluate }
+        have hi : returns1(fastBranch(q, b), n, S :: s) { evaluate }
+        rewrite (evaluates_one_value ran lo)
+        rewrite (evaluates_one_value called hi)
+        right exact before_successors (below_then_no_greater isX isR isS gain le)
+      }
+      { intro n v w isN ran called
+        cases (interleaved_loops_stay_interleaved_at_every_height[n] isN) valid base as [forward back]
+        have eq : byTick(n, n) { left reflexivity }
+        cases back[n, S :: n] isN (next_tick isN) (through_then_before isN isN eq) as [r s one two lt]
+        cases one as [rightCall isR up again]
+        cases two as [leftCall isS later more]
+        cases compare[n, S :: n] isN (next_tick isN) as [x y z lower mid upper isX isZ gain bound]
+        rewrite (evaluates_one_value mid leftCall) in bound
+        have lo : returns1(fastBranch(q, b), n, S :: r) { evaluate }
+        have hi : returns1(mixedBranch(p, a), S :: n, S :: z) { evaluate }
+        rewrite (evaluates_one_value ran lo)
+        rewrite (evaluates_one_value called hi)
+        exact before_successors (below_then_no_greater isR isS isZ lt bound)
+      }
+    }
+  }
+qed
+
+def rec branchingSearch = fun g t -> case t of
+  { l :: r ->
+      let rows = Clo [branchingSearch g l :: branchingSearch g r]
+        (App (App (Quote branchRows) (Var 1)) (Var 0)) in
+      Clo [(rows :: Nil) :: (A :: B)] (App (App (Quote mixedJump) (Var 1)) (Var 0))
+  ; _ -> Clo [g t] (App (App (Quote recordScore) (Var 1)) (Var 0)) }
+
+def rec branchingCounter = fun g t -> case t of
+  { l :: r ->
+      let composed = Clo [branchingCounter g l :: branchingCounter g r]
+        (App (App (Quote pairedLeaf) (Var 1)) (Var 0)) in
+      Clo [composed] (App (App (Quote loopJump) (Var 1)) (Var 0))
+  ; _ -> Clo [g t] (App (App (Quote recordScore) (Var 1)) (Var 0)) }
+
+define matchingLibraries(g, f) :=
+  forall t. returns1(splitLoop, Tree :: t, Nil) -> exists v w.
+    returns1(g, t, v) /\ returns1(f, t, w) /\ runsOnNumbers(w) /\ agreesOnNumbers(w, v)
+
+theorem equal_records_are_strictly_separated_on_the_next_input :
+  forall f g. runsOnNumbers(f) -> agreesOnNumbers(f, g) -> interleaved(recordOf(g), recordOf(f))
+proof
+  intro f g total same
+  cases equal_guests_are_interchangeable_below_all_searches total same as [good forward]
+  cases a_rising_map_transfers_to_an_equivalent_program good forward as [valid back]
+  split { exact valid } { split { exact good }
+    { split
+      { intro n x y isN ran called left exact evaluates_one_value (back isN ran) called }
+      { intro n y z isN ran called
+        cases (the_record_covers_every_earlier_input[n] isN) total as [prior previous isPrior up covers history]
+        cases total[S :: n] (next_tick isN) as [ans value]
+        cases scoring_keeps_the_old_and_new_bounds[prior, ans] isPrior as [best score isBest old fresh]
+        have first : returns1(recordOf(f), n, prior) { evaluate }
+        have next : returns2(recordScore, f, S :: n, S :: best) {
+          cases value as [fuel call] symex call depth 1 evaluate
+        }
+        have second : returns1(recordOf(f), S :: n, S :: best) { evaluate }
+        rewrite (evaluates_one_value ran first)
+        rewrite (evaluates_one_value (back (next_tick isN) called) second)
+        exact through_then_before isPrior isBest old
+      }
+    }
+  }
+qed
+
+theorem one_input_covers_an_arbitrary_tree_of_competitions :
+  forall t g f. matchingLibraries(g, f) -> exists p q.
+    returns2(branchingSearch, g, t, p) /\ returns2(branchingCounter, f, t, q) /\ interleaved(p, q)
+proof
+  intro t
+  induction t as l r leftPart rightPart
+  { intro g f matching
+    have leaf : returns1(splitLoop, Tree :: t, Nil) { evaluate }
+    cases matching[t] leaf as [v w first second total same]
+    cases first as [fuel ran] symex ran depth 1
+    cases second as [cost called] symex called depth 1
+    exists recordOf(v) recordOf(w)
+    split { evaluate }
+    { split { evaluate } { exact equal_records_are_strictly_separated_on_the_next_input total same } }
+  }
+  { intro g f matching
+    cases leftPart matching as [p q searchL countL lower]
+    cases rightPart matching as [a b searchR countR upper]
+    exists mixedBranch(p, a) fastBranch(q, b)
+    split { evaluate }
+    { split { evaluate } { exact merging_two_competitions_preserves_the_same_input_gap lower upper } }
+  }
+qed

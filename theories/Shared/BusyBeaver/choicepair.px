@@ -81,9 +81,10 @@ proof
   }
 qed
 
-theorem two_implementations_remove_the_search_and_the_labels :
+theorem two_implementations_realize_the_stock_tree :
   forall g a b. implementsLabel(g, A, a) -> implementsLabel(g, B, b)
-    -> withinOne(mixedLeader(g, Nil, A :: B), loopLeader(composeLeaves(a, b)))
+    -> twoRivals(g, Nil, A, B) /\ risingMap(stockMap(candidate(g, Nil, A :: B)))
+      /\ agreesOnNumbers(stockMap(candidate(g, Nil, A :: B)), composeLeaves(a, b))
 proof
   intro g a b leftRow rightRow
   have leaves : returns1(atomsOf, A :: B, [A, B]) { evaluate }
@@ -107,9 +108,19 @@ proof
   cases every_nontrivial_stock_beats_all_its_labels leaves valid as [safe bound]
   cases a_safe_tree_can_seed_a_height_counter safe as [rises same]
   cases leftRow as [good row]
+  split { exact rivals } { split { exact rises }
+    { exact the_stock_program_compiles_to_one_call_and_one_iteration first second good }
+  }
+qed
+
+theorem two_implementations_remove_the_search_and_the_labels :
+  forall g a b. implementsLabel(g, A, a) -> implementsLabel(g, B, b)
+    -> withinOne(mixedLeader(g, Nil, A :: B), loopLeader(composeLeaves(a, b)))
+proof
+  intro g a b leftRow rightRow
+  cases two_implementations_realize_the_stock_tree leftRow rightRow as [rivals rises same]
   exact replacing_the_counter_seed_preserves_the_bound
-    (a_single_stock_jump_sits_between_adjacent_mixed_jumps rivals) rises
-    (the_stock_program_compiles_to_one_call_and_one_iteration first second good)
+    (a_single_stock_jump_sits_between_adjacent_mixed_jumps rivals) rises same
 qed
 
 def twoRecords = fun guests request -> case guests of { f :: g -> case request of
