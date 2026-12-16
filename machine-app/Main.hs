@@ -9,11 +9,14 @@ import Text.Read (readMaybe)
 import Binary
 import Climb (climb)
 import Compiler
+import Matrix qualified
 import Regrowth (regrowth)
 import Replay (haltTime, replay)
 
 main :: IO ()
 main = getArgs >>= \case
+  ["--matrix"] -> summary Matrix.machine
+  ["--matrix", "--table"] -> putStrLn (json Matrix.machine)
   ["--climb"] -> summary climb
   ["--climb", "--table"] -> putStrLn (json climb)
   ["--regrowth"] -> summary regrowth
@@ -34,7 +37,8 @@ main = getArgs >>= \case
         [ "usage: px-machine [--table | --replay COUNT LIMIT] FILE STREAM"
         , "       px-machine --halt [--table | --replay LIMIT] FILE ENTRY"
         , "       px-machine --regrowth [--table]"
-        , "       px-machine --climb [--table]" ]
+        , "       px-machine --climb [--table]"
+        , "       px-machine --matrix [--table]" ]
       where
         load file entry = do
           src <- Text.readFile file

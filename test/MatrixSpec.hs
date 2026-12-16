@@ -1,13 +1,18 @@
 module MatrixSpec (tests) where
 
 import Control.Monad (forM_)
+import Data.IntMap.Strict qualified as IntMap
+import Data.IntSet qualified as Set
+import Data.List (intercalate)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as Text
 import Data.Text.IO qualified as Text
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (Assertion, assertBool, assertFailure, testCase, (@?=))
 
+import Binary
 import Kernel.Tree
+import Matrix qualified
 import Recheck (answer)
 import Script.Load (Loaded (..), load)
 import Script.Run (Context (..))
@@ -65,6 +70,81 @@ checkSlots = do
           Right result -> assertBool (show (h, n)) (result == list [asTree prefix])
       _ -> pure ()
 
+type Tape = (Int, Int, Set.IntSet)
+
+tape :: Int -> [Int] -> Int -> Int -> Int -> Tape
+tape q fields gap w p = (q, 0, Set.fromList [i | (i, True) <- zip [0..] bits])
+  where
+    ones n = replicate n True
+    bits = intercalate [False] (map ones fields) ++ replicate gap False
+        ++ ones w ++ [False] ++ ones p
+
+edges :: IntMap.IntMap (Edge, Edge)
+edges = IntMap.fromList (zip [0..] Matrix.machine.table)
+
+walk :: Int -> Int -> Tape -> (Int, Tape)
+walk limit goal = go 0
+  where
+    go !n (q, x, cells)
+      | q < 0 || n == limit || (n > 0 && q == goal && Set.member x cells) =
+          (n, (q, 0, Set.mapMonotonic (subtract x) cells))
+      | otherwise =
+          let (b, d, j) = (if Set.member x cells then snd else fst) (edges IntMap.! q)
+              edited = (if b then Set.insert else Set.delete) x cells
+           in go (n+1) (j, if d == R then x-1 else x+1, edited)
+
+register :: Int -> Int -> Tape
+register = tape Matrix.startPass [] 0
+
+board :: Int -> Int -> Tape
+board w = tape Matrix.enter (replicate (w `div` 2 - 2) (w+1)) (4*w-3) w
+
+checkTable :: Assertion
+checkTable = do
+  let arms = [((q, b), e) | (q, (z, o)) <- IntMap.toList edges, (b, e) <- [(False, z), (True, o)]]
+  (IntMap.size edges, Matrix.machine.output) @?= (121, Halting (37, False))
+  fst (edges IntMap.! 0) @?= (True, R, 1)
+  [slot | (slot, (_, _, d)) <- arms, d < 0] @?= [(37, False)]
+  assertBool "bad matrix target" $ all (\(_, (_, _, d)) -> d >= -1 && d < 121) arms
+  let blank = (0, 0, Set.empty)
+  walk 3000 Matrix.enter blank @?= (2510, board 8 2)
+  let (steps, next) = walk 7910 (-1) blank
+  (steps, next) @?= (7910, register 60 1)
+  walk 4000000 Matrix.enter next @?= (3832976, board 60 1)
+
+checkFeedback :: Assertion
+checkFeedback = do
+  forM_ [8,12,16,20] $ \w -> do
+    forM_ [0,1,2,3,4,9] $ \p -> do
+      let (_, seedTape) = walk 150000 Matrix.enter (register w p)
+      seedTape @?= board w (if p == 0 then w+1 else p)
+    forM_ [1,2,3,4,9] $ \p -> do
+      let (_, finished@(q, _, _)) = walk 500 Matrix.startPass (tape Matrix.enter [3] 33 w p)
+      if p == 3 then q @?= -1 else finished @?= register (w+36) (p-1)
+
+checkRewrite :: Assertion
+checkRewrite = forM_ [2,4,6,8] $ \h -> do
+  let w = 2*h+4
+      step [] = []
+      step [_] = []
+      step fields@(v : vs) = cut h (fields ++ replicate (v-4-length vs) 3)
+      path = takeWhile (not . null) (iterate step (replicate h (w+1)))
+      d = 4*h
+      cases = take 12 path ++ [[3, w+1, 3], [w+1, 3, w+1, 3, w+1, 3]]
+        ++ [[d+5, 3, 3, d+5, 3, w+1, 3, d+5] ++ replicate d 3]
+  forM_ cases $ \fields -> case fields of
+    v : _ : _ -> do
+      let g = 4*w-3
+          pad = max 0 (v-3-length fields)
+          gap = if v == 3 then g+4 else g-4*pad
+          (_, result) = walk 1500000 Matrix.enter (tape Matrix.enter fields g w 5)
+      result @?= tape Matrix.enter (step fields) gap w 5
+    _ -> pure ()
+
 tests :: TestTree
 tests = testGroup "matrix feedback"
-  [ testCase "each slot rewrite contains the raw PX cut" checkSlots ]
+  [ testCase "each slot rewrite contains the raw PX cut" checkSlots
+  , testCase "packed table and two seeds from blank" checkTable
+  , testCase "print, replenish, decrement and halt" checkFeedback
+  , testCase "binary field cuts, padding and gap accounting" checkRewrite
+  ]
