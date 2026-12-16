@@ -1010,6 +1010,8 @@ tests =
             "the_reflection_diagonal_beats_omega_to_omega"
         , rests theories "theories/Shared/BusyBeaver/reflectionclock.px"
             "the_depth_clock_is_the_exhaustive_reflection_diagonal"
+        , rests theories "theories/Shared/BusyBeaver/reflectionfeedback.px"
+            "the_blank_entry_runs_both_passes"
         , testCase "omega powers agree with the two-rank hierarchy" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectionbound.px"
             let call = Recheck.answer budget

@@ -1,0 +1,90 @@
+import reflectionclock
+
+theorem every_positive_depth_strictly_beats_its_power :
+  forall k n. tick(k) -> tick(n) -> exists x y.
+    returns2(omegaPower, S :: k, n, x) /\ tick(x)
+      /\ returns3(depthCalls, [S :: k], 1, n, y) /\ tick(y) /\ before(x, y)
+proof
+  intro k n isK isN
+  cases every_power_of_omega_is_covered_at_its_depth isK as [small big first second covers]
+  cases covers as [steps higher]
+  have good := the_double_leaf_is_a_rising_map
+  cases (hierarchy_coverage_iterates[n] isN) covers good the_recorded_successor_covers_successor
+    as [a b generated compiled valid bound]
+  have same : byTick(n, n) { left reflexivity }
+  cases bound[n, n] isN isN same as [x z ran isX called isZ le]
+  have room : byTick(n, S :: n) { right exact before_next isN }
+  cases the_raised_program_beats_every_stage_within_its_input_budget steps good isN isN room compiled
+    as [v y old isV value isY gain]
+  rewrite (evaluates_one_value old called) in gain
+  cases a_single_level_runs_its_generated_program (next_tick isK) isN
+    as [op p out built made actual clock number up]
+  rewrite (evaluates_one_value built (the_next_layer_is_a_lift second)) in made
+  rewrite (evaluates_one_value made (the_lift_builds_the_raised_program[big, doubleLeaf()])) in actual
+  rewrite (evaluates_one_value actual value) in clock
+  cases ran as [cost call] symex call depth 1
+  exists x y split { evaluate } { split { exact isX }
+    { split { exact clock } { split { exact isY } { exact no_greater_then_below isX isZ isY le gain } } }
+  }
+qed
+
+theorem doubling_a_depth_returns_a_numeral :
+  forall n. tick(n) -> exists k. returns1(twiceDepth, n, k) /\ tick(k)
+proof
+  intro n
+  induction n as tag rest forTag ih
+  { intro isN
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    exists 0 split { evaluate } { exact first_tick }
+  }
+  { intro isN
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases ih prior as [old built valid]
+    exists (S :: S :: old) split { evaluate } { exact next_tick (next_tick valid) }
+  }
+qed
+
+theorem doubling_an_answer_is_positive :
+  forall n x. tick(x) -> before(n, x) -> exists k. returns1(twiceDepth, x, S :: k) /\ tick(k)
+proof
+  intro n x isX up
+  cases tick_cases isX as [prior eq valid]
+  { rewrite h in up exfalso exact none_before_zero up }
+  { rewrite eq
+    cases doubling_a_depth_returns_a_numeral valid as [old built isOld]
+    exists (S :: old) split { evaluate } { exact next_tick isOld }
+  }
+qed
+
+define feedbackResult(n, a, x, k, b, y) :=
+  returns1(omegaToOmega, n, a) /\ returns1(depthClock, n, x) /\ tick(x) /\ before(a, x)
+    /\ returns1(twiceDepth, x, k) /\ tick(k) /\ returns2(omegaPower, k, n, b)
+    /\ returns1(depthFeedback, n, y) /\ tick(y) /\ before(b, y)
+
+theorem the_first_answer_indexes_the_second_lower_bound :
+  forall n. tick(n) -> exists a x k b y. feedbackResult(n, a, x, k, b, y)
+proof
+  intro n isN
+  cases the_depth_clock_is_the_exhaustive_reflection_diagonal isN as [x clock fast slow isX up]
+  cases the_reflection_diagonal_beats_omega_to_omega isN as [a c z base next diag isA isC isZ first higher]
+  rewrite (evaluates_one_value diag fast) in first
+  cases doubling_an_answer_is_positive isX up as [prior built valid]
+  cases every_positive_depth_strictly_beats_its_power valid isN as [b y bound isB run isY second]
+  exists a x (S :: prior) b y split { exact base } { split { exact clock }
+    { split { exact isX } { split { exact first } { split { exact built }
+      { split { exact next_tick valid } { split { exact bound }
+        { split { evaluate } { split { exact isY } { exact second } } }
+      } }
+    } } }
+  }
+qed
+
+theorem the_blank_entry_runs_both_passes :
+  exists a x k b y. feedbackResult(6, a, x, k, b, y) /\ returns1(depthEntry, Nil, y)
+proof
+  have six : tick(6) { evaluate }
+  cases the_first_answer_indexes_the_second_lower_bound six as [a x k b y result]
+  cases result as [base first isX lower built isK power second isY higher]
+  exists a x k b y split { exact result } { evaluate }
+qed
