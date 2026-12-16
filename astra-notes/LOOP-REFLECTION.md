@@ -3,6 +3,7 @@
 [First-order PX program](../examples/Shared/BusyBeaver/loopclock.px) ·
 [Internal comparison with Climb](../theories/Shared/BusyBeaver/loopgain.px) ·
 [Internal growth bound](../theories/Shared/BusyBeaver/loopbound.px) ·
+[68-state binary implementation](REFLECTION-CLOCK.md) ·
 [Competing leaves and the two-shape theorem](CHOICE-LOOPS.md) ·
 [Busy Beaver constructions](BUSY-BEAVER-GUIDE.md)
 
@@ -206,8 +207,9 @@ $$
 $$
 
 The final theorem specializes to 4 and the actual `coreEntry Nil`.
-This compares **PX output values**. No binary runtime comparison or
-new binary state count follows from it.
+This compares **PX output values**. The [binary simulation](REFLECTION-CLOCK.md)
+turns the new answer into a lower bound on the running time of a
+68-state machine. Comparing the two binary running times remains open.
 
 ### Fast-growing lower bound
 

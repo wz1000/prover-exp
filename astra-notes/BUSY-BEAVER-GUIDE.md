@@ -216,6 +216,12 @@ states. We have no general compiler for all of the reflective PX code.
   counter. PX proves $Q_k(n)\le1+P_i(m)$ when $k\le i$ and $n\le m$.
   This handles changes in both the next program and its next argument.
   The resulting machine is [much weaker than the published 65-state matrix machine](COMPRESSED-CLIMB.md#comparison-with-the-records).
+* **68 states**. The [reflection clock](REFLECTION-CLOCK.md) resets
+  an inner height to the current argument when the stage drops.
+  The tape computes the exact recorded-successor instance of the PX
+  loop limit at 4. Its final population exceeds $F_{\omega^2}(4)$.
+  The comparison is internal to PX and the tape simulation is a
+  paper proof with executable boundary checks.
 * **98 states**. [Regrowth](RANK-DESCENT.md#binary-representation)
   represents a forest by parentheses, increments the counter on
   every rewrite and converts the first answer into a new tower.
@@ -274,7 +280,8 @@ implementation of a phase.
 The [first-order loop clock](LOOP-REFLECTION.md) removes every layer
 of search in a restricted language. PX proves exact agreement with
 the exhaustive evaluator and a strict gain over Climb's reduced PX
-program. Its binary cost is open.
+program. The [68-state table](REFLECTION-CLOCK.md#packing-and-reproduction)
+includes the blank-tape writer.
 
 When a leaf can call either a fixed stage or the diagonal limit,
 [two trees suffice](CHOICE-LOOPS.md#two-shapes-from-the-structure-of-totality-proofs)
