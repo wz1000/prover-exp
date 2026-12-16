@@ -11,6 +11,7 @@ import BranchClock qualified
 import Climb (climb)
 import Clock qualified
 import Compiler
+import DepthClock qualified
 import Matrix qualified
 import Regrowth (regrowth)
 import Replay (haltTime, replay)
@@ -23,6 +24,8 @@ main = getArgs >>= \case
   ["--climb", "--table"] -> putStrLn (json climb)
   ["--clock"] -> summary Clock.machine
   ["--clock", "--table"] -> putStrLn (json Clock.machine)
+  ["--depth-clock"] -> summary DepthClock.machine
+  ["--depth-clock", "--table"] -> putStrLn (json DepthClock.machine)
   "--branch-clock" : "4" : options -> branch BranchClock.Four options
   "--branch-clock" : "8" : options -> branch BranchClock.Eight options
   "--branch-clock" : options -> branch BranchClock.Eight options
@@ -52,6 +55,7 @@ main = getArgs >>= \case
         , "       px-machine --climb [--table]"
         , "       px-machine --clock [--table]"
         , "       " ++ branchUsage
+        , "       px-machine --depth-clock [--table]"
         , "       px-machine --matrix [--table]" ]
       where
         load file entry = do

@@ -3,7 +3,7 @@ module ClockSpec (tests) where
 import Control.Monad (forM_, when)
 import Data.Array (Array, listArray, (!))
 import Data.IntSet qualified as Set
-import Data.List (tails)
+import Data.List (intercalate, tails)
 import Data.Text (Text)
 import Data.Text.IO qualified as Text
 import Test.Tasty (TestTree, testGroup)
@@ -12,6 +12,7 @@ import Test.Tasty.HUnit (Assertion, assertBool, assertEqual, assertFailure, test
 import Binary
 import BranchClock qualified as Branch
 import Clock qualified
+import DepthClock qualified as Depth
 import Kernel.Tree
 
 type Tape = (Int, Int, Set.IntSet)
@@ -36,10 +37,15 @@ branch seed = Layout (Branch.machine seed) (Branch.enter seed) (Branch.returning
   (Branch.argument seed) 1 "11" "01" "111"
 
 run :: Layout -> Bool -> Int -> Tape -> Tape
-run layout boundary = go
+run layout boundary = runTable layout.machine stop
+  where
+    stop q b = boundary && ((q == layout.enter && b) || q == layout.returning)
+
+runTable :: Machine -> (Int -> Bool -> Bool) -> Int -> Tape -> Tape
+runTable m stop = go
   where
     rows :: Array Int (Edge, Edge)
-    rows = listArray (0, length layout.machine.table - 1) layout.machine.table
+    rows = listArray (0, length m.table - 1) m.table
     go !left t@(q, x, cells)
       | left == 0 || q == -1 = t
       | otherwise =
@@ -47,8 +53,7 @@ run layout boundary = go
               cells' = (if b then Set.insert else Set.delete) x cells
               x' = if d == R then x+1 else x-1
               t' = (next, x', cells')
-              call = next == layout.enter && Set.member x' cells'
-          in if boundary && (call || next == layout.returning) && next /= q
+          in if next /= q && stop next (Set.member x' cells')
              then t' else go (left-1) t'
 
 ones :: Int -> String
@@ -117,6 +122,82 @@ incompatible states groups separate = do
   forM_ [(p,q) | p : rest <- tails reps, q <- rest] $ \(p,q) ->
     assertBool (show (p,q)) (separate p q)
 
+depthTape :: Int -> String -> Int -> [Int] -> Int -> Tape
+depthTape q p ceilingLevel levels x = (q, 0, Set.fromList [i | (i,'1') <- zip [-length p-2..] bits])
+  where
+    deltas = zipWith (-) (levels ++ [ceilingLevel]) (0:levels)
+    word = intercalate "0" [ones (k+1) | k <- deltas]
+    bits = p ++ "00" ++ word ++ "00" ++ ones (2*x+1)
+
+depthBoundary :: Tape -> Tape -> Assertion
+depthBoundary start want = do
+  let stop state b = b && (state == Depth.enter || state == Depth.returning)
+      (q, x, cells) = runTable Depth.machine stop 100000 start
+  assertEqual (show start) want (q, 0, Set.map (subtract x) cells)
+
+depthBoot :: Assertion
+depthBoot = do
+  let m = Depth.machine
+      n = Depth.argument
+      edges = [((q,b),d) | (q,(z,o)) <- zip [0::Int ..] m.table, (b,(_,_,d)) <- [(False,z),(True,o)]]
+  (length m.table, m.output) @?= (99, Halting (7,True))
+  [slot | (slot,d) <- edges, d == -1] @?= [(7,True)]
+  assertBool "bad depth target" (all (\(_,d) -> -1 <= d && d < 99) edges)
+  depthBoundary (0,0,Set.empty) (depthTape Depth.enter "110" (n+2) [n+2] n)
+  forM_ [0..64] $ \y -> do
+    let first = depthTape Depth.returning "110" (n+2) [n+2] y
+        prefix = "111000" ++ ones (n+4) ++ "0"
+    depthBoundary first (depthTape Depth.enter prefix (2*y) [2*y] n)
+    let lastReturn@(_,_,expected) = depthTape Depth.returning prefix (2*y) [2*y] (y+2)
+        (q,_,cells) = runTable m (\_ _ -> False) 100 lastReturn
+    (q,cells) @?= (-1,expected)
+
+depthSteps :: Assertion
+depthSteps =
+  forM_ ["110", "1110", "11000", "110111", "1101" ++ reps 4 ++ "00"] $ \p ->
+    forM_ [[], [0], [1], [2], [0,1], [1,1,3], [0,0,0,0], [3,4,8], [6,6,6,8]] $ \w ->
+      forM_ [0,3] $ \extra -> forM_ [0..8] $ \x -> do
+        let d = maximum (0:w) + extra
+            enter s = depthTape Depth.enter s d
+            done s = depthTape Depth.returning s d
+        case w of
+          [] -> depthBoundary (enter p w x) (done p w (x+2))
+          0:rest -> depthBoundary (enter p w x) (enter (p ++ "00") rest x)
+          k:rest -> do
+            let smaller = replicate (x+1) (k-1) ++ rest
+            depthBoundary (enter p w x) (enter (p ++ "1") smaller x)
+            depthBoundary (done (p ++ "1") smaller (x+3)) (done p w (x+4))
+        when (x > 0) $ depthBoundary (done (p ++ "00") w x) (enter (p ++ reps x) w x)
+        depthBoundary (done (p ++ reps 1) w x) (depthTape Depth.returning p d (0:w) (x+1))
+        forM_ [2..6] $ \j ->
+          depthBoundary (done (p ++ reps j) w x) (enter (p ++ reps (j-1)) w x)
+  where
+    reps j = "0010" ++ concat (replicate j "10")
+
+depthExecutions :: Loader -> Assertion
+depthExecutions loadFunctions = do
+  px <- Text.readFile "examples/Shared/BusyBeaver/reflectionclock.px" >>= loadFunctions
+  let tasks = [([],6),([0],8)] ++ [([k],0) | k <- [1..12]]
+  forM_ tasks $ \(w,limit) -> forM_ [0..limit] $ \x -> do
+    let d = maximum (0:w)
+        word = foldr ((:.) . numeral) Nil w
+        (q,_,cells) = runTable Depth.machine (\_ _ -> False) 1000000 (depthTape Depth.enter "1110" d w x)
+        end = Set.findMax cells
+        width = length (takeWhile (`Set.member` cells) [end,end-1..])
+        result = (width-1) `div` 2
+        (_,_,want) = depthTape Depth.returning "1110" d w result
+    assertEqual (show (w,x)) (-1,want) (q,cells)
+    expected <- px "depthCalls" [word,numeral 1,numeral x]
+    numeral result @?= expected
+  let n = Depth.argument
+      first = depthTape Depth.returning "110" (n+2) [n+2] 0
+      (end,_,bits) = runTable Depth.machine (\_ _ -> False) 100000 first
+      lastBit = Set.findMax bits
+      width = length (takeWhile (`Set.member` bits) [lastBit,lastBit-1..])
+  end @?= -1
+  answer <- px "depthCalls" [Zero :. Nil,numeral 1,numeral n]
+  numeral ((width-1) `div` 2) @?= answer
+
 tests :: Loader -> TestTree
 tests loadFunctions = testGroup "reflection clock"
   [ testCase "blank tape and unique halt" (boot original 68 (5,True))
@@ -128,6 +209,9 @@ tests loadFunctions = testGroup "reflection clock"
       incompatible 68 (Branch.groups Branch.Eight) (Branch.separate Branch.Eight)
   , branchTests Branch.Four 61
   , branchTests Branch.Eight 68
+  , testCase "depth clock boot, feedback and halt" depthBoot
+  , testCase "depth clock call and return for arbitrary levels" depthSteps
+  , testCase "depth clock complete runs match PX" (depthExecutions loadFunctions)
   ]
   where
     branchTests seed states = testGroup ("branching at " ++ show (Branch.argument seed))
