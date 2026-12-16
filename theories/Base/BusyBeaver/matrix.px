@@ -1,0 +1,66 @@
+import nodegrowth
+import localstep
+import ../../Shared/Ordinals/matrixlimit
+
+def matrixProgram = fun u -> nodeProgram (makeNode :: matrixStep :: u)
+def matrixEntry = fun u n -> matrixProgram u MatrixLimit n
+
+theorem the_limit_issues_a_certificate_for_every_seed :
+  forall u n. tick(n) -> exists b. returns1(matrixSeed, S :: n, b)
+    /\ certifiedAt(matrixStep, u, MatrixLimit, node(matrixStep, u, b))
+    /\ (forall y. returns1(node(matrixStep, u, b), S :: n, y)
+      -> returns1(trialsAt(matrixStep, u, MatrixLimit), Nil :: n, y))
+proof
+  intro u n isN
+  cases every_branch_of_the_matrix_limit_is_a_seed isN as [b made branch]
+  exists b split { exact made }
+  { split
+    { exact the_parent_certifies_the_child_program[matrixStep, u, MatrixLimit, n, b] isN branch }
+    { intro y ran exact the_empty_ticket_runs_the_selected_child isN branch ran }
+  }
+qed
+
+theorem calling_the_matrix_limit :
+  forall u n z. returns1(node(matrixStep, u, MatrixLimit), n, z) -> returns2(matrixEntry, u, n, z)
+proof
+  intro u n z ran
+  cases ran as [fuel called] symex called depth 1 evaluate
+qed
+
+theorem the_matrix_limit_wins_if_its_trials_return :
+  forall u. allGuestsReturn(trialsAt(matrixStep, u, MatrixLimit)) ->
+    forall n. tick(n) -> exists b z. returns1(matrixSeed, S :: n, b)
+      /\ returns2(matrixEntry, u, n, z) /\ tick(z) /\ before(n, z)
+      /\ (forall y. returns1(node(matrixStep, u, b), S :: n, y) -> tick(y) -> before(y, z))
+proof
+  intro u safe n isN
+  cases every_branch_of_the_matrix_limit_is_a_seed isN as [b made branch]
+  cases the_node_beats_both_kinds_of_ticket[matrixStep, u, MatrixLimit, n] safe isN
+    as [z ran isZ higher beats other]
+  exists b z split { exact made }
+  { split { exact calling_the_matrix_limit ran }
+    { split { exact isZ }
+      { split { exact higher } { intro y exact beats[b, y] branch } }
+    }
+  }
+qed
+
+theorem soundness_of_all_seeds_suffices_for_the_limit :
+  forall u. (forall n b. tick(n) -> returns1(matrixSeed, S :: n, b) -> soundNode(matrixStep, u, b))
+    -> soundNode(matrixStep, u, MatrixLimit)
+      /\ (forall n b. tick(n) -> returns1(matrixSeed, S :: n, b)
+        -> strictlyExtends(matrixStep, u, MatrixLimit, b))
+proof
+  intro u seeds
+  split
+  { apply soundness_passes_from_the_children_to_the_parent[matrixStep, u, MatrixLimit]
+    intro n isN
+    cases every_branch_of_the_matrix_limit_is_a_seed isN as [b made branch]
+    right exists b split { exact branch } { exact seeds[n, b] isN made }
+  }
+  { intro n b isN made
+    have branch : returns1(matrixStep, MatrixLimit :: n, [b]) { evaluate }
+    exact any_parent_strictly_extends_a_sound_child[matrixStep, u, MatrixLimit, n, b]
+      isN branch (seeds[n, b] isN made)
+  }
+qed

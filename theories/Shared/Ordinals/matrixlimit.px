@@ -1,0 +1,49 @@
+import matrices
+import ../Difference/clock
+
+def rec constantColumn = fun n v ->
+  case n of { S :: k -> v :: constantColumn k v ; _ -> Nil }
+
+def matrixSeed = fun h -> [constantColumn h 1, constantColumn h 0]
+
+def matrixStep = fun request ->
+  case request of
+    { MatrixLimit :: n -> [matrixSeed (S :: n)]
+    ; _ -> matrixCut request }
+
+theorem a_column_of_any_height_can_be_built :
+  forall n. tick(n) -> forall v. exists xs. returns2(constantColumn, n, v, xs)
+proof
+  intro n
+  induction n as tag rest forTag forRest
+  { intro isN v cases isN as [fuel test] symex test depth 5 opaque isNumber
+    exists Nil evaluate }
+  { intro isN v cases isN as [fuel test] symex test depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases (forRest isRest)[v] as [ys built]
+    exists (v :: ys) evaluate
+  }
+qed
+
+theorem every_branch_of_the_matrix_limit_is_a_seed :
+  forall n. tick(n) -> exists b. returns1(matrixSeed, S :: n, b)
+    /\ returns1(matrixStep, MatrixLimit :: n, [b])
+proof
+  intro n isN
+  cases (a_column_of_any_height_can_be_built (next_tick isN))[1] as [ones rightCol]
+  cases (a_column_of_any_height_can_be_built (next_tick isN))[0] as [zeros leftCol]
+  exists [ones, zeros] split { evaluate } { evaluate }
+qed
+
+theorem on_nonempty_matrices_the_step_is_the_raw_cut :
+  forall a rest n out. returns1(matrixCut, (a :: rest) :: n, out) ->
+    returns1(matrixStep, (a :: rest) :: n, out)
+proof
+  intro a rest n out cut evaluate
+qed
+
+theorem the_matrix_limit_at_seven_is_the_eight_row_seed :
+  returns1(matrixStep, MatrixLimit :: 7, [[[1, 1, 1, 1, 1, 1, 1, 1], [0, 0, 0, 0, 0, 0, 0, 0]]])
+proof
+  evaluate
+qed
