@@ -462,12 +462,13 @@ This isolates an actual increase due to a checked proof. It does not
 show a different asymptotic growth class. Nor does it charge the richer
 stock to a binary description. Both questions matter for compression.
 
-A binary implementation still has to encode the unbounded row count,
-reconstruct the row-dependent ancestry and restore suspended matrices.
-The loop has a small number of frame kinds. Neither the frames nor
-the expansion routine have yet been priced in binary states. The
-existing [65-state PX machine](COMPRESSED-CLIMB.md) implements the
-earlier finite recurrence.
+The [112-state matrix machine](MATRIX-MACHINE.md) now implements
+both uses of the first answer at the limit. Its external bound is
+above $F_{\Lambda+1}(D(12))$. It encodes unbounded heights and
+parent links on tape, replacing all inner races with fixed-index
+descent. The exact stack program, including restoration of suspended
+matrices, remains unpriced. The [65-state PX machine](COMPRESSED-CLIMB.md)
+implements the earlier finite recurrence.
 
 ## Reproduction
 

@@ -4,6 +4,10 @@
 [PX recurrence](MATRIX-PROGRESSION.md#what-survives-compression)
 
 The machine has **112 working states**, two symbols and one halt arm.
+The [external argument](#from-a-single-pass-to-the-blank-machine)
+gives a running time above $F_{\Lambda+1}(F_\Lambda(12))$, with
+$\Lambda=\lim(\mathrm{BMS})$ in the short BM4 convention.
+
 It starts on blank tape. One pass expands a matrix until nothing is
 left. Its output determines the height of the next matrix. Once, the
 machine also copies that same output into a repetition counter.
@@ -73,6 +77,300 @@ tests exercise refill and halt on constructed tapes, compare
 individual cuts including the untouched counter and check the
 projected prefix against the actual PX `matrixCut`. These finite
 checks do not prove halting.
+
+## From two runs of ones to a matrix
+
+At `Init` the head sees the first of $W$ ones. The tape here and
+below is written in the logical direction, with empty space on both
+sides. $W$ is a multiple of four, at least eight.
+
+```text
+Init         1^W 0 1^P
+NextField    1^v 0 1^u 0 ... 0 1^z 0^g 1^W 0 1^P
+```
+
+At `NextField` the newest matrix slot comes first. Single zeros
+separate fields. The gap $g$ always has at least nine zeros. The
+height is $H=W/2-2$ and the number of slots per column is $K=2H=W-4$.
+The matrix seed $B_H$ has a zero column followed by a column of ones.
+Only the latter is printed, as $H$ fields each of width $K+5=W+1$.
+
+### Two jobs for one copier
+
+One job needs an entire field. The other needs the height of the
+matrix at each positive cut. Both shuttle between the same register
+and the free end of the board. The register itself records which
+job is in progress. Number its bits from zero.
+
+| Job | First hole | Next hole | Bits added |
+| --- | --- | --- | ---: |
+| `PTake` | 1 and 2 | move one cell | $W-2$ |
+| `HTake` | 2 | move two cells | $W/2-1$ |
+
+Each hole causes one trip left via `HW` and `HGap`. `HWest` skips
+single separators and `HPut` extends the first field by one. `HGo`
+and `HRight` return across the gap. `HRestore` fills the first zero
+in the register. `HSkip` reads whether the following bit is a second
+zero, restores it to one either way, and branches. On seeing the
+register's end, `PTake` continues to the fuel and `HTake` returns to
+the board. The last one-cell hole is at $W-2$, so the separator
+cannot be mistaken for its second cell. In both cases $W$ is restored.
+
+Startup uses the two-cell copier on **seven** ones with three bits
+already printed, a gap of two, and no fuel. The result is
+$3+(7-2)=8$ ones. `MoreFuel` fills the gap bit next to the old
+register, yielding two runs of eight. Normal entry prints two bits
+instead of three. If $P=0$, this gives a new register of exactly
+$W$ ones. The old register becomes fuel $W+1$. Restart with those
+values. This single instruction path handles both startup and refill.
+
+With fuel present, make four copies into the same field. After each
+of the first three, erase its last bit. `PIf`, `P3` and `P4` detect
+gaps of two, three and four. On reaching gap five the field has length
+
+$$
+  2+4(W-2)-3 = 4W-9 = 8H+7.
+$$
+
+`Twos` through `R1` consume eight bits at a time from its right end.
+After each complete group, `HeadLeft` and `HeadCheck` insert three
+ones and a separator on the left. The copier extends the three to
+$3+(W-2)=W+1$. On the final group of seven, `R1` reads the separator,
+so there is no further copy. Including that separator, the empty
+space now has length $g_0=5+(8H+7)+1=4W-3$. This proves the seed
+layout and explains why `XLast` is only entered on a one.
+
+## The descent and its cost
+
+A null slot has width three. A positive slot has width $d+5$ for a
+positive multiple $d$ of $K$. There are always three leading ones
+for `NextField` to skip. `Tip` distinguishes the two cases.
+
+### A null slot
+
+If there is a following field, move each subsequent separator four
+cells to the left. Before processing a separator, its four preceding
+bits are ones, because the previous separator has been filled and
+each field has at least three ones. `Four` through `One` install the
+new zero. `NextOrEnd` determines whether to fill the old separator
+and continue. At the gap, `Drain` erases the final three surplus
+ones. The remaining fields have their old widths and $g$ grows by
+four. If the initial three ones were alone, `Tail` takes the return
+path below instead.
+
+### A positive slot
+
+`Tip` replaces the fourth one by zero and `HRet` with `HMore` extends
+the first three bits to five. This yields runs of lengths $5,d+1$.
+`F1` and `F2` seek a double zero. At the board's end the following
+bit is zero, so `SourceOrBoot` starts the one-cell copier. On return
+`LocateActive` searches left and `HomeMode` sees a third zero on the
+blank side. `HS` and `HDivider` split off one bit from the span.
+The head enters `C6` at the start of $1^d$ in
+
+$$
+  1^{T+1}\,00\,1^d\,0\,1^{v_0}\,0\,1^{v_1}\cdots,
+  \qquad T+1=5+(W/2-1)=H+6.
+$$
+
+Inside the positive cut both reused selectors see **one** after
+their respective double zeros. `SourceOrBoot` is then looking at a
+marked source with at least two ones remaining. `HomeMode` is next
+to the nonempty output. Thus the startup exits do not interfere
+with the cut.
+
+Apply the [field-loop argument](https://github.com/hzyhhzy/busy-beaver-results/blob/c4dbb7181b8401cbb8dba271fc38f9202edc08dc/bb64-65/README.md#3-the-field-loop)
+to the named [bb68 transitions](https://github.com/hzyhhzy/busy-beaver-results/blob/c4dbb7181b8401cbb8dba271fc38f9202edc08dc/bb68/kernel.txt) with this entry tape.
+Here the original `D6`, `GapRun` and distinct `NewA` and `TakeAmount`
+are retained. The argument uses even $d$, odd $T$, odd widths at
+least three, and space for padding. In more detail,
+
+1. `MakeSeam` marks $v_0$ for the end test. `D2` through `D8` count
+   $d$ fields to $v_d$, materializing missing ones as width three.
+   The restored workspace has runs $1,B,d+2$ in logical order with
+   $B=T+1$.
+2. Process $v_{d-1}$ down to $v_1$. Erase a source and restore it
+   unit by unit while extending the output. Each unit moves the
+   boundary of $B$ once until its remaining length is one. The
+   transition from two to one triggers exactly one nested transfer
+   of $d$ extra units. Later attempts are undone. The span transfer
+   keeps a one at its edge, so `EndKind` can distinguish it from an
+   ordinary source.
+3. `FuseA` and the parity loop move the output into place, with
+   the even span register on the first transfer and the odd
+   shortened register on later transfers. `TerminalT` resets the
+   workspace with $B$ increased by one. At the stop marker, the
+   remaining lengths $1,d+T,d+2$ have parities odd, odd, even, so
+   `WipeEven` and `WipeOdd` clear exactly the workspace.
+
+Thus after padding the tail to at least $d+1$ fields the result is
+
+$$
+ (b_1,\ldots,b_{d-1},v_0,v_1,\ldots),\qquad
+ b_i = v_i+d\,\mathbf 1_{v_i\ge H+5+d-1-i}.
+$$
+
+Only padding touches the gap, consuming four cells per new null
+slot. All loops in a cut have finite source, span or transfer counts.
+
+### Why the projection is a descent
+
+Number the slots from the oldest, so slot $Kj+r$ belongs to column
+$j$, row $r$. Only rows $0\le r<H$ can have parents. Store the
+distance $K(j-p)$ to a parent in column $p$ as the span. Following
+that row's parent chain recovers the numerical entry. Unused rows
+and the omitted part of the root are zero.
+
+For a cut at $Kj+r$ with parent $Kp+r$, consider source
+$KJ+s=Kj+r-1-i$ with parent $Kp_s+s$. Substituting its width into
+the copier test gives
+
+$$
+  Kp_s+s\le Kp+r-H \quad\Longleftrightarrow\quad p_s<p.
+$$
+
+Indeed the right side of the inequality is below $Kp$ and above
+every usable slot of the preceding column, since $K=2H$. A parent
+across the cut stays in place, so the copied span increases by $d$.
+Otherwise the parent moves with the copy. A width-three field is
+always copied unchanged.
+
+The same coordinates bound the total padding $U$ in a pass. If all
+root slots were present, the retained prefix would already have
+$Kj+r\ge d$ slots. At most $K$ root slots and one older dummy are
+ever required. These oldest slots cannot be deleted and needed
+again, because by the time they become active no positive field
+remains. Hence $U\le K+1=W-3$ and
+$g\ge 4W-3-4(W-3)=9$. The finite gap suffices even for the first
+cut, before any deletion has earned space.
+
+Use the [short BM4 projection](https://github.com/hzyhhzy/busy-beaver-results/blob/c4dbb7181b8401cbb8dba271fc38f9202edc08dc/bb68/README.md#why-it-halts).
+The copied slots run from $Kp+r$ through $Kj+r-2$, translated
+by $d$. Together with the retained low rows they give all of the
+ordinary $M[1]$, possibly followed by the bottom $r-1$ rows of
+the next seam of $M[2]$. At $r=0$ only an unused separator slot is
+missing. At $r=1$ there is no extra seam.
+
+This is a strict descendant. Expand at 2 and truncate excess
+columns using cuts at 0. To erase excess high rows in the final
+column, cut at 1 and truncate back to that width. The highest
+remaining parent is replaced by its own parent or disappears,
+leaving the lower rows fixed. Finitely many repetitions suffice.
+Null-slot deletions can leave the projection unchanged for finitely
+many steps, then delete an empty column or exhaust the tape.
+[Hunter's well-ordering theorem](https://arxiv.org/pdf/2307.04606#page=8)
+therefore implies termination of each pass.
+
+This also gives a time comparison. Each extra seam is eventually
+removed. The endpoint retreats by at most one slot in a step, and
+all slots before that endpoint are preserved. Consequently the run
+visits the ordinary $M[1]$ prefix before going below it. Apply this
+successively along the fixed-index descent. If $s_M(1)$ counts its
+zero-column deletions and $L$ counts null fields deleted by the
+machine, including the final field, then $L\ge s_M(1)-1$. The
+subtraction allows for an unprinted root. The same inequality holds
+for a matrix reached partway through the pass, counting only its
+remaining deletions.
+
+## What the returns buy
+
+On the last field the gap is $g=4W-3+4(L-1-U)$. `JoinGap` joins
+the last three ones to the width register. `Budget` fills the fuel
+separator. The next three fuel bits are retained and the fourth
+becomes the new separator. Thus for $P\ge4$,
+
+$$
+ W'=W+g+3+4=5W+4(L-U),\qquad P'=P-4.
+$$
+
+When $P=1$, `Fuel2` instead halts after the pass. These are all
+the reachable cases. Initially $P=8$. Two passes give $P=0$, at
+which point the copier sets $P=W+1$ once. Since every new $W$ remains a
+multiple of four and $W'\ge W+12$ by the padding bound, the last sequence of counters has residue one
+and ends at one. In particular each pass is finite and the number
+of passes is finite. This gives a paper halting argument for the
+blank machine.
+
+### A uniform estimate for a single pass
+
+Use the [same hierarchy](MATRIX-PROGRESSION.md#an-extra-fast-growing-step-at-the-limit)
+as for the reduced PX program. Put
+$\Lambda=\lim(\mathrm{BMS})$ and $D(x)=F_{B_{x+1}}(x)=F_\Lambda(x)$.
+For every pass beginning with $W\ge64$, set $x=W/4-4$. Then
+$H=2x+6$. We claim that **the pass alone takes more than $D(x)$
+steps**, and if it returns, $x'=W'/4-4>D(x)$.
+
+Here is the external input to the estimate. In the
+[fixed-index comparison, equations (3), (5), (7)](https://github.com/hzyhhzy/busy-beaver-results/blob/c4dbb7181b8401cbb8dba271fc38f9202edc08dc/bb68/lemmas/fixed-index.md),
+let $Z$ be a zero column, $\mathcal W$ prepend $Z$ and add one to
+the old bottom row, and $\Sigma$ prepend $Z$ and insert a chain
+under the old rows. With $e_0=1$ and $e_{i+1}=2^{e_i}$ the estimate is
+
+$$
+ s_{\Sigma(\mathcal W(B_{x+1})Z^x)}(1)\ \ge\ e_{D(x)}.
+$$
+
+A cover takes the last source column to the last target column
+and every parent edge to a strict same-row ancestor path under an
+increasing column map. The comparison transfers the inequality to
+a terminating target that covers this source.
+
+Here the map is just the identity. The source has $x+4$ columns.
+Every required parent is the immediately preceding column. The
+numbers of rows requiring that edge, in column order, are
+
+$$
+  0,\ 1,\ 2,\ x+2,\ \underbrace{1,\ldots,1}_{x}.
+$$
+
+Indeed $\mathcal W$ adds the new bottom edge of the first seed
+column and keeps the second column's $x+1$ edges. The inserted
+chain adds one edge in each noninitial column.
+
+Starting at $B_H$, after $t$ consecutive positive cuts the newest
+column $t+1$ has $H-2t$ consecutive parents to the preceding
+column. For $0\le t<x+2$, its top parent has span $K$. The
+cut retains the lower $H-2t-1$ parents in that column. The next
+seam copies the lower $H-2t-2$ of them, with the parent translated
+one column forward. All earlier columns are unchanged. At $t=x+2$
+the last column still has two parents. Column 3 retains $H-5$
+parents, enough for $x+2$, and the other requirements hold as well.
+At $x=12$ this is precisely the replayed checkpoint.
+
+Thus $L\ge e_{D(x)}-1>D(x)$. Each deletion takes at least one step.
+For a returning pass, $U\le W-3$ gives
+
+$$
+ x'=5W/4+L-U-4\ \ge\ x+3+L>D(x).
+$$
+
+### From a single pass to the blank machine
+
+The first pass at width 8 has eleven null deletions and five
+padding fields. It returns width 64 and fuel 4. The second pass
+therefore starts at $x=12$. Write $y$ for its output parameter.
+We have $y>D(12)$ and fuel zero. Refill sets the fuel to
+$4(y+4)+1$. This entails $y+5$ more passes including the final one.
+
+Since $D$ is strictly increasing, the time of the final pass exceeds
+$D^{y+5}(y)$. In particular the complete running time satisfies
+
+$$
+ \mathrm{time} > D^{D(12)+1}(D(12))=F_{\Lambda+1}(D(12)).
+$$
+
+The [published adaptive 141-state comparison](https://github.com/maxilism/busy-beaver-research/blob/c0396d03e473f79464be1397bb89949c06eae802/support/verification/adaptive-one-y-141-milestones/PROOF.md)
+uses $(\Lambda+\omega)[1]=\Lambda+2$ and $D(1)=7$, giving
+$F_{\Lambda+\omega}(1)=F_{\Lambda+1}(D(7))$. The 112-state
+machine clears that reported threshold with a larger argument.
+This compares lower bounds. It leaves the actual runtimes unordered.
+
+The conclusion depends on the field-loop, covering, counting and
+well-foundedness results cited here. It is an external argument.
+The PX proofs about the strength of the certificate theories and
+the strict benefit of admitting a checked guest concern the full
+[reflective program](MATRIX-PROGRESSION.md). Neither result has been
+transferred to this binary table.
 
 ## Sources
 
