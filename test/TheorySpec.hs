@@ -1070,7 +1070,7 @@ tests =
         , rests theories "theories/Base/BusyBeaver/nodeclaims.px"
             "every_expansion_gives_a_strict_extension"
         , testCase "the two-row seed certifies its first child" $ do
-            driver <- theories "theories/Base/BusyBeaver/nodeclaims.px"
+            driver <- theories "theories/Base/BusyBeaver/forest.px"
             let program name = driver.context.globals Map.! name
                 call = Recheck.answer ticketBudget
                 system = program "makeNode" :. program "forestCut" :. Nil
