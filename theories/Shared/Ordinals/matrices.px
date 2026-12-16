@@ -1,0 +1,157 @@
+import ../../../self/formula
+import ../Evaluation/evaluation
+
+-- Newest column first. A profile names a column by its prefix and
+-- records (entry :: strict ancestors) at each row.
+def rec matrixRow = fun j rows ->
+  case rows of { row :: rest -> case j of { S :: k -> matrixRow k rest ; _ -> row } }
+
+def rec matrixAncestors = fun candidates j v ->
+  case candidates of
+    { p :: ps -> case p of { name :: rows ->
+        case matrixRow j rows of { w :: path ->
+          if less w v then p :: path else matrixAncestors ps j v } }
+    ; _ -> Nil }
+
+def rec matrixRows = fun col j candidates ->
+  case col of
+    { v :: rest ->
+        let path = matrixAncestors candidates j v in
+        (v :: path) :: matrixRows rest (S :: j) path
+    ; _ -> Nil }
+
+def rec matrixProfiles = fun cols ->
+  case cols of
+    { col :: earlier ->
+        let prev = matrixProfiles earlier in
+        (cols :: matrixRows col 0 prev) :: prev
+    ; _ -> Nil }
+
+def rec highestParent = fun rows j best ->
+  case rows of
+    { (v :: p :: path) :: rest -> highestParent rest (S :: j) (j :: p)
+    ; _ :: rest -> highestParent rest (S :: j) best
+    ; _ -> best }
+
+def rec onMatrixPath = fun root path ->
+  case path of
+    { (name :: rows) :: rest -> if name == root then True else onMatrixPath root rest
+    ; _ -> False }
+
+def rec matrixDifference = fun a b ->
+  case b of
+    { S :: k -> case a of { S :: t -> matrixDifference t k ; _ -> 0 }
+    ; _ -> a }
+
+def rec addCopies = fun i d v ->
+  case i of { S :: k -> add d (addCopies k d v) ; _ -> v }
+
+def rec ascendingRows = fun root i j top base self rows ->
+  case rows of
+    { (v :: path) :: rest ->
+        case j of
+          { S :: k -> case top of { x :: xs -> case base of { y :: ys ->
+              let next = ascendingRows root i k xs ys self rest in
+              let rises = if self then True else onMatrixPath root path in
+              if rises then addCopies i (matrixDifference x y) v :: next else v :: next } }
+          ; _ -> v :: ascendingRows root i 0 Nil Nil self rest }
+    ; _ -> Nil }
+
+def rec matrixBlock = fun root i j top profiles acc ->
+  case profiles of { (name :: rows) :: earlier ->
+    case root of { base :: prefix ->
+      let atRoot = name == root in
+      let col = ascendingRows root i j top base atRoot rows in
+      if atRoot then col :: acc else col :: matrixBlock root i j top earlier acc } }
+
+def rec matrixCopies = fun root n j top profiles older ->
+  case n of
+    { S :: k -> matrixBlock root n j top profiles (matrixCopies root k j top profiles older)
+    ; _ -> older }
+
+def expandPadded = fun cols n ->
+  case cols of
+    { top :: older ->
+        case matrixProfiles cols of { (name :: rows) :: profiles ->
+          case highestParent rows 0 Nil of
+            { j :: root :: base -> matrixCopies root n j top profiles older
+            ; _ -> older } }
+    ; _ -> Nil }
+
+theorem the_two_row_seed_adds_one_to_each_copy :
+  returns2(expandPadded, [[1, 1], [0, 0]], 2, [[2, 0], [1, 0], [0, 0]])
+proof
+  evaluate
+qed
+
+def rec matrixExtent = fun col j best ->
+  case col of
+    { v :: rest ->
+        let next = S :: j in
+        let keep = if v == 0 then best else if less best next then next else best in
+        matrixExtent rest next keep
+    ; _ -> best }
+
+def rec matrixHeight = fun cols ->
+  case cols of
+    { col :: rest -> matrixExtent col 0 (matrixHeight rest)
+    ; _ -> 0 }
+
+def rec matrixTake = fun k col ->
+  case k of { S :: t -> case col of { v :: rest -> v :: matrixTake t rest } ; _ -> Nil }
+
+def rec trimMatrix = fun k cols ->
+  case cols of
+    { col :: rest -> matrixTake k col :: trimMatrix k rest
+    ; _ -> Nil }
+
+def matrixCut = fun request ->
+  case request of { cols :: n ->
+    case cols of
+      { _ :: _ ->
+          let result = expandPadded cols n in
+          [trimMatrix (matrixHeight result) result]
+      ; _ -> Nil } }
+
+theorem no_columns_means_no_child :
+  returns1(matrixCut, Nil :: 2, Nil)
+proof
+  evaluate
+qed
+
+theorem a_last_column_without_a_parent_is_deleted :
+  returns1(matrixCut, [[0], [1], [0]] :: 2, [[[1], [0]]])
+proof
+  evaluate
+qed
+
+theorem the_one_row_seed_keeps_the_zero_height_columns :
+  returns1(matrixCut, [[1], [0]] :: 2, [[[], [], []]])
+proof
+  evaluate
+qed
+
+theorem the_two_row_seed_gives_a_one_row_tower :
+  returns1(matrixCut, [[1, 1], [0, 0]] :: 2, [[[2], [1], [0]]])
+proof
+  evaluate
+qed
+
+theorem the_three_row_seed_raises_both_lower_rows :
+  returns1(matrixCut, [[1, 1, 1], [0, 0, 0]] :: 2, [[[2, 2], [1, 1], [0, 0]]])
+proof
+  evaluate
+qed
+
+theorem descendants_in_a_copied_block_also_ascend :
+  returns1(matrixCut, [[2, 1], [2, 0], [1, 0], [0, 0]] :: 1, [[[3], [2], [2], [1], [0]]])
+proof
+  evaluate
+qed
+
+theorem ascent_is_checked_separately_at_each_row :
+  returns1(matrixCut, [[2, 1, 1], [2, 0, 0], [1, 0, 0], [0, 0, 0]] :: 1,
+    [[[3, 0], [2, 1], [2, 0], [1, 0], [0, 0]]])
+proof
+  evaluate
+qed
