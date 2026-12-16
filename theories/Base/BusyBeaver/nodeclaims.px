@@ -1,0 +1,63 @@
+import nodetotal
+
+define carriesProofs(c, u, b, a) :=
+  forall f. certifiedAt(c, u, b, f) -> certifiedAt(c, u, a, f)
+
+define strictlyExtends(c, u, a, b) :=
+  carriesProofs(c, u, b, a) /\ certifiedAt(c, u, a, node(c, u, b))
+    /\ not certifiedAt(c, u, b, node(c, u, b))
+
+theorem no_node_certifies_its_own_program :
+  forall c u a. allGuestsReturn(trialsAt(c, u, a)) -> not certifiedAt(c, u, a, node(c, u, a))
+proof
+  intro c u a safe accepted
+  cases accepted as [t ps d h built permit]
+  have ticket : admits(c, u, a, t, node(c, u, a), ps, d) {
+    exists h split { exact built } { exact permit }
+  }
+  let x := bundle(t, node(c, u, a), ps, d)
+  cases the_race_beats_every_numeric_result[trialsAt(c, u, a), [x], x] safe
+    as [r ran isR up beats]
+  have setup := constructing_the_trials_at_a_node[c, u, a]
+  have actual : returns1(node(c, u, a), x, r) { evaluate }
+  have trial := an_accepted_ticket_runs_at_its_node ticket actual
+  exact no_tick_precedes_itself isR (beats the_first_is_among[x, Nil] trial isR)
+qed
+
+theorem the_parent_keeps_every_child_proof :
+  forall c u a i b. tick(i) -> returns1(c, a :: i, [b]) -> allPlans(c, u, b)
+    -> carriesProofs(c, u, b, a)
+proof
+  intro c u a i b isI edge plans f old
+  cases old as [t ps d h built permit]
+  cases plans[t] as [k computed ready]
+  rewrite (evaluates_one_value computed built) in ready
+  exists (i :: t) ps weakenTicket(h, node(c, u, b), f, d) withClaim(h, node(c, u, b))
+  split { exact taking_one_branch_adjoins_its_totality_claim isI edge built }
+    { exact adjoining_a_claim_keeps_the_earlier_certificates[h, node(c, u, b), f, ps, d] ready permit }
+qed
+
+theorem the_parent_certifies_the_child_program :
+  forall c u a i b. tick(i) -> returns1(c, a :: i, [b]) -> certifiedAt(c, u, a, node(c, u, b))
+proof
+  intro c u a i b isI edge
+  have base : builds(c, u, b, Nil, startStage()) { evaluate }
+  let h := withClaim(startStage(), node(c, u, b))
+  exists (i :: Nil) Nil takeNew(h) h
+  split { exact taking_one_branch_adjoins_its_totality_claim isI edge base }
+    { exact the_last_claim_is_licensed[startStage(), node(c, u, b)] the_initial_stage_is_ready }
+qed
+
+theorem every_expansion_gives_a_strict_extension :
+  forall m l c u. anOrder(m, l) -> inductionAlong(m, l) -> expandsBy(m, l, c) ->
+    forall a i b. tick(i) -> returns1(c, a :: i, [b]) -> returns1(m, b, True)
+      -> strictlyExtends(c, u, a, b)
+proof
+  intro m l c u order along expands a i b isI edge isB
+  cases every_stage_has_sound_claims_and_total_trials[m, l, c, u, b] order along expands isB
+    as [ready safe]
+  split { exact the_parent_keeps_every_child_proof isI edge ready }
+    { split { exact the_parent_certifies_the_child_program[c, u, a, i, b] isI edge }
+      { exact no_node_certifies_its_own_program safe }
+    }
+qed

@@ -1055,6 +1055,26 @@ tests =
             "all_trials_at_a_node_return"
         , rests theories "theories/Base/BusyBeaver/nodetotal.px"
             "every_stage_has_sound_claims_and_total_trials"
+        , rests theories "theories/Base/BusyBeaver/nodeclaims.px"
+            "every_expansion_gives_a_strict_extension"
+        , testCase "the two-row seed certifies its first child" $ do
+            driver <- theories "theories/Base/BusyBeaver/nodeclaims.px"
+            let program name = driver.context.globals Map.! name
+                call = Recheck.answer ticketBudget
+                system = program "makeNode" :. program "forestCut" :. Nil
+                root = "ForestLimit"
+                child = list [Nil]
+                plan = Zero :. Nil
+                ticket = do
+                  family <- call (program "nodeProgram") system
+                  p <- call family child
+                  h <- call (program "assembleClaims") system >>= (\f -> call f root) >>= (\f -> call f plan)
+                  let proof = list ["ImpI", h, list ["AndE2", list ["Assume", h]]]
+                  pure (Nil :. plan :. p :. Nil :. proof)
+                trial a t = call (program "tryAt") (system :. a) >>= (\g -> call g (t :. Nil))
+            call (program "forestCut") (root :. Zero) @?= Right (list [child])
+            (ticket >>= trial root) @?= Right (numeral 1)
+            (ticket >>= trial child) @?= Right Zero
         , testCase "a two-fork shortcut runs its full certificate" $ do
             driver <- theories "theories/Base/BusyBeaver/packed.px"
             let call name = Recheck.answer ticketBudget (driver.context.globals Map.! name)
