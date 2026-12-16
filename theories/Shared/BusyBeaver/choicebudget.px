@@ -1,6 +1,6 @@
 import choiceschedule
 import loopseed
-import ../Difference/tracker
+import ../Difference/score
 import ../Mathematics/arithmetic
 
 def pairedBudget = fun f n -> score (recordScore f n) Even

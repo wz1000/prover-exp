@@ -6,6 +6,28 @@ def rec score = fun n b -> case n of
 def rec parity = fun r -> case r of
   { 0 -> Even ; 1 -> Odd ; S :: S :: i -> parity i }
 
+define hasParity(n) := exists b. returns1(parity, n, b) /\ (b = Odd \/ b = Even)
+
+theorem every_numeral_has_a_parity :
+  forall n. tick(n) -> hasParity(n) /\ hasParity(S :: n)
+proof
+  intro n
+  induction n as tag rest ihTag ih
+  { intro number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    split
+    { exists Even split { evaluate } { right reflexivity } }
+    { exists Odd split { evaluate } { left reflexivity } }
+  }
+  { intro number
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have smaller : tick(rest) { evaluate }
+    cases ih smaller as [[bit computed valid] next]
+    split { exact next }
+    { exists bit split { evaluate } { exact valid } }
+  }
+qed
+
 theorem every_cost_has_a_score :
   forall n b. tick(n) -> exists r. returns2(score, n, b, r) /\ tick(r)
 proof
