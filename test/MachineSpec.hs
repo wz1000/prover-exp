@@ -206,11 +206,11 @@ checkRegrowth = do
 
 checkClimb :: Assertion
 checkClimb = do
-  (length m.table, m.output) @?= (78, Halting (46, False))
+  (length m.table, m.output) @?= (65, Halting (50, False))
   step 0 False @?= (True, R, 1)
-  [q | (q, (z, o)) <- zip [0..] m.table, (_, _, d) <- [z, o], d < 0] @?= [46 :: Int]
+  [q | (q, (z, o)) <- zip [0..] m.table, (_, _, d) <- [z, o], d < 0] @?= [50 :: Int]
   assertBool "bad climb target" $
-    and [-1 <= d && d < 78 | (z, o) <- m.table, (_, _, d) <- [z, o]]
+    and [-1 <= d && d < 65 | (z, o) <- m.table, (_, _, d) <- [z, o]]
   check (0, 0, Set.empty) (entering, fresh, 4, 4)
   px <- Text.readFile "examples/Shared/BusyBeaver/erased.px" >>= loadFunctions
   forM_ [0, 1] $ \k -> forM_ [0..8] $ \n ->
@@ -252,8 +252,10 @@ checkClimb = do
       | otherwise =
           let (b, d, next) = step q (Set.member x cells)
               cells' = (if b then Set.insert else Set.delete) x cells
-              t' = (next, if d == R then x+1 else x-1, cells')
-          in if boundary && (next == entering || next == done) && next /= q
+              x' = if d == R then x+1 else x-1
+              t' = (next, x', cells')
+              call = next == entering && Set.member x' cells'
+          in if boundary && (call || next == done) && next /= q
              then t' else run boundary (fuel-1) t'
     complete initial expected = do
       let (q, _, cells) = run False 100000 (tape initial)

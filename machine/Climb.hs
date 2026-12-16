@@ -1,6 +1,7 @@
 module Climb (climb, enter, returning) where
 
 import Binary
+import Data.List (nub)
 import Data.Map.Strict qualified as Map
 
 data Q
@@ -25,15 +26,20 @@ index q = addresses Map.! q
   where
     addresses = Map.fromList [(p, i) | (i, group) <- zip [0..] groups, p <- group]
 
--- The writer reads only blanks. Each remaining pair reads opposite bits.
+-- A shared read must write, move and branch to the same physical state.
 groups :: [[Q]]
-groups = map (:[]) first ++ pairs ++ [[q] | q <- [minBound .. maxBound], q `notElem` used]
+groups = shared ++ [[q] | q <- [minBound .. maxBound], q `notElem` concat shared]
   where
-    first = [Rank, Drop, Split, Dec1, Dec2, Shrink, Trim, Next, Last1, Last2,
-             Last5, Reduce, StopAtEnd, Wipe3, Mark1]
-    pairs = [[Mark2, Push], [Jump, Dec3], [Slide1, Last3], [Remove, Wipe1],
-             [Finish1, Wipe2], [Finish4, Wipe4], [Finish6, Move]]
-    used = first ++ concat pairs
+    shared =
+      [ [Dec1], [Forward], [Last1, Wipe2, Jump], [Wipe3], [Down], [Drop]
+      , [Dec2], [Shrink], [Push, Restart], [Split], [Sweep], [Remove]
+      , [Trim], [Next], [Add]
+      , [Last2, SkipGap], [Count, Wipe1, SkipTag], [Take, Finish]
+      , [Over, Finish5], [Extra, Finish6], [Seek, Ret], [Rank, Cross]
+      , [Mark, Finish1], [Mark3, Finish3], [Finish4, CopyRank]
+      , [Last5, Plus2], [Reduce, Dec3], [StopAtEnd, Last3]
+      , [Mark1, Wipe4], [Mark2, Move], [Slide1, Pass]
+      ]
 
 enter, returning :: Int
 enter = index Rank
@@ -45,7 +51,7 @@ l1 q = Just (True, L, index q)
 r0 q = Just (False, R, index q)
 r1 q = Just (True, R, index q)
 
--- Frame stack, 0, rank + 1 ones, head on 0, argument in unary.
+-- Rank enters on the last of rank + 1 ones, before 0 and the argument.
 row :: Q -> (Maybe Edge, Maybe Edge)
 row q = case q of
   Seek -> (l0 Rank, l1 Seek)
@@ -151,7 +157,7 @@ climb = Machine (zipWith build [0..] groups) (Halting (index Stop, False))
     build i group = (choose (writer i ++ map fst rows), choose (map snd rows))
       where
         rows = map row group
-        choose edges = case [e | Just e <- edges] of
+        choose edges = case nub [e | Just e <- edges] of
           [] -> (False, R, i)
           [e] -> e
           _ -> error "incompatible climb phases"
