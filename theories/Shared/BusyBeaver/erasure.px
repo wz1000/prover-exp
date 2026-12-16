@@ -1,0 +1,146 @@
+import coupled
+import ../../../examples/Shared/BusyBeaver/erased
+
+define coreStep(k, n, a) :=
+  returns3(coreCalls, k, 1, n, a) /\ tick(a) /\ before(n, a) /\
+  (forall i w. returns3(coreCalls, k, i, a, w) -> returns3(coreCalls, k, S :: i, n, w))
+
+define simulatesCore(p, k) :=
+  forall n m. tick(n) -> tick(m) -> byTick(n, m) -> exists a y.
+    coreStep(k, n, a) /\ returns1(p, m, y) /\ tick(y) /\ byTick(a, S :: y)
+
+theorem the_initial_challenge_covers_two_successors : simulatesCore(firstScore, 0)
+proof
+  intro n m isN isM order
+  have one := next_tick isN
+  exists (S :: S :: n) (S :: m)
+  split
+  { split { evaluate }
+    { split { exact next_tick one }
+      { split { exact ticks_chain (next_tick one) isN one (before_next isN) (before_next one) }
+        { intro i w ran evaluate }
+      }
+    }
+  }
+  { split { evaluate }
+    { split { exact next_tick isM }
+      { exact by_tick_on_successors[S :: n, S :: m] (by_tick_on_successors[n, m] order) }
+    }
+  }
+qed
+
+define coversCalls(g, k) :=
+  forall n m u. tick(n) -> tick(m) -> byTick(n, m) -> exists a r.
+    coreStep(k, n, a) /\ returns3(challengeAt, g, u, m, r) /\ tick(r) /\ byTick(a, r)
+
+theorem removing_arbitrary_guests_can_only_lower_the_bound :
+  forall g p k. allGuestsReturn(g) -> advancesOnNumbers(p) -> simulatesCore(p, k)
+    -> coversCalls(joint(g, p), k)
+proof
+  intro g p k safe rises sim n m u isN isM order
+  cases sim[n, m] isN isM order as [a y core value isY lower]
+  cases every_stock_offers_a_row[u, m] isM as [t found]
+  cases safe[t, m] as [v guest]
+  cases both_scores_are_in_the_race isM value isY guest as [s ran isS old fresh]
+  cases the_challenge_beats_every_guest_in_budget[joint(g, p), u, m]
+    (combining_total_families_is_safe safe rises) isM as [r won isR up beats]
+  have less := no_greater_then_below isY isS isR old (beats found ran isS)
+  exists a r
+  split { exact core }
+  { split { exact won }
+    { split { exact isR }
+      { cases core as [called isA inc step]
+        exact ticks_compose isA (next_tick isY) isR lower (after_what_is_before isY isR less)
+      }
+    }
+  }
+qed
+
+theorem extra_challenges_cover_all_the_erased_calls :
+  forall c. tick(c) -> forall g k u j n m. allGuestsReturn(g) -> coversCalls(g, k)
+    -> tick(j) -> tick(n) -> tick(m) -> byTick(c, j) -> byTick(n, m)
+    -> exists a z. returns3(coreCalls, k, c, n, a) /\ tick(a) /\ byTick(n, a)
+      /\ returns3(repeatChallenge, g, j, u :: m, z) /\ tick(z) /\ byTick(a, z)
+proof
+  intro c
+  induction c as tag rest forTag forRest
+  { intro isC g k u j n m safe covers isJ isN isM room order
+    cases isC as [fuel test] symex test depth 5 opaque isNumber
+    cases (the_challenge_can_renew_its_own_budget[g, j] safe isJ)[u, m] isM
+      as [z ran isZ later]
+    exists n z
+    split { evaluate }
+    { split { exact isN }
+      { split { left reflexivity }
+        { split { exact ran }
+          { split { exact isZ } { exact ticks_compose isN isM isZ order later } }
+        }
+      }
+    }
+  }
+  { intro isC g k u j n m safe covers isJ isN isM room order
+    cases isC as [fuel test] symex test depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases tick_cases isJ as [prev eq valid]
+    { rewrite h in room exfalso exact nothing_after_zero_is_at_most_zero[rest] room }
+    { rewrite eq in room rewrite eq
+      cases covers[n, m, u] isN isM order as [lo hi small large isHi less]
+      cases small as [once isLo grows step]
+      cases (forRest isRest)[g, k, u, prev, lo, hi] safe covers valid isLo isHi
+        (by_tick_on_predecessors[rest, prev] room) less as [out win bare isOut raisedN ran isWin lower]
+      exists out win
+      split { exact step[rest, out] bare }
+      { split { exact isOut }
+        { split { right exact below_then_no_greater isN isLo isOut grows raisedN }
+          { split { evaluate } { split { exact isWin } { exact lower } } }
+        }
+      }
+    }
+  }
+qed
+
+theorem erasing_the_guests_preserves_a_lower_bound_at_the_next_stage :
+  forall g k u n m. allGuestsReturn(g) -> coversCalls(g, k)
+    -> tick(n) -> tick(m) -> byTick(n, m)
+    -> exists a z. coreStep(S :: k, n, a) /\ returns1(promoted(g), u :: m, z)
+        /\ tick(z) /\ byTick(a, S :: z)
+proof
+  intro g k u n m safe covers isN isM order
+  cases covers[n, m, u] isN isM order as [b r step first isR room]
+  cases step as [once isB up more]
+  cases (extra_challenges_cover_all_the_erased_calls[b] isB)[g, k, u, r, b, r]
+    safe covers isR isB isR room room as [w z loops isW later ran isZ lower]
+  exists (S :: w) z
+  split
+  { split { evaluate }
+    { split { exact next_tick isW }
+      { split
+        { exact ticks_chain (next_tick isW) isN isB up (through_then_before isB isW later) }
+        { intro i v repeat evaluate }
+      }
+    }
+  }
+  { split { evaluate }
+    { split { exact isZ } { exact by_tick_on_successors[w, z] lower } }
+  }
+qed
+
+theorem a_faster_program_simulates_every_lower_index :
+  forall p q k. simulatesCore(p, k) -> advancesOnNumbers(q)
+    -> (forall m. tick(m) -> forall y z. returns1(p, m, y) -> returns1(q, m, z) -> before(y, z))
+    -> simulatesCore(q, k)
+proof
+  intro p q k sim rises faster n m isN isM order
+  cases sim[n, m] isN isM order as [a y bare first isY lower]
+  cases rises[m] isM as [z second isZ up]
+  have larger := (faster[m] isM)[y, z] first second
+  cases bare as [once isA ahead step]
+  exists a z split { exact bare }
+  { split { exact second }
+    { split { exact isZ }
+      { have le : byTick(y, z) { right exact larger }
+        exact ticks_compose isA (next_tick isY) (next_tick isZ) lower (by_tick_on_successors[y, z] le)
+      }
+    }
+  }
+qed

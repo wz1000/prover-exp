@@ -895,6 +895,8 @@ tests =
             "every_score_at_the_renewed_height_counts"
         , rests theories "theories/Shared/BusyBeaver/coupled.px"
             "the_initial_score_is_successor"
+        , rests theories "theories/Shared/BusyBeaver/erasure.px"
+            "a_faster_program_simulates_every_lower_index"
         , rests
             theories
             "theories/Shared/Ordinals/hardyreach.px"
