@@ -1,0 +1,136 @@
+import ladder
+import limit
+
+def packedTrial = fun request ->
+  case request of
+    { ((u :: tree) :: data) :: x ->
+        let i = budget tree 0 in
+        if data == Nil then newScore (Clo [climbFrom, u :: i] (App (Var 1) (Var 2))) x
+        else case climbFrom (u :: i) of { v :: h :: p -> makeStage h (data :: x) }
+    ; _ -> omegaTrial request }
+
+notation shortcut(u, tree) := (u :: tree) :: Nil
+
+theorem the_short_instruction_executes_the_leader :
+  forall u tree i x y. returns2(budget, tree, 0, i) -> returns1(leader(u, i), x, y)
+    -> returns1(packedTrial, shortcut(u, tree) :: x, y)
+proof
+  intro u tree i x y size ran
+  cases ran as [fuel call] symex call depth 1
+  evaluate
+qed
+
+theorem a_short_instruction_has_a_full_certificate :
+  forall u tree i. returns2(budget, tree, 0, i) -> tick(i) ->
+    exists h p k.
+      atStage(u, i, h, p) /\ atStage(u, S :: i, k, leader(u, i))
+      /\ licensedUnder(k, leader(u, i), Nil, takeNew(k))
+      /\ (forall ps d. not licensedUnder(h, leader(u, i), ps, d))
+      /\ realizes(packedTrial, shortcut(u, tree), leader(u, i))
+      /\ aboveFast(leader(u, i), S :: i)
+proof
+  intro u tree i size isI
+  cases (each_stage_has_the_matching_fast_bound[i] isI)[u] as [h p built ready rises bound]
+  cases ready as [valid scoped]
+  have prepared := rebuilding_the_context_from_the_index built
+  cases the_jump_is_total_and_advances prepared valid rises as [total larger]
+  exists h p withClaim(h, leader(u, i))
+  split { exact built }
+  { split { exact the_new_closure_has_only_the_builder_stock_and_index built }
+    { split { exact the_last_claim_is_licensed[h, leader(u, i)] ready }
+      { split { exact the_old_stage_cannot_certify_the_jump prepared valid }
+        { split
+          { intro x y
+            split
+            { intro value exact the_short_instruction_executes_the_leader size value }
+            { intro ran
+              cases total[x] as [z actual]
+              have trial := the_short_instruction_executes_the_leader size actual
+              rewrite (evaluates_one_value ran trial)
+              exact actual
+            }
+          }
+          { exact a_jump_also_raises_the_fast_index prepared valid rises isI bound }
+        }
+      }
+    }
+  }
+qed
+
+theorem raw_programs_at_each_stage_still_run :
+  forall u tree i h p f ps d x y. returns2(budget, tree, 0, i) -> atStage(u, i, h, p)
+    -> licensedUnder(h, f, ps, d) -> returns1(f, x, y)
+    -> returns1(packedTrial, ((u :: tree) :: f :: ps :: d) :: x, y)
+proof
+  intro u tree i h p f ps d x y size built permit value
+  have ran := a_program_proved_total_under_the_hypothesis_runs permit value
+  cases ran as [fuel call] symex call depth 1
+  evaluate
+qed
+
+theorem all_original_tickets_still_run_unchanged :
+  forall i f ps d. finiteLicense(i, f, ps, d) -> realizes(packedTrial, ticket(i, f, ps, d), f)
+proof
+  intro i f ps d permit x y
+  have realizesOld := the_union_realizes_every_program_from_a_finite_stage permit
+  cases realizesOld[x, y] as [to from]
+  have run : forall z. returns1(f, x, z) -> returns1(packedTrial, ticket(i, f, ps, d) :: x, z) {
+    intro z value
+    cases realizesOld[x, z] as [forward back]
+    have trial := forward value
+    evaluate
+  }
+  split { exact run[y] }
+  { intro ran
+    cases the_union_of_the_finite_stages_is_total[ticket(i, f, ps, d), x] as [v called]
+    cases realizesOld[x, v] as [forward back]
+    have actual := back called
+    rewrite (evaluates_one_value ran (run[v] actual))
+    exact actual
+  }
+qed
+
+theorem even_malformed_descriptions_terminate : allGuestsReturn(packedTrial)
+proof
+  intro t x
+  cases a_tree_is_a_pair_or_not[t] as [head data pair]
+  { rewrite pair
+    cases a_tree_is_a_pair_or_not[head] as [u tree parts]
+    { rewrite parts
+      cases budget_returns[tree, 0] first_tick as [i size isI]
+      cases (each_stage_has_the_matching_fast_bound[i] isI)[u] as [h p built ready rises bound]
+      cases ready as [valid scoped]
+      by_cases data = Nil as short
+      { rewrite short
+        have prepared := rebuilding_the_context_from_the_index built
+        cases the_jump_is_total_and_advances prepared valid rises as [total grows]
+        cases total[x] as [z actual]
+        exists z exact the_short_instruction_executes_the_leader size actual
+      }
+      { cases (a_true_hypothesis_gives_a_total_family valid)[data, x] as [y ran]
+        cases ran as [fuel call] symex call depth 1
+        exists y evaluate
+      }
+    }
+    { cases the_union_of_the_finite_stages_is_total[head :: data, x] as [y ran]
+      exists y evaluate
+    }
+  }
+  { cases the_union_of_the_finite_stages_is_total[t, x] as [y ran]
+    exists y evaluate
+  }
+qed
+
+theorem the_short_leader_is_available_to_the_proof_race :
+  forall u tree i alphabet j. returns2(budget, tree, 0, i) -> tick(i)
+    -> tick(j) -> shortAt(alphabet, j, shortcut(u, tree))
+    -> forall n. tick(n) -> byTick(j, n) -> exists y z.
+         returns1(leader(u, i), n, y) /\ returns3(amplifyChallenge, packedTrial, alphabet, n, z)
+         /\ tick(z) /\ (tick(y) -> before(y, z))
+proof
+  intro u tree i alphabet j size isI isJ fits
+  cases a_short_instruction_has_a_full_certificate[u, tree, i] size isI
+    as [h p k built next permit outside represented bound]
+  exact a_short_description_can_replace_the_whole_certificate
+    even_malformed_descriptions_terminate represented isJ fits
+qed

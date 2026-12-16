@@ -1033,6 +1033,22 @@ tests =
             "the_new_theorem_beats_the_programs_of_the_previous_theory"
         , rests theories "theories/Base/BusyBeaver/feedback.px"
             "both_entries_halt_and_the_reflective_one_scores_at_least_as_high"
+        , rests theories "theories/Base/BusyBeaver/packed.px"
+            "the_short_leader_is_available_to_the_proof_race"
+        , testCase "a two-fork shortcut runs its full certificate" $ do
+            driver <- theories "theories/Base/BusyBeaver/packed.px"
+            let call name = Recheck.answer ticketBudget (driver.context.globals Map.! name)
+                dimensions t = let (h, f, a) = treeSize t in (h, f, Set.size a)
+                shortcut = (Nil :. Nil) :. Nil
+            dimensions shortcut @?= (2, 2, 1)
+            call "packedTrial" (shortcut :. Zero) @?= Right (numeral 6)
+            case call "climbFrom" (Nil :. numeral 1) of
+              Right (Nil :. h :. p) -> do
+                let proof = list ["ImpI", h, list ["AndE2", list ["Assume", h]]]
+                    raw = (Nil :. numeral 1) :. p :. Nil :. proof
+                dimensions raw @?= (859, 61060130, 86)
+                call "packedTrial" (raw :. Zero) @?= Right (numeral 6)
+              _ -> assertFailure "missing first stage"
         , testCase "the limit runs a later certificate and builds a generation" $ do
             driver <- theories "theories/Base/BusyBeaver/limit.px"
             let global name = maybe (assertFailure "missing program") pure $
