@@ -1,0 +1,38 @@
+import heights
+
+def rec addPower = fun d n ->
+  case d of
+    { S :: j -> addPower j (addPower j n)
+    ; _ -> S :: n }
+
+theorem a_balanced_description_doubles_the_number_of_leaves_at_each_height :
+  forall d. tick(d) -> forall u. occursIn(Nil, u) -> exists tree. shortAt(u, d, tree)
+    /\ (forall n. tick(n) -> exists i. returns2(budget, tree, n, i) /\ tick(i)
+          /\ returns2(budget, tree, S :: n, S :: i) /\ returns2(addPower, d, n, S :: i))
+proof
+  intro d
+  induction d as tag rest forTag forRest
+  { intro isD u leaf
+    cases isD as [fuel test] symex test depth 5 opaque isNumber
+    have made : builtFrom(u, Nil) { evaluate }
+    have fits : returns2(fitsHeight, 0, Nil, True) { evaluate }
+    exists Nil
+    split { exact height_is_enough_to_reach_every_tree_over_the_stock first_tick made fits }
+    { intro n isN exists n split { evaluate } { split { exact isN } { split { evaluate } { evaluate } } } }
+  }
+  { intro isD u leaf
+    cases isD as [fuel test] symex test depth 5 opaque isNumber
+    have valid : tick(rest) { evaluate }
+    cases (forRest valid)[u] leaf as [tree found counts]
+    exists (tree :: tree)
+    split { exact one_more_round_includes_each_pair valid found found }
+    { intro n isN
+      cases counts[n] isN as [j first isJ shifted once]
+      cases counts[S :: j] (next_tick isJ) as [i second isI more twice]
+      cases counts[S :: n] (next_tick isN) as [z same isZ later extra]
+      rewrite (evaluates_one_value same shifted) in later
+      exists i split { evaluate }
+      { split { exact isI } { split { evaluate } { evaluate } } }
+    }
+  }
+qed

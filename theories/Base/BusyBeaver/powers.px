@@ -1,0 +1,46 @@
+import packed
+import ../../Shared/BusyBeaver/balanced
+
+theorem two_more_levels_of_pairing_reach_an_exponential_fast_index :
+  forall d u stock. tick(d) -> occursIn(Nil, stock) -> shortAt(stock, d, u)
+    -> exists i tree. tick(i) /\ returns2(addPower, d, 0, S :: i)
+      /\ returns2(budget, tree, 0, i) /\ shortAt(stock, S :: S :: d, shortcut(u, tree))
+      /\ (forall n. tick(n) -> byTick(S :: S :: d, n) -> exists a y z.
+        returns2(fastGrowing, S :: i, n, a) /\ returns1(leader(u, i), n, y)
+        /\ returns3(amplifyChallenge, packedTrial, stock, n, z)
+        /\ tick(z) /\ before(a, y) /\ before(y, z))
+proof
+  intro d u stock isD leaf available
+  cases (a_balanced_description_doubles_the_number_of_leaves_at_each_height[d] isD)[stock] leaf
+    as [tree found counts]
+  cases counts[0] first_tick as [i size isI shifted power]
+  have made : builtFrom(stock, Nil) { evaluate }
+  have fits : returns2(fitsHeight, S :: d, Nil, True) { evaluate }
+  have tag := height_is_enough_to_reach_every_tree_over_the_stock (next_tick isD) made fits
+  have small := one_more_round_includes_each_pair (next_tick isD)
+    (one_more_round_includes_each_pair isD available found) tag
+  cases a_short_instruction_has_a_full_certificate[u, tree, i] size isI
+    as [h p k old next permit outside represented bound]
+  exists i tree split { exact isI }
+  { split { exact power }
+    { split { exact size }
+      { split { exact small }
+        { intro n isN late
+          cases bound[n] isN as [a y fast isA ran isY larger]
+          cases (a_short_description_can_replace_the_whole_certificate
+            even_malformed_descriptions_terminate represented (next_tick (next_tick isD)) small)[n] isN late
+            as [v z called won isZ beats]
+          rewrite (evaluates_one_value called ran) in beats
+          exists a y z split { evaluate }
+          { split { exact ran }
+            { split { exact won }
+              { split { exact isZ }
+                { split { exact larger } { exact beats isY } }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+qed

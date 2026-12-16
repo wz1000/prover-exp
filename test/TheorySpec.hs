@@ -899,6 +899,8 @@ tests =
             "a_faster_program_simulates_every_lower_index"
         , rests theories "theories/Shared/BusyBeaver/coregrowth.px"
             "the_erased_entry_beats_its_seed_many_fast_diagonals"
+        , rests theories "theories/Shared/BusyBeaver/balanced.px"
+            "a_balanced_description_doubles_the_number_of_leaves_at_each_height"
         , rests
             theories
             "theories/Shared/Ordinals/hardyreach.px"
@@ -1039,6 +1041,8 @@ tests =
             "the_full_diagonal_eventually_beats_each_certified_numerical_result"
         , rests theories "theories/Base/BusyBeaver/packed.px"
             "the_short_leader_is_available_to_the_proof_race"
+        , rests theories "theories/Base/BusyBeaver/powers.px"
+            "two_more_levels_of_pairing_reach_an_exponential_fast_index"
         , testCase "a two-fork shortcut runs its full certificate" $ do
             driver <- theories "theories/Base/BusyBeaver/packed.px"
             let call name = Recheck.answer ticketBudget (driver.context.globals Map.! name)
