@@ -1,0 +1,250 @@
+import coupled
+
+def splitLoop = fun t ->
+  case t of
+    { Tree :: (a :: b) -> (Tree :: a) :: (Tree :: b)
+    ; Height :: S :: h -> (Height :: h) :: (Height :: h)
+    ; _ -> Nil }
+
+def rec runLoops = fun task count x ->
+  case count of
+    { S :: j -> case task of { p :: t ->
+        let y = case splitLoop t of
+          { a :: b -> let r = runLoops (p :: a) 1 x in S :: runLoops (p :: b) r r
+          ; _ -> p x }
+        in runLoops task j y }
+    ; _ -> x }
+
+notation explicitLoop(p, t) := p :: Tree :: t
+notation fullLoop(p, h) := p :: Height :: h
+
+define risingMap(p) :=
+  advancesOnNumbers(p) /\ (forall n m a b. tick(n) -> tick(m) -> byTick(n, m)
+    -> returns1(p, n, a) -> returns1(p, m, b) -> byTick(a, b))
+
+define loopStep(t, x, y) :=
+  returns3(runLoops, t, 1, x, y) /\ tick(y) /\ before(x, y) /\
+  (forall j z. returns3(runLoops, t, j, y, z) -> returns3(runLoops, t, S :: j, x, z))
+
+define loopOrder(a, b) :=
+  forall n m. tick(n) -> tick(m) -> byTick(n, m) -> exists x y.
+    loopStep(a, n, x) /\ loopStep(b, m, y) /\ byTick(x, y)
+
+theorem an_empty_loop_calls_the_seed :
+  forall p t n y. returns1(splitLoop, t, Nil) -> returns1(p, n, y)
+    -> tick(y) -> before(n, y) -> loopStep(p :: t, n, y)
+proof
+  intro p t n y empty value valid up
+  cases value as [fuel call] symex call depth 1
+  split { evaluate }
+  { split { exact valid } { split { exact up } { intro j z ran evaluate } } }
+qed
+
+theorem two_empty_loops_are_ordered :
+  forall p a b. risingMap(p) -> returns1(splitLoop, a, Nil) -> returns1(splitLoop, b, Nil)
+    -> loopOrder(p :: a, p :: b)
+proof
+  intro p a b good leftEmpty rightEmpty n m isN isM order
+  cases good as [grows mono]
+  cases grows[n] isN as [x first isX up]
+  cases grows[m] isM as [y second isY higher]
+  exists x y
+  split { exact an_empty_loop_calls_the_seed leftEmpty first isX up }
+  { split { exact an_empty_loop_calls_the_seed rightEmpty second isY higher }
+    { exact mono isN isM order first second }
+  }
+qed
+
+theorem more_iterations_preserve_the_bound :
+  forall i. tick(i) -> forall a b j n m. loopOrder(a, b) -> tick(j) -> tick(n) -> tick(m)
+    -> byTick(i, j) -> byTick(n, m)
+    -> exists x y. returns3(runLoops, a, i, n, x) /\ tick(x) /\ byTick(n, x)
+      /\ returns3(runLoops, b, j, m, y) /\ tick(y) /\ byTick(m, y) /\ byTick(x, y)
+proof
+  intro i
+  induction i as tag rest forTag forRest
+  { intro isI a b j n m sim isJ isN isM room order
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have spare : forall k. tick(k) -> forall w. tick(w) ->
+        exists y. returns3(runLoops, b, k, w, y) /\ tick(y) /\ byTick(w, y) {
+      intro amount
+      induction amount as label smaller forLabel ih
+      { intro valid w isW
+        cases valid as [d checked] symex checked depth 5 opaque isNumber
+        exists w split { evaluate } { split { exact isW } { left reflexivity } }
+      }
+      { intro valid w isW
+        cases valid as [d checked] symex checked depth 5 opaque isNumber
+        have prior : tick(smaller) { evaluate }
+        have same : byTick(w, w) { left reflexivity }
+        cases sim[w, w] isW isW same as [ignored z lo hi less]
+        cases hi as [once isZ later step]
+        cases (ih prior)[z] isZ as [out ran isOut bound]
+        exists out split { exact step[smaller, out] ran }
+        { split { exact isOut } { right exact below_then_no_greater isW isZ isOut later bound } }
+      }
+    }
+    cases (spare[j] isJ)[m] isM as [upper ran isY larger]
+    exists n upper
+    split { evaluate }
+    { split { exact isN }
+      { split { left reflexivity }
+        { split { exact ran }
+          { split { exact isY }
+            { split { exact larger } { exact ticks_compose isN isM isY order larger } }
+          }
+        }
+      }
+    }
+  }
+  { intro isI a b j n m sim isJ isN isM room order
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases tick_cases isJ as [prev eq valid]
+    { rewrite h in room exfalso exact nothing_after_zero_is_at_most_zero[rest] room }
+    { rewrite eq in room rewrite eq
+      cases sim[n, m] isN isM order as [startL startR lo hi less]
+      cases lo as [low isR up first]
+      cases hi as [high isS grows second]
+      cases (forRest prior)[a, b, prev, startL, startR] sim valid isR isS
+        (by_tick_on_predecessors[rest, prev] room) less as [endL endR one isX after two isY later result]
+      exists endL endR
+      split { exact first[rest, endL] one }
+      { split { exact isX }
+        { split { right exact below_then_no_greater isN isR isX up after }
+          { split { exact second[prev, endR] two }
+            { split { exact isY }
+              { split { right exact below_then_no_greater isM isS isY grows later } { exact result } }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem a_fork_feeds_the_left_result_to_the_right_loop :
+  forall p t a b n r z. tick(n) -> returns1(splitLoop, t, a :: b)
+    -> loopStep(p :: a, n, r) -> returns3(runLoops, p :: b, r, r, z)
+    -> tick(z) -> byTick(r, z) -> loopStep(p :: t, n, S :: z)
+proof
+  intro p t a b n r z isN cut first ran isZ order
+  cases first as [once isR up step]
+  split { evaluate }
+  { split { exact next_tick isZ }
+    { split { exact ticks_chain (next_tick isZ) isN isR up (through_then_before isR isZ order) }
+      { intro j w rest evaluate }
+    }
+  }
+qed
+
+theorem ordered_children_give_ordered_forks :
+  forall p a b u v l r. returns1(splitLoop, a, u :: v) -> returns1(splitLoop, b, l :: r)
+    -> loopOrder(p :: u, p :: l) -> loopOrder(p :: v, p :: r) -> loopOrder(p :: a, p :: b)
+proof
+  intro p a b u v l r cutA cutB first second n m isN isM order
+  cases first[n, m] isN isM order as [x y lo hi bound]
+  cases lo as [leftRun isX leftUp leftMore]
+  cases hi as [rightRun isY rightUp rightMore]
+  cases (more_iterations_preserve_the_bound[x] isX)[p :: v, p :: r, y, x, y]
+    second isY isX isY bound bound as [z w small isZ later big isW further final]
+  exists (S :: z) (S :: w)
+  split { exact a_fork_feeds_the_left_result_to_the_right_loop isN cutA lo small isZ later }
+  { split { exact a_fork_feeds_the_left_result_to_the_right_loop isM cutB hi big isW further }
+    { exact by_tick_on_successors[z, w] final }
+  }
+qed
+
+theorem the_first_child_gives_a_lower_bound :
+  forall p a b l r. returns1(splitLoop, b, l :: r)
+    -> loopOrder(p :: a, p :: l) -> loopOrder(p :: r, p :: r) -> loopOrder(p :: a, p :: b)
+proof
+  intro p a b l r cut first second n m isN isM order
+  cases first[n, m] isN isM order as [x y lo hi bound]
+  cases hi as [once isY up step]
+  have same : byTick(y, y) { left reflexivity }
+  cases (more_iterations_preserve_the_bound[y] isY)[p :: r, p :: r, y, y, y]
+    second isY isY isY same same as [z w small isZ later big isW further final]
+  exists x (S :: z)
+  split { exact lo }
+  { split { exact a_fork_feeds_the_left_result_to_the_right_loop isM cut hi small isZ later }
+    { cases lo as [ran isX grows more]
+      right exact through_then_before isX isZ (ticks_compose isX isY isZ bound later)
+    }
+  }
+qed
+
+theorem loop_order_is_transitive :
+  forall a b c. loopOrder(a, b) -> loopOrder(b, c) -> loopOrder(a, c)
+proof
+  intro a b c first second n m isN isM order
+  have same : byTick(m, m) { left reflexivity }
+  cases first[n, m] isN isM order as [x y lo mid le]
+  cases second[m, m] isM isM same as [w z old hi ge]
+  cases lo as [runX isX moreX stepX]
+  cases mid as [runY isY moreY stepY]
+  cases old as [runW isW moreW stepW]
+  cases hi as [runZ isZ moreZ stepZ]
+  rewrite (evaluates_one_value runW runY) in ge
+  exists x z split { exact lo } { split { exact hi } { exact ticks_compose isX isY isZ le ge } }
+qed
+
+theorem the_complete_tree_is_monotone :
+  forall h. tick(h) -> forall p. risingMap(p) -> loopOrder(fullLoop(p, h), fullLoop(p, h))
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH seed good
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have cut : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+    exact two_empty_loops_are_ordered good cut cut
+  }
+  { intro isH seed good
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    have cut : returns1(splitLoop, Height :: S :: rest, (Height :: rest) :: (Height :: rest)) { evaluate }
+    have lower := (ih prior) good
+    exact ordered_children_give_ordered_forks cut cut lower lower
+  }
+qed
+
+theorem raising_the_height_cannot_reduce_a_score :
+  forall j. tick(j) -> forall i p. tick(i) -> byTick(i, j) -> risingMap(p)
+    -> loopOrder(fullLoop(p, i), fullLoop(p, j))
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro isJ i p isI le good
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    cases le as [level ran]
+    { rewrite le1 exact (the_complete_tree_is_monotone[0] first_tick) good }
+    { exfalso have bad : before(i, 0) { exists level exact ran }
+      exact none_before_zero bad }
+  }
+  { intro isJ i p isI le good
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    cases le as [level ran]
+    { rewrite le1 exact (the_complete_tree_is_monotone[S :: rest] isJ) good }
+    { have prior : tick(rest) { evaluate }
+      have lt : before(i, S :: rest) { exists level exact ran }
+      have cut : returns1(splitLoop, Height :: S :: rest, (Height :: rest) :: (Height :: rest)) { evaluate }
+      exact the_first_child_gives_a_lower_bound cut ((ih prior) isI (before_a_successor isI prior lt) good)
+        ((the_complete_tree_is_monotone[rest] prior) good)
+    }
+  }
+qed
+
+theorem every_explicit_loop_terminates_and_is_monotone :
+  forall t p. risingMap(p) -> loopOrder(explicitLoop(p, t), explicitLoop(p, t))
+proof
+  intro t
+  induction t as a b leftPart rightPart
+  { intro p good
+    have cut : returns1(splitLoop, Tree :: t, Nil) { evaluate }
+    exact two_empty_loops_are_ordered good cut cut
+  }
+  { intro p good
+    have cut : returns1(splitLoop, Tree :: (a :: b), (Tree :: a) :: (Tree :: b)) { evaluate }
+    exact ordered_children_give_ordered_forks cut cut (leftPart good) (rightPart good)
+  }
+qed

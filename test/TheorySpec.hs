@@ -895,6 +895,20 @@ tests =
             "every_score_at_the_renewed_height_counts"
         , rests theories "theories/Shared/BusyBeaver/coupled.px"
             "the_initial_score_is_successor"
+        , rests theories "theories/Shared/BusyBeaver/loops.px"
+            "every_explicit_loop_terminates_and_is_monotone"
+        , testCase "all five loop shapes through height two" $ do
+            driver <- theories "theories/Shared/BusyBeaver/loops.px"
+            let apply = Recheck.answer budget
+                seed = driver.context.globals Map.! "firstScore"
+                run t = do
+                  task <- apply (driver.context.globals Map.! "runLoops") (seed :. t)
+                  once <- apply task (numeral 1)
+                  apply once Zero
+                fork = Nil :. Nil
+                shapes = [Nil, fork, fork :. Nil, Nil :. fork, fork :. fork]
+            map (run . ("Tree" :.)) shapes @?= map (Right . numeral) [1, 3, 7, 6, 46]
+            map (run . ("Height" :.) . numeral) [0 .. 2] @?= map (Right . numeral) [1, 3, 46]
         , rests theories "theories/Shared/BusyBeaver/erasure.px"
             "a_faster_program_simulates_every_lower_index"
         , rests theories "theories/Shared/BusyBeaver/coregrowth.px"
