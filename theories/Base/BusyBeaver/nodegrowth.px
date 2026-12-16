@@ -1,0 +1,59 @@
+import nodetotal
+
+theorem the_node_beats_both_kinds_of_ticket :
+  forall c u a n. allGuestsReturn(trialsAt(c, u, a)) -> tick(n)
+    -> exists z. returns1(node(c, u, a), n, z) /\ tick(z) /\ before(n, z)
+      /\ (forall b y. returns1(c, a :: n, [b]) -> returns1(node(c, u, b), S :: n, y)
+              -> tick(y) -> before(y, z))
+      /\ (forall t f ps d y. admits(c, u, a, t, f, ps, d) -> shortAt(Nil :: u, n, bundle(t, f, ps, d))
+              -> returns1(f, n, y) -> tick(y) -> before(y, z))
+proof
+  intro c u a n safe isN
+  cases the_first_result_can_set_the_number_of_future_challenges[trialsAt(c, u, a), Nil :: u, n]
+    safe isN as [r z first best many ran isZ later]
+  cases best as [isR up beats]
+  have nil : shortAt(Nil :: u, n, Nil) {
+    cases atomsOf_returns[Nil :: u] as [ts listed]
+    cases iterate_returns[n, ts] as [xs grown]
+    have occursNil : occursIn(Nil, Nil :: u) { evaluate }
+    exists xs split { exact making_a_catalogue listed grown }
+      { exact iterating_keeps_what_there_was grown (what_occurs_is_among_the_atoms listed occursNil) }
+  }
+  exists z split { exact the_numerical_argument_uses_the_node_trials isN ran }
+  { split { exact isZ }
+    { split { exact below_then_no_greater isN isR isZ up later }
+      { split
+        { intro b y edge answer isY
+          have trial := the_empty_ticket_runs_the_selected_child isN edge answer
+          exact below_then_no_greater isY isR isZ (beats nil trial isY) later
+        }
+        { intro t f ps d y permit fits answer isY
+          have trial := an_accepted_ticket_runs_at_its_node permit answer
+          exact below_then_no_greater isY isR isZ (beats fits trial isY) later
+        }
+      }
+    }
+  }
+qed
+
+theorem each_program_beats_the_next_branch_on_the_next_input :
+  forall m l c u. anOrder(m, l) -> inductionAlong(m, l) -> expandsBy(m, l, c)
+    -> indexedGrowth(m, c, programs(c, u))
+proof
+  intro m l c u order along expands a n valid isN
+  cases every_stage_has_sound_claims_and_total_trials[m, l, c, u, a] order along expands valid
+    as [ready safe]
+  cases the_node_beats_both_kinds_of_ticket safe isN as [z ran isZ up child guests]
+  cases an_indexed_call_uses_the_program_at_its_index[programs(c, u), a, node(c, u, a), n, z]
+    (selecting_a_node[c, u, a]) as [to from]
+  exists z split { exact to ran }
+  { split { exact isZ }
+    { split { exact up }
+      { intro b y edge called isY
+        cases an_indexed_call_uses_the_program_at_its_index[programs(c, u), b, node(c, u, b), S :: n, y]
+          (selecting_a_node[c, u, b]) as [forward backward]
+        exact child[b, y] edge (backward called) isY
+      }
+    }
+  }
+qed

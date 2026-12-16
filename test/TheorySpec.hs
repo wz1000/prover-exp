@@ -1055,6 +1055,8 @@ tests =
             "all_trials_at_a_node_return"
         , rests theories "theories/Base/BusyBeaver/nodetotal.px"
             "every_stage_has_sound_claims_and_total_trials"
+        , rests theories "theories/Base/BusyBeaver/forest.px"
+            "the_reflective_program_beats_hardy_at_epsilon_zero"
         , rests theories "theories/Base/BusyBeaver/nodeclaims.px"
             "every_expansion_gives_a_strict_extension"
         , testCase "the two-row seed certifies its first child" $ do

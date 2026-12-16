@@ -1,0 +1,78 @@
+import nodegrowth
+import nodeclaims
+import ../../Shared/BusyBeaver/forestgrowth
+
+def forestProgram = fun u -> nodeProgram (makeNode :: forestCut :: u)
+def forestEntry = fun u n -> forestProgram u ForestLimit n
+
+theorem soundness_through_the_two_row_seed :
+  forall u a. returns1(isForest, a, True) ->
+    everywhere(node(forestCut, u, a)) /\ allPlans(forestCut, u, a)
+      /\ allGuestsReturn(trialsAt(forestCut, u, a))
+      /\ not certifiedAt(forestCut, u, a, node(forestCut, u, a))
+proof
+  intro u a valid
+  cases every_stage_has_sound_claims_and_total_trials[isForest, beforeForest, forestCut, u, a]
+    the_forests_form_an_order induction_through_the_two_row_seed
+    forest_cut_descends_including_at_the_limit valid as [ready safe]
+  split { exact a_node_with_total_trials_is_total safe }
+  { split { exact ready }
+    { split { exact safe } { exact no_node_certifies_its_own_program safe } }
+  }
+qed
+
+theorem the_forest_programs_beat_their_selected_children :
+  forall u. indexedGrowth(isForest, forestCut, programs(forestCut, u))
+proof
+  intro u
+  exact each_program_beats_the_next_branch_on_the_next_input[isForest, beforeForest, forestCut, u]
+    the_forests_form_an_order induction_through_the_two_row_seed forest_cut_descends_including_at_the_limit
+qed
+
+theorem each_forest_program_beats_the_corresponding_hardy_function :
+  forall u a n. ordinal(a) -> tick(n) -> exists y z.
+    returns2(hardy, a, n, y) /\ tick(y) /\ returns1(node(forestCut, u, a), n, z)
+      /\ tick(z) /\ before(y, z)
+proof
+  intro u a n isA isN
+  cases (beating_the_selected_child_beats_hardy (the_forest_programs_beat_their_selected_children[u]))
+    [a, n] isA isN as [y z low isY ran isZ larger]
+  cases an_indexed_call_uses_the_program_at_its_index
+    [programs(forestCut, u), a, node(forestCut, u, a), n, z] (selecting_a_node[forestCut, u, a])
+    as [to from]
+  exists y z split { exact low }
+  { split { exact isY }
+    { split { exact from ran } { split { exact isZ } { exact larger } } }
+  }
+qed
+
+theorem calling_the_two_row_seed :
+  forall u n z. returns1(node(forestCut, u, ForestLimit), n, z) -> returns2(forestEntry, u, n, z)
+proof
+  intro u n z ran
+  cases ran as [fuel called] symex called depth 1 evaluate
+qed
+
+theorem the_reflective_program_beats_hardy_at_epsilon_zero :
+  forall u n. tick(n) -> exists y z.
+    returns1(hardyAtEpsilonZero, S :: n, y) /\ tick(y)
+    /\ returns1(node(forestCut, u, ForestLimit), n, z)
+    /\ returns2(forestEntry, u, n, z) /\ tick(z) /\ before(y, z)
+proof
+  intro u n isN
+  cases (the_two_row_diagonal_beats_hardy_at_epsilon_zero
+    (the_forest_programs_beat_their_selected_children[u]))[n] isN
+    as [y z low isY ran isZ larger]
+  cases an_indexed_call_uses_the_program_at_its_index
+    [programs(forestCut, u), ForestLimit, node(forestCut, u, ForestLimit), n, z]
+    (selecting_a_node[forestCut, u, ForestLimit]) as [to from]
+  have value := from ran
+  exists y z split { exact low }
+  { split { exact isY }
+    { split { exact value }
+      { split { exact calling_the_two_row_seed value }
+        { split { exact isZ } { exact larger } }
+      }
+    }
+  }
+qed
