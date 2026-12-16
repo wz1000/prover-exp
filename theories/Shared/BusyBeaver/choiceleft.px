@@ -1,0 +1,187 @@
+import choicepower
+
+theorem an_extra_repetition_strictly_improves_the_result :
+  forall i. tick(i) -> forall t j n m. soundChoice(t) -> tick(j) -> tick(n) -> tick(m)
+    -> before(i, j) -> byTick(n, m) -> exists x y.
+      returns3(runChoice, t, i, n, x) /\ returns3(runChoice, t, j, m, y)
+        /\ tick(x) /\ tick(y) /\ before(x, y)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI t j n m good isJ isN isM extra room
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    cases tick_cases isJ as [prev eq valid]
+    { rewrite h in extra exfalso exact none_before_zero extra }
+    { rewrite eq
+      cases a_safe_choice_takes_a_step good isM as [mid first]
+      cases first as [ran isMid up more]
+      cases (every_repetition_stays_above_the_cutoff[prev] valid) first_tick good isMid
+        (zero_is_an_available_cutoff isMid) as [out called isOut after]
+      exists n out split { evaluate }
+      { split { exact more[prev, out] called }
+        { split { exact isN }
+          { split { exact isOut }
+            { exact no_greater_then_below isN isM isOut room (below_then_no_greater isM isMid isOut up after) }
+          }
+        }
+      }
+    }
+  }
+  { intro isI t j n m good isJ isN isM extra room
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases tick_cases isJ as [prev eq valid]
+    { rewrite h in extra exfalso exact none_before_zero extra }
+    { rewrite eq in extra rewrite eq
+      cases good[n, m] isN isM (zero_is_an_available_cutoff isN) room as [lo hi first second le]
+      cases first as [small isLo up more]
+      cases second as [big isHi later again]
+      cases (ih prior) good valid isLo isHi (before_predecessors extra) le
+        as [low high firstTail secondTail isLow isHigh strict]
+      exists low high split { exact more[rest, low] firstTail }
+      { split { exact again[prev, high] secondTail }
+        { split { exact isLow } { split { exact isHigh } { exact strict } } }
+      }
+    }
+  }
+qed
+
+theorem a_smaller_left_result_cannot_win :
+  forall g p ts n r z a b x. tick(n) -> tick(r) -> soundChoice(candidate(g, p, b)) -> oneOf(b, ts)
+    -> choiceStep(candidate(g, p, a), n, x) -> before(x, r) -> powerBest(g, p, ts, r, r, z)
+    -> not returns3(runChoice, candidate(g, p, a :: b), 1, n, S :: z)
+proof
+  intro g p ts n r z a b x isN isR good found first loss best won
+  cases first as [once isX up more]
+  cases best as [isZ later upper w present hit]
+  have weak : byTick(x, r) { right exact loss }
+  cases (an_extra_repetition_strictly_improves_the_result[x] isX) good isR isX isR loss weak
+    as [v y small big isV isY strict]
+  cases (every_repetition_stays_above_the_cutoff[x] isX) first_tick good isX (zero_is_an_available_cutoff isX)
+    as [u same isU raised]
+  rewrite (evaluates_one_value same small) in raised
+  have cut : returns1(splitLoop, Tree :: (a :: b), (Tree :: a) :: (Tree :: b)) { evaluate }
+  cases feeding_a_choice_once isN cut first small isV raised as [actual valid higher next]
+  cases (evaluates_one_value actual won) as [eq ignored]
+  rewrite eq in strict
+  exact no_tick_precedes_itself isZ (below_then_no_greater isZ isY isZ strict (upper found big isY))
+qed
+
+theorem a_winning_fork_must_start_with_a_winning_child :
+  forall g p ts us n t r z. validChoices(g, p, ts) -> tick(n) -> returns1(grow, ts, us)
+    -> powerBest(g, p, ts, 1, n, r) -> powerBest(g, p, ts, r, r, z)
+    -> oneOf(t, us) -> returns3(runChoice, candidate(g, p, t), 1, n, S :: z)
+    -> exists a b. t = a :: b /\ oneOf(a, ts) /\ returns3(runChoice, candidate(g, p, a), 1, n, r)
+proof
+  intro g p ts us n t r z safe isN grown first second listed won
+  cases first as [isR later upper w present hit]
+  cases second as [isZ after bound v included ran]
+  cases pairsOf_returns[ts, ts] as [ps paired]
+  cases joined_returns[ts, ps] as [all join]
+  rewrite (evaluates_one_value grown (grow_joins paired join)) in listed
+  cases joined_uses_only_its_inputs join listed
+  { have old : oneOf(t, ts) { evaluate }
+    have low := upper old won (next_tick isZ)
+    exfalso exact no_tick_precedes_itself isR
+      (below_then_no_greater isR (next_tick isZ) isR (through_then_before isR isZ after) low)
+  }
+  { have fresh : oneOf(t, ps) { evaluate }
+    cases a_product_contains_only_pairs_of_input_elements paired fresh as [a b inA inB eq]
+    cases a_safe_choice_takes_a_step (safe[a] inA) isN as [x step]
+    cases step as [value isX up more]
+    have le := upper inA value isX
+    cases le as [d test]
+    { rewrite le1 in value
+      exists a b split { exact eq } { split { exact inA } { exact value } }
+    }
+    { have loss : before(x, r) { exists d exact test }
+      rewrite eq in won
+      exfalso exact a_smaller_left_result_cannot_win isN isR (safe[b] inB) inB step loss second won }
+  }
+qed
+
+def rec firstLeaf = fun t -> case t of { a :: b -> firstLeaf a ; _ -> t }
+
+theorem a_leaf_is_its_own_first_label :
+  forall u xs t. returns1(atomsOf, u, xs) -> oneOf(t, xs) -> returns1(firstLeaf, t, t)
+proof
+  intro u xs t leaves found
+  cases a_tree_is_a_pair_or_not[t] as [lo hi eq]
+  { have empty := a_zero_height_program_is_a_leaf leaves found
+    rewrite eq in empty cases empty as [amount check] symex check depth 10 }
+  { evaluate }
+qed
+
+define projectsWinners(g, xs, ts) :=
+  validChoices(g, Nil, ts)
+    /\ (forall n t z. tick(n) -> oneOf(t, ts) -> powerBest(g, Nil, ts, 1, n, z)
+      -> returns3(runChoice, candidate(g, Nil, t), 1, n, z)
+      -> exists a x. returns1(firstLeaf, t, a) /\ oneOf(a, xs) /\ powerBest(g, Nil, xs, 1, n, x)
+        /\ returns3(runChoice, candidate(g, Nil, a), 1, n, x))
+
+theorem growing_the_catalogue_preserves_the_first_leaf_requirement :
+  forall g xs ts us w. projectsWinners(g, xs, ts) -> oneOf(w, ts) -> returns1(grow, ts, us)
+    -> projectsWinners(g, xs, us)
+proof
+  intro g xs ts us w previous found grown
+  cases previous as [safe project]
+  split { exact growing_a_list_of_safe_choices_preserves_safety safe grown }
+  { intro n t z isN listed best ran
+    cases any_nonempty_safe_list_has_a_winning_power safe found (next_tick first_tick) isN as [r leftRun first]
+    cases first as [isR later bound v present hit]
+    cases any_nonempty_safe_list_has_a_winning_power safe found isR isR as [y rightRun second]
+    have peak := two_separate_maxima_give_the_best_fork safe grown isN first second
+    rewrite (a_power_maximum_is_unique best peak) in ran
+    cases a_winning_fork_must_start_with_a_winning_child safe isN grown first second listed ran
+      as [l b eq inL actual]
+    cases project isN inL first actual as [a x leaf available top value]
+    exists a x split { rewrite eq evaluate }
+    { split { exact available } { split { exact top } { exact value } } }
+  }
+qed
+
+theorem every_winner_begins_with_a_winning_leaf :
+  forall h. tick(h) -> forall g u xs ts. returns1(atomsOf, u, xs) -> validChoices(g, Nil, xs)
+    -> returns2(shortPrograms, u, h, ts) -> projectsWinners(g, xs, ts)
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH g u xs ts leaves good listed
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have start : returns2(iterate, 0, xs, xs) { evaluate }
+    rewrite (evaluates_one_value listed (making_a_catalogue leaves start))
+    split { exact good }
+    { intro input term result valid found best ran
+      exists term result split { exact a_leaf_is_its_own_first_label leaves found }
+      { split { exact found } { split { exact best } { exact ran } } }
+    }
+  }
+  { intro isH g u xs ts leaves good listed
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases iterate_returns[rest, xs] as [old beforeGrow]
+    cases grow_returns[old] as [new grown]
+    have next := making_a_catalogue leaves ((growing_after_the_last_round[rest] prior) beforeGrow grown)
+    rewrite (evaluates_one_value listed next)
+    cases every_stock_offers_a_row[u, rest] prior as [entry others built found]
+    have earlier := making_a_catalogue leaves beforeGrow
+    rewrite (evaluates_one_value built earlier) in found
+    exact growing_the_catalogue_preserves_the_first_leaf_requirement ((ih prior) leaves good earlier) found grown
+  }
+qed
+
+define attainsMaximum(g, ts, n, t) :=
+  oneOf(t, ts) /\ (exists x. powerBest(g, Nil, ts, 1, n, x)
+    /\ returns3(runChoice, candidate(g, Nil, t), 1, n, x))
+
+theorem a_winning_tree_projects_to_an_optimal_label :
+  forall g xs ts n t. projectsWinners(g, xs, ts) -> tick(n) -> attainsMaximum(g, ts, n, t)
+    -> exists a. returns1(firstLeaf, t, a) /\ attainsMaximum(g, xs, n, a)
+proof
+  intro g xs ts n t all isN won
+  cases all as [safe project]
+  cases won as [listed z best actual]
+  cases project isN listed best actual as [a x first found top ran]
+  exists a split { exact first }
+  { split { exact found } { exists x split { exact top } { exact ran } } }
+qed

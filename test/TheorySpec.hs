@@ -976,6 +976,21 @@ tests =
               counter h n @?= Right (numeral x)
               fixed h n @?= Right (numeral x)
               exhaustive h n @?= Right (numeral x)
+        , rests theories "theories/Shared/BusyBeaver/choiceleft.px"
+            "a_winning_tree_projects_to_an_optimal_label"
+        , rests theories "theories/Shared/BusyBeaver/choicelift.px"
+            "the_schedule_extends_even_the_tied_winning_leaves"
+        , rests theories "theories/Shared/BusyBeaver/choiceminimum.px"
+            "two_trees_remain_necessary_above_every_cutoff_at_every_height"
+        , testCase "competing loops have disjoint winning trees on adjacent inputs" $ do
+            driver <- theories "theories/Shared/BusyBeaver/choiceminimum.px"
+            let program name = driver.context.globals Map.! name
+                apply = Recheck.answer ticketBudget
+            case apply (program "splitBudget") identity of
+              Left err -> assertFailure (show err)
+              Right rows -> do
+                checkLoopWinner driver rows ("Even", "Odd") 0 ("Even" :. "Even") 125
+                checkLoopWinner driver rows ("Even", "Odd") 1 ("Odd" :. "Even") 637
         , rests theories "theories/Shared/BusyBeaver/choicesearch.px"
             "bounded_search_agrees_with_exhaustive_search"
         , rests theories "theories/Shared/BusyBeaver/choiceprefix.px"
@@ -1016,24 +1031,10 @@ tests =
             "both_painted_leaves_are_total_advancing_and_monotone"
         , testCase "competing loops can force all four height one winners" $ do
             driver <- theories "theories/Shared/BusyBeaver/choicepaint.px"
-            let program name = driver.context.globals Map.! name
-                apply = Recheck.answer ticketBudget
-                run n t = do
-                  task <- apply (program "runChoice") ((program "painted" :. "A") :. "Tree" :. t)
-                  once <- apply task (numeral 1)
-                  apply once (numeral n)
-                pairs :: [Tree]
+            let painted = driver.context.globals Map.! "painted"
                 pairs = [a :. b | a <- ["A", "B"], b <- ["A", "B"]]
-                trees = ["A", "B"] ++ pairs
-            forM_ (zip [4, 19, 64, 199] pairs) $ \(n, winner) -> do
-              case traverse (run n) trees of
-                Left err -> assertFailure (show err)
-                Right values -> case traverse unNumeral values of
-                  Nothing -> assertFailure "expected numerical scores"
-                  Just scores -> do
-                    let best = maximum scores
-                    best @?= 3 * n + 7
-                    [t | (t, x) <- zip trees scores, x == best] @?= [winner]
+            forM_ (zip [4, 19, 64, 199] pairs) $ \(n, winner) ->
+              checkLoopWinner driver painted ("A", "B") n winner (3 * n + 7)
         , rests theories "theories/Shared/BusyBeaver/looptower.px"
             "one_rising_map_escapes_all_finite_loop_languages"
         , testCase "successive loop stages at zero" $ do
@@ -1693,3 +1694,19 @@ tests =
     polymorphicIdentity = TIsect (TUniverse Zero) (Clo Nil (listOf [CQuote "Pi", CVar Zero, constant]))
     constant = CLam (listOf [CVar Zero]) (CVar (Succ Zero))
     listOf = foldr CPair (CQuote Nil)
+
+checkLoopWinner :: Loaded -> Tree -> (Tree, Tree) -> Int -> Tree -> Int -> Assertion
+checkLoopWinner driver rows (a, b) n winner best = do
+  let apply = Recheck.answer ticketBudget
+      trees = [a, b] ++ [l :. r | l <- [a, b], r <- [a, b]]
+      run t = do
+        task <- apply (driver.context.globals Map.! "runChoice") ((rows :. Nil) :. "Tree" :. t)
+        once <- apply task (numeral 1)
+        apply once (numeral n)
+  case traverse run trees of
+    Left err -> assertFailure (show err)
+    Right values -> case traverse unNumeral values of
+      Nothing -> assertFailure "expected numerical scores"
+      Just scores -> do
+        maximum scores @?= best
+        [t | (t, x) <- zip trees scores, x == best] @?= [winner]

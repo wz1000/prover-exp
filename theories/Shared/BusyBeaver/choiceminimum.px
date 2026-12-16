@@ -1,0 +1,71 @@
+import choiceleft
+import choicealternating
+
+theorem the_leaf_evaluator_agrees_with_the_row :
+  forall g u xs a n x. returns1(atomsOf, u, xs) -> oneOf(a, xs)
+    -> leafOrder(g, 0, a, a) -> tick(n) -> returns1(g, a :: n, x)
+    -> returns3(runChoice, candidate(g, Nil, a), 1, n, x)
+proof
+  intro g u xs a n x leaves listed good isN value
+  have same : byTick(n, n) { left reflexivity }
+  cases good[n, n] isN isN (zero_is_an_available_cutoff isN) same as [y z ran isY up other isZ more le]
+  have name : returns2(chooseLabel, Nil, Tree :: a, a) { evaluate }
+  cases a_choice_leaf_runs_the_named_program (a_zero_height_program_is_a_leaf leaves listed) name ran isY up
+    as [call number grows step]
+  rewrite (evaluates_one_value value ran) exact call
+qed
+
+theorem a_strictly_beaten_label_cannot_attain_the_maximum :
+  forall g u xs a b n. returns1(atomsOf, u, xs) -> oneOf(a, xs)
+    -> leafOrder(g, 0, a, a) -> leafOrder(g, 0, b, b)
+    -> tick(n) -> strictlyWinsAt(g, a, b, n) -> not attainsMaximum(g, xs, n, b)
+proof
+  intro g u xs a b n leaves listed good safe isN wins lost
+  cases wins as [x y better worse isX isY strict]
+  cases lost as [found r best actual]
+  cases best as [isR later bound w present hit]
+  have high := the_leaf_evaluator_agrees_with_the_row leaves listed good isN better
+  have low := the_leaf_evaluator_agrees_with_the_row leaves found safe isN worse
+  have le := bound listed high isX
+  rewrite (evaluates_one_value actual low) in le
+  exact no_tick_precedes_itself isY (below_then_no_greater isY isX isY strict le)
+qed
+
+theorem two_trees_remain_necessary_above_every_cutoff_at_every_height :
+  forall f h k. runsOnNumbers(f) -> tick(h) -> tick(k) -> exists n ts.
+    tick(n) /\ byTick(k, n) /\ returns2(shortPrograms, Even :: Odd, h, ts)
+    /\ (forall t. attainsMaximum(budgetRows(f), ts, n, t) ->
+         not attainsMaximum(budgetRows(f), ts, S :: n, t))
+proof
+  intro f h k total isH isK
+  cases both_budgets_keep_winning_above_every_cutoff total isK as [n isN late even odd]
+  have leaves : returns1(atomsOf, Even :: Odd, [Even, Odd]) { evaluate }
+  have evenIn : oneOf(Even, [Even, Odd]) { evaluate }
+  have oddIn : oneOf(Odd, [Even, Odd]) { evaluate }
+  have goodE := both_budget_rows_are_monotone[f, Even] total
+  have goodO := both_budget_rows_are_monotone[f, Odd] total
+  cases a_selected_leaf_maximizes_the_first_catalogue[budgetRows(f), Even :: Odd, [Even, Odd], budgetLeader(f), parity, parity]
+    leaves (parity_picks_the_better_budget total) as [safe initial]
+  cases short_programs_return[Even :: Odd, h] as [ts listed]
+  have project := (every_winner_begins_with_a_winning_leaf[h] isH) leaves safe listed
+  exists n ts split { exact isN }
+  { split { exact late }
+    { split { exact listed }
+      { intro t first second
+        cases a_winning_tree_projects_to_an_optimal_label project isN first as [a atN winsN]
+        cases a_winning_tree_projects_to_an_optimal_label project (next_tick isN) second as [b atNext winsNext]
+        rewrite (evaluates_one_value atNext atN) in winsNext
+        cases winsN as [found best]
+        by_cases a = Even as isEven
+        { rewrite isEven in winsNext
+          exact a_strictly_beaten_label_cannot_attain_the_maximum leaves oddIn goodO goodE (next_tick isN) odd winsNext }
+        { have later := what_is_among_is_the_first_or_among_the_rest found isEven
+          by_cases a = Odd as isOdd
+          { rewrite isOdd in winsN
+            exact a_strictly_beaten_label_cannot_attain_the_maximum leaves evenIn goodE goodO isN even winsN }
+          { exact nothing_is_among_none (what_is_among_is_the_first_or_among_the_rest later isOdd) }
+        }
+      }
+    }
+  }
+qed
