@@ -3,6 +3,7 @@
 [Strict progression](../theories/Base/BusyBeaver/progression.px) ·
 [Limit program](../theories/Base/BusyBeaver/limit.px) ·
 [Growth proof](../theories/Shared/BusyBeaver/growth.px) ·
+[Numerical progression and compression](COMPRESSED-CLIMB.md) ·
 [Other bounds](BUSY-BEAVER.md)
 
 **PX can generate an infinite sequence of strictly stronger proof
@@ -22,7 +23,9 @@ the *second* catalogue can contain.
 These are proofs in PX, using base checking without Markov's principle.
 The kernel is unchanged. The concrete size calculation below also uses
 Haskell measurements. We have no sub-100-state binary implementation of
-the proof search.
+the proof search. A [65-state machine](COMPRESSED-CLIMB.md) now implements
+a numerical lower bound for a second progression in which the new
+claims themselves drive the scores.
 
 There are three indices worth keeping separate.
 
@@ -396,44 +399,25 @@ has a closed PX termination proof and its table has differential tests.
 Its ordinals stay below $\varepsilon_0$. It implements none of these
 proof races.
 
-A more compact tape program could build a *description* of $H_i$ as an
-index and represent the three-rule certificate by projection from the
-index. Shared subtrees can prevent repeated copies of $H_{i-1}$. To
-preserve the theorem about actual proof search, one must still justify
-the handling of arbitrary other proof steps, measure the decoding cost
-and show which descriptions fit at the computed budget. A compiler
-that retained only the projections would keep the easiest numerical
-competitors in this progression.
-
 ## Making the new claims do more numerical work
 
-The following variant is a proposal. The proofs above use the small
-diagonal $B_H$. A stronger experiment would replace it with
+The [second progression](COMPRESSED-CLIMB.md) now couples the two
+operations. The program certified by a new totality claim diagonalizes
+on proof packets. On numerical inputs it includes its predecessor in
+every competition, runs every other qualifying program that fits, and
+uses the answer to decide how many times to repeat. PX proves that the
+new program strictly beats its predecessor everywhere on numerals and
+eventually beats every program certified at any earlier stage with a
+ticket over the stock, whenever the answer is numerical.
 
-$$
- B^+_{H,u}(x)=
- \begin{cases}
-   C_{G_H}(u,x) & x\text{ is a numeral},\\
-   B_H(x) & \text{otherwise}.
- \end{cases}
-$$
-
-Here $u$ is fixed when constructing the new hypothesis. A purported
-certificate for this program is a nonnumeral, since its first field is
-a closure. Feeding it back uses the same contradiction. The numerical
-branch now eventually beats every $T(H)$-certified program with a ticket
-over $u$, *before* we reach the limit. The race proof already gives the
-numerical comparison. The remaining work is to rebuild the extension
-proof with this closure and account for its extra syntax.
-
-There is a useful way to test proposed compression schemes against this
-variant. Supply the earlier diagonal by a fixed short instruction, and
-prove it behaves as if the earlier ticket had been generated and checked.
-Then count which **other** proof-derived competitors still have short
-descriptions. A driver that only iterates its earlier diagonal may have a
-small description, but would lose the comparison with arbitrary
-certified programs. The comparison theorem is the reason to carry the
-metatheory into the machine.
+A short description can invoke such a program by index. PX proves
+the description is equivalent to a program with a full certificate.
+At search depth $d+2$ the packed race can reach stage $2^d$ as soon
+as the stock fits at depth $d$ and the alphabet contains `Nil`.
+The [binary version](../machine/Climb.hs) retains just the predecessor
+in the competition. Its score is a proved lower bound on the full
+entry at the level of PX programs. The argument that the tape realizes
+the reduced program is external.
 
 ## Reproducing the checks
 
