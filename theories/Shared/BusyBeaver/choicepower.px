@@ -1,0 +1,97 @@
+import choicefork
+
+theorem growing_a_list_of_safe_choices_preserves_safety :
+  forall g p ts us. validChoices(g, p, ts) -> returns1(grow, ts, us) -> validChoices(g, p, us)
+proof
+  intro g p ts us good grown t listed
+  cases pairsOf_returns[ts, ts] as [ps paired]
+  cases joined_returns[ts, ps] as [all join]
+  rewrite (evaluates_one_value grown (grow_joins paired join)) in listed
+  cases joined_uses_only_its_inputs join listed
+  { apply good[t] evaluate }
+  { have fresh : oneOf(t, ps) { evaluate }
+    cases a_product_contains_only_pairs_of_input_elements paired fresh as [a b inA inB eq]
+    have cut : returns1(splitLoop, Tree :: (a :: b), (Tree :: a) :: (Tree :: b)) { evaluate }
+    rewrite eq
+    exact the_cutoff_is_preserved_when_choices_are_combined first_tick cut cut (good[a] inA) (good[b] inB)
+  }
+qed
+
+theorem agreeing_on_the_first_step_and_the_remaining_power_suffices :
+  forall g p ts t n x i z. validChoices(g, p, ts) -> oneOf(t, ts) -> tick(n) -> tick(i)
+    -> choiceStep(candidate(g, p, t), n, x) -> powerBest(g, p, ts, 1, n, x)
+    -> returns3(runChoice, candidate(g, p, t), i, x, z) -> powerBest(g, p, ts, i, x, z)
+    -> powerBest(g, p, ts, S :: i, n, z)
+proof
+  intro g p ts t n x i z good found isN isI first best rest later
+  cases first as [ran isX up more]
+  cases best as [number raises upper a inA hit]
+  cases later as [isZ after bound b inB chosen]
+  split { exact isZ }
+  { split { exact ticks_compose isN isX isZ raises after }
+    { split
+      { intro u y listed value isY
+        cases a_safe_choice_takes_a_step (good[u] listed) isN as [r step]
+        cases step as [one isR grows again]
+        have same : byTick(i, i) { left reflexivity }
+        cases (comparing_repetitions_after_a_cutoff[i] isI) first_tick (good[u] listed)
+          isI isR isX (zero_is_an_available_cutoff isR) same (upper listed one isR)
+          as [v w small isV low big isW high le]
+        rewrite (evaluates_one_value value (again[i, v] small))
+        exact ticks_compose isV isW isZ le (bound listed big isW)
+      }
+      { exists t split { exact found } { exact more[i, z] rest } }
+    }
+  }
+qed
+
+define shiftedAnswer(p, h, x) :=
+  exists n y. tick(n) /\ returns1(p, n, y) /\ returns2(add, h, y, x)
+
+define winsOnAnswers(g, ts, p, h, t) :=
+  forall n. tick(n) -> shiftedAnswer(p, h, n) -> exists x.
+    loopStep(fullLoop(p, h), n, x) /\ choiceStep(candidate(g, Nil, t), n, x)
+      /\ powerBest(g, Nil, ts, 1, n, x) /\ shiftedAnswer(p, h, x)
+
+theorem a_common_winner_on_shifted_answers_wins_every_repetition :
+  forall i. tick(i) -> forall g ts p h t n. validChoices(g, Nil, ts) -> oneOf(t, ts)
+    -> winsOnAnswers(g, ts, p, h, t) -> tick(n) -> shiftedAnswer(p, h, n) -> exists z.
+      returns3(runLoops, fullLoop(p, h), i, n, z) /\ returns3(runChoice, candidate(g, Nil, t), i, n, z)
+        /\ powerBest(g, Nil, ts, i, n, z) /\ shiftedAnswer(p, h, z)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI g ts p h t n good found wins isN origin
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have zero : forall task. returns3(runChoice, task, 0, n, n) { intro task evaluate }
+    exists n split { evaluate }
+    { split { exact zero[candidate(g, Nil, t)] }
+      { split
+        { split { exact isN }
+          { split { left reflexivity }
+            { split
+              { intro entry answer listed ran valid left exact evaluates_one_value ran zero[candidate(g, Nil, entry)] }
+              { exists t split { exact found } { exact zero[candidate(g, Nil, t)] } }
+            }
+          }
+        }
+        { exact origin }
+      }
+    }
+  }
+  { intro isI g ts p h t n good found wins isN origin
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases wins[n] isN origin as [mid compact actual best next]
+    cases compact as [called isMid up repeat]
+    cases actual as [choice number grows more]
+    cases (ih prior) good found wins isMid next as [out scalar tree top final]
+    exists out split { exact repeat[rest, out] scalar }
+    { split { exact more[rest, out] tree }
+      { split
+        { exact agreeing_on_the_first_step_and_the_remaining_power_suffices good found isN prior actual best tree top }
+        { exact final }
+      }
+    }
+  }
+qed

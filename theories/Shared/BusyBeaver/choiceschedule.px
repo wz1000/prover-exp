@@ -1,0 +1,207 @@
+import choicepower
+
+def rec scheduledTree = fun s h a -> case h of
+  { S :: j -> scheduledTree s j a :: scheduledTree s j (s j)
+  ; _ -> a }
+
+define bestLeaves(g, xs, p, q) :=
+  (forall t. oneOf(t, xs) -> leafOrder(g, 0, t, t))
+  /\ (forall n. tick(n) -> exists a x. returns1(q, n, a) /\ oneOf(a, xs)
+    /\ returns1(p, n, x) /\ returns1(g, a :: n, x) /\ tick(x) /\ before(n, x)
+    /\ (forall t y. oneOf(t, xs) -> returns1(g, t :: n, y) -> byTick(y, x)))
+
+define followsSchedule(p, q, s) :=
+  forall h n. tick(h) -> tick(n) -> shiftedAnswer(p, h, n)
+    -> exists a. returns1(s, h, a) /\ returns1(q, n, a)
+
+define scheduledWinners(g, xs, p, q, s, h, ts) :=
+  forall n. tick(n) -> exists a t x.
+    returns1(q, n, a) /\ oneOf(a, xs) /\ returns3(scheduledTree, s, h, a, t) /\ oneOf(t, ts)
+      /\ loopStep(fullLoop(p, h), n, x) /\ choiceStep(candidate(g, Nil, t), n, x)
+      /\ powerBest(g, Nil, ts, 1, n, x) /\ shiftedAnswer(p, h, x)
+
+theorem a_selected_leaf_maximizes_the_first_catalogue :
+  forall g u xs p q s. returns1(atomsOf, u, xs) -> bestLeaves(g, xs, p, q)
+    -> validChoices(g, Nil, xs) /\ scheduledWinners(g, xs, p, q, s, 0, xs)
+proof
+  intro g u xs p q s leaves policy
+  cases policy as [safe pick]
+  have label : forall a. returns2(chooseLabel, Nil, Tree :: a, a) { intro a evaluate }
+  split
+  { intro t found
+    have empty := a_zero_height_program_is_a_leaf leaves found
+    exact comparing_leaves_after_a_cutoff empty label[t] empty label[t] (safe[t] found)
+  }
+  { intro n isN
+    cases pick[n] isN as [a x selected present scalar ran isX up bound]
+    have empty : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+    have first := a_choice_leaf_runs_the_named_program (a_zero_height_program_is_a_leaf leaves present)
+      label[a] ran isX up
+    cases first as [actual valid later more]
+    have top : powerBest(g, Nil, xs, 1, n, x) {
+      split { exact isX }
+      { split { right exact up }
+        { split
+          { intro t y listed value isY
+            have same : byTick(n, n) { left reflexivity }
+            cases (safe[t] listed)[n, n] isN isN (zero_is_an_available_cutoff isN) same
+              as [z w call isZ higher other isW after le]
+            cases a_choice_leaf_runs_the_named_program (a_zero_height_program_is_a_leaf leaves listed)
+              label[t] call isZ higher as [hit number grows next]
+            rewrite (evaluates_one_value value hit)
+            exact bound listed call
+          }
+          { exists a split { exact present } { exact actual } }
+        }
+      }
+    }
+    exists a a x split { exact selected }
+    { split { exact present }
+      { split { evaluate }
+        { split { exact present }
+          { split { exact an_empty_loop_calls_the_seed empty scalar isX up }
+            { split { exact first }
+              { split { exact top }
+                { exists n x split { exact isN } { split { exact scalar } { evaluate } } }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem the_schedule_selects_one_right_tree_for_all_answers :
+  forall g xs p q s h ts n. scheduledWinners(g, xs, p, q, s, h, ts)
+    -> followsSchedule(p, q, s) -> tick(h) -> tick(n) -> shiftedAnswer(p, h, n)
+    -> exists a t. returns1(s, h, a) /\ returns3(scheduledTree, s, h, a, t)
+      /\ oneOf(t, ts) /\ winsOnAnswers(g, ts, p, h, t)
+proof
+  intro g xs p q s h ts n winners agree isH isN origin
+  cases agree[h, n] isH isN origin as [a scheduled selected]
+  cases winners[n] isN as [b t x picked available built listed compact actual best later]
+  rewrite (evaluates_one_value picked selected) in built
+  exists a t split { exact scheduled }
+  { split { exact built }
+    { split { exact listed }
+      { intro m isM shifted
+        cases agree[h, m] isH isM shifted as [c common chooses]
+        cases winners[m] isM as [d u y first present made found scalar step peak next]
+        rewrite (evaluates_one_value common scheduled) in chooses
+        rewrite (evaluates_one_value first chooses) in made
+        rewrite (evaluates_one_value made built) in step
+        exists y split { exact scalar }
+        { split { exact step } { split { exact peak } { exact next } } }
+      }
+    }
+  }
+qed
+
+theorem joining_the_scheduled_trees :
+  forall s h a b l r. returns1(s, h, b) -> returns3(scheduledTree, s, h, a, l)
+    -> returns3(scheduledTree, s, h, b, r) -> returns3(scheduledTree, s, S :: h, a, l :: r)
+proof
+  intro s h a b l r scheduled first second
+  cases scheduled as [fuel call] symex call depth 1 evaluate
+qed
+
+theorem each_new_fork_shifts_the_last_leaf_answer_once :
+  forall p h x. shiftedAnswer(p, h, x) -> shiftedAnswer(p, S :: h, S :: x)
+proof
+  intro p h x origin
+  cases origin as [n y isN ran shifted]
+  exists n y split { exact isN } { split { exact ran } { evaluate } }
+qed
+
+theorem one_common_right_tree_extends_all_the_winners :
+  forall g xs p q s h ts us. tick(h) -> validChoices(g, Nil, ts)
+    -> scheduledWinners(g, xs, p, q, s, h, ts) -> followsSchedule(p, q, s)
+    -> returns1(grow, ts, us) -> scheduledWinners(g, xs, p, q, s, S :: h, us)
+proof
+  intro g xs p q s h ts us isH safe winners agree grown n isN
+  cases winners[n] isN as [a l r picked available made listed compact actual best origin]
+  cases compact as [once isR up more]
+  cases the_schedule_selects_one_right_tree_for_all_answers winners agree isH isR origin
+    as [b t scheduled built present uniform]
+  cases (a_common_winner_on_shifted_answers_wins_every_repetition[r] isR) safe present uniform isR origin
+    as [z scalar tree top final]
+  cases top as [isZ after bound w found hit]
+  have cut : returns1(splitLoop, Height :: S :: h, (Height :: h) :: (Height :: h)) { evaluate }
+  have pair : returns1(splitLoop, Tree :: (l :: t), (Tree :: l) :: (Tree :: t)) { evaluate }
+  exists a (l :: t) (S :: z) split { exact picked }
+  { split { exact available }
+    { split { exact joining_the_scheduled_trees scheduled made built }
+      { split { exact growing_pairs_what_there_was grown listed present }
+        { split { exact a_fork_feeds_the_left_result_to_the_right_loop isN cut compact scalar isZ after }
+          { split { exact feeding_a_choice_once isN pair actual tree isZ after }
+            { split { exact two_separate_maxima_give_the_best_fork safe grown isN best top }
+              { exact each_new_fork_shifts_the_last_leaf_answer_once final }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem the_schedule_works_at_every_height :
+  forall h. tick(h) -> forall g u xs p q s ts. returns1(atomsOf, u, xs)
+    -> bestLeaves(g, xs, p, q) -> followsSchedule(p, q, s) -> returns2(shortPrograms, u, h, ts)
+    -> validChoices(g, Nil, ts) /\ scheduledWinners(g, xs, p, q, s, h, ts)
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH g u xs p q s ts leaves policy agree listed
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have start : returns2(iterate, 0, xs, xs) { evaluate }
+    rewrite (evaluates_one_value listed (making_a_catalogue leaves start))
+    exact a_selected_leaf_maximizes_the_first_catalogue[g, u, xs, p, q, s] leaves policy
+  }
+  { intro isH g u xs p q s ts leaves policy agree listed
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases iterate_returns[rest, xs] as [old beforeGrow]
+    cases grow_returns[old] as [new grown]
+    have next := making_a_catalogue leaves ((growing_after_the_last_round[rest] prior) beforeGrow grown)
+    rewrite (evaluates_one_value listed next)
+    cases (ih prior) leaves policy agree (making_a_catalogue leaves beforeGrow) as [safe winners]
+    split { exact growing_a_list_of_safe_choices_preserves_safety safe grown }
+    { exact one_common_right_tree_extends_all_the_winners prior safe winners agree grown }
+  }
+qed
+
+define scheduledMaximum(g, u, xs, p, q, s, h, n) :=
+  exists ts a t z. returns2(shortPrograms, u, h, ts) /\ returns1(q, n, a) /\ oneOf(a, xs)
+    /\ returns3(scheduledTree, s, h, a, t) /\ oneOf(t, ts)
+    /\ returns3(runLoops, fullLoop(p, h), 1, n, z)
+    /\ returns3(runChoice, candidate(g, Nil, t), 1, n, z)
+    /\ returns3(trials, powerFamily(g, Nil, 1), ts, n, z)
+    /\ powerBest(g, Nil, ts, 1, n, z)
+
+theorem a_schedule_on_leaf_answers_justifies_greedy_evaluation :
+  forall g u xs p q s h n. returns1(atomsOf, u, xs) -> bestLeaves(g, xs, p, q)
+    -> followsSchedule(p, q, s) -> tick(h) -> tick(n)
+    -> scheduledMaximum(g, u, xs, p, q, s, h, n)
+proof
+  intro g u xs p q s h n leaves policy agree isH isN
+  cases short_programs_return[u, h] as [ts listed]
+  cases (the_schedule_works_at_every_height[h] isH) leaves policy agree listed as [safe winners]
+  cases winners[n] isN as [a t z picked available made found compact actual best later]
+  cases compact as [scalar isZ up more]
+  cases actual as [tree valid grows next]
+  cases any_nonempty_safe_list_has_a_winning_power safe found (next_tick first_tick) isN as [y full other]
+  rewrite (a_power_maximum_is_unique other best) in full
+  exists ts a t z split { exact listed }
+  { split { exact picked }
+    { split { exact available }
+      { split { exact made }
+        { split { exact found }
+          { split { exact scalar }
+            { split { exact tree } { split { exact full } { exact best } } }
+          }
+        }
+      }
+    }
+  }
+qed
