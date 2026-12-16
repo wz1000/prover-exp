@@ -1025,6 +1025,8 @@ tests =
             trial 1 @?= Right (numeral 4)
         , rests theories "theories/Base/BusyBeaver/limit.px"
             "the_limit_program_outgrows_every_program_licensed_at_any_finite_stage"
+        , rests theories "theories/Base/BusyBeaver/boost.px"
+            "the_old_stage_cannot_certify_the_jump"
         , testCase "the limit runs a later certificate and builds a generation" $ do
             driver <- theories "theories/Base/BusyBeaver/limit.px"
             let global name = maybe (assertFailure "missing program") pure $

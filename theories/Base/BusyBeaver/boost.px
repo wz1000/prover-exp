@@ -1,0 +1,111 @@
+import progression
+import ../../Shared/BusyBeaver/coupled
+
+def promoteRow = fun g request -> promote g request
+
+def raiseScore = fun thunk x ->
+  case thunk Nil of
+    { u :: h :: p ->
+        let g = makeStage h in
+        if isNumber x then promoteRow (combined (g :: p)) (u :: x) else race g [x] x }
+
+def newScore = fun thunk x -> raiseScore thunk x
+
+notation raised(d) := Clo [d] code[x, thunk](raiseScore thunk x)
+
+define prepares(d, u, h, p) := returns1(d, Nil, u :: h :: p)
+
+theorem the_numerical_branch_runs_the_promotion :
+  forall d u h p n z. prepares(d, u, h, p) -> tick(n)
+    -> returns1(promoted(joint(stage(h), p)), u :: n, z) -> returns1(raised(d), n, z)
+proof
+  intro d u h p n z ready isN won
+  cases ready as [fuel run] symex run depth 1
+  cases won as [fuel2 call] symex call depth 1
+  evaluate
+qed
+
+theorem the_score_beats_its_predecessor_and_the_licensed_programs :
+  forall d u h p n. prepares(d, u, h, p) -> holdsHere(h) -> advancesOnNumbers(p) -> tick(n) ->
+    exists z. returns1(raised(d), n, z) /\ tick(z) /\ before(n, z)
+      /\ (forall y. returns1(p, n, y) -> before(y, z))
+      /\ (forall f ps cert y. licensedUnder(h, f, ps, cert) -> shortAt(u, n, f :: ps :: cert)
+            -> returns1(f, n, y) -> tick(y) -> before(y, z))
+proof
+  intro d u h p n ready valid rises isN
+  cases promotion_beats_the_predecessor_and_every_available_program[stage(h), p, u, n]
+    (a_true_hypothesis_gives_a_total_family valid) rises isN as [z won isZ up higher beats]
+  exists z
+  split { exact the_numerical_branch_runs_the_promotion ready isN won }
+  { split { exact isZ }
+    { split { exact up }
+      { split { exact higher }
+        { intro f ps cert y permit found value isY
+          exact beats found (a_program_proved_total_under_the_hypothesis_runs permit value) isY
+        }
+      }
+    }
+  }
+qed
+
+theorem a_jump_also_raises_the_fast_index :
+  forall d u h p k. prepares(d, u, h, p) -> holdsHere(h) -> advancesOnNumbers(p)
+    -> tick(k) -> atLeastFast(p, k) -> aboveFast(raised(d), S :: k)
+proof
+  intro d u h p k ready valid rises isK lower n isN
+  have total := a_true_hypothesis_gives_a_total_family valid
+  cases each_promotion_beats_the_next_fast_function[joint(stage(h), p), k, u, n]
+    (combining_total_families_is_safe total rises)
+    (a_shortcut_to_the_predecessor_keeps_its_growth total rises lower) isK isN
+    as [a z fast isA won isZ ahead]
+  exists a z split { exact fast }
+  { split { exact isA }
+    { split { exact the_numerical_branch_runs_the_promotion ready isN won }
+      { split { exact isZ } { exact ahead } }
+    }
+  }
+qed
+
+theorem the_jump_is_total_and_advances :
+  forall d u h p. prepares(d, u, h, p) -> holdsHere(h) -> advancesOnNumbers(p)
+    -> everywhere(raised(d)) /\ advancesOnNumbers(raised(d))
+proof
+  intro d u h p ready valid rises
+  have grows : advancesOnNumbers(raised(d)) {
+    intro n isN
+    cases the_score_beats_its_predecessor_and_the_licensed_programs ready valid rises isN
+      as [z ran isZ larger previous beats]
+    exists z split { exact ran } { split { exact isZ } { exact larger } }
+  }
+  split
+  { intro x
+    cases isNumber_always_returns[x] as [b test]
+    by_cases b = True as yes
+    { rewrite yes in test
+      cases grows[x] test as [z ran isZ up]
+      exists z exact ran
+    }
+    { cases the_race_beats_every_numeric_result[stage(h), [x], x]
+        (a_true_hypothesis_gives_a_total_family valid) as [r ran isR larger beats]
+      cases ready as [fuel call] symex call depth 1
+      exists r evaluate
+    }
+  }
+  { exact grows }
+qed
+
+theorem the_old_stage_cannot_certify_the_jump :
+  forall d u h p. prepares(d, u, h, p) -> holdsHere(h) ->
+    forall ps cert. not licensedUnder(h, raised(d), ps, cert)
+proof
+  intro d u h p ready valid ps cert permit
+  let t := raised(d) :: ps :: cert
+  cases the_race_beats_every_numeric_result[stage(h), [t], t]
+    (a_true_hypothesis_gives_a_total_family valid) as [r ran isR larger beats]
+  have called : returns1(raised(d), t, r) {
+    cases ready as [fuel call] symex call depth 1
+    evaluate
+  }
+  have guest := a_program_proved_total_under_the_hypothesis_runs permit called
+  exact no_tick_precedes_itself isR (beats the_first_is_among[t, Nil] guest isR)
+qed
