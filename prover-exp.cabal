@@ -91,6 +91,7 @@ test-suite spec
     KernelSpec
     LevelSpec
     MachineSpec
+    MatrixSpec
     Markov
     ScriptSpec
     SelfSpec

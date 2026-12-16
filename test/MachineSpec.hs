@@ -18,6 +18,7 @@ import HistorySpec qualified
 import Kernel.Code
 import Kernel.Eval
 import Kernel.Tree
+import MatrixSpec qualified
 import Regrowth (regrowth, scanState)
 import Replay
 import Script.Load (Loaded (..), loadSource)
@@ -278,6 +279,7 @@ tests :: TestTree
 tests = testGroup "binary backend"
   [ testCase "regrowth at each bracket boundary" checkRegrowth
   , testCase "climb at each call and return" checkClimb
+  , MatrixSpec.tests
   , testCase "stage zero and the initial boop" $
       asPX "def stream = fun i -> i" "stream" [0 .. 7]
   , testCase "pattern matching, shadowing and structural equality" $
