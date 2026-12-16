@@ -1,0 +1,12 @@
+def rec loopClock = fun level count x ->
+  case count of
+    { S :: j ->
+        let y = case level of
+          { i :: S :: h ->
+              let r = loopClock (i :: h) 1 x in S :: loopClock (i :: h) r r
+          ; (S :: k) :: _ -> S :: loopClock (k :: x) 1 x
+          ; _ -> S :: S :: x }
+        in loopClock level j y
+    ; _ -> x }
+
+def clockDiagonal = fun n -> S :: loopClock (n :: n) 1 n

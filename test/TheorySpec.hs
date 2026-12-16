@@ -957,6 +957,22 @@ tests =
               at "searchStage" (Nil :. seed) i n @?= Right (numeral answer)
         , rests theories "theories/Shared/BusyBeaver/loopseed.px"
             "a_row_running_a_program_agrees_on_numbers"
+        , rests theories "theories/Shared/BusyBeaver/loopclockproof.px"
+            "the_first_order_clock_matches_every_search_and_escapes_every_stage"
+        , rests theories "theories/Shared/BusyBeaver/loopgain.px"
+            "the_clock_at_four_beats_the_previous_entry"
+        , testCase "loop clock runs both counter reductions" $ do
+            driver <- theories "theories/Shared/BusyBeaver/loopgain.px"
+            let run name = Recheck.answer budget (driver.context.globals Map.! name)
+                clock i h c n = do
+                  f <- run "loopClock" (numeral i :. numeral h)
+                  g <- Recheck.answer budget f (numeral c)
+                  Recheck.answer budget g (numeral n)
+            clock 2 3 0 4 @?= Right (numeral 4)
+            clock 0 0 3 4 @?= Right (numeral 10)
+            clock 0 1 1 4 @?= Right (numeral 19)
+            clock 1 0 1 1 @?= Right (numeral 11)
+            run "clockDiagonal" Zero @?= Right (numeral 3)
         , rests theories "theories/Shared/BusyBeaver/erasure.px"
             "a_faster_program_simulates_every_lower_index"
         , rests theories "theories/Shared/BusyBeaver/coregrowth.px"

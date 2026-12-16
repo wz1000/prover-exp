@@ -1,0 +1,197 @@
+import loopclockproof
+import erasure
+
+notation doubleLeaf() := recordOf(firstScore)
+notation firstJump() := loopLeader(doubleLeaf())
+
+theorem the_double_leaf_is_a_rising_map : risingMap(doubleLeaf())
+proof
+  apply recording_a_total_guest_gives_a_rising_map
+  intro n isN exists (S :: n) evaluate
+qed
+
+define sameCore(k) :=
+  forall n. tick(n) -> exists y.
+    loopStep(fullLoop(doubleLeaf(), k), n, y) /\ coreStep(k, n, y)
+
+theorem agreement_with_the_core_is_preserved_by_iteration :
+  forall j. tick(j) -> forall k n. sameCore(k) -> tick(n) ->
+    exists z. returns3(runLoops, fullLoop(doubleLeaf(), k), j, n, z)
+      /\ returns3(coreCalls, k, j, n, z) /\ tick(z) /\ byTick(n, z)
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro valid k n same isN
+    cases valid as [fuel test] symex test depth 5 opaque isNumber
+    exists n split { evaluate }
+    { split { evaluate } { split { exact isN } { left reflexivity } } }
+  }
+  { intro valid k n same isN
+    cases valid as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases same[n] isN as [mid step core]
+    cases step as [run isMid up first]
+    cases core as [called number rises second]
+    cases (ih prior) same isMid as [out leftRun rightRun isOut later]
+    exists out split { exact first[rest, out] leftRun }
+    { split { exact second[rest, out] rightRun }
+      { split { exact isOut } { right exact below_then_no_greater isN isMid isOut up later } }
+    }
+  }
+qed
+
+theorem the_first_maximum_is_the_erased_recurrence :
+  forall k. tick(k) -> sameCore(k)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro valid n isN
+    cases valid as [fuel test] symex test depth 5 opaque isNumber
+    have result := recording_successor_adds_two isN
+    have one := next_tick isN
+    have two := next_tick one
+    have larger := ticks_chain two isN one (before_next isN) (before_next one)
+    have empty : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+    have leaf : returns1(doubleLeaf(), n, S :: S :: n) { evaluate }
+    exists (S :: S :: n) split { exact an_empty_loop_calls_the_seed empty leaf two larger }
+    { split { evaluate }
+      { split { exact two } { split { exact larger } { intro j out ran evaluate } } } }
+  }
+  { intro valid n isN
+    cases valid as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    have sub := ih prior
+    cases sub[n] isN as [mid step core]
+    cases core as [ran isMid up law]
+    cases (agreement_with_the_core_is_preserved_by_iteration[mid] isMid) sub isMid
+      as [out loopRun coreRun isOut later]
+    have cut : returns1(splitLoop, Height :: S :: rest, (Height :: rest) :: (Height :: rest)) { evaluate }
+    have high := ticks_chain (next_tick isOut) isN isMid up (through_then_before isMid isOut later)
+    exists (S :: out)
+    split { exact a_fork_feeds_the_left_result_to_the_right_loop isN cut step loopRun isOut later }
+    { split { evaluate }
+      { split { exact next_tick isOut } { split { exact high } { intro j z more evaluate } } } }
+  }
+qed
+
+theorem the_first_jump_exceeds_the_erased_diagonal :
+  forall n m. tick(n) -> tick(m) -> byTick(n, m) -> exists x y.
+    returns3(coreCalls, n, 1, n, x) /\ tick(x)
+      /\ loopStep(explicitLoop(firstJump(), Nil), m, y) /\ before(x, y)
+proof
+  intro n m isN isM le
+  cases (the_first_maximum_is_the_erased_recurrence[n] isN)[n] isN as [x step core]
+  cases step as [one isX up next]
+  cases core as [ran number higher law]
+  have first : returns1(firstJump(), n, S :: x) { evaluate }
+  cases jumping_preserves_growth_and_monotonicity the_double_leaf_is_a_rising_map as [rises mono]
+  cases rises[m] isM as [y called isY grows]
+  have order := mono isN isM le first called
+  have empty : returns1(splitLoop, Tree :: Nil, Nil) { evaluate }
+  exists x y split { exact ran }
+  { split { exact isX }
+    { split { exact an_empty_loop_calls_the_seed empty called isY grows }
+      { exact below_then_no_greater isX (next_tick isX) isY (before_next isX) order }
+    }
+  }
+qed
+
+theorem replaying_the_old_diagonal_with_the_first_jump :
+  forall c. tick(c) -> forall j n m. tick(j) -> tick(n) -> tick(m)
+    -> byTick(c, j) -> byTick(n, m)
+    -> exists x y. returns2(coreRounds, c, n, x) /\ tick(x)
+      /\ returns3(runLoops, explicitLoop(firstJump(), Nil), j, m, y)
+      /\ tick(y) /\ byTick(m, y) /\ byTick(x, y)
+proof
+  intro c
+  induction c as tag rest forTag ih
+  { intro isC j n m isJ isN isM room order
+    cases isC as [fuel test] symex test depth 5 opaque isNumber
+    have good := jumping_preserves_growth_and_monotonicity the_double_leaf_is_a_rising_map
+    have sim := every_explicit_loop_terminates_and_is_monotone[Nil, firstJump()] good
+    have same : byTick(j, j) { left reflexivity }
+    cases (more_iterations_preserve_the_bound[j] isJ) sim isJ isN isM same order
+      as [ignored out small valid above big number later bound]
+    exists n out split { evaluate }
+    { split { exact isN }
+      { split { exact big }
+        { split { exact number }
+          { split { exact later } { exact ticks_compose isN isM number order later } }
+        }
+      }
+    }
+  }
+  { intro isC j n m isJ isN isM room order
+    cases isC as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases tick_cases isJ as [prev eq valid]
+    { rewrite h in room exfalso exact nothing_after_zero_is_at_most_zero[rest] room }
+    { rewrite eq in room rewrite eq
+      cases the_first_jump_exceeds_the_erased_diagonal isN isM order as [low high first isLow step larger]
+      cases step as [one isHigh up more]
+      have le : byTick(low, high) { right exact larger }
+      cases (ih prior) valid isLow isHigh (by_tick_on_predecessors[rest, prev] room) le
+        as [small big erased isSmall current isBig later less]
+      exists small big split { evaluate }
+      { split { exact isSmall }
+        { split { exact more[prev, big] current }
+          { split { exact isBig }
+            { split { right exact below_then_no_greater isM isHigh isBig up later } { exact less } }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem the_clock_beats_the_erased_feedback_program_at_every_positive_input :
+  forall n. tick(n) -> byTick(1, n) -> exists r x z.
+    returns3(coreCalls, n, 1, n, r) /\ returns2(coreRounds, r, r, x) /\ tick(x)
+      /\ returns1(clockDiagonal, n, z) /\ tick(z) /\ before(x, z)
+proof
+  intro n isN room
+  have same : byTick(n, n) { left reflexivity }
+  cases the_first_jump_exceeds_the_erased_diagonal isN isN same as [r s first isR step up]
+  cases step as [ran isS grows law]
+  have le : byTick(r, s) { right exact up }
+  cases (replaying_the_old_diagonal_with_the_first_jump[r] isR) isS isR isS le le
+    as [x y previous isX result isY later less]
+  have splitTree : returns1(splitLoop, Tree :: (Nil :: Nil), (Tree :: Nil) :: (Tree :: Nil)) { evaluate }
+  cases a_fork_feeds_the_left_result_to_the_right_loop isN splitTree step result isY later
+    as [fork valid larger next]
+  have one := next_tick first_tick
+  have seed : returns2(loopStage, doubleLeaf(), 0, doubleLeaf()) { evaluate }
+  have short : shortAt(Nil, 1, Nil :: Nil) {
+    have leaf : shortAt(Nil, 0, Nil) { exists [Nil] split { evaluate } { evaluate } }
+    exact one_more_round_includes_each_pair first_tick leaf leaf
+  }
+  cases the_limit_beats_each_finite_loop_at_its_original_price the_double_leaf_is_a_rising_map
+    one (generating_the_next_loop_stage seed) isN room (a_short_packet_stays_short one isN room short)
+    as [w z tree jump isZ beats]
+  cases tree as [actual isW rises more]
+  rewrite (evaluates_one_value actual fork) in beats
+  cases the_clock_executes_the_diagonal isN as [answer direct limitRun compiled number]
+  rewrite (evaluates_one_value limitRun jump) in direct
+  exists r x z split { exact first }
+  { split { exact previous }
+    { split { exact isX }
+      { split { exact direct }
+        { split { exact isZ }
+          { exact ticks_chain isZ isX valid (through_then_before isX isY less) beats }
+        }
+      }
+    }
+  }
+qed
+
+theorem the_clock_at_four_beats_the_previous_entry :
+  exists x z. returns1(coreEntry, Nil, x) /\ tick(x)
+    /\ returns1(clockDiagonal, 4, z) /\ tick(z) /\ before(x, z)
+proof
+  have four : tick(4) { evaluate }
+  have enough : byTick(1, 4) { right evaluate }
+  cases the_clock_beats_the_erased_feedback_program_at_every_positive_input four enough
+    as [r x z first last isX value isZ higher]
+  exists x z split { evaluate }
+  { split { exact isX } { split { exact value } { split { exact isZ } { exact higher } } } }
+qed

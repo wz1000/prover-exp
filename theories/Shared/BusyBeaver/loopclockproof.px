@@ -1,0 +1,177 @@
+import loopseed
+import ../../../examples/Shared/BusyBeaver/loopclock
+
+define clockStep(i, h, n, y) :=
+  returns3(loopClock, i :: h, 1, n, y)
+  /\ (forall j z. returns3(loopClock, i :: h, j, y, z) -> returns3(loopClock, i :: h, S :: j, n, z))
+
+define matchesClock(p, i, h) :=
+  forall n. tick(n) -> exists y. loopStep(fullLoop(p, h), n, y) /\ clockStep(i, h, n, y)
+
+theorem the_same_step_suffices_for_all_counts :
+  forall c. tick(c) -> forall p i h n. matchesClock(p, i, h) -> tick(n) ->
+    exists y. returns3(runLoops, fullLoop(p, h), c, n, y)
+      /\ returns3(loopClock, i :: h, c, n, y) /\ tick(y) /\ byTick(n, y)
+proof
+  intro c
+  induction c as tag rest forTag ih
+  { intro valid p i h n same isN
+    cases valid as [fuel test] symex test depth 5 opaque isNumber
+    exists n split { evaluate }
+    { split { evaluate } { split { exact isN } { left reflexivity } } }
+  }
+  { intro valid p i h n same isN
+    cases valid as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases same[n] isN as [mid normal clock]
+    cases normal as [ran isMid up next]
+    cases clock as [called more]
+    cases (ih prior) same isMid as [out slow fast isOut later]
+    exists out split { exact next[rest, out] slow }
+    { split { exact more[rest, out] fast }
+      { split { exact isOut } { right exact below_then_no_greater isN isMid isOut up later } }
+    }
+  }
+qed
+
+theorem the_height_counter_needs_no_program_trees :
+  forall h. tick(h) -> forall p i. matchesClock(p, i, 0) -> matchesClock(p, i, h)
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro valid p i base
+    cases valid as [fuel test] symex test depth 5 opaque isNumber
+    exact base
+  }
+  { intro valid p i base n isN
+    cases valid as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    have lower := (ih prior) base
+    cases lower[n] isN as [first normal clock]
+    cases normal as [ran isFirst up next]
+    cases clock as [called more]
+    cases (the_same_step_suffices_for_all_counts[first] isFirst) lower isFirst
+      as [out slow fast isOut later]
+    have cut : returns1(splitLoop, Height :: S :: rest, (Height :: rest) :: (Height :: rest)) { evaluate }
+    exists (S :: out)
+    split { exact a_fork_feeds_the_left_result_to_the_right_loop isN cut normal slow isOut later }
+    { split { evaluate } { intro j result last evaluate } }
+  }
+qed
+
+theorem recording_successor_adds_two :
+  forall n. tick(n) -> returns2(recordScore, firstScore, n, S :: S :: n)
+proof
+  intro n
+  induction n as tag rest forTag ih
+  { intro isN
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    evaluate
+  }
+  { intro isN
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    have last := ih prior
+    have valid := next_tick isN
+    cases less_always_returns[S :: S :: rest, S :: S :: rest] as [flag testLess]
+    by_cases flag = True as yes
+    { rewrite yes in testLess exfalso exact no_tick_precedes_itself valid testLess }
+    { evaluate }
+  }
+qed
+
+theorem the_stage_counter_needs_no_generated_closures :
+  forall i. tick(i) -> exists p.
+    returns2(loopStage, recordOf(firstScore), i, p)
+    /\ (forall h. tick(h) -> matchesClock(p, i, h))
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists recordOf(firstScore) split { evaluate }
+    { intro height valid
+      apply (the_height_counter_needs_no_program_trees[height] valid)[recordOf(firstScore), 0]
+      intro n isN
+      have doubled := recording_successor_adds_two isN
+      have call : returns1(recordOf(firstScore), n, S :: S :: n) { evaluate }
+      have cut : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+      have upper := next_tick isN
+      have up := ticks_chain (next_tick upper) isN upper (before_next isN) (before_next upper)
+      exists (S :: S :: n)
+      split { exact an_empty_loop_calls_the_seed cut call (next_tick upper) up }
+      { split { evaluate } { intro j z last evaluate } }
+    }
+  }
+  { intro isI
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases ih prior as [base built lower]
+    exists loopLeader(base)
+    split { exact generating_the_next_loop_stage built }
+    { intro height valid
+      apply (the_height_counter_needs_no_program_trees[height] valid)[loopLeader(base), S :: rest]
+      intro n isN
+      cases (lower[n] isN)[n] isN as [out normal clock]
+      cases normal as [ran isOut up next]
+      cases clock as [called more]
+      have call : returns1(loopLeader(base), n, S :: out) { evaluate }
+      have cut : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+      have larger := ticks_chain (next_tick isOut) isN isOut up (before_next isOut)
+      exists (S :: out)
+      split { exact an_empty_loop_calls_the_seed cut call (next_tick isOut) larger }
+      { split { evaluate } { intro j z last evaluate } }
+    }
+  }
+qed
+
+theorem the_clock_executes_the_diagonal :
+  forall n. tick(n) -> exists z.
+    returns1(clockDiagonal, n, z) /\ returns1(loopLimitOf(recordOf(firstScore)), n, z)
+    /\ returns2(compiledLoops, firstScore, n, z) /\ tick(z)
+proof
+  intro n isN
+  cases the_stage_counter_needs_no_generated_closures isN as [p built levels]
+  cases (levels[n] isN)[n] isN as [y plain clock]
+  cases plain as [ran isY up next]
+  cases clock as [called more]
+  have made := generating_the_next_loop_stage built
+  have value : returns1(loopLeader(p), n, S :: y) { evaluate }
+  exists (S :: y)
+  split { evaluate }
+  { split { exact the_limit_runs_the_stage_after_its_argument made value }
+    { split { evaluate } { exact next_tick isY } }
+  }
+qed
+
+theorem the_first_order_clock_matches_every_search_and_escapes_every_stage :
+  escapesLoops(recordOf(firstScore), clockDiagonal)
+  /\ (forall u n. tick(n) -> exists z. returns1(clockDiagonal, n, z)
+        /\ returns2(searchedLoops, u :: firstScore, n, z) /\ tick(z))
+proof
+  have total : runsOnNumbers(firstScore) { intro n isN exists (S :: n) evaluate }
+  have good := recording_a_total_guest_gives_a_rising_map total
+  split
+  { cases one_rising_map_escapes_all_finite_loop_languages good as [higher beats]
+    intro i t isI
+    cases beats[i, t] isI as [q b made isB winsAll]
+    exists q b split { exact made }
+    { split { exact isB }
+      { intro n isN fits
+        cases winsAll[n] isN fits as [x y guest isX ran isY more]
+        cases the_clock_executes_the_diagonal isN as [z compact actual called isZ]
+        rewrite (evaluates_one_value ran actual) in more
+        exists x z split { exact guest } { split { exact isX }
+          { split { exact compact } { split { exact isZ } { exact more } } } }
+      }
+    }
+  }
+  { intro u n isN
+    have same : agreesOnNumbers(firstScore, firstScore) { intro i y valid got exact got }
+    cases loop_compilation_for_arbitrary_total_guests[firstScore, firstScore, u, n] total same isN
+      as [y direct slow isY larger]
+    cases the_clock_executes_the_diagonal isN as [z compact actual called isZ]
+    rewrite (evaluates_one_value direct called) in slow
+    exists z split { exact compact } { split { exact slow } { exact isZ } }
+  }
+qed
