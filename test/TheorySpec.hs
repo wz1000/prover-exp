@@ -998,6 +998,8 @@ tests =
             "with_a_common_guest_only_depth_matters_to_exhaustive_search"
         , rests theories "theories/Shared/BusyBeaver/branchclockproof.px"
             "the_stronger_reset_lies_strictly_between_adjacent_clocks"
+        , rests theories "theories/Shared/BusyBeaver/branchmaximum.px"
+            "the_branch_diagonal_attains_the_maximum_up_to_its_depth"
         , testCase "the stronger reset runs the complete branching counter" $ do
             driver <- theories "theories/Shared/BusyBeaver/branchclockproof.px"
             let call = Recheck.answer budget

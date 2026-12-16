@@ -95,6 +95,28 @@ proof
     (ticks_chain (next_tick isZ) isN isR up (through_then_before isR isZ le))
 qed
 
+define seedOrder(p, q) := loopOrder(fullLoop(p, 0), fullLoop(q, 0))
+
+theorem pairing_preserves_the_order :
+  forall p q a b. risingMap(p) -> risingMap(q) -> seedOrder(p, q) -> seedOrder(a, b)
+    -> seedOrder(composeLeaves(p, a), composeLeaves(q, b))
+proof
+  intro p q a b goodP goodQ lower forward
+  intro n m isN isM le
+  cases lower[n, m] isN isM le as [r s one two order]
+  cases one as [called isR up more]
+  cases two as [ran isS later again]
+  cases (more_iterations_preserve_the_bound[r] isR) forward isS isR isS order order
+    as [v w slow isV after fast isW above bound]
+  exists (S :: v) (S :: w)
+  split { exact the_paired_leaf_takes_one_step isN
+      (an_empty_counter_returns_the_seed_value goodP isN one) isR up slow isV after }
+  { split { exact the_paired_leaf_takes_one_step isM
+      (an_empty_counter_returns_the_seed_value goodQ isM two) isS later fast isW above }
+    { exact by_tick_on_successors[v, w] bound }
+  }
+qed
+
 theorem two_interleaved_pairs_give_interleaved_compositions :
   forall p q a b. interleaved(p, q) -> interleaved(a, b)
     -> interleavedLoops(fullLoop(composeLeaves(p, a), 0), fullLoop(composeLeaves(q, b), 0))
@@ -105,20 +127,7 @@ proof
   cases interleaved_seeds_have_ordered_initial_steps first as [lower upper]
   cases interleaved_seeds_have_ordered_initial_steps second as [forward back]
   split
-  { intro n m isN isM le
-    cases lower[n, m] isN isM le as [r s one two order]
-    cases one as [called isR up more]
-    cases two as [ran isS later again]
-    cases (more_iterations_preserve_the_bound[r] isR) forward isS isR isS order order
-      as [v w slow isV after fast isW above bound]
-    exists (S :: v) (S :: w)
-    split { exact the_paired_leaf_takes_one_step isN
-        (an_empty_counter_returns_the_seed_value goodP isN one) isR up slow isV after }
-    { split { exact the_paired_leaf_takes_one_step isM
-        (an_empty_counter_returns_the_seed_value goodQ isM two) isS later fast isW above }
-      { exact by_tick_on_successors[v, w] bound }
-    }
-  }
+  { exact pairing_preserves_the_order goodP goodQ lower forward }
   { intro n m isN isM lt
     cases upper[n, m] isN isM lt as [r s one two gain]
     cases one as [called isR up more]

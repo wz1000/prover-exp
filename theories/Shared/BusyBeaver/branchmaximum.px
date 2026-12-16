@@ -1,0 +1,222 @@
+import branchclockproof
+
+theorem ordered_seeds_give_ordered_counters :
+  forall h. tick(h) -> forall p q. seedOrder(p, q) -> loopOrder(fullLoop(p, h), fullLoop(q, h))
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH p q order
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    exact order
+  }
+  { intro isH p q order
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    have cut : returns1(splitLoop, Height :: S :: rest, (Height :: rest) :: (Height :: rest)) { evaluate }
+    have lower := (ih prior) order
+    exact ordered_children_give_ordered_forks cut cut lower lower
+  }
+qed
+
+theorem jumping_preserves_the_order :
+  forall p q. risingMap(q) -> seedOrder(p, q) -> seedOrder(loopLeader(p), loopLeader(q))
+proof
+  intro p q good order n m isN isM le
+  have same := (ordered_seeds_give_ordered_counters[n] isN) order
+  have taller := (raising_the_height_cannot_reduce_a_score[m] isM) isN le good
+  have sim := loop_order_is_transitive same taller
+  cases sim[n, m] isN isM le as [x y low high bound]
+  cases low as [first isX up more]
+  cases high as [second isY later again]
+  have leftCall : returns1(loopLeader(p), n, S :: x) { evaluate }
+  have rightCall : returns1(loopLeader(q), m, S :: y) { evaluate }
+  have empty : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+  exists (S :: x) (S :: y)
+  split { exact an_empty_loop_calls_the_seed empty leftCall (next_tick isX)
+    (ticks_chain (next_tick isX) isN isX up (before_next isX)) }
+  { split { exact an_empty_loop_calls_the_seed empty rightCall (next_tick isY)
+      (ticks_chain (next_tick isY) isM isY later (before_next isY)) }
+    { exact by_tick_on_successors[x, y] bound }
+  }
+qed
+
+theorem pairing_a_seed_with_itself_increases_the_score :
+  forall p. risingMap(p) -> seedOrder(p, composeLeaves(p, p))
+proof
+  intro p good n m isN isM le
+  have sim := (the_complete_tree_is_monotone[0] first_tick) good
+  cases sim[n, m] isN isM le as [x r low high bound]
+  cases low as [called isX grows again]
+  cases high as [ran isR up more]
+  have same : byTick(r, r) { left reflexivity }
+  cases (more_iterations_preserve_the_bound[r] isR) sim isR isR isR same same
+    as [z w first isZ later second isW after final]
+  exists x (S :: z) split { exact low }
+  { split { exact the_paired_leaf_takes_one_step isM
+      (an_empty_counter_returns_the_seed_value good isM high) isR up first isZ later }
+    { right exact through_then_before isX isZ (ticks_compose isX isR isZ bound later) }
+  }
+qed
+
+theorem the_jump_bounds_its_seed :
+  forall p. risingMap(p) -> seedOrder(p, loopLeader(p))
+proof
+  intro p good n m isN isM le
+  have sim := (the_complete_tree_is_monotone[0] first_tick) good
+  cases sim[n, m] isN isM le as [x r low high bound]
+  cases low as [called isX grows again]
+  cases high as [ran isR up more]
+  cases jumping_preserves_growth_and_monotonicity good as [rises mono]
+  cases rises[m] isM as [y jump isY later]
+  have empty : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+  have lt := the_new_leaf_beats_the_old_leaf good isM (an_empty_counter_returns_the_seed_value good isM high) jump
+  exists x y split { exact low }
+  { split { exact an_empty_loop_calls_the_seed empty jump isY later }
+    { have step : byTick(r, y) { right exact lt }
+      exact ticks_compose isX isR isY bound step }
+  }
+qed
+
+define completeAt(f, i, p) := exists t. returns1(fullCompetition, i, t)
+  /\ returns2(branchingCounter, constantLibrary(f), t, p) /\ risingMap(p)
+
+theorem a_complete_counter_is_unique :
+  forall f i p q. completeAt(f, i, p) -> completeAt(f, i, q) -> p = q
+proof
+  intro f i p q first second
+  cases first as [t built compiled valid]
+  cases second as [u made counted good]
+  rewrite (evaluates_one_value built made) in compiled
+  exact evaluates_one_value compiled counted
+qed
+
+theorem doubling_a_complete_competition_extends_its_counter :
+  forall f i p. completeAt(f, i, p) -> completeAt(f, S :: i, fastBranch(p, p))
+    /\ seedOrder(p, fastBranch(p, p))
+proof
+  intro f i p complete
+  cases complete as [t built compiled good]
+  cases the_composition_is_between_successive_rounds good good as [slow fast compare]
+  split { exists (t :: t) split { evaluate }
+    { split { evaluate } { exact jumping_preserves_growth_and_monotonicity fast } } }
+  { exact loop_order_is_transitive (pairing_a_seed_with_itself_increases_the_score good)
+      (the_jump_bounds_its_seed fast) }
+qed
+
+theorem a_complete_counter_bounds_itself :
+  forall f i p. completeAt(f, i, p) -> exists q. completeAt(f, i, q) /\ seedOrder(p, q)
+proof
+  intro f i p base
+  cases base as [t built compiled good]
+  exists p split { exact base } { exact (the_complete_tree_is_monotone[0] first_tick) good }
+qed
+
+theorem a_complete_competition_can_be_extended_to_any_larger_depth :
+  forall j. tick(j) -> forall i f p. tick(i) -> byTick(i, j) -> completeAt(f, i, p)
+    -> exists q. completeAt(f, j, q) /\ seedOrder(p, q)
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro isJ i f p isI le base
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    cases le as [d run]
+    { rewrite le1 in base exact a_complete_counter_bounds_itself base }
+    { exfalso apply none_before_zero[i] exists d exact run }
+  }
+  { intro isJ i f p isI le base
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    cases le as [d run]
+    { rewrite le1 in base exact a_complete_counter_bounds_itself base }
+    { have prior : tick(rest) { evaluate }
+      have lt : before(i, S :: rest) { exists d exact run }
+      cases (ih prior) isI (before_a_successor isI prior lt) base as [q previous lower]
+      cases doubling_a_complete_competition_extends_its_counter previous as [next upper]
+      exists fastBranch(q, q) split { exact next } { exact loop_order_is_transitive lower upper }
+    }
+  }
+qed
+
+theorem the_complete_counter_bounds_every_shape_at_its_depth :
+  forall t f. runsOnNumbers(f) -> exists i p q.
+    returns1(competitionDepth, t, i) /\ tick(i)
+      /\ returns2(branchingCounter, constantLibrary(f), t, p) /\ risingMap(p)
+      /\ completeAt(f, i, q) /\ seedOrder(p, q)
+proof
+  intro t
+  induction t as l r leftPart rightPart
+  { intro f total
+    have good := recording_a_total_guest_gives_a_rising_map total
+    exists 0 recordOf(f) recordOf(f) split { evaluate }
+    { split { exact first_tick } { split { evaluate } { split { exact good }
+      { split { exists A split { evaluate } { split { evaluate } { exact good } } }
+        { exact (the_complete_tree_is_monotone[0] first_tick) good }
+      }
+    } } }
+  }
+  { intro f total
+    cases leftPart total as [i a u depthL isI first goodA fullL belowL]
+    cases rightPart total as [j b v depthR isJ second goodB fullR belowR]
+    cases scoring_keeps_the_old_and_new_bounds[i, j] isI as [k score isK low high]
+    cases (a_complete_competition_can_be_extended_to_any_larger_depth[k] isK)
+      isI low fullL as [q made lower]
+    cases (a_complete_competition_can_be_extended_to_any_larger_depth[k] isK)
+      isJ (high isJ) fullR as [other built upper]
+    rewrite (a_complete_counter_is_unique built made) in upper
+    cases made as [sub tree counted goodQ]
+    have paired := pairing_preserves_the_order goodA goodQ
+      (loop_order_is_transitive belowL lower) (loop_order_is_transitive belowR upper)
+    cases the_composition_is_between_successive_rounds goodQ goodQ as [slow fast compare]
+    cases the_composition_is_between_successive_rounds goodA goodB as [simple valid extra]
+    cases doubling_a_complete_competition_extends_its_counter made as [next larger]
+    exists (S :: k) fastBranch(a, b) fastBranch(q, q) split { evaluate }
+    { split { exact next_tick isK } { split { evaluate }
+      { split { exact jumping_preserves_growth_and_monotonicity valid }
+        { split { exact next } { exact jumping_preserves_the_order fast paired } }
+      }
+    } }
+  }
+qed
+
+theorem the_branch_diagonal_attains_the_maximum_up_to_its_depth :
+  forall n. tick(n) -> exists t q y. returns1(competitionDepth, t, S :: n)
+    /\ returns2(branchingCounter, constantLibrary(firstScore), t, q)
+    /\ returns1(q, n, y) /\ returns1(branchDiagonal, n, y) /\ tick(y)
+    /\ (forall u i. returns1(competitionDepth, u, i) -> byTick(i, S :: n) -> exists p x.
+      returns2(branchingCounter, constantLibrary(firstScore), u, p)
+        /\ returns1(p, n, x) /\ tick(x) /\ byTick(x, y))
+proof
+  intro n isN
+  have total : runsOnNumbers(firstScore) { intro k isK exists (S :: k) evaluate }
+  cases the_branch_clock_computes_every_complete_competition (next_tick isN)
+    as [t q built height counter good tracks]
+  have full : completeAt(firstScore, S :: n, q) {
+    exists t split { exact built } { split { exact counter } { exact good } }
+  }
+  cases tracks[n] isN as [y step clock]
+  cases step as [ran isY up more]
+  cases clock as [called again]
+  exists t q y split { exact height } { split { exact counter }
+    { split { exact an_empty_counter_returns_the_seed_value good isN step }
+      { split { evaluate } { split { exact isY }
+        { intro u i depthCall le
+          cases the_complete_counter_bounds_every_shape_at_its_depth[u, firstScore] total
+            as [j p a measured isJ actual valid complete order]
+          rewrite (evaluates_one_value depthCall measured) in le
+          cases (a_complete_competition_can_be_extended_to_any_larger_depth[S :: n] (next_tick isN))
+            isJ le complete as [b other upper]
+          rewrite (a_complete_counter_is_unique other full) in upper
+          have sim := loop_order_is_transitive order upper
+          have same : byTick(n, n) { left reflexivity }
+          cases sim[n, n] isN isN same as [x z low high bound]
+          cases low as [old isX grows next]
+          cases high as [final isZ after last]
+          rewrite (evaluates_one_value final ran) in bound
+          exists p x split { exact actual }
+          { split { exact an_empty_counter_returns_the_seed_value valid isN low }
+            { split { exact isX } { exact bound } }
+          }
+        }
+      } }
+    }
+  }
+qed
