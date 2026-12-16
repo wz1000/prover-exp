@@ -897,6 +897,8 @@ tests =
             "the_initial_score_is_successor"
         , rests theories "theories/Shared/BusyBeaver/erasure.px"
             "a_faster_program_simulates_every_lower_index"
+        , rests theories "theories/Shared/BusyBeaver/coregrowth.px"
+            "the_erased_entry_beats_its_seed_many_fast_diagonals"
         , rests
             theories
             "theories/Shared/Ordinals/hardyreach.px"

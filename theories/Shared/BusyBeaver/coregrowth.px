@@ -1,0 +1,230 @@
+import erasure
+
+define outpaces(i, k) :=
+  forall n m. tick(n) -> tick(m) -> byTick(n, m) -> exists lo hi.
+    fastStep(i, n, lo) /\ coreStep(k, m, hi) /\ before(lo, hi)
+
+theorem remaining_core_calls_never_lower_the_answer :
+  forall j. tick(j) -> forall i k m. outpaces(i, k) -> tick(m) ->
+    exists w. returns3(coreCalls, k, j, m, w) /\ tick(w) /\ byTick(m, w)
+proof
+  intro j
+  induction j as tag rest forTag forRest
+  { intro isJ i k m bound isM
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    exists m split { evaluate }
+    { split { exact isM } { left reflexivity } }
+  }
+  { intro isJ i k m bound isM
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    have valid : tick(rest) { evaluate }
+    have same : byTick(m, m) { left reflexivity }
+    cases bound[m, m] isM isM same as [lo hi low high lower]
+    cases high as [called isB up step]
+    cases (forRest valid)[i, k, hi] bound isB as [w ran isW later]
+    exists w split { exact step[rest, w] ran }
+    { split { exact isW } { right exact below_then_no_greater isM isB isW up later } }
+  }
+qed
+
+theorem the_extra_core_calls_keep_the_lead :
+  forall c. tick(c) -> forall i k j n m. outpaces(i, k) -> tick(j) -> tick(n) -> tick(m)
+    -> byTick(c, j) -> before(n, m)
+    -> exists slow w. returns3(fastIterate, i, c, n, slow) /\ tick(slow)
+      /\ returns3(coreCalls, k, j, m, w) /\ tick(w) /\ before(slow, w) /\ byTick(m, w)
+proof
+  intro c
+  induction c as tag rest forTag forRest
+  { intro isC i k j n m bound isJ isN isM room ahead
+    cases isC as [fuel test] symex test depth 5 opaque isNumber
+    cases (remaining_core_calls_never_lower_the_answer[j] isJ)[i, k, m] bound isM as [w ran isW later]
+    exists n w split { evaluate }
+    { split { exact isN }
+      { split { exact ran }
+        { split { exact isW }
+          { split { exact below_then_no_greater isN isM isW ahead later } { exact later } }
+        }
+      }
+    }
+  }
+  { intro isC i k j n m bound isJ isN isM room ahead
+    cases isC as [fuel test] symex test depth 5 opaque isNumber
+    have valid : tick(rest) { evaluate }
+    cases tick_cases isJ as [prev eq isPrev]
+    { rewrite h in room exfalso exact nothing_after_zero_is_at_most_zero[rest] room }
+    { rewrite eq in room rewrite eq
+      have order : byTick(n, m) { right exact ahead }
+      cases bound[n, m] isN isM order as [lo hi low high less]
+      cases low as [once isA first rises]
+      cases high as [called isB up step]
+      cases (forRest valid)[i, k, prev, lo, hi] bound isPrev isA isB
+        (by_tick_on_predecessors[rest, prev] room) less as [slow w fast isY ran isW lower later]
+      exists slow w split { exact first[rest, slow] fast }
+      { split { exact isY }
+        { split { exact step[prev, w] ran }
+          { split { exact isW }
+            { split { exact lower }
+              { right exact below_then_no_greater isM isB isW up later }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem the_next_rank_beats_both_rows :
+  forall i k. outpaces(i, k) -> tick(i) -> forall n m. tick(n) -> tick(m) -> byTick(n, m)
+    -> exists a b w. fastStep(i, n, a) /\ fastStep(S :: i, n, b) /\ coreStep(S :: k, m, w)
+      /\ before(a, w) /\ before(b, w)
+proof
+  intro i k bound isI n m isN isM order
+  cases bound[n, m] isN isM order as [a r low high less]
+  cases low as [called isA law raised]
+  cases high as [once isR up step]
+  have ahead := no_greater_then_below isN isM isR order up
+  have room : byTick(n, r) { right exact ahead }
+  cases (the_extra_core_calls_keep_the_lead[n] isN)[i, k, r, n, r] bound isR isN isR room ahead
+    as [b z small isB large isZ faster later]
+  have computed : returns3(fastIterate, S :: i, 1, n, b) { evaluate }
+  cases fast_growing_steps[S :: i, n] (next_tick isI) isN as [v slow]
+  cases slow as [ran isV more grows]
+  rewrite (evaluates_one_value ran computed) in slow
+  have higher := through_then_before isR isZ later
+  exists a b (S :: z) split { exact low }
+  { split { exact slow }
+    { split
+      { split { evaluate }
+        { split { exact next_tick isZ }
+          { split { exact ticks_chain (next_tick isZ) isM isR up higher }
+            { intro j value loops evaluate }
+          }
+        }
+      }
+      { split { exact ticks_chain (next_tick isZ) isA isR less higher }
+        { exact ticks_chain (next_tick isZ) isB isZ faster (before_next isZ) }
+      }
+    }
+  }
+qed
+
+theorem the_erased_recurrence_beats_every_lower_fast_index :
+  forall k. tick(k) -> forall i. tick(i) -> byTick(i, k) -> outpaces(i, k)
+proof
+  intro k
+  induction k as tag rest forTag forRest
+  { intro isK i isI room n m isN isM order
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    cases room as [d run]
+    { rewrite room1
+      have one := next_tick isM
+      exists (S :: n) (S :: S :: m)
+      split
+      { split { evaluate }
+        { split { exact next_tick isN }
+          { split { intro j w fast evaluate } { right exact before_next isN } }
+        }
+      }
+      { split
+        { split { evaluate }
+          { split { exact next_tick one }
+            { split { exact ticks_chain (next_tick one) isM one (before_next isM) (before_next one) }
+              { intro j w loops evaluate }
+            }
+          }
+        }
+        { exact through_then_before (next_tick isN) one (by_tick_on_successors[n, m] order) }
+      }
+    }
+    { exfalso have impossible : before(i, 0) { exists d exact run }
+      exact none_before_zero impossible
+    }
+  }
+  { intro isK i isI room n m isN isM order
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have valid : tick(rest) { evaluate }
+    cases room as [d run]
+    { rewrite room1
+      have same : byTick(rest, rest) { left reflexivity }
+      cases (the_next_rank_beats_both_rows ((forRest valid)[rest] valid same) valid)[n, m] isN isM order
+        as [lo mid hi old new core one two]
+      exists mid hi split { exact new } { split { exact core } { exact two } }
+    }
+    { have lt : before(i, S :: rest) { exists d exact run }
+      have smaller := before_a_successor isI valid lt
+      cases (the_next_rank_beats_both_rows ((forRest valid)[i] isI smaller) isI)[n, m] isN isM order
+        as [lo mid hi old new core one two]
+      exists lo hi split { exact old } { split { exact core } { exact one } }
+    }
+  }
+qed
+
+def rec fastRounds = fun count x ->
+  case count of
+    { S :: j -> fastRounds j (fastDiagonal x)
+    ; _ -> x }
+
+theorem diagonal_rounds_preserve_a_strict_lead :
+  forall c. tick(c) -> forall n m. tick(n) -> tick(m) -> before(n, m) ->
+    exists a b. returns2(fastRounds, c, n, a) /\ returns2(coreRounds, c, m, b)
+      /\ tick(a) /\ tick(b) /\ before(a, b)
+proof
+  intro c
+  induction c as tag rest forTag forRest
+  { intro isC n m isN isM ahead
+    cases isC as [fuel test] symex test depth 5 opaque isNumber
+    exists n m split { evaluate } { split { evaluate }
+      { split { exact isN } { split { exact isM } { exact ahead } } }
+    }
+  }
+  { intro isC n m isN isM ahead
+    cases isC as [fuel test] symex test depth 5 opaque isNumber
+    have valid : tick(rest) { evaluate }
+    have order : byTick(n, m) { right exact ahead }
+    have lower := (the_erased_recurrence_beats_every_lower_fast_index[m] isM)[n] isN order
+    cases lower[n, m] isN isM order as [lo hi slow quick up]
+    cases slow as [first isLo more further]
+    cases quick as [second isHi higher step]
+    cases (forRest valid)[lo, hi] isLo isHi up as [small big fast core isSmall isBig greater]
+    exists small big split { evaluate } { split { evaluate }
+      { split { exact isSmall } { split { exact isBig } { exact greater } } }
+    }
+  }
+qed
+
+theorem the_erased_entry_beats_its_seed_many_fast_diagonals :
+  exists r f a b. returns3(coreCalls, 4, 1, 4, r) /\ tick(r)
+    /\ returns2(fastGrowing, 4, 4, f) /\ before(f, r)
+    /\ returns2(fastRounds, r, r, a) /\ returns1(coreEntry, Nil, b)
+    /\ tick(a) /\ tick(b) /\ before(a, b)
+proof
+  have four : tick(4) { evaluate }
+  have same : byTick(4, 4) { left reflexivity }
+  have bound := (the_erased_recurrence_beats_every_lower_fast_index[4] four)[4] four same
+  cases bound[4, 4] four four same as [f r fast core better]
+  cases fast as [first isF law rises]
+  cases core as [second isR larger step]
+  cases tick_cases isR as [j eq isJ]
+  { rewrite h in larger exfalso exact none_before_zero larger }
+  { rewrite eq in second rewrite eq in better rewrite eq in isR
+    have equal : byTick(S :: j, S :: j) { left reflexivity }
+    have next := (the_erased_recurrence_beats_every_lower_fast_index[S :: j] isR)[S :: j] isR equal
+    cases next[S :: j, S :: j] isR isR equal as [lo hi slow quick up]
+    cases slow as [small isLo more further]
+    cases quick as [big isHi higher again]
+    cases (diagonal_rounds_preserve_a_strict_lead[j] isJ)[lo, hi] isLo isHi up
+      as [a b standard actual isA isB greater]
+    exists (S :: j) f a b split { exact second }
+    { split { exact isR }
+      { split { evaluate }
+        { split { exact better }
+          { split { evaluate }
+            { split { evaluate }
+              { split { exact isA } { split { exact isB } { exact greater } } }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
