@@ -1035,6 +1035,8 @@ tests =
             "the_new_theorem_beats_the_programs_of_the_previous_theory"
         , rests theories "theories/Base/BusyBeaver/feedback.px"
             "both_entries_halt_and_the_reflective_one_scores_at_least_as_high"
+        , rests theories "theories/Base/BusyBeaver/earlier.px"
+            "the_full_diagonal_eventually_beats_each_certified_numerical_result"
         , rests theories "theories/Base/BusyBeaver/packed.px"
             "the_short_leader_is_available_to_the_proof_race"
         , testCase "a two-fork shortcut runs its full certificate" $ do

@@ -1,0 +1,86 @@
+import feedback
+
+theorem every_later_stage_beats_an_earlier_ticket_at_its_original_cost :
+  forall k. tick(k) -> forall u i h p f ps d n y. tick(i) -> before(i, k)
+    -> atStage(u, i, h, p) -> licensedUnder(h, f, ps, d)
+    -> tick(n) -> shortAt(u, n, f :: ps :: d) -> returns1(f, n, y) -> tick(y)
+    -> exists g q z. atStage(u, k, g, q) /\ returns1(q, n, z) /\ tick(z) /\ before(y, z)
+proof
+  intro k
+  induction k as tag rest forTag forRest
+  { intro isK u i hyp p f ps d n score isI earlier
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    exfalso exact none_before_zero earlier
+  }
+  { intro isK u i hyp p f ps d n score isI earlier built permit isN fits called valid
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases the_new_theorem_beats_the_programs_of_the_previous_theory[u, rest] isRest
+      as [last previous g q old next keeps cert outside growth scores]
+    cases scores[n] isN as [z ran isZ up increases wins]
+    exists g q z split { exact next }
+    { split { exact ran }
+      { split { exact isZ }
+        { cases before_a_successor isI isRest earlier as [cost testEarlier]
+          { rewrite h in built
+            cases (evaluates_one_value built old) as [same unused]
+            rewrite same in permit
+            exact wins permit fits called valid
+          }
+          { have smaller : before(i, rest) { exists cost exact testEarlier }
+            cases (forRest isRest)[u, i, hyp, p, f, ps, d, n, score]
+              isI smaller built permit isN fits called valid as [claim prev result stageBuilt prior isResult lower]
+            cases (evaluates_one_value stageBuilt old) as [unused same]
+            rewrite same in prior
+            exact ticks_chain isZ valid isResult lower (increases prior)
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem running_the_diagonal_at_a_computed_stage :
+  forall u n h p r. atStage(u, n, h, p) -> returns1(p, n, r)
+    -> returns2(fullCall, u, n, S :: r)
+proof
+  intro u n h p r built result
+  cases result as [fuel call] symex call depth 1 evaluate
+qed
+
+theorem the_full_diagonal_eventually_beats_each_certified_numerical_result :
+  forall u i h p f ps d. tick(i) -> atStage(u, i, h, p) -> licensedUnder(h, f, ps, d)
+    -> returns2(madeOf, u, f :: ps :: d, True)
+    -> exists j. tick(j) /\ (forall n. tick(n) -> byTick(j, n) -> exists y z.
+      returns1(f, n, y) /\ returns2(fullCall, u, n, z) /\ tick(z) /\ (tick(y) -> before(y, z)))
+proof
+  intro u i h p f ps d isI built permit made
+  cases (each_stage_has_the_matching_fast_bound[i] isI)[u] as [g q old ready rises bound]
+  cases ready as [valid scoped]
+  cases (evaluates_one_value old built) as [same unused]
+  rewrite same in valid
+  cases every_description_has_a_computable_bound made as [b size isB fits]
+  cases ticks_meet (next_tick isI) isB as [j isJ first second]
+  exists j split { exact isJ }
+  { intro n isN late
+    have earlier := below_then_no_greater isI (next_tick isI) isN (before_next isI)
+      (ticks_compose (next_tick isI) isJ isN first late)
+    have found := a_short_packet_stays_short isB isN (ticks_compose isB isJ isN second late) fits
+    cases (totality_under_a_true_hypothesis valid permit)[n] as [y called]
+    have equal : byTick(n, n) { left reflexivity }
+    cases the_full_diagonal_covers_the_erased_diagonal[u, n, n] isN isN equal
+      as [w z bare run isZ up lower]
+    exists y z split { exact called }
+    { split { exact run }
+      { split { exact isZ }
+        { intro isY
+          cases (every_later_stage_beats_an_earlier_ticket_at_its_original_cost[n] isN)
+            isI earlier built permit isN found called isY as [hyp program r stageBuilt result isR higher]
+          have exactCall := running_the_diagonal_at_a_computed_stage stageBuilt result
+          rewrite (evaluates_one_value run exactCall)
+          exact ticks_chain (next_tick isR) isY isR higher (before_next isR)
+        }
+      }
+    }
+  }
+qed
