@@ -289,6 +289,13 @@ for the exact maximum. They differ only at the leftmost leaf. The
 ordering of stages matters. For two arbitrary advancing monotone
 leaves every complete labelling can be necessary.
 
+[Allow one more input](CHOICE-OVERHEAD.md) and the situation changes.
+PX proves that each node of a finite tree of competing recorded
+guests can be replaced by one composition and a height counter.
+One input unit covers the whole tree. The corresponding Base theorem
+removes the checks for two independently licensed guests through
+every subsequent loop stage and the diagonal limit.
+
 The [schedule theorem](SCHEDULED-LOOPS.md) removes the need for a
 permanent leader in another family. Two alternating budgets each
 win on arbitrarily large inputs. PX proves that exactly two fixed

@@ -1,6 +1,7 @@
 # How many loop programs can win?
 
 [Single-leaf construction](LOOP-REFLECTION.md) ·
+[One extra input for nested competitions](CHOICE-OVERHEAD.md) ·
 [Alternating winners](SCHEDULED-LOOPS.md) ·
 [PX program and theorem for two stages](../theories/Shared/BusyBeaver/choicetwo.px) ·
 [Busy Beaver guide](BUSY-BEAVER-GUIDE.md)
@@ -23,6 +24,12 @@ proof below. PX checks the two programs used in it are total,
 monotone and advancing. A fixed program here is one labelled tree,
 chosen before it runs. A short algorithm can describe an enormous
 family or choose a different tree on each input.
+
+There is a useful relaxation. [PX proves](CHOICE-OVERHEAD.md) that
+one fixed tree at height $h+1$ can beat **all** two-label trees at
+height $h$. This gives a search-free counter even when there are
+too many exact winners to list. One extra input still covers the
+counter when these competitions are nested.
 
 ## What the program is allowed to do
 

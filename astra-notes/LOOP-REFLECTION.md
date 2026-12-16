@@ -281,16 +281,13 @@ $A_{n+1,n+1}(n+1)=F_{\omega^2}(n+1)$. This locates the numerical
 output of the successor instance. A different guest can contribute
 its own growth.
 
-## What would make the next step interesting?
+## What changes with competing leaves?
 
-The proof uses a largest leaf and a constructor that preserves
-pointwise bounds even as iteration counts change. One way to enlarge
-the fragment is to allow a choice of certified leaves from a finite
-library. If a member is a pointwise maximum, the same proof should
-carry through. For incomparable leaves, allowing a fresh choice at
-each call can give a different answer from choosing one program once
-and repeating it. A useful next theorem would characterize when a
-finite set of candidates suffices to keep the maximum exact.
+For [exact answers](CHOICE-LOOPS.md), even two labels can make
+every complete labelling necessary. If an upper bound suffices,
+[one more input](CHOICE-OVERHEAD.md) covers the
+counter across every stage and the limit. With recorded guests it
+also covers repeated branching into fresh competitions.
 
 ## Reproduction
 
