@@ -233,6 +233,11 @@ states. We have no general compiler for all of the reflective PX code.
   every rewrite and converts the first answer into a new tower.
   PX proves the two-stage program total. Tape correspondence is
   tested on small examples.
+* **99 states**. The [depth clock](DEPTH-CLOCK.md) iterates the
+  operation that makes a new progression of programs. Its first
+  answer $Y$ selects reflection depth $2Y$ for the second run.
+  For $G=F_{\omega^\omega}$ its [binary table](DEPTH-TAPE.md)
+  takes between $G^2(6)$ and $G^3(6)$ steps on a blank tape.
 * **111 states**. [Matrix](MATRIX-MACHINE.md) keeps the two uses of
   the first large answer in the [PX matrix program](MATRIX-PROGRESSION.md#what-survives-compression).
   Within a pass it replaces the entire stack of calls with a fixed-copy
@@ -302,6 +307,11 @@ guests can be replaced by one composition and a height counter.
 One input unit covers the whole tree. The corresponding Base theorem
 removes the checks for two independently licensed guests through
 every subsequent loop stage and the diagonal limit.
+
+[Lifting a progression](DEPTH-CLOCK.md#one-constructor-used-at-two-types)
+makes the reflection depth itself programmable. PX proves that
+all the nested searches can be removed at once and that one
+first-order stack interpreter works at every depth.
 
 The [schedule theorem](SCHEDULED-LOOPS.md) removes the need for a
 permanent leader in another family. Two alternating budgets each

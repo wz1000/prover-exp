@@ -100,6 +100,10 @@ The upper comparison uses the one-input bound for a whole hierarchy
 and then one more jump. In particular the extra height improves the
 value within the same growth scale.
 
+The [depth clock](DEPTH-CLOCK.md) uses the entire branching
+progression as the starting point for another lift. Its single
+interpreter covers every finite number of lifts.
+
 ### How much the extra height buys
 
 Let $r=o(n)-1=C(n,n,n)$ and $z=C(n,n,-)^r(r)$.
