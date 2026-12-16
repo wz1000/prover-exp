@@ -1,0 +1,207 @@
+import loopgain
+
+def rec blockCalls = fun level count n ->
+  case count of
+    { S :: j ->
+        let r = case level of
+          { i :: S :: h -> blockCalls (i :: h) (S :: n) n
+          ; (S :: k) :: _ -> blockCalls (k :: n) 1 n
+          ; _ -> S :: n }
+        in blockCalls level j r
+    ; _ -> n }
+
+def atOmegaSquared = fun n -> blockCalls (n :: 0) 1 n
+
+define blockStep(i, h, n, x) :=
+  returns3(blockCalls, i :: h, 1, n, x) /\ tick(x)
+  /\ (forall j w. returns3(blockCalls, i :: h, j, x, w)
+    -> returns3(blockCalls, i :: h, S :: j, n, w))
+
+define beatsBlock(p, i, h) :=
+  forall n m. tick(n) -> tick(m) -> byTick(n, m)
+    -> exists x y. blockStep(i, h, n, x) /\ loopStep(fullLoop(p, h), m, y) /\ before(x, y)
+
+theorem extra_loop_calls_dominate_the_finite_iterations :
+  forall c. tick(c) -> forall p i h j n m. risingMap(p) -> tick(h) -> beatsBlock(p, i, h)
+    -> tick(j) -> tick(n) -> tick(m) -> byTick(c, j) -> byTick(n, m)
+    -> exists x y. returns3(blockCalls, i :: h, c, n, x) /\ tick(x)
+      /\ returns3(runLoops, fullLoop(p, h), j, m, y) /\ tick(y) /\ byTick(m, y) /\ byTick(x, y)
+proof
+  intro c
+  induction c as tag rest forTag ih
+  { intro isC p i height j n m good isH faster isJ isN isM room order
+    cases isC as [fuel test] symex test depth 5 opaque isNumber
+    have sim := (the_complete_tree_is_monotone[height] isH) good
+    have same : byTick(j, j) { left reflexivity }
+    cases (more_iterations_preserve_the_bound[j] isJ) sim isJ isN isM same order
+      as [ignored out small valid above big number later bound]
+    exists n out split { evaluate }
+    { split { exact isN }
+      { split { exact big }
+        { split { exact number }
+          { split { exact later } { exact ticks_compose isN isM number order later } }
+        }
+      }
+    }
+  }
+  { intro isC p i height j n m good isH faster isJ isN isM room order
+    cases isC as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases tick_cases isJ as [prev eq valid]
+    { rewrite h in room exfalso exact nothing_after_zero_is_at_most_zero[rest] room }
+    { rewrite eq in room rewrite eq
+      cases faster[n, m] isN isM order as [low high first second larger]
+      cases first as [once isLow next]
+      cases second as [one isHigh up more]
+      have le : byTick(low, high) { right exact larger }
+      cases (ih prior) good isH faster valid isLow isHigh (by_tick_on_predecessors[rest, prev] room) le
+        as [small big erased isSmall current isBig later less]
+      exists small big split { exact next[rest, small] erased }
+      { split { exact isSmall }
+        { split { exact more[prev, big] current }
+          { split { exact isBig }
+            { split { right exact below_then_no_greater isM isHigh isBig up later } { exact less } }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem the_loop_constructor_covers_all_finite_successors :
+  forall h. tick(h) -> forall p i. risingMap(p) -> beatsBlock(p, i, 0) -> beatsBlock(p, i, h)
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH p i good zero
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    exact zero
+  }
+  { intro isH p i good zero n m isN isM le
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    have lower := (ih prior) good zero
+    cases lower[n, m] isN isM le as [ignored first unused step higher]
+    cases step as [one isFirst rises more]
+    have ahead := no_greater_then_below isN isM isFirst le rises
+    have room := after_what_is_before isN isFirst ahead
+    have order : byTick(n, first) { right exact ahead }
+    cases (extra_loop_calls_dominate_the_finite_iterations[S :: n] (next_tick isN))
+      good prior lower isFirst isN isFirst room order as [slow out blockRun isSlow loopRun isOut later less]
+    have cut : returns1(splitLoop, Height :: S :: rest, (Height :: rest) :: (Height :: rest)) { evaluate }
+    exists slow (S :: out)
+    split
+    { split { evaluate } { split { exact isSlow } { intro j result restRun evaluate } } }
+    { split { exact a_fork_feeds_the_left_result_to_the_right_loop isM cut step loopRun isOut later }
+      { exact through_then_before isSlow isOut less }
+    }
+  }
+qed
+
+theorem a_loop_jump_covers_a_limit_of_blocks :
+  forall p i. risingMap(p) -> beatsBlock(p, i, 0) -> beatsBlock(loopLeader(p), S :: i, 0)
+proof
+  intro p i good zero n m isN isM order
+  have lower := (the_loop_constructor_covers_all_finite_successors[n] isN) good zero
+  have same : byTick(n, n) { left reflexivity }
+  cases lower[n, n] isN isN same as [x y block loop high]
+  cases block as [first isX next]
+  cases loop as [second isY rises more]
+  have called : returns1(loopLeader(p), n, S :: y) { evaluate }
+  cases jumping_preserves_growth_and_monotonicity good as [grows mono]
+  cases grows[m] isM as [z ran isZ up]
+  have le := mono isN isM order called ran
+  have empty : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+  exists x z
+  split { split { evaluate } { split { exact isX } { intro j w restRun evaluate } } }
+  { split { exact an_empty_loop_calls_the_seed empty ran isZ up }
+    { exact ticks_chain isZ isX isY high
+        (below_then_no_greater isY (next_tick isY) isZ (before_next isY) le) }
+  }
+qed
+
+theorem each_loop_stage_covers_the_corresponding_block :
+  forall i. tick(i) -> exists p.
+    returns2(loopStage, doubleLeaf(), i, p) /\ risingMap(p) /\ beatsBlock(p, i, 0)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists doubleLeaf()
+    split { evaluate }
+    { split { exact the_double_leaf_is_a_rising_map }
+      { intro n m isN isM order
+        have doubled := recording_successor_adds_two isM
+        have one := next_tick isM
+        have two := next_tick one
+        have leaf : returns1(doubleLeaf(), m, S :: S :: m) { evaluate }
+        have up := ticks_chain two isM one (before_next isM) (before_next one)
+        have cut : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+        exists (S :: n) (S :: S :: m)
+        split { split { evaluate } { split { exact next_tick isN } { intro j out tailRun evaluate } } }
+        { split { exact an_empty_loop_calls_the_seed cut leaf two up }
+          { exact through_then_before (next_tick isN) one (by_tick_on_successors[n, m] order) }
+        }
+      }
+    }
+  }
+  { intro isI
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases ih prior as [base built good lower]
+    exists loopLeader(base) split { exact generating_the_next_loop_stage built }
+    { split { exact jumping_preserves_growth_and_monotonicity good }
+      { exact a_loop_jump_covers_a_limit_of_blocks good lower } }
+  }
+qed
+
+theorem the_first_order_clock_beats_omega_squared :
+  forall n. tick(n) -> exists a b z.
+    returns1(atOmegaSquared, n, a) /\ tick(a)
+      /\ returns3(blockCalls, n :: n, 1, n, b) /\ tick(b)
+      /\ returns1(clockDiagonal, n, z) /\ tick(z) /\ before(a, z) /\ before(b, z)
+proof
+  intro n isN
+  cases each_loop_stage_covers_the_corresponding_block isN as [p built good zero]
+  cases the_stage_counter_needs_no_generated_closures isN as [q made levels]
+  rewrite (evaluates_one_value made built) in levels
+  have same : byTick(n, n) { left reflexivity }
+  have small : byTick(0, n) {
+    cases tick_comparison first_tick isN as [amount proofN]
+    { left exact h } { right exists amount exact proofN }
+    { exfalso apply none_before_zero[n] exists amount exact proofN }
+  }
+  cases zero[n, n] isN isN same as [a x first earlier lower]
+  cases first as [runA isA stepA]
+  cases earlier as [atZero isX upX moreX]
+  have top := (the_loop_constructor_covers_all_finite_successors[n] isN) good zero
+  cases top[n, n] isN isN same as [b y second final higher]
+  cases second as [runB isB stepB]
+  cases final as [atTop isY upY moreY]
+  have order := (raising_the_height_cannot_reduce_a_score[n] isN) first_tick small good
+  cases order[n, n] isN isN same as [low high start end le]
+  cases start as [old oldNumber oldUp oldStep]
+  cases end as [last lastNumber lastUp lastStep]
+  rewrite (evaluates_one_value old atZero) in le
+  rewrite (evaluates_one_value last atTop) in le
+  cases (levels[n] isN)[n] isN as [out matched clock]
+  cases matched as [real isOut above law]
+  cases clock as [direct later]
+  rewrite (evaluates_one_value real atTop) in direct
+  have firstBound := below_then_no_greater isA isX isY lower le
+  have after := before_next isY
+  exists a b (S :: y) split { evaluate }
+  { split { exact isA }
+    { split { exact runB }
+      { split { exact isB }
+        { split { evaluate }
+          { split { exact next_tick isY }
+            { split { exact ticks_chain (next_tick isY) isA isY firstBound after }
+              { exact ticks_chain (next_tick isY) isB isY higher after } }
+          }
+        }
+      }
+    }
+  }
+qed

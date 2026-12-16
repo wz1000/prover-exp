@@ -973,6 +973,20 @@ tests =
             clock 0 1 1 4 @?= Right (numeral 19)
             clock 1 0 1 1 @?= Right (numeral 11)
             run "clockDiagonal" Zero @?= Right (numeral 3)
+        , rests theories "theories/Shared/BusyBeaver/loopbound.px"
+            "the_first_order_clock_beats_omega_squared"
+        , testCase "loop hierarchy successor and limit conventions" $ do
+            driver <- theories "theories/Shared/BusyBeaver/loopbound.px"
+            let run name = Recheck.answer budget (driver.context.globals Map.! name)
+                block i h n = do
+                  f <- run "blockCalls" (numeral i :. numeral h)
+                  g <- Recheck.answer budget f (numeral 1)
+                  Recheck.answer budget g (numeral n)
+            block 0 1 2 @?= Right (numeral 5)
+            block 0 2 2 @?= Right (numeral 23)
+            block 1 0 2 @?= Right (numeral 23)
+            run "atOmegaSquared" Zero @?= Right (numeral 1)
+            run "atOmegaSquared" (numeral 1) @?= Right (numeral 3)
         , rests theories "theories/Shared/BusyBeaver/erasure.px"
             "a_faster_program_simulates_every_lower_index"
         , rests theories "theories/Shared/BusyBeaver/coregrowth.px"
