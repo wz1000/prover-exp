@@ -942,6 +942,24 @@ tests =
                 assertEqual (show (h, n)) (Right (list [expected])) (call "matrixStep" (seed :. numeral n))
         , rests theories "theories/Shared/BusyBeaver/matrixcore.px"
             "entering_the_diagonal_saves_a_return_to_the_limit"
+        , testCase "a level-zero ticket beats the terminal matrix call" $ do
+            example <- theories "examples/Shared/BusyBeaver/twosteps.px"
+            checker <- theories "self/check.px"
+            selector <- theories "self/firstorder.px"
+            let f = example.context.globals Map.! "twoSteps"
+                accepted = Recheck.answer budget (checker.context.globals Map.! "checkBase")
+                level = Recheck.answer budget (selector.context.globals Map.! "selectLevel")
+                claim = Imp (Equal Nil Nil) (All "x" (halts (CApp (CQuote (embed f)) (CQuote (bound IZ)))))
+            case lookup "two_steps_under_the_empty_plan" example.proved of
+              Just thm | Just [ps, d] <- unlist (Encode.bundle thm.proof) -> do
+                let bundle = list [ps, d]
+                    ticket = Nil :. Nil :. f :. ps :. d
+                    (h, _, _) = treeSize ticket
+                accepted bundle @?= Right (Encode.verdict (Right (Sequent mempty claim)))
+                level bundle @?= Right (list ["Some", Zero])
+                h @?= 126
+                Recheck.answer budget f (numeral h) @?= Right (numeral (h + 2))
+              _ -> assertFailure "missing two-step proof"
         , rests theories "theories/Shared/BusyBeaver/forestgrowth.px"
             "the_two_row_diagonal_beats_hardy_at_epsilon_zero"
         , rests theories "theories/Shared/BusyBeaver/balanced.px"

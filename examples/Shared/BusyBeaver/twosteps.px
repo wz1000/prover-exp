@@ -1,0 +1,7 @@
+def twoSteps = fun x -> S :: S :: x
+
+theorem two_steps_under_the_empty_plan :
+  Nil = Nil -> forall x. exists k y. Eval k Nil (App (Quote twoSteps) (Quote x)) y
+proof
+  intro hyp x exists 1 (S :: S :: x) evaluate
+qed
