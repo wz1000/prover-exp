@@ -1,0 +1,195 @@
+import reflection
+
+def higherTrials = fun p n ->
+  S :: trials (Clo [p] (App (App (Quote loopGuest) (Var 1)) (Var 0))) (shortPrograms Nil (S :: n)) n
+
+def searchMaker = fun p -> Clo [p] (App (App (Quote higherTrials) (Var 1)) (Var 0))
+notation searchSeed(p) := Clo [p] code[n, p](higherTrials p n)
+
+def exhaustiveReflection = fun p n -> buildStages liftStages searchMaker (S :: n) p n
+
+define representsHeight(q, p, h) :=
+  forall n. tick(n) -> exists z. loopStep(fullLoop(q, 0), n, z) /\ loopStep(fullLoop(p, h), n, z)
+
+theorem iterating_a_compiled_height :
+  forall j. tick(j) -> forall q p h n. representsHeight(q, p, h) -> tick(n) -> exists z.
+    returns3(runLoops, fullLoop(q, 0), j, n, z) /\ returns3(runLoops, fullLoop(p, h), j, n, z)
+      /\ tick(z) /\ byTick(n, z)
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro isJ q p h n same isN
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    exists n split { evaluate } { split { evaluate } { split { exact isN } { left reflexivity } } }
+  }
+  { intro isJ q p h n same isN
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases same[n] isN as [mid lo hi]
+    cases lo as [ran isR up more]
+    cases hi as [called valid later again]
+    cases (ih prior) same isR as [z fast slow isZ le]
+    exists z split { exact more[rest, z] fast } { split { exact again[rest, z] slow }
+      { split { exact isZ } { right exact below_then_no_greater isN isR isZ up le } }
+    }
+  }
+qed
+
+theorem iterated_forks_represent_the_height_counter :
+  forall h. tick(h) -> forall p. risingMap(p) -> exists q.
+    returns3(buildStages, forkMaker, p, h, q) /\ risingMap(q) /\ representsHeight(q, p, h)
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH p good
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    exists p split { evaluate } { split { exact good }
+      { intro n isN
+        have same : byTick(n, n) { left reflexivity }
+        have sim := (the_complete_tree_is_monotone[0] first_tick) good
+        cases sim[n, n] isN isN same as [small large step next bound]
+        exists small split { exact step } { exact step }
+      }
+    }
+  }
+  { intro isH p good
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) good as [q built valid same]
+    cases the_composition_is_between_successive_rounds valid valid as [other fast compare]
+    exists composeLeaves(q, q) split { evaluate } { split { exact fast }
+      { intro n isN
+        cases same[n] isN as [mid lo hi]
+        cases lo as [called isR up more]
+        cases (iterating_a_compiled_height[mid] isR) same isR as [z count actual isZ le]
+        have cut : returns1(splitLoop, Height :: S :: rest, (Height :: rest) :: (Height :: rest)) { evaluate }
+        exists (S :: z) split { exact the_paired_leaf_takes_one_step isN
+          (an_empty_counter_returns_the_seed_value valid isN lo) isR up count isZ le }
+        { exact a_fork_feeds_the_left_result_to_the_right_loop isN cut hi actual isZ le }
+      }
+    }
+  }
+qed
+
+define implementsProgression(op, search) :=
+  progression(op) /\ (forall p q. risingMap(p) -> agreesOnNumbers(p, q)
+    -> exists a b. returns1(op, p, a) /\ returns1(search, q, b) /\ risingMap(a) /\ agreesOnNumbers(a, b))
+
+theorem the_first_lift_computes_a_real_search :
+  implementsProgression(lifting(forkMaker), searchMaker)
+proof
+  have steps := a_progression_can_be_raised_to_a_new_progression the_fork_starts_a_progression
+  split { exact steps }
+  { intro p q good same
+    have made := the_lift_builds_the_raised_program[forkMaker, p]
+    cases steps good as [out built valid le]
+    rewrite (evaluates_one_value built made) in valid
+    exists raised(forkMaker, p) searchSeed(q)
+    split { exact made } { split { evaluate } { split { exact valid }
+      { intro n z isN ran
+        have height := next_tick isN
+        cases (iterated_forks_represent_the_height_counter[S :: n] height) good as [a compiled safe rep]
+        cases rep[n] isN as [x low high]
+        cases high as [count isX up more]
+        have first := running_the_raised_seed compiled (an_empty_counter_returns_the_seed_value safe isN low)
+        rewrite (evaluates_one_value ran first)
+        cases a_rising_map_transfers_to_an_equivalent_program good same as [goodQ back]
+        cases equivalent_leaves_give_the_same_counter_result good same height isN as [y one two]
+        cases the_height_counter_computes_the_exhaustive_maximum[q, S :: n, Nil, n] goodQ height isN
+          as [ts winner listed step race]
+        cases step as [actual number later next]
+        rewrite (evaluates_one_value actual two) in race
+        rewrite (evaluates_one_value one count) in race
+        evaluate
+      }
+    } }
+  }
+qed
+
+theorem compiling_an_arbitrary_number_of_stages :
+  forall i. tick(i) -> forall op search p q. implementsProgression(op, search)
+    -> risingMap(p) -> agreesOnNumbers(p, q) -> exists a b.
+      returns3(buildStages, op, p, i, a) /\ returns3(buildStages, search, q, i, b)
+        /\ risingMap(a) /\ agreesOnNumbers(a, b)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI op search p q matches good same
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists p q split { evaluate } { split { evaluate } { split { exact good } { exact same } } }
+  }
+  { intro isI op search p q matches good same
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) matches good same as [lo hi built listed valid agree]
+    cases matches as [steps compile]
+    cases compile valid agree as [fast slow next other safe equal]
+    exists fast slow split { exact extending_a_progression_by_one_stage built next }
+    { split { exact extending_a_progression_by_one_stage listed other }
+      { split { exact safe } { exact equal } }
+    }
+  }
+qed
+
+theorem lifting_preserves_compilation :
+  forall op search. implementsProgression(op, search) -> implementsProgression(lifting(op), lifting(search))
+proof
+  intro op search matches
+  cases matches as [steps compile]
+  have raisedSteps := a_progression_can_be_raised_to_a_new_progression steps
+  split { exact raisedSteps }
+  { intro p q good same
+    have fast := the_lift_builds_the_raised_program[op, p]
+    have slow := the_lift_builds_the_raised_program[search, q]
+    cases raisedSteps good as [out built valid le]
+    rewrite (evaluates_one_value built fast) in valid
+    exists raised(op, p) raised(search, q)
+    split { exact fast } { split { exact slow } { split { exact valid }
+      { intro n z isN ran
+        cases (compiling_an_arbitrary_number_of_stages[S :: n] (next_tick isN)) matches good same
+          as [a b made checked safe equal]
+        cases safe as [rises mono]
+        cases rises[n] isN as [x called isX up]
+        rewrite (evaluates_one_value ran (running_the_raised_seed made called))
+        exact running_the_raised_seed checked (equal isN called)
+      }
+    } }
+  }
+qed
+
+theorem every_positive_layer_compiles_an_exhaustive_progression :
+  forall k. tick(k) -> exists fast slow. layer(S :: k, fast)
+    /\ returns3(buildStages, liftStages, searchMaker, k, slow) /\ implementsProgression(fast, slow)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro isK
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    exists lifting(forkMaker) searchMaker
+    split { evaluate } { split { evaluate } { exact the_first_lift_computes_a_real_search } }
+  }
+  { intro isK
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases ih prior as [fast slow compiled searched matches]
+    exists lifting(fast) lifting(slow) split { exact the_next_layer_is_a_lift compiled }
+    { split { evaluate } { exact lifting_preserves_compilation matches } }
+  }
+qed
+
+theorem the_reflection_diagonal_eliminates_every_catalogue :
+  forall p q n. risingMap(p) -> agreesOnNumbers(p, q) -> tick(n) -> exists z.
+    returns2(reflectionDiagonal, p, n, z) /\ returns2(exhaustiveReflection, q, n, z) /\ tick(z) /\ before(n, z)
+proof
+  intro p q n good same isN
+  cases every_positive_layer_compiles_an_exhaustive_progression (next_tick isN)
+    as [fast slow compiled listed steps compile]
+  cases compile good same as [a b made built valid equal]
+  cases valid as [rises mono]
+  cases rises[n] isN as [z first isZ up]
+  have last := equal isN first
+  cases built as [cost generator] symex generator depth 1
+  cases last as [fuel call] symex call depth 1
+  exists z split { exact executing_the_reflection_diagonal compiled made first }
+  { split { evaluate } { split { exact isZ } { exact up } } }
+qed
