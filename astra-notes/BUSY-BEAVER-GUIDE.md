@@ -3,6 +3,7 @@
 [The 111-state machine](MATRIX-MACHINE.md) ·
 [Exact loop reflection in PX](LOOP-REFLECTION.md) ·
 [Competing loop programs](CHOICE-LOOPS.md) ·
+[Alternating proof budgets](SCHEDULED-LOOPS.md) ·
 [The single-call bound](MATRIX-MACHINE.md#can-the-lower-bound-be-written-as-one-fast-growing-call) ·
 [Saved comparison tables](CHAMPIONS.md)
 
@@ -280,6 +281,12 @@ When a leaf can call either a fixed stage or the diagonal limit,
 for the exact maximum. They differ only at the leftmost leaf. The
 ordering of stages matters. For two arbitrary advancing monotone
 leaves every complete labelling can be necessary.
+
+The [schedule theorem](SCHEDULED-LOOPS.md) removes the need for a
+permanent leader in another family. Two alternating budgets each
+win on arbitrarily large inputs. PX proves that exactly two fixed
+trees suffice at every height and that one scalar counter computes
+their maximum.
 
 The design problem is to keep a consequence of reflection that
 pays for its states. A concrete [next test](COMPRESSED-CLIMB.md#keeping-one-more-proof-on-the-tape)

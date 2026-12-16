@@ -1,6 +1,7 @@
 # How many loop programs can win?
 
 [Single-leaf construction](LOOP-REFLECTION.md) ·
+[Alternating winners](SCHEDULED-LOOPS.md) ·
 [PX program and theorem for two stages](../theories/Shared/BusyBeaver/choicetwo.px) ·
 [Busy Beaver guide](BUSY-BEAVER-GUIDE.md)
 
@@ -13,6 +14,7 @@ on each input?
 | --- | ---: |
 | One leaf | 1 |
 | A fixed stage of the PX loop hierarchy and its diagonal limit | 2 |
+| Alternating proof budgets with even scores | Exactly 2, even above any cutoff |
 | One leaf wins from input $k$ onwards | At most $k+1$ |
 | Arbitrary monotone, advancing leaves, even just two | $2^{2^h}$ can be necessary with two labels |
 
