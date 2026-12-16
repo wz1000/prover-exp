@@ -1,0 +1,35 @@
+import forestlimit
+
+theorem a_fixed_copy_count_reaches_any_lesser_forest :
+  forall a b. ordinal(a) -> ordinal(b) -> below(b, a) ->
+    exists i. tick(i) /\ reached(b, a, S :: i)
+proof
+  intro a b isA isB less
+  cases size_grows[b, 0] first_tick as [i sizeB isI lower]
+  have next := next_tick isI
+  cases every_notation_descends_to_zero[a, S :: i] isA next as [j isJ end]
+  have room : byTick(i, S :: i) { right exact before_next isI }
+  exists i split { exact isI }
+  { exact what_is_below_is_reached_by_steps_at_least_its_forks[j, a, b, S :: i, i]
+      isJ isA next end isB less sizeB room }
+qed
+
+theorem a_single_branch_of_the_two_row_seed_lies_above_any_given_forest :
+  forall b. ordinal(b) -> exists i a. tick(i) /\ ordinal(a)
+    /\ returns1(forestCut, ForestLimit :: i, [a]) /\ below(b, a)
+proof
+  intro b isB
+  cases every_notation_is_below_a_tower[b] isB as [k t isK built less]
+  cases tick_cases isK as [i eq isI]
+  { rewrite h in built
+    have zero : returns1(tower, 0, Nil) { evaluate }
+    rewrite (evaluates_one_value built zero) in less
+    exfalso exact nothing_is_below_zero less
+  }
+  { rewrite eq in built
+    cases the_two_row_seed_expands_to_an_ordinal[i] as [a made isA cut]
+    rewrite (evaluates_one_value built made) in less
+    exists i a split { exact isI }
+    { split { exact isA } { split { exact cut } { exact less } } }
+  }
+qed

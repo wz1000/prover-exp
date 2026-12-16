@@ -1,0 +1,32 @@
+import forest
+import ../../Shared/BusyBeaver/pathlifting
+
+notation nodeBody() := code[x, frame](atNode frame x)
+
+theorem every_direct_forest_cut_gives_a_strict_extension :
+  forall u a i b. tick(i) -> returns1(forestCut, a :: i, [b]) -> ordinal(b)
+    -> strictlyExtends(forestCut, u, a, b)
+proof
+  intro u a i b isI edge isB
+  exact (every_expansion_gives_a_strict_extension[isForest, beforeForest, forestCut, u]
+    the_forests_form_an_order induction_through_the_two_row_seed forest_cut_descends_including_at_the_limit)
+    [a, i, b] isI edge (an_ordinal_is_a_forest isB)
+qed
+
+theorem every_larger_forest_has_a_strictly_stronger_theory :
+  forall u a b. ordinal(a) -> ordinal(b) -> below(b, a) -> strictlyExtends(forestCut, u, a, b)
+proof
+  intro u
+  exact strictness_along_cuts_implies_strictness_in_the_order
+    [checkBase, selectLevel, levelAtMost, assembleClaims, system(forestCut, u), nodeBody()]
+    (every_direct_forest_cut_gives_a_strict_extension[u])
+qed
+
+theorem the_two_row_seed_strictly_extends_every_cantor_stage :
+  forall u b. ordinal(b) -> strictlyExtends(forestCut, u, ForestLimit, b)
+proof
+  intro u
+  exact strictness_along_cuts_includes_the_two_row_seed
+    [checkBase, selectLevel, levelAtMost, assembleClaims, system(forestCut, u), nodeBody()]
+    (every_direct_forest_cut_gives_a_strict_extension[u])
+qed

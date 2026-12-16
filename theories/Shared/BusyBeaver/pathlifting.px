@@ -1,0 +1,94 @@
+import claims
+import ../Ordinals/forestpaths
+
+-- Keep the checker, selector, level test and builder abstract during induction.
+define certifiedUsing(k, v, l, p, s, a, f) :=
+  exists t ps d h. returns3(p, s, a, t, h) /\ licensedBy(k, v, l, h, f, ps, d)
+
+define extendsUsing(k, v, l, p, s, body, a, b) :=
+  (forall f. certifiedUsing(k, v, l, p, s, b, f) -> certifiedUsing(k, v, l, p, s, a, f))
+  /\ certifiedUsing(k, v, l, p, s, a, Clo [s :: b] body)
+  /\ not certifiedUsing(k, v, l, p, s, b, Clo [s :: b] body)
+
+define strictCuts(k, v, l, p, s, body) :=
+  forall a i b. tick(i) -> returns1(forestCut, a :: i, [b]) -> ordinal(b)
+    -> extendsUsing(k, v, l, p, s, body, a, b)
+
+theorem successive_strict_extensions_compose :
+  forall k v l p s body a b d.
+    extendsUsing(k, v, l, p, s, body, a, b) -> extendsUsing(k, v, l, p, s, body, b, d)
+    -> extendsUsing(k, v, l, p, s, body, a, d)
+proof
+  intro k v l p s body a b d first second
+  cases first as [outer adds escapes]
+  cases second as [inner new outside]
+  split
+  { intro f old exact outer[f] (inner[f] old) }
+  { split { exact outer[Clo [s :: d] body] new } { exact outside } }
+qed
+
+theorem following_a_fixed_branch_preserves_strictness :
+  forall k v l p s body. strictCuts(k, v, l, p, s, body) ->
+    forall j. tick(j) -> forall a i b. ordinal(a) -> tick(i) ->
+    returns3(stepsDown, a, S :: i, j, b) -> a = b \/ extendsUsing(k, v, l, p, s, body, a, b)
+proof
+  intro k v l p s body strict j
+  induction j as tag rest forTag forRest
+  { intro isJ a i b isA isI ran
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    cases ran as [level call] symex call depth 4 opaque stepsDown
+    left reflexivity
+  }
+  { intro isJ upper i target isA isI
+    cases tick_cases isJ as [prev shape next]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead rewrite <- isTail in next
+      cases a_tree_is_a_pair_or_not[upper] as [x xs pair]
+      { rewrite pair in isA rewrite pair
+        cases lowering_goes_below[S :: i, x :: xs] isA as [d loweredD isD under]
+        have cut := a_cut_in_a_forest_is_a_cantor_step_with_one_extra_copy loweredD
+        have above := strict[x :: xs, i, d] isI cut isD
+        cases stepsDown_returns[rest, d, S :: i] as [e after]
+        have whole : returns3(stepsDown, x :: xs, S :: i, S :: rest, e) { evaluate }
+        intro ran
+        rewrite (evaluates_one_value whole ran) in after
+        right
+        cases (forRest next)[d, i, target] isD isI after as [incl new outside]
+        { rewrite <- h exact above }
+        { have lower : extendsUsing(k, v, l, p, s, body, d, target) {
+            split { exact incl } { split { exact new } { exact outside } }
+          }
+          exact successive_strict_extensions_compose[k, v, l, p, s, body, x :: xs, d, target] above lower
+        }
+      }
+      { cases isA as [level check] symex check depth 4 opaque isOrdinal
+        intro ran
+        left exact evaluates_one_value (zero_stays_zero[S :: rest, S :: i]) ran
+      }
+    }
+  }
+qed
+
+theorem strictness_along_cuts_implies_strictness_in_the_order :
+  forall k v l p s body. strictCuts(k, v, l, p, s, body) ->
+    forall a b. ordinal(a) -> ordinal(b) -> below(b, a) -> extendsUsing(k, v, l, p, s, body, a, b)
+proof
+  intro k v l p s body strict a b isA isB lt
+  cases a_fixed_copy_count_reaches_any_lesser_forest isA isB lt as [i isI j isJ steps]
+  have paths := following_a_fixed_branch_preserves_strictness[k, v, l, p, s, body] strict
+  cases (paths[j] isJ)[a, i, b] isA isI steps as [inc added bad]
+  { rewrite h in lt exfalso exact nothing_is_below_itself[b] lt }
+  { split { exact inc } { split { exact added } { exact bad } } }
+qed
+
+theorem strictness_along_cuts_includes_the_two_row_seed :
+  forall k v l p s body. strictCuts(k, v, l, p, s, body) ->
+    forall b. ordinal(b) -> extendsUsing(k, v, l, p, s, body, ForestLimit, b)
+proof
+  intro k v l p s body strict b isB
+  cases a_single_branch_of_the_two_row_seed_lies_above_any_given_forest isB as [i a isI isA cut lt]
+  exact successive_strict_extensions_compose[k, v, l, p, s, body, ForestLimit, a, b]
+    (strict[ForestLimit, i, a] isI cut isA)
+    ((strictness_along_cuts_implies_strictness_in_the_order[k, v, l, p, s, body] strict)[a, b] isA isB lt)
+qed

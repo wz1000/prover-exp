@@ -1061,6 +1061,8 @@ tests =
             "every_stage_has_sound_claims_and_total_trials"
         , rests theories "theories/Base/BusyBeaver/forest.px"
             "the_reflective_program_beats_hardy_at_epsilon_zero"
+        , rests theories "theories/Base/BusyBeaver/forestchain.px"
+            "the_two_row_seed_strictly_extends_every_cantor_stage"
         , rests theories "theories/Base/BusyBeaver/nodeclaims.px"
             "every_expansion_gives_a_strict_extension"
         , testCase "the two-row seed certifies its first child" $ do
