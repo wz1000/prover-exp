@@ -944,6 +944,8 @@ tests =
             "the_full_budget_follows_the_parity_schedule"
         , rests theories "theories/Shared/BusyBeaver/choicealternating.px"
             "both_budgets_keep_winning_above_every_cutoff"
+        , rests theories "theories/Shared/BusyBeaver/choicegain.px"
+            "the_alternating_counter_beats_each_numerical_guest_answer"
         , testCase "competing loops alternate budgets without switching during repetition" $ do
             driver <- theories "theories/Shared/BusyBeaver/choicealternating.px"
             let program name = driver.context.globals Map.! name
@@ -1340,6 +1342,8 @@ tests =
             "the_old_stage_cannot_certify_the_jump"
         , rests theories "theories/Base/BusyBeaver/ladder.px"
             "the_new_theorem_beats_the_programs_of_the_previous_theory"
+        , rests theories "theories/Base/BusyBeaver/alternatingladder.px"
+            "alternating_proof_budgets_keep_the_gain_at_each_input"
         , rests theories "theories/Base/BusyBeaver/certifiedchoices.px"
             "two_shapes_keep_the_gain_of_every_proof_stage"
         , rests theories "theories/Base/BusyBeaver/loopladder.px"

@@ -1,0 +1,68 @@
+import ladder
+import ../../Shared/BusyBeaver/choicegain
+
+def newAtBudget = fun u n -> case climbFrom (u :: S :: n) of
+  { stock :: hypothesis :: q -> q n }
+
+notation promotions(u) := Clo [u] code[n, u](newAtBudget u n)
+
+theorem the_diagonal_runs_the_newly_licensed_program :
+  forall u n b q y. atStage(u, S :: n, b, q) -> returns1(q, n, y) -> returns1(promotions(u), n, y)
+proof
+  intro u n b q y built value
+  cases value as [fuel call] symex call depth 1 evaluate
+qed
+
+theorem every_proof_budget_supplies_a_numerical_answer :
+  forall u. runsOnNumbers(promotions(u))
+proof
+  intro u n isN
+  cases the_new_theorem_beats_the_programs_of_the_previous_theory[u, n] isN
+    as [a p b q old new keeps permit outside bound scores]
+  cases scores[n] isN as [y value isY up prior beats]
+  exists y exact the_diagonal_runs_the_newly_licensed_program new value
+qed
+
+theorem alternating_proof_budgets_keep_the_gain_at_each_input :
+  forall u n. tick(n) -> exists a p b q.
+    atStage(u, n, a, p) /\ atStage(u, S :: n, b, q)
+      /\ licensedUnder(b, q, Nil, takeNew(b)) /\ (forall ps d. not licensedUnder(a, q, ps, d))
+      /\ (forall h. tick(h) ->
+        scheduledMaximum(budgetRows(promotions(u)), Even :: Odd, [Even, Odd], budgetLeader(promotions(u)),
+                         parity, parity, h, n)
+        /\ (exists y z. returns1(q, n, y) /\ tick(y)
+          /\ returns3(runLoops, fullLoop(budgetLeader(promotions(u)), h), 1, n, z)
+          /\ tick(z) /\ before(y, z)
+          /\ (forall f ps d x. licensedUnder(a, f, ps, d) -> shortAt(u, n, f :: ps :: d)
+            -> returns1(f, n, x) -> tick(x) -> before(x, z))))
+proof
+  intro u n isN
+  have total := every_proof_budget_supplies_a_numerical_answer[u]
+  cases the_new_theorem_beats_the_programs_of_the_previous_theory[u, n] isN
+    as [a p b q old new keeps permit outside bound scores]
+  cases scores[n] isN as [y value isY up prior beats]
+  exists a p b q split { exact old }
+  { split { exact new }
+    { split { exact permit }
+      { split { exact outside }
+        { intro h isH
+          cases the_alternating_counter_beats_each_numerical_guest_answer total isH isN as [z ran isZ higher]
+          have more := higher (the_diagonal_runs_the_newly_licensed_program new value) isY
+          split { exact two_fixed_trees_suffice_for_the_alternating_budgets total isH isN }
+          { exists y z split { exact value }
+            { split { exact isY }
+              { split { exact ran }
+                { split { exact isZ }
+                  { split { exact more }
+                    { intro f ps d x licensed fits call isX
+                      exact ticks_chain isZ isX isY (beats licensed fits call isX) more }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+qed

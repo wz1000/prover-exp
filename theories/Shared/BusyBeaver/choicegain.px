@@ -1,0 +1,28 @@
+import choicealternating
+
+theorem the_alternating_counter_beats_each_numerical_guest_answer :
+  forall f h n. runsOnNumbers(f) -> tick(h) -> tick(n)
+    -> exists z. returns3(runLoops, fullLoop(budgetLeader(f), h), 1, n, z) /\ tick(z)
+      /\ (forall y. returns1(f, n, y) -> tick(y) -> before(y, z))
+proof
+  intro f h n total isH isN
+  cases two_fixed_trees_suffice_for_the_alternating_budgets total isH isN
+    as [ts a t z listed picked available built found fast winner full best]
+  cases best as [isZ after upper w present hit]
+  have first : shortAt(Even :: Odd, 0, Even) {
+    exists [Even, Odd] split { evaluate } { evaluate }
+  }
+  cases a_short_packet_stays_short first_tick isH (zero_is_an_available_cutoff isH) first as [us made included]
+  rewrite (evaluates_one_value made listed) in included
+  cases each_row_uses_one_of_two_adjacent_budgets[f, Even, n] total isN
+    as [x y r low high ran isR up bound ceiling]
+  have cut : returns1(splitLoop, Tree :: Even, Nil) { evaluate }
+  have label : returns2(chooseLabel, Nil, Tree :: Even, Even) { evaluate }
+  cases a_choice_leaf_runs_the_named_program cut label ran isR up as [call number higher more]
+  cases low as [value isX above beats witness]
+  have le := ticks_compose isX isR isZ bound (upper included call isR)
+  exists z split { exact fast }
+  { split { exact isZ }
+    { intro answer actual valid exact below_then_no_greater valid isX isZ (beats actual valid) le }
+  }
+qed
