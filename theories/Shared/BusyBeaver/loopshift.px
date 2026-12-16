@@ -4,14 +4,26 @@ define strictLoops(a, b) :=
   forall n m. tick(n) -> tick(m) -> byTick(n, m) -> exists x y.
     loopStep(a, n, x) /\ loopStep(b, m, y) /\ before(x, y)
 
+define strictOnLarger(a, b) :=
+  forall n m. tick(n) -> tick(m) -> before(n, m) -> exists x y.
+    loopStep(a, n, x) /\ loopStep(b, m, y) /\ before(x, y)
+
 define withinOne(p, q) :=
   risingMap(p) /\ risingMap(q)
     /\ (forall n x y. tick(n) -> returns1(p, n, x) -> returns1(q, n, y) -> before(x, y))
     /\ (forall n y z. tick(n) -> returns1(q, n, y) -> returns1(p, S :: n, z) -> byTick(y, z))
 
+theorem a_strict_loop_bound_also_works_on_larger_inputs :
+  forall a b. strictLoops(a, b) -> strictOnLarger(a, b)
+proof
+  intro a b strict n m isN isM lt
+  have le : byTick(n, m) { right exact lt }
+  exact strict[n, m] isN isM le
+qed
+
 theorem more_calls_to_a_stronger_loop_strictly_increase_the_score :
-  forall i. tick(i) -> forall a b j n m. strictLoops(a, b) -> loopOrder(b, b)
-    -> tick(j) -> tick(n) -> tick(m) -> before(i, j) -> byTick(n, m)
+  forall i. tick(i) -> forall a b j n m. strictOnLarger(a, b) -> loopOrder(b, b)
+    -> tick(j) -> tick(n) -> tick(m) -> before(i, j) -> before(n, m)
     -> exists x y. returns3(runLoops, a, i, n, x) /\ tick(x) /\ byTick(n, x)
       /\ returns3(runLoops, b, j, m, y) /\ tick(y) /\ byTick(m, y) /\ before(x, y)
 proof
@@ -34,7 +46,7 @@ proof
       { split { exact isN } { split { left reflexivity }
         { split { exact again[prev, z] ran }
           { split { exact isZ }
-            { split { right exact gained } { exact no_greater_then_below isN isM isZ le gained } }
+            { split { right exact gained } { exact ticks_chain isZ isN isM le gained } }
           }
         } }
       }
@@ -49,8 +61,7 @@ proof
       cases sim[n, m] isN isM le as [startL startR first second lt]
       cases first as [small isU up again]
       cases second as [big isV later more]
-      have room : byTick(startL, startR) { right exact lt }
-      cases (ih prior) sim good valid isU isV (before_predecessors extra) room
+      cases (ih prior) sim good valid isU isV (before_predecessors extra) lt
         as [lo hi leftTail isLo after rightTail isHi higher gain]
       exists lo hi split { exact again[rest, lo] leftTail }
       { split { exact isLo } { split { right exact below_then_no_greater isN isU isLo up after }
@@ -71,8 +82,8 @@ proof
   cases sim[n, m] isN isM order as [x y lo hi lt]
   cases lo as [first isX up again]
   cases hi as [second isY grows more]
-  have le : byTick(x, y) { right exact lt }
-  cases (more_calls_to_a_stronger_loop_strictly_increase_the_score[x] isX) sim good isY isX isY lt le
+  cases (more_calls_to_a_stronger_loop_strictly_increase_the_score[x] isX)
+    (a_strict_loop_bound_also_works_on_larger_inputs sim) good isY isX isY lt lt
     as [a b small isA lower big isB higher gain]
   have cutA : returns1(splitLoop, Height :: S :: i, (Height :: i) :: (Height :: i)) { evaluate }
   have cutB : returns1(splitLoop, Height :: S :: j, (Height :: j) :: (Height :: j)) { evaluate }
