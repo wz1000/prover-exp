@@ -972,6 +972,28 @@ tests =
             let onlyB = (guest :. Zero) :. "B"
             call "choiceSearch" onlyB (numeral 2) Zero @?= Right (numeral 338)
             call "extendChoice" ((guest :. Zero) :. "Height" :. Zero) (numeral 2) Zero @?= Right (numeral 338)
+        , rests theories "theories/Shared/BusyBeaver/choicepaint.px"
+            "both_painted_leaves_are_total_advancing_and_monotone"
+        , testCase "competing loops can force all four height one winners" $ do
+            driver <- theories "theories/Shared/BusyBeaver/choicepaint.px"
+            let program name = driver.context.globals Map.! name
+                apply = Recheck.answer ticketBudget
+                run n t = do
+                  task <- apply (program "runChoice") ((program "painted" :. "A") :. "Tree" :. t)
+                  once <- apply task (numeral 1)
+                  apply once (numeral n)
+                pairs :: [Tree]
+                pairs = [a :. b | a <- ["A", "B"], b <- ["A", "B"]]
+                trees = ["A", "B"] ++ pairs
+            forM_ (zip [4, 19, 64, 199] pairs) $ \(n, winner) -> do
+              case traverse (run n) trees of
+                Left err -> assertFailure (show err)
+                Right values -> case traverse unNumeral values of
+                  Nothing -> assertFailure "expected numerical scores"
+                  Just scores -> do
+                    let best = maximum scores
+                    best @?= 3 * n + 7
+                    [t | (t, x) <- zip trees scores, x == best] @?= [winner]
         , rests theories "theories/Shared/BusyBeaver/looptower.px"
             "one_rising_map_escapes_all_finite_loop_languages"
         , testCase "successive loop stages at zero" $ do

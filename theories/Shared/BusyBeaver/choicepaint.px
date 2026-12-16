@@ -1,0 +1,127 @@
+import choiceorder
+
+def paintAction = fun n stack -> case stack of
+  { (Rows :: (t :: ts) :: level) :: rest -> More :: [Visit :: t, Rows :: ts :: level]
+  ; (Rows :: ts :: level) :: rest ->
+      let next = pairsOf level level in More :: [Rows :: next :: next]
+  ; (Visit :: (a :: b)) :: rest -> More :: (Visit :: a) :: (Begin :: b) :: rest
+  ; (Visit :: t) :: rest -> t :: Skip :: rest
+  ; (Begin :: b) :: rest -> More :: (Times :: n :: b) :: rest
+  ; (Times :: (S :: i) :: b) :: rest -> More :: (Visit :: b) :: (Times :: i :: b) :: rest
+  ; frame :: rest -> A :: rest
+  ; _ -> Nil }
+
+def rec paintTick = fun fuel n stack -> case fuel of
+  { S :: left -> case paintAction n stack of
+      { More :: todo -> paintTick left n todo
+      ; result -> result }
+  ; _ -> Nil }
+
+def rec paintTape = fun n -> case n of
+  { S :: i -> case paintTape i of
+      { c :: todo -> paintTick (S :: S :: S :: S :: n) n todo
+      ; _ -> Nil }
+  ; _ -> paintTick 4 0 [Rows :: [A, B] :: [A, B]] }
+
+def paintColour = fun s -> case s of { c :: rest -> c ; _ -> A }
+
+def painted = fun request -> case request of { t :: n ->
+  if t == paintColour (paintTape n) then S :: S :: n else S :: n }
+
+theorem a_paint_action_always_returns :
+  forall n stack. exists result. returns2(paintAction, n, stack, result)
+proof
+  intro n stack
+  evaluate_by_cases closed paintAction pairsOf
+  cases pairsOf_returns[b2, b2] as [next paired] evaluate
+qed
+
+theorem every_paint_tick_finishes :
+  forall fuel n stack. exists result. returns3(paintTick, fuel, n, stack, result)
+proof
+  intro fuel
+  induction fuel as tag rest forTag ih
+  { intro n stack evaluate_by_cases closed paintTick }
+  { intro n stack
+    cases a_paint_action_always_returns[n, stack] as [step done]
+    evaluate_by_cases closed paintTick paintAction
+    cases ih[x, b4] as [out ran] exists out evaluate
+  }
+qed
+
+theorem every_tape_position_has_a_result :
+  forall n. exists v. returns1(paintTape, n, v)
+proof
+  intro n
+  induction n as tag i forTag ih
+  { cases every_paint_tick_finishes[4, 0, [Rows :: [A, B] :: [A, B]]] as [out ran]
+    exists out evaluate
+  }
+  { by_cases tag = S as yes
+    { rewrite yes
+      cases ih as [out ran]
+      cases a_tree_is_a_pair_or_not[out] as [colour todo pair]
+      { rewrite pair in ran
+        cases every_paint_tick_finishes[S :: S :: S :: S :: S :: i, S :: i, todo] as [answer computed]
+        exists answer evaluate
+      }
+      { exists Nil evaluate }
+    }
+    { cases every_paint_tick_finishes[4, 0, [Rows :: [A, B] :: [A, B]]] as [out ran]
+      exists out evaluate
+    }
+  }
+qed
+
+theorem each_painted_leaf_advances_by_at_most_two :
+  forall t n. tick(n) -> exists x. returns1(painted, t :: n, x) /\ tick(x) /\ before(n, x) /\ byTick(x, S :: S :: n)
+proof
+  intro t n isN
+  cases every_tape_position_has_a_result[n] as [s computed]
+  have colour : forall state. exists c. returns1(paintColour, state, c) {
+    intro state evaluate_by_cases closed paintColour
+  }
+  cases colour[s] as [c selected]
+  by_cases t = c as same
+  { rewrite same exists (S :: S :: n) split { evaluate }
+    { split { exact next_tick (next_tick isN) }
+      { split
+        { exact ticks_chain (next_tick (next_tick isN)) isN (next_tick isN) (before_next isN) (before_next (next_tick isN)) }
+        { left reflexivity }
+      }
+    }
+  }
+  { exists (S :: n) split { evaluate }
+    { split { exact next_tick isN }
+      { split { exact before_next isN } { right exact before_next (next_tick isN) } }
+    }
+  }
+qed
+
+theorem both_painted_leaves_are_total_advancing_and_monotone :
+  forall t. leafOrder(painted, 0, t, t)
+proof
+  intro t n m isN isM start room
+  cases each_painted_leaf_advances_by_at_most_two[t, n] isN as [x value isX up maxX]
+  cases each_painted_leaf_advances_by_at_most_two[t, m] isM as [y call isY higher maxY]
+  exists x y split { exact value }
+  { split { exact isX }
+    { split { exact up }
+      { split { exact call }
+        { split { exact isY }
+          { split { exact higher }
+            { cases room as [d ran]
+              { rewrite room1 in value left exact evaluates_one_value value call }
+              { have lt : before(n, m) { exists d exact ran }
+                have le := after_what_is_before isN isM lt
+                exact ticks_compose isX (next_tick (next_tick isN)) isY maxX
+                  (ticks_compose (next_tick (next_tick isN)) (next_tick isM) isY
+                    (by_tick_on_successors[S :: n, m] le) (after_what_is_before isM isY higher))
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
