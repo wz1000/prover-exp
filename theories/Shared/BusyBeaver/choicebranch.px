@@ -46,9 +46,14 @@ proof
   }
 qed
 
-theorem merging_two_competitions_preserves_the_same_input_gap :
+define strictlyInterleaved(p, q) :=
+  risingMap(p) /\ risingMap(q)
+    /\ (forall n x y. tick(n) -> returns1(p, n, x) -> returns1(q, n, y) -> before(x, y))
+    /\ (forall n y z. tick(n) -> returns1(q, n, y) -> returns1(p, S :: n, z) -> before(y, z))
+
+theorem the_counter_at_a_fork_lies_strictly_between_adjacent_searches :
   forall p q a b. interleaved(p, q) -> interleaved(a, b)
-    -> interleaved(mixedBranch(p, a), fastBranch(q, b))
+    -> strictlyInterleaved(mixedBranch(p, a), fastBranch(q, b))
 proof
   intro p q a b first second
   cases first as [goodP goodQ low high]
@@ -71,7 +76,7 @@ proof
         have hi : returns1(fastBranch(q, b), n, S :: s) { evaluate }
         rewrite (evaluates_one_value ran lo)
         rewrite (evaluates_one_value called hi)
-        right exact before_successors (below_then_no_greater isX isR isS gain le)
+        exact before_successors (below_then_no_greater isX isR isS gain le)
       }
       { intro n v w isN ran called
         cases (interleaved_loops_stay_interleaved_at_every_height[n] isN) valid base as [forward back]
@@ -88,6 +93,18 @@ proof
         exact before_successors (below_then_no_greater isR isS isZ lt bound)
       }
     }
+  }
+qed
+
+theorem merging_two_competitions_preserves_the_same_input_gap :
+  forall p q a b. interleaved(p, q) -> interleaved(a, b)
+    -> interleaved(mixedBranch(p, a), fastBranch(q, b))
+proof
+  intro p q a b first second
+  cases the_counter_at_a_fork_lies_strictly_between_adjacent_searches first second
+    as [slow fast lower upper]
+  split { exact slow } { split { exact fast }
+    { split { intro n x y isN ran called right exact lower isN ran called } { exact upper } }
   }
 qed
 

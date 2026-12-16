@@ -1,0 +1,231 @@
+import choicedepth
+import loopclockproof
+import ../../../examples/Shared/BusyBeaver/branchclock
+
+def rec fullCompetition = fun i -> case i of
+  { S :: j -> let t = fullCompetition j in t :: t
+  ; _ -> A }
+
+define branchStep(i, h, n, y) :=
+  returns3(branchClock, i :: h, 1, n, y) /\
+    (forall j z. returns3(branchClock, i :: h, j, y, z) -> returns3(branchClock, i :: h, S :: j, n, z))
+
+define tracksBranch(p, h, i, k) :=
+  forall n. tick(n) -> exists y. loopStep(fullLoop(p, h), n, y) /\ branchStep(i, k, n, y)
+
+theorem the_branch_clock_repeats_the_matched_step :
+  forall j. tick(j) -> forall p h i k n. tracksBranch(p, h, i, k) -> tick(n) -> exists z.
+    returns3(runLoops, fullLoop(p, h), j, n, z) /\ returns3(branchClock, i :: k, j, n, z)
+      /\ tick(z) /\ byTick(n, z)
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro isJ p h i k n same isN
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    exists n split { evaluate }
+    { split { evaluate } { split { exact isN } { left reflexivity } } }
+  }
+  { intro isJ p h i k n same isN
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases same[n] isN as [mid step clock]
+    cases step as [ran isMid up more]
+    cases clock as [called again]
+    cases (ih prior) same isMid as [out tree fast isOut le]
+    exists out split { exact more[rest, out] tree }
+    { split { exact again[rest, out] fast }
+      { split { exact isOut } { right exact below_then_no_greater isN isMid isOut up le } }
+    }
+  }
+qed
+
+theorem one_more_fork_increments_both_heights :
+  forall p h i k. tracksBranch(p, h, i, k) -> tracksBranch(p, S :: h, i, S :: k)
+proof
+  intro p h i k same n isN
+  cases same[n] isN as [r step clock]
+  cases step as [ran isR up more]
+  cases clock as [called again]
+  cases (the_branch_clock_repeats_the_matched_step[r] isR) same isR as [z slow fast isZ le]
+  have cut : returns1(splitLoop, Height :: S :: h, (Height :: h) :: (Height :: h)) { evaluate }
+  exists (S :: z)
+  split { exact a_fork_feeds_the_left_result_to_the_right_loop isN cut step slow isZ le }
+  { split { evaluate } { intro j w last evaluate } }
+qed
+
+theorem pairing_identical_leaves_contributes_one_extra_height :
+  forall p i. risingMap(p) -> tracksBranch(p, 0, i, 0) -> tracksBranch(composeLeaves(p, p), 0, i, 1)
+proof
+  intro p i good same n isN
+  cases same[n] isN as [r step clock]
+  cases step as [ran isR up more]
+  cases clock as [called again]
+  cases (the_branch_clock_repeats_the_matched_step[r] isR) same isR as [z slow fast isZ le]
+  exists (S :: z)
+  split { exact the_paired_leaf_takes_one_step isN
+    (an_empty_counter_returns_the_seed_value good isN step) isR up slow isZ le }
+  { split { evaluate } { intro j w last evaluate } }
+qed
+
+theorem the_extra_height_survives_every_doubling :
+  forall h. tick(h) -> forall p i. risingMap(p) -> tracksBranch(p, 0, i, 0)
+    -> tracksBranch(p, h, i, h) /\ tracksBranch(composeLeaves(p, p), h, i, S :: h)
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH p i good base
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    split { exact base } { exact pairing_identical_leaves_contributes_one_extra_height good base }
+  }
+  { intro isH p i good base
+    cases isH as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) good base as [one two]
+    split { exact one_more_fork_increments_both_heights one }
+    { exact one_more_fork_increments_both_heights two }
+  }
+qed
+
+theorem a_complete_branch_resets_the_height_to_the_successor :
+  forall p i. risingMap(p) -> tracksBranch(p, 0, i, 0)
+    -> tracksBranch(fastBranch(p, p), 0, S :: i, 0)
+proof
+  intro p i good base n isN
+  cases (the_extra_height_survives_every_doubling[n] isN) good base as [plain shifted]
+  cases shifted[n] isN as [out step clock]
+  cases step as [ran isOut up more]
+  cases clock as [called again]
+  have value : returns1(fastBranch(p, p), n, S :: out) { evaluate }
+  have cut : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+  exists (S :: out)
+  split { exact an_empty_loop_calls_the_seed cut value (next_tick isOut)
+    (ticks_chain (next_tick isOut) isN isOut up (before_next isOut)) }
+  { split { evaluate } { intro j w last evaluate } }
+qed
+
+theorem the_branch_clock_computes_every_complete_competition :
+  forall i. tick(i) -> exists t p.
+    returns1(fullCompetition, i, t) /\ returns1(competitionDepth, t, i)
+      /\ returns2(branchingCounter, constantLibrary(firstScore), t, p) /\ risingMap(p)
+      /\ tracksBranch(p, 0, i, 0)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have total : runsOnNumbers(firstScore) { intro n isN exists (S :: n) evaluate }
+    exists A recordOf(firstScore) split { evaluate }
+    { split { evaluate } { split { evaluate }
+      { split { exact recording_a_total_guest_gives_a_rising_map total }
+        { intro n isN
+          have doubled := recording_successor_adds_two isN
+          have call : returns1(recordOf(firstScore), n, S :: S :: n) { evaluate }
+          have cut : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+          have upper := next_tick isN
+          have up := ticks_chain (next_tick upper) isN upper (before_next isN) (before_next upper)
+          exists (S :: S :: n) split { exact an_empty_loop_calls_the_seed cut call (next_tick upper) up }
+          { split { evaluate } { intro j w last evaluate } }
+        }
+      }
+    } }
+  }
+  { intro isI
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases ih prior as [sub guest built height counter good same]
+    have tied : returns2(withScore, rest, rest, rest) {
+      cases scoring_keeps_the_old_and_new_bounds[rest, rest] prior as [highest score valid low high]
+      cases (scoring_selects_one_of_its_arguments[rest, rest] prior) score
+      { rewrite h in score exact score } { rewrite h in score exact score }
+    }
+    cases the_composition_is_between_successive_rounds good good as [slow fast compare]
+    exists (sub :: sub) fastBranch(guest, guest)
+    split { evaluate } { split { evaluate } { split { evaluate }
+      { split { exact jumping_preserves_growth_and_monotonicity fast }
+        { exact a_complete_branch_resets_the_height_to_the_successor good same }
+      }
+    } }
+  }
+qed
+
+theorem an_internal_node_has_a_strict_advantage :
+  forall t g f. matchingLibraries(g, f) -> exists p q.
+    returns2(branchingSearch, g, t :: t, p) /\ returns2(branchingCounter, f, t :: t, q)
+    /\ strictlyInterleaved(p, q)
+proof
+  intro t g f matching
+  cases one_input_covers_an_arbitrary_tree_of_competitions[t, g, f] matching
+    as [a b leftCall rightCall near]
+  exists mixedBranch(a, a) fastBranch(b, b)
+  split { evaluate } { split { evaluate }
+    { exact the_counter_at_a_fork_lies_strictly_between_adjacent_searches near near }
+  }
+qed
+
+theorem exhaustive_search_at_the_diagonal_depth_runs_the_old_clock :
+  forall t n p. tick(n) -> returns1(competitionDepth, t, S :: n)
+    -> returns2(branchingSearch, constantLibrary(firstScore), t, p)
+    -> exists x z w. returns1(clockDiagonal, n, x) /\ returns1(p, n, x)
+      /\ returns1(p, S :: n, z) /\ tick(z) /\ returns1(clockDiagonal, S :: n, w) /\ tick(w) /\ before(z, w)
+proof
+  intro t n p isN height search
+  have total : runsOnNumbers(firstScore) { intro m isM exists (S :: m) evaluate }
+  cases with_a_common_guest_only_depth_matters_to_exhaustive_search[t, firstScore] total
+    as [i a b depthCall isI made valid built same]
+  rewrite (evaluates_one_value depthCall height) in made
+  rewrite (evaluates_one_value built search) in same
+  cases valid as [rises mono]
+  cases rises[n] isN as [x first isX up]
+  cases rises[S :: n] (next_tick isN) as [z second isZ later]
+  cases the_clock_executes_the_diagonal isN as [answer clock diagonal compiled isAnswer]
+  rewrite (evaluates_one_value diagonal (the_limit_runs_the_stage_after_its_argument made first)) in clock
+  cases jumping_preserves_growth_and_monotonicity valid as [grows ordered]
+  cases grows[S :: n] (next_tick isN) as [w last isW after]
+  cases the_clock_executes_the_diagonal (next_tick isN) as [next result atNext fast number]
+  rewrite (evaluates_one_value atNext
+    (the_limit_runs_the_stage_after_its_argument (generating_the_next_loop_stage made) last)) in result
+  exists x z w split { exact clock }
+  { split { exact same isN first }
+    { split { exact same (next_tick isN) second } { split { exact isZ }
+      { split { exact result } { split { exact isW }
+        { exact the_new_leaf_beats_the_old_leaf valid (next_tick isN) second last }
+      } }
+    } }
+  }
+qed
+
+theorem the_stronger_reset_lies_strictly_between_adjacent_clocks :
+  forall n. tick(n) -> exists x y z. returns1(clockDiagonal, n, x)
+    /\ returns1(branchDiagonal, n, y) /\ returns1(clockDiagonal, S :: n, z)
+    /\ tick(y) /\ before(x, y) /\ before(y, z)
+proof
+  intro n isN
+  have total : runsOnNumbers(firstScore) { intro m isM exists (S :: m) evaluate }
+  have matching : matchingLibraries(constantLibrary(firstScore), constantLibrary(firstScore)) {
+    intro t atom
+    exists firstScore firstScore split { evaluate } { split { evaluate }
+      { split { exact total } { intro m w isM ran exact ran } }
+    }
+  }
+  cases the_branch_clock_computes_every_complete_competition isN as [sub seed small old prior good base]
+  have whole : returns1(fullCompetition, S :: n, sub :: sub) { evaluate }
+  cases the_branch_clock_computes_every_complete_competition (next_tick isN)
+    as [t q built height counter valid tracks]
+  rewrite (evaluates_one_value built whole) in height
+  rewrite (evaluates_one_value built whole) in counter
+  cases an_internal_node_has_a_strict_advantage[sub, constantLibrary(firstScore), constantLibrary(firstScore)]
+    matching as [p other search chosen slow fast lower upper]
+  rewrite (evaluates_one_value chosen counter) in lower
+  rewrite (evaluates_one_value chosen counter) in upper
+  cases exhaustive_search_at_the_diagonal_depth_runs_the_old_clock isN height search
+    as [x mid z first atN later isMid last isZ lt]
+  cases tracks[n] isN as [y step clock]
+  cases step as [ran isY up more]
+  cases clock as [called again]
+  have result := an_empty_counter_returns_the_seed_value valid isN step
+  exists x y z split { exact first } { split { evaluate } { split { exact last }
+    { split { exact isY } { split { exact lower isN atN result }
+      { exact ticks_chain isZ isY isMid (upper isN result later) lt }
+    } }
+  } }
+qed

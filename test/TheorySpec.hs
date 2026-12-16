@@ -996,6 +996,27 @@ tests =
             "one_input_covers_an_arbitrary_tree_of_competitions"
         , rests theories "theories/Shared/BusyBeaver/choicedepth.px"
             "with_a_common_guest_only_depth_matters_to_exhaustive_search"
+        , rests theories "theories/Shared/BusyBeaver/branchclockproof.px"
+            "the_stronger_reset_lies_strictly_between_adjacent_clocks"
+        , testCase "the stronger reset runs the complete branching counter" $ do
+            driver <- theories "theories/Shared/BusyBeaver/branchclockproof.px"
+            let call = Recheck.answer budget
+                program name = driver.context.globals Map.! name
+                run name = call (program name)
+                atZero name t = do
+                  library <- run "repeatGuest" (program "firstScore")
+                  build <- run name library
+                  counter <- call build t
+                  call counter Zero
+                pair = "A" :. "A"
+            run "fullCompetition" (numeral 1) @?= Right pair
+            run "fullCompetition" (numeral 2) @?= Right (pair :. pair)
+            forM_ [pair :. "B", "B" :. pair, pair :. pair] $ \t -> do
+              run "competitionDepth" t @?= Right (numeral 2)
+              atZero "branchingSearch" t @?= Right (numeral 4)
+            atZero "branchingSearch" pair @?= run "clockDiagonal" Zero
+            atZero "branchingCounter" pair @?= Right (numeral 8)
+            run "branchDiagonal" Zero @?= Right (numeral 8)
         , testCase "nested mixed competitions share one input gap" $ do
             driver <- theories "theories/Shared/BusyBeaver/choicebranch.px"
             let call = Recheck.answer ticketBudget
