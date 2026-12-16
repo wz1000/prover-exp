@@ -1,7 +1,5 @@
 import boost
 
-notation withClaim(h, q) := And h totalClaim(q)
-
 theorem adjoining_a_total_program_preserves_truth :
   forall h q. readyStage(h) -> everywhere(q) -> readyStage(withClaim(h, q))
 proof
@@ -15,42 +13,6 @@ proof
     { exact both_true_make_a_true_conjunction form shapedClaim truth (back total) }
   }
   { evaluate }
-qed
-
-theorem the_last_claim_is_licensed :
-  forall h q. readyStage(h) -> licensedUnder(withClaim(h, q), q, Nil, takeNew(withClaim(h, q)))
-proof
-  intro h q ready
-  cases ready as [valid scoped]
-  have larger : returns2(isFormula, 0, withClaim(h, q), True) { evaluate }
-  split { evaluate } { exists 0 split { evaluate } { evaluate } }
-qed
-
-notation weakenTicket(h, q, f, d) :=
-  ImpE (ImpI (Imp h totalClaim(f))
-    (ImpI withClaim(h, q) (ImpE (Assume (Imp h totalClaim(f))) (AndE1 (Assume withClaim(h, q)))))) d
-
-theorem adjoining_a_claim_keeps_the_earlier_certificates :
-  forall h q f ps d. readyStage(h) -> licensedUnder(h, f, ps, d)
-    -> licensedUnder(withClaim(h, q), f, ps, weakenTicket(h, q, f, d))
-proof
-  intro h q f ps d ready old
-  cases ready as [valid scoped]
-  have larger : returns2(isFormula, 0, withClaim(h, q), True) { evaluate }
-  cases old as [checked m selected within]
-  split
-  { cases checked as [fuel ran]
-    symex ran depth 12 opaque checkGiven checkAll
-    evaluate
-  }
-  { exists m
-    split
-    { cases selected as [fuel ran]
-      symex ran depth 12 opaque levelOfAll levelOf largerLevel
-      evaluate
-    }
-    { exact within }
-  }
 qed
 
 def install = fun thunk ->

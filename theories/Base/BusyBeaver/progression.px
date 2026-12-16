@@ -110,7 +110,8 @@ def escape = fun guest x -> race guest [x] x
 
 def extend = fun h -> And h (totalFormula (escape (makeStage h)))
 
-notation extended(h) := And h totalClaim(beyond(stage(h)))
+notation withClaim(h, q) := And h totalClaim(q)
+notation extended(h) := withClaim(h, beyond(stage(h)))
 
 theorem the_extension_is_computed : forall h. returns1(extend, h, extended(h))
 proof
@@ -137,25 +138,26 @@ qed
 
 notation takeNew(h) := ImpI h (AndE2 (Assume h))
 
-theorem the_new_claim_has_a_certificate_at_the_very_next_stage :
-  forall h. readyStage(h) -> licensedUnder(extended(h), beyond(stage(h)), Nil, takeNew(extended(h)))
+theorem the_last_claim_is_licensed :
+  forall h q. readyStage(h) -> licensedUnder(withClaim(h, q), q, Nil, takeNew(withClaim(h, q)))
 proof
-  intro h ready
-  cases the_next_stage_is_ready ready as [truth scoped]
+  intro h q ready
+  cases ready as [valid scoped]
+  have larger : returns2(isFormula, 0, withClaim(h, q), True) { evaluate }
   split { evaluate } { exists 0 split { evaluate } { evaluate } }
 qed
 
-notation carried(h, f, d) :=
+notation weakenTicket(h, q, f, d) :=
   ImpE (ImpI (Imp h totalClaim(f))
-    (ImpI extended(h) (ImpE (Assume (Imp h totalClaim(f))) (AndE1 (Assume extended(h)))))) d
+    (ImpI withClaim(h, q) (ImpE (Assume (Imp h totalClaim(f))) (AndE1 (Assume withClaim(h, q)))))) d
 
-theorem each_extension_preserves_all_previous_certificates :
-  forall h f ps d. readyStage(h) -> licensedUnder(h, f, ps, d)
-    -> licensedUnder(extended(h), f, ps, carried(h, f, d))
+theorem adjoining_a_claim_keeps_the_earlier_certificates :
+  forall h q f ps d. readyStage(h) -> licensedUnder(h, f, ps, d)
+    -> licensedUnder(withClaim(h, q), f, ps, weakenTicket(h, q, f, d))
 proof
-  intro h f ps d ready old
-  cases the_next_stage_is_ready ready as [sound larger]
+  intro h q f ps d ready old
   cases ready as [valid scoped]
+  have larger : returns2(isFormula, 0, withClaim(h, q), True) { evaluate }
   cases old as [checked m selected within]
   split
   { cases checked as [fuel ran]
@@ -170,6 +172,23 @@ proof
     }
     { exact within }
   }
+qed
+
+theorem the_new_claim_has_a_certificate_at_the_very_next_stage :
+  forall h. readyStage(h) -> licensedUnder(extended(h), beyond(stage(h)), Nil, takeNew(extended(h)))
+proof
+  intro h ready
+  exact the_last_claim_is_licensed[h, beyond(stage(h))] ready
+qed
+
+notation carried(h, f, d) := weakenTicket(h, beyond(stage(h)), f, d)
+
+theorem each_extension_preserves_all_previous_certificates :
+  forall h f ps d. readyStage(h) -> licensedUnder(h, f, ps, d)
+    -> licensedUnder(extended(h), f, ps, carried(h, f, d))
+proof
+  intro h f ps d ready old
+  exact adjoining_a_claim_keeps_the_earlier_certificates[h, beyond(stage(h)), f, ps, d] ready old
 qed
 
 notation startStage() := Equal (Const Nil) (Const Nil)
