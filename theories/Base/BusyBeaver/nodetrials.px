@@ -42,25 +42,39 @@ proof
   { exists 0 evaluate }
 qed
 
-theorem all_trials_at_a_node_return :
-  forall m l c u a. anOrder(m, l) -> expandsBy(m, l, c) ->
-    returns1(m, a, True) -> lowerTotal(m, l, c, u, a) -> allGuestsReturn(trialsAt(c, u, a))
+define returningChildren(c, u, a) :=
+  forall i. tick(i) -> returns1(c, a :: i, Nil)
+    \/ (exists b. returns1(c, a :: i, [b]) /\ everywhere(node(c, u, b)))
+
+theorem ready_plans_and_returning_children_justify_all_trials :
+  forall c u a. allPlans(c, u, a) -> returningChildren(c, u, a) -> allGuestsReturn(trialsAt(c, u, a))
 proof
-  intro m l c u a order expands valid prior t x
+  intro c u a ready children t x
   by_cases t = Nil as empty
   { rewrite empty
     cases isNumber_always_returns[x] as [flag tested]
     by_cases flag = True as yes
     { rewrite yes in tested
-      cases expands[a, x] valid tested as [b edge member less]
+      cases children[x] tested as [b edge total]
       { symex h depth 1 exists (S :: x) evaluate }
-      { cases (prior[b] member less)[S :: x] as [y answer]
+      { cases total[S :: x] as [y answer]
         exists y exact the_empty_ticket_runs_the_selected_child tested edge answer
       }
     }
     { exists 0 evaluate }
   }
-  { have ready := (every_finite_choice_of_lower_claims_is_ready[m, l, c, u] order expands)[a] valid prior
-    exact (every_nonempty_ticket_returns ready)[t, x] empty
-  }
+  { exact (every_nonempty_ticket_returns ready)[t, x] empty }
+qed
+
+theorem all_trials_at_a_node_return :
+  forall m l c u a. anOrder(m, l) -> expandsBy(m, l, c) ->
+    returns1(m, a, True) -> lowerTotal(m, l, c, u, a) -> allGuestsReturn(trialsAt(c, u, a))
+proof
+  intro m l c u a order expands valid prior
+  have ready := (every_finite_choice_of_lower_claims_is_ready[m, l, c, u] order expands)[a] valid prior
+  apply ready_plans_and_returning_children_justify_all_trials[c, u, a] ready
+  intro i isI
+  cases expands[a, i] valid isI as [b edge member less]
+  { left exists b exact h }
+  { right exists b split { exact edge } { exact prior[b] member less } }
 qed

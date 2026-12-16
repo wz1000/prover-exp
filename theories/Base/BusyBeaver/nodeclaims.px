@@ -48,16 +48,26 @@ proof
     { exact the_last_claim_is_licensed[startStage(), node(c, u, b)] the_initial_stage_is_ready }
 qed
 
+define soundNode(c, u, a) := allPlans(c, u, a) /\ allGuestsReturn(trialsAt(c, u, a))
+
+theorem any_parent_strictly_extends_a_sound_child :
+  forall c u a i b. tick(i) -> returns1(c, a :: i, [b]) -> soundNode(c, u, b)
+    -> strictlyExtends(c, u, a, b)
+proof
+  intro c u a i b isI edge child
+  cases child as [ready safe]
+  split { exact the_parent_keeps_every_child_proof isI edge ready }
+    { split { exact the_parent_certifies_the_child_program[c, u, a, i, b] isI edge }
+      { exact no_node_certifies_its_own_program safe }
+    }
+qed
+
 theorem every_expansion_gives_a_strict_extension :
   forall m l c u. anOrder(m, l) -> inductionAlong(m, l) -> expandsBy(m, l, c) ->
     forall a i b. tick(i) -> returns1(c, a :: i, [b]) -> returns1(m, b, True)
       -> strictlyExtends(c, u, a, b)
 proof
   intro m l c u order along expands a i b isI edge isB
-  cases every_stage_has_sound_claims_and_total_trials[m, l, c, u, b] order along expands isB
-    as [ready safe]
-  split { exact the_parent_keeps_every_child_proof isI edge ready }
-    { split { exact the_parent_certifies_the_child_program[c, u, a, i, b] isI edge }
-      { exact no_node_certifies_its_own_program safe }
-    }
+  exact any_parent_strictly_extends_a_sound_child[c, u, a, i, b] isI edge
+    (every_stage_has_sound_claims_and_total_trials[m, l, c, u, b] order along expands isB)
 qed
