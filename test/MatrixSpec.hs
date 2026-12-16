@@ -117,17 +117,17 @@ separate seen p q
 checkMinimum :: Assertion
 checkMinimum = do
   let reps = [q | q : _ <- Matrix.groups]
-  length reps @?= 112
+  length reps @?= 111
   forM_ [(p, q) | p : rest <- tails reps, q <- rest] $ \(p, q) ->
     assertBool (show (p, q)) (separate [] p q)
 
 checkTable :: Assertion
 checkTable = do
   let arms = [((q, b), e) | (q, (z, o)) <- IntMap.toList edges, (b, e) <- [(False, z), (True, o)]]
-  (IntMap.size edges, Matrix.machine.output) @?= (112, Halting (65, False))
+  (IntMap.size edges, Matrix.machine.output) @?= (111, Halting (83, False))
   fst (edges IntMap.! 0) @?= (True, R, 1)
-  [slot | (slot, (_, _, d)) <- arms, d < 0] @?= [(65, False)]
-  assertBool "bad matrix target" $ all (\(_, (_, _, d)) -> d >= -1 && d < 112) arms
+  [slot | (slot, (_, _, d)) <- arms, d < 0] @?= [(83, False)]
+  assertBool "bad matrix target" $ all (\(_, (_, _, d)) -> d >= -1 && d < 111) arms
   let blank = (0, 0, Set.empty)
   walk 300 Matrix.startPass blank @?= (174, register 8 8)
   walk 3000 Matrix.enter blank @?= (2674, board 8 8)
@@ -165,7 +165,7 @@ checkCover = do
       parent i r = reverse xs !! (3+60*i+r)
       needed = [0,1,2,14] ++ replicate 12 1
   x @?= 83584
-  used @?= Set.delete (2*65) (Set.fromList [0..223])
+  used @?= Set.delete (2*83) (Set.fromList [0..221])
   (q, 0, cells) @?= tape Matrix.enter (take 874 xs) 125 64 4
   drop 874 xs @?= replicate 31 3
   length (matrix 30 xs) @?= length needed

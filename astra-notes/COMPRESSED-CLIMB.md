@@ -406,7 +406,7 @@ $J^2(38)<J^7(7)=f_{\omega+2}(7)$.
 The [matrix progression](MATRIX-PROGRESSION.md) uses these same cuts
 to select both numerical calls and totality claims. It includes a PX
 program at the full limit and a proof in PX through the two-row seed.
-The [112-state matrix machine](MATRIX-MACHINE.md) implements the outer
+The [111-state matrix machine](MATRIX-MACHINE.md) implements the outer
 feedback using a fixed-index descent within each pass.
 
 [Bashicu Matrix System, version 4](https://arxiv.org/abs/2307.04606)

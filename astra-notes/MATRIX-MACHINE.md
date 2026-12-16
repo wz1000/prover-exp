@@ -3,7 +3,7 @@
 [Source](../machine/Matrix.hs) · [Tests](../test/MatrixSpec.hs) ·
 [PX recurrence](MATRIX-PROGRESSION.md#what-survives-compression)
 
-The machine has **112 working states**, two symbols and one halt arm.
+The machine has **111 working states**, two symbols and one halt arm.
 The [external argument](#from-a-single-pass-to-the-blank-machine)
 gives a running time above $F_{\Lambda+1}(F_\Lambda(12))$, with
 $\Lambda=\lim(\mathrm{BMS})$ in the short BM4 convention.
@@ -29,7 +29,7 @@ cabal test spec --test-option=--num-threads=1 --test-option=-p --test-option='/m
 Each row has a transition for 0 followed by one for 1. Each transition
 is `[write, move, target]` with rightward move +1. The initial state is
 0 and the first transition writes 1, moves right and enters 1. State
-65 on 0 halts via target −1. The drawings below run in the opposite
+83 on 0 halts via target −1. The drawings below run in the opposite
 direction to the physical tape.
 
 The address table in `groups` is a certificate. On an overlapping read,
@@ -39,13 +39,13 @@ share an instruction if those continuations can themselves share.
 The assembler checks coverage and compatibility. A missing logical
 arm still requires a tape invariant.
 
-**112 is optimal for merging these 167 phases.** On a common read,
+**111 is optimal for merging these 169 phases.** On a common read,
 a different write, a different move or a halt versus a continuation
 makes a pair incompatible. So does a pair of incompatible destinations.
 [The test](../test/MatrixSpec.hs) follows these implications, closing
-cycles without counting them as contradictions. It checks all 6,216
-pairs of the first phases in the 112 groups. Thus one representative
-per group already needs 112 distinct states. This argument applies to
+cycles without counting them as contradictions. It checks all 6,105
+pairs of the first phases in the 111 groups. Thus one representative
+per group already needs 111 distinct states. This argument applies to
 a fixed address per logical phase preserving every specified arm.
 A different tape encoding, splitting phases by their context or using
 several instructions for a transition could break this bound.
@@ -54,7 +54,7 @@ To find the groups I used Boolean variables for equality of phase
 addresses. Transitivity and the common-read conditions constrain
 them. For each read bit separately, count phases with a defined arm
 that have no earlier equivalent phase with that bit defined.
-Constrain both counts to at most 112. Classes with disjoint reads
+Constrain both counts to at most 111. Classes with disjoint reads
 can then be paired arbitrarily. Z3 found a solution. The checked
 certificate needs no solver at build time.
 
@@ -72,7 +72,7 @@ starting cell as zero.
 
 At the last checkpoint the test compares **every bit** with the list
 calculation and verifies the parent edges needed for the input-12
-comparison. The run has used all 223 nonhalting transitions. Other
+comparison. The run has used all 221 nonhalting transitions. Other
 tests exercise refill and halt on constructed tapes, compare
 individual cuts including the untouched counter and check the
 projected prefix against the actual PX `matrixCut`. These finite
@@ -181,9 +181,18 @@ with the cut.
 
 Apply the [field-loop argument](https://github.com/hzyhhzy/busy-beaver-results/blob/c4dbb7181b8401cbb8dba271fc38f9202edc08dc/bb64-65/README.md#3-the-field-loop)
 to the named [bb68 transitions](https://github.com/hzyhhzy/busy-beaver-results/blob/c4dbb7181b8401cbb8dba271fc38f9202edc08dc/bb68/kernel.txt) with this entry tape.
-Here the original `D6`, `GapRun` and distinct `NewA` and `TakeAmount`
-are retained. The argument uses even $d$, odd $T$, odd widths at
-least three, and space for padding. In more detail,
+The argument uses even $d$, odd $T$, odd widths at least three, and
+space for padding. Two fixed-length scans use the
+[64/65-state construction's sharing tricks](https://github.com/hzyhhzy/busy-beaver-results/blob/c4dbb7181b8401cbb8dba271fc38f9202edc08dc/bb64-65/README.md#4-sharing-binary-states).
+At the double zero found by `D5`, the next two bits are zero and
+one, so `Dx` skips the second zero and `D6` only sees one. At
+`TakeAmount` leave a temporary one. Both paths from `AmountRem`
+return immediately to it. At exhaustion `SeedA` keeps the one.
+Otherwise `GapRun` writes the intended zero, `Gap2` crosses the
+single separator and `NextT` enters the nonempty register. This
+preserves the number of moves and all output widths.
+
+The workspace changes as follows.
 
 1. `MakeSeam` marks $v_0$ for the end test. `D2` through `D8` count
    $d$ fields to $v_d$, materializing missing ones as width three.
@@ -361,7 +370,7 @@ $$
 
 The [published adaptive 141-state comparison](https://github.com/maxilism/busy-beaver-research/blob/c0396d03e473f79464be1397bb89949c06eae802/support/verification/adaptive-one-y-141-milestones/PROOF.md)
 uses $(\Lambda+\omega)[1]=\Lambda+2$ and $D(1)=7$, giving
-$F_{\Lambda+\omega}(1)=F_{\Lambda+1}(D(7))$. The 112-state
+$F_{\Lambda+\omega}(1)=F_{\Lambda+1}(D(7))$. The 111-state
 machine clears that reported threshold with a larger argument.
 This compares lower bounds. It leaves the actual runtimes unordered.
 

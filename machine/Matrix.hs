@@ -20,34 +20,35 @@ data Q
   | TickAfter | AmountRem | UndoB | AdvancedTest | SeedA | GapRun | UndoA | KScan | E6
   | StartB | NextT | KHold | E7 | TerminalT | E8 | TerminalLast | E9 | E10 | EndKind
   | KCross | SelectedEnd | SelectedSep | SelectedCross | ExteriorBlank | SourceOrBoot
-  | HomeMode | CreateSecond | CreateThird | PadBack | PadFirst | Tail | Join | AtField
-  | Four | Three | Two | One | AfterOne | AfterTwo | AfterThree | CheckMore | NextOrEnd
-  | Ended | Drain | JoinGap | Budget | Fuel | Fuel2 | Fuel3 | Fuel4 | HomeW
+  | HomeMode | CreateSecond | CreateThird | PadBack | PadFirst | Gap2 | Dx | Tail | Join
+  | AtField | Four | Three | Two | One | AfterOne | AfterTwo | AfterThree | CheckMore
+  | NextOrEnd | Ended | Drain | JoinGap | Budget | Fuel | Fuel2 | Fuel3 | Fuel4 | HomeW
   | Halt
   deriving stock (Enum, Bounded, Eq, Ord, Show)
 
 -- The first phases form a pairwise incompatible set.
 groups :: [[Q]]
 groups =
-  [ [TerminalT, Boot], [TerminalLast, B2], [R4, B3], [F1], [R3, B4], [F2], [SkipKEnd, B5]
-  , [R2, HPut], [Four, SourceOrBoot], [TentativeB, CreateThird, B6]
-  , [WsZero, J3, MarginWest1], [HGo], [R1], [HFind], [Three, RealSource, PadBack, B7]
-  , [TickAfter, NoP], [TakeAmount, NewA, HMore], [StampCross, WsOne], [HCheck], [RunLeft]
-  , [HeadLeft, XLast], [HSkip], [Fuel3, AtomBack, BIg, AfterThree], [Two, PadFirst, Init]
-  , [MoreFuel, UndoB], [AdvancedTest], [AmountRem], [HRight], [RunCheck], [HeadCheck]
-  , [PTake], [PPrep, HTake], [FirstErase, BIg2], [Fuel4, CheckMore], [D4], [One, Ig]
-  , [UndoA, RegularX], [KScan, Ig2], [E6], [Budget, SeedA], [GapRun], [HRestore]
-  , [WipeEven, HBare, ReturnTop], [KHold, HeadMore], [HoldLast, FuelHere], [HBack], [HW]
-  , [LengthTest], [SelectedEnd, NextOrEnd], [HomeW], [D5], [AfterOne, StartB, Fuel], [E7]
-  , [NextT, FailEnd], [NextField, HZero], [WipeOdd], [R5, Is2], [EraseAtom]
-  , [MakeSeam, Regular], [HGap2], [HGap], [R7, RestoreTip], [HDivider, Ended]
-  , [SelectedSep, Join], [D6], [Fuel2, AfterTwo], [E8], [Parity0], [HS]
-  , [SkipTwo, ExteriorBlank, HomeMode], [PStart], [F5], [PBack], [D2, F8], [LocateActive]
-  , [HWest], [N5], [R6, PWhich], [Drain], [C6], [AtField], [SelectedCross], [D7], [E9]
-  , [Parity1], [SkipThird, FinishCopy], [PNext], [F6], [D3, TickGap], [LocateActiveTest]
-  , [HPeek], [N6], [PIf], [FindEnd], [RestoreSpan], [D8], [E10], [EndKind]
-  , [PFirst, PastSep], [Tip], [PFind], [F7], [TickA, CreateSecond], [P3], [D1], [KCross]
-  , [FuseA], [Tail], [HRet], [P4], [JoinGap], [Twos]
+  [ [R7, Boot], [R4, B2], [R6, Ended], [R2, B3], [R3, Is2], [Drain], [R5, AtomBack, BIg]
+  , [TerminalT, B4], [R1], [PStart], [RunLeft], [FirstErase, BIg2], [TerminalLast, B5]
+  , [HeadLeft, XLast], [PNext], [RunCheck, ExteriorBlank], [HeadCheck], [LengthTest]
+  , [TentativeB, CreateThird, B6], [F1], [PFind], [WipeEven, ReturnTop]
+  , [SkipKEnd, HeadMore], [SkipThird, RestoreTip], [EraseAtom]
+  , [Three, RealSource, PadBack, B7], [TickAfter, NoP], [F2], [PFirst, HPut]
+  , [NextField, HomeMode], [WipeOdd], [RestoreSpan, J3], [N5], [Tip], [F5]
+  , [Two, PadFirst, Init], [MoreFuel, UndoB], [AdvancedTest], [Four, SourceOrBoot], [HGo]
+  , [PTake], [HS, HBare], [SkipTwo, FinishCopy, Dx], [StampCross, WsOne], [N6], [Tail]
+  , [HRet], [F6], [D4], [One, GapRun, Ig], [UndoA, RegularX], [KScan], [E6], [HFind]
+  , [HCheck], [HoldLast, FuelHere], [PPrep, HTake], [HDivider, HZero], [D6, PastSep]
+  , [WsZero, MarginWest1], [JoinGap], [AtField], [TakeAmount, NewA, HMore], [F7], [D5]
+  , [Parity0, Ig2], [AfterOne, Fuel, Gap2], [HomeW], [KHold, PWhich], [E7], [HSkip]
+  , [HRight], [MakeSeam, Regular], [HBack], [HW], [C6], [FuseA], [D7], [Budget]
+  , [AmountRem], [D2, F8], [Parity1], [NextT, FailEnd], [Fuel2, SeedA, AfterTwo], [PIf]
+  , [E8], [HRestore], [PBack], [HGap2], [HGap], [FindEnd], [D8], [D3, TickGap]
+  , [Fuel3, StartB, AfterThree], [P3], [E9], [LocateActive], [HWest], [D1]
+  , [TickA, CreateSecond], [Fuel4, CheckMore], [P4], [E10], [EndKind], [LocateActiveTest]
+  , [HPeek], [SelectedEnd, NextOrEnd], [Twos], [KCross], [SelectedSep, Join]
+  , [SelectedCross]
   ]
 
 index :: Q -> Int
@@ -176,10 +177,10 @@ row q = case q of
   RestoreTip -> (l1 N5, bad)
   EraseAtom -> (l0 F5, l0 EraseAtom)
   FuseA -> (r1 FailEnd, r1 FuseA)
-  D5 -> (r0 D6, l1 D4)
+  D5 -> (r0 Dx, l1 D4)
   F5 -> (l0 F6, l1 F5)
   FailEnd -> (r0 Parity0, r1 FailEnd)
-  D6 -> (r0 D6, r0 D7)
+  D6 -> (bad, r0 D7)
   F6 -> (l0 F7, l1 F5)
   Parity0 -> (l0 SkipKEnd, r1 Parity1)
   D7 -> (l0 RestoreSpan, r1 D8)
@@ -199,13 +200,13 @@ row q = case q of
   WsZero -> (l0 TakeAmount, l0 WsOne)
   NewA -> (r1 F1, bad)
   TentativeB -> (bad, r0 TickAfter)
-  TakeAmount -> (bad, l0 AmountRem)
+  TakeAmount -> (bad, l1 AmountRem)
   TickAfter -> (l0 UndoB, r1 AdvancedTest)
   AmountRem -> (r0 SeedA, r1 GapRun)
   UndoB -> (l1 UndoA, bad)
   AdvancedTest -> (r0 KScan, r1 E6)
-  SeedA -> (r1 StartB, bad)
-  GapRun -> (r0 GapRun, r1 NextT)
+  SeedA -> (bad, r1 StartB)
+  GapRun -> (bad, r0 Gap2)
   UndoA -> (bad, r0 E6)
   KScan -> (l0 KHold, r1 KScan)
   E6 -> (r0 E7, r1 E6)
@@ -230,6 +231,8 @@ row q = case q of
   CreateThird -> (l1 PadBack, bad)
   PadBack -> (bad, l1 PadFirst)
   PadFirst -> (l0 D4, bad)
+  Gap2 -> (r0 NextT, bad)
+  Dx -> (r0 D6, bad)
 
   -- Shift each separator four cells to the left
   Tail -> (r1 JoinGap, r1 AtField)
