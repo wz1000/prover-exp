@@ -209,7 +209,8 @@ $$
 The final theorem specializes to 4 and the actual `coreEntry Nil`.
 This compares **PX output values**. The [binary simulation](REFLECTION-CLOCK.md)
 turns the new answer into a lower bound on the running time of a
-68-state machine. Comparing the two binary running times remains open.
+68-state machine. An [external scan count](REFLECTION-CLOCK.md#comparison-with-our-65-state-machine)
+shows that it also outlasts our 65-state binary implementation.
 
 ### Fast-growing lower bound
 

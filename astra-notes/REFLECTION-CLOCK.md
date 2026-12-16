@@ -13,12 +13,15 @@ $$
   \mathrm{BB}(68)\ge T>\mathrm{clock}(4)>F_{\omega\cdot4+4}(4)\ge F_{\omega^2}(4).
 $$
 
+The scans also give $T<F_{\omega^2}(5)$. Our 65-state Climb
+machine finishes before this machine has written its final result.
+
 There are two parts to the argument. PX proves [the search reduction](../theories/Shared/BusyBeaver/loopclockproof.px)
 and [the fast-growing lower bounds](../theories/Shared/BusyBeaver/loopbound.px).
 The simulation of the PX recurrence by the tape is the pen-and-paper
 argument below, supported by executable tests. The blank run is far
-too long to replay. This is a lower bound for a specific construction.
-It gives no record comparison.
+too long to replay. The time comparisons concern our two constructions.
+They give no record claim.
 
 ## What the binary program keeps
 
@@ -163,6 +166,65 @@ At termination the tape contains $\mathrm{clock}(4)+9$ ones, counting
 two in the bottom marker, one in $H$ and six in $I$. Each binary step
 can increase the population by at most one. This gives the time bound
 without estimating the cost of copying.
+
+## Bounding the whole run
+
+Here are two further **external** consequences of the boundary
+transitions. Put $Y=\mathrm{clock}(4)$. Each call either adds two
+at the base or eventually adds one on its last return. All other
+rows preserve the current argument. Thus there are at most $Y-4$
+calls and as many returns, including intermediate returns to $W$
+and $R_j$. Each return belongs to exactly one completed call.
+
+At each boundary $x,h\le Y$ and $i\le5$. The only way to increase
+the current height on descent is to copy the current argument.
+During a row the head stays within $5(Y+10)$ cells. To see this,
+include the last three bits inspected on the stack, both ranks,
+the argument, a second copy of the argument, and the delimiters
+and temporary bits. No scan crosses the rest of the stack. The
+only repeated passes within a row transfer one bit of $X$ or
+delete one bit of $K$, hence at most $Y+2$ such passes. Between
+passes, each of the 110 named phases is visited at most once
+apart from its own straight scan. Counting the setup and finish
+separately therefore bounds each row by $110\cdot5(Y+10)(Y+4)$
+steps. The writer and initial reverse scan take fewer than 40.
+In particular,
+
+$$
+ T < 2000(Y+10)^3 < 2^Y .
+$$
+
+The last inequality holds at 64 and is preserved on incrementing
+$Y$. Here $Y>F_{\omega^2}(4)\ge F_4(4)\ge F_2(4)=159$.
+The [source upper bound](LOOP-REFLECTION.md#how-much-faster-can-it-be)
+gives $Y<B(4)$ for $B=F_{\omega\cdot5+1}$. Since
+$B(Y)\ge F_{\omega\cdot5}(Y)=F_{\omega\cdot4+Y}(Y)\ge F_2(Y)>2^Y$,
+
+$$
+ F_{\omega^2}(4)<T<B^2(5)\le F_{\omega\cdot5+5}(5)=F_{\omega^2}(5).
+$$
+
+### Comparison with our 65-state machine
+
+Write $D(x)=C(0,x,x)$, $r=D(4)$, $A=D^r(r)$. The
+[Climb scan count](COMPRESSED-CLIMB.md#an-upper-bound-for-our-actual-machine)
+gives $T_{65}\le19+80A^3$. Here $A\ge64$, already from
+$C(0,2,4)$, so $T_{65}<2^A$. The first block has
+$C(0,1,x)=3x+7$, whence $D(A)\ge C(0,2,A)>2^A$.
+
+Now $p(x)=C(1,0,x)=1+D(x)$ is nondecreasing, and
+$C(1,1,4)=1+p^{r+1}(r+1)>D(A)$. The first $r$ iterations
+reach at least $A$ and one more remains. Increasing height
+increases the score, and at input 4 each next stage starts above
+height 4 of the preceding stage. Consequently
+
+$$
+ T_{65}<D(A)<C(1,1,4)<Y<T .
+$$
+
+This comparison uses the extra iteration of $p$ and only elementary
+bounds on the scans. It avoids converting between the two notes'
+different fast-growing hierarchy conventions.
 
 ## Packing and reproduction
 
