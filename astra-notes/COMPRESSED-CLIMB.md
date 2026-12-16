@@ -2,7 +2,8 @@
 
 [The original reflection argument](REFLECTED-BEAVER.md) ·
 [The growing theories](../theories/Base/BusyBeaver/ladder.px) ·
-[The binary machine](../machine/Climb.hs)
+[The binary machine](../machine/Climb.hs) ·
+[Exact elimination of loop searches](LOOP-REFLECTION.md)
 
 The program introduced at stage $i+1$ beats the preceding program
 **on every numeral**. It also beats every numerical answer from an

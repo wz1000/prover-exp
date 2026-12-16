@@ -1,6 +1,7 @@
 # From a PX theorem to a Busy Beaver candidate
 
 [The 111-state machine](MATRIX-MACHINE.md) ·
+[Exact loop reflection in PX](LOOP-REFLECTION.md) ·
 [The single-call bound](MATRIX-MACHINE.md#can-the-lower-bound-be-written-as-one-fast-growing-call) ·
 [Saved comparison tables](CHAMPIONS.md)
 
@@ -268,7 +269,12 @@ implementation of a phase.
   bound if it ever found a proof of one. These experiments target
   limits on proofs of upper bounds.
 
-The open design problem is to keep a consequence of reflection that
+The [first-order loop clock](LOOP-REFLECTION.md) removes every layer
+of search in a restricted language. PX proves exact agreement with
+the exhaustive evaluator and a strict gain over Climb's reduced PX
+program. Its binary cost is open.
+
+The design problem is to keep a consequence of reflection that
 pays for its states. A concrete [next test](COMPRESSED-CLIMB.md#keeping-one-more-proof-on-the-tape)
 is to specialize one family of certified competitors into tape operations,
 prove the comparison for different input sizes and charge for the
