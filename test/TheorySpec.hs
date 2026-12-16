@@ -932,6 +932,8 @@ tests =
             "taking_a_larger_right_loop_preserves_the_left_bound"
         , rests theories "theories/Shared/BusyBeaver/choicecatalog.px"
             "the_permanent_leader_wins_at_every_height_after_the_cutoff"
+        , rests theories "theories/Shared/BusyBeaver/choicetrials.px"
+            "the_counter_maximizes_all_late_powers"
         , rests theories "theories/Shared/BusyBeaver/looptower.px"
             "one_rising_map_escapes_all_finite_loop_languages"
         , testCase "successive loop stages at zero" $ do

@@ -1,0 +1,179 @@
+import choicecatalog
+
+def powerGuest = fun job request -> case job of { (g :: p) :: i ->
+  case request of { t :: n -> runChoice ((g :: p) :: Tree :: t) i n } }
+
+notation powerFamily(g, p, i) :=
+  Clo [(g :: p) :: i] code[request, job](powerGuest job request)
+
+define powerBest(g, p, ts, i, n, x) :=
+  tick(x) /\ byTick(n, x)
+    /\ (forall t y. oneOf(t, ts) -> returns3(runChoice, candidate(g, p, t), i, n, y)
+                   -> tick(y) -> byTick(y, x))
+    /\ (exists t. oneOf(t, ts) /\ returns3(runChoice, candidate(g, p, t), i, n, x))
+
+theorem scoring_selects_one_of_its_arguments :
+  forall b v. tick(v) -> forall z. returns2(withScore, b, v, z) -> z = v \/ z = b
+proof
+  intro b v isV
+  cases less_always_returns[v, b] as [flag tested]
+  by_cases flag = True as yes
+  { rewrite yes in tested
+    have higher : returns2(withScore, b, v, v) { evaluate }
+    intro z scored left exact evaluates_one_value scored higher
+  }
+  { have lower : returns2(withScore, b, v, b) { evaluate }
+    intro z scored right exact evaluates_one_value scored lower
+  }
+qed
+
+theorem a_trial_score_is_the_input_or_a_real_result :
+  forall ts g n. tick(n) ->
+    (forall t. oneOf(t, ts) -> exists y. returns1(g, t :: n, y) /\ tick(y)) ->
+    exists z. returns3(trials, g, ts, n, z) /\ trialBound(g, ts, n, z)
+      /\ (z = n \/ (exists t. oneOf(t, ts) /\ returns1(g, t :: n, z)))
+proof
+  intro ts
+  induction ts as item rest forItem ih
+  { intro g n isN total
+    have run : returns3(trials, g, ts, n, n) {
+      cases tick_cases isN as [prev eq valid]
+      { rewrite h evaluate } { rewrite eq evaluate }
+    }
+    exists n split { exact run }
+    { split
+      { split { exact isN }
+        { split { intro valid left reflexivity }
+          { intro t y found cases found as [fuel test] symex test depth 5 opaque member }
+        }
+      }
+      { left reflexivity }
+    }
+  }
+  { intro g n isN total
+    have tail : forall t. oneOf(t, rest) -> exists y. returns1(g, t :: n, y) /\ tick(y) {
+      intro t found exact total[t] (what_is_among_the_rest_is_among[t, item, rest] found)
+    }
+    cases ih isN tail as [b ran bound source]
+    cases bound as [isB atLeast covers]
+    cases total[item] the_first_is_among[item, rest] as [v value isV]
+    cases value as [fuel call] symex call depth 1
+    cases scoring_keeps_the_old_and_new_bounds[b, v] isB as [z score isZ old fresh]
+    have result : returns1(g, item :: n, v) { evaluate }
+    exists z split { evaluate }
+    { split
+      { split { exact isZ }
+        { split { intro valid exact ticks_compose isN isB isZ (atLeast isN) old }
+          { intro t y found guest isY
+            by_cases t = item as same
+            { rewrite same in guest rewrite (evaluates_one_value guest result) exact fresh isV }
+            { have later := what_is_among_is_the_first_or_among_the_rest found same
+              exact ticks_compose isY isB isZ (covers later guest isY) old }
+          }
+        }
+      }
+      { cases (scoring_selects_one_of_its_arguments[b, v] isV) score
+        { rewrite h
+          right exists item split { exact the_first_is_among[item, rest] } { exact result }
+        }
+        { rewrite h
+          cases source as [w present hit]
+          { left assumption }
+          { right exists w split { exact what_is_among_the_rest_is_among[w, item, rest] present } { exact hit } }
+        }
+      }
+    }
+  }
+qed
+
+theorem testing_a_power_is_running_one_fixed_program :
+  forall g p t i n y. returns3(runChoice, candidate(g, p, t), i, n, y)
+    -> returns1(powerFamily(g, p, i), t :: n, y)
+proof
+  intro g p t i n y ran evaluate
+qed
+
+theorem racing_powers_selects_a_fixed_program :
+  forall g p k h ts i n. choiceTier(g, p, k, h, ts) -> tick(i) -> tick(n)
+    -> exists x. returns3(trials, powerFamily(g, p, i), ts, n, x) /\ powerBest(g, p, ts, i, n, x)
+proof
+  intro g p k h ts i n tier isI isN
+  cases tier as [safe bound w present witness]
+  have powers : forall t. oneOf(t, ts) -> exists y.
+      returns3(runChoice, candidate(g, p, t), i, n, y) /\ tick(y) /\ byTick(n, y) {
+    intro t listed
+    cases bound[t] listed as [good le]
+    exact (every_repetition_stays_above_the_cutoff[i] isI) first_tick good isN (zero_is_an_available_cutoff isN)
+  }
+  have total : forall t. oneOf(t, ts) -> exists y.
+      returns1(powerFamily(g, p, i), t :: n, y) /\ tick(y) {
+    intro t listed
+    cases powers[t] listed as [y ran isY later]
+    exists y split { exact testing_a_power_is_running_one_fixed_program ran } { exact isY }
+  }
+  cases a_trial_score_is_the_input_or_a_real_result isN total as [x race limits source]
+  cases limits as [isX after covers]
+  exists x split { exact race }
+  { split { exact isX }
+    { split { exact after isN }
+      { split
+        { intro t y found ran isY exact covers found (testing_a_power_is_running_one_fixed_program ran) isY }
+        { cases source as [t found selected]
+          { cases powers[w] present as [y ran isY later]
+            have high := covers present (testing_a_power_is_running_one_fixed_program ran) isY
+            rewrite source1 in high
+            exists w split { exact present }
+            { rewrite source1 rewrite (matching_numerical_bounds_give_equality isY isN high later) in ran exact ran }
+          }
+          { cases powers[t] found as [y ran isY later]
+            exists t split { exact found }
+            { rewrite (evaluates_one_value selected (testing_a_power_is_running_one_fixed_program ran)) exact ran }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem a_power_maximum_is_unique :
+  forall g p ts i n x y. powerBest(g, p, ts, i, n, x) -> powerBest(g, p, ts, i, n, y) -> x = y
+proof
+  intro g p ts i n x y first second
+  cases first as [isX later upperX a foundA ranA]
+  cases second as [isY after upperY b foundB ranB]
+  exact matching_numerical_bounds_give_equality isX isY (upperY foundA ranA isX) (upperX foundB ranB isY)
+qed
+
+theorem the_counter_maximizes_all_late_powers :
+  forall g p k h ts i n. choiceTier(g, p, k, h, ts) -> tick(k) -> tick(i) -> tick(n)
+    -> byTick(k, n) -> exists x.
+      returns3(runChoice, champion(g, p, h), i, n, x) /\ powerBest(g, p, ts, i, n, x)
+proof
+  intro g p k h ts i n tier isK isI isN late
+  cases tier as [safe bound w present witness]
+  have sameI : byTick(i, i) { left reflexivity }
+  have sameN : byTick(n, n) { left reflexivity }
+  cases (comparing_repetitions_after_a_cutoff[i] isI) first_tick witness isI isN isN
+    (zero_is_an_available_cutoff isN) sameI sameN as [x y compact isX later real isY after reaches]
+  have upper : forall t z. oneOf(t, ts) -> returns3(runChoice, candidate(g, p, t), i, n, z)
+      -> tick(z) -> byTick(z, x) {
+    intro t z found ran isZ
+    cases bound[t] found as [good order]
+    cases (comparing_repetitions_after_a_cutoff[i] isI) isK order isI isN isN late sameI sameN
+      as [a b lo isA up hi isB further le]
+    rewrite (evaluates_one_value lo ran) in le
+    rewrite (evaluates_one_value hi compact) in le exact le
+  }
+  exists x split { exact compact }
+  { split { exact isX }
+    { split { exact later }
+      { split { exact upper }
+        { exists w split { exact present }
+          { rewrite (matching_numerical_bounds_give_equality isY isX (upper present real isY) reaches) in real
+            exact real
+          }
+        }
+      }
+    }
+  }
+qed
