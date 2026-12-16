@@ -1,6 +1,9 @@
 module MatrixSpec (tests) where
 
 import Control.Monad (forM_)
+import Control.Monad.ST (ST, runST)
+import Data.Array (Array, bounds, listArray, (!))
+import Data.Array.ST (STUArray, getAssocs, newArray, readArray, writeArray)
 import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as Set
 import Data.List (intercalate, tails)
@@ -132,6 +135,43 @@ checkTable = do
   (steps, next) @?= (8080, register 64 4)
   walk 5000000 Matrix.enter next @?= (4913980, board 64 4)
 
+-- Replay every instruction using a bounded tape up to the first cover.
+replayCover :: Int -> (Int, Int, Set.IntSet, Set.IntSet)
+replayCover limit = runST $ do
+  cells <- newArray (-1024, 90000) 0 :: ST s (STUArray s Int Int)
+  used <- newArray (bounds arms) False :: ST s (STUArray s Int Bool)
+  let go !n !q !x
+        | n == 0 || q < 0 = do
+            tapeBits <- getAssocs cells
+            visits <- getAssocs used
+            pure (q, x, Set.fromList [x-i | (i, 1) <- tapeBits],
+                        Set.fromList [i | (i, True) <- visits])
+        | otherwise = do
+            b <- readArray cells x
+            let i = 2*q+b
+                (w, d, target) = arms ! i
+            writeArray used i True
+            writeArray cells x (fromEnum w)
+            go (n-1) target (if d == R then x+1 else x-1)
+  go limit 0 0
+  where
+    arms :: Array Int Edge
+    arms = listArray (0, 2*IntMap.size edges-1) [e | (z, o) <- IntMap.elems edges, e <- [z,o]]
+
+checkCover :: Assertion
+checkCover = do
+  let xs = iterate (cut 30) (seed 30) !! 14
+      (q, x, cells, used) = replayCover 1171235980
+      parent i r = reverse xs !! (3+60*i+r)
+      needed = [0,1,2,14] ++ replicate 12 1
+  x @?= 83584
+  used @?= Set.delete (2*65) (Set.fromList [0..223])
+  (q, 0, cells) @?= tape Matrix.enter (take 874 xs) 125 64 4
+  drop 874 xs @?= replicate 31 3
+  length (matrix 30 xs) @?= length needed
+  forM_ (zip [0..] needed) $ \(j, height) ->
+    forM_ [0 .. height-1] $ \r -> parent j r @?= 65
+
 checkFeedback :: Assertion
 checkFeedback = do
   forM_ [8,12,16,20] $ \w -> do
@@ -166,6 +206,7 @@ tests = testGroup "matrix feedback"
   [ testCase "each slot rewrite contains the raw PX cut" checkSlots
   , testCase "minimum under phase merging" checkMinimum
   , testCase "packed table and two seeds from blank" checkTable
+  , testCase "reach the height 30 ancestor cover from blank" checkCover
   , testCase "print, replenish, decrement and halt" checkFeedback
   , testCase "binary field cuts, padding and gap accounting" checkRewrite
   ]

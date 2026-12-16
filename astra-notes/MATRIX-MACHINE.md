@@ -54,11 +54,25 @@ Constrain both counts to at most 112. Classes with disjoint reads
 can then be paired arbitrarily. Z3 found a solution. The checked
 certificate needs no solver at build time.
 
-The tests replay both initial seeds, the second at step 4,922,060.
-They exercise refill and halt on constructed tapes and compare
-complete cut boundaries, including the untouched counter, against a
-list calculation. They also compare the projected prefix with the
-actual PX `matrixCut`. These finite checks do not prove halting.
+The replay test runs every transition on a bounded tape with checked
+array accesses. Positions use the physical direction and count the
+starting cell as zero.
+
+| Steps from blank | Head | Contents |
+| ---: | ---: | --- |
+| 174 | 16 | Two registers of eight ones |
+| 2,674 | 64 | Height 2, two fields, gap 29, fuel 8 |
+| 8,080 | 68 | New width 64, fuel 4 |
+| 4,922,060 | 2,300 | Height 30, thirty fields, gap 253 |
+| 1,171,235,980 | 83,584 | After fourteen positive cuts, 874 fields, gap 125 |
+
+At the last checkpoint the test compares **every bit** with the list
+calculation and verifies the parent edges needed for the input-12
+comparison. The run has used all 223 nonhalting transitions. Other
+tests exercise refill and halt on constructed tapes, compare
+individual cuts including the untouched counter and check the
+projected prefix against the actual PX `matrixCut`. These finite
+checks do not prove halting.
 
 ## Sources
 
