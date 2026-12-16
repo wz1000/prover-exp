@@ -1,0 +1,149 @@
+import choiceshift
+import loopseed
+
+def pairedLeaf = fun pair n -> case pair of { a :: b ->
+  let r = a n in S :: runLoops (b :: Height :: 0) r r }
+
+notation composeLeaves(a, b) := Clo [a :: b] code[n, pair](pairedLeaf pair n)
+
+define implementsLabel(g, t, p) :=
+  risingMap(p) /\ (forall n x. tick(n) -> returns1(p, n, x) -> returns1(g, t :: n, x))
+
+theorem a_label_can_be_replaced_by_its_implementation :
+  forall g u xs t p. returns1(atomsOf, u, xs) -> oneOf(t, xs) -> implementsLabel(g, t, p)
+    -> soundChoice(candidate(g, Nil, t)) /\ sameSteps(candidate(g, Nil, t), fullLoop(p, 0))
+proof
+  intro g u xs t p leaves found matches
+  cases matches as [good row]
+  cases good as [rises mono]
+  have cut := a_zero_height_program_is_a_leaf leaves found
+  have label : returns2(chooseLabel, Nil, Tree :: t, t) { evaluate }
+  split
+  { have order : leafOrder(g, 0, t, t) {
+      intro n m isN isM early le
+      cases rises[n] isN as [x ran isX up]
+      cases rises[m] isM as [y called isY later]
+      exists x y split { exact row isN ran }
+      { split { exact isX } { split { exact up } { split { exact row isM called }
+        { split { exact isY } { split { exact later } { exact mono isN isM le ran called } } }
+      } } }
+    }
+    exact comparing_leaves_after_a_cutoff cut label cut label order
+  }
+  { intro n isN
+    cases rises[n] isN as [x ran isX up]
+    have empty : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+    exists x split { exact a_choice_leaf_runs_the_named_program cut label (row isN ran) isX up }
+    { exact an_empty_loop_calls_the_seed empty ran isX up }
+  }
+qed
+
+theorem the_stock_program_compiles_to_one_call_and_one_iteration :
+  forall g a b. sameSteps(candidate(g, Nil, A), fullLoop(a, 0))
+    -> sameSteps(candidate(g, Nil, B), fullLoop(b, 0)) -> risingMap(a)
+    -> agreesOnNumbers(stockMap(candidate(g, Nil, A :: B)), composeLeaves(a, b))
+proof
+  intro g a b leftSteps rightSteps good n x isN ran
+  cases leftSteps[n] isN as [r first second]
+  cases first as [start isR up more]
+  cases second as [call valid after again]
+  cases good as [rises mono]
+  cases rises[n] isN as [s actual isS gain]
+  have empty : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+  cases an_empty_loop_calls_the_seed empty actual isS gain as [test num increase next]
+  rewrite (evaluates_one_value test call) in actual
+  cases (matching_steps_give_matching_iterations[r] isR) rightSteps isR as [z slow fast isZ le]
+  have cut : returns1(splitLoop, Tree :: (A :: B), (Tree :: A) :: (Tree :: B)) { evaluate }
+  cases feeding_a_choice_once isN cut first slow isZ le as [once number grows step]
+  have old : returns1(stockMap(candidate(g, Nil, A :: B)), n, S :: z) { evaluate }
+  rewrite (evaluates_one_value ran old)
+  cases actual as [fuel value] symex value depth 1 evaluate
+qed
+
+theorem replacing_the_counter_seed_preserves_the_bound :
+  forall f p q. withinOne(f, loopLeader(p)) -> risingMap(p) -> agreesOnNumbers(p, q)
+    -> withinOne(f, loopLeader(q))
+proof
+  intro f p q close good same
+  cases close as [valid safe low high]
+  have equal : agreesOnNumbers(loopLeader(p), loopLeader(q)) {
+    intro n x isN ran
+    cases equivalent_leaves_give_the_same_counter_result good same isN isN as [z fast slow]
+    have old : returns1(loopLeader(p), n, S :: z) { evaluate }
+    rewrite (evaluates_one_value ran old) evaluate
+  }
+  cases a_rising_map_transfers_to_an_equivalent_program safe equal as [rises back]
+  split { exact valid } { split { exact rises }
+    { split
+      { intro n x y isN one two exact low isN one (back isN two) }
+      { intro n y z isN one two exact high isN (back isN one) two }
+    }
+  }
+qed
+
+theorem two_implementations_remove_the_search_and_the_labels :
+  forall g a b. implementsLabel(g, A, a) -> implementsLabel(g, B, b)
+    -> withinOne(mixedLeader(g, Nil, A :: B), loopLeader(composeLeaves(a, b)))
+proof
+  intro g a b leftRow rightRow
+  have leaves : returns1(atomsOf, A :: B, [A, B]) { evaluate }
+  have inA : oneOf(A, [A, B]) { evaluate }
+  have inB : oneOf(B, [A, B]) { evaluate }
+  cases a_label_can_be_replaced_by_its_implementation leaves inA leftRow as [safeA first]
+  cases a_label_can_be_replaced_by_its_implementation leaves inB rightRow as [safeB second]
+  have valid : validChoices(g, Nil, [A, B]) {
+    intro t found
+    by_cases t = A as isA
+    { rewrite isA exact safeA }
+    { have rest := what_is_among_is_the_first_or_among_the_rest found isA
+      by_cases t = B as isB
+      { rewrite isB exact safeB }
+      { exfalso exact nothing_is_among_none (what_is_among_is_the_first_or_among_the_rest rest isB) }
+    }
+  }
+  have rivals : twoRivals(g, Nil, A, B) {
+    split { evaluate } { exists [A, B] split { exact leaves } { exact valid } }
+  }
+  cases every_nontrivial_stock_beats_all_its_labels leaves valid as [safe bound]
+  cases a_safe_tree_can_seed_a_height_counter safe as [rises same]
+  cases leftRow as [good row]
+  exact replacing_the_counter_seed_preserves_the_bound
+    (a_single_stock_jump_sits_between_adjacent_mixed_jumps rivals) rises
+    (the_stock_program_compiles_to_one_call_and_one_iteration first second good)
+qed
+
+def twoRecords = fun guests request -> case guests of { f :: g -> case request of
+  { A :: n -> recordScore f n
+  ; B :: n -> recordScore g n } }
+
+notation recordRows(f, g) := Clo [f :: g] code[request, guests](twoRecords guests request)
+notation recordRace(f, g) := mixedLeader(recordRows(f, g), Nil, A :: B)
+notation pairedJump(f, g) := loopLeader(composeLeaves(recordOf(f), recordOf(g)))
+
+theorem two_total_guests_suffice_even_when_the_search_calls_wrappers :
+  forall f g v w. runsOnNumbers(f) -> runsOnNumbers(g) -> agreesOnNumbers(f, v) -> agreesOnNumbers(g, w)
+    -> withinOne(recordRace(v, w), pairedJump(f, g))
+proof
+  intro f g v w totalF totalG leftEq rightEq
+  have goodF := recording_a_total_guest_gives_a_rising_map totalF
+  have goodG := recording_a_total_guest_gives_a_rising_map totalG
+  have leftRow : implementsLabel(recordRows(v, w), A, recordOf(f)) {
+    split { exact goodF }
+    { intro n x isN ran
+      cases (running_a_guest_without_its_wrapper_keeps_each_record[n] isN) totalF leftEq
+        as [z raw checked isZ]
+      have old : returns1(recordOf(f), n, z) { evaluate }
+      rewrite (evaluates_one_value ran old) evaluate
+    }
+  }
+  have rightRow : implementsLabel(recordRows(v, w), B, recordOf(g)) {
+    split { exact goodG }
+    { intro n x isN ran
+      cases (running_a_guest_without_its_wrapper_keeps_each_record[n] isN) totalG rightEq
+        as [z raw checked isZ]
+      have old : returns1(recordOf(g), n, z) { evaluate }
+      rewrite (evaluates_one_value ran old) evaluate
+    }
+  }
+  exact two_implementations_remove_the_search_and_the_labels leftRow rightRow
+qed

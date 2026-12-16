@@ -988,6 +988,38 @@ tests =
             "one_extra_level_suffices_for_two_rivals"
         , rests theories "theories/Shared/BusyBeaver/choiceshift.px"
             "one_extra_input_also_covers_the_limit_of_the_competition"
+        , rests theories "theories/Shared/BusyBeaver/choicepair.px"
+            "two_total_guests_suffice_even_when_the_search_calls_wrappers"
+        , testCase "two recorded guests stay within one input across stages" $ do
+            driver <- theories "theories/Shared/BusyBeaver/choicepair.px"
+            let call = Recheck.answer ticketBudget
+                run name = call (driver.context.globals Map.! name)
+                succGuest = driver.context.globals Map.! "firstScore"
+                mixed name = do
+                  rows <- run "twoRecords" (identity :. succGuest)
+                  run name ((rows :. Nil) :. "A" :. "B")
+                pair = do
+                  a <- run "recordScore" identity
+                  b <- run "recordScore" succGuest
+                  run "pairedLeaf" (a :. b)
+                score h n = mixed "mixedScore" >>= (\f -> call f (numeral h)) >>= (\f -> call f (numeral n))
+                searched i = do
+                  start <- mixed "mixedJump"
+                  tower <- run "searchStage" (Nil :. start)
+                  stage <- call tower (numeral i)
+                  call stage Zero
+                fast i = do
+                  start <- pair >>= run "loopJump"
+                  tower <- run "loopStage" start
+                  stage <- call tower (numeral i)
+                  call stage Zero
+            forM_ [0 .. 3] $ \n -> do
+              score 0 n @?= Right (numeral (n+2))
+              (pair >>= (\f -> call f (numeral n))) @?= Right (numeral (3*n+4))
+              score 1 n @?= Right (numeral (3*n+7))
+              searched n @?= Right (numeral (n+3))
+              fast n @?= Right (numeral (n+5))
+            (mixed "mixedJump" >>= (\f -> call f (numeral 1))) @?= Right (numeral 11)
         , rests theories "theories/Shared/BusyBeaver/choicelift.px"
             "the_schedule_extends_even_the_tied_winning_leaves"
         , rests theories "theories/Shared/BusyBeaver/choiceminimum.px"
