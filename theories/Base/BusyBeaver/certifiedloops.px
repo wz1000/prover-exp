@@ -1,0 +1,43 @@
+import progression
+import ../../Shared/BusyBeaver/loopseed
+
+def checkedLoops = fun request n ->
+  case request of { u :: h :: t ->
+    let trial = Clo [h] (App (App (Quote underHypothesis) (Var 1)) (Var 0)) in
+    let guest = Clo [trial :: t] (App (App (Quote invokeRow) (Var 1)) (Var 0)) in
+    searchedLoops (u :: guest) n }
+
+theorem a_licensed_program_can_replace_its_own_proof_at_every_leaf :
+  forall h f ps d. holdsHere(h) -> licensedUnder(h, f, ps, d) ->
+    runsOnNumbers(f) /\ agreesOnNumbers(f, rowFunction(stage(h), f :: ps :: d))
+proof
+  intro h f ps d valid permit
+  split
+  { intro n isN exact (totality_under_a_true_hypothesis valid permit)[n] }
+  { apply a_row_running_a_program_agrees_on_numbers
+    intro x y value exact a_program_proved_total_under_the_hypothesis_runs permit value
+  }
+qed
+
+theorem compiling_a_certified_guest_removes_the_checker_and_all_loop_searches :
+  forall h f ps d u. holdsHere(h) -> licensedUnder(h, f, ps, d) ->
+    risingMap(recordOf(f)) /\ escapesLoops(recordOf(f), loopLimitOf(recordOf(f)))
+      /\ (forall n. tick(n) -> exists z.
+          returns2(compiledLoops, f, n, z)
+          /\ returns2(checkedLoops, u :: h :: f :: ps :: d, n, z)
+          /\ tick(z) /\ (forall y. returns1(f, n, y) -> tick(y) -> before(y, z)))
+proof
+  intro h f ps d u valid permit
+  cases a_licensed_program_can_replace_its_own_proof_at_every_leaf valid permit as [total same]
+  have good := recording_a_total_guest_gives_a_rising_map total
+  cases one_rising_map_escapes_all_finite_loop_languages good as [rises escapes]
+  split { exact good }
+  { split { exact escapes }
+    { intro n isN
+      cases loop_compilation_for_arbitrary_total_guests[f, rowFunction(stage(h), f :: ps :: d), u, n]
+        total same isN as [z fast slow isZ larger]
+      exists z split { exact fast }
+      { split { evaluate } { split { exact isZ } { exact larger } } }
+    }
+  }
+qed

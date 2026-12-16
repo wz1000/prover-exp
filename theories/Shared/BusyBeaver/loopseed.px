@@ -1,0 +1,199 @@
+import loopcompiler
+
+def rec recordScore = fun f n ->
+  let prior = case n of { S :: j -> recordScore f j ; _ -> 0 } in
+  S :: withScore prior (f n)
+
+notation recordOf(f) := Clo [f] code[n, f](recordScore f n)
+
+define runsOnNumbers(f) := forall n. tick(n) -> exists y. returns1(f, n, y)
+
+define recordResult(f, n, z) :=
+  returns2(recordScore, f, n, z) /\ tick(z) /\ before(n, z)
+    /\ (forall y. returns1(f, n, y) -> tick(y) -> before(y, z))
+    /\ (forall i w. tick(i) -> byTick(i, n) -> returns2(recordScore, f, i, w) -> tick(w) /\ byTick(w, z))
+
+theorem the_record_covers_every_earlier_input :
+  forall n. tick(n) -> forall f. runsOnNumbers(f) -> exists z. recordResult(f, n, z)
+proof
+  intro n
+  induction n as tag rest forTag ih
+  { intro isN f total
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    cases total[0] first_tick as [ans value]
+    cases scoring_keeps_the_old_and_new_bounds[0, ans] first_tick as [best score valid old fresh]
+    cases value as [cost call] symex call depth 1
+    have initial : returns2(recordScore, f, 0, S :: best) { evaluate }
+    exists (S :: best) split { exact initial }
+    { split { exact next_tick valid }
+      { split { exact through_then_before first_tick valid old }
+        { split
+          { intro result ran number
+            rewrite (evaluates_one_value ran value) in number
+            rewrite (evaluates_one_value ran value)
+            exact through_then_before number valid (fresh number)
+          }
+          { intro i w isI le ran
+            cases le as [d lt]
+            { rewrite le1 in ran rewrite (evaluates_one_value ran initial)
+              split { exact next_tick valid } { left reflexivity } }
+            { exfalso apply none_before_zero[i] exists d exact lt }
+          }
+        }
+      }
+    }
+  }
+  { intro isN f total
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) total as [last previous isLast up covers history]
+    cases total[S :: rest] isN as [ans value]
+    cases scoring_keeps_the_old_and_new_bounds[last, ans] isLast as [best score valid old fresh]
+    cases value as [cost call] symex call depth 1
+    have next : returns2(recordScore, f, S :: rest, S :: best) { evaluate }
+    exists (S :: best) split { exact next }
+    { split { exact next_tick valid }
+      { split
+        { have high := below_then_no_greater prior isLast valid up old
+          exact through_then_before isN valid (after_what_is_before prior valid high)
+        }
+        { split
+          { intro result ran number
+            rewrite (evaluates_one_value ran value) in number
+            rewrite (evaluates_one_value ran value)
+            exact through_then_before number valid (fresh number)
+          }
+          { intro i w isI le ran
+            cases le as [d lt]
+            { rewrite le1 in ran rewrite (evaluates_one_value ran next)
+              split { exact next_tick valid } { left reflexivity } }
+            { have smaller : before(i, S :: rest) { exists d exact lt }
+              have room := before_a_successor isI prior smaller
+              cases history isI room ran as [number within]
+              split { exact number }
+              { right exact through_then_before number valid (ticks_compose number isLast valid within old) }
+            }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem recording_a_total_guest_gives_a_rising_map :
+  forall f. runsOnNumbers(f) -> risingMap(recordOf(f))
+proof
+  intro f total
+  split
+  { intro n isN
+    cases (the_record_covers_every_earlier_input[n] isN) total as [z ran isZ up covers history]
+    exists z split { evaluate } { split { exact isZ } { exact up } }
+  }
+  { intro n m x y isN isM order low high
+    cases (the_record_covers_every_earlier_input[n] isN) total as [a first isA up old past]
+    cases (the_record_covers_every_earlier_input[m] isM) total as [b second isB grows covers history]
+    have one : returns1(recordOf(f), n, a) { evaluate }
+    have two : returns1(recordOf(f), m, b) { evaluate }
+    rewrite (evaluates_one_value low one)
+    rewrite (evaluates_one_value high two)
+    cases history isN order first as [number le]
+    exact le
+  }
+qed
+
+theorem running_a_guest_without_its_wrapper_keeps_each_record :
+  forall n. tick(n) -> forall f g. runsOnNumbers(f) -> agreesOnNumbers(f, g)
+    -> exists z. returns2(recordScore, f, n, z) /\ returns2(recordScore, g, n, z) /\ tick(z)
+proof
+  intro n
+  induction n as tag rest forTag ih
+  { intro isN f g total same
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    cases total[0] first_tick as [ans value]
+    have second := same first_tick value
+    cases scoring_keeps_the_old_and_new_bounds[0, ans] first_tick as [best score valid old fresh]
+    cases value as [cost call] symex call depth 1
+    cases second as [cost2 call2] symex call2 depth 1
+    exists (S :: best) split { evaluate } { split { evaluate } { exact next_tick valid } }
+  }
+  { intro isN f g total same
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) total same as [last previous other isLast]
+    cases total[S :: rest] isN as [ans value]
+    have second := same isN value
+    cases scoring_keeps_the_old_and_new_bounds[last, ans] isLast as [best score valid old fresh]
+    cases value as [cost call] symex call depth 1
+    cases second as [cost2 call2] symex call2 depth 1
+    exists (S :: best) split { evaluate } { split { evaluate } { exact next_tick valid } }
+  }
+qed
+
+theorem equal_guests_are_interchangeable_below_all_searches :
+  forall f g. runsOnNumbers(f) -> agreesOnNumbers(f, g) ->
+    risingMap(recordOf(f)) /\ agreesOnNumbers(recordOf(f), recordOf(g))
+proof
+  intro f g total same
+  split { exact recording_a_total_guest_gives_a_rising_map total }
+  { intro n z isN called
+    cases (running_a_guest_without_its_wrapper_keeps_each_record[n] isN) total same
+      as [a one two isA]
+    have first : returns1(recordOf(f), n, a) { evaluate }
+    rewrite (evaluates_one_value called first)
+    evaluate
+  }
+qed
+
+def compiledLoops = fun f n ->
+  loopLimit (Clo [f] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+
+def searchedLoops = fun ug n -> case ug of { u :: g ->
+  searchLimit (u :: Clo [g] (App (App (Quote recordScore) (Var 1)) (Var 0))) n }
+
+theorem loop_compilation_for_arbitrary_total_guests :
+  forall f g u n. runsOnNumbers(f) -> agreesOnNumbers(f, g) -> tick(n) -> exists z.
+    returns2(compiledLoops, f, n, z) /\ returns2(searchedLoops, u :: g, n, z) /\ tick(z)
+    /\ (forall y. returns1(f, n, y) -> tick(y) -> before(y, z))
+proof
+  intro f g u n total same isN
+  cases equal_guests_are_interchangeable_below_all_searches total same as [good equal]
+  cases the_compiled_limit_matches_the_fully_exhaustive_one[recordOf(f), recordOf(g), u, n] good equal isN
+    as [z fast slow isZ]
+  have zero : returns2(loopStage, recordOf(f), 0, recordOf(f)) { evaluate }
+  have low : byTick(0, n) {
+    cases tick_comparison first_tick isN as [amount proofN]
+    { left exact h } { right exists amount exact proofN }
+    { exfalso apply none_before_zero[n] exists amount exact proofN }
+  }
+  have leaf : shortAt(Nil, 0, Nil) { exists [Nil] split { evaluate } { evaluate } }
+  cases the_limit_beats_each_finite_loop_at_its_original_price good first_tick zero isN low
+    (a_short_packet_stays_short first_tick isN low leaf) as [a b step computed isB larger]
+  cases step as [call isA grows more]
+  cases (the_record_covers_every_earlier_input[n] isN) total as [r ran isR up beats history]
+  have base : returns1(recordOf(f), n, r) { evaluate }
+  have empty : returns1(splitLoop, Tree :: Nil, Nil) { evaluate }
+  cases an_empty_loop_calls_the_seed empty base isR up as [bare valid after law]
+  rewrite (evaluates_one_value call bare) in larger
+  have asUnary : returns1(loopLimitOf(recordOf(f)), n, z) { evaluate }
+  rewrite (evaluates_one_value computed asUnary) in larger
+  exists z split { evaluate }
+  { split { evaluate }
+    { split { exact isZ }
+      { intro y actual isY
+        exact ticks_chain isZ isY isR (beats actual isY) larger }
+    }
+  }
+qed
+
+def invokeRow = fun gt n -> case gt of { g :: t -> g (t :: n) }
+
+notation rowFunction(g, t) := Clo [g :: t] code[n, gt](invokeRow gt n)
+
+theorem a_row_running_a_program_agrees_on_numbers :
+  forall g t f. (forall x y. returns1(f, x, y) -> returns1(g, t :: x, y))
+    -> agreesOnNumbers(f, rowFunction(g, t))
+proof
+  intro g t f runs n z isN value
+  cases runs value as [fuel call] symex call depth 1
+  evaluate
+qed

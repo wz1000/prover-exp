@@ -130,14 +130,14 @@ qed
 
 theorem the_compiled_limit_matches_the_fully_exhaustive_one :
   forall p q u n. risingMap(p) -> agreesOnNumbers(p, q) -> tick(n) ->
-    exists z. returns1(loopLimitOf(p), n, z) /\ returns2(searchLimit, u :: q, n, z) /\ tick(z)
+    exists z. returns2(loopLimit, p, n, z) /\ returns2(searchLimit, u :: q, n, z) /\ tick(z)
 proof
   intro p q u n good same isN
   cases (compiling_every_search_in_a_finite_stage[S :: n] (next_tick isN))[p, q, u] good same
     as [a b built searched valid equal]
   cases valid as [rises mono]
   cases rises[n] isN as [z called isZ grows]
-  exists z split { exact the_limit_runs_the_stage_after_its_argument built called }
+  exists z split { cases called as [cost ran] symex ran depth 1 evaluate }
   { have actual := equal isN called
     cases actual as [fuel call] symex call depth 1
     split { evaluate } { exact isZ }

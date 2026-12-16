@@ -955,6 +955,8 @@ tests =
             forM_ [(0, 5, 6), (1, 1, 6), (2, 0, 3), (3, 0, 4)] $ \(i, n, answer) -> do
               at "loopStage" seed i n @?= Right (numeral answer)
               at "searchStage" (Nil :. seed) i n @?= Right (numeral answer)
+        , rests theories "theories/Shared/BusyBeaver/loopseed.px"
+            "a_row_running_a_program_agrees_on_numbers"
         , rests theories "theories/Shared/BusyBeaver/erasure.px"
             "a_faster_program_simulates_every_lower_index"
         , rests theories "theories/Shared/BusyBeaver/coregrowth.px"
@@ -1136,6 +1138,24 @@ tests =
             "level_zero_challenges_execute_their_own_answer_many_more_times"
         , rests theories "theories/Base/BusyBeaver/progression.px"
             "the_next_stage_executes_the_new_program"
+        , rests theories "theories/Base/BusyBeaver/certifiedloops.px"
+            "compiling_a_certified_guest_removes_the_checker_and_all_loop_searches"
+        , testCase "a checked loop guest changes the answer" $ do
+            driver <- theories "theories/Base/BusyBeaver/certifiedloops.px"
+            example <- theories "examples/Shared/BusyBeaver/twosteps.px"
+            let call = Recheck.answer ticketBudget
+                run name = call (driver.context.globals Map.! name)
+                f = example.context.globals Map.! "twoSteps"
+                checkTicket ps d = do
+                  hyp <- run "axiomAt" Zero
+                  eval <- run "checkedLoops" (Nil :. hyp :. f :. ps :. d)
+                  call eval Zero
+            case lookup "two_steps_under_the_empty_plan" example.proved of
+              Just thm | Just [ps, d] <- unlist (Encode.bundle thm.proof) -> do
+                checkTicket ps d @?= Right (numeral 4)
+                checkTicket ps Nil @?= Right (numeral 2)
+                (run "compiledLoops" f >>= (\g -> call g Zero)) @?= Right (numeral 4)
+              _ -> assertFailure "missing two-step certificate"
         , testCase "a generated certificate crosses one stage" $ do
             driver <- theories "theories/Base/BusyBeaver/progression.px"
             let global name = maybe (assertFailure "missing program") pure $
