@@ -1,5 +1,6 @@
 # Busy Beaver candidates from proof search and changing answers
 
+[From PX proofs to binary machines](BUSY-BEAVER-GUIDE.md) ·
 [Research directions](DIRECTIONS.md) · [Induction and consistency](RANK-REFLECTION.md)
 
 The [higher PX contest](HIGHER-BUSY-BEAVER.md) now has executable programs and internal proofs of the recurrence and iteration arguments. Its beeping game counts serial rounds of a PX schedule. The [1,182-state binary entrant](BINARY-BUSY-BEAVER.md) uses the time and size conventions below.
