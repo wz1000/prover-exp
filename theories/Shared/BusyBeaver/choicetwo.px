@@ -1,0 +1,112 @@
+import choicestages
+
+def firstChoice = fun k n -> if less n k then Tree :: Fixed else Height :: 0
+
+def twoShapes = fun pk h n -> case pk of { p :: k ->
+  let g = Clo [pk] (App (App (Quote stageOrLimit) (Var 1)) (Var 0)) in
+  extendChoice (((g :: Limit) :: 0) :: firstChoice k n) h n }
+
+theorem a_fixed_stage_bounds_both_leaves_below_its_cutoff :
+  forall p k n q x. risingMap(p) -> tick(k) -> tick(n) -> before(n, k)
+    -> returns2(loopStage, p, S :: k, q) -> returns1(q, n, x)
+    -> powerBest(rivals(p, k), Limit, [Fixed, Limit], 1, n, x)
+proof
+  intro p k n q x good isK isN early first ran
+  cases (each_loop_stage_is_a_rising_map[S :: k] (next_tick isK)) good as [base made rises mono]
+  rewrite (evaluates_one_value made first) in rises
+  cases rises[n] isN as [a actual isA up]
+  rewrite (evaluates_one_value ran actual)
+  have cut : returns1(splitLoop, Tree :: Fixed, Nil) { evaluate }
+  have label : returns2(chooseLabel, Limit, Tree :: Fixed, Fixed) { evaluate }
+  cases a_choice_leaf_runs_the_named_program cut label
+    (the_fixed_row_runs_the_selected_stage first actual) isA up as [value valid grows step]
+  split { exact isA }
+  { split { right exact up }
+    { split
+      { intro t y found call isY
+        by_cases t = Fixed as fixed
+        { rewrite fixed in call left exact evaluates_one_value call value }
+        { have later := what_is_among_is_the_first_or_among_the_rest found fixed
+          by_cases t = Limit as limit
+          { rewrite limit in call
+            cases (each_loop_stage_is_a_rising_map[S :: n] (next_tick isN)) good as [r second advances ordered]
+            cases advances[n] isN as [z done isZ above]
+            have diagonal := the_limit_row_runs_the_diagonal[p, k, n, z]
+              (the_limit_runs_the_stage_after_its_argument second done)
+            have empty : returns1(splitLoop, Tree :: Limit, Nil) { evaluate }
+            have name : returns2(chooseLabel, Limit, Tree :: Limit, Limit) { evaluate }
+            cases a_choice_leaf_runs_the_named_program empty name diagonal isZ above as [result number higher more]
+            rewrite (evaluates_one_value call result)
+            have le : byTick(n, k) { right exact early }
+            exact (later_loop_stages_improve_the_score[S :: k] (next_tick isK)) (next_tick isN)
+              (by_tick_on_successors[n, k] le) good second first isN done actual
+          }
+          { exfalso exact nothing_is_among_none (what_is_among_is_the_first_or_among_the_rest later limit) }
+        }
+      }
+      { exists Fixed split { evaluate } { exact value } }
+    }
+  }
+qed
+
+theorem choosing_the_first_leaf_already_reaches_the_cutoff :
+  forall p k n. risingMap(p) -> tick(k) -> tick(n)
+    -> exists t. returns2(firstChoice, k, n, t)
+      /\ keepsWinning(rivals(p, k), Limit, k, Fixed :: Limit, 0, t, 0, n)
+proof
+  intro p k n good isK isN
+  have stable := the_stage_and_diagonal_form_a_stable_library good isK
+  cases (the_bounded_search_attains_the_full_maximum[0] first_tick) isK stable isN
+    as [ts x listed ran best above]
+  have rows : returns2(shortPrograms, Fixed :: Limit, 0, [Fixed, Limit]) { evaluate }
+  rewrite (evaluates_one_value listed rows) in best
+  cases less_always_returns[k, n] as [flag tested]
+  by_cases flag = True as yes
+  { rewrite yes in tested
+    cases (each_loop_stage_is_a_rising_map[S :: k] (next_tick isK)) good as [q built rises mono]
+    cases rises[n] isN as [y value isY up]
+    have top := a_fixed_stage_bounds_both_leaves_below_its_cutoff good isK isN tested built value
+    rewrite (a_power_maximum_is_unique best top) in ran
+    have late : byTick(k, y) {
+      right exact ticks_chain isY isK (next_tick isK) (before_next isK)
+        ((the_stage_score_exceeds_its_index[S :: k] (next_tick isK)) good built isN value)
+    }
+    have cut : returns1(splitLoop, Tree :: Fixed, Nil) { evaluate }
+    have label : returns2(chooseLabel, Limit, Tree :: Fixed, Fixed) { evaluate }
+    cases a_choice_leaf_runs_the_named_program cut label
+      (the_fixed_row_runs_the_selected_stage built value) isY up as [call valid grows more]
+    exists (Tree :: Fixed) split { evaluate }
+    { exact starting_with_a_winning_prefix isY late ran call }
+  }
+  { have late := a_failed_less_test_gives_the_opposite_bound isN isK tested yes
+    have tier := (the_permanent_leader_wins_at_every_height_after_the_cutoff[0] first_tick) isK stable rows
+    cases the_counter_maximizes_all_late_powers tier isK (next_tick first_tick) isN late as [y value top]
+    rewrite (a_power_maximum_is_unique best top) in ran
+    cases top as [isY after upper w found hit]
+    exists (Height :: 0) split { evaluate }
+    { exact starting_with_a_winning_prefix isY (ticks_compose isK isN isY late after) ran value }
+  }
+qed
+
+define twoShapeMaximum(p, k, h, n) :=
+  exists ts z. returns2(shortPrograms, Fixed :: Limit, h, ts)
+    /\ returns3(twoShapes, p :: k, h, n, z)
+    /\ returns3(trials, powerFamily(rivals(p, k), Limit, 1), ts, n, z)
+    /\ powerBest(rivals(p, k), Limit, ts, 1, n, z)
+
+theorem two_shapes_compute_the_full_stage_and_limit_competition :
+  forall p k h n. risingMap(p) -> tick(k) -> tick(h) -> tick(n) -> twoShapeMaximum(p, k, h, n)
+proof
+  intro p k h n good isK isH isN
+  have stable := the_stage_and_diagonal_form_a_stable_library good isK
+  cases choosing_the_first_leaf_already_reaches_the_cutoff good isK isN as [t chosen start]
+  cases (a_fixed_prefix_works_at_all_greater_heights[h] isH) isK stable first_tick
+    (zero_is_an_available_cutoff isH) start as [z fast slow isZ late]
+  cases (the_bounded_search_attains_the_full_maximum[h] isH) isK stable isN as [ts x listed ran best above]
+  rewrite (evaluates_one_value ran slow) in best
+  have tier := (the_permanent_leader_wins_at_every_height_after_the_cutoff[h] isH) isK stable listed
+  cases racing_powers_selects_a_fixed_program tier (next_tick first_tick) isN as [y full other]
+  rewrite (a_power_maximum_is_unique other best) in full
+  exists ts z split { exact listed }
+  { split { evaluate } { split { exact full } { exact best } } }
+qed

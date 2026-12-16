@@ -985,6 +985,29 @@ tests =
                   apply stage Zero
             map run [0 .. 6] @?= map (Right . numeral) [1 .. 7]
             (apply (program "loopLimit") seed >>= (\f -> apply f Zero)) @?= Right (numeral 2)
+        , rests theories "theories/Shared/BusyBeaver/choicestages.px"
+            "the_stage_and_diagonal_form_a_stable_library"
+        , rests theories "theories/Shared/BusyBeaver/choicetwo.px"
+            "two_shapes_compute_the_full_stage_and_limit_competition"
+        , testCase "competing loops choose between the fixed stage and the limit" $ do
+            driver <- theories "theories/Shared/BusyBeaver/choicetwo.px"
+            let apply = Recheck.answer budget
+                program name = driver.context.globals Map.! name
+                evaluateAtZero f = apply f Zero >>= (\g -> apply g Zero)
+            forM_ [0 .. 5] $ \k -> do
+              let pk = program "firstScore" :. numeral k
+                  fast = apply (program "twoShapes") pk >>= evaluateAtZero
+                  full = do
+                    guest <- apply (program "stageOrLimit") pk
+                    family <- apply (program "powerGuest") ((guest :. "Limit") :. numeral 1)
+                    trials <- apply (program "trials") family
+                    run <- apply trials ("Fixed" :. "Limit" :. Nil)
+                    apply run Zero
+                  choose n = apply (program "firstChoice") (numeral k) >>= (\f -> apply f (numeral n))
+              fast @?= Right (numeral (k + 2))
+              full @?= fast
+              forM_ [0 .. 5] $ \n ->
+                choose n @?= Right (if n < k then "Tree" :. "Fixed" else "Height" :. Zero)
         , rests theories "theories/Shared/BusyBeaver/loopcompiler.px"
             "the_compiled_limit_matches_the_fully_exhaustive_one"
         , testCase "loop stages agree with nested catalogue searches" $ do

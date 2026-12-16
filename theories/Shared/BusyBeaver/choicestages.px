@@ -1,0 +1,130 @@
+import choiceextend
+import looptower
+
+def stageOrLimit = fun pk request -> case pk of { p :: k -> case request of
+  { Fixed :: n -> loopStage p (S :: k) n
+  ; Limit :: n -> (Clo [p] (App (App (Quote loopLimit) (Var 1)) (Var 0))) n } }
+
+notation rivals(p, k) := Clo [p :: k] code[request, pk](stageOrLimit pk request)
+notation stageLibrary(p, k) := library(rivals(p, k), Limit, k, Fixed :: Limit)
+
+theorem the_stage_score_exceeds_its_index :
+  forall i. tick(i) -> forall p q n x. risingMap(p) -> returns2(loopStage, p, i, q)
+    -> tick(n) -> returns1(q, n, x) -> before(i, x)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI p q n x good made isN ran
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    cases (each_loop_stage_is_a_rising_map[0] first_tick) good as [base built rises mono]
+    rewrite (evaluates_one_value made built) in ran
+    cases rises[n] isN as [out computed valid up]
+    rewrite (evaluates_one_value ran computed)
+    exact no_greater_then_below first_tick isN valid (zero_is_an_available_cutoff isN) up
+  }
+  { intro isI p q n x good made isN ran
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (each_loop_stage_is_a_rising_map[rest] prior) good as [old built safe]
+    rewrite (evaluates_one_value made (generating_the_next_loop_stage built)) in ran
+    cases safe as [rises mono]
+    cases rises[n] isN as [out computed valid up]
+    cases jumping_preserves_growth_and_monotonicity safe as [higher ordered]
+    cases higher[n] isN as [answer actual isAnswer later]
+    rewrite (evaluates_one_value ran actual)
+    have lower := (ih prior) good built isN computed
+    exact no_greater_then_below isI valid isAnswer (after_what_is_before prior valid lower)
+      (the_new_leaf_beats_the_old_leaf safe isN computed actual)
+  }
+qed
+
+theorem the_fixed_row_runs_the_selected_stage :
+  forall p k q n x. returns2(loopStage, p, S :: k, q) -> returns1(q, n, x)
+    -> returns1(rivals(p, k), Fixed :: n, x)
+proof
+  intro p k q n x made ran
+  cases ran as [fuel call] symex call depth 1 evaluate
+qed
+
+theorem the_limit_row_runs_the_diagonal :
+  forall p k n x. returns1(loopLimitOf(p), n, x) -> returns1(rivals(p, k), Limit :: n, x)
+proof
+  intro p k n x ran
+  cases ran as [fuel call] symex call depth 1 evaluate
+qed
+
+theorem a_rising_program_makes_an_ordered_row :
+  forall g t f. risingMap(f) ->
+    (forall n x. returns1(f, n, x) -> returns1(g, t :: n, x))
+    -> leafOrder(g, 0, t, t)
+proof
+  intro g t f good row n m isN isM start room
+  cases good as [rises mono]
+  cases rises[n] isN as [x ran isX up]
+  cases rises[m] isM as [y call isY more]
+  exists x y split { exact row ran }
+  { split { exact isX }
+    { split { exact up }
+      { split { exact row call }
+        { split { exact isY }
+          { split { exact more } { exact mono isN isM room ran call } }
+        }
+      }
+    }
+  }
+qed
+
+theorem the_diagonal_overtakes_the_fixed_stage :
+  forall p k. risingMap(p) -> tick(k) -> leafOrder(rivals(p, k), k, Fixed, Limit)
+proof
+  intro p k good isK n m isN isM late room
+  cases (each_loop_stage_is_a_rising_map[S :: k] (next_tick isK)) good as [q first rises mono]
+  cases (each_loop_stage_is_a_rising_map[S :: m] (next_tick isM)) good as [r second grows ordered]
+  cases rises[n] isN as [x ran isX up]
+  cases grows[n] isN as [y call isY more]
+  cases grows[m] isM as [z done isZ above]
+  have lower := (later_loop_stages_improve_the_score[S :: m] (next_tick isM))
+    (next_tick isK) (by_tick_on_successors[k, m] (ticks_compose isK isN isM late room)) good first second isN ran call
+  exists x z split { exact the_fixed_row_runs_the_selected_stage first ran }
+  { split { exact isX }
+    { split { exact up }
+      { split { exact the_limit_row_runs_the_diagonal[p, k, m, z] (the_limit_runs_the_stage_after_its_argument second done) }
+        { split { exact isZ }
+          { split { exact above }
+            { exact ticks_compose isX isY isZ lower (ordered isN isM room call done) }
+          }
+        }
+      }
+    }
+  }
+qed
+
+theorem the_stage_and_diagonal_form_a_stable_library :
+  forall p k. risingMap(p) -> tick(k) -> stableLibrary(rivals(p, k), Limit, k, Fixed :: Limit)
+proof
+  intro p k good isK
+  cases (each_loop_stage_is_a_rising_map[S :: k] (next_tick isK)) good as [q built safe]
+  exists [Fixed, Limit] split { evaluate }
+  { split { evaluate }
+    { intro t found
+      by_cases t = Fixed as fixed
+      { rewrite fixed split
+        { apply a_rising_program_makes_an_ordered_row[rivals(p, k), Fixed, q] safe
+          intro n x ran exact the_fixed_row_runs_the_selected_stage built ran }
+        { exact the_diagonal_overtakes_the_fixed_stage good isK }
+      }
+      { have later := what_is_among_is_the_first_or_among_the_rest found fixed
+        by_cases t = Limit as limit
+        { have row : leafOrder(rivals(p, k), 0, Limit, Limit) {
+            apply a_rising_program_makes_an_ordered_row[rivals(p, k), Limit, loopLimitOf(p)]
+              (the_limit_can_itself_serve_as_a_leaf good)
+            intro n x ran exact the_limit_row_runs_the_diagonal[p, k, n, x] ran
+          }
+          rewrite limit split { exact row }
+          { intro n m isN isM late room exact row[n, m] isN isM (zero_is_an_available_cutoff isN) room }
+        }
+        { exfalso exact nothing_is_among_none (what_is_among_is_the_first_or_among_the_rest later limit) }
+      }
+    }
+  }
+qed
