@@ -68,6 +68,12 @@ executable px-machine
   main-is:         Main.hs
   build-depends:   base, px-binary, text
 
+executable px-pack
+  import:          lang
+  hs-source-dirs:  machine-app
+  main-is:         Pack.hs
+  build-depends:   base, containers, process, px-binary
+
 executable prover-exp
   import:         lang
   hs-source-dirs: app

@@ -1,4 +1,4 @@
-module Matrix (machine, enter, startPass, Q (Halt), groups, row) where
+module Matrix (machine, enter, startPass, Q (Boot, Halt), groups, row, separate) where
 
 import Data.List (nub, sort)
 import Data.Map.Strict qualified as Map
@@ -259,6 +259,20 @@ row q = case q of
   Fuel4 -> (bad, l0 HomeW)
   HomeW -> (r0 Init, l1 HomeW)
   where bad = Nothing
+
+-- A disagreement after a common sequence of reads forbids a merger.
+separate :: Q -> Q -> Bool
+separate = go []
+  where
+    go seen p q
+      | p == q || (p, q) `elem` seen = False
+      | p == Halt || q == Halt = True
+      | otherwise = any conflict [fst, snd]
+      where
+        conflict get = case (get (row p), get (row q)) of
+          (Just (a, d, x), Just (b, e, y)) ->
+            a /= b || d /= e || go ((p, q) : seen) x y
+          _ -> False
 
 machine :: Machine
 machine

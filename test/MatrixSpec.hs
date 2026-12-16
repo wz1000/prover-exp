@@ -102,24 +102,12 @@ register = tape Matrix.startPass [] 0
 board :: Int -> Int -> Tape
 board w = tape Matrix.enter (replicate (w `div` 2 - 2) (w+1)) (4*w-3) w
 
--- A disagreement after a common sequence of reads forbids a merger.
-separate :: [(Matrix.Q, Matrix.Q)] -> Matrix.Q -> Matrix.Q -> Bool
-separate seen p q
-  | p == q || (p, q) `elem` seen = False
-  | p == Matrix.Halt || q == Matrix.Halt = True
-  | otherwise = any conflict [fst, snd]
-  where
-    conflict get = case (get (Matrix.row p), get (Matrix.row q)) of
-      (Just (a, d, x), Just (b, e, y)) ->
-        a /= b || d /= e || separate ((p, q) : seen) x y
-      _ -> False
-
 checkMinimum :: Assertion
 checkMinimum = do
   let reps = [q | q : _ <- Matrix.groups]
   length reps @?= 111
   forM_ [(p, q) | p : rest <- tails reps, q <- rest] $ \(p, q) ->
-    assertBool (show (p, q)) (separate [] p q)
+    assertBool (show (p, q)) (Matrix.separate p q)
 
 checkTable :: Assertion
 checkTable = do

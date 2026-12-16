@@ -50,13 +50,27 @@ a fixed address per logical phase preserving every specified arm.
 A different tape encoding, splitting phases by their context or using
 several instructions for a transition could break this bound.
 
-To find the groups I used Boolean variables for equality of phase
+[The search tool](../machine-app/Pack.hs) reconstructs the incompatibility
+graph from the logical rows. Run it without an argument for a maximum
+clique, or give it a state budget to search with Z3. This reads no
+saved grouping. The solution need not give the same state numbers
+as the published table here.
+
+```sh
+cabal run -v0 px-pack
+cabal run -v0 px-pack -- 111
+```
+
+The search uses Boolean variables for equality of phase
 addresses. Transitivity and the common-read conditions constrain
 them. For each read bit separately, count phases with a defined arm
 that have no earlier equivalent phase with that bit defined.
 Constrain both counts to at most 111. Classes with disjoint reads
 can then be paired arbitrarily. Z3 found a solution. The checked
-certificate needs no solver at build time.
+certificate needs no solver at build or test time. A budget of 99
+fails before the solver starts. Reaching it requires eliminating at
+least twelve of the current pairwise conflicts or changing how the
+logical phases are represented on tape.
 
 The replay test runs every transition on a bounded tape with checked
 array accesses. Positions use the physical direction and count the
