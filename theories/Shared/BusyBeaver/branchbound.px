@@ -1,0 +1,82 @@
+import branchmaximum
+import loopbound
+
+theorem each_complete_counter_bounds_the_corresponding_stage :
+  forall i. tick(i) -> exists p q.
+    returns2(loopStage, doubleLeaf(), i, p) /\ completeAt(firstScore, i, q) /\ seedOrder(p, q)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists doubleLeaf() doubleLeaf() split { evaluate }
+    { split { exists A split { evaluate } { split { evaluate } { exact the_double_leaf_is_a_rising_map } } }
+      { exact (the_complete_tree_is_monotone[0] first_tick) the_double_leaf_is_a_rising_map }
+    }
+  }
+  { intro isI
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases ih prior as [p q built full order]
+    cases full as [sub tree compiled good]
+    cases the_composition_is_between_successive_rounds good good as [slow fast compare]
+    cases doubling_a_complete_competition_extends_its_counter full as [next larger]
+    have paired := loop_order_is_transitive order (pairing_a_seed_with_itself_increases_the_score good)
+    exists loopLeader(p) fastBranch(q, q) split { exact generating_the_next_loop_stage built }
+    { split { exact next } { exact jumping_preserves_the_order fast paired } }
+  }
+qed
+
+theorem the_stronger_reset_covers_an_extra_finite_successor :
+  forall n. tick(n) -> exists a r z y.
+    returns3(blockCalls, n :: S :: n, 1, n, a) /\ tick(a)
+      /\ returns1(clockDiagonal, n, S :: r) /\ tick(r)
+      /\ returns3(loopClock, n :: n, r, r, z) /\ tick(z)
+      /\ returns1(branchDiagonal, n, y) /\ tick(y)
+      /\ before(a, S :: z) /\ before(S :: z, y)
+proof
+  intro n isN
+  have taller := next_tick isN
+  have same : byTick(n, n) { left reflexivity }
+  cases each_complete_counter_bounds_the_corresponding_stage isN as [p q built full order]
+  cases each_loop_stage_covers_the_corresponding_block isN as [old stage valid zero]
+  rewrite (evaluates_one_value stage built) in valid
+  rewrite (evaluates_one_value stage built) in zero
+  have top := (the_loop_constructor_covers_all_finite_successors[S :: n] taller) valid zero
+  cases top[n, n] isN isN same as [a b block high above]
+  cases block as [runA isA future]
+  cases high as [runB isB grows next]
+  cases the_stage_counter_needs_no_generated_closures isN as [seed made levels]
+  rewrite (evaluates_one_value made built) in levels
+  cases (levels[n] isN)[n] isN as [r step clock]
+  cases step as [once isR up law]
+  cases clock as [called more]
+  cases (the_same_step_suffices_for_all_counts[r] isR) (levels[n] isN) isR
+    as [z slow fast isZ le]
+  have cut : returns1(splitLoop, Height :: S :: n, (Height :: n) :: (Height :: n)) { evaluate }
+  cases a_fork_feeds_the_left_result_to_the_right_loop isN cut step slow isZ le
+    as [combined number later follows]
+  rewrite (evaluates_one_value runB combined) in above
+  cases the_branch_clock_computes_every_complete_competition isN
+    as [t base tree height counter good tracks]
+  have complete : completeAt(firstScore, n, base) {
+    exists t split { exact tree } { split { exact counter } { exact good } }
+  }
+  rewrite (a_complete_counter_is_unique full complete) in order
+  cases (the_extra_height_survives_every_doubling[S :: n] taller) good tracks as [atHeight shifted]
+  cases atHeight[n] isN as [w final branch]
+  cases final as [runW isW raised rest]
+  cases branch as [direct repeated]
+  have sim := (ordered_seeds_give_ordered_counters[S :: n] taller) order
+  cases sim[n, n] isN isN same as [x y low upper bound]
+  cases low as [first isX upX moreX]
+  cases upper as [last isY upY moreY]
+  rewrite (evaluates_one_value first combined) in bound
+  rewrite (evaluates_one_value last runW) in bound
+  exists a r z (S :: w)
+  split { exact runA } { split { exact isA } { split { evaluate } { split { exact isR }
+    { split { exact fast } { split { exact isZ } { split { evaluate } { split { exact next_tick isW }
+      { split { exact above } { exact through_then_before number isW bound } }
+    } } } }
+  } } }
+qed
