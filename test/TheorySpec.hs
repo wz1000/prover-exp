@@ -893,6 +893,8 @@ tests =
             "a_small_seed_reaches_a_fast_growing_proof_budget"
         , rests theories "theories/Shared/BusyBeaver/heights.px"
             "every_score_at_the_renewed_height_counts"
+        , rests theories "theories/Shared/BusyBeaver/coupled.px"
+            "the_initial_score_is_successor"
         , rests
             theories
             "theories/Shared/Ordinals/hardyreach.px"

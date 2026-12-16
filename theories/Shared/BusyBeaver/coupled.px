@@ -1,0 +1,137 @@
+import growth
+
+define advancesOnNumbers(p) :=
+  forall n. tick(n) -> exists y. returns1(p, n, y) /\ tick(y) /\ before(n, y)
+
+def combineScores = fun gp request ->
+  case gp of { g :: p ->
+    case request of { t :: x ->
+      if isNumber x then withScore (p x) (g request) else 0 } }
+
+def combined = fun gp request -> combineScores gp request
+
+notation joint(g, p) := Clo [g :: p] code[request, gp](combineScores gp request)
+
+theorem both_scores_are_in_the_race :
+  forall g p t n y v. tick(n) -> returns1(p, n, y) -> tick(y)
+    -> returns1(g, t :: n, v) -> exists z.
+      returns1(joint(g, p), t :: n, z) /\ tick(z) /\ byTick(y, z) /\ (tick(v) -> byTick(v, z))
+proof
+  intro g p t n y v isN first isY second
+  cases scoring_keeps_the_old_and_new_bounds[y, v] isY as [z scored isZ old fresh]
+  cases first as [a runA] symex runA depth 1
+  cases second as [d runB] symex runB depth 1
+  exists z
+  split { evaluate }
+  { split { exact isZ } { split { exact old } { exact fresh } } }
+qed
+
+theorem combining_total_families_is_safe :
+  forall g p. allGuestsReturn(g) -> advancesOnNumbers(p) -> allGuestsReturn(joint(g, p))
+proof
+  intro g p total rises t x
+  cases isNumber_always_returns[x] as [b test]
+  by_cases b = True as yes
+  { rewrite yes in test
+    cases rises[x] test as [y first isY up]
+    cases total[t, x] as [v second]
+    cases both_scores_are_in_the_race test first isY second as [z ran isZ old fresh]
+    exists z exact ran
+  }
+  { exists 0 evaluate }
+qed
+
+define jointWin(g, p, u, n, z) :=
+  tick(z) /\ before(n, z)
+    /\ (forall y. returns1(p, n, y) -> before(y, z))
+    /\ (forall t v. shortAt(u, n, t) -> returns1(g, t :: n, v) -> tick(v) -> before(v, z))
+
+theorem promotion_beats_the_predecessor_and_every_available_program :
+  forall g p u n. allGuestsReturn(g) -> advancesOnNumbers(p) -> tick(n) -> exists z.
+    returns1(promoted(joint(g, p)), u :: n, z) /\ jointWin(g, p, u, n, z)
+proof
+  intro g p u n total rises isN
+  cases a_promoted_family_beats_every_available_row[joint(g, p), u, n]
+    (combining_total_families_is_safe total rises) isN as [z won isZ larger beats]
+  cases rises[n] isN as [y first isY up]
+  exists z split { exact won }
+  { split { exact isZ }
+    { split { exact larger }
+      { split
+        { intro w value
+          rewrite (evaluates_one_value value first)
+          cases every_stock_offers_a_row[u, n] isN as [a found]
+          cases total[a, n] as [q second]
+          cases both_scores_are_in_the_race isN first isY second as [s ran isS old fresh]
+          exact no_greater_then_below isY isS isZ old (beats found ran isS)
+        }
+        { intro t v found second isV
+          cases both_scores_are_in_the_race isN first isY second as [s ran isS old fresh]
+          exact no_greater_then_below isV isS isZ (fresh isV) (beats found ran isS)
+        }
+      }
+    }
+  }
+qed
+
+define atLeastFast(p, k) :=
+  forall n. tick(n) -> exists a y. returns3(fastIterate, k, 1, n, a) /\ tick(a)
+    /\ returns1(p, n, y) /\ tick(y) /\ byTick(a, y)
+
+define aboveFast(p, k) :=
+  forall n. tick(n) -> exists a y. returns3(fastIterate, k, 1, n, a) /\ tick(a)
+    /\ returns1(p, n, y) /\ tick(y) /\ before(a, y)
+
+theorem a_strict_fast_bound_suffices :
+  forall p k. aboveFast(p, k) -> atLeastFast(p, k)
+proof
+  intro p k strict n isN
+  cases strict[n] isN as [a y fast isA ran isY larger]
+  exists a y split { exact fast }
+  { split { exact isA }
+    { split { exact ran } { split { exact isY } { right exact larger } } }
+  }
+qed
+
+theorem a_shortcut_to_the_predecessor_keeps_its_growth :
+  forall g p k. allGuestsReturn(g) -> advancesOnNumbers(p) -> atLeastFast(p, k)
+    -> reachesFast(joint(g, p), k)
+proof
+  intro g p k total rises bound u n isN
+  cases bound[n] isN as [a y fast isA first isY room]
+  cases every_stock_offers_a_row[u, n] isN as [t found]
+  cases total[t, n] as [v second]
+  cases both_scores_are_in_the_race isN first isY second as [s ran isS old fresh]
+  cases the_challenge_beats_every_guest_in_budget[joint(g, p), u, n]
+    (combining_total_families_is_safe total rises) isN as [r won isR up beats]
+  exists a r split { exact fast }
+  { split { exact isA }
+    { split { exact won }
+      { split { exact isR }
+        { right
+          exact no_greater_then_below isA isS isR
+            (ticks_compose isA isY isS room old) (beats found ran isS)
+        }
+      }
+    }
+  }
+qed
+
+def firstScore = fun x -> S :: x
+
+theorem the_initial_score_is_successor :
+  advancesOnNumbers(firstScore) /\ atLeastFast(firstScore, 0)
+proof
+  split
+  { intro n isN exists (S :: n)
+    split { evaluate } { split { exact next_tick isN } { exact before_next isN } }
+  }
+  { intro n isN exists (S :: n) (S :: n)
+    split { evaluate }
+    { split { exact next_tick isN }
+      { split { evaluate }
+        { split { exact next_tick isN } { left reflexivity } }
+      }
+    }
+  }
+qed
