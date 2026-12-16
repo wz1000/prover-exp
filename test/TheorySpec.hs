@@ -1008,6 +1008,8 @@ tests =
             "the_reflection_diagonal_eliminates_every_catalogue"
         , rests theories "theories/Shared/BusyBeaver/reflectionbound.px"
             "the_reflection_diagonal_beats_omega_to_omega"
+        , rests theories "theories/Shared/BusyBeaver/reflectionclock.px"
+            "the_depth_clock_is_the_exhaustive_reflection_diagonal"
         , testCase "omega powers agree with the two-rank hierarchy" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectionbound.px"
             let call = Recheck.answer budget
@@ -1026,7 +1028,7 @@ tests =
               run "omegaToOmega" (numeral n) @?= power n n
             forM_ [1..5] $ \k -> power k 1 @?= Right (numeral 3)
         , testCase "lifting a loop progression builds new operations" $ do
-            driver <- theories "theories/Shared/BusyBeaver/reflectionsearch.px"
+            driver <- theories "theories/Shared/BusyBeaver/reflectionclock.px"
             let call = Recheck.answer budget
                 program name = driver.context.globals Map.! name
                 seed = program "recordScore"
@@ -1044,6 +1046,8 @@ tests =
                   call run Zero
             diagonal "reflectionDiagonal" @?= Right (numeral 9)
             diagonal "exhaustiveReflection" @?= Right (numeral 9)
+            call (program "depthClock") Zero @?= Right (numeral 9)
+            call (program "depthFeedback") Zero @?= Right (numeral 25)
         , testCase "the stronger reset runs the complete branching counter" $ do
             driver <- theories "theories/Shared/BusyBeaver/branchclockproof.px"
             let call = Recheck.answer budget

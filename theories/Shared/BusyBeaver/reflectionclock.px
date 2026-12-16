@@ -1,0 +1,175 @@
+import reflectionsearch
+import reflectionbound
+import ../../../examples/Shared/BusyBeaver/reflectionclock
+
+define depthStep(w, n, x) :=
+  returns3(depthCalls, w, 1, n, x)
+    /\ (forall j y. returns3(depthCalls, w, j, x, y) -> returns3(depthCalls, w, S :: j, n, y))
+
+define stackSeed(p, w) :=
+  risingMap(p) /\ (forall n. tick(n) -> exists x. loopStep(fullLoop(p, 0), n, x) /\ depthStep(w, n, x))
+
+define stackOperator(op, k) :=
+  forall p w. stackSeed(p, w) -> exists q. returns1(op, p, q) /\ stackSeed(q, k :: w)
+
+theorem the_empty_stack_runs_recorded_successor :
+  stackSeed(doubleLeaf(), Nil)
+proof
+  split { exact the_double_leaf_is_a_rising_map }
+  { intro n isN
+    have doubled := recording_successor_adds_two isN
+    have call : returns1(doubleLeaf(), n, S :: S :: n) { evaluate }
+    have cut : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+    have upper := next_tick isN
+    have up := ticks_chain (next_tick upper) isN upper (before_next isN) (before_next upper)
+    exists (S :: S :: n)
+    split { exact an_empty_loop_calls_the_seed cut call (next_tick upper) up }
+    { split { evaluate } { intro j z last evaluate } }
+  }
+qed
+
+theorem a_stack_runs_the_same_number_of_calls :
+  forall j. tick(j) -> forall p w n. stackSeed(p, w) -> tick(n) -> exists x.
+    returns3(runLoops, fullLoop(p, 0), j, n, x) /\ returns3(depthCalls, w, j, n, x)
+      /\ tick(x) /\ byTick(n, x)
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro isJ p w n seed isN
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    exists n split { evaluate } { split { evaluate } { split { exact isN } { left reflexivity } } }
+  }
+  { intro isJ p w n seed isN
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases seed as [good same]
+    cases same[n] isN as [mid leftStep rightStep]
+    cases leftStep as [one isMid up more]
+    cases rightStep as [two again]
+    cases (ih prior) seed isMid as [z slow fast isZ le]
+    exists z split { exact more[rest, z] slow } { split { exact again[rest, z] fast }
+      { split { exact isZ } { right exact below_then_no_greater isN isMid isZ up le } }
+    }
+  }
+qed
+
+theorem level_zero_implements_pairing :
+  stackOperator(forkMaker, 0)
+proof
+  intro p w seed
+  cases seed as [good same]
+  cases the_composition_is_between_successive_rounds good good as [other fast compare]
+  exists composeLeaves(p, p) split { evaluate } { split { exact fast }
+    { intro n isN
+      cases same[n] isN as [r step stack]
+      cases step as [ran isR up law]
+      cases stack as [called again]
+      cases (a_stack_runs_the_same_number_of_calls[r] isR) seed isR as [z slow quick isZ le]
+      exists (S :: z)
+      split { exact the_paired_leaf_takes_one_step isN
+        (an_empty_counter_returns_the_seed_value good isN step) isR up slow isZ le }
+      { split { evaluate } { intro j v last evaluate } }
+    }
+  }
+qed
+
+theorem repeated_levels_compile_the_stage_generator :
+  forall i. tick(i) -> forall op k p w. stackOperator(op, k) -> stackSeed(p, w)
+    -> exists t q. returns3(prependLevels, k, i, w, t) /\ returns3(buildStages, op, p, i, q)
+      /\ stackSeed(q, t)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI op k p w correct seed
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists w p split { evaluate } { split { evaluate } { exact seed } }
+  }
+  { intro isI op k p w correct seed
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) correct seed as [tail old listed built valid]
+    cases correct valid as [new next safe]
+    exists (k :: tail) new split { evaluate }
+    { split { exact extending_a_progression_by_one_stage built next } { exact safe } }
+  }
+qed
+
+theorem increasing_a_stack_level_implements_lifting :
+  forall op k. progression(op) -> stackOperator(op, k) -> stackOperator(lifting(op), S :: k)
+proof
+  intro op k steps correct p w seed
+  cases seed as [good lower]
+  have made := the_lift_builds_the_raised_program[op, p]
+  cases a_progression_can_be_raised_to_a_new_progression steps good as [out built valid order]
+  rewrite (evaluates_one_value built made) in valid
+  exists raised(op, p) split { exact made } { split { exact valid }
+    { intro n isN
+      cases (repeated_levels_compile_the_stage_generator[S :: n] (next_tick isN)) correct seed
+        as [t q listed compiled safe same]
+      cases same[n] isN as [x step stack]
+      cases step as [ran isX up more]
+      cases stack as [called again]
+      have value := running_the_raised_seed compiled (an_empty_counter_returns_the_seed_value safe isN step)
+      have empty : returns1(splitLoop, Height :: 0, Nil) { evaluate }
+      exists (S :: x) split { exact an_empty_loop_calls_the_seed empty value (next_tick isX)
+        (ticks_chain (next_tick isX) isN isX up (before_next isX)) }
+      { split { evaluate } { intro j y last evaluate } }
+    }
+  }
+qed
+
+theorem one_stack_interpreter_suffices_for_every_depth :
+  forall k. tick(k) -> exists op. layer(k, op) /\ progression(op) /\ stackOperator(op, k)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro isK
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    exists forkMaker split { evaluate } { split { exact the_fork_starts_a_progression }
+      { exact level_zero_implements_pairing } }
+  }
+  { intro isK
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases ih prior as [op built steps correct]
+    exists lifting(op) split { exact the_next_layer_is_a_lift built }
+    { split { exact a_progression_can_be_raised_to_a_new_progression steps }
+      { exact increasing_a_stack_level_implements_lifting steps correct } }
+  }
+qed
+
+theorem a_single_level_runs_its_generated_program :
+  forall k n. tick(k) -> tick(n) -> exists op p z.
+    layer(k, op) /\ returns1(op, doubleLeaf(), p) /\ returns1(p, n, z)
+      /\ returns3(depthCalls, [k], 1, n, z) /\ tick(z) /\ before(n, z)
+proof
+  intro k n isK isN
+  cases one_stack_interpreter_suffices_for_every_depth isK as [op built steps correct]
+  cases correct the_empty_stack_runs_recorded_successor as [p made good same]
+  cases same[n] isN as [z step stack]
+  cases step as [ran isZ up more]
+  cases stack as [called again]
+  exists op p z split { exact built } { split { exact made }
+    { split { exact an_empty_counter_returns_the_seed_value good isN step }
+      { split { exact called } { split { exact isZ } { exact up } } }
+    }
+  }
+qed
+
+theorem the_depth_clock_is_the_exhaustive_reflection_diagonal :
+  forall n. tick(n) -> exists z. returns1(depthClock, n, z)
+    /\ returns2(reflectionDiagonal, doubleLeaf(), n, z) /\ returns2(exhaustiveReflection, doubleLeaf(), n, z)
+    /\ tick(z) /\ before(n, z)
+proof
+  intro n isN
+  cases a_single_level_runs_its_generated_program (next_tick (next_tick isN)) isN
+    as [op p z built made ran clock isZ up]
+  have fast := executing_the_reflection_diagonal built made ran
+  have same : agreesOnNumbers(doubleLeaf(), doubleLeaf()) { intro i x isI value exact value }
+  cases the_reflection_diagonal_eliminates_every_catalogue the_double_leaf_is_a_rising_map same isN
+    as [y computed searched valid later]
+  rewrite (evaluates_one_value computed fast) in searched
+  exists z split { evaluate } { split { exact fast }
+    { split { exact searched } { split { exact isZ } { exact up } } }
+  }
+qed

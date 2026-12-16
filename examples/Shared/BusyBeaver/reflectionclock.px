@@ -1,0 +1,20 @@
+def rec prependLevels = fun k i w -> case i of
+  { S :: j -> k :: prependLevels k j w
+  ; _ -> w }
+
+def rec depthCalls = fun w count x -> case count of
+  { S :: j ->
+      let y = case w of
+        { 0 :: t -> let r = depthCalls t 1 x in S :: depthCalls t r r
+        ; (S :: k) :: t -> S :: depthCalls (prependLevels k (S :: x) t) 1 x
+        ; _ -> S :: S :: x }
+      in depthCalls w j y
+  ; _ -> x }
+
+def rec twiceDepth = fun n -> case n of
+  { S :: j -> S :: S :: twiceDepth j
+  ; _ -> 0 }
+
+def depthClock = fun x -> depthCalls [S :: S :: x] 1 x
+def depthFeedback = fun x -> depthCalls [twiceDepth (depthClock x)] 1 x
+def depthEntry = fun blank -> depthFeedback 6
