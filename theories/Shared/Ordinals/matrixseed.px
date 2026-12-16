@@ -1,0 +1,74 @@
+import matrices
+import forest
+
+def rec spineColumns = fun a ->
+  case a of
+    { [b] ->
+        let cols = spineColumns b in
+        case cols of
+          { (h :: row) :: rest -> [S :: h, 0] :: cols
+          ; _ -> [[0, 0]] }
+    ; _ -> Nil }
+
+theorem the_seed_increment_is_the_copy_number :
+  forall i. tick(i) -> returns3(addCopies, i, 1, 0, i)
+proof
+  intro i
+  induction i as tag rest forTag forRest
+  { intro isI cases isI as [level test] symex test depth 5 opaque isNumber evaluate }
+  { intro isI cases isI as [level test] symex test depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    have added := forRest isRest
+    evaluate
+  }
+qed
+
+define seedCopies(n, cs) :=
+  evaluates(Nil, App (App (App (App (App (App (Quote matrixCopies)
+    (Quote [[0, 0]])) (Quote n)) (Quote 1)) (Quote [1, 1]))
+    (Quote [ [[0, 0]] :: [[0], [0]] ])) (Quote [[0, 0]]), cs)
+
+theorem copying_the_seed_once_more :
+  forall n cs. tick(n) -> seedCopies(n, cs) ->
+    seedCopies(S :: n, [S :: n, 0] :: cs)
+proof
+  intro n cs isN copied
+  have increment := the_seed_increment_is_the_copy_number (next_tick isN)
+  evaluate
+qed
+
+theorem the_two_row_copies_encode_the_tower :
+  forall n. tick(n) -> exists a rest.
+    returns1(tower, S :: n, a) /\ returns1(spineColumns, a, [n, 0] :: rest)
+    /\ seedCopies(n, [n, 0] :: rest)
+proof
+  intro n
+  induction n as tag rest forTag forRest
+  { intro isN cases isN as [fuel test] symex test depth 5 opaque isNumber
+    exists [Nil] Nil
+    split { evaluate } { split { evaluate } { evaluate } }
+  }
+  { intro isN cases isN as [fuel test] symex test depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases forRest isRest as [prev cs built written copied]
+    exists [prev] ([rest, 0] :: cs)
+    split { evaluate }
+    { split { evaluate } { exact copying_the_seed_once_more isRest copied } }
+  }
+qed
+
+theorem the_raw_and_forest_seed_agree_up_to_zero_padding :
+  forall n. tick(n) -> exists a cols.
+    returns1(forestCut, ForestLimit :: n, [a]) /\ returns1(spineColumns, a, cols)
+    /\ returns2(expandPadded, [[1, 1], [0, 0]], n, cols)
+    /\ ordinal(a)
+proof
+  intro n isN
+  cases the_two_row_copies_encode_the_tower isN as [a rest built written copied]
+  cases the_two_row_seed_expands_to_an_ordinal[n] as [b made isB cut]
+  rewrite (evaluates_one_value made built) in isB
+  rewrite (evaluates_one_value made built) in cut
+  exists a ([n, 0] :: rest)
+  split { exact cut }
+  { split { exact written } { split { evaluate } { exact isB } } }
+qed

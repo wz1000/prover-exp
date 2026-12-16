@@ -907,6 +907,8 @@ tests =
             "forest_cut_descends_including_at_the_limit"
         , rests theories "theories/Shared/Ordinals/matrices.px"
             "ascent_is_checked_separately_at_each_row"
+        , rests theories "theories/Shared/Ordinals/matrixseed.px"
+            "the_raw_and_forest_seed_agree_up_to_zero_padding"
         , rests theories "theories/Shared/BusyBeaver/forestgrowth.px"
             "the_two_row_diagonal_beats_hardy_at_epsilon_zero"
         , rests theories "theories/Shared/BusyBeaver/balanced.px"
