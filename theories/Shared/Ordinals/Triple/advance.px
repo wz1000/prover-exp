@@ -1,0 +1,83 @@
+import block
+
+define shifts3(i, h, b, end, mid, delta, g, k) :=
+  tick(i) /\ tick(delta) /\ tick(g) /\ tick(b)
+  /\ returns2(matrixDifference, end, h, delta) /\ returns2(matrixDifference, mid, b, g)
+  /\ offset(i, delta, end, k)
+
+define running3(root, image, acc, i, g, b, base, end, mid, tip, k, p, ps, q, qs) :=
+  returns1(matrixProfiles, p, ps) /\ returns1(matrixProfiles, q, qs)
+  /\ blockRun(root, i, 2, [end, mid, tip], ps, acc, q)
+  /\ pairedBlock(root, image, ps, qs) /\ linkedAt(root, image, i, g, b, base, ps, qs, end, k)
+
+define below3(seed, h, b, z, acc, j, w, i, delta, g, base, d, v, active, l, r) :=
+  insideBlock(h, [b, z], seed, d, l) /\ insideBlock(j, [w, z], acc, v, r)
+  /\ offset(i, delta, d, v)
+  /\ alongBranch(column3(seed, h, b, z), column3(acc, j, w, z), i, g, b, base, active, l, r)
+
+theorem below_a_three_row_column :
+  forall p d l c s a t h b z seed. tick(d) -> insideBlock(h, [b, z], seed, d, l) ->
+    insideBlock(h, [b, z], seed, S :: d, entry3(p, d, l, c, s, a, t) :: l)
+proof
+  intro p d l c s a t h b z seed number below
+  exact a_child_is_still_inside_the_block[p, d, [c, a], l, [c :: s, a :: t], h, [b, z], seed] number below
+qed
+
+theorem the_next_two_columns :
+  forall seed h b z acc j w i delta g base end mid tip k d v active l r p ps q qs c a.
+    shifts3(i, h, b, end, mid, delta, g, k) ->
+    below3(seed, h, b, z, acc, j, w, i, delta, g, base, d, v, active, l, r) ->
+    running3(column3(seed, h, b, z), column3(acc, j, w, z), acc, i, g, b, base, end, mid, tip, k, p, ps, q, qs) ->
+    location(ps, d, l) -> location(qs, v, r) -> tick(c) ->
+    exists s t high above here u.
+      paints(i, g, b, active, c, here, u) /\ tick(u)
+      /\ below3(seed, h, b, z, acc, j, w, i, delta, g, base, S :: d, S :: v, here,
+           entry3(p, d, l, c, s, a, high) :: l, entry3(q, v, r, u, t, a, above) :: r)
+      /\ running3(column3(seed, h, b, z), column3(acc, j, w, z), acc, i, g, b, base, end, mid, tip, k,
+           column3(p, d, c, a), entry3(p, d, l, c, s, a, high) :: ps,
+           column3(q, v, u, a), entry3(q, v, r, u, t, a, above) :: qs)
+      /\ location(entry3(p, d, l, c, s, a, high) :: ps, S :: d, entry3(p, d, l, c, s, a, high) :: l)
+      /\ location(entry3(q, v, r, u, t, a, above) :: qs, S :: v, entry3(q, v, r, u, t, a, above) :: r)
+proof
+  intro seed h b z acc j w i delta g base end mid tip k d v active l r p ps q qs c a
+    settings below running old new isC
+  let root := column3(seed, h, b, z)
+  let image := column3(acc, j, w, z)
+  cases settings as [count size gap isB diff step finish]
+  cases below as [inside target off branch]
+  cases inside as [isH deep on] cases target as [isJ deeper within]
+  cases running as [pre post copied paired link]
+  cases old as [isD prev ready clean] cases new as [isV prior valid fresh]
+  have distinct := deeper_columns_have_distinct_prefixes[h, d, [b, z], seed, [c, a], p] isH deep
+  cases the_new_rows_are_computed[l, c, a] ready isC as [first high second third]
+  cases extending_both_branches[root, image, i, g, b, base, active, c, l, r, column3(p, d, c, a),
+    d :: l, mid, [tip], [z], a, high] count gap isB isC distinct step branch
+    as [s t here u seen changed ran isU found agree extend]
+  cases seen as [search tested]
+  rewrite (evaluates_one_value second search) in third
+  cases the_new_rows_are_computed[r, u, a] valid isU as [other above computed last]
+  rewrite (evaluates_one_value computed found) in last
+  have different := deeper_columns_have_distinct_prefixes[j, v, [w, z], acc, [u, a], q] isJ deeper
+  have together := extend[column3(q, v, u, a), v :: r, above] different
+  have leftStart : site(p, ps, d, l) { split { exact pre } { exact old } }
+  have rightStart : site(q, qs, v, r) { split { exact post } { exact new } }
+  have leftRows : rowSearch(l, c, s, a, high) { split { exact search } { exact third } }
+  have rightRows : rowSearch(r, u, t, a, above) { split { exact found } { exact last } }
+  cases appending_a_three_row_column leftStart isC leftRows as [made leftNext]
+  cases appending_a_three_row_column rightStart isU rightRows as [built rightNext]
+  exists s t high above here u
+  split { exact ran } { split { exact isU } { split
+    { split { exact below_a_three_row_column[p, d, l, c, s, a, high, h, b, z, seed] isD inside }
+      { split { exact below_a_three_row_column[q, v, r, u, t, a, above, j, w, z, acc] isV target }
+        { split { exact shifting_the_next_depth count size off } { exact together } } } }
+    { split
+      { split { exact made } { split { exact built } { split
+        { exact copying_a_three_row_descendant[seed, h, b, z, i, end, mid, tip, delta, d, v, p, ps, c, a,
+            l, s, high, u, acc, q] inside diff off changed copied }
+        { split
+          { exact one_more_column_matches[root, image, column3(p, d, c, a), column3(q, v, u, a),
+              d :: l, v :: r, c, u, s, t, a, high, above, ps, qs] distinct different agree paired }
+          { exact the_two_depth_searches_stay_linked count size finish off isD isV link leftNext rightNext
+              together } } } } }
+      { split { exact leftNext } { exact rightNext } } } } }
+qed

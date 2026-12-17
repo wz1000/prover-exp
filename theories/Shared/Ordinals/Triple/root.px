@@ -1,0 +1,90 @@
+import sweep
+
+theorem inside_the_selected_root :
+  forall seed h l b s z high. tick(h) ->
+    insideBlock(h, [b, z], seed, S :: h, entry3(seed, h, l, b, s, z, high) :: l)
+proof
+  intro seed h l b s z high isH
+  split { exact isH } { split { exact before_next isH } { evaluate } }
+qed
+
+theorem starting_at_the_two_roots :
+  forall seed h b z acc j w i delta g base end mid tip k ps qs r.
+    shifts3(i, h, b, end, mid, delta, g, k) ->
+    tick(end) -> before(h, end) -> offset(i, delta, h, j) -> offset(i, g, b, w) ->
+    site(seed, ps, h, base) -> site(acc, qs, j, r) -> lowExits(b, base, r) ->
+    exists s t high above.
+      below3(seed, h, b, z, acc, j, w, i, delta, g, base, S :: h, S :: j, True,
+        entry3(seed, h, base, b, s, z, high) :: base, entry3(acc, j, r, w, t, z, above) :: r)
+      /\ running3(column3(seed, h, b, z), column3(acc, j, w, z), acc, i, g, b, base, end, mid, tip, k,
+           column3(seed, h, b, z), entry3(seed, h, base, b, s, z, high) :: ps,
+           column3(acc, j, w, z), entry3(acc, j, r, w, t, z, above) :: qs)
+      /\ location(entry3(seed, h, base, b, s, z, high) :: ps, S :: h, entry3(seed, h, base, b, s, z, high) :: base)
+      /\ location(entry3(acc, j, r, w, t, z, above) :: qs, S :: j, entry3(acc, j, r, w, t, z, above) :: r)
+proof
+  intro seed h b z acc j w i delta g base end mid tip k ps qs r
+    settings isEnd lower shifted raised source target outside
+  let root := column3(seed, h, b, z)
+  let image := column3(acc, j, w, z)
+  cases settings as [count size gap isB diff label finish]
+  cases source as [pre isH prior ready clean] cases target as [post isJ found good fresh]
+  cases offsets_are_numbers count gap isB as [value added isW]
+  rewrite (evaluates_one_value added raised) in isW
+  cases offsets_are_numbers count size isEnd as [more late isK]
+  rewrite (evaluates_one_value late finish) in isK
+  cases the_new_rows_are_computed[base, b, z] ready isB as [s high leftRows]
+  cases the_new_rows_are_computed[r, w, z] good isW as [t above rightRows]
+  cases appending_a_three_row_column source isB leftRows as [made old]
+  cases appending_a_three_row_column target isW rightRows as [built new]
+  have absent := clean[h, [b, z], seed] isH (before_next isH)
+  have together := starting_both_branches[root, image, i, g, b, w, base, r, h :: base, j :: r, s, t,
+    z, high, above] count gap isB raised absent ready outside
+  have higher := shifting_both_labels_keeps_strict_order count size isH isEnd shifted finish lower
+  exists s t high above split
+  { split { exact inside_the_selected_root[seed, h, base, b, s, z, high] isH }
+    { split { exact inside_the_selected_root[acc, j, r, w, t, z, above] isJ }
+      { split { exact shifting_the_next_depth count size shifted } { exact together } } } }
+  { split
+    { split { exact made } { split { exact built } { split
+      { exact copying_the_three_row_root[seed, h, b, z, base, s, high, ps, i, end, mid, tip, delta, g, j, w, acc]
+          diff label shifted raised }
+      { split
+        { exact the_roots_delimit_the_block[root, image, h :: base, j :: r, b, w, s, t, z, high, above, ps, qs] }
+        { exists (entry3(seed, h, base, b, s, z, high) :: base) (entry3(acc, j, r, w, t, z, above) :: r) True
+          split { exact finding_a_deeper_site isH isEnd lower old }
+          { split { exact finding_a_deeper_site isJ isK higher new } { exact together } } } } } } }
+    { split { exact old } { exact new } } }
+qed
+
+define shiftedBlock(f, i, g, b, z, y) :=
+  exists w next. offset(i, g, b, w) /\ repaints(f, i, g, b, True, next) /\ y = tree3(w, z, next)
+
+theorem copying_an_entire_three_row_subtree :
+  forall f seed h b z acc j w i delta g base end mid tip k ps qs r.
+    triple(f) -> tick(z) -> shifts3(i, h, b, end, mid, delta, g, k) ->
+    tick(end) -> before(h, end) -> offset(i, delta, h, j) -> offset(i, g, b, w) ->
+    site(seed, ps, h, base) -> site(acc, qs, j, r) -> lowExits(b, base, r) ->
+    exists y p us q vs. shiftedBlock(f, i, g, b, z, y) /\ triple(y)
+      /\ draws(tree3(b, z, f), h, seed, p) /\ draws(y, j, acc, q)
+      /\ keepsPaths(ps, us, h) /\ keepsPaths(qs, vs, j)
+      /\ running3(column3(seed, h, b, z), column3(acc, j, w, z), acc, i, g, b, base, end, mid, tip, k, p, us, q, vs)
+proof
+  intro f seed h b z acc j w i delta g base end mid tip k ps qs r
+    valid isZ settings isEnd lower shifted raised source target outside
+  cases starting_at_the_two_roots[seed, h, b, z, acc, j, w, i, delta, g, base, end, mid, tip, k, ps, qs, r]
+    settings isEnd lower shifted raised source target outside as [s t high above below running old new]
+  let leftProfile := entry3(seed, h, base, b, s, z, high)
+  let rightProfile := entry3(acc, j, r, w, t, z, above)
+  cases (matching_searches_across_a_whole_forest valid)[seed, h, b, z, acc, j, w, i, delta, g, base, end,
+    mid, tip, k, S :: h, S :: j, True, leftProfile :: base, rightProfile :: r, column3(seed, h, b, z),
+    leftProfile :: ps, column3(acc, j, w, z), rightProfile :: qs] settings below running old new
+    as [next p us q vs changed ok pre post kept restored done]
+  cases source as [start isH rest] cases target as [prior isJ other]
+  cases settings as [count size gap isB equations]
+  cases offsets_are_numbers count gap isB as [v ran isW] rewrite (evaluates_one_value ran raised) in isW
+  exists tree3(w, z, next) p us q vs split
+  { exists w next split { exact raised } { split { exact changed } { reflexivity } } }
+  { split { evaluate } { split { evaluate } { split { evaluate } { split
+    { exact retaining_a_three_row_path isH kept }
+    { split { exact retaining_a_three_row_path isJ restored } { exact done } } } } } }
+qed

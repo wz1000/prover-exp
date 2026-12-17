@@ -1,0 +1,96 @@
+import advance
+
+define crosses3(f) := triple(f) ->
+  forall seed h b z acc j w i delta g base end mid tip k d v active l r p ps q qs.
+    shifts3(i, h, b, end, mid, delta, g, k) ->
+    below3(seed, h, b, z, acc, j, w, i, delta, g, base, d, v, active, l, r) ->
+    running3(column3(seed, h, b, z), column3(acc, j, w, z), acc, i, g, b, base, end, mid, tip, k, p, ps, q, qs) ->
+    location(ps, d, l) -> location(qs, v, r) ->
+    exists next x xs y ys. repaints(f, i, g, b, active, next) /\ triple(next)
+      /\ draws(f, d, p, x) /\ draws(next, v, q, y) /\ keepsPaths(ps, xs, d) /\ keepsPaths(qs, ys, v)
+      /\ running3(column3(seed, h, b, z), column3(acc, j, w, z), acc, i, g, b, base, end, mid, tip, k, x, xs, y, ys)
+
+theorem crossing_an_empty_forest :
+  crosses3(Nil)
+proof
+  intro valid seed h b z acc j w i delta g base end mid tip k d v active l r p ps q qs
+    settings below running old new
+  exists Nil p ps q qs
+  split { evaluate } { split { exact valid } { split { evaluate } { split { evaluate }
+    { split { intro n path ok small ran exact ran }
+      { split { intro n path ok small ran exact ran } { exact running } } } } } }
+qed
+
+theorem crossing_a_three_row_node :
+  forall c a f. tick(c) -> tick(a) -> triple(f) -> crosses3(f) -> crosses3(tree3(c, a, f))
+proof
+  intro c a f isC isA good ih valid seed h b z acc j w i delta g base end mid tip k d v active l r p ps q qs
+    settings below running old new
+  cases the_next_two_columns[seed, h, b, z, acc, j, w, i, delta, g, base, end, mid, tip, k, d, v,
+    active, l, r, p, ps, q, qs, c, a] settings below running old new isC
+    as [s t high above here u col isU down more leftNext rightNext]
+  let leftProfile := entry3(p, d, l, c, s, a, high)
+  let rightProfile := entry3(q, v, r, u, t, a, above)
+  cases (ih good)[seed, h, b, z, acc, j, w, i, delta, g, base, end, mid, tip, k, S :: d, S :: v, here,
+    leftProfile :: l, rightProfile :: r, column3(p, d, c, a), leftProfile :: ps, column3(q, v, u, a),
+    rightProfile :: qs] settings down more leftNext rightNext
+    as [next x xs y ys changed ok pre post kept restored done]
+  cases old as [isD rest] cases new as [isV other]
+  exists tree3(u, a, next) x xs y ys
+  split { exact repainting_under_a_node[c, a, f, i, g, b, active, here, u, next] col changed }
+  { split { evaluate } { split { evaluate } { split { evaluate } { split
+    { exact retaining_a_three_row_path isD kept }
+    { split { exact retaining_a_three_row_path isV restored } { exact done } } } } } }
+qed
+
+theorem crossing_two_three_row_forests :
+  forall f m. triple(f) -> triple(m) -> crosses3(f) -> crosses3(m) -> crosses3(joined(f, m))
+proof
+  intro f m first last ih ihNext valid seed h b z acc j w i delta g base end mid tip k d v active l r p ps q qs
+    settings below running old new
+  cases (ih first)[seed, h, b, z, acc, j, w, i, delta, g, base, end, mid, tip, k, d, v, active, l, r, p, ps, q, qs]
+    settings below running old new as [next x xs y ys changed ok pre post kept restored done]
+  cases running as [src dst initial] cases done as [built made middle]
+  have source : site(p, ps, d, l) { split { exact src } { exact old } }
+  have target : site(q, qs, v, r) { split { exact dst } { exact new } }
+  cases a_sibling_resumes_at_the_previous_site source built kept as [drawnOld oldAt]
+  cases a_sibling_resumes_at_the_previous_site target made restored as [drawnNew newAt]
+  cases (ihNext last)[seed, h, b, z, acc, j, w, i, delta, g, base, end, mid, tip, k, d, v, active, l, r, x, xs, y, ys]
+    settings below done oldAt newAt as [later u us t ts coloured good leftPart rightPart stay back complete]
+  exists joined(next, later) u us t ts
+  split { exact repainting_below_the_same_parent changed coloured } { split { evaluate }
+    { split { exact drawing_two_siblings pre leftPart } { split { exact drawing_two_siblings post rightPart }
+      { split
+        { intro n path number small ran exact stay[n, path] number small (kept[n, path] number small ran) }
+        { split
+          { intro n path number small ran exact back[n, path] number small (restored[n, path] number small ran) }
+          { exact complete } } } } } }
+qed
+
+theorem matching_searches_across_a_whole_forest :
+  forall f. crosses3(f)
+proof
+  have all : forall f. crosses3(f) /\ (forall x y. f = x :: y -> crosses3(x) /\ crosses3(y)) {
+    intro f induction f as tag rest ihTag ih
+    { split
+      { intro valid cases decomposing_a_three_row_forest valid as [x y z shape b]
+        { rewrite h in valid rewrite h exact crossing_an_empty_forest valid }
+        { exfalso exact atom[Root, (x :: y) :: z] shape }
+        { exfalso exact atom[Join, x :: y] z } }
+      { intro x y shape exfalso exact atom[x, y] shape } }
+    { cases ihTag as [first leftChildren] cases ih as [last children]
+      split
+      { intro valid cases decomposing_a_three_row_forest valid as [x y z shape b]
+        { contradiction }
+        { cases b as [isB isA body] cases shape as [label parts]
+          rewrite label in valid rewrite parts in valid rewrite label rewrite parts
+          cases children[x :: y, z] parts as [leftBranch rightBranch]
+          exact crossing_a_three_row_node isB isA body rightBranch valid }
+        { cases z as [label parts] rewrite label in valid rewrite parts in valid rewrite label rewrite parts
+          cases children[x, y] parts as [isX isY]
+          exact crossing_two_three_row_forests shape b isX isY valid } }
+      { intro x y shape cases shape as [leftEq rightEq]
+        rewrite leftEq in first rewrite rightEq in last split { exact first } { exact last } } }
+  }
+  intro f cases all[f] as [result children] exact result
+qed
