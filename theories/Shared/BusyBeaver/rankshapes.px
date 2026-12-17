@@ -1,0 +1,165 @@
+import ../Difference/General/grid
+import ../Search/atoms
+
+def rec readShape = fun budget index -> case budget of
+  { S :: fuel -> case index of
+    { S :: code1 -> case readPair code1 of
+      { l :: r -> readShape fuel l :: readShape fuel r }
+    ; _ -> Nil }
+  ; _ -> Nil }
+
+def rankCandidate = fun i -> case readPair i of { budget :: index -> readShape budget index }
+
+theorem reading_a_shape_terminates :
+  forall k. tick(k) -> forall i. tick(i) -> exists a. returns2(readShape, k, i, a)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro isK i isI
+    cases isK as [cost run] symex run depth 5 opaque isNumber
+    exists Nil evaluate
+  }
+  { intro isK i isI
+    cases isK as [cost run] symex run depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases tick_cases isI as [j shape isJ]
+    { rewrite h exists Nil evaluate }
+    { cases every_number_reads_a_pair isJ as [lo hi number isLo isHi parsed printed]
+      cases (ih prior) isLo as [leftTree first]
+      cases (ih prior) isHi as [rightTree second]
+      rewrite shape exists (leftTree :: rightTree) evaluate
+    }
+  }
+qed
+
+theorem each_rank_candidate_is_computed :
+  forall i. tick(i) -> exists a. returns1(rankCandidate, i, a)
+proof
+  intro i isI
+  cases every_number_reads_a_pair isI as [k j number isK isJ parsed printed]
+  cases (reading_a_shape_terminates[k] isK) isJ as [a made]
+  exists a evaluate
+qed
+
+theorem a_shape_budget_can_be_increased :
+  forall i j k. tick(i) -> tick(j) -> tick(k) -> byTick(i, j) -> before(j, k) -> before(i, k)
+proof
+  intro i j k isI isJ isK le lt
+  cases le as [cost ran]
+  { rewrite le1 exact lt }
+  { have prior : before(i, j) { exists cost exact ran }
+    exact ticks_chain isK isI isJ prior lt
+  }
+qed
+
+define codeOfShape(t, i, n) :=
+  tick(i) /\ tick(n) /\ (forall d. tick(d) -> before(n, d) -> returns2(readShape, d, i, t))
+
+theorem every_nil_tree_has_a_stable_shape_code :
+  forall t. builtFrom(Nil, t) -> exists i n. codeOfShape(t, i, n)
+proof
+  intro t
+  induction t as head tail forHead forTail
+  { intro valid
+    have same : t = Nil {
+      have here : occursIn(t, t) { evaluate }
+      have there := what_occurs_in_what_is_made_of_atoms_occurs_among_them valid here
+      cases there as [cost ran] symex ran depth 5 opaque occurs reflexivity
+    }
+    rewrite same
+    exists 0 0 split { exact first_tick } { split { exact first_tick }
+      { intro d isD higher
+        cases tick_cases isD as [j shape isJ]
+        { rewrite h evaluate }
+        { rewrite shape evaluate }
+      }
+    }
+  }
+  { intro valid
+    cases the_parts_are_made_of_the_atoms_the_pair_is valid as [first second]
+    cases forHead first as [lo low isLo lowBound leftCode]
+    cases forTail second as [hi high isHi highBound rightCode]
+    cases every_pair_has_a_code isLo isHi as [r isR loProof hiProof read printed]
+    cases ticks_meet lowBound highBound as [bound number lower upper]
+    exists (S :: r) (S :: bound)
+    split { exact next_tick isR } { split { exact next_tick number }
+      { intro d isD higher
+        cases tick_cases isD as [j shape isJ]
+        { rewrite h in higher exfalso exact none_before_zero higher }
+        { rewrite shape in higher
+          have rest := before_predecessors higher
+          have decodedLeft := leftCode isJ (a_shape_budget_can_be_increased lowBound number isJ lower rest)
+          have decodedRight := rightCode isJ (a_shape_budget_can_be_increased highBound number isJ upper rest)
+          rewrite shape evaluate
+        }
+      }
+    }
+  }
+qed
+
+theorem every_nil_tree_is_a_candidate_at_arbitrarily_large_budgets :
+  forall t k. builtFrom(Nil, t) -> tick(k) ->
+    exists r d i. address(r, d, i) /\ before(k, d) /\ returns1(rankCandidate, r, t)
+proof
+  intro t k valid isK
+  cases every_nil_tree_has_a_stable_shape_code valid as [i n isI isN stable]
+  cases ticks_meet isK isN as [bound number past large]
+  have room := through_then_before isN number large
+  have decoded := stable (next_tick number) room
+  cases every_pair_has_a_code (next_tick number) isI as [r locatedPair]
+  cases locatedPair as [isR isD index read printed]
+  exists r (S :: bound) i split { exact locatedPair }
+  { split { exact through_then_before isK number past } { evaluate } }
+qed
+
+theorem the_budget_is_bounded_by_the_position :
+  forall r d i. address(r, d, i) -> before(d, S :: r)
+proof
+  intro r
+  induction r as tag rest forTag ih
+  { intro d i point
+    cases point as [isR isD isI read printed]
+    cases isR as [cost ran] symex ran depth 5 opaque isNumber
+    cases the_grid_origin as [zero first second parsed write]
+    cases evaluates_one_value read parsed as [same other]
+    rewrite same exact before_next first_tick
+  }
+  { intro d i point
+    cases point as [isR isD isI read printed]
+    cases isR as [cost ran] symex ran depth 5 opaque isNumber
+    have earlier : tick(rest) { evaluate }
+    cases every_number_reads_a_pair earlier as [prevI prevM previous]
+    cases previous as [isRest isX isY parsed write]
+    cases tick_cases isY as [j shape isJ]
+    { rewrite h in previous
+      cases the_next_diagonal previous as [ok first second later typed]
+      cases evaluates_one_value read later as [same other]
+      rewrite same evaluate
+    }
+    { rewrite shape in previous
+      cases moving_on_a_diagonal previous as [ok first second later typed]
+      cases evaluates_one_value read later as [same other]
+      rewrite same exact before_successors (ih previous)
+    }
+  }
+qed
+
+theorem every_nil_tree_occurs_after_every_position :
+  forall t k. builtFrom(Nil, t) -> tick(k) ->
+    exists r. tick(r) /\ before(k, r) /\ returns1(rankCandidate, r, t)
+proof
+  intro t k valid isK
+  cases every_nil_tree_is_a_candidate_at_arbitrarily_large_budgets valid isK as [r d i point earlier made]
+  cases point as [isR isD isI read printed]
+  have low := before_a_successor isD isR (the_budget_is_bounded_by_the_position point)
+  exists r split { exact isR }
+  { split
+    { cases low as [cost run]
+      { rewrite low1 in earlier exact earlier }
+      { have later : before(d, r) { exists cost exact run }
+        exact ticks_chain isR isK isD earlier later
+      }
+    }
+    { exact made }
+  }
+qed

@@ -1076,6 +1076,8 @@ tests =
             "a_tower_of_arbitrary_height_and_stage_gives_a_rank_extension"
         , rests theories "theories/Shared/BusyBeaver/ranktowerclock.px"
             "the_clock_compiles_after_the_sum_of_rank_towers"
+        , rests theories "theories/Shared/BusyBeaver/rankshapes.px"
+            "every_nil_tree_occurs_after_every_position"
         , testCase "rank tower representation replays" $
             theories "theories/Shared/BusyBeaver/rankpredicate.px" >>= replay
         , rests theories "theories/Shared/BusyBeaver/powerclock.px"
