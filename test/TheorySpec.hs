@@ -400,9 +400,11 @@ tests =
             "closing_a_forest_under_a_label"
         , rests theories "theories/Shared/Comprehension/grafttotal.px"
             "recursion_on_labelled_forests"
+        , rests theories "theories/Shared/Comprehension/graftmatrix.px"
+            "reducing_the_third_seed_to_one_padded_cut"
         , testCase "graft induction replays" $
             mapM_ (\name -> theories ("theories/Shared/Comprehension/" ++ name ++ ".px") >>= replay)
-              ["grantquery", "graftinduction", "graftclosure", "graftroot", "grafttotal"]
+              ["grantquery", "graftinduction", "graftclosure", "graftroot", "grafttotal", "graftmatrix"]
         , testCase "the graph theorem uses exactly the Agda premise" $ do
             queries <- theories "theories/Shared/Comprehension/queries.px"
             replay queries
@@ -1699,13 +1701,15 @@ tests =
         , rests theories "theories/Shared/Ordinals/stairrank.px" "the_second_row_forest_can_also_grow"
         , rests theories "theories/Shared/Ordinals/grafts.px" "moving_at_a_root"
         , rests theories "theories/Shared/Ordinals/labels.px" "decomposing_a_labelled_forest"
+        , rests theories "theories/Shared/Ordinals/labelprint.px" "each_staircase_is_a_labelled_chain"
+        , rests theories "theories/Shared/Ordinals/labeltrim.px" "all_trimming_outcomes"
         , rests theories "theories/Shared/Ordinals/grantbounds.px"
             "outer_bounds_limit_every_grant_and_survive_every_move"
         , rests theories "theories/Shared/Ordinals/graftcuts.px"
             "the_cut_which_grows_the_second_row_is_parallel"
         , testCase "labelled forest moves replay" $
             mapM_ (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px") >>= replay)
-              ["grafts", "labels", "grantbounds", "graftcuts"]
+              ["grafts", "labels", "grantbounds", "graftcuts", "labelprint", "labeltrim"]
         , rests theories "theories/Shared/Ordinals/forestmatrix.px" "matching_a_specific_forest_child"
         , testCase "raw matrix descent replays" $
             mapM_ (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px") >>= replay)

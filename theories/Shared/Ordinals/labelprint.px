@@ -1,0 +1,87 @@
+import labels
+import threeseed
+
+def rec columnsOf = fun f arg ->
+  case arg of { k :: d :: p -> case f of
+    { Nil -> p
+    ; Root :: b :: g ->
+        let col = if k == 1 then [d] else [d, b] in
+        columnsOf g (k :: (S :: d) :: col :: p)
+    ; Join :: x :: y -> columnsOf y (k :: d :: columnsOf x arg) } }
+
+def printForest = fun arg -> case arg of { k :: f -> columnsOf f (k :: 0 :: Nil) }
+
+define prints(f, k, d, p, z) := returns2(columnsOf, f, k :: d :: p, z)
+define depicts(f, k, z) := decorated(f) /\ prints(f, k, 0, Nil, z)
+define printable(f) := decorated(f) -> forall k d p. exists z. prints(f, k, d, p, z)
+
+theorem printing_labelled_forests_is_total :
+  forall f. printable(f)
+proof
+  have all : forall f. printable(f) /\ (forall x y. f = x :: y -> printable(x) /\ printable(y)) {
+    intro f induction f as tag rest ihTag ih
+    { split
+      { intro valid cases decomposing_a_labelled_forest valid as [x y shape a b]
+        { rewrite h intro k d p exists p evaluate }
+        { exfalso exact atom[Root, x :: y] shape }
+        { exfalso exact atom[Join, x :: y] shape } }
+      { intro x y shape exfalso exact atom[x, y] shape } }
+    { cases ihTag as [first leftChildren] cases ih as [last children]
+      split
+      { intro valid cases decomposing_a_labelled_forest valid as [x y shape a b]
+        { contradiction }
+        { cases shape as [label body] rewrite label rewrite body
+          cases children[x, y] body as [isX isY]
+          intro k d p by_cases k = 1 as short
+          { rewrite short
+            cases (isY b)[1, S :: d, [d] :: p] as [z post] exists z evaluate }
+          { cases (isY b)[k, S :: d, [d, x] :: p] as [z post] exists z evaluate } }
+        { cases shape as [label body] rewrite label rewrite body
+          cases children[x, y] body as [isX isY]
+          intro k d p cases (isX a)[k, d, p] as [r pre]
+          cases (isY b)[k, d, r] as [z post] exists z evaluate } }
+      { intro x y shape cases shape as [leftEq rightEq]
+        rewrite leftEq in first rewrite rightEq in last split { exact first } { exact last } } }
+  }
+  intro f cases all[f] as [result children] exact result
+qed
+
+theorem printing_a_sum :
+  forall x y k d p r z. prints(x, k, d, p, r) -> prints(y, k, d, r, z) ->
+    prints(joined(x, y), k, d, p, z)
+proof
+  intro x y k d p r z first last evaluate
+qed
+
+theorem splitting_a_printed_sum :
+  forall x y k d p z. decorated(x) -> decorated(y) -> prints(joined(x, y), k, d, p, z) ->
+    exists r. prints(x, k, d, p, r) /\ prints(y, k, d, r, z)
+proof
+  intro x y k d p z first last made
+  cases (printing_labelled_forests_is_total first)[k, d, p] as [r pre]
+  cases (printing_labelled_forests_is_total last)[k, d, r] as [w post]
+  have ran := printing_a_sum pre post
+  rewrite (evaluates_one_value made ran) exists r split { exact pre } { exact post }
+qed
+
+theorem each_staircase_is_a_labelled_chain :
+  forall n. tick(n) -> exists f z. returns1(stairs, n, z) /\ depicts(f, 2, z)
+    /\ (forall g w. decorated(g) -> prints(g, 2, S :: n, z, w) ->
+          exists u. decorated(u) /\ prints(u, 2, 0, Nil, w))
+proof
+  intro n induction n as tag j ihTag ih
+  { intro ok cases ok as [fuel test] symex test depth 5 opaque isNumber
+    exists crown(0, Nil) [[0, 0]]
+    split { evaluate } { split { split { evaluate } { evaluate } }
+      { intro g w valid made exists crown(0, g) split { evaluate } { evaluate } } } }
+  { intro ok
+    have same : tag = S { cases ok as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in ok rewrite same
+    cases ih (previous_tick ok) as [f z ran prior extend]
+    have valid : decorated(crown(S :: j, Nil)) { evaluate }
+    have made : prints(crown(S :: j, Nil), 2, S :: j, z, [S :: j, S :: j] :: z) { evaluate }
+    cases extend[crown(S :: j, Nil), [S :: j, S :: j] :: z] valid made as [u good printed]
+    exists u ([S :: j, S :: j] :: z)
+    split { evaluate } { split { split { exact good } { exact printed } }
+      { intro g w tree given apply extend[crown(S :: j, g), w] { evaluate } { evaluate } } } }
+qed

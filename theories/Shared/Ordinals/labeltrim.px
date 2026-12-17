@@ -1,0 +1,126 @@
+import labelprint
+import onetrim
+
+define smallHeight(z) := returns1(matrixHeight, z, 0)
+  \/ returns1(matrixHeight, z, 1) \/ returns1(matrixHeight, z, 2)
+
+define views(k, z, u) := returns2(trimMatrix, 1, z, u)
+  /\ ((k = 1 /\ (returns1(matrixHeight, z, 0) \/ returns1(matrixHeight, z, 1)))
+      \/ (not (k = 1) /\ smallHeight(z) /\ returns2(trimMatrix, 2, z, z)))
+
+theorem height_of_a_column :
+  forall d b z. smallHeight(z) -> smallHeight([d, b] :: z)
+proof
+  intro d b z height cases height as [m ran]
+  { by_cases b = 0 as yes
+    { rewrite yes by_cases d = 0 as zero { rewrite zero left evaluate } { right left evaluate } }
+    { right right by_cases d = 0 as zero { rewrite zero evaluate } { evaluate } } }
+  { by_cases b = 0 as yes
+    { rewrite yes right left by_cases d = 0 as zero { rewrite zero evaluate } { evaluate } }
+    { right right by_cases d = 0 as zero { rewrite zero evaluate } { evaluate } } }
+  { right right by_cases b = 0 as yes
+    { rewrite yes by_cases d = 0 as zero { rewrite zero evaluate } { evaluate } }
+    { by_cases d = 0 as zero { rewrite zero evaluate } { evaluate } } }
+qed
+
+theorem adding_a_short_column :
+  forall d z u. views(1, z, u) -> views(1, [d] :: z, [d] :: u)
+proof
+  intro d z u prior cases prior as [one more] cases more as [tag height]
+  { split { evaluate }
+    { left split { reflexivity }
+      { cases height as [m ran]
+        { by_cases d = 0 as zero { rewrite zero left evaluate } { right evaluate } }
+        { right by_cases d = 0 as zero { rewrite zero evaluate } { evaluate } } } } }
+  { exfalso apply tag reflexivity }
+qed
+
+theorem adding_a_full_column :
+  forall k d b z u. not (k = 1) -> views(k, z, u) -> views(k, [d, b] :: z, [d] :: u)
+proof
+  intro k d b z u wide prior cases prior as [one more] cases more as [tag rest]
+  { contradiction }
+  { cases rest as [height full]
+    split { evaluate } { right split { exact wide }
+      { split { exact height_of_a_column[d, b, z] height } { evaluate } } } }
+qed
+
+define projectable(f) := decorated(f) -> forall k d p r. views(k, p, r) ->
+  exists z u. prints(f, k, d, p, z) /\ prints(f, 1, d, r, u) /\ views(k, z, u)
+
+theorem projecting_to_depths_commutes_with_printing :
+  forall f. projectable(f)
+proof
+  have all : forall f. projectable(f) /\ (forall x y. f = x :: y -> projectable(x) /\ projectable(y)) {
+    intro f induction f as tag rest ihTag ih
+    { split
+      { intro valid cases decomposing_a_labelled_forest valid as [x y shape a b]
+        { rewrite h intro k d p r prior exists p r
+          split { evaluate } { split { evaluate } { exact prior } } }
+        { exfalso exact atom[Root, x :: y] shape }
+        { exfalso exact atom[Join, x :: y] shape } }
+      { intro x y shape exfalso exact atom[x, y] shape } }
+    { cases ihTag as [first leftChildren] cases ih as [last children]
+      split
+      { intro valid cases decomposing_a_labelled_forest valid as [x y shape a b]
+        { contradiction }
+        { cases shape as [label body] rewrite label rewrite body
+          cases children[x, y] body as [isX isY]
+          intro k d p r prior by_cases k = 1 as short
+          { rewrite short in prior rewrite short
+            cases (isY b)[1, S :: d, [d] :: p, [d] :: r]
+              (adding_a_short_column[d, p, r] prior) as [z u made seen view]
+            exists z u split { evaluate } { split { evaluate } { exact view } } }
+          { cases (isY b)[k, S :: d, [d, x] :: p, [d] :: r]
+              (adding_a_full_column[k, d, x, p, r] short prior) as [z u made seen view]
+            exists z u split { evaluate } { split { evaluate } { exact view } } } }
+        { cases shape as [label body] rewrite label rewrite body
+          cases children[x, y] body as [isX isY]
+          intro k d p r prior
+          cases (isX a)[k, d, p, r] prior as [q v first seen next]
+          cases (isY b)[k, d, q, v] next as [z u last other view]
+          exists z u split { evaluate } { split { evaluate } { exact view } } } }
+      { intro x y shape cases shape as [leftEq rightEq]
+        rewrite leftEq in first rewrite rightEq in last split { exact first } { exact last } } }
+  }
+  intro f cases all[f] as [result children] exact result
+qed
+
+theorem erasing_all_rows_preserves_the_empty_columns :
+  forall z. exists w. returns2(trimMatrix, 0, z, w) /\ emptyColumns(w)
+proof
+  intro z induction z as x xs ihX ih
+  { exists Nil split { evaluate }
+    { split { evaluate } { split { evaluate } { exists Nil evaluate } } } }
+  { cases ih as [w ran empty] exists (Nil :: w)
+    split { evaluate } { exact adding_an_empty_column empty } }
+qed
+
+theorem all_trimming_outcomes :
+  forall f k z. depicts(f, k, z) -> exists w. normalized(z, w) /\
+    (returns2(trimMatrix, 0, z, w) \/ (exists j. depicts(f, j, w)))
+proof
+  intro f k z shown cases shown as [valid made]
+  have empty : views(k, Nil, Nil) {
+    split { evaluate }
+    { by_cases k = 1 as short
+      { left split { exact short } { left evaluate } }
+      { right split { exact short } { split { left evaluate } { evaluate } } } } }
+  cases (projecting_to_depths_commutes_with_printing valid)[k, 0, Nil, Nil] empty
+    as [v u printed seen one wide]
+  rewrite (evaluates_one_value printed made) in one
+  rewrite (evaluates_one_value printed made) in wide
+  have zero : returns1(matrixHeight, z, 0) -> exists w. normalized(z, w) /\
+      (returns2(trimMatrix, 0, z, w) \/ (exists j. depicts(f, j, w))) {
+    intro height cases erasing_all_rows_preserves_the_empty_columns[z] as [w trim done]
+    exists w split { exists 0 split { exact height } { exact trim } } { left exact trim } }
+  have single : returns1(matrixHeight, z, 1) -> exists w. normalized(z, w) /\
+      (returns2(trimMatrix, 0, z, w) \/ (exists j. depicts(f, j, w))) {
+    intro height exists u split { exists 1 split { exact height } { exact one } }
+    { right exists 1 split { exact valid } { exact seen } } }
+  cases wide as [tag rest]
+  { cases rest as [m ran] { apply zero exists m exact ran } { apply single exists m exact ran } }
+  { cases rest as [height full] cases height as [m ran]
+    { apply zero exists m exact ran } { apply single exists m exact ran }
+    { exists z split { exists 2 split { exists m exact ran } { exact full } } { right exists k exact shown } } }
+qed
