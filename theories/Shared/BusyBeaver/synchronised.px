@@ -1,31 +1,24 @@
 import familyranks
 
-def skipRank = fun f i -> f (S :: i)
 def restoreRank = fun f i -> case i of
   { S :: j -> f j
   ; _ -> f 0 0 }
 
-notation higherRanks(f) := Clo [f] code[i, f](skipRank f i)
 notation allRanks(f) := Clo [f] code[i, f](restoreRank f i)
 
-theorem skipping_one_rank :
-  forall f i a. returns1(f, S :: i, a) -> returns1(higherRanks(f), i, a)
-proof
-  intro f i a ran cases ran as [cost run] symex run depth 1 evaluate
-qed
-
 theorem dropping_rank_zero_preserves_the_other_components :
-  forall gen kit project r d f g h. buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
-    -> related(productRel(ranksOf(gen, r)), f, g, h)
-    -> related(productRel(ranksOf(liftRelation(gen), r)), higherRanks(f), higherRanks(g), higherRanks(h))
+  forall ops link pair gen kit project higher next extract r d f g h.
+    rankSeries(ops) -> returns1(ops, 0, link :: pair) -> returns1(link, gen, higher)
+    -> buildsFamilies(gen, kit, project) -> buildsFamilies(higher, next, extract) -> diagonalSpace(r, d)
+    -> related(productRel(ranksOf(ops, gen, r)), f, g, h)
+    -> related(productRel(ranksOf(higherRanks(ops), higher, r)), higherRanks(f), higherRanks(g), higherRanks(h))
 proof
-  intro gen kit project r d f g h builder space args
-  have valid := each_space_supplies_its_relation (successive_jumps_give_indexed_spaces builder space)
-  have next := the_jump_builds_another_family_construction builder
-  apply related_components_give_related_families
-    (each_space_supplies_its_relation (successive_jumps_give_indexed_spaces next space))
-  intro i target isI made
-  cases (related_families_have_related_components valid args) (next_tick isI) (moving_to_the_next_rank made)
+  intro ops link pair gen kit project higher next extract r d f g h series read made builder new space args
+  have valid := each_space_supplies_its_relation (successive_jumps_give_indexed_spaces series builder space)
+  have others := successive_jumps_give_indexed_spaces (the_tail_of_a_series_is_a_series series) new space
+  apply related_components_give_related_families (each_space_supplies_its_relation others)
+  intro i target isI built
+  cases (related_families_have_related_components valid args) (next_tick isI) (moving_to_the_next_rank read made built)
     as [a b c one two three results]
   exists a b c split { exact skipping_one_rank one }
   { split { exact skipping_one_rank two } { split { exact skipping_one_rank three } { exact results } } }
@@ -46,29 +39,28 @@ proof
 qed
 
 theorem projecting_rank_zero_restores_the_product :
-  forall gen kit project r d f g h. buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
-    -> related(productRel(ranksOf(liftRelation(gen), r)), f, g, h)
-    -> related(productRel(ranksOf(gen, r)), allRanks(f), allRanks(g), allRanks(h))
+  forall ops link pair gen kit project higher next extract r d f g h.
+    rankSeries(ops) -> returns1(ops, 0, link :: pair) -> returns1(link, gen, higher)
+    -> buildsFamilies(gen, kit, project) -> buildsFamilies(higher, next, extract)
+    -> readsBottom(gen, higher) -> diagonalSpace(r, d)
+    -> related(productRel(ranksOf(higherRanks(ops), higher, r)), f, g, h)
+    -> related(productRel(ranksOf(ops, gen, r)), allRanks(f), allRanks(g), allRanks(h))
 proof
-  intro gen kit project r d f g h builder space args
-  have next := the_jump_builds_another_family_construction builder
-  have spaces := successive_jumps_give_indexed_spaces next space
+  intro ops link pair gen kit project higher next extract r d f g h series entry linked builder new back space args
+  have spaces := successive_jumps_give_indexed_spaces (the_tail_of_a_series_is_a_series series) new space
   have read := related_families_have_related_components (each_space_supplies_its_relation spaces) args
   apply related_components_give_related_families
-    (each_space_supplies_its_relation (successive_jumps_give_indexed_spaces builder space))
+    (each_space_supplies_its_relation (successive_jumps_give_indexed_spaces series builder space))
   intro i
   induction i as tag rest forTag ih
   { intro target isI made
     cases isI as [fuel test] symex test depth 5 opaque isNumber
     cases builder space as [base diag initial advance built ran good seed step maps]
-    rewrite (evaluates_one_value made (rank_zero_invokes_the_initial_builder built))
-    have first : returns1(ranksOf(liftRelation(gen), r), 0, productRel(chainOf(gen, r))) { evaluate }
+    rewrite (evaluates_one_value made (rank_zero_invokes_the_initial_builder[ops] built))
+    cases new space as [other choice p0 h0 generated more valid init fn proj]
+    have first := rank_zero_invokes_the_initial_builder[higherRanks(ops)] generated
     cases read first_tick first as [a0 b0 c0 one two three inputs]
-    have chain := a_builder_produces_a_chain_with_an_iterator_at_each_link builder space
-    have valid := each_space_supplies_its_relation (a_chain_gives_indexed_spaces chain)
-    have bottom : returns1(chainOf(gen, r), 0, base) { cases built as [cost run] symex run depth 1 evaluate }
-    cases (related_families_have_related_components valid inputs) first_tick bottom
-      as [lo mid hi lower middle upper results]
+    cases (back space built generated) inputs as [lo mid hi lower middle upper results]
     exists lo mid hi split { exact recovering_the_bottom_rank one lower }
     { split { exact recovering_the_bottom_rank two middle }
       { split { exact recovering_the_bottom_rank three upper } { exact results } } }
@@ -77,27 +69,25 @@ proof
     cases isI as [fuel test] symex test depth 5 opaque isNumber
     have prior : tick(rest) { evaluate }
     cases spaces[rest] prior as [base diag built ran good]
-    rewrite (evaluates_one_value made (moving_to_the_next_rank built))
+    rewrite (evaluates_one_value made (moving_to_the_next_rank entry linked built))
     cases read prior built as [a0 b0 c0 one two three results]
     exists a0 b0 c0 split { exact restoring_a_positive_rank one }
     { split { exact restoring_a_positive_rank two } { split { exact restoring_a_positive_rank three } { exact results } } }
   }
 qed
 
-notation wideEntries(base, d) := rankEntries(widenBuilder, base, d)
-
 theorem the_base_step_acts_at_all_higher_ranks :
-  forall gen kit project r d f g h. buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
-    -> related(productRel(ranksOf(gen, r)), f, g, h)
-    -> related(productRel(ranksOf(gen, r)), advanced(wideEntries(kit :: project, d), f),
-        advanced(wideEntries(kit :: project, d), g), advanced(wideEntries(kit :: project, d), h))
+  forall ops gen kit project r d f g h. rankSeries(ops) -> buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
+    -> related(productRel(ranksOf(ops, gen, r)), f, g, h)
+    -> related(productRel(ranksOf(ops, gen, r)), advanced(wideEntries(ops, kit :: project, d), f),
+        advanced(wideEntries(ops, kit :: project, d), g), advanced(wideEntries(ops, kit :: project, d), h))
 proof
-  intro gen kit project r d f g h builder space args
-  have valid := each_space_supplies_its_relation (successive_jumps_give_indexed_spaces builder space)
+  intro ops gen kit project r d f g h series builder space args
+  have valid := each_space_supplies_its_relation (successive_jumps_give_indexed_spaces series builder space)
   apply related_components_give_related_families valid
   intro i target isI generated
   cases (either_extension_produces_a_step_at_every_rank[i] isI)
-    lifting_the_old_step_extends_the_same_spaces builder space as [s e p op made built good seed maps]
+    choosing_the_lift series builder space as [s e p op made built good seed maps]
   cases good as [formed diag]
   rewrite (evaluates_one_value generated made)
   cases (related_families_have_related_components valid args) isI made as [a b c one two three inputs]
@@ -107,51 +97,55 @@ proof
     { split { exact running_one_component_step built three third } { exact results } } }
 qed
 
-def rec syncRanks = fun task n -> case task of { base :: d :: f ->
+def rec syncRanks = fun task n -> case task of { ops :: base :: d :: f ->
   case n of
-    { S :: m ->
+    { S :: m -> case ops 0 of { link :: push :: wide ->
+        let later = Clo [ops] (App (App (Quote skipRank) (Var 1)) (Var 0)) in
         let rest = Clo [f] (App (App (Quote skipRank) (Var 1)) (Var 0)) in
-        let row = syncRanks (jumpBuilder base :: d :: rest) m in
-        Clo [row] (App (App (Quote restoreRank) (Var 1)) (Var 0))
-    ; _ -> let ks = Clo [widenBuilder :: base :: d] (App (App (Quote rankEntry) (Var 1)) (Var 0)) in
+        let row = syncRanks (later :: push base :: d :: rest) m in
+        Clo [row] (App (App (Quote restoreRank) (Var 1)) (Var 0)) }
+    ; _ -> let ks = Clo [useLift :: ops :: base :: d] (App (App (Quote rankEntry) (Var 1)) (Var 0)) in
         advanceAll ks f } }
 
 theorem one_more_rank_in_a_synchronised_row :
-  forall base next d f m row. returns1(jumpBuilder, base, next)
-    -> returns2(syncRanks, next :: d :: higherRanks(f), m, row)
-    -> returns2(syncRanks, base :: d :: f, S :: m, allRanks(row))
+  forall ops link push wide base next d f m row. returns1(ops, 0, link :: push :: wide) -> returns1(push, base, next)
+    -> returns2(syncRanks, higherRanks(ops) :: next :: d :: higherRanks(f), m, row)
+    -> returns2(syncRanks, ops :: base :: d :: f, S :: m, allRanks(row))
 proof
-  intro base next d f m row built ran evaluate
+  intro ops link push wide base next d f m row read built ran
+  cases read as [fuel call] symex call depth 1
+  cases built as [time made] symex made depth 1 evaluate
 qed
 
 theorem every_synchronised_row_preserves_the_product :
-  forall n. tick(n) -> forall gen kit project r d f g h. buildsFamilies(gen, kit, project)
-    -> diagonalSpace(r, d) -> related(productRel(ranksOf(gen, r)), f, g, h)
-    -> exists a b c. returns2(syncRanks, (kit :: project) :: d :: f, n, a)
-      /\ returns2(syncRanks, (kit :: project) :: d :: g, n, b)
-      /\ returns2(syncRanks, (kit :: project) :: d :: h, n, c)
-      /\ related(productRel(ranksOf(gen, r)), a, b, c)
+  forall n. tick(n) -> forall ops gen kit project r d f g h. rankSeries(ops) -> buildsFamilies(gen, kit, project)
+    -> diagonalSpace(r, d) -> related(productRel(ranksOf(ops, gen, r)), f, g, h)
+    -> exists a b c. returns2(syncRanks, ops :: (kit :: project) :: d :: f, n, a)
+      /\ returns2(syncRanks, ops :: (kit :: project) :: d :: g, n, b)
+      /\ returns2(syncRanks, ops :: (kit :: project) :: d :: h, n, c)
+      /\ related(productRel(ranksOf(ops, gen, r)), a, b, c)
 proof
   intro n
   induction n as tag rest forTag ih
-  { intro isN gen kit project r d f g h builder space args
+  { intro isN ops gen kit project r d f g h series builder space args
     cases isN as [fuel test] symex test depth 5 opaque isNumber
-    let ks := wideEntries(kit :: project, d)
+    let ks := wideEntries(ops, kit :: project, d)
     exists advanced(ks, f) advanced(ks, g) advanced(ks, h)
     split { evaluate } { split { evaluate } { split { evaluate }
-      { exact the_base_step_acts_at_all_higher_ranks builder space args } } }
+      { exact the_base_step_acts_at_all_higher_ranks series builder space args } } }
   }
-  { intro isN gen kit project r d f g h builder space args
+  { intro isN ops gen kit project r d f g h series builder space args
     cases isN as [fuel test] symex test depth 5 opaque isNumber
     have prior : tick(rest) { evaluate }
-    have dropped := dropping_rank_zero_preserves_the_other_components builder space args
-    cases jumping_extends_a_builder builder as [next extract made ready]
-    cases (ih prior) ready space dropped as [lo mid hi one two three results]
+    cases series[0] first_tick as [link push wide read jumps lifts]
+    cases jumps builder as [higher next extract built made ready back]
+    have dropped := dropping_rank_zero_preserves_the_other_components series read built builder ready space args
+    cases (ih prior) (the_tail_of_a_series_is_a_series series) ready space dropped as [lo mid hi one two three results]
     exists allRanks(lo) allRanks(mid) allRanks(hi)
-    split { exact one_more_rank_in_a_synchronised_row made one }
-    { split { exact one_more_rank_in_a_synchronised_row made two }
-      { split { exact one_more_rank_in_a_synchronised_row made three }
-        { exact projecting_rank_zero_restores_the_product builder space results } }
+    split { exact one_more_rank_in_a_synchronised_row read made one }
+    { split { exact one_more_rank_in_a_synchronised_row read made two }
+      { split { exact one_more_rank_in_a_synchronised_row read made three }
+        { exact projecting_rank_zero_restores_the_product series read built builder ready back space results } }
     }
   }
 qed

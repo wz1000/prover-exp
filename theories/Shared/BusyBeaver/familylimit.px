@@ -1,32 +1,32 @@
 import synchronised
 
-def syncedLimit = fun task f -> case task of { base :: d :: diag ->
-  diag (Clo [base :: d :: f] (App (App (Quote syncRanks) (Var 1)) (Var 0))) }
+def syncedLimit = fun task f -> case task of { ops :: base :: d :: diag ->
+  diag (Clo [ops :: base :: d :: f] (App (App (Quote syncRanks) (Var 1)) (Var 0))) }
 
-notation syncedRows(base, d, f) := Clo [base :: d :: f] code[n, task](syncRanks task n)
-notation rankLimitStep(base, d, diag) := Clo [base :: d :: diag] code[f, task](syncedLimit task f)
+notation syncedRows(ops, base, d, f) := Clo [ops :: base :: d :: f] code[n, task](syncRanks task n)
+notation rankLimitStep(ops, base, d, diag) := Clo [ops :: base :: d :: diag] code[f, task](syncedLimit task f)
 
 theorem taking_synchronised_rows :
-  forall base d diag f a. returns1(diag, syncedRows(base, d, f), a)
-    -> returns1(rankLimitStep(base, d, diag), f, a)
+  forall ops base d diag f a. returns1(diag, syncedRows(ops, base, d, f), a)
+    -> returns1(rankLimitStep(ops, base, d, diag), f, a)
 proof
-  intro base d diag f a ran cases ran as [cost run] symex run depth 1 evaluate
+  intro ops base d diag f a ran cases ran as [cost run] symex run depth 1 evaluate
 qed
 
 theorem the_limit_step_preserves_the_rank_product :
-  forall gen kit project r d diag. buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
-    -> diagonalSpace(productRel(ranksOf(gen, r)), diag)
-    -> realizesAt(endos(productRel(ranksOf(gen, r))), rankLimitStep(kit :: project, d, diag))
+  forall ops gen kit project r d diag. rankSeries(ops) -> buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
+    -> diagonalSpace(productRel(ranksOf(ops, gen, r)), diag)
+    -> realizesAt(endos(productRel(ranksOf(ops, gen, r))), rankLimitStep(ops, kit :: project, d, diag))
 proof
-  intro gen kit project r d diag builder space product
+  intro ops gen kit project r d diag series builder space product
   cases product as [formed closure]
   apply programs_preserving_related_inputs_are_related formed formed
   intro f g h args
   let base := kit :: project
-  have rows : relatedRows(productRel(ranksOf(gen, r)),
-      syncedRows(base, d, f), syncedRows(base, d, g), syncedRows(base, d, h)) {
+  have rows : relatedRows(productRel(ranksOf(ops, gen, r)),
+      syncedRows(ops, base, d, f), syncedRows(ops, base, d, g), syncedRows(ops, base, d, h)) {
     intro n isN
-    cases (every_synchronised_row_preserves_the_product[n] isN) builder space args
+    cases (every_synchronised_row_preserves_the_product[n] isN) series builder space args
       as [a b c one two three results]
     exists a b c split { evaluate } { split { evaluate } { split { evaluate } { exact results } } }
   }
@@ -35,48 +35,164 @@ proof
   { split { exact taking_synchronised_rows two } { split { exact taking_synchronised_rows three } { exact results } } }
 qed
 
-def rankProduct = fun gen r ->
-  let rs = Clo [gen :: r] (App (App (Quote rankRelation) (Var 1)) (Var 0)) in
-  Clo [rs] (App (App (Quote productType) (Var 1)) (Var 0))
+def rankProduct = fun task r -> case task of { ops :: gen ->
+  let rs = Clo [ops :: gen :: r] (App (App (Quote rankRelation) (Var 1)) (Var 0)) in
+  Clo [rs] (App (App (Quote productType) (Var 1)) (Var 0)) }
 
-def limitKit = fun base d ->
-  let ks = Clo [jumpBuilder :: base :: d] (App (App (Quote rankEntry) (Var 1)) (Var 0)) in
+def seriesRelation = fun ops gen ->
+  Clo [ops :: gen] (App (App (Quote rankProduct) (Var 1)) (Var 0))
+
+def sumStep = fun task -> Clo [task] (App (App (Quote syncedLimit) (Var 1)) (Var 0))
+
+def wideStep = fun task -> case task of { ops :: base :: d :: diag ->
+  let ks = Clo [useLift :: ops :: base :: d] (App (App (Quote rankEntry) (Var 1)) (Var 0)) in
+  Clo [ks] (App (App (Quote advanceAll) (Var 1)) (Var 0)) }
+
+def seriesKit = fun task d -> case task of { make :: ops :: base ->
+  let ks = Clo [useJump :: ops :: base :: d] (App (App (Quote rankEntry) (Var 1)) (Var 0)) in
   let ds = Clo [ks] (App (App (Quote diagonalOfEntry) (Var 1)) (Var 0)) in
   let e = Clo [ds] (App (App (Quote takeSections) (Var 1)) (Var 0)) in
   let seed = Clo [ks] (App (App (Quote seedOfEntry) (Var 1)) (Var 0)) in
-  let step = Clo [base :: d :: e] (App (App (Quote syncedLimit) (Var 1)) (Var 0)) in
-  e :: seed :: step
+  e :: seed :: make (ops :: base :: d :: e) }
 
-def limitBuilder = fun base -> case base of { kit :: project ->
-  let next = Clo [base] (App (App (Quote limitKit) (Var 1)) (Var 0)) in
-  let extract = Clo [project] (App (App (Quote bottomIterator) (Var 1)) (Var 0)) in
-  next :: extract }
+def seriesBuilder = fun task base -> case task of { make :: ops ->
+  case base of { kit :: project ->
+    let next = Clo [make :: ops :: base] (App (App (Quote seriesKit) (Var 1)) (Var 0)) in
+    let extract = Clo [project] (App (App (Quote bottomIterator) (Var 1)) (Var 0)) in
+    next :: extract } }
 
-notation limitRelation(gen) := Clo [gen] code[r, gen](rankProduct gen r)
-notation limitOf(base) := Clo [base] code[d, base](limitKit base d)
+def sumRanks = fun ops ->
+  let link = Clo [ops] (App (App (Quote seriesRelation) (Var 1)) (Var 0)) in
+  let push = Clo [sumStep :: ops] (App (App (Quote seriesBuilder) (Var 1)) (Var 0)) in
+  let wide = Clo [wideStep :: ops] (App (App (Quote seriesBuilder) (Var 1)) (Var 0)) in
+  link :: push :: wide
 
-theorem the_limit_of_the_finite_jumps_builds_families_again :
-  forall gen kit project. buildsFamilies(gen, kit, project)
-    -> buildsFamilies(limitRelation(gen), limitOf(kit :: project), projectFirst(project))
+notation productOfRanks(ops, gen) := Clo [ops :: gen] code[r, task](rankProduct task r)
+notation seriesLink(ops) := Clo [ops] code[gen, ops](seriesRelation ops gen)
+notation seriesOf(make, ops, base) := Clo [make :: ops :: base] code[d, task](seriesKit task d)
+notation alongRanks(make, ops) := Clo [make :: ops] code[base, task](seriesBuilder task base)
+notation sumOfRanks(ops) := seriesLink(ops) :: alongRanks(sumStep, ops) :: alongRanks(wideStep, ops)
+
+theorem the_first_rank_recovers_the_original_space :
+  forall ops gen kit project. rankSeries(ops) -> buildsFamilies(gen, kit, project)
+    -> readsBottom(gen, productOfRanks(ops, gen))
 proof
-  intro gen kit project builder r d space
-  have indexed := successive_jumps_give_indexed_spaces builder space
+  intro ops gen kit project series builder r d s t space made generated f g h args
+  have actual : returns1(productOfRanks(ops, gen), r, productRel(ranksOf(ops, gen, r))) { evaluate }
+  rewrite (evaluates_one_value generated actual) in args
+  have spaces := successive_jumps_give_indexed_spaces series builder space
+  have valid := each_space_supplies_its_relation spaces
+  exact (related_families_have_related_components valid args) first_tick (rank_zero_invokes_the_initial_builder[ops] made)
+qed
+
+define makesSeriesStep(make) := forall ops gen kit project r d diag.
+  rankSeries(ops) -> buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
+    -> diagonalSpace(productRel(ranksOf(ops, gen, r)), diag)
+    -> exists h. returns1(make, ops :: (kit :: project) :: d :: diag, h)
+      /\ realizesAt(endos(productRel(ranksOf(ops, gen, r))), h)
+
+theorem taking_the_limit_gives_a_step :
+  makesSeriesStep(sumStep)
+proof
+  intro ops gen kit project r d diag series builder space product
+  exists rankLimitStep(ops, kit :: project, d, diag)
+  split { evaluate } { exact the_limit_step_preserves_the_rank_product series builder space product }
+qed
+
+theorem keeping_the_old_step_over_the_whole_series :
+  makesSeriesStep(wideStep)
+proof
+  intro ops gen kit project r d diag series builder space product
+  cases product as [valid closure]
+  let ks := wideEntries(ops, kit :: project, d)
+  exists advanceChain(ks) split { evaluate }
+  { apply programs_preserving_related_inputs_are_related valid valid
+    intro f g h args
+    exists advanced(ks, f) advanced(ks, g) advanced(ks, h)
+    split { evaluate } { split { evaluate } { split { evaluate }
+      { exact the_base_step_acts_at_all_higher_ranks series builder space args } } }
+  }
+qed
+
+theorem building_over_a_series :
+  forall ops make gen kit project. rankSeries(ops) -> makesSeriesStep(make) -> buildsFamilies(gen, kit, project)
+    -> buildsFamilies(productOfRanks(ops, gen), seriesOf(make, ops, kit :: project), projectFirst(project))
+proof
+  intro ops make gen kit project series choose builder r d space
+  have indexed := successive_jumps_give_indexed_spaces series builder space
   have product := the_product_of_diagonal_spaces_is_a_diagonal_space indexed
-  let ks := jumpEntries(kit, project, d)
+  let ks := jumpEntries(ops, kit :: project, d)
   let diag := productDiag(entryDiags(ks))
-  exists productRel(ranksOf(gen, r)) diag entrySeeds(ks) rankLimitStep(kit :: project, d, diag)
-  split { evaluate } { split { evaluate }
+  cases choose series builder space product as [step built valid]
+  exists productRel(ranksOf(ops, gen, r)) diag entrySeeds(ks) step
+  split { evaluate } { split { cases built as [cost run] symex run depth 1 evaluate }
     { split { exact product }
-      { split { exact starting_every_rank_with_the_seed builder space }
-        { split { exact the_limit_step_preserves_the_rank_product builder space product }
-          { exact the_rank_product_has_a_projection builder space } }
+      { split { exact starting_every_rank_with_the_seed series builder space }
+        { split { exact valid } { exact the_rank_product_has_a_projection series builder space } }
       }
     }
   }
 qed
 
+theorem extending_by_a_series :
+  forall ops make. rankSeries(ops) -> makesSeriesStep(make) -> extendsBy(seriesLink(ops), alongRanks(make, ops))
+proof
+  intro ops make series choose gen kit project builder
+  exists productOfRanks(ops, gen) seriesOf(make, ops, kit :: project) projectFirst(project)
+  split { evaluate } { split { evaluate }
+    { split { exact building_over_a_series series choose builder }
+      { exact the_first_rank_recovers_the_original_space series builder } }
+  }
+qed
+
+theorem a_countable_sum_of_rank_extensions_is_a_rank_extension :
+  forall ops. rankSeries(ops) -> returns1(sumRanks, ops, sumOfRanks(ops)) /\ rankExtension(sumOfRanks(ops))
+proof
+  intro ops series
+  split { evaluate }
+  { exists seriesLink(ops) alongRanks(sumStep, ops) alongRanks(wideStep, ops)
+    split { reflexivity }
+    { split { exact extending_by_a_series series taking_the_limit_gives_a_step }
+      { exact extending_by_a_series series keeping_the_old_step_over_the_whole_series } }
+  }
+qed
+
+notation repeatingRank(v) := Clo [v] (Var 1)
+
+theorem a_constant_series_of_extensions :
+  forall v. rankExtension(v) -> rankSeries(repeatingRank(v))
+proof
+  intro v valid i isI
+  cases valid as [link push wide same jumps lifts]
+  rewrite same
+  exists link push wide split { evaluate } { split { exact jumps } { exact lifts } }
+qed
+
+def jumpSeries = Clo [oneJump] (Var 1)
+def limitBuilder = Clo [sumStep :: jumpSeries] (App (App (Quote seriesBuilder) (Var 1)) (Var 0))
+
+notation limitRelation(gen) := productOfRanks(jumpSeries, gen)
+notation limitOf(base) := seriesOf(sumStep, jumpSeries, base)
+
+theorem the_limit_of_the_finite_jumps_builds_families_again :
+  forall gen kit project. buildsFamilies(gen, kit, project)
+    -> buildsFamilies(limitRelation(gen), limitOf(kit :: project), projectFirst(project))
+proof
+  intro gen kit project builder
+  exact building_over_a_series (a_constant_series_of_extensions one_jump_is_a_rank_extension)
+    taking_the_limit_gives_a_step builder
+qed
+
 define onBuilders(op) := forall gen kit project. buildsFamilies(gen, kit, project)
   -> exists other next extract. returns1(op, kit :: project, next :: extract) /\ buildsFamilies(other, next, extract)
+
+theorem an_extension_operates_on_builders :
+  forall link op. extendsBy(link, op) -> onBuilders(op)
+proof
+  intro link op extends gen kit project builder
+  cases extends builder as [higher next extract made ran valid back]
+  exists higher next extract split { exact ran } { exact valid }
+qed
 
 theorem a_jump_operates_on_builders :
   onBuilders(jumpBuilder)

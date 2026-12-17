@@ -1038,6 +1038,8 @@ tests =
             "a_chain_exposes_its_bottom_iterator"
         , rests theories "theories/Shared/BusyBeaver/familyjump.px"
             "the_jump_builds_another_family_construction"
+        , rests theories "theories/Shared/BusyBeaver/familyextension.px"
+            "choosing_the_lift"
         , rests theories "theories/Shared/BusyBeaver/familyranks.px"
             "the_rank_product_has_a_projection"
         , rests theories "theories/Shared/BusyBeaver/synchronised.px"
