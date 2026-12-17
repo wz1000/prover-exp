@@ -1,0 +1,137 @@
+import tarskihigh
+
+theorem reading_the_first_variable :
+  forall x bs. returns2(nth, 0, x :: bs, x)
+proof intro x bs evaluate qed
+
+theorem reading_a_later_variable :
+  forall i bs x y. returns2(nth, i, bs, y) -> returns2(nth, S :: i, x :: bs, y)
+proof intro i bs x y seen evaluate qed
+
+theorem reading_a_bound_term :
+  forall i bs x. returns2(nth, i, bs, x) -> returns3(valueIn, bs, Nil, Bound i, x)
+proof intro i bs x seen evaluate qed
+
+theorem reading_a_constant :
+  forall bs x. returns3(valueIn, bs, Nil, Const x, x)
+proof intro bs x evaluate qed
+
+theorem reading_a_pair :
+  forall bs l r x y. returns3(valueIn, bs, Nil, l, x) -> returns3(valueIn, bs, Nil, r, y)
+    -> returns3(valueIn, bs, Nil, Pair l r, x :: y)
+proof intro bs l r x y first second evaluate qed
+
+theorem reading_no_terms : forall bs. returns3(valuesIn, bs, Nil, Nil, Nil)
+proof intro bs evaluate qed
+
+theorem reading_more_terms :
+  forall bs t ts x xs. returns3(valueIn, bs, Nil, t, x) -> returns3(valuesIn, bs, Nil, ts, xs)
+    -> returns3(valuesIn, bs, Nil, t :: ts, x :: xs)
+proof intro bs t ts x xs first rest evaluate qed
+
+theorem disquoting_an_equation :
+  forall bs s t x y. returns3(valueIn, bs, Nil, s, x) -> returns3(valueIn, bs, Nil, t, y)
+    -> shaped(Equal s t) /\ (trueHigh(bs, Nil, Equal s t) -> x = y)
+       /\ (x = y -> trueHigh(bs, Nil, Equal s t))
+proof
+  intro bs s t x y leftValue rightValue
+  split { evaluate } { split
+    { intro claimed
+      cases a_true_equation_has_equal_sides_at_level_one claimed as [v first second]
+      rewrite (evaluates_one_value leftValue first)
+      exact evaluates_one_value second rightValue
+    }
+    { intro same
+      rewrite same in leftValue
+      exact an_equation_with_equal_sides_is_true_at_level_one leftValue rightValue
+    }
+  }
+qed
+
+theorem disquoting_falsehood :
+  forall bs. shaped(Bot) /\ (trueHigh(bs, Nil, Bot) -> False) /\ (False -> trueHigh(bs, Nil, Bot))
+proof
+  intro bs split { evaluate }
+  { split { exact what_is_false_is_not_true_at_level_one[bs, Nil] } { intro absurd contradiction } }
+qed
+
+theorem disquoting_an_evaluation :
+  forall bs s t u v k r c x. returns3(valuesIn, bs, Nil, [s, t, u, v], [k, r, c, x])
+    -> shaped(Atomic Evaluates [s, t, u, v])
+       /\ (trueHigh(bs, Nil, Atomic Evaluates [s, t, u, v]) -> Eval k r c x)
+       /\ (Eval k r c x -> trueHigh(bs, Nil, Atomic Evaluates [s, t, u, v]))
+proof
+  intro bs s t u v k r c x read
+  split { evaluate } { exact an_evaluation_is_true_at_level_one_when_it_holds read }
+qed
+
+theorem disquoting_type_equality :
+  forall bs s t x y. returns3(valuesIn, bs, Nil, [s, t], [x, y])
+    -> shaped(Atomic (SameType 0) [s, t])
+       /\ (trueHigh(bs, Nil, Atomic (SameType 0) [s, t]) -> x = y type at 0)
+       /\ (x = y type at 0 -> trueHigh(bs, Nil, Atomic (SameType 0) [s, t]))
+proof
+  intro bs s t x y read
+  split { evaluate } { exact an_equality_of_types_is_true_when_it_holds read }
+qed
+
+theorem disquoting_member_equality :
+  forall bs s t u a x y. returns3(valuesIn, bs, Nil, [s, t, u], [a, x, y])
+    -> shaped(Atomic (SameMember 0) [s, t, u])
+       /\ (trueHigh(bs, Nil, Atomic (SameMember 0) [s, t, u]) -> x = y in a at 0)
+       /\ (x = y in a at 0 -> trueHigh(bs, Nil, Atomic (SameMember 0) [s, t, u]))
+proof
+  intro bs s t u a x y read
+  cases an_equality_of_members_is_true_when_it_holds read as [forth back]
+  split { evaluate } { split { exact forth }
+    { intro member
+      have formed : a type at 0 {
+        invert member
+        { constructor nat } { constructor nat } { constructor tree }
+        { exact member1 } { exact member1 } { exact member1 } { exact member1 } { exact member1 }
+      }
+      exact back formed member
+    }
+  }
+qed
+
+theorem shaping_a_conjunction : forall p q. shaped(p) -> shaped(q) -> shaped(And p q)
+proof intro p q a b evaluate qed
+
+theorem shaping_a_disjunction : forall p q. shaped(p) -> shaped(q) -> shaped(Or p q)
+proof intro p q a b evaluate qed
+
+theorem shaping_an_implication : forall p q. shaped(p) -> shaped(q) -> shaped(Imp p q)
+proof intro p q a b evaluate qed
+
+theorem shaping_a_universal : forall p. shaped(p) -> shaped(All p)
+proof intro p a evaluate qed
+
+theorem shaping_an_existential : forall p. shaped(p) -> shaped(Ex p)
+proof intro p a evaluate qed
+
+theorem a_formula_represents_a_predicate :
+  forall p. shaped(p) -> propositionsHigh(underHigh(Nil, Nil, p)) /\
+    (forall x. (holdsAtHigh(underHigh(Nil, Nil, p), x) -> trueHigh([x], Nil, p)) /\
+               (trueHigh([x], Nil, p) -> holdsAtHigh(underHigh(Nil, Nil, p), x)))
+proof
+  intro p form
+  split
+  { intro x
+    cases a_meaning_is_a_proposition_at_level_one[p, [x], Nil] form as [t ran prop]
+    exists t split { evaluate } { exact prop }
+  }
+  { intro x
+    cases a_meaning_is_a_proposition_at_level_one[p, [x], Nil] form as [t ran prop]
+    have made : applies(underHigh(Nil, Nil, p), x, t) { evaluate }
+    split
+    { intro held cases held as [u call stands]
+      rewrite (evaluates_one_value call made) in stands
+      exists t split { exact ran } { exact stands }
+    }
+    { intro truth cases truth as [u call stands]
+      rewrite (evaluates_one_value call ran) in stands
+      exists t split { exact made } { exact stands }
+    }
+  }
+qed
