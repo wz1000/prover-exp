@@ -369,6 +369,9 @@ tests =
         , rests theories "theories/Shared/Comprehension/signed.px" "a_signed_inductive_definition_cannot_explain_the_table"
         , rests theories "theories/Shared/Comprehension/history.px" "one_class_contains_every_stage_of_the_recursion"
         , rests theories "theories/Shared/Comprehension/series.px" "the_same_program_builds_all_the_stages"
+        , rests theories "theories/Shared/Comprehension/graphseries.px" "two_class_quantifiers_iterate_accessibility"
+        , testCase "the graph series replays" $
+            theories "theories/Shared/Comprehension/graphseries.px" >>= replay
         , testCase "the inductive series replays and constructs an actual class name" $ do
             series <- theories "theories/Shared/Comprehension/series.px"
             replay series

@@ -1,0 +1,114 @@
+import series
+
+notation graphStep(g) := Objects :: If :: (Skip :: g) :: onFirst(Head)
+
+define edgeAt(t, r, g, s, h, i, y, x) := reads(t, r, g, y :: i :: x, h :: s)
+define childrenIn(t, r, g, s, h, i, x, a) :=
+  forall y. edgeAt(t, r, g, s, h, i, y, x) -> belongs(t, a, y)
+define edgesUseEarlierRows(t, r, g, s) :=
+  forall i h k. tick(i) -> sameBefore(t, h, k, i) -> forall y x.
+    (edgeAt(t, r, g, s, h, i, y, x) -> edgeAt(t, r, g, s, k, i, y, x))
+    /\ (edgeAt(t, r, g, s, k, i, y, x) -> edgeAt(t, r, g, s, h, i, y, x))
+
+theorem testing_the_children_at_one_stage :
+  forall t r g s h i x a. arithmeticClasses(t, r) ->
+    (belongs(t, image(r, atRow(i, graphStep(g)), h :: s, a), x) -> childrenIn(t, r, g, s, h, i, x, a))
+    /\ (childrenIn(t, r, g, s, h, i, x, a) -> belongs(t, image(r, atRow(i, graphStep(g)), h :: s, a), x))
+proof
+  intro t r g s h i x a logic
+  cases logic as [empty headTest skip pull arrow objects]
+  cases specifying_the_row[t, r, graphStep(g), a :: h :: s, i, x] logic as [take pack]
+  cases objects[If :: (Skip :: g) :: onFirst(Head), i :: x, a :: h :: s] as [out back]
+  split
+  { intro held y edge
+    cases arrow[Skip :: g, onFirst(Head), y :: i :: x, a :: h :: s] as [use make]
+    cases skip[g, y :: i :: x, a, h :: s] as [remove pass]
+    cases a_test_on_the_first_object[t, r, Head, y, i :: x, a :: h :: s] logic as [first embed]
+    cases headTest[y, a, h :: s] as [get put]
+    exact get (first (use ((out (take held))[y]) (pass edge))) }
+  { intro each apply pack apply back intro y
+    cases arrow[Skip :: g, onFirst(Head), y :: i :: x, a :: h :: s] as [use make]
+    cases skip[g, y :: i :: x, a, h :: s] as [remove pass]
+    cases a_test_on_the_first_object[t, r, Head, y, i :: x, a :: h :: s] logic as [first embed]
+    cases headTest[y, a, h :: s] as [get put]
+    apply make intro edge exact embed (put (each[y] (remove edge))) }
+qed
+
+theorem graph_rows_are_increasing :
+  forall t r g s. arithmeticClasses(t, r) -> rowsIncrease(t, r, graphStep(g), s)
+proof
+  intro t r g s logic i h number a b sub x held
+  cases testing_the_children_at_one_stage[t, r, g, s, h, i, x, a] logic as [out back]
+  cases testing_the_children_at_one_stage[t, r, g, s, h, i, x, b] logic as [get put]
+  apply put intro y edge exact sub[y] ((out held)[y] edge)
+qed
+
+theorem the_closed_classes_depend_only_on_earlier_edges :
+  forall t r g s. arithmeticClasses(t, r) -> edgesUseEarlierRows(t, r, g, s) ->
+    closureUsesEarlierRows(t, r, graphStep(g), s)
+proof
+  intro t r g s logic edges i h k number same a
+  have agree := edges[i, h, k] number same
+  split
+  { intro stable x held apply stable[x]
+    cases testing_the_children_at_one_stage[t, r, g, s, k, i, x, a] logic as [out back]
+    cases testing_the_children_at_one_stage[t, r, g, s, h, i, x, a] logic as [get put]
+    apply put intro y edge cases agree[y, x] as [forth away]
+    exact (out held)[y] (forth edge) }
+  { intro stable x held apply stable[x]
+    cases testing_the_children_at_one_stage[t, r, g, s, h, i, x, a] logic as [out back]
+    cases testing_the_children_at_one_stage[t, r, g, s, k, i, x, a] logic as [get put]
+    apply put intro y edge cases agree[y, x] as [forth away]
+    exact (out held)[y] (away edge) }
+qed
+
+define accessibleRows(t, r, g, s, h) :=
+  forall i. tick(i) ->
+    (forall x. belongs(t, h, i :: x) -> forall y. edgeAt(t, r, g, s, h, i, y, x) -> belongs(t, h, i :: y))
+    /\ (forall x. (forall y. edgeAt(t, r, g, s, h, i, y, x) -> belongs(t, h, i :: y)) -> belongs(t, h, i :: x))
+    /\ (forall b. (forall x. childrenIn(t, r, g, s, h, i, x, b) -> belongs(t, b, x)) ->
+          forall x. belongs(t, h, i :: x) -> belongs(t, b, x))
+
+theorem an_inductive_history_gives_all_three_graph_rules :
+  forall t r g s h. arithmeticClasses(t, r) -> inductiveHistory(t, r, graphStep(g), s, h) ->
+    accessibleRows(t, r, g, s, h)
+proof
+  intro t r g s h logic series i number
+  cases series[i] number as [a agrees fold unfold least]
+  split
+  { intro x hit y edge
+    cases agrees[x] as [get put]
+    cases agrees[y] as [take pack]
+    cases testing_the_children_at_one_stage[t, r, g, s, h, i, x, a] logic as [out back]
+    exact pack ((out (unfold[x] (get hit)))[y] edge) }
+  { split
+    { intro x each
+      cases agrees[x] as [get put]
+      cases testing_the_children_at_one_stage[t, r, g, s, h, i, x, a] logic as [out back]
+      apply put apply fold[x] apply back intro y edge
+      cases agrees[y] as [take pack] exact take (each[y] edge) }
+    { intro b progress x hit
+      have stable : closedClass(t, r, atRow(i, graphStep(g)), h :: s, b) {
+        intro z inside
+        cases testing_the_children_at_one_stage[t, r, g, s, h, i, z, b] logic as [out back]
+        exact progress[z] (out inside)
+      }
+      cases agrees[x] as [get put]
+      exact (least[b] stable)[x] (get hit) }
+  }
+qed
+
+theorem two_class_quantifiers_iterate_accessibility :
+  forall t d e r g s. arithmeticClasses(t, e) -> projectsClasses(t, d, e) ->
+    arithmeticClasses(t, r) -> projectsClasses(t, e, r) ->
+    edgesUseEarlierRows(t, r, g, s) ->
+    exists h. returns1(buildStages, d :: graphStep(g) :: s, h) /\ accessibleRows(t, r, g, s, h)
+proof
+  intro t d e r g s outer first inner second edges
+  have causal := the_closed_classes_depend_only_on_earlier_edges[t, r, g, s] inner edges
+  have mono := graph_rows_are_increasing[t, r, g, s] inner
+  cases the_same_program_builds_all_the_stages[t, d, e, r, graphStep(g), s] outer first inner second causal mono
+    as [h ran history]
+  exists h split { exact ran }
+  { exact an_inductive_history_gives_all_three_graph_rules[t, r, g, s, h] inner history }
+qed
