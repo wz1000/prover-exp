@@ -1972,6 +1972,8 @@ tests =
             "the_raw_two_row_program_beats_hardy_at_epsilon_zero"
         , rests theories "theories/Base/BusyBeaver/matrixchain.px"
             "the_limit_strictly_extends_every_represented_matrix"
+        , rests theories "theories/Base/BusyBeaver/matrixremaining.px"
+            "soundness_at_the_limit_from_the_remaining_cases"
         , rests theories "theories/Base/BusyBeaver/nodeclaims.px"
             "every_expansion_gives_a_strict_extension"
         , testCase "the two-row seed certifies its first child" $ do

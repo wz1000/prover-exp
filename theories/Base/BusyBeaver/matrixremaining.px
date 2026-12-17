@@ -1,0 +1,53 @@
+import matrixsound
+import ../../Shared/Ordinals/threeseed
+
+define soundStairs(u) :=
+  forall n z. tick(n) -> returns1(stairs, S :: n, z) -> soundNode(matrixStep, u, z)
+
+theorem sound_staircases_suffice_for_the_third_seed :
+  forall u. soundStairs(u) -> soundNode(matrixStep, u, threeRowSeed())
+proof
+  intro u all
+  apply soundness_passes_from_the_children_to_the_parent[matrixStep, u, threeRowSeed()]
+  intro i isI
+  cases tick_cases isI as [j same valid]
+  { rewrite h
+    have base : matrixAt([Nil], [Nil]) {
+      right split { evaluate }
+      { exists [[0]] split { evaluate } { exists 0 split { evaluate } { evaluate } } }
+    }
+    right exists [Nil] split { evaluate }
+      { exact every_matrix_in_the_forest_descent_is_sound[u, [Nil], [Nil]] base } }
+  { rewrite same
+    cases every_positive_branch_of_the_three_row_seed_is_a_staircase valid as [w written raw]
+    right exists w split { exact raw } { exact all[j, w] valid written } }
+qed
+
+theorem soundness_at_the_limit_from_the_remaining_cases :
+  forall u. soundStairs(u) ->
+    (forall n z. tick(n) -> returns1(matrixSeed, S :: S :: S :: S :: n, z) -> soundNode(matrixStep, u, z))
+    -> soundNode(matrixStep, u, MatrixLimit)
+      /\ (forall n z. tick(n) -> returns1(matrixSeed, S :: n, z)
+        -> strictlyExtends(matrixStep, u, MatrixLimit, z))
+proof
+  intro u stairsOK higher
+  cases the_first_two_raw_matrix_seeds_are_sound[u] as [one two]
+  apply soundness_of_all_seeds_suffices_for_the_limit[u]
+  intro n z valid
+  cases tick_cases valid as [i shape isI]
+  { rewrite h
+    have built : returns1(matrixSeed, 1, [[1], [0]]) { evaluate }
+    intro made rewrite (evaluates_one_value made built) exact one }
+  { rewrite shape
+    cases tick_cases isI as [j eq isJ]
+    { rewrite h
+      have built : returns1(matrixSeed, 2, twoRowSeed()) { evaluate }
+      intro made rewrite (evaluates_one_value made built) exact two }
+    { rewrite eq
+      cases tick_cases isJ as [k same isK]
+      { rewrite h
+        have built : returns1(matrixSeed, 3, threeRowSeed()) { evaluate }
+        intro made rewrite (evaluates_one_value made built)
+        exact sound_staircases_suffice_for_the_third_seed stairsOK }
+      { rewrite same exact higher[k, z] isK } } }
+qed
