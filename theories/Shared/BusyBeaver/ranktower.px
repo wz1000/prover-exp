@@ -1,0 +1,109 @@
+import rankpredicate
+import hightower
+
+theorem the_rank_map_test_is_exact :
+  forall p f. describesExtensions(p) ->
+    (holdsAtHigh(mapsOf(p), f) -> rankMap(f)) /\ (rankMap(f) -> holdsAtHigh(mapsOf(p), f))
+proof
+  intro p f definition
+  cases definition as [valid matches]
+  split
+  { intro held a good
+    cases matches[a] as [out back]
+    cases (passing_the_self_map_test_preserves_the_predicate valid held) (back good) as [b made result]
+    cases matches[b] as [read write]
+    exists b split { exact made } { exact read result }
+  }
+  { intro maps
+    apply preserving_a_predicate_passes_its_self_map_test valid
+    intro arg held
+    cases matches[arg] as [out back]
+    cases maps (out held) as [b made result]
+    cases matches[b] as [read write]
+    exists b split { exact made } { exact write result }
+  }
+qed
+
+theorem the_rank_operator_test_is_exact :
+  forall p g. describesExtensions(p) ->
+    (holdsAtHigh(mapsOf(mapsOf(p)), g) -> rankOperator(g)) /\
+    (rankOperator(g) -> holdsAtHigh(mapsOf(mapsOf(p)), g))
+proof
+  intro p g definition
+  cases definition as [valid matches]
+  have higher := testing_self_maps_is_a_predicate valid
+  split
+  { intro held f good
+    cases the_rank_map_test_is_exact[p, f] definition as [out back]
+    cases (passing_the_self_map_test_preserves_the_predicate higher held) (back good) as [b made result]
+    cases the_rank_map_test_is_exact[p, b] definition as [read write]
+    exists b split { exact made } { exact read result }
+  }
+  { intro maps
+    apply preserving_a_predicate_passes_its_self_map_test higher
+    intro arg held
+    cases the_rank_map_test_is_exact[p, arg] definition as [out back]
+    cases maps (out held) as [b made result]
+    cases the_rank_map_test_is_exact[p, b] definition as [read write]
+    exists b split { exact made } { exact write result }
+  }
+qed
+
+theorem summing_ranks_is_a_diagonal_at_level_one :
+  forall p. describesExtensions(p) -> highSpace(p, sumRanks)
+proof
+  intro p definition
+  cases definition as [valid matches]
+  split { exact valid }
+  { intro rows entire
+    have series : rankSeries(rows) {
+      intro i isI
+      cases entire isI as [v made held]
+      cases matches[v] as [out back]
+      cases out held as [link push wide same jumps lifts]
+      rewrite same in made
+      exists link push wide split { exact made } { split { exact jumps } { exact lifts } }
+    }
+    cases a_countable_sum_of_rank_extensions_is_a_rank_extension series as [ran good]
+    cases matches[sumOfRanks(rows)] as [read write]
+    exists sumOfRanks(rows) split { exact ran } { exact write good }
+  }
+qed
+
+theorem towers_of_rank_operators :
+  forall m k. tick(m) -> tick(k) ->
+    exists op. returns2(stackedIteration, sumRanks, m :: k, op) /\ rankOperator(op)
+proof
+  intro m k isM isK
+  cases a_level_one_predicate_recognises_exactly_the_rank_extensions as [p definition]
+  have space := summing_ranks_is_a_diagonal_at_level_one definition
+  cases stacked_iteration_operates_on_self_maps space isM isK as [op made acts]
+  cases definition as [valid matches]
+  cases the_rank_operator_test_is_exact[p, op] definition as [out back]
+  exists op split { exact made }
+  { exact out (preserving_a_predicate_passes_its_self_map_test (testing_self_maps_is_a_predicate valid) acts) }
+qed
+
+def towerRanks = fun index -> stackedIteration sumRanks index (orbitMap sumRanks leaveAlone) oneJump
+
+theorem running_the_tower_of_rank_operators :
+  forall index op grow v. returns2(stackedIteration, sumRanks, index, op)
+    -> returns1(op, orbitOf(sumRanks, leaveAlone), grow) -> returns1(grow, oneJump, v)
+    -> returns1(towerRanks, index, v)
+proof
+  intro index op grow v made built ran
+  cases built as [k first] symex first depth 1
+  cases ran as [j second] symex second depth 1
+  evaluate
+qed
+
+theorem a_tower_of_arbitrary_height_and_stage_gives_a_rank_extension :
+  forall m k. tick(m) -> tick(k) -> exists v. returns1(towerRanks, m :: k, v) /\ rankExtension(v)
+proof
+  intro m k isM isK
+  cases towers_of_rank_operators isM isK as [op made acts]
+  have scale := summing_an_orbit_gives_another_map the_identity_preserves_extensions
+  cases acts scale as [grow built maps]
+  cases maps one_jump_is_a_rank_extension as [v ran valid]
+  exists v split { exact running_the_tower_of_rank_operators made built ran } { exact valid }
+qed

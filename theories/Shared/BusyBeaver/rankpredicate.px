@@ -1,0 +1,24 @@
+import rankorbit
+import ../Truth/disquote
+
+theorem rank_extensions_have_a_level_one_definition :
+  exists p. shaped(p) /\ (forall x.
+    (trueHigh([x], Nil, p) -> rankExtension(x)) /\ (rankExtension(x) -> trueHigh([x], Nil, p)))
+proof disquote qed
+
+define describesExtensions(r) := propositionsHigh(r) /\ (forall x.
+  (holdsAtHigh(r, x) -> rankExtension(x)) /\ (rankExtension(x) -> holdsAtHigh(r, x)))
+
+theorem a_level_one_predicate_recognises_exactly_the_rank_extensions :
+  exists r. describesExtensions(r)
+proof
+  cases rank_extensions_have_a_level_one_definition as [p form exactness]
+  cases a_formula_represents_a_predicate form as [valid matches]
+  exists underHigh(Nil, Nil, p)
+  split { exact valid }
+  { intro x
+    cases matches[x] as [read write]
+    cases exactness[x] as [out back]
+    split { intro held exact out (read held) } { intro good exact write (back good) }
+  }
+qed
