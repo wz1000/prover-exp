@@ -1,0 +1,34 @@
+import stairrank
+
+notation fourRowSeed() := [[1, 1, 1, 1], [0, 0, 0, 0]]
+notation unequalRisePath() := [2, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 0]
+notation originalBlock() := [[2, 0, 0], [1, 1, 1], [0, 0, 0]]
+notation raisedBlock() := [[3, 0, 0], [2, 2, 1], [1, 1, 0]]
+notation unequalRise() := [1, 1, 1] :: originalBlock()
+
+define relabels(f, p, q) := forall i d a e b. tick(i) ->
+  returns2(matrixRow, i, p, d :: a) -> returns2(matrixRow, i, q, e :: b) -> returns1(f, a, b)
+
+theorem the_two_zero_labels_have_different_images :
+  not (exists f. relabels(f, originalBlock(), raisedBlock()))
+proof
+  intro existsMap cases existsMap as [f maps]
+  have first : returns1(f, [0, 0], [0, 0]) {
+    apply maps[0, 2, [0, 0], 3, [0, 0]] first_tick { evaluate } { evaluate } }
+  have last : returns1(f, [0, 0], [1, 0]) {
+    apply maps[2, 0, [0, 0], 1, [1, 0]] (next_tick (next_tick first_tick)) { evaluate } { evaluate } }
+  have impossible := evaluates_one_value first last contradiction
+qed
+
+theorem a_reachable_copy_cannot_be_relabelled_pointwise :
+  returns1(matrixSeed, 4, fourRowSeed())
+    /\ returns2(matrixWalk, fourRowSeed(), unequalRisePath(), unequalRise())
+    /\ (exists z. returns1(matrixStep, unequalRise() :: 1, [z])
+         /\ returns2(append, raisedBlock(), originalBlock(), z))
+    /\ not (exists f. relabels(f, originalBlock(), raisedBlock()))
+proof
+  split { evaluate } { split { evaluate } { split
+    { exists [[3, 0, 0], [2, 2, 1], [1, 1, 0], [2, 0, 0], [1, 1, 1], [0, 0, 0]]
+      split { evaluate } { evaluate } }
+    { exact the_two_zero_labels_have_different_images } } }
+qed

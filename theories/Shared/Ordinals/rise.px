@@ -1,0 +1,110 @@
+import Labelled/holes
+
+notation underLabel(name, low, label, parents, rest) :=
+  name :: low :: (label :: parents) :: rest
+
+define marked(root, path, a, parents, flag) :=
+  returns3(matrixAncestors, path, 1, a, parents)
+  /\ returns2(onMatrixPath, root, parents, flag)
+
+define excludedRoot(root, path) :=
+  forall a. tick(a) -> exists parents. marked(root, path, a, parents, False)
+
+define riseFront(root, b, path, active) := forall a. tick(a) ->
+  exists parents flag. marked(root, path, a, parents, flag)
+    /\ (flag = True -> active = True /\ before(b, a))
+    /\ (active = True -> before(b, a) -> flag = True)
+
+theorem nothing_earlier_at_the_start :
+  forall root. excludedRoot(root, Nil)
+proof
+  intro root a valid exists Nil split { evaluate } { evaluate }
+qed
+
+theorem an_earlier_profile_cannot_introduce_the_root :
+  forall root path name low c prior rest. not (name = root) ->
+    excludedRoot(root, path) -> returns2(onMatrixPath, root, prior, False) ->
+    excludedRoot(root, underLabel(name, low, c, prior, rest) :: path)
+proof
+  intro root path name low c prior rest distinct older absent a number
+  cases less_always_returns[a, c] as [v tested]
+  by_cases v = True as yes
+  { rewrite yes in tested
+    exists (underLabel(name, low, c, prior, rest) :: prior) split { evaluate } { evaluate } }
+  { cases older[a] number as [parents found missing]
+    exists parents split { evaluate } { exact missing } }
+qed
+
+theorem the_selected_root_starts_the_rise :
+  forall root b path low prior rest. excludedRoot(root, path) ->
+    riseFront(root, b, underLabel(root, low, b, prior, rest) :: path, True)
+proof
+  intro root b path low prior rest excluded a number
+  cases less_always_returns[a, b] as [v tested]
+  by_cases v = True as yes
+  { rewrite yes in tested
+    exists (underLabel(root, low, b, prior, rest) :: prior) True
+    split { split { evaluate } { evaluate } }
+    { split { intro flag split { reflexivity } { exact tested } } { intro active lt reflexivity } } }
+  { cases excluded[a] number as [parents found absent]
+    exists parents False split { split { evaluate } { exact absent } }
+    { split { intro flag contradiction }
+      { intro active less exfalso exact yes (evaluates_one_value tested less) } } }
+qed
+
+theorem one_bit_tracks_the_second_row_along_a_branch :
+  forall root b path active name low c rest. tick(b) -> tick(c) -> not (name = root) ->
+    riseFront(root, b, path, active) ->
+    exists prior here. marked(root, path, c, prior, here)
+      /\ (here = True -> active = True /\ before(b, c))
+      /\ (active = True -> before(b, c) -> here = True)
+      /\ riseFront(root, b, underLabel(name, low, c, prior, rest) :: path, here)
+proof
+  intro root b path active name low c rest isB isC distinct front
+  cases front[c] isC as [prior here markedC out back]
+  cases markedC as [stored on]
+  exists prior here split { exact markedC } { split { exact out } { split { exact back }
+    { intro a isA cases less_always_returns[a, c] as [v tested]
+      by_cases v = True as yes
+      { rewrite yes in tested
+        exists (underLabel(name, low, c, prior, rest) :: prior) here
+        split { split { evaluate } { evaluate } }
+        { split
+          { intro flag cases out flag as [old small]
+            split { exact flag } { exact ticks_chain isA isB isC small tested } }
+          { intro flag lt exact flag } } }
+      { cases front[a] isA as [parents flag [found match] take pack]
+        exists parents flag
+        split { split { evaluate } { exact match } }
+        { split
+          { intro hit cases take hit as [old small]
+            have skip : not before(c, a) { intro lt exact yes (evaluates_one_value tested lt) }
+            split { exact back old (skipping_a_label isB isA isC small skip) } { exact small } }
+          { intro hit small cases out hit as [old lower] exact pack old small } } } } } }
+qed
+
+define copySecond(root, i, e, more, b, rest, c, path, a, high, z) :=
+  evaluates(Nil, App (App (App (App (App (App (App (Quote ascendingRows)
+    (Quote root)) (Quote i)) (Quote 1)) (Quote (e :: more))) (Quote (b :: rest))) (Quote False))
+    (Quote [c :: path, a :: high]), z)
+
+theorem the_bit_decides_whether_the_second_entry_changes :
+  forall root b path active c prior flag i e more rest a high gap raised.
+    tick(c) -> riseFront(root, b, path, active) -> marked(root, path, c, prior, flag) ->
+    returns2(matrixDifference, e, b, gap) -> offset(i, gap, c, raised) ->
+    ((active = True /\ before(b, c)) -> copySecond(root, i, e, more, b, rest, c, prior, a, high, [raised, a]))
+      /\ (not (active = True /\ before(b, c)) -> copySecond(root, i, e, more, b, rest, c, prior, a, high, [c, a]))
+proof
+  intro root b path active c prior flag i e more rest a high gap raised number front seen diff added
+  cases seen as [found on]
+  cases front[c] number as [p w [ran tested] get put]
+  rewrite (evaluates_one_value ran found) in tested
+  rewrite (evaluates_one_value tested on) in get
+  rewrite (evaluates_one_value tested on) in put
+  split
+  { intro both cases both as [old less]
+    rewrite (put old less) in on evaluate }
+  { intro none
+    have no : not (flag = True) { intro set exact none (get set) }
+    evaluate }
+qed

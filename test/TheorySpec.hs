@@ -1722,6 +1722,13 @@ tests =
         , rests theories "theories/Shared/Ordinals/threeseed.px"
             "every_positive_branch_of_the_three_row_seed_is_a_staircase"
         , rests theories "theories/Shared/Ordinals/stairrank.px" "the_second_row_forest_can_also_grow"
+        , rests theories "theories/Shared/Ordinals/fourlabels.px"
+            "a_reachable_copy_cannot_be_relabelled_pointwise"
+        , rests theories "theories/Shared/Ordinals/rise.px"
+            "the_bit_decides_whether_the_second_entry_changes"
+        , testCase "fourth seed ancestry proofs replay" $
+            mapM (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px"))
+              ["fourlabels", "rise"] >>= replayTogether
         , rests theories "theories/Shared/Ordinals/Labelled/grafts.px" "moving_at_a_root"
         , rests theories "theories/Shared/Ordinals/Labelled/syntax.px" "decomposing_a_labelled_forest"
         , rests theories "theories/Shared/Ordinals/Labelled/print.px" "each_staircase_is_a_labelled_chain"
