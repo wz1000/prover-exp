@@ -59,9 +59,11 @@ import Shared.Accessibility.Walk
 import Shared.Agreement.Accessibility
 import Shared.Agreement.Agreement
 import Shared.Agreement.Comprehension
+import Shared.Agreement.Relative
 import Shared.Agreement.SpareAgreement
 import Shared.Comprehension.Model
 import Shared.Comprehension.Names
+import Shared.Comprehension.Relative
 import Shared.Denotation.DenoteAgreement
 import Shared.Denotation.DenoteCantor
 import Shared.Denotation.DenoteEpsilon

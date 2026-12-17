@@ -34,7 +34,7 @@ section d p s = atom "Class" ∙ d ∙ p ∙ s
 counter : Tree → Tree → Tree → Tree
 counter p x s = atom "Counter" ∙ p ∙ x ∙ s
 
-module Classical (em : EM) where
+module Classical (em : EM) (ground : Tree → Tree → Set) where
   bit : Set → Bool
   bit P with em P
   ... | yes _ = true
@@ -66,6 +66,7 @@ module Classical (em : EM) where
     name : Tree → Class
     name (atom "Class" ∙ d ∙ p ∙ s) x = bit (Holds p x (names s))
     name (atom "Counter" ∙ p ∙ x ∙ s) = pick (λ a → Holds p x (a ∷ names s))
+    name (atom "Lower" ∙ f) x = bit (ground f x)
     name _ = λ _ → false
 
     names : Tree → List Class
