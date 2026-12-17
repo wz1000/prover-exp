@@ -1,0 +1,94 @@
+import reflectioncomparison
+
+def towerOperation = fun m k ->
+  climbAt (buildStages towerLift promoteAt m) k 0
+
+def runTower = fun index task n -> case index of { m :: k -> case task of
+  { op :: p -> towerOperation m k op p n } }
+
+def towerBound = fun m k n -> runTower (m :: k) (finiteMaker :: firstScore) n
+
+def towerClock = fun m k n ->
+  runTower (m :: k) (numericFork :: Clo [firstScore] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+
+def towerSearch = fun m k n ->
+  runTower (m :: k) (numericSearch :: Clo [firstScore] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+
+def epsilonBound = fun n -> towerBound 0 n n
+def epsilonClock = fun n -> towerClock 0 n n
+def epsilonSearch = fun n -> towerSearch 0 n n
+
+def nestedBound = fun n -> towerBound n n n
+def nestedClock = fun n -> towerClock n n n
+def nestedSearch = fun n -> towerSearch n n n
+
+theorem every_tower_operates_on_searches :
+  forall m k. tick(m) -> tick(k) -> exists t. returns2(towerOperation, m, k, t)
+    /\ related(arrowRel(numberOps(), numberOps()), t, t, t)
+proof
+  intro m k isM isK
+  cases (tower_promotion_can_itself_be_iterated[m] isM) strict_comparison_is_a_relation as [ops made familyOps]
+  cases (towers_of_arbitrary_height_start_at_any_order[k] isK)
+    strict_comparison_is_a_relation familyOps first_tick as [op built rel formed maps]
+  have actual : returns2(relationAt, strictResults, 0, numberMaps()) { evaluate }
+  rewrite (evaluates_one_value formed (computing_the_next_relation (computing_the_next_relation actual))) in maps
+  exists op split { evaluate } { exact maps }
+qed
+
+theorem running_a_tower :
+  forall m k t op a p b n x.
+    returns2(towerOperation, m, k, t) -> returns1(t, op, a) -> returns1(a, p, b) -> returns1(b, n, x)
+    -> returns3(runTower, m :: k, op :: p, n, x)
+proof
+  intro m k t op a p b n x built made applied ran
+  cases made as [i one] symex one depth 1
+  cases applied as [j two] symex two depth 1
+  cases ran as [d three] symex three depth 1 evaluate
+qed
+
+define towerResult(m, k, n, x, y) :=
+  returns3(towerBound, m, k, n, x) /\ returns3(towerClock, m, k, n, y)
+    /\ returns3(towerSearch, m, k, n, y) /\ tick(x) /\ tick(y) /\ before(x, y)
+
+theorem compilation_and_strict_growth_at_all_tower_heights :
+  forall m k n. tick(m) -> tick(k) -> tick(n) -> exists x y. towerResult(m, k, n, x, y)
+proof
+  intro m k n isM isK isN
+  have functions := the_arrow_of_two_relations_is_a_relation
+    equal_numerals_form_a_relation strict_comparison_is_a_relation
+  have operations := the_arrow_of_two_relations_is_a_relation functions functions
+  cases every_tower_operates_on_searches isM isK as [t built valid]
+  cases (applying_related_programs operations valid) the_recorded_fork_compiles_search_and_beats_the_successor
+    as [s f g made compiled listed maps]
+  cases (applying_related_programs functions maps) successor_and_its_record_start_the_comparison
+    as [a b c first second third results]
+  cases (comparing_related_functions results)[n] isN as [lo hi one two three isLo isHi lt]
+  have small := running_a_tower built made first one
+  have fast := running_a_tower built compiled second two
+  have slow := running_a_tower built listed third three
+  exists lo hi split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact isLo } { split { exact isHi } { exact lt } } }
+  } }
+qed
+
+theorem the_epsilon_diagonal_compiles_and_beats_its_benchmark :
+  beatsWithSearch(epsilonBound, epsilonClock, epsilonSearch)
+proof
+  intro n isN
+  cases compilation_and_strict_growth_at_all_tower_heights first_tick isN isN
+    as [x y one two three isX isY lt]
+  exists x y split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact isX } { split { exact isY } { exact lt } } }
+  } }
+qed
+
+theorem the_nested_diagonal_compiles_and_beats_its_benchmark :
+  beatsWithSearch(nestedBound, nestedClock, nestedSearch)
+proof
+  intro n isN
+  cases compilation_and_strict_growth_at_all_tower_heights isN isN isN
+    as [x y one two three isX isY lt]
+  exists x y split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact isX } { split { exact isY } { exact lt } } }
+  } }
+qed

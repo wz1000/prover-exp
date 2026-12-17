@@ -1020,6 +1020,30 @@ tests =
             "tower_promotion_can_itself_be_iterated"
         , rests theories "theories/Shared/BusyBeaver/reflectioncomparison.px"
             "the_recorded_fork_compiles_search_and_beats_the_successor"
+        , rests theories "theories/Shared/BusyBeaver/reflectionepsilon.px"
+            "the_nested_diagonal_compiles_and_beats_its_benchmark"
+        , testCase "variable order towers choose their row at the final numeral" $ do
+            driver <- theories "theories/Shared/BusyBeaver/reflectionepsilon.px"
+            let call = Recheck.answer budget
+                run name = call (driver.context.globals Map.! name)
+                tower name m k n = do
+                  family <- run name (numeral m)
+                  row <- call family (numeral k)
+                  call row (numeral n)
+            forM_ [0..4] $ \k -> do
+              tower "towerBound" 0 k 1 @?= Right (numeral 3)
+              let value = if even k then 14 else 2
+              tower "towerClock" 0 k 0 @?= Right (numeral value)
+              tower "towerSearch" 0 k 0 @?= Right (numeral value)
+            tower "towerBound" 0 0 2 @?= Right (numeral 5)
+            tower "towerBound" 0 1 2 @?= Right (numeral 23)
+            forM_ [1,2] $ \m -> do
+              tower "towerBound" m 2 1 @?= Right (numeral 3)
+              tower "towerClock" m 1 0 @?= Right (numeral 14)
+              tower "towerSearch" m 1 0 @?= Right (numeral 14)
+            forM_ ["epsilonBound", "nestedBound"] $ \name -> run name (numeral 1) @?= Right (numeral 3)
+            forM_ ["epsilonClock", "epsilonSearch", "nestedClock", "nestedSearch"] $ \name ->
+              run name Zero @?= Right (numeral 14)
         , testCase "the diagonal can itself start a progression" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectionlimit.px"
             let call = Recheck.answer budget
