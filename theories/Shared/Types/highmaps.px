@@ -1,0 +1,157 @@
+import ../Reflection/lifted
+
+-- Use literal tree equality at every order. The guard rules out forming
+-- the domain below, where a function could have fewer arguments to handle.
+def guardAt = fun p x -> Sigma (Id (U 0) (Id Tree Nil Nil) (Id Tree Nil Nil)) (Clo [p x] (Var 1))
+notation selected(p) := Set Tree (Clo [p] code[x, p](guardAt p x))
+notation selfMaps(p) := Pi selected(p) always(selected(p))
+
+def testMap = fun p f ->
+  let d = Set Tree (Clo [p] (App (App (Quote guardAt) (Var 1)) (Var 0))) in
+  Id (Pi d (Clo [d] (Var 1))) f f
+
+notation mapsOf(p) := Clo [p] code[f, p](testMap p f)
+
+theorem computing_the_guard_of_a_predicate :
+  forall p x t. applies(p, x, t) -> applies(Clo [p] code[y, p](guardAt p y), x, guarded(t))
+proof
+  intro p x t made cases made as [cost ran] symex ran depth 1 evaluate
+qed
+
+theorem selection_forms_a_type :
+  forall p. propositionsHigh(p) -> selected(p) type at 1
+proof
+  intro p valid
+  constructor set { constructor tree }
+  { intro x y same
+    rewrite (equal_trees_are_identical_at_level_one same)
+    cases valid[y] as [t made formed canonical]
+    have call := computing_the_guard_of_a_predicate made
+    exists guarded(t) guarded(t)
+    split { exact call } { split { exact call } { exact a_guarded_type_is_a_type formed } }
+  }
+qed
+
+theorem selection_cannot_be_formed_below :
+  forall p. propositionsHigh(p) -> not (selected(p) type at 0)
+proof
+  intro p valid formed
+  invert formed
+  have nil : Nil in Tree at 0 { constructor tree }
+  cases formed2[Nil, Nil] nil as [a b ran ran2 equal]
+  cases valid[Nil] as [t made prop]
+  have call := computing_the_guard_of_a_predicate made
+  rewrite (evaluates_one_value ran call) in equal
+  rewrite (evaluates_one_value ran2 call) in equal
+  exact a_guarded_type_is_not_of_level_zero[t] equal
+qed
+
+theorem selection_keeps_exactly_the_satisfying_trees :
+  forall p x y. propositionsHigh(p) -> x = y in selected(p) at 1 -> x = y /\ holdsAtHigh(p, x)
+proof
+  intro p x y valid member
+  invert member
+  { cases valid[x] as [t made formed canonical]
+    rewrite (evaluates_one_value member3 (computing_the_guard_of_a_predicate made)) in member4
+    cases what_is_guarded_was_there member4 as [lo hi first second same]
+    split { exact equal_trees_are_identical_at_level_one member2 }
+    { exists t split { exact made } { exact canonical same } }
+  }
+  { invert member1
+    exfalso exact selection_cannot_be_formed_below valid member2
+  }
+qed
+
+theorem a_satisfying_tree_is_selected :
+  forall p x. propositionsHigh(p) -> holdsAtHigh(p, x) -> x in selected(p) at 1
+proof
+  intro p x valid held
+  cases held as [t made stands]
+  cases valid[x] as [u computed formed canonical]
+  rewrite (evaluates_one_value computed made) in formed
+  constructor set with c := guarded(t), w := Refl :: Refl
+  { exact selection_forms_a_type valid }
+  { constructor tree }
+  { exact computing_the_guard_of_a_predicate made }
+  { exact what_is_there_is_guarded formed stands }
+qed
+
+theorem self_maps_form_a_type :
+  forall p. propositionsHigh(p) -> selfMaps(p) type at 1
+proof
+  intro p valid
+  have formed := selection_forms_a_type valid
+  constructor pi
+  intro x y same
+  exists selected(p) selected(p) split { evaluate } { split { evaluate } { exact formed } }
+qed
+
+theorem the_self_map_test_is_formed :
+  forall p f. propositionsHigh(p) -> Id selfMaps(p) f f type at 1
+proof
+  intro p f valid
+  constructor id
+  { exact self_maps_form_a_type valid }
+  { right reflexivity } { right reflexivity }
+qed
+
+theorem testing_self_maps_is_a_predicate :
+  forall p. propositionsHigh(p) -> propositionsHigh(mapsOf(p))
+proof
+  intro p valid f
+  have formed := the_self_map_test_is_formed[p, f] valid
+  exists (Id selfMaps(p) f f)
+  split { evaluate }
+  { split { exact formed }
+    { intro x y same
+      have member := the_ends_of_an_identity_with_a_member_are_equal_at_level_one same
+      constructor id
+    }
+  }
+qed
+
+define preservesHigh(p, f) :=
+  forall x. holdsAtHigh(p, x) -> exists y. returns1(f, x, y) /\ holdsAtHigh(p, y)
+
+theorem preserving_a_predicate_passes_its_self_map_test :
+  forall p f. propositionsHigh(p) -> preservesHigh(p, f) -> holdsAtHigh(mapsOf(p), f)
+proof
+  intro p f valid maps
+  exists (Id selfMaps(p) f f) split { evaluate }
+  { constructor id
+    { exact the_self_map_test_is_formed[p, f] valid }
+    { constructor pi
+      { exact self_maps_form_a_type valid }
+      { intro x y member
+        cases selection_keeps_exactly_the_satisfying_trees valid member as [equal held]
+        cases maps held as [z call good]
+        rewrite <- equal
+        exists selected(p) z z
+        split { evaluate } { split { exact call } { split { exact call }
+          { exact a_satisfying_tree_is_selected valid good } } }
+      }
+    }
+  }
+qed
+
+theorem passing_the_self_map_test_preserves_the_predicate :
+  forall p f. propositionsHigh(p) -> holdsAtHigh(mapsOf(p), f) -> preservesHigh(p, f)
+proof
+  intro p f valid held x good
+  cases held as [t made stands]
+  have computed : applies(mapsOf(p), f, Id selfMaps(p) f f) { evaluate }
+  rewrite (evaluates_one_value made computed) in stands
+  have member := the_ends_of_an_identity_with_a_member_are_equal_at_level_one stands
+  invert member
+  { cases member2[x, x] (a_satisfying_tree_is_selected valid good) as [out lo hi typed first second same]
+    have constant : applies(always(selected(p)), x, selected(p)) { evaluate }
+    rewrite (evaluates_one_value typed constant) in same
+    cases selection_keeps_exactly_the_satisfying_trees valid same as [identical result]
+    exists lo split { exact first } { exact result }
+  }
+  { invert member1
+    have formed := member2
+    invert formed
+    exfalso exact selection_cannot_be_formed_below valid formed1
+  }
+qed

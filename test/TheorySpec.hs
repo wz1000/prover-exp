@@ -1855,6 +1855,7 @@ tests =
         ]
     , sharing "truth at level one" $ \theories ->
         [ rests theories "theories/Shared/Truth/disquote.px" "a_formula_represents_a_predicate"
+        , rests theories "theories/Shared/Types/highmaps.px" "passing_the_self_map_test_preserves_the_predicate"
         , testCase "disquote replays under binders and rejects higher atoms and mismatched directions" $ do
             library <- theories "theories/Shared/Truth/disquote.px"
             let c = library.context
