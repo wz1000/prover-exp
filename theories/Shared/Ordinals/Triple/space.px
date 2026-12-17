@@ -1,0 +1,60 @@
+import repeat
+
+define fits3(p, d, q, e) := forall f z. triple(f) -> draws(f, e, q, z) ->
+  exists y. triple(y) /\ draws(y, d, p, z)
+
+theorem an_empty_space :
+  forall d p. fits3(p, d, p, d)
+proof
+  intro d p f z valid made exists f split { exact valid } { exact made }
+qed
+
+theorem joining_spaces :
+  forall p d q e r h. fits3(p, d, q, e) -> fits3(q, e, r, h) -> fits3(p, d, r, h)
+proof
+  intro p d q e r h first second f z good made
+  cases second[f, z] good made as [y valid printed]
+  exact first[y, z] valid printed
+qed
+
+theorem closing_a_space :
+  forall p d q e. fits3(p, d, q, e) -> exists y. triple(y) /\ draws(y, d, p, q)
+proof
+  intro p d q e space apply space[Nil, q] { evaluate } { evaluate }
+qed
+
+theorem space_after_a_sibling :
+  forall f d p q. triple(f) -> draws(f, d, p, q) -> fits3(p, d, q, d)
+proof
+  intro f d p q valid pre y z good post
+  exists joined(f, y) split { evaluate } { exact drawing_two_siblings pre post }
+qed
+
+theorem space_under_a_root :
+  forall p d c a. tick(c) -> tick(a) -> fits3(p, d, column3(p, d, c, a), S :: d)
+proof
+  intro p d c a isC isA f z good made exists tree3(c, a, f) split { evaluate } { evaluate }
+qed
+
+define room3(f, d, end) := forall p q. draws(f, d, p, q) -> fits3(p, d, q, end)
+
+theorem room_under_a_root :
+  forall f d end c a. tick(c) -> tick(a) -> room3(f, S :: d, end) -> room3(tree3(c, a, f), d, end)
+proof
+  intro f d end c a isC isA space p q made
+  have children : draws(f, S :: d, column3(p, d, c, a), q) {
+    cases made as [m run] symex run depth 16 opaque drawThree evaluate }
+  exact joining_spaces (space_under_a_root[p, d, c, a] isC isA)
+    (space[column3(p, d, c, a), q] children)
+qed
+
+theorem room_after_a_sibling :
+  forall f x d end. triple(f) -> room3(x, d, end) -> room3(joined(f, x), d, end)
+proof
+  intro f x d end valid space p q made
+  cases made as [m run] symex run depth 16 opaque drawThree
+  find Eval fuelR [p, f, drawThree, d] bodyR resultR as call
+  have first : draws(f, d, p, resultR) { evaluate }
+  have last : draws(x, d, resultR, q) { evaluate }
+  exact joining_spaces (space_after_a_sibling valid first) (space[resultR, q] last)
+qed

@@ -1,0 +1,76 @@
+import rooms
+
+theorem every_redrawn_prefix_has_room_for_the_next_block :
+  forall n f seed ps h b z base end mid tip delta g p us q k.
+    tick(n) -> blockData(f, seed, ps, h, b, z, base, end, mid, tip, delta, g, p, us) ->
+    open3(f, S :: h, end) -> redraws(n, f, h, b, z, delta, g, p, q) ->
+    offset(n, delta, end, k) -> fits3(seed, h, q, k)
+proof
+  intro n induction n as tag m ihTag ih
+  { intro f seed ps h b z base end mid tip delta g p us q k number data available
+    cases number as [fuel test] symex test depth 5 opaque isNumber
+    have none : redraws(0, f, h, b, z, delta, g, p, p) { evaluate }
+    have same : offset(0, delta, end, end) { evaluate }
+    intro given shifted
+    rewrite (evaluates_one_value given none) rewrite (evaluates_one_value shifted same)
+    cases data as [valid isB isZ source isEnd isM lower size sum gap label made more]
+    cases available as [old raised] exact (room_under_a_root isB isZ old)[seed, p] made }
+  { intro f seed ps h b z base end mid tip delta g p us q k number data available given shifted
+    have same : tag = S { cases number as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in number rewrite same in given rewrite same in shifted
+    cases data as [valid isB isZ source isEnd isM lower size sum rest]
+    cases source as [made isH more]
+    cases copying_any_number_of_whole_blocks number data as [result actual raw ready last]
+    rewrite (evaluates_one_value actual given) in last
+    have eq : S :: m = S :: m { reflexivity }
+    cases last[m] eq as [acc v w vs y pre raised high changed good drawn profiles match]
+    cases offsets_are_numbers (previous_tick number) size isEnd as [j offsetJ isJ]
+    have toRoot := one_more_offset (previous_tick number) size isH sum offsetJ
+    rewrite (evaluates_one_value toRoot raised) in offsetJ
+    have earlier := ih[f, seed, ps, h, b, z, base, end, mid, tip, delta, g, p, us, acc, v]
+      (previous_tick number) data available pre offsetJ
+    have later := space_after_copying_the_root available number size raised shifted changed good
+    exact joining_spaces earlier (later[acc, q] drawn) }
+qed
+
+define spans3(root, end, p) :=
+  exists seed ps h b z base f.
+    root = column3(seed, h, b, z) /\ fits3(Nil, 0, seed, h) /\ site(seed, ps, h, base)
+    /\ tick(b) /\ tick(z) /\ triple(f) /\ before(h, end)
+    /\ draws(tree3(b, z, f), h, seed, p) /\ open3(f, S :: h, end)
+
+define simulated3(root, p, us, end, mid, tip, n, q) :=
+  exists f seed ps h b z base delta g.
+    root = column3(seed, h, b, z) /\ blockData(f, seed, ps, h, b, z, base, end, mid, tip, delta, g, p, us)
+    /\ redraws(n, f, h, b, z, delta, g, p, q)
+    /\ lastBlock(n, f, seed, h, b, z, delta, g, p, us, q)
+    /\ nextSite(b, base, delta, end, n, q)
+
+define forest3(p) := exists f. triple(f) /\ draws(f, 0, Nil, p)
+
+theorem expanding_a_selected_subtree_returns_a_forest :
+  forall root end mid tip p us n.
+    tick(n) -> tick(end) -> tick(mid) -> returns1(matrixProfiles, p, us) ->
+    selected3(root, end, mid, tip, us) -> spans3(root, end, p) ->
+    exists q. returns2(expandPadded, column3(p, end, mid, tip), n, q)
+      /\ forest3(q) /\ simulated3(root, p, us, end, mid, tip, n, q)
+proof
+  intro root end mid tip p us n number isEnd isM built chosen span
+  cases span as [seed ps h b z base f name start source isB isZ valid lower made space]
+  rewrite name in chosen rewrite name
+  cases source as [prior isH other]
+  cases the_distance_to_the_tip isH isEnd lower as [delta size sum]
+  cases the_difference_of_two_entries_is_a_number isB isM as [g label gap]
+  have data : blockData(f, seed, ps, h, b, z, base, end, mid, tip, delta, g, p, us) {
+    split { exact valid } { split { exact isB } { split { exact isZ } { split { exact source }
+      { split { exact isEnd } { split { exact isM } { split { exact lower } { split { exact size }
+        { split { exact sum } { split { exact gap } { split { exact label } { split { exact made }
+          { split { exact built } { exact chosen } } } } } } } } } } } } } }
+  cases copying_any_number_of_whole_blocks number data as [q printed copied next last]
+  cases next as [k qs r shifted target exits]
+  have prefix := every_redrawn_prefix_has_room_for_the_next_block number data space printed shifted
+  exists q split { exact expansion_at_the_third_row built chosen copied }
+  { split { exact closing_a_space (joining_spaces start prefix) }
+    { exists f seed ps h b z base delta g split { reflexivity } { split { exact data }
+      { split { exact printed } { split { exact last } { exact next } } } } } }
+qed

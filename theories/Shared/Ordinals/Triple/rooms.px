@@ -1,0 +1,86 @@
+import space
+
+define open3(f, d, end) :=
+  room3(f, d, end) /\ (forall i delta g b active v k y.
+    tick(i) -> tick(delta) -> offset(i, delta, d, v) -> offset(i, delta, end, k) ->
+    repaints(f, i, g, b, active, y) -> triple(y) -> room3(y, v, k))
+
+theorem space_at_a_removed_tip :
+  forall d. open3(Nil, d, d)
+proof
+  have empty : forall h. room3(Nil, h, h) {
+    intro h p q have zero : draws(Nil, h, p, p) { evaluate }
+    intro made rewrite (evaluates_one_value made zero) exact an_empty_space[h, p] }
+  intro d split { exact empty[d] }
+  { intro i delta g b active v k y count size first second
+    have none : repaints(Nil, i, g, b, active, Nil) { evaluate }
+    intro changed good rewrite (evaluates_one_value changed none) rewrite (evaluates_one_value first second) exact empty[k] }
+qed
+
+theorem reading_a_repainted_root :
+  forall c a f i g b active y. repaints(tree3(c, a, f), i, g, b, active, y) -> triple(y) ->
+    exists u here h. y = tree3(u, a, h) /\ tick(u) /\ triple(h) /\ repaints(f, i, g, b, here, h)
+proof
+  intro c a f i g b active y changed good
+  cases changed as [m run] symex run depth 26 opaque paint repaint
+  find Eval fuel Nil (App (App (Quote repaint) (Quote (Root :: (c :: a) :: f)))
+    (Quote [i, g, b, active])) (Root :: (uR :: a) :: hR) as result
+  find Eval level [[i, g, b, hereR], f, repaint] program hR as child
+  have made : repaints(f, i, g, b, hereR, hR) { evaluate }
+  cases good as [fuelValid valid] symex valid depth 17 opaque isNumber threeRows
+  exists uR hereR hR split { reflexivity }
+    { split { evaluate } { split { evaluate } { exact made } } }
+qed
+
+theorem moving_a_space_under_a_root :
+  forall c a f d end. tick(c) -> tick(a) -> open3(f, S :: d, end) -> open3(tree3(c, a, f), d, end)
+proof
+  intro c a f d end isC isA available cases available as [old shifted]
+  split { exact room_under_a_root isC isA old }
+  { intro i delta g b active v k y count size first second changed good
+    cases reading_a_repainted_root changed good as [u here h same isU valid made]
+    have below := shifted[i, delta, g, b, here, S :: v, k, h] count size
+      (shifting_the_next_depth count size first) second made valid
+    rewrite same exact room_under_a_root isU isA below }
+qed
+
+theorem reading_repainted_siblings :
+  forall f x i g b active y. repaints(joined(f, x), i, g, b, active, y) -> triple(y) ->
+    exists u v. y = joined(u, v) /\ triple(u) /\ triple(v) /\ repaints(x, i, g, b, active, v)
+proof
+  intro f x i g b active y changed good
+  cases changed as [m run] symex run depth 18 opaque paint repaint
+  find Eval fuel Nil (App (App (Quote repaint) (Quote (Join :: f :: x)))
+    (Quote [i, g, b, active])) (Join :: uR :: vR) as result
+  have made : repaints(x, i, g, b, active, vR) { evaluate }
+  cases good as [fuelValid valid] symex valid depth 16 opaque threeRows
+  exists uR vR split { reflexivity }
+    { split { evaluate } { split { evaluate } { exact made } } }
+qed
+
+theorem moving_a_space_past_a_sibling :
+  forall f x d end. triple(f) -> open3(x, d, end) -> open3(joined(f, x), d, end)
+proof
+  intro f x d end valid available cases available as [old shifted]
+  split { exact room_after_a_sibling valid old }
+  { intro i delta g b active v k y count size first second changed good
+    cases reading_repainted_siblings changed good as [u w same leftGood rightGood made]
+    have kept := shifted[i, delta, g, b, active, v, k, w] count size first second made rightGood
+    rewrite same exact room_after_a_sibling leftGood kept }
+qed
+
+theorem space_after_copying_the_root :
+  forall f h end delta i g b z v k y. open3(f, S :: h, end) -> tick(i) -> tick(delta) ->
+    offset(i, delta, h, v) -> offset(i, delta, end, k) ->
+    shiftedBlock(f, i, g, b, z, y) -> triple(y) -> room3(y, v, k)
+proof
+  intro f h end delta i g b z v k y available count size first second changed good
+  cases available as [old shifted] cases changed as [w next rose made same]
+  rewrite same in good rewrite same
+  cases good as [m run] symex run depth 18 opaque isNumber threeRows
+  have isW : tick(w) { evaluate }
+  have isZ : tick(z) { evaluate }
+  have valid : triple(next) { evaluate }
+  exact room_under_a_root isW isZ (shifted[i, delta, g, b, True, S :: v, k, next] count size
+    (shifting_the_next_depth count size first) second made valid)
+qed
