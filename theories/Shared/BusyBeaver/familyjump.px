@@ -95,10 +95,10 @@ proof
 qed
 
 def afterMap = fun task x -> case task of { f :: g -> f (g x) }
-notation after(f, g) := Clo [f :: g] code[x, task](afterMap task x)
+notation composedMap(f, g) := Clo [f :: g] code[x, task](afterMap task x)
 
 theorem applying_consecutive_endomorphisms :
-  forall f g x y z. returns1(g, x, y) -> returns1(f, y, z) -> returns1(after(f, g), x, z)
+  forall f g x y z. returns1(g, x, y) -> returns1(f, y, z) -> returns1(composedMap(f, g), x, z)
 proof
   intro f g x y z one two
   cases one as [cost first] symex first depth 1
@@ -107,7 +107,7 @@ qed
 
 theorem composing_endomorphisms :
   forall r f g. relation(r) -> realizesAt(endos(r), g) -> realizesAt(endos(r), f)
-    -> realizesAt(endos(r), after(f, g))
+    -> realizesAt(endos(r), composedMap(f, g))
 proof
   intro r f g valid beforeMap afterOp
   apply programs_preserving_related_inputs_are_related valid valid
@@ -135,7 +135,7 @@ proof
 qed
 
 notation jumpOn(project, ks) :=
-  after(orbitOf(productDiag(entryDiags(ks)), iterateChain(project, ks)), advanceChain(ks))
+  composedMap(orbitOf(productDiag(entryDiags(ks)), iterateChain(project, ks)), advanceChain(ks))
 
 theorem the_jump_preserves_the_whole_chain :
   forall rs ks project. familyChain(rs, ks, project) -> realizesAt(endos(productRel(rs)), jumpOn(project, ks))

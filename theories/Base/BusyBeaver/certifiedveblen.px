@@ -1,0 +1,34 @@
+import certifiedtower
+import ../../Shared/BusyBeaver/veblenclock
+
+def checkedVeblen = fun request k n -> case request of { h :: ps :: d ->
+  let trial = Clo [h] (App (App (Quote underHypothesis) (Var 1)) (Var 0)) in
+  let f = Clo [trial :: firstScore :: ps :: d] (App (App (Quote invokeRow) (Var 1)) (Var 0)) in
+  let p = Clo [f] (App (App (Quote recordScore) (Var 1)) (Var 0)) in
+  runVeblen k (numericSearch :: p) n }
+
+theorem a_single_license_compiles_every_finite_veblen_rank :
+  forall h ps d k n. holdsHere(h) -> licensedUnder(h, firstScore, ps, d) -> tick(k) -> tick(n)
+    -> exists x y. rankedResult(k, n, firstScore, doubleLeaf(), doubleLeaf(), x, y)
+      /\ returns3(checkedVeblen, h :: ps :: d, k, n, y)
+proof
+  intro h ps d k n valid permit isK isN
+  cases all_finite_ranks_compile_searches_and_beat_their_benchmarks isK isN
+    (a_licensed_successor_gives_related_seeds valid permit) as [lo hi one two three isLo isHi lt]
+  cases all_finite_ranks_compile_searches_and_beat_their_benchmarks isK isN
+    successor_and_its_record_start_the_comparison as [x y result]
+  cases result as [small fast rest]
+  rewrite (evaluates_one_value fast two) in result
+  exists x hi split { exact result } { evaluate }
+qed
+
+theorem the_veblen_diagonal_erases_every_license_check :
+  forall h ps d n. holdsHere(h) -> licensedUnder(h, firstScore, ps, d) -> tick(n)
+    -> exists y. returns3(checkedVeblen, h :: ps :: d, n, n, y)
+      /\ returns1(veblenClock, n, y) /\ tick(y)
+proof
+  intro h ps d n valid permit isN
+  cases a_single_license_compiles_every_finite_veblen_rank valid permit isN isN as [x y result checked]
+  cases result as [small fast slow isX isY lt]
+  exists y split { exact checked } { split { evaluate } { exact isY } }
+qed

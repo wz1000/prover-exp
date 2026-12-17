@@ -1592,20 +1592,23 @@ tests =
               _ -> assertFailure "missing successor certificate"
         , rests theories "theories/Base/BusyBeaver/certifiedtower.px"
             "one_license_eliminates_checking_at_every_order"
+        , rests theories "theories/Base/BusyBeaver/certifiedveblen.px"
+            "the_veblen_diagonal_erases_every_license_check"
         , testCase "a successor ticket survives promotion of the whole family" $ do
             tickets <- theories "theories/Base/BusyBeaver/certifiedreflection.px"
-            driver <- theories "theories/Base/BusyBeaver/certifiedtower.px"
+            driver <- theories "theories/Base/BusyBeaver/certifiedveblen.px"
             let call = Recheck.answer ticketBudget
                 run name = call (driver.context.globals Map.! name)
-                trial ps d = do
+                trial name index ps d = do
                   h <- run "axiomAt" Zero
-                  entry <- run "checkedTower" (h :. ps :. d)
-                  row <- call entry (numeral 1 :. numeral 1)
+                  entry <- run name (h :. ps :. d)
+                  row <- call entry index
                   call row Zero
             case lookup "successor_under_the_empty_plan" tickets.proved of
-              Just thm | Just [ps, d] <- unlist (Encode.bundle thm.proof) -> do
-                trial ps d @?= Right (numeral 14)
-                trial ps Nil @?= Right (numeral 8)
+              Just thm | Just [ps, d] <- unlist (Encode.bundle thm.proof) ->
+                forM_ [("checkedTower", numeral 1 :. numeral 1), ("checkedVeblen", numeral 2)] $ \(name, index) -> do
+                  trial name index ps d @?= Right (numeral 14)
+                  trial name index ps Nil @?= Right (numeral 8)
               _ -> assertFailure "missing successor certificate"
         , rests theories "theories/Base/BusyBeaver/certifiedpair.px"
             "one_extra_input_covers_both_certified_guests_through_the_limit"
