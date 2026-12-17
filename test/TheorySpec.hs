@@ -1078,6 +1078,8 @@ tests =
             "the_clock_compiles_after_the_sum_of_rank_towers"
         , rests theories "theories/Shared/BusyBeaver/rankshapes.px"
             "every_nil_tree_occurs_after_every_position"
+        , rests theories "theories/Shared/BusyBeaver/rankrecursion.px"
+            "induction_yields_a_rank_extension"
         , testCase "rank tower representation replays" $
             theories "theories/Shared/BusyBeaver/rankpredicate.px" >>= replay
         , rests theories "theories/Shared/BusyBeaver/powerclock.px"

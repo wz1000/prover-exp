@@ -1,0 +1,170 @@
+import rankshapes
+import rankpredicate
+import ../Ordinals/inductionhigh
+import ../Ordinals/orders
+
+def belowCandidate = fun task b -> case task of { m :: l :: a -> both (m b) (l b a) }
+notation candidatesBelow(m, l, a) := Clo [m :: l :: a] code[b, task](belowCandidate task b)
+
+def rankRows = fun step args -> Clo [step, args] (App (App (Var 1) (Pair (Var 1) (Var 2))) (Var 0))
+
+-- A recursive call is suspended until the builder requests its row.
+def rankRow = fun task i -> case task of { step :: m :: l :: test ->
+  let a = rankCandidate i in
+  if test a
+    then sumRanks (rankRows step (m :: l :: Clo [m :: l :: a] (App (App (Quote belowCandidate) (Var 1)) (Var 0))))
+    else oneJump }
+
+notation filteredRows(m, l, test) := Clo [rankRow, m :: l :: test] code[i, step, args](step (step :: args) i)
+notation blockBelow(m, l, a) := sumOfRanks(filteredRows(m, l, candidatesBelow(m, l, a)))
+notation blockOf(m, l) := sumOfRanks(filteredRows(m, l, m))
+
+def rankOfOrder = fun o -> case o of { [m, l] -> sumRanks (rankRows rankRow (m :: l :: m)) }
+
+theorem selecting_a_smaller_candidate :
+  forall m l a b. anOrder(m, l) -> exists answer.
+    returns1(candidatesBelow(m, l, a), b, answer) /\
+    (answer = True -> returns1(m, b, True) /\ returns2(l, b, a, True))
+proof
+  intro m l a b order
+  cases order as [domain compare transitive]
+  cases domain[b] as [first isIn]
+  cases compare[b, a] as [second lower]
+  cases both_returns[first, second] as [answer made]
+  exists answer
+  split
+  { cases isIn as [k ran] symex ran depth 1
+    cases lower as [j called] symex called depth 1
+    symex called1 depth 1 evaluate
+  }
+  { intro yes rewrite yes in made
+    cases made as [cost ran] symex ran depth 6
+    split { exact isIn } { exact lower }
+  }
+qed
+
+theorem a_selected_row_returns_the_smaller_block :
+  forall m l test i a. returns1(rankCandidate, i, a) -> returns1(test, a, True)
+    -> returns1(filteredRows(m, l, test), i, blockBelow(m, l, a))
+proof
+  intro m l test i a candidate yes
+  cases yes as [cost ran] symex ran depth 1 evaluate
+qed
+
+theorem a_rejected_row_returns_one_jump :
+  forall m l test i a answer. returns1(rankCandidate, i, a) -> returns1(test, a, answer)
+    -> not (answer = True) -> returns1(filteredRows(m, l, test), i, oneJump)
+proof
+  intro m l test i a answer candidate result no
+  cases result as [cost ran] symex ran depth 1 evaluate
+qed
+
+theorem spelling_out_a_rank_row :
+  forall rows i x. returns1(rows, i, x) -> rankExtension(x) -> exists link push wide.
+    returns1(rows, i, link :: push :: wide) /\ extendsBy(link, push) /\ extendsBy(link, wide)
+proof
+  intro rows i x row valid
+  cases valid as [link push wide same jumps lifts]
+  rewrite same in row
+  exists link push wide split { exact row } { split { exact jumps } { exact lifts } }
+qed
+
+theorem summing_the_selected_blocks :
+  forall m l test. (forall a. exists answer. returns1(test, a, answer))
+    -> (forall a. returns1(test, a, True) -> rankExtension(blockBelow(m, l, a)))
+    -> rankExtension(sumOfRanks(filteredRows(m, l, test)))
+proof
+  intro m l test total selected
+  have series : rankSeries(filteredRows(m, l, test)) {
+    intro i isI
+    cases each_rank_candidate_is_computed isI as [a candidate]
+    cases total[a] as [answer made]
+    by_cases answer = True as yes
+    { rewrite yes in made
+      have row := a_selected_row_returns_the_smaller_block[m, l, test, i, a] candidate made
+      exact spelling_out_a_rank_row row (selected made)
+    }
+    { have row := a_rejected_row_returns_one_jump[m, l, test, i, a, answer] candidate made yes
+      exact spelling_out_a_rank_row row one_jump_is_a_rank_extension
+    }
+  }
+  cases a_countable_sum_of_rank_extensions_is_a_rank_extension series as [ran valid]
+  exact valid
+qed
+
+theorem the_block_predicate_is_progressive :
+  forall m l a. anOrder(m, l) ->
+    (forall b. returns1(m, b, True) -> returns2(l, b, a, True) -> rankExtension(blockBelow(m, l, b)))
+    -> rankExtension(blockBelow(m, l, a))
+proof
+  intro m l a order ih
+  apply summing_the_selected_blocks[m, l, candidatesBelow(m, l, a)]
+  { intro candidate
+    cases selecting_a_smaller_candidate[m, l, a, candidate] order as [answer made result]
+    exists answer exact made }
+  { intro node accepted
+    cases selecting_a_smaller_candidate[m, l, a, node] order as [value computed reflect]
+    cases reflect (evaluates_one_value computed accepted) as [inside lower]
+    exact ih inside lower }
+qed
+
+notation blockPredicate(p, m, l) := Clo [p, m, l] code[a, p, m, l](
+  p (sumRanks (rankRows rankRow (m :: l :: Clo [m :: l :: a] (App (App (Quote belowCandidate) (Var 1)) (Var 0))))))
+
+theorem computing_the_block_predicate :
+  forall p m l a t. applies(p, blockBelow(m, l, a), t) -> applies(blockPredicate(p, m, l), a, t)
+proof
+  intro p m l a t made
+  cases made as [cost ran] symex ran depth 1 evaluate
+qed
+
+theorem the_block_predicate_is_represented :
+  forall p m l. describesExtensions(p) -> propositionsHigh(blockPredicate(p, m, l)) /\
+    (forall a. (holdsAtHigh(blockPredicate(p, m, l), a) -> rankExtension(blockBelow(m, l, a))) /\
+               (rankExtension(blockBelow(m, l, a)) -> holdsAtHigh(blockPredicate(p, m, l), a)))
+proof
+  intro p m l definition
+  cases definition as [valid matches]
+  split
+  { intro a
+    cases valid[blockBelow(m, l, a)] as [t made prop]
+    exists t split { exact computing_the_block_predicate made } { exact prop }
+  }
+  { intro a
+    cases matches[blockBelow(m, l, a)] as [out back]
+    split
+    { intro held cases held as [t call stands]
+      cases valid[blockBelow(m, l, a)] as [u made prop]
+      rewrite (evaluates_one_value call (computing_the_block_predicate made)) in stands
+      apply out exists u split { exact made } { exact stands }
+    }
+    { intro good cases back good as [t made stands]
+      exists t split { exact computing_the_block_predicate made } { exact stands }
+    }
+  }
+qed
+
+theorem induction_yields_a_rank_extension :
+  forall m l. anOrder(m, l) -> inductionAlongHigh(m, l) ->
+    returns1(rankOfOrder, [m, l], blockOf(m, l)) /\ rankExtension(blockOf(m, l))
+proof
+  intro m l order inductive
+  cases a_level_one_predicate_recognises_exactly_the_rank_extensions as [p definition]
+  cases the_block_predicate_is_represented[p, m, l] definition as [valid matches]
+  have progress : progressiveAlongHigh(m, l, blockPredicate(p, m, l)) {
+    intro a inside ih
+    cases matches[a] as [out back]
+    apply back
+    apply the_block_predicate_is_progressive[m, l, a] order
+    intro candidate isIn lower
+    cases matches[candidate] as [read write]
+    exact read (ih isIn lower)
+  }
+  cases order as [domain compare transitive]
+  split { evaluate }
+  { apply summing_the_selected_blocks[m, l, m] domain
+    intro candidate isIn
+    cases matches[candidate] as [read write]
+    exact read ((inductive valid progress) isIn)
+  }
+qed
