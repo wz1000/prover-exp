@@ -150,12 +150,11 @@ notation weakenTicket(h, q, f, d) :=
   ImpE (ImpI (Imp h totalClaim(f))
     (ImpI withClaim(h, q) (ImpE (Assume (Imp h totalClaim(f))) (AndE1 (Assume withClaim(h, q)))))) d
 
-theorem adjoining_a_claim_keeps_the_earlier_certificates :
-  forall h q f ps d. readyStage(h) -> licensedUnder(h, f, ps, d)
+theorem a_well_scoped_hypothesis_suffices_for_weakening :
+  forall h q f ps d. returns2(isFormula, 0, h, True) -> licensedUnder(h, f, ps, d)
     -> licensedUnder(withClaim(h, q), f, ps, weakenTicket(h, q, f, d))
 proof
-  intro h q f ps d ready old
-  cases ready as [valid scoped]
+  intro h q f ps d scoped old
   have larger : returns2(isFormula, 0, withClaim(h, q), True) { evaluate }
   cases old as [checked m selected within]
   split
@@ -171,6 +170,14 @@ proof
     }
     { exact within }
   }
+qed
+
+theorem adjoining_a_claim_keeps_the_earlier_certificates :
+  forall h q f ps d. readyStage(h) -> licensedUnder(h, f, ps, d)
+    -> licensedUnder(withClaim(h, q), f, ps, weakenTicket(h, q, f, d))
+proof
+  intro h q f ps d ready old cases ready as [valid scoped]
+  exact a_well_scoped_hypothesis_suffices_for_weakening[h, q, f, ps, d] scoped old
 qed
 
 theorem the_new_claim_has_a_certificate_at_the_very_next_stage :
