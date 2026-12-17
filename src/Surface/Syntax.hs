@@ -148,6 +148,7 @@ data Tactic
   | ByCases Term Term Name
   | Contradiction
   | Reflexivity
+  | Disquote
   | Symmetry
   deriving stock (Eq, Show)
 

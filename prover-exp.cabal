@@ -45,6 +45,7 @@ library
     Tactic
     Tactic.Clause
     Tactic.Eval
+    Tactic.Disquote
 
   build-depends:
     , base           >=4.20 && <5

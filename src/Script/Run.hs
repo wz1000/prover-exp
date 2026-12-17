@@ -37,6 +37,7 @@ import Surface.Syntax (Fact (..), Formula, Naming (..), Step (..), Term)
 import Surface.Syntax qualified as Syntax
 import Tactic
 import Tactic.Clause
+import Tactic.Disquote (disquote)
 import Tactic.Eval
 
 -- | What a proof may refer to.
@@ -490,6 +491,7 @@ execute context goal tactic next = case tactic of
     firstJust refuted known >>= \case
       Just bot -> exFalso goal.target bot
       Nothing -> failWith "no hypothesis is plainly absurd"
+  Syntax.Disquote -> disquote proved goal.target
   Syntax.Reflexivity -> case goal.target of
     Equal s t | s == t -> refl s
     _ -> failWith "the goal is not an equation between identical trees"

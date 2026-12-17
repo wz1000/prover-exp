@@ -84,6 +84,7 @@ tacticWords =
   , "by_cases"
   , "contradiction"
   , "reflexivity"
+  , "disquote"
   , "symmetry"
   ]
 
@@ -339,6 +340,7 @@ tactic =
     , ByCases <$ keyword "by_cases" <*> term <* equals <*> term <*> option "h" (keyword "as" *> name)
     , Contradiction <$ keyword "contradiction"
     , Reflexivity <$ keyword "reflexivity"
+    , Disquote <$ keyword "disquote"
     , Symmetry <$ keyword "symmetry"
     ]
   where

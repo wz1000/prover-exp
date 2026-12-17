@@ -32,7 +32,10 @@ import Markov (citation, markovNil)
 import Recheck (recheck)
 import Recheck qualified
 import Script.Load
-import Script.Run (Context (..))
+import Script.Elaborate qualified as Elaborate
+import Script.Run (Context (..), prove)
+import Surface.Parser (parseFormula)
+import Surface.Syntax qualified as Syntax
 
 textOf :: FilePath -> IO (Maybe Text)
 textOf = fmap Just . Text.readFile
@@ -1633,7 +1636,6 @@ tests =
         , rests theories "theories/Shared/Types/relations.px" "programs_preserving_related_inputs_are_related"
         , rests theories "theories/Shared/Types/meaning.px" "a_body_makes_a_family"
         , rests theories "theories/Shared/Truth/tarski.px" "what_is_true_of_one_is_a_true_existential"
-        , rests theories "theories/Shared/Truth/disquote.px" "a_formula_represents_a_predicate"
         , rests theories "theories/Shared/Mathematics/among.px" "what_is_in_a_union_is_in_one"
         , rests theories "theories/Shared/Truth/environments.px" "binding_keeps_the_value_in"
         , rests theories "theories/Shared/Truth/alike.px" "existentials_are_true_alike"
@@ -1852,7 +1854,30 @@ tests =
                 )
         ]
     , sharing "truth at level one" $ \theories ->
-        [ rests
+        [ rests theories "theories/Shared/Truth/disquote.px" "a_formula_represents_a_predicate"
+        , testCase "disquote replays under binders and rejects higher atoms and mismatched directions" $ do
+            library <- theories "theories/Shared/Truth/disquote.px"
+            let c = library.context
+                scope = Elaborate.Scope c.globals c.notations c.abbreviations c.encoded mempty mempty
+                goal a b = either (assertFailure . Text.unpack) pure $ do
+                  parsed <- parseFormula "predicate" $
+                    "exists p. shaped(p) /\\ (forall x. (trueHigh([x], Nil, p) -> (" <> a
+                    <> ")) /\\ ((" <> b <> ") -> trueHigh([x], Nil, p)))"
+                  Elaborate.formula scope parsed
+                run statement = prove c statement [Syntax.Step 1 Syntax.Disquote []]
+                sample = "forall y. exists z. (x :: y = z \\/ not (x type at 0)) -> (y in x at 0 /\\ Eval z Nil y x)"
+            statement <- goal sample sample
+            th <- either (assertFailure . Text.unpack) pure (run statement)
+            assertEqual "replay" (Right (Sequent mempty statement)) (either (Left . show) Right (check th.proof))
+            high <- goal "x in Nat at 1" "x in Nat at 1"
+            case run high of
+              Left message | "level-zero" `Text.isInfixOf` message -> pure ()
+              _ -> assertFailure "interpreted level one"
+            mismatch <- goal "False" "x = x"
+            case run mismatch of
+              Left _ -> pure ()
+              Right _ -> assertFailure "accepted different predicates"
+        , rests
             theories
             "theories/Base/Reflection/selector.px"
             "no_proof_checked_at_a_level_selected_below_two_proves_what_is_false"
