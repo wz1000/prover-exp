@@ -1,0 +1,37 @@
+import threeseed
+
+define ascendingStairs(n, z) :=
+  returns1(stairs, n, z) /\ returns2(trimMatrix, 2, z, z)
+  /\ (returns1(matrixHeight, z, 0) \/ returns1(matrixHeight, z, 2))
+  /\ (exists ps path upper. returns1(matrixProfiles, z, (z :: [n :: path, n :: upper]) :: ps))
+
+theorem all_stairs_select_the_previous_column :
+  forall n. tick(n) -> exists z. ascendingStairs(n, z)
+proof
+  intro n induction n as tag j ihTag ih
+  { intro valid cases valid as [m test] symex test depth 5 opaque isNumber
+    exists [[0, 0]] split { evaluate } { split { evaluate }
+      { split { left evaluate } { exists Nil Nil Nil evaluate } } } }
+  { intro valid
+    have same : tag = S { cases valid as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in valid rewrite same
+    cases ih (previous_tick valid) as [z made trim height ps path upper ran]
+    have less := before_next (previous_tick valid)
+    let r := z :: [j :: path, j :: upper]
+    exists ([S :: j, S :: j] :: z) split { evaluate } { split { evaluate }
+      { split { right cases height { evaluate } { evaluate } }
+        { exists (r :: ps) (r :: path) (r :: upper) evaluate } } } }
+qed
+
+theorem cutting_a_positive_staircase_at_zero :
+  forall n. tick(n) -> exists u v. returns1(stairs, S :: n, u)
+    /\ returns1(stairs, S :: S :: n, v) /\ returns1(matrixStep, v :: 0, [u])
+proof
+  intro n number
+  cases all_stairs_select_the_previous_column number as [z made trim height ps path upper ran]
+  have less := before_next number
+  have more := before_next (next_tick number)
+  let u := ([S :: n, S :: n] :: z)
+  exists u ([S :: S :: n, S :: S :: n] :: u)
+  split { evaluate } { split { evaluate } { cases height { evaluate } { evaluate } } }
+qed

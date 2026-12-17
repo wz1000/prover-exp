@@ -1,0 +1,27 @@
+import pathlifting
+import ../Ordinals/stairzero
+
+define adjacentStairs(k, v, l, p, s, body) :=
+  forall n a b. tick(n) -> returns1(stairs, S :: n, a) -> returns1(stairs, S :: S :: n, b)
+    -> extendsUsing(k, v, l, p, s, body, b, a)
+
+theorem successive_staircases_give_an_infinite_strict_chain :
+  forall k v l p s body. adjacentStairs(k, v, l, p, s, body) ->
+    forall n m a b. tick(n) -> tick(m) -> before(m, n) ->
+      returns1(stairs, S :: m, a) -> returns1(stairs, S :: n, b) ->
+      extendsUsing(k, v, l, p, s, body, b, a)
+proof
+  intro k v l p s body adjacent n induction n as tag j ihTag ih
+  { intro m a b isN isM lt
+    cases isN as [d test] symex test depth 5 opaque isNumber exfalso exact none_before_zero lt }
+  { intro m a b isN isM lt first last
+    have same : tag = S { cases isN as [d test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in isN rewrite same in lt rewrite same in last
+    have isJ := previous_tick isN
+    cases before_a_successor isM isJ lt as [d test]
+    { rewrite h in first exact adjacent[j, a, b] isJ first last }
+    { cases cutting_a_positive_staircase_at_zero isJ as [c end middle other edge]
+      have smaller : before(m, j) { exists d exact test }
+      exact successive_strict_extensions_compose[k, v, l, p, s, body, b, c, a]
+        (adjacent[j, c, b] isJ middle last) (ih[m, a, c] isJ isM smaller first middle) } }
+qed

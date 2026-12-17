@@ -2045,13 +2045,20 @@ tests =
             "soundness_at_the_limit_from_the_remaining_cases"
         , rests theories "theories/Base/BusyBeaver/thirdmatrix.px"
             "the_limit_needs_only_heights_four_and_above"
+        , rests theories "theories/Shared/Ordinals/stairzero.px"
+            "cutting_a_positive_staircase_at_zero"
+        , rests theories "theories/Shared/BusyBeaver/stairpath.px"
+            "successive_staircases_give_an_infinite_strict_chain"
+        , rests theories "theories/Base/BusyBeaver/thirdchain.px"
+            "the_limit_strictly_extends_the_third_seed"
         , testCase "third seed nodes replay with the comprehension premise" $ do
             nodes <- theories "theories/Base/BusyBeaver/thirdmatrix.px"
             classes <- theories "theories/Shared/Comprehension/classes.px"
             expected <- antecedent classes "excluded_middle_for_halting"
             actual <- antecedent nodes "soundness_on_every_path_from_the_third_seed"
             actual @?= expected
-            replayTogether [nodes]
+            comparisons <- theories "theories/Base/BusyBeaver/thirdchain.px"
+            replayTogether [nodes, comparisons]
         , rests theories "theories/Base/BusyBeaver/nodeclaims.px"
             "every_expansion_gives_a_strict_extension"
         , testCase "the two-row seed certifies its first child" $ do

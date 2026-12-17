@@ -1,0 +1,56 @@
+import thirdmatrix
+import ../../Shared/BusyBeaver/stairpath
+
+theorem the_third_seed_already_extends_the_second :
+  forall u. strictlyExtends(matrixStep, u, threeRowSeed(), twoRowSeed())
+proof
+  intro u cases the_first_two_raw_matrix_seeds_are_sound[u] as [one two]
+  have cut : returns1(matrixStep, threeRowSeed() :: 1, [twoRowSeed()]) { evaluate }
+  exact any_parent_strictly_extends_a_sound_child[matrixStep, u, threeRowSeed(), 1, twoRowSeed()]
+    (next_tick first_tick) cut two
+qed
+
+theorem all_positive_staircases_form_a_strict_chain :
+  comprehension() -> forall u n m a b. tick(n) -> tick(m) -> before(m, n) ->
+    returns1(stairs, S :: m, a) -> returns1(stairs, S :: n, b) -> strictlyExtends(matrixStep, u, b, a)
+proof
+  intro model u
+  let body := code[x, frame](atNode frame x)
+  apply successive_staircases_give_an_infinite_strict_chain
+    [checkBase, selectLevel, levelAtMost, assembleClaims, system(matrixStep, u), body]
+  intro i a b number first last
+  cases cutting_a_positive_staircase_at_zero number as [x y low high cut]
+  rewrite (evaluates_one_value low first) in cut rewrite (evaluates_one_value high last) in cut
+  exact any_parent_strictly_extends_a_sound_child[matrixStep, u, b, 0, a] first_tick cut
+    ((all_positive_staircases_are_sound model)[u, i, a] number first)
+qed
+
+theorem the_third_seed_beats_its_staircase :
+  comprehension() -> forall u n. tick(n) -> exists z x y.
+    returns1(stairs, S :: n, z) /\ strictlyExtends(matrixStep, u, threeRowSeed(), z)
+    /\ returns1(node(matrixStep, u, z), S :: S :: n, x) /\ tick(x)
+    /\ returns1(node(matrixStep, u, threeRowSeed()), S :: n, y) /\ tick(y) /\ before(x, y)
+proof
+  intro model u n number
+  cases (soundness_on_every_path_from_the_third_seed model)[u] as [[sound total above] paths all]
+  cases sound as [ready safe]
+  cases every_positive_branch_of_the_three_row_seed_is_a_staircase number as [z made cut]
+  cases (all_positive_staircases_are_sound model)[u, n, z] number made as [plans lower]
+  have more := next_tick number
+  cases the_node_beats_both_kinds_of_ticket lower (next_tick more) as [x ran isX up child guests]
+  cases the_node_beats_both_kinds_of_ticket safe more as [y called isY higher beats rivals]
+  exists z x y
+  split { exact made } { split { exact above[S :: n, z] more cut }
+    { split { exact ran } { split { exact isX } { split { exact called }
+      { split { exact isY } { exact beats[z, x] cut ran isX } } } } } }
+qed
+
+theorem the_limit_strictly_extends_the_third_seed :
+  comprehension() -> forall u. strictlyExtends(matrixStep, u, MatrixLimit, threeRowSeed())
+proof
+  intro model u
+  cases (soundness_on_every_path_from_the_third_seed model)[u] as [[sound total above] paths all]
+  have cut : returns1(matrixStep, MatrixLimit :: 2, [threeRowSeed()]) { evaluate }
+  exact any_parent_strictly_extends_a_sound_child[matrixStep, u, MatrixLimit, 2, threeRowSeed()]
+    (next_tick (next_tick first_tick)) cut sound
+qed
