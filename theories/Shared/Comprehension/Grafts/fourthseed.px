@@ -1,0 +1,94 @@
+import accessible
+import walks
+import ../../Ordinals/Triple/stairs
+
+define diagonalAccessible(t) :=
+  forall n z. tick(n) -> returns1(stairs3, S :: n, z) -> belongs(t, matrixAcc(), (S :: n) :: z)
+
+theorem the_fourth_seed_gives_every_positive_diagonal :
+  forall t. tableLaws(t) -> seedAccessible(t, 3) -> diagonalAccessible(t)
+proof
+  intro t laws seed n z number shown cases laws as [logic project]
+  have built : returns1(matrixSeed, 4, fourRowSeed()) { evaluate }
+  cases the_accessible_part_is_closed_and_hereditary[t, 0, 0, matrixEdges(), 3 :: fourRowSeed()]
+    logic project as [fold unfold]
+  cases every_positive_branch_of_the_fourth_seed_is_a_three_row_forest number as [w made state cut]
+  rewrite (evaluates_one_value shown made)
+  exact (unfold (seed[fourRowSeed()] built))[(S :: n) :: w]
+    (every_matrix_cut_is_an_edge[t, 3, fourRowSeed(), S :: n, w] laws (next_tick number) cut)
+qed
+
+theorem induction_at_the_fourth_seed :
+  forall t a. classicalTable(t) -> tableLaws(t) -> matrixProgress(t, a) ->
+    diagonalAccessible(t) -> belongs(t, a, fourRowSeed())
+proof
+  intro t a classical laws step diagonal
+  apply step[fourRowSeed()] intro n number cases tick_cases number as [j same valid]
+  { rewrite h right exists [Nil] split { evaluate }
+    { have trim : returns2(trimMatrix, 0, [[0]], [Nil]) { evaluate }
+      cases (erasing_every_row_leaves_only_deletions step)[[[0]], [Nil]] trim as [empty inside]
+      exact inside } }
+  { rewrite same
+    cases every_positive_branch_of_the_fourth_seed_is_a_three_row_forest valid as [z made state cut]
+    right exists z split { exact cut }
+      { exact (accessibility_entails_three_row_induction classical laws step)[z, S :: j]
+          state (diagonal[j, z] valid made) } }
+qed
+
+theorem the_fourth_seed_needs_only_the_diagonals :
+  forall t. classicalTable(t) -> tableLaws(t) -> diagonalAccessible(t) -> seedAccessible(t, 3)
+proof
+  intro t classical laws diagonal z made
+  have built : returns1(matrixSeed, 4, fourRowSeed()) { evaluate }
+  rewrite (evaluates_one_value made built)
+  cases universal_over_a_class[t, matrixAcc(), fourRowSeed()] laws as [out back]
+  have progress := the_matrix_accessible_part_accepts_total_branches laws
+  exact (out (induction_at_the_fourth_seed classical laws progress diagonal))[3]
+qed
+
+theorem repaint_closure_reaches_the_fourth_seed :
+  forall t. classicalTable(t) -> tableLaws(t) -> repaintClosure(t) -> seedAccessible(t, 3)
+proof
+  intro t classical laws extra
+  cases one_accessibility_closure_suffices_for_every_class classical laws as [out back]
+  have progress := the_matrix_accessible_part_accepts_total_branches laws
+  have all := (out extra)[forEach(matrixAcc())] progress
+  apply the_fourth_seed_needs_only_the_diagonals classical laws
+  intro n z number printed
+  cases every_positive_branch_of_the_fourth_seed_is_a_three_row_forest number as [w made state cut]
+  rewrite (evaluates_one_value printed made)
+  cases universal_over_a_class[t, matrixAcc(), w] laws as [read write]
+  exact (read (all[w] state))[S :: n]
+qed
+
+theorem recursion_at_the_fourth_seed :
+  forall t. classicalTable(t) -> tableLaws(t) -> diagonalAccessible(t) ->
+    forall f. followsCuts(f) -> stopsAt(f, fourRowSeed())
+proof
+  intro t classical laws diagonal f step
+  have seed := the_fourth_seed_needs_only_the_diagonals classical laws diagonal
+  have built : returns1(matrixSeed, 4, fourRowSeed()) { evaluate }
+  exact (recursion_over_accessible_raw_matrices laws step)[fourRowSeed(), 3] (seed[fourRowSeed()] built)
+qed
+
+theorem visiting_the_fourth_seed :
+  forall t. classicalTable(t) -> tableLaws(t) -> diagonalAccessible(t) ->
+    forall f. visitStep(f) -> visits(f, fourRowSeed())
+proof
+  intro t classical laws diagonal f step
+  have progress := visitation_is_progressive laws step
+  cases reading_the_visit_class[t, f, fourRowSeed()] laws as [get put]
+  exact get (induction_at_the_fourth_seed classical laws progress diagonal)
+qed
+
+theorem the_limit_after_repaint_closure :
+  forall t. classicalTable(t) -> tableLaws(t) -> repaintClosure(t) ->
+    (forall n. tick(n) -> seedAccessible(t, S :: S :: S :: S :: n)) ->
+    belongs(t, matrixAcc(), Nil :: MatrixLimit)
+proof
+  intro t classical laws extra higher
+  apply only_heights_four_and_above_remain classical laws
+  intro n number cases tick_cases number as [j same valid]
+  { rewrite h exact repaint_closure_reaches_the_fourth_seed classical laws extra }
+  { rewrite same exact higher[j] valid }
+qed
