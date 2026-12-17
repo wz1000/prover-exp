@@ -329,8 +329,16 @@ is $\varphi_{\Theta}(0)$ with $\Theta=\omega^{\omega^{\omega^\omega}}$.
 [Rank towers](RANK-TOWERS.md) represent the full predicate on
 these blocks at level one and promote the operations at all
 finite orders. Their diagonal reaches $\varphi_{\varepsilon_\omega}(0)$.
-These are source programs. The corresponding binary state counts
-remain open.
+The [Gamma clock](GAMMA-CLOCK.md) turns induction along a Veblen
+order into a rank extension. Each fixed height has a proof schema.
+Its diagonal reaches $\Gamma_0$ externally, with a uniform premise
+still open in PX. The corresponding binary state counts remain open.
+
+[Class comprehension](COMPREHENSION.md) takes a separate approach to
+strengthening the termination proofs. A new explicit premise lets PX
+construct the accessible parts of an entire sequence of graphs, even
+when edges depend on negative answers at earlier stages. The kernel
+and the running programs have no oracle for these answers.
 
 The [schedule theorem](SCHEDULED-LOOPS.md) removes the need for a
 permanent leader in another family. Two alternating budgets each

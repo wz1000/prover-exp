@@ -105,3 +105,8 @@ The signed operators increase with the level. Every older universe keeps its exa
 A finite proof mentions finitely many levels. Construct both sets at each required level up through the maximum. Type and member atoms translate to lookups in those sets. Arithmetic induction on codes with these sets as parameters validates the unrestricted tree induction rule. Ill-arity predicates without clauses can be empty. Successful primitive evaluator steps have finite derivations. The propositional and quantifier rules are valid classically, as is the additional premise `markovNil()` for the extension. This gives a translation of each fixed proof of an arithmetic conclusion.
 
 It would be a separate result to construct a single tower of models for all levels *within* this weak upper theory, or to prove a matching lower bound. In particular this argument supplies no exact proof-theoretic ordinal. It also does not establish that adding Markov preserves all arithmetic theorems of full PX.
+
+[Class comprehension](COMPREHENSION.md) tests an extra premise that
+allows the fixed point construction itself to be iterated inside PX.
+The [diagonal argument](COMPREHENSION.md#why-ordinary-px-cannot-already-supply-this-table)
+explains why the original model cannot validate this premise.

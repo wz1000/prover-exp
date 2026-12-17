@@ -301,6 +301,9 @@ on numerals yields such a proof in $\Pi^1_1\text{-}\mathrm{CA}_0$.
 An ordinal comparison alone cannot establish unprovability of a
 particular arithmetic totality statement. Our [matrix program](MATRIX-PROGRESSION.md)
 separately uses the full BMS limit with a soundness premise in PX.
+The [class comprehension experiment](COMPREHENSION.md#arithmetic-strength)
+examines an extension in which one name can collect all finite stages
+of a recursion on inductive definitions.
 
 ## Seeing the difference in a short run
 
