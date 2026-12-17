@@ -1,0 +1,119 @@
+import familyjump
+
+def widenKit = fun task d -> case task of { kit :: project ->
+  let ks = Clo [kit :: d] (App (App (Quote chainEntry) (Var 1)) (Var 0)) in
+  let ds = Clo [ks] (App (App (Quote diagonalOfEntry) (Var 1)) (Var 0)) in
+  let e = Clo [ds] (App (App (Quote takeSections) (Var 1)) (Var 0)) in
+  let seed = Clo [ks] (App (App (Quote seedOfEntry) (Var 1)) (Var 0)) in
+  let advance = Clo [ks] (App (App (Quote advanceAll) (Var 1)) (Var 0)) in
+  e :: seed :: advance }
+
+def jumpBuilder = fun task -> case task of { kit :: project ->
+  let next = Clo [task] (App (App (Quote chainKit) (Var 1)) (Var 0)) in
+  let extract = Clo [project] (App (App (Quote bottomIterator) (Var 1)) (Var 0)) in
+  next :: extract }
+
+def widenBuilder = fun task -> case task of { kit :: project ->
+  let next = Clo [task] (App (App (Quote widenKit) (Var 1)) (Var 0)) in
+  let extract = Clo [project] (App (App (Quote bottomIterator) (Var 1)) (Var 0)) in
+  next :: extract }
+
+notation wideKit(kit, project) := Clo [kit :: project] code[d, task](widenKit task d)
+
+define extendsBuilder(push) := forall gen kit project. buildsFamilies(gen, kit, project)
+  -> exists next extract. returns1(push, kit :: project, next :: extract)
+    /\ buildsFamilies(liftRelation(gen), next, extract)
+
+theorem jumping_extends_a_builder :
+  extendsBuilder(jumpBuilder)
+proof
+  intro gen kit project builder
+  exists liftKit(kit, project) projectFirst(project) split { evaluate }
+  { exact the_jump_builds_another_family_construction builder }
+qed
+
+theorem lifting_the_old_step_extends_the_same_spaces :
+  extendsBuilder(widenBuilder)
+proof
+  intro gen kit project builder
+  exists wideKit(kit, project) projectFirst(project) split { evaluate }
+  { intro r d space
+    have chain := a_builder_produces_a_chain_with_an_iterator_at_each_link builder space
+    let ks := entriesOf(kit, d)
+    exists productRel(chainOf(gen, r)) productDiag(entryDiags(ks)) entrySeeds(ks) advanceChain(ks)
+    split { evaluate } { split { evaluate }
+      { split { exact the_product_of_diagonal_spaces_is_a_diagonal_space (a_chain_gives_indexed_spaces chain) }
+        { split { exact the_chain_of_seeds_inhabits_the_product chain }
+          { split { exact advancing_all_components_preserves_the_chain chain }
+            { exact a_chain_exposes_its_bottom_iterator builder space } }
+        }
+      }
+    }
+  }
+qed
+
+
+define readsBottom(gen, higher) :=
+  forall r d s t. diagonalSpace(r, d) -> returns1(gen, r, s) -> returns1(higher, r, t)
+    -> forall f g h. related(t, f, g, h) -> relatedResults(s, f, g, h, 0, 0, 0)
+
+define extendsBy(link, op) :=
+  forall gen kit project. buildsFamilies(gen, kit, project)
+    -> exists higher next extract. returns1(link, gen, higher) /\ returns1(op, kit :: project, next :: extract)
+      /\ buildsFamilies(higher, next, extract) /\ readsBottom(gen, higher)
+
+define rankExtension(v) := exists link push wide.
+  v = (link :: push :: wide) /\ extendsBy(link, push) /\ extendsBy(link, wide)
+
+define rankSeries(ops) := forall i. tick(i) -> exists link push wide.
+  returns1(ops, i, link :: push :: wide) /\ extendsBy(link, push) /\ extendsBy(link, wide)
+
+def growRank = fun gen -> Clo [gen] (App (App (Quote chainProduct) (Var 1)) (Var 0))
+def oneJump = growRank :: jumpBuilder :: widenBuilder
+
+theorem the_bottom_of_a_chain_recovers_the_original_space :
+  forall gen kit project. buildsFamilies(gen, kit, project) -> readsBottom(gen, liftRelation(gen))
+proof
+  intro gen kit project builder r d s t space made generated f g h args
+  have actual : returns1(liftRelation(gen), r, productRel(chainOf(gen, r))) { evaluate }
+  rewrite (evaluates_one_value generated actual) in args
+  have chain := a_builder_produces_a_chain_with_an_iterator_at_each_link builder space
+  have valid := each_space_supplies_its_relation (a_chain_gives_indexed_spaces chain)
+  have bottom : returns1(chainOf(gen, r), 0, s) { cases made as [cost run] symex run depth 1 evaluate }
+  exact (related_families_have_related_components valid args) first_tick bottom
+qed
+
+theorem extending_by_one_rank :
+  forall op. extendsBuilder(op) -> extendsBy(growRank, op)
+proof
+  intro op extends gen kit project builder
+  cases extends builder as [next extract made valid]
+  exists liftRelation(gen) next extract split { evaluate } { split { exact made }
+    { split { exact valid } { exact the_bottom_of_a_chain_recovers_the_original_space builder } } }
+qed
+
+theorem one_jump_is_a_rank_extension :
+  rankExtension(oneJump)
+proof
+  exists growRank jumpBuilder widenBuilder split { reflexivity }
+  { split { exact extending_by_one_rank jumping_extends_a_builder }
+    { exact extending_by_one_rank lifting_the_old_step_extends_the_same_spaces } }
+qed
+
+def useJump = fun v -> case v of { link :: push :: wide -> push }
+def useLift = fun v -> case v of { link :: push :: wide -> wide }
+
+define choosesExtension(pick) := forall link push wide. extendsBy(link, push) -> extendsBy(link, wide)
+  -> exists op. returns1(pick, link :: push :: wide, op) /\ extendsBy(link, op)
+
+theorem choosing_the_jump :
+  choosesExtension(useJump)
+proof
+  intro link push wide jumps lifts exists push split { evaluate } { exact jumps }
+qed
+
+theorem choosing_the_lift :
+  choosesExtension(useLift)
+proof
+  intro link push wide jumps lifts exists wide split { evaluate } { exact lifts }
+qed
