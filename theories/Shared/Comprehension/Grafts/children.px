@@ -1,0 +1,66 @@
+import silent
+
+def singleChild = fun arg -> case matrixStep arg of { [w] -> w }
+
+define reachesChild(t, a, z, n) :=
+  exists w. returns1(matrixStep, z :: n, [w]) /\ belongs(t, a, w)
+
+theorem deciding_the_child_class :
+  forall t a z n. classicalTable(t) -> tableLaws(t) ->
+    reachesChild(t, a, z, n) \/ not reachesChild(t, a, z, n)
+proof
+  intro t a z n classical laws cases classical as [formed decide] cases laws as [logic project]
+  cases inverse_images_of_classes[t, 0, singleChild, a, z :: n] logic as [get put]
+  cases decide[alongMap(singleChild, a), z :: n]
+  { cases get h as [w [k ran] here] left exists w split
+    { symex ran depth 11 opaque matrixStep evaluate } { exact here } }
+  { right intro hit cases hit as [w cut here] apply h apply put
+    exists w split { evaluate } { exact here } }
+qed
+
+define knownThreeChildren(t, a, z) :=
+  forall n w. tick(n) -> returns1(matrixStep, z :: n, [w]) -> forest3(w) -> belongs(t, a, w)
+
+theorem reaching_a_normalized_child :
+  forall t a col rest n p. classicalTable(t) -> tableLaws(t) -> matrixProgress(t, a) ->
+    knownThreeChildren(t, a, col :: rest) -> tick(n) ->
+    returns2(expandPadded, col :: rest, n, p) -> forest3(p) -> reachesChild(t, a, col :: rest, n)
+proof
+  intro t a col rest n p classical laws step prior number raw good
+  cases trimming_a_three_row_forest good as [w norm result]
+  have cut := normalizing_an_expansion_is_a_step raw norm
+  exists w split { exact cut }
+  { cases result as [f k made]
+    { have state : forest3(w) { exists f split { exact k } { exact made } }
+      exact prior[n, w] number cut state }
+    { exact (induction_on_printed_matrices classical laws step)[f, k, w] made }
+    { have trim : returns2(trimMatrix, 0, f, w) { exists k exact made }
+      cases (erasing_every_row_leaves_only_deletions step)[f, w] trim as [empty all] exact all } }
+qed
+
+theorem progress_needs_only_actual_three_row_children :
+  forall t a z. classicalTable(t) -> tableLaws(t) -> matrixProgress(t, a) ->
+    knownThreeChildren(t, a, z) -> forest3(z) -> belongs(t, a, z)
+proof
+  intro t a z classical laws step prior state
+  cases every_forest_has_a_shadow state as [g y shown view]
+  apply step[z] intro n number
+  cases splitting_a_shadow view as [d c u p q pair cols more]
+  { rewrite d left exact no_matrix_step_from_empty[n] }
+  { right cases deciding_the_child_class[t, a, z, n] classical laws as [w cut inside]
+    { exists w split { exact cut } { exact inside } }
+    { find not reachesChild(t, a, z, n) as missing
+      exfalso cases every_cut_either_projects_or_selects_the_third_row view as [root picked]
+      { cases every_third_row_cut_is_a_sequence_of_repainted_subtrees state number picked as [v raw good data]
+        rewrite pair in raw rewrite pair in prior rewrite pair in missing
+        exact missing (reaching_a_normalized_child classical laws step prior number raw good) }
+      { find projectsCuts(z, y) as project
+        cases project[n] number as [x v raw low after]
+        rewrite cols in low rewrite cols in shown
+        apply a_padded_cut_cannot_be_silent_forever classical laws shown number
+        intro r f expanded printed
+        rewrite (evaluates_one_value expanded low) in printed
+        have good := a_labelled_shadow_lifts_to_a_three_row_forest printed after
+        rewrite pair in raw rewrite pair in prior rewrite pair in missing
+        exact missing (reaching_a_normalized_child classical laws step prior number raw good) } } }
+qed

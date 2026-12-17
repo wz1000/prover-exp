@@ -1,0 +1,96 @@
+import children
+import repaint
+import thirdseed
+
+def drawnVertex = fun arg -> case arg of
+  { f :: i :: z -> both (threeRows f) (drawThree f 0 Nil == z) }
+
+def vertexMatrix = fun arg -> case arg of { f :: i :: z -> z }
+
+notation guardedMatrices(a) := forEach(entails(accepts(drawnVertex), alongMap(vertexMatrix, a)))
+
+define whenDrawn(t, a, x) :=
+  forall i z. x = i :: z -> forest3(z) -> belongs(t, a, z)
+
+theorem recognizing_a_drawn_vertex :
+  forall f x. returns1(drawnVertex, f :: x, True) ->
+    exists i z. x = i :: z /\ triple(f) /\ draws(f, 0, Nil, z)
+proof
+  intro f x test cases test as [m ran] symex ran depth 17 opaque threeRows drawThree
+  find Eval fuelR Nil (App (Quote drawnVertex) (Quote (f :: iR :: zR))) True as call
+  exists iR zR split { reflexivity } { split { evaluate } { evaluate } }
+qed
+
+theorem restricting_a_class_to_printed_vertices :
+  forall t a x. tableLaws(t) ->
+    (belongs(t, guardedMatrices(a), x) -> whenDrawn(t, a, x))
+    /\ (whenDrawn(t, a, x) -> belongs(t, guardedMatrices(a), x))
+proof
+  intro t a x laws
+  let b := accepts(drawnVertex)
+  let c := alongMap(vertexMatrix, a)
+  cases universal_over_a_class[t, entails(b, c), x] laws as [out back]
+  split
+  { intro hit i z pair state cases state as [f valid printed]
+    cases implication_between_classes[t, b, c, f :: x] laws as [use make]
+    cases the_class_a_program_accepts[t, drawnVertex, f :: x] laws as [get put]
+    have test : returns1(drawnVertex, f :: x, True) { rewrite pair evaluate }
+    have ran : returns1(vertexMatrix, f :: x, z) { rewrite pair evaluate }
+    cases pulling_along_a_run[t, vertexMatrix, a, f :: x, z] laws ran as [read write]
+    exact read (use ((out hit)[f]) (put test)) }
+  { intro ready apply back intro f
+    cases implication_between_classes[t, b, c, f :: x] laws as [use make]
+    cases the_class_a_program_accepts[t, drawnVertex, f :: x] laws as [get put]
+    apply make intro hit
+    cases recognizing_a_drawn_vertex (get hit) as [i z pair valid printed]
+    have ran : returns1(vertexMatrix, f :: x, z) { rewrite pair evaluate }
+    cases pulling_along_a_run[t, vertexMatrix, a, f :: x, z] laws ran as [read write]
+    apply write apply ready[i, z] pair exists f split { exact valid } { exact printed } }
+qed
+
+theorem accessibility_entails_three_row_induction :
+  forall t a. classicalTable(t) -> tableLaws(t) -> matrixProgress(t, a) ->
+    forall z i. forest3(z) -> belongs(t, matrixAcc(), i :: z) -> belongs(t, a, z)
+proof
+  intro t a classical laws step cases laws as [logic project]
+  let b := guardedMatrices(a)
+  have stable : closedClass(t, 0, childrenTest(), [matrixEdges()], b) {
+    intro x prior
+    cases testing_all_predecessors[t, 0, matrixEdges(), b, x] logic as [out back]
+    cases restricting_a_class_to_printed_vertices[t, a, x] laws as [read write]
+    apply write intro i z pair state
+    have children := out prior rewrite pair in children
+    apply progress_needs_only_actual_three_row_children classical laws step
+    { intro n w number cut good
+      have edge := every_matrix_cut_is_an_edge[t, i, z, n, w] laws number cut
+      cases restricting_a_class_to_printed_vertices[t, a, n :: w] laws as [get put]
+      have same : n :: w = n :: w { reflexivity }
+      exact (get (children[n :: w] edge))[n, w] same good }
+  }
+  have all := (one_class_quantifier_supplies_induction[t, 0, 0, childrenTest(), [matrixEdges()]]
+    logic project)[b] stable
+  intro z i state hit
+  cases restricting_a_class_to_printed_vertices[t, a, i :: z] laws as [get put]
+  have same : i :: z = i :: z { reflexivity }
+  exact (get (all[i :: z] hit))[i, z] same state
+qed
+
+define repaintClosure(t) := oneMoreCopy(t, forEach(matrixAcc()))
+
+define inductionThree(t) :=
+  forall a. matrixProgress(t, a) -> forall z. forest3(z) -> belongs(t, a, z)
+
+theorem one_accessibility_closure_suffices_for_every_class :
+  forall t. classicalTable(t) -> tableLaws(t) ->
+    (repaintClosure(t) -> inductionThree(t)) /\ (inductionThree(t) -> repaintClosure(t))
+proof
+  intro t classical laws
+  have progress := the_matrix_accessible_part_accepts_total_branches laws
+  cases induction_on_three_rows_is_exactly_one_more_copy classical laws progress as [out back]
+  split
+  { intro extra a step z state
+    cases universal_over_a_class[t, matrixAcc(), z] laws as [read write]
+    have here := (read ((out extra)[z] state))[0]
+    exact (accessibility_entails_three_row_induction classical laws step)[z, 0] state here }
+  { intro all exact back (all[forEach(matrixAcc())] progress) }
+qed

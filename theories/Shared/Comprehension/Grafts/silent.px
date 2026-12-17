@@ -1,0 +1,42 @@
+import reduction
+
+notation printsThis(y) := Clo [y] code[g, y](both (labelled g) (columnsOf g [2, 0] == y))
+notation omits(y) := entails(accepts(printsThis(y)), classSection(0, Empty, Nil))
+
+theorem excluding_one_printout :
+  forall t g y. tableLaws(t) ->
+    (belongs(t, omits(y), g) -> not depicts(g, 2, y))
+    /\ (not depicts(g, 2, y) -> belongs(t, omits(y), g))
+proof
+  intro t g y laws cases laws as [[empty more] project]
+  cases implication_between_classes[t, accepts(printsThis(y)), classSection(0, Empty, Nil), g] laws
+    as [use make]
+  cases the_class_a_program_accepts[t, printsThis(y), g] laws as [get put]
+  split
+  { intro here state cases state as [valid printed]
+    apply empty[g, Nil] apply use here apply put evaluate }
+  { intro missing apply make intro hit exfalso apply missing
+    cases get hit as [m run] symex run depth 16 opaque labelled columnsOf
+    split { evaluate } { evaluate } }
+qed
+
+theorem a_padded_cut_cannot_be_silent_forever :
+  forall t f col rest n. classicalTable(t) -> tableLaws(t) -> depicts(f, 2, col :: rest) -> tick(n) ->
+    not (forall w g. returns2(expandPadded, col :: rest, n, w) -> not depicts(g, 2, w))
+proof
+  intro t f col rest n classical laws state number nowhere
+  let y := col :: rest
+  have step : internalProgress(t, omits(y)) {
+    intro u prior cases excluding_one_printout[t, u, y] laws as [read write]
+    apply write intro shown
+    cases every_padded_cut_is_simulated_by_a_graft shown number as [c g moved choice]
+    { contradiction }
+    { cases choice as [good data]
+      { cases excluding_one_printout[t, g, y] laws as [out back]
+        apply out (prior[c, g] moved) split { exact good } { exact data } }
+      { cases data as [r w pair raw made] exact nowhere[w, g] raw made } }
+  }
+  cases state as [valid printed]
+  cases excluding_one_printout[t, f, y] laws as [get put]
+  exact get (((induction_over_every_internal_graft classical laws)[omits(y)] step)[f] valid) state
+qed

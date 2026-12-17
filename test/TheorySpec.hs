@@ -444,11 +444,18 @@ tests =
             "the_third_row_cases_suffice"
         , rests theories "theories/Shared/Comprehension/Grafts/repaint.px"
             "induction_on_three_rows_is_exactly_one_more_copy"
+        , rests theories "theories/Shared/Comprehension/Grafts/silent.px"
+            "a_padded_cut_cannot_be_silent_forever"
+        , rests theories "theories/Shared/Comprehension/Grafts/children.px"
+            "progress_needs_only_actual_three_row_children"
+        , rests theories "theories/Shared/Comprehension/Grafts/accessible.px"
+            "one_accessibility_closure_suffices_for_every_class"
         , testCase "graft induction replays" $
             mapM (\name -> theories ("theories/Shared/Comprehension/Grafts/" ++ name ++ ".px"))
               [ "stages", "induction", "closure", "root", "forests"
               , "matrices", "thirdseed", "visits", "walks"
               , "overlays", "reduction", "repaint"
+              , "silent", "children", "accessible"
               ] >>= replayTogether
         , testCase "graph and matrix recursion use exactly the Agda premise" $ do
             queries <- theories "theories/Shared/Comprehension/queries.px"
