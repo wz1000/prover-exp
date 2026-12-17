@@ -322,8 +322,12 @@ sequences. The [Veblen clock](VEBLEN-CLOCK.md) repeats this
 construction over families. The first diagonal has benchmark index
 $\varphi_\omega(0)$. Making the limit into an operation that can
 be repeated gives [blocks of jumps](VEBLEN-CLOCK.md#whole-blocks-of-jumps)
-and a second diagonal at $\varphi_{\omega^2}(0)$. These are source
-programs. The corresponding binary state counts remain open.
+and a second diagonal at $\varphi_{\omega^2}(0)$. A
+[series of varying blocks](RANK-SERIES.md) lets the clock iterate
+the operation that lengthens a block. The resulting benchmark index
+is $\varphi_{\Theta}(0)$ with $\Theta=\omega^{\omega^{\omega^\omega}}$.
+These are source programs. The corresponding binary state counts
+remain open.
 
 The [schedule theorem](SCHEDULED-LOOPS.md) removes the need for a
 permanent leader in another family. Two alternating budgets each

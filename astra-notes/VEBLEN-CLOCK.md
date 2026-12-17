@@ -2,6 +2,7 @@
 
 [PX entry points](../theories/Shared/BusyBeaver/veblenclock.px) ·
 [Blocks of jumps](../theories/Shared/BusyBeaver/blockclock.px) ·
+[Sums of operations](RANK-SERIES.md) ·
 [Previous construction](PROMOTION-TOWERS.md) ·
 [Independent Veblen notations](../theories/Shared/Ordinals/phi.px)
 
@@ -328,7 +329,8 @@ one even on a very small input.
 
 Fix the row $n$. Every component must perform the step at rank $n$.
 The [rank construction](../theories/Shared/BusyBeaver/familyranks.px)
-provides two ways to extend a builder to exactly the same family
+uses [two ways](../theories/Shared/BusyBeaver/familyextension.px)
+to extend a builder to exactly the same family
 space. `jumpBuilder` uses the full jump $h'$.
 `widenBuilder` uses only $U$, applying the existing step pointwise.
 For a coherent representative of $a$, this second operation changes
@@ -495,26 +497,13 @@ cabal run -v0 prover-exp -- theories/Shared/BusyBeaver/blockclock.px
 cabal run -v0 prover-exp -- theories/Base/BusyBeaver/certifiedveblen.px
 ```
 
-## The next boundary
+## Repeating an arbitrary operation
 
-The current limit operation is specialised to a sequence of ordinary
-jumps. The next experiment would take the **operation being repeated**
-as an argument. The predicate `onBuilders` alone is too weak for the
-present proof. It says nothing about recovering a smaller space from
-a larger one, or lifting an old step into that larger space.
-
-One candidate interface would package the operation with its
-pointwise extension and a projection back to the input space. Ordinary
-jumps have all three. For the limit of such operations the projection
-would again read component zero. To lift an old step, apply its
-successive pointwise extensions to the corresponding components,
-omitting the final diagonal. The proof obligation is that this
-extension and the full limit generate the same spaces and preserve
-the same notation convention.
-
-If that interface closes under taking limits, a single higher-order
-operation could turn a step spanning $\delta$ ranks into one spanning
-$\delta\cdot\omega$. Iterating the operation would give blocks of
-length $\omega^j$. This is a proposal. The checked construction
-currently returns a reusable builder for each $\omega\cdot m+k$
-and a numerical diagonal at $\omega^2$.
+The [series theorem](RANK-SERIES.md) generalises the synchronised
+limit to a program supplying the operation at each rank. The
+`limitBuilder` above is the constant series of ordinary jumps.
+Repeating any generated block of length $\delta$ produces a block
+of length $\delta\cdot\omega$. The sequence can itself vary, so
+$1,\omega,\omega^2,\ldots$ gives one reusable block of length
+$\omega^\omega$. The [power clock](RANK-SERIES.md#two-uses-of-the-growing-sequence)
+uses the same orbit program on blocks and on functions changing them.
