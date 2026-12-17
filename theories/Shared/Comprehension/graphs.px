@@ -1,3 +1,5 @@
+level 0
+
 import least
 
 notation childrenTest() := Objects :: If :: (Skip :: Head) :: onFirst(Head)

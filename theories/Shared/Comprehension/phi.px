@@ -1,3 +1,5 @@
+level 0
+
 import principal
 
 def singletonTerm = fun q -> [q]

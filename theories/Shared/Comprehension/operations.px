@@ -1,3 +1,5 @@
+level 0
+
 import signed
 
 define tableLaws(t) := arithmeticClasses(t, 0) /\ projectsClasses(t, 0, 0)

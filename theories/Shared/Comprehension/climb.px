@@ -1,0 +1,45 @@
+level 0
+
+import phi
+import ../Ordinals/towers
+
+define towerOrder(n, m, l) := returns2(phiTowerOf, [isOrdinal, precedes], n, [m, l])
+
+theorem the_whole_veblen_tower_is_well_founded_in_one_table :
+  forall t. tableLaws(t) -> wellFounded(t, isOrdinal, precedes) ->
+    forall n m l. towerOrder(n, m, l) -> wellFounded(t, m, l)
+proof
+  intro t laws base
+  intro n induction n as tag rest ihTag ih
+  { intro m l
+    have computed : towerOrder(n, isOrdinal, precedes) { evaluate }
+    intro made cases evaluates_one_value made computed as [dom rel]
+    rewrite dom rewrite rel exact base }
+  { intro m l
+    by_cases tag = S as yes
+    { intro made rewrite yes in made
+      cases every_tower_over_the_notations_below_epsilon_zero_is_a_linear_order[rest]
+        as [d r ran order linear]
+      cases evaluates_one_value made (a_tower_one_higher_is_the_terms_over_it ran) as [dom rel]
+      rewrite dom rewrite rel
+      exact veblen_closure_preserves_well_foundedness_in_the_same_table laws order linear (ih[d, r] ran) }
+    { have computed : towerOrder(tag :: rest, isOrdinal, precedes) { evaluate }
+      intro made cases evaluates_one_value made computed as [dom rel]
+      rewrite dom rewrite rel exact base }
+  }
+qed
+
+theorem uniform_induction_along_the_veblen_tower :
+  forall t. tableLaws(t) -> wellFounded(t, isOrdinal, precedes) ->
+    forall n m l a. towerOrder(n, m, l) ->
+      (forall x. returns1(m, x, True) ->
+        (forall y. returns1(m, y, True) -> returns2(l, y, x, True) -> belongs(t, a, y)) -> belongs(t, a, x)) ->
+      forall x. returns1(m, x, True) -> belongs(t, a, x)
+proof
+  intro t laws base n m l a made progressive
+  have wf := (the_whole_veblen_tower_is_well_founded_in_one_table[t] laws base)[n, m, l] made
+  have step : progressOn(t, m, l, a) {
+    intro x valid here smaller exact progressive[x] valid smaller
+  }
+  intro x valid exact (induction_on_the_accessible_part laws step)[x] valid (wf[x] valid)
+qed

@@ -1,3 +1,5 @@
+level 0
+
 import prefix
 
 define termOf(m, l, y) := returns1(phiTerms(m, l), y, True)

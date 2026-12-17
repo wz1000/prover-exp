@@ -368,14 +368,16 @@ tests =
         , rests theories "theories/Shared/Comprehension/graphs.px" "class_induction_justifies_recursive_calls"
         , rests theories "theories/Shared/Comprehension/signed.px" "a_signed_inductive_definition_cannot_explain_the_table"
         , rests theories "theories/Shared/Comprehension/operations.px" "the_class_a_program_accepts"
-        , rests theories "theories/Shared/Comprehension/wellfounded.px" "ordinary_induction_reaches_the_whole_order"
+        , rests theories "theories/Shared/Comprehension/wellfounded.px" "induction_on_the_accessible_part"
         , rests theories "theories/Shared/Comprehension/prefix.px" "prefixing_an_accessible_list"
         , rests theories "theories/Shared/Comprehension/principal.px" "reaching_a_principal_from_the_smaller_ones"
         , rests theories "theories/Shared/Comprehension/phi.px" "veblen_closure_preserves_well_foundedness_in_the_same_table"
+        , rests theories "theories/Shared/Comprehension/climb.px" "uniform_induction_along_the_veblen_tower"
         , rests theories "theories/Shared/Comprehension/towers.px" "uniform_recursion_along_the_veblen_tower"
+        , rests theories "theories/Shared/Comprehension/lower.px" "induction_at_all_heights_from_relative_comprehension"
         , testCase "the uniform tower argument replays" $
             mapM_ (\name -> theories ("theories/Shared/Comprehension/" ++ name ++ ".px") >>= replay)
-              ["operations", "wellfounded", "prefix", "principal", "phi", "towers"]
+              ["operations", "wellfounded", "prefix", "principal", "phi", "climb", "towers", "lower"]
         , rests theories "theories/Shared/Comprehension/history.px" "one_class_contains_every_stage_of_the_recursion"
         , rests theories "theories/Shared/Comprehension/series.px" "the_same_program_builds_all_the_stages"
         , rests theories "theories/Shared/Comprehension/graphseries.px" "two_class_quantifiers_iterate_accessibility"
@@ -1141,6 +1143,17 @@ tests =
             "the_second_veblen_tower_gives_a_rank_extension"
         , rests theories "theories/Shared/BusyBeaver/gammaclock.px"
             "compilation_after_the_sum_of_gamma_blocks"
+        , rests theories "theories/Shared/BusyBeaver/gammauniform.px" "the_gamma_clock_on_all_trees"
+        , testCase "the uniform gamma diagonal uses the relative comprehension premise" $ do
+            driver <- theories "theories/Shared/BusyBeaver/gammauniform.px"
+            replay driver
+            case lookup "the_uniform_gamma_diagonal" driver.proved of
+              Just th | Imp premise _ <- th.concl -> do
+                AgdaSpec.relativeComprehension premise
+                let f = driver.context.globals Map.! "totalGammaClock"
+                    total = All "n" (Ex "y" (applies (embed f) (bound I1) (bound IZ)))
+                fmap (.concl) (lookup "the_gamma_clock_on_all_trees" driver.proved) @?= Just (Imp premise total)
+              _ -> assertFailure "missing relative comprehension premise"
         , testCase "gamma clocks choose exactly the rows in the order" $ do
             driver <- theories "theories/Shared/BusyBeaver/gammaclock.px"
             let call f x = either (Left . show) Right (Recheck.answer budget f x)

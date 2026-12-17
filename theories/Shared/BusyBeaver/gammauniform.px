@@ -1,0 +1,37 @@
+import gammaclock
+import ../Comprehension/lower
+
+theorem relative_comprehension_gives_every_gamma_block :
+  relativeComprehension() -> everyGammaBlock()
+proof
+  intro model
+  apply induction_at_all_heights_suffices_for_the_gamma_blocks
+  intro h isH exact (induction_at_all_heights_from_relative_comprehension model)[h]
+qed
+
+theorem the_uniform_gamma_diagonal :
+  relativeComprehension() -> beatsWithSearch(gammaBound, gammaClock, gammaSearch)
+proof
+  intro model exact the_gamma_diagonal_from_the_blocks (relative_comprehension_gives_every_gamma_block model)
+qed
+
+theorem uniform_compilation_after_gamma :
+  relativeComprehension() -> forall extra n p q u. tick(extra) -> tick(n) -> related(numberMaps(), p, q, u)
+    -> exists x y. clockResult(afterGamma, extra, n, p, q, u, x, y)
+proof
+  intro model exact compilation_after_the_sum_of_gamma_blocks (relative_comprehension_gives_every_gamma_block model)
+qed
+
+def totalGammaClock = fun n -> if isNumber n then gammaClock n else 0
+
+theorem the_gamma_clock_on_all_trees :
+  relativeComprehension() -> forall n. exists y. returns1(totalGammaClock, n, y)
+proof
+  intro model n
+  cases isNumber_always_returns[n] as [w tested]
+  by_cases w = True as yes
+  { rewrite yes in tested
+    cases (the_uniform_gamma_diagonal model)[n] tested as [x y small fast slow isX isY lt]
+    exists y evaluate }
+  { exists 0 evaluate }
+qed

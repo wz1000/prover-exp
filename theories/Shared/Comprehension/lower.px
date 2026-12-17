@@ -1,0 +1,77 @@
+import climb at 2
+import ../Ordinals/inductionhigh at 2
+import ../Ordinals/towerinduction
+
+define namesLower(t) := forall f. exists a. forall x.
+  (belongs@2(t, a, x) -> holdsAtHigh(f, x)) /\ (holdsAtHigh(f, x) -> belongs@2(t, a, x))
+
+define relativeComprehension() := exists t. t type at 2 /\ tableLaws@2(t) /\ namesLower(t)
+
+notation tableFamily(t, b) := Clo [t, b] code[x, t, b](Id t (b :: x) (b :: x))
+
+theorem a_table_entry_is_a_proposition :
+  forall t b. t type at 2 -> propositionsHigh@2(tableFamily(t, b))
+proof
+  intro t b formed x
+  exists (Id t (b :: x) (b :: x))
+  have ok : Id t (b :: x) (b :: x) type at 2 {
+    constructor id { right reflexivity } { right reflexivity }
+  }
+  split { evaluate }
+  { split { exact ok }
+    { intro w v member
+      have inside := the_ends_of_an_identity_with_a_member_are_equal_at_level_one@2 member
+      constructor id } }
+qed
+
+theorem what_a_table_entry_says :
+  forall t b x. t type at 2 ->
+    (holdsAtHigh@2(tableFamily(t, b), x) -> belongs@2(t, b, x))
+    /\ (belongs@2(t, b, x) -> holdsAtHigh@2(tableFamily(t, b), x))
+proof
+  intro t b x formed
+  have made : applies(tableFamily(t, b), x, Id t (b :: x) (b :: x)) { evaluate }
+  split
+  { intro holds cases holds as [p ran hit]
+    rewrite (evaluates_one_value ran made) in hit
+    exact the_ends_of_an_identity_with_a_member_are_equal_at_level_one@2 hit }
+  { intro hit exists (Id t (b :: x) (b :: x)) split { exact made }
+    { constructor id
+      { constructor id { right reflexivity } { right reflexivity } } } }
+qed
+
+theorem the_upper_table_starts_at_epsilon_zero :
+  forall t. tableLaws@2(t) -> t type at 2 -> wellFounded@2(t, isOrdinal, precedes)
+proof
+  intro t laws formed
+  let a := accessibleNames@2(isOrdinal, precedes)
+  have step : progressiveAlongHigh@2(isOrdinal, precedes, tableFamily(t, a)) {
+    intro x member lower
+    cases what_a_table_entry_says[t, a, x] formed as [read write]
+    apply write apply entering_the_accessible_part@2[t, isOrdinal, precedes, x] laws
+    intro y valid edge
+    cases what_a_table_entry_says[t, a, y] formed as [out back]
+    exact out (lower[y] valid edge)
+  }
+  intro x member cases what_a_table_entry_says[t, a, x] formed as [read write]
+  exact read ((induction_along_the_notations_below_epsilon_zero_at_level_one@2[tableFamily(t, a)]
+    (a_table_entry_is_a_proposition[t, a] formed) step)[x] member)
+qed
+
+theorem induction_at_all_heights_from_relative_comprehension :
+  relativeComprehension() -> forall n. towerInduction(n)
+proof
+  intro model n m l made f props progressive
+  cases model as [t formed laws names]
+  cases names[f] as [a correct]
+  have base := the_upper_table_starts_at_epsilon_zero laws formed
+  have step : forall x. returns1(m, x, True) ->
+    (forall y. returns1(m, y, True) -> returns2(l, y, x, True) -> belongs@2(t, a, y))
+    -> belongs@2(t, a, x) {
+    intro x valid prior cases correct[x] as [out back]
+    apply back apply progressive[x] valid intro y member lower
+    cases correct[y] as [get put] exact get (prior[y] member lower)
+  }
+  intro x valid cases correct[x] as [out back]
+  exact out (((uniform_induction_along_the_veblen_tower@2[t] laws base)[n, m, l, a] made step)[x] valid)
+qed

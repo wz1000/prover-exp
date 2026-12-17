@@ -1,3 +1,5 @@
+level 0
+
 import least
 
 notation inverseImage(e, f, a) := classSection(e, Pull :: f :: Head, [a])

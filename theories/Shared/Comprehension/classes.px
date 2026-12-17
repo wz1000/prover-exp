@@ -1,3 +1,5 @@
+level 0
+
 import ../Evaluation/evaluation
 
 define belongs(t, a, x) := (a :: x) in t at 0

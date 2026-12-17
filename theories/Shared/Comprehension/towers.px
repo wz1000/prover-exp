@@ -1,46 +1,50 @@
-import phi
-import ../Ordinals/towers
+import climb
+import ../Ordinals/ladder
 
-define towerOrder(n, m, l) := returns2(phiTowerOf, [isOrdinal, precedes], n, [m, l])
+notation classFamily(t, b) := Clo [t, b] code[x, t, b](Id t (b :: x) (b :: x))
 
-theorem the_whole_veblen_tower_is_well_founded_in_one_table :
-  forall t. tableLaws(t) -> t type at 0 ->
-    forall n m l. towerOrder(n, m, l) -> wellFounded(t, m, l)
+theorem membership_is_an_identity_proposition :
+  forall t b. t type at 0 -> propositions(classFamily(t, b))
 proof
-  intro t laws formed
-  have base := ordinary_induction_reaches_the_whole_order laws formed induction_along_the_notations_below_epsilon_zero
-  intro n induction n as tag rest ihTag ih
-  { intro m l
-    have computed : towerOrder(n, isOrdinal, precedes) { evaluate }
-    intro made cases evaluates_one_value made computed as [dom rel]
-    rewrite dom rewrite rel exact base }
-  { intro m l
-    by_cases tag = S as yes
-    { intro made rewrite yes in made
-      cases every_tower_over_the_notations_below_epsilon_zero_is_a_linear_order[rest]
-        as [d r ran order linear]
-      cases evaluates_one_value made (a_tower_one_higher_is_the_terms_over_it ran) as [dom rel]
-      rewrite dom rewrite rel
-      exact veblen_closure_preserves_well_foundedness_in_the_same_table laws order linear (ih[d, r] ran) }
-    { have computed : towerOrder(tag :: rest, isOrdinal, precedes) { evaluate }
-      intro made cases evaluates_one_value made computed as [dom rel]
-      rewrite dom rewrite rel exact base }
-  }
+  intro t b formed x
+  exists (Id t (b :: x) (b :: x))
+  split { evaluate }
+  { split
+    { constructor id { right reflexivity } { right reflexivity } }
+    { intro w v member exact an_identity_with_a_member_stands member } }
 qed
 
-theorem uniform_induction_along_the_veblen_tower :
-  forall t. tableLaws(t) -> t type at 0 ->
-    forall n m l a. towerOrder(n, m, l) ->
-      (forall x. returns1(m, x, True) ->
-        (forall y. returns1(m, y, True) -> returns2(l, y, x, True) -> belongs(t, a, y)) -> belongs(t, a, x)) ->
-      forall x. returns1(m, x, True) -> belongs(t, a, x)
+theorem what_the_class_family_says :
+  forall t b x. t type at 0 ->
+    (holdsAt(classFamily(t, b), x) -> belongs(t, b, x))
+    /\ (belongs(t, b, x) -> holdsAt(classFamily(t, b), x))
 proof
-  intro t laws formed n m l a made progressive
-  have wf := (the_whole_veblen_tower_is_well_founded_in_one_table[t] laws formed)[n, m, l] made
-  have step : progressOn(t, m, l, a) {
-    intro x valid here smaller exact progressive[x] valid smaller
+  intro t b x formed
+  have made : applies(classFamily(t, b), x, Id t (b :: x) (b :: x)) { evaluate }
+  split
+  { intro holds cases holds as [p ran hit]
+    rewrite (evaluates_one_value ran made) in hit
+    cases a_member_of_an_identity_is_refl hit as [first second inside] exact inside }
+  { intro hit exists (Id t (b :: x) (b :: x)) split { exact made }
+    { constructor id
+      { constructor id { right reflexivity } { right reflexivity } } } }
+qed
+
+theorem ordinary_induction_reaches_the_whole_order :
+  forall t m l. tableLaws(t) -> t type at 0 -> inductionAlong(m, l) -> wellFounded(t, m, l)
+proof
+  intro t m l laws formed inductive
+  let a := accessibleNames(m, l)
+  have step : progressiveAlong(m, l, classFamily(t, a)) {
+    intro x member lower
+    cases what_the_class_family_says[t, a, x] formed as [read write]
+    apply write apply entering_the_accessible_part[t, m, l, x] laws
+    intro y valid edge
+    cases what_the_class_family_says[t, a, y] formed as [out back]
+    exact out (lower[y] valid edge)
   }
-  intro x valid exact (induction_on_the_accessible_part laws step)[x] valid (wf[x] valid)
+  intro x member cases what_the_class_family_says[t, a, x] formed as [read write]
+  exact read ((inductive[classFamily(t, a)] (membership_is_an_identity_proposition[t, a] formed) step)[x] member)
 qed
 
 theorem uniform_recursion_along_the_veblen_tower :
@@ -53,6 +57,7 @@ proof
   cases model as [t classical logic project]
   cases classical as [formed decide]
   have laws : tableLaws(t) { split { exact logic } { exact project } }
+  have base := ordinary_induction_reaches_the_whole_order laws formed induction_along_the_notations_below_epsilon_zero
   have step : forall x. returns1(m, x, True) ->
     (forall y. returns1(m, y, True) -> returns2(l, y, x, True) -> belongs(t, domainOf(f), y))
     -> belongs(t, domainOf(f), x) {
@@ -64,5 +69,5 @@ proof
   }
   intro x valid
   cases a_class_of_returning_inputs[t, 0, f, x, Nil] logic as [out back]
-  exact out (((uniform_induction_along_the_veblen_tower[t] laws formed)[n, m, l, domainOf(f)] made step)[x] valid)
+  exact out (((uniform_induction_along_the_veblen_tower[t] laws base)[n, m, l, domainOf(f)] made step)[x] valid)
 qed

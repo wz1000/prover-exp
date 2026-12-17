@@ -1,3 +1,5 @@
+level 0
+
 import wellfounded
 import ../Ordinals/phi
 
