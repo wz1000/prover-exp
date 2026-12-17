@@ -1,0 +1,164 @@
+import reflectiontower
+import reflectionbound
+import reflectionsearch
+
+def strictResults = fun x -> case x of { a :: b :: c ->
+  Id Tree [isNumber a, isNumber b, less a b, b] [True, True, True, c] }
+
+theorem testing_the_results :
+  forall a b c i j k. returns1(isNumber, a, i) -> returns1(isNumber, b, j) -> returns2(less, a, b, k)
+    -> applies(strictResults, a :: b :: c, Id Tree [i, j, k, b] [True, True, True, c])
+proof
+  intro a b c i j k one two three evaluate
+qed
+
+theorem strict_comparison_is_a_relation : relation(strictResults)
+proof
+  intro a b c
+  cases isNumber_always_returns[a] as [i one]
+  cases isNumber_always_returns[b] as [j two]
+  cases less_always_returns[b, a] as [k three]
+  exists (Id Tree [i, j, k, b] [True, True, True, c])
+  split { exact testing_the_results[a, b, c, i, j, k] one two three }
+  { exact a_test_is_a_proposition[[i, j, k, b], [True, True, True, c]] }
+qed
+
+theorem the_related_results_are_in_strict_order :
+  forall a b c. related(strictResults, a, b, c) -> tick(a) /\ tick(b) /\ before(a, b) /\ b = c
+proof
+  intro a b c results
+  cases isNumber_always_returns[a] as [i one]
+  cases isNumber_always_returns[b] as [j two]
+  cases less_always_returns[b, a] as [k three]
+  cases results as [t made standing]
+  have test := testing_the_results[a, b, c, i, j, k] one two three
+  rewrite (a_program_returns_one_value made test) in standing
+  cases a_test_that_stands_passed standing as [first second third eq]
+  rewrite first in one rewrite second in two rewrite third in three
+  split { exact one } { split { exact two } { split { exact three } { exact eq } } }
+qed
+
+define beatsWithSearch(s, f, g) :=
+  forall n. tick(n) -> exists x y. returns1(s, n, x) /\ returns1(f, n, y) /\ returns1(g, n, y)
+    /\ tick(x) /\ tick(y) /\ before(x, y)
+
+notation numberMaps() := arrowRel(sameNumeral, strictResults)
+notation numberOps() := arrowRel(numberMaps(), numberMaps())
+
+theorem comparing_related_functions :
+  forall s f g. related(numberMaps(), s, f, g) -> beatsWithSearch(s, f, g)
+proof
+  intro s f g maps n isN
+  cases (applying_related_programs strict_comparison_is_a_relation maps) (a_numeral_is_related_to_itself isN)
+    as [x y z one two three results]
+  cases the_related_results_are_in_strict_order results as [isX isY lt eq]
+  rewrite <- eq in three
+  exists x y split { exact one } { split { exact two } { split { exact three }
+    { split { exact isX } { split { exact isY } { exact lt } } }
+  } }
+qed
+
+theorem strict_comparison_relates_functions :
+  forall s f g. beatsWithSearch(s, f, g) -> related(numberMaps(), s, f, g)
+proof
+  intro s f g beats
+  apply programs_preserving_related_inputs_are_related equal_numerals_form_a_relation strict_comparison_is_a_relation
+  intro i j k args
+  cases related_inputs_are_the_same_numeral args as [isI ij ik]
+  rewrite <- ij rewrite <- ik
+  cases beats[i] isI as [lo hi one two three isX isY lt]
+  exists lo hi hi split { exact one } { split { exact two } { split { exact three }
+    { exists (Id Tree [True, True, True, hi] [True, True, True, hi])
+      split { exact testing_the_results[lo, hi, hi, True, True, True] isX isY lt }
+      { exact an_equation_stands[[True, True, True, hi]] }
+    }
+  } }
+qed
+
+theorem successor_and_its_record_start_the_comparison :
+  related(numberMaps(), firstScore, doubleLeaf(), doubleLeaf())
+proof
+  apply strict_comparison_relates_functions
+  intro n isN
+  have plus := recording_successor_adds_two isN
+  exists (S :: n) (S :: S :: n)
+  split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact next_tick isN }
+      { split { exact next_tick (next_tick isN) } { exact before_next (next_tick isN) } }
+    }
+  } }
+qed
+
+theorem recording_restores_the_order_needed_by_search :
+  forall s f g. beatsWithSearch(s, f, g) ->
+    risingMap(recordOf(f)) /\ agreesOnNumbers(recordOf(f), recordOf(g)) /\ coveredMap(s, recordOf(f))
+proof
+  intro s f g beats
+  have total : runsOnNumbers(f) {
+    intro n isN
+    cases beats[n] isN as [x y one two three isX isY lt]
+    exists y exact two
+  }
+  have same : agreesOnNumbers(f, g) {
+    intro n z isN ran
+    cases beats[n] isN as [x y one two three isX isY lt]
+    rewrite (evaluates_one_value ran two) exact three
+  }
+  cases equal_guests_are_interchangeable_below_all_searches total same as [good agree]
+  split { exact good } { split { exact agree }
+    { intro n m isN isM le
+      cases beats[n] isN as [x y one two three isX isY lt]
+      cases (the_record_covers_every_earlier_input[n] isN) total as [u recorded isU up gain early]
+      cases (the_record_covers_every_earlier_input[m] isM) total as [v later isV grows high history]
+      cases history isN le recorded as [valid order]
+      have first := ticks_chain isU isX isY lt (gain two isY)
+      exists x v split { exact one } { split { exact isX }
+        { split { evaluate }
+          { split { exact isV } { right exact below_then_no_greater isX isU isV first order } } }
+      }
+    }
+  }
+qed
+
+theorem one_raised_fork_beats_the_successor :
+  forall s p q. risingMap(p) -> coveredMap(s, p) -> agreesOnNumbers(p, q)
+    -> beatsWithSearch(finiteSuccessor(s), raised(forkMaker, p), searchSeed(q))
+proof
+  intro s p q good bound agree n isN
+  have standard : returns1(finiteMaker, s, finiteSuccessor(s)) { evaluate }
+  have search : returns1(searchMaker, q, searchSeed(q)) { evaluate }
+  cases a_fork_covers_the_fast_growing_successor as [steps covers]
+  cases covers good bound as [a b made built valid higher]
+  rewrite (evaluates_one_value made standard) in higher
+  have same : byTick(n, n) { left reflexivity }
+  cases higher[n, n] isN isN same as [x z one isX two isZ le]
+  have start : returns3(buildStages, forkMaker, p, 0, p) { evaluate }
+  have fits := by_tick_on_successors[0, n] (zero_is_an_available_cutoff isN)
+  cases the_raised_program_beats_every_stage_within_its_input_budget steps good
+    (next_tick first_tick) isN fits (extending_a_progression_by_one_stage start built)
+    as [v y old isV fast isY gain]
+  rewrite (evaluates_one_value old two) in gain
+  cases the_first_lift_computes_a_real_search as [next compile]
+  cases compile good agree as [leftOp rightOp first second safe equal]
+  rewrite (evaluates_one_value first (the_lift_builds_the_raised_program[forkMaker, p])) in equal
+  rewrite (evaluates_one_value second search) in equal
+  exists x y split { exact one } { split { exact fast } { split { exact equal isN fast }
+    { split { exact isX } { split { exact isY } { exact no_greater_then_below isX isZ isY le gain } } }
+  } }
+qed
+
+def numericFork = fun f -> liftStages forkMaker (Clo [f] (App (App (Quote recordScore) (Var 1)) (Var 0)))
+def numericSearch = fun g -> searchMaker (Clo [g] (App (App (Quote recordScore) (Var 1)) (Var 0)))
+
+theorem the_recorded_fork_compiles_search_and_beats_the_successor :
+  related(numberOps(), finiteMaker, numericFork, numericSearch)
+proof
+  have maps := the_arrow_of_two_relations_is_a_relation equal_numerals_form_a_relation strict_comparison_is_a_relation
+  apply programs_preserving_related_inputs_are_related maps maps
+  intro s f g args
+  cases recording_restores_the_order_needed_by_search (comparing_related_functions args) as [good agree bound]
+  exists finiteSuccessor(s) raised(forkMaker, recordOf(f)) searchSeed(recordOf(g))
+  split { evaluate } { split { evaluate } { split { evaluate }
+    { exact strict_comparison_relates_functions (one_raised_fork_beats_the_successor good bound agree) }
+  } }
+qed
