@@ -1,0 +1,184 @@
+import familychain
+
+def advanceAt = fun task i -> case task of { ks :: a ->
+  case ks i of { e :: p :: h -> h (a i) } }
+
+def advanceAll = fun ks a -> Clo [ks :: a] (App (App (Quote advanceAt) (Var 1)) (Var 0))
+
+notation advanced(ks, a) := Clo [ks :: a] code[i, task](advanceAt task i)
+notation advanceChain(ks) := Clo [ks] code[a, ks](advanceAll ks a)
+
+theorem running_one_component_step :
+  forall ks i e p h a x y. returns1(ks, i, e :: p :: h) -> returns1(a, i, x)
+    -> returns1(h, x, y) -> returns1(advanced(ks, a), i, y)
+proof
+  intro ks i e p h a x y built made ran
+  cases built as [fuel entry] symex entry depth 1
+  cases made as [cost call] symex call depth 1
+  cases ran as [limit result] symex result depth 1 evaluate
+qed
+
+theorem advancing_all_components_preserves_the_chain :
+  forall rs ks project. familyChain(rs, ks, project) -> realizesAt(endos(productRel(rs)), advanceChain(ks))
+proof
+  intro rs ks project chain
+  have valid := each_space_supplies_its_relation (a_chain_gives_indexed_spaces chain)
+  have formed := the_product_of_relations_is_a_relation valid
+  apply programs_preserving_related_inputs_are_related formed formed
+  intro a b c args
+  exists advanced(ks, a) advanced(ks, b) advanced(ks, c)
+  split { evaluate } { split { evaluate } { split { evaluate }
+    { apply related_components_give_related_families valid
+      intro i r isI generated
+      cases chain[i] isI as [s e p h t made built well initial step higher maps]
+      rewrite (evaluates_one_value generated made)
+      cases well as [typed closure]
+      cases (related_families_have_related_components valid args) isI made
+        as [lo mid hi one two three inputs]
+      cases (applying_related_programs typed step) inputs as [v1 v2 v3 first second third results]
+      exists v1 v2 v3 split { exact running_one_component_step built one first }
+      { split { exact running_one_component_step built two second }
+        { split { exact running_one_component_step built three third } { exact results } } }
+    }
+  } }
+qed
+
+def enumerateAt = fun task i -> case task of { project :: ks :: a ->
+  case ks i of { e :: p :: h -> project (a (S :: i)) h p } }
+
+def enumerateAll = fun task a -> case task of { project :: ks ->
+  Clo [project :: ks :: a] (App (App (Quote enumerateAt) (Var 1)) (Var 0)) }
+
+notation enumerated(project, ks, a) := Clo [project :: ks :: a] code[i, task](enumerateAt task i)
+notation iterateChain(project, ks) := Clo [project :: ks] code[a, task](enumerateAll task a)
+
+theorem using_an_iterator_from_the_next_component :
+  forall ks project i e p h a x q f y. returns1(ks, i, e :: p :: h) -> returns1(a, S :: i, x)
+    -> returns1(project, x, q) -> returns1(q, h, f) -> returns1(f, p, y)
+    -> returns1(enumerated(project, ks, a), i, y)
+proof
+  intro ks project i e p h a x q f y built above extract applyStep applySeed
+  cases built as [fuel entry] symex entry depth 1
+  cases above as [limit arg] symex arg depth 1
+  cases extract as [cost call] symex call depth 1
+  cases applyStep as [depthStep runStep] symex runStep depth 1
+  cases applySeed as [depthSeed runSeed] symex runSeed depth 1 evaluate
+qed
+
+theorem iteration_across_adjacent_components_preserves_the_chain :
+  forall rs ks project. familyChain(rs, ks, project) -> realizesAt(endos(productRel(rs)), iterateChain(project, ks))
+proof
+  intro rs ks project chain
+  have valid := each_space_supplies_its_relation (a_chain_gives_indexed_spaces chain)
+  have formed := the_product_of_relations_is_a_relation valid
+  apply programs_preserving_related_inputs_are_related formed formed
+  intro a b c args
+  exists enumerated(project, ks, a) enumerated(project, ks, b) enumerated(project, ks, c)
+  split { evaluate } { split { evaluate } { split { evaluate }
+    { apply related_components_give_related_families valid
+      intro i r isI generated
+      cases chain[i] isI as [s e p h t made built well initial step higher maps]
+      rewrite (evaluates_one_value generated made)
+      cases well as [typed closure]
+      have up := the_arrow_of_two_relations_is_a_relation typed typed
+      have top := the_arrow_of_two_relations_is_a_relation up up
+      cases (related_families_have_related_components valid args) (next_tick isI) higher
+        as [a0 b0 c0 argA argB argC above]
+      cases (applying_related_programs top maps) above as [a1 b1 c1 iterA iterB iterC iters]
+      cases (applying_related_programs up iters) step as [a2 b2 c2 runA runB runC applied]
+      cases (applying_related_programs typed applied) initial as [a3 b3 c3 ansA ansB ansC results]
+      exists a3 b3 c3 split { exact using_an_iterator_from_the_next_component built argA iterA runA ansA }
+      { split { exact using_an_iterator_from_the_next_component built argB iterB runB ansB }
+        { split { exact using_an_iterator_from_the_next_component built argC iterC runC ansC } { exact results } } }
+    }
+  } }
+qed
+
+def afterMap = fun task x -> case task of { f :: g -> f (g x) }
+notation after(f, g) := Clo [f :: g] code[x, task](afterMap task x)
+
+theorem applying_consecutive_endomorphisms :
+  forall f g x y z. returns1(g, x, y) -> returns1(f, y, z) -> returns1(after(f, g), x, z)
+proof
+  intro f g x y z one two
+  cases one as [cost first] symex first depth 1
+  cases two as [limit second] symex second depth 1 evaluate
+qed
+
+theorem composing_endomorphisms :
+  forall r f g. relation(r) -> realizesAt(endos(r), g) -> realizesAt(endos(r), f)
+    -> realizesAt(endos(r), after(f, g))
+proof
+  intro r f g valid beforeMap afterOp
+  apply programs_preserving_related_inputs_are_related valid valid
+  intro a b c inputs
+  cases (applying_related_programs valid beforeMap) inputs as [a1 b1 c1 one two three mid]
+  cases (applying_related_programs valid afterOp) mid as [a2 b2 c2 first second third results]
+  exists a2 b2 c2 split { exact applying_consecutive_endomorphisms one first }
+  { split { exact applying_consecutive_endomorphisms two second }
+    { split { exact applying_consecutive_endomorphisms three third } { exact results } } }
+qed
+
+theorem orbit_diagonals_preserve_their_space :
+  forall r d f. diagonalSpace(r, d) -> realizesAt(endos(r), f) -> realizesAt(endos(r), orbitOf(d, f))
+proof
+  intro r d f space maps
+  cases space as [valid closure]
+  have higher := the_arrow_of_two_relations_is_a_relation valid valid
+  have actual : returns1(omegaAt(d), f, orbitOf(d, f)) { evaluate }
+  cases (applying_related_programs higher (promotion_works_over_any_diagonal_space space)) maps
+    as [a b c one two three results]
+  rewrite (evaluates_one_value one actual) in results
+  rewrite (evaluates_one_value two actual) in results
+  rewrite (evaluates_one_value three actual) in results
+  exact results
+qed
+
+notation jumpOn(project, ks) :=
+  after(orbitOf(productDiag(entryDiags(ks)), iterateChain(project, ks)), advanceChain(ks))
+
+theorem the_jump_preserves_the_whole_chain :
+  forall rs ks project. familyChain(rs, ks, project) -> realizesAt(endos(productRel(rs)), jumpOn(project, ks))
+proof
+  intro rs ks project chain
+  have space := the_product_of_diagonal_spaces_is_a_diagonal_space (a_chain_gives_indexed_spaces chain)
+  cases space as [valid closure]
+  exact composing_endomorphisms valid (advancing_all_components_preserves_the_chain chain)
+    (orbit_diagonals_preserve_their_space space (iteration_across_adjacent_components_preserves_the_chain chain))
+qed
+
+def chainProduct = fun gen r ->
+  let rs = Clo [gen :: r] (App (App (Quote chainRelation) (Var 1)) (Var 0)) in
+  Clo [rs] (App (App (Quote productType) (Var 1)) (Var 0))
+
+def chainKit = fun task d -> case task of { kit :: project ->
+  let ks = Clo [kit :: d] (App (App (Quote chainEntry) (Var 1)) (Var 0)) in
+  let ds = Clo [ks] (App (App (Quote diagonalOfEntry) (Var 1)) (Var 0)) in
+  let e = Clo [ds] (App (App (Quote takeSections) (Var 1)) (Var 0)) in
+  let seed = Clo [ks] (App (App (Quote seedOfEntry) (Var 1)) (Var 0)) in
+  let advance = Clo [ks] (App (App (Quote advanceAll) (Var 1)) (Var 0)) in
+  let step = Clo [project :: ks] (App (App (Quote enumerateAll) (Var 1)) (Var 0)) in
+  let limit = Clo [e :: step] (App (App (Quote applyOrbit) (Var 1)) (Var 0)) in
+  let jump = Clo [limit :: advance] (App (App (Quote afterMap) (Var 1)) (Var 0)) in
+  e :: seed :: jump }
+
+notation liftRelation(gen) := Clo [gen] code[r, gen](chainProduct gen r)
+notation liftKit(kit, project) := Clo [kit :: project] code[d, task](chainKit task d)
+
+theorem the_jump_builds_another_family_construction :
+  forall gen kit project. buildsFamilies(gen, kit, project)
+    -> buildsFamilies(liftRelation(gen), liftKit(kit, project), projectFirst(project))
+proof
+  intro gen kit project builder r d space
+  have chain := a_builder_produces_a_chain_with_an_iterator_at_each_link builder space
+  let ks := entriesOf(kit, d)
+  exists productRel(chainOf(gen, r)) productDiag(entryDiags(ks)) entrySeeds(ks) jumpOn(project, ks)
+  split { evaluate } { split { evaluate }
+    { split { exact the_product_of_diagonal_spaces_is_a_diagonal_space (a_chain_gives_indexed_spaces chain) }
+      { split { exact the_chain_of_seeds_inhabits_the_product chain }
+        { split { exact the_jump_preserves_the_whole_chain chain }
+          { exact a_chain_exposes_its_bottom_iterator builder space } }
+      }
+    }
+  }
+qed
