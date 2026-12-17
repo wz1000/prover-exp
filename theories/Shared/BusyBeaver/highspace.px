@@ -1,0 +1,94 @@
+import towerbuilder
+import ../Types/highmaps
+
+define highRows(p, rows) :=
+  forall i. tick(i) -> exists x. returns1(rows, i, x) /\ holdsAtHigh(p, x)
+
+define highSpace(p, d) :=
+  propositionsHigh(p) /\ (forall rows. highRows(p, rows) ->
+    exists x. returns1(d, rows, x) /\ holdsAtHigh(p, x))
+
+theorem lifting_a_diagonal_to_self_maps :
+  forall p d. highSpace(p, d) -> highSpace(mapsOf(p), underDiag(d))
+proof
+  intro p d space
+  cases space as [valid diag]
+  split { exact testing_self_maps_is_a_predicate valid }
+  { intro rows entire
+    exists onArguments(d, rows) split { evaluate }
+    { apply preserving_a_predicate_passes_its_self_map_test valid
+      intro arg held
+      have column : highRows(p, along(rows, arg)) {
+        intro i isI
+        cases entire isI as [f made maps]
+        cases (passing_the_self_map_test_preserves_the_predicate valid maps) held as [y call good]
+        exists y split { exact supplying_one_argument_to_a_row made call } { exact good }
+      }
+      cases diag column as [z ran result]
+      exists z split { exact applying_a_diagonal_under_an_argument ran } { exact result }
+    }
+  }
+qed
+
+theorem iterating_a_self_map :
+  forall i. tick(i) -> forall p f x. preservesHigh(p, f) -> holdsAtHigh(p, x)
+    -> exists y. returns3(buildStages, f, x, i, y) /\ holdsAtHigh(p, y)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI p f x maps held
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists x split { evaluate } { exact held }
+  }
+  { intro isI p f x maps held
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) maps held as [old built earlier]
+    cases maps earlier as [new next ready]
+    exists new split { exact extending_a_progression_by_one_stage built next } { exact ready }
+  }
+qed
+
+theorem promotion_over_a_level_one_predicate :
+  forall p d. highSpace(p, d) -> holdsAtHigh(mapsOf(mapsOf(p)), omegaAt(d))
+proof
+  intro p d space
+  cases space as [valid diag]
+  apply preserving_a_predicate_passes_its_self_map_test (testing_self_maps_is_a_predicate valid)
+  intro op held
+  have maps := passing_the_self_map_test_preserves_the_predicate valid held
+  exists orbitOf(d, op) split { evaluate }
+  { apply preserving_a_predicate_passes_its_self_map_test valid
+    intro arg good
+    have rows : highRows(p, orbit(op, arg)) {
+      intro i isI
+      cases (iterating_a_self_map[i] isI) maps good as [y made inP]
+      exists y split { evaluate } { exact inP }
+    }
+    cases diag rows as [z ran result]
+    exists z split { exact running_a_promoted_operation ran } { exact result }
+  }
+qed
+
+def nextPredicate = fun p -> Clo [p] (App (App (Quote testMap) (Var 1)) (Var 0))
+
+define predicateOrder(p, i, q) := returns3(buildStages, nextPredicate, p, i, q)
+
+theorem raising_a_predicate_and_its_diagonal :
+  forall i. tick(i) -> forall p d. highSpace(p, d) -> exists q e.
+    predicateOrder(p, i, q) /\ returns3(buildStages, nextDiagonal, d, i, e) /\ highSpace(q, e)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI p d space
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists p d split { evaluate } { split { evaluate } { exact space } }
+  }
+  { intro isI p d space
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) space as [base diag built made formed]
+    exists mapsOf(base) underDiag(diag) split { evaluate } { split { evaluate }
+      { exact lifting_a_diagonal_to_self_maps formed } }
+  }
+qed

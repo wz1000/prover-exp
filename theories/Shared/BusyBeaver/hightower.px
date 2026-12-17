@@ -1,0 +1,106 @@
+import highspace
+
+define highPromotions(p, ops) :=
+  forall i q. tick(i) -> predicateOrder(p, i, q) ->
+    exists f. returns1(ops, i, f) /\ holdsAtHigh(mapsOf(mapsOf(q)), f)
+
+theorem promotions_at_all_predicate_orders :
+  forall p d. highSpace(p, d) -> highPromotions(p, promotionsFrom(d))
+proof
+  intro p d space i q isI built
+  cases (raising_a_predicate_and_its_diagonal[i] isI) space as [base diag made ran valid]
+  rewrite (evaluates_one_value built made)
+  exists omegaAt(diag) split { evaluate } { exact promotion_over_a_level_one_predicate valid }
+qed
+
+theorem the_identity_preserves_any_predicate :
+  forall p. propositionsHigh(p) -> holdsAtHigh(mapsOf(p), leaveAlone)
+proof
+  intro p valid
+  apply preserving_a_predicate_passes_its_self_map_test valid
+  intro arg held exists arg split { evaluate } { exact held }
+qed
+
+theorem stacking_promotions_at_arbitrary_predicate_orders :
+  forall k. tick(k) -> forall p ops i q. highPromotions(p, ops) -> tick(i)
+    -> predicateOrder(p, i, q) -> propositionsHigh(q)
+    -> exists f. returns3(climbAt, ops, k, i, f) /\ holdsAtHigh(mapsOf(mapsOf(q)), f)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro isK p ops i q familyOps isI built valid
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    exists leaveAlone split { evaluate }
+    { exact the_identity_preserves_any_predicate (testing_self_maps_is_a_predicate valid) }
+  }
+  { intro isK p ops i q familyOps isI built valid
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    have raised : predicateOrder(p, S :: i, mapsOf(q)) { evaluate }
+    have higher := testing_self_maps_is_a_predicate valid
+    cases (ih prior) familyOps (next_tick isI) raised higher as [top made maps]
+    cases familyOps isI built as [low supplied arg]
+    have acts := passing_the_self_map_test_preserves_the_predicate
+      (testing_self_maps_is_a_predicate higher) maps
+    cases acts arg as [result called good]
+    exists result split { exact adding_a_promotion_at_the_bottom_of_a_tower made supplied called }
+    { exact good }
+  }
+qed
+
+theorem a_limit_of_stacks_is_a_new_family_of_promotions :
+  forall p d ops. highSpace(p, d) -> highPromotions(p, ops) -> highPromotions(p, nextFamily(d, ops))
+proof
+  intro p d ops space familyOps i q isI built
+  cases (raising_a_predicate_and_its_diagonal[i] isI) space as [base diag made ran valid]
+  rewrite (evaluates_one_value built made)
+  cases valid as [formed closure]
+  have rows : highRows(mapsOf(mapsOf(base)), towerRows(ops, i)) {
+    intro k isK
+    cases (stacking_promotions_at_arbitrary_predicate_orders[k] isK) familyOps isI made formed
+      as [row computed good]
+    exists row split { evaluate } { exact good }
+  }
+  cases lifting_a_diagonal_to_self_maps (lifting_a_diagonal_to_self_maps valid) as [higher diagonal]
+  cases diagonal rows as [result called good]
+  have raised : returns3(buildStages, nextDiagonal, d, S :: S :: i, underDiag(underDiag(diag))) { evaluate }
+  exists result split { exact calling_the_tower_diagonal raised called } { exact good }
+qed
+
+theorem iterating_the_tower_construction_on_a_predicate :
+  forall m. tick(m) -> forall p d. highSpace(p, d) ->
+    exists ops. returns3(buildStages, towerOverSpace(d), promotionsFrom(d), m, ops)
+      /\ highPromotions(p, ops)
+proof
+  intro m
+  induction m as tag rest forTag ih
+  { intro isM p d space
+    cases isM as [fuel test] symex test depth 5 opaque isNumber
+    exists promotionsFrom(d) split { evaluate } { exact promotions_at_all_predicate_orders space }
+  }
+  { intro isM p d space
+    cases isM as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) space as [ops built familyOps]
+    have next : returns1(towerOverSpace(d), ops, nextFamily(d, ops)) { evaluate }
+    exists nextFamily(d, ops) split { exact extending_a_progression_by_one_stage built next }
+    { exact a_limit_of_stacks_is_a_new_family_of_promotions space familyOps }
+  }
+qed
+
+def stackedIteration = fun d index -> case index of { m :: k ->
+  case towerKit d of { diag :: seed :: step -> climbAt (buildStages step seed m) k 0 } }
+
+theorem stacked_iteration_operates_on_self_maps :
+  forall p d m k. highSpace(p, d) -> tick(m) -> tick(k) ->
+    exists op. returns2(stackedIteration, d, m :: k, op) /\ preservesHigh(mapsOf(p), op)
+proof
+  intro p d m k space isM isK
+  cases space as [valid diag]
+  cases (iterating_the_tower_construction_on_a_predicate[m] isM) space as [ops built familyOps]
+  have zero : predicateOrder(p, 0, p) { evaluate }
+  cases (stacking_promotions_at_arbitrary_predicate_orders[k] isK) familyOps first_tick zero valid
+    as [op made maps]
+  exists op split { evaluate }
+  { exact passing_the_self_map_test_preserves_the_predicate (testing_self_maps_is_a_predicate valid) maps }
+qed
