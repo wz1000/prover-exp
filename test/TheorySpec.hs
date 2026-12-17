@@ -1786,11 +1786,20 @@ tests =
             "every_third_row_cut_is_a_sequence_of_repainted_subtrees"
         , rests theories "theories/Shared/Ordinals/Triple/trim.px"
             "a_third_row_cut_repaints_then_trims"
+        , rests theories "theories/Shared/Ordinals/Triple/shadow.px"
+            "a_labelled_shadow_lifts_to_a_three_row_forest"
+        , rests theories "theories/Shared/Ordinals/Triple/anchors.px"
+            "repeating_lower_blocks_preserves_the_shadow"
+        , rests theories "theories/Shared/Ordinals/Triple/mirrors.px"
+            "the_two_lower_searches_agree"
+        , rests theories "theories/Shared/Ordinals/Triple/projection.px"
+            "every_cut_either_projects_or_selects_the_third_row"
         , testCase "three-row subtree proofs replay" $
             mapM (\name -> theories ("theories/Shared/Ordinals/Triple/" ++ name ++ ".px"))
               [ "profiles", "paint", "forests", "exits", "lookup", "block"
               , "advance", "sweep", "root", "site", "repeat", "example"
-              , "space", "rooms", "fill", "locate", "select", "trim" ] >>= replayTogether
+              , "space", "rooms", "fill", "locate", "select", "trim"
+              , "shadow", "anchors", "mirrors", "projection" ] >>= replayTogether
         , rests theories "theories/Shared/Ordinals/Labelled/grafts.px" "moving_at_a_root"
         , rests theories "theories/Shared/Ordinals/Labelled/syntax.px" "decomposing_a_labelled_forest"
         , rests theories "theories/Shared/Ordinals/Labelled/print.px" "each_staircase_is_a_labelled_chain"

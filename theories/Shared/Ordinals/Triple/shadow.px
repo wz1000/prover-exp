@@ -1,0 +1,143 @@
+import trim
+import ../Labelled/holes
+
+notation column2(p, d, c) := [d, c] :: p
+
+def rec shadow = fun p -> case p of
+  { Nil -> Nil
+  ; [d, c, a] :: prev -> case both (isNumber d) (both (isNumber c) (isNumber a)) of
+      { True -> [d, c] :: shadow prev } }
+
+define shades(p, q) := returns1(shadow, p, q)
+
+theorem splitting_a_shadow :
+  forall z y. shades(z, y) -> (z = Nil /\ y = Nil) \/
+    (exists d c a p q. z = column3(p, d, c, a) /\ y = column2(q, d, c)
+      /\ tick(d) /\ tick(c) /\ tick(a) /\ shades(p, q))
+proof
+  intro z y given cases given as [m test]
+  symex test depth 28 opaque shadow isNumber
+  { left split { reflexivity } { reflexivity } }
+  { right
+    find Eval fuelR Nil (App (Quote shadow) (Quote ([dR, cR, aR] :: pR))) ([dR, cR] :: qR) as first
+    exists dR cR aR pR qR split { reflexivity } { split { reflexivity }
+      { split { evaluate } { split { evaluate } { split { evaluate } { evaluate } } } } } }
+qed
+
+define lowering(f) := triple(f) -> forall d p q. tick(d) -> shades(p, q) ->
+  exists g x y. decorated(g) /\ draws(f, d, p, x) /\ prints(g, 2, d, q, y) /\ shades(x, y)
+
+theorem dropping_the_third_labels :
+  forall f. lowering(f)
+proof
+  have all : forall f. lowering(f) /\ (forall x y. f = x :: y -> lowering(x) /\ lowering(y)) {
+    intro f induction f as tag rest ihTag ih
+    { split
+      { intro valid cases decomposing_a_three_row_forest valid as [x y z shape b]
+        { rewrite h intro d p q isD prior exists Nil p q
+          split { evaluate } { split { evaluate } { split { evaluate } { exact prior } } } }
+        { exfalso exact atom[Root, (x :: y) :: z] shape }
+        { exfalso exact atom[Join, x :: y] z } }
+      { intro x y shape exfalso exact atom[x, y] shape } }
+    { cases ihTag as [first leftChildren] cases ih as [last children]
+      split
+      { intro valid cases decomposing_a_three_row_forest valid as [x y z shape b]
+        { contradiction }
+        { cases b as [isB isA body] cases shape as [label parts] rewrite label rewrite parts
+          cases children[x :: y, z] parts as [leftBranch rightBranch] intro d p q isD prior
+          have up : shades(column3(p, d, x, y), column2(q, d, x)) { evaluate }
+          cases (rightBranch body)[S :: d, column3(p, d, x, y), column2(q, d, x)]
+            (next_tick isD) up as [g r s good full two view]
+          exists crown(x, g) r s split { evaluate } { split { evaluate }
+            { split { evaluate } { exact view } } } }
+        { cases z as [label parts] rewrite label rewrite parts
+          cases children[x, y] parts as [isX isY] intro d p q isD prior
+          cases (isX shape)[d, p, q] isD prior as [g r s good full two view]
+          cases (isY b)[d, r, s] isD view as [j u v ok more wide after]
+          exists joined(g, j) u v split { evaluate } { split { exact drawing_two_siblings full more }
+            { split { exact printing_a_sum two wide } { exact after } } } } }
+      { intro x y shape cases shape as [leftEq rightEq]
+        rewrite leftEq in first rewrite rightEq in last split { exact first } { exact last } } }
+  }
+  intro f cases all[f] as [result children] exact result
+qed
+
+theorem every_forest_has_a_shadow :
+  forall z. forest3(z) -> exists g y. depicts(g, 2, y) /\ shades(z, y)
+proof
+  intro z state cases state as [f valid made]
+  have empty : shades(Nil, Nil) { evaluate }
+  cases (dropping_the_third_labels valid)[0, Nil, Nil] first_tick empty as [g x y good full two view]
+  rewrite (evaluates_one_value full made) in view
+  exists g y split { split { exact good } { exact two } } { exact view }
+qed
+
+theorem recovering_the_last_label :
+  forall u q d c. shades(u, column2(q, d, c)) ->
+    exists p a. u = column3(p, d, c, a) /\ tick(a) /\ shades(p, q)
+proof
+  intro u q d c prior cases splitting_a_shadow prior as [e b a p r pair cols isE isB isA view]
+  { contradiction }
+  { cases cols as [dep label rest]
+    rewrite dep rewrite label rewrite rest exists p a
+    split { exact pair } { split { exact isA } { exact view } } }
+qed
+
+define restoring(g) := decorated(g) -> forall d q y z. prints(g, 2, d, q, y) -> shades(z, y) ->
+  exists p f. shades(p, q) /\ triple(f) /\ draws(f, d, p, z)
+
+theorem restoring_the_third_labels :
+  forall g. restoring(g)
+proof
+  have all : forall g. restoring(g) /\ (forall x y. g = x :: y -> restoring(x) /\ restoring(y)) {
+    intro g induction g as tag rest ihTag ih
+    { split
+      { intro valid cases decomposing_a_labelled_forest valid as [x y shape a b]
+        { rewrite h intro d q y z
+          have made : prints(Nil, 2, d, q, q) { evaluate }
+          intro printed view rewrite (evaluates_one_value printed made) in view
+          exists z Nil split { exact view } { split { evaluate } { evaluate } } }
+        { exfalso exact atom[Root, x :: y] shape }
+        { exfalso exact atom[Join, x :: y] shape } }
+      { intro x y shape exfalso exact atom[x, y] shape } }
+    { cases ihTag as [first leftChildren] cases ih as [last children]
+      split
+      { intro valid cases decomposing_a_labelled_forest valid as [x y shape a b]
+        { contradiction }
+        { cases shape as [label body] rewrite label rewrite body
+          cases children[x, y] body as [isX isY] intro d q v z printed view
+          have wide : not (2 = 1) { intro eq contradiction }
+          have inner := inside_a_full_root wide b printed
+          cases (isY b)[S :: d, column2(q, d, x), v, z] inner view as [u f prior good made]
+          cases recovering_the_last_label prior as [p c pair isC beforeCol]
+          rewrite pair in made exists p tree3(x, c, f)
+          split { exact beforeCol } { split { evaluate } { evaluate } } }
+        { cases shape as [label body] rewrite label rewrite body
+          cases children[x, y] body as [isX isY] intro d q v z printed view
+          cases splitting_a_printed_sum a b printed as [r pre post]
+          cases (isY b)[d, r, v, z] post view as [u f middle good made]
+          cases (isX a)[d, q, r, u] pre middle as [p j prior ok start]
+          exists p joined(j, f) split { exact prior } { split { evaluate }
+            { exact drawing_two_siblings start made } } } }
+      { intro x y shape cases shape as [leftEq rightEq]
+        rewrite leftEq in first rewrite rightEq in last split { exact first } { exact last } } }
+  }
+  intro g cases all[g] as [result children] exact result
+qed
+
+theorem only_the_empty_list_has_empty_shadow :
+  forall z. shades(z, Nil) -> z = Nil
+proof
+  intro z view cases splitting_a_shadow view as [x y w p q pair shape etc]
+  { exact x }
+  { contradiction }
+qed
+
+theorem a_labelled_shadow_lifts_to_a_three_row_forest :
+  forall g y z. depicts(g, 2, y) -> shades(z, y) -> forest3(z)
+proof
+  intro g y z state view cases state as [valid printed]
+  cases (restoring_the_third_labels valid)[0, Nil, y, z] printed view as [p f prior good made]
+  rewrite (only_the_empty_list_has_empty_shadow prior) in made
+  exists f split { exact good } { exact made }
+qed

@@ -1,0 +1,107 @@
+import shadow
+
+notation entry2(q, d, r, c, t) := atColumn(q, d, [c], r, [c :: t])
+
+define coversPath(root, h, ps) := forall k. tick(k) -> before(h, k) ->
+  exists l. parentPath(ps, k, l) /\ returns2(onMatrixPath, root, l, True)
+
+theorem the_newest_profile_covers_deeper_paths :
+  forall h bs p l rows ps.
+    coversPath((h :: bs) :: p, h, atColumn(p, h, bs, l, rows) :: ps)
+proof
+  intro h bs p l rows ps k number lower
+  exists (atColumn(p, h, bs, l, rows) :: l) split { evaluate } { evaluate }
+qed
+
+theorem a_deeper_column_preserves_coverage :
+  forall h rs u ps p d bs l rows. tick(h) -> tick(d) -> before(h, d) -> parentPath(ps, d, l) ->
+    coversPath((h :: rs) :: u, h, ps) ->
+    coversPath((h :: rs) :: u, h, atColumn(p, d, bs, l, rows) :: ps)
+proof
+  intro h rs u ps p d bs l rows isH isD under found old k isK lower
+  cases less_always_returns[k, d] as [w tested] by_cases w = True as yes
+  { rewrite yes in tested
+    cases old[d] isD under as [v made on] rewrite (evaluates_one_value made found) in on
+    have distinct := deeper_columns_have_distinct_prefixes[h, d, rs, u, bs, p] isH under
+    exists (atColumn(p, d, bs, l, rows) :: l) split { evaluate } { evaluate } }
+  { cases old[k] isK lower as [v made on] exists v split { evaluate } { exact on } }
+qed
+
+define lowBlock(root, image, ps, qs) :=
+  forall i j end mid tip acc dst. tick(i) -> (j = 0 \/ j = 1) -> tick(end) -> shades(acc, dst) ->
+    exists x y. blockRun(root, i, j, [end, mid, tip], ps, acc, x)
+      /\ blockRun(image, i, j, [end, mid], qs, dst, y) /\ shades(x, y)
+
+define anchored(root, image, h, ps, qs) :=
+  tick(h) /\ coversPath(root, h, ps) /\ coversPath(image, h, qs) /\ lowBlock(root, image, ps, qs)
+
+theorem a_new_pair_of_roots :
+  forall p q d c a l r s t u ps qs. tick(d) -> tick(c) -> tick(a) ->
+    anchored(column3(p, d, c, a), column2(q, d, c), d,
+      entry3(p, d, l, c, s, a, u) :: ps, entry2(q, d, r, c, t) :: qs)
+proof
+  intro p q d c a l r s t u ps qs isD isC isA
+  split { exact isD } { split { exact the_newest_profile_covers_deeper_paths[d, [c, a], p, l, [c :: s, a :: u], ps] }
+    { split { exact the_newest_profile_covers_deeper_paths[d, [c], q, r, [c :: t], qs] }
+      { intro i j end mid tip acc dst count row isEnd prior
+        cases row
+        { rewrite row1 exists column3(acc, d, c, a) column2(dst, d, c)
+          split { evaluate } { split { evaluate } { evaluate } } }
+        { rewrite row1 cases the_difference_of_two_entries_is_a_number isD isEnd as [g diff size]
+          cases offsets_are_numbers count size isD as [v off nat]
+          exists column3(acc, v, c, a) column2(dst, v, c)
+          split { evaluate } { split { evaluate } { evaluate } } } } } }
+qed
+
+theorem extending_a_pair_of_blocks :
+  forall h b z w v p q d c a l r s t u ps qs.
+    anchored(column3(w, h, b, z), column2(v, h, b), h, ps, qs) ->
+    tick(d) -> tick(c) -> tick(a) -> before(h, d) -> parentPath(ps, d, l) -> parentPath(qs, d, r) ->
+    anchored(column3(w, h, b, z), column2(v, h, b), h,
+      entry3(p, d, l, c, s, a, u) :: ps, entry2(q, d, r, c, t) :: qs)
+proof
+  intro h b z w v p q d c a l r s t u ps qs old isD isC isA lower leftPath rightPath
+  cases old as [isH first second run]
+  split { exact isH } { split
+    { exact a_deeper_column_preserves_coverage[h, [b, z], w, ps, p, d, [c, a], l, [c :: s, a :: u]]
+        isH isD lower leftPath first }
+    { split
+      { exact a_deeper_column_preserves_coverage[h, [b], v, qs, q, d, [c], r, [c :: t]]
+          isH isD lower rightPath second }
+      { cases first[d] isD lower as [path full on]
+        cases second[d] isD lower as [other low there]
+        rewrite (evaluates_one_value full leftPath) in on
+        rewrite (evaluates_one_value low rightPath) in there
+        have fresh := deeper_columns_have_distinct_prefixes[h, d, [b, z], w, [c, a], p] isH lower
+        have distinct := deeper_columns_have_distinct_prefixes[h, d, [b], v, [c], q] isH lower
+        intro i j end mid tip acc dst count row isEnd prior
+        cases run[i, j, end, mid, tip, acc, dst] count row isEnd prior as [x y fx gy view]
+        cases row
+        { rewrite row1 in fx rewrite row1 in gy rewrite row1
+          exists column3(x, d, c, a) column2(y, d, c)
+          split { evaluate } { split { evaluate } { evaluate } } }
+        { rewrite row1 in fx rewrite row1 in gy rewrite row1
+          cases the_difference_of_two_entries_is_a_number isH isEnd as [g diff size]
+          cases offsets_are_numbers count size isD as [e off nat]
+          exists column3(x, e, c, a) column2(y, e, c)
+          split { evaluate } { split { evaluate } { evaluate } } } } } }
+qed
+
+theorem repeating_lower_blocks_preserves_the_shadow :
+  forall n root image ps qs j end mid tip p q. tick(n) -> lowBlock(root, image, ps, qs) ->
+    (j = 0 \/ j = 1) -> tick(end) -> shades(p, q) ->
+    exists x y. copiesRun(root, n, j, [end, mid, tip], ps, p, x)
+      /\ copiesRun(image, n, j, [end, mid], qs, q, y) /\ shades(x, y)
+proof
+  intro n induction n as tag i ihTag ih
+  { intro root image ps qs j end mid tip p q count run row number view
+    cases count as [m test] symex test depth 5 opaque isNumber
+    exists p q split { evaluate } { split { evaluate } { exact view } } }
+  { intro root image ps qs j end mid tip p q count run row number view
+    have same : tag = S { cases count as [m test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in count rewrite same
+    cases ih[root, image, ps, qs, j, end, mid, tip, p, q] (previous_tick count) run row number view
+      as [u v older prior beforeCopy]
+    cases run[S :: i, j, end, mid, tip, u, v] count row number beforeCopy as [x y added more after]
+    exists x y split { evaluate } { split { evaluate } { exact after } } }
+qed

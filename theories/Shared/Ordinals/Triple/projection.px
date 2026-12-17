@@ -1,0 +1,95 @@
+import mirrors
+
+theorem the_third_search_has_a_named_head :
+  forall s a u. returns3(matrixAncestors, s, 2, a, u) ->
+    u = Nil \/ (exists root rows rest. u = (root :: rows) :: rest)
+proof
+  intro s induction s as p ps ihP ih
+  { intro a u ran cases ran as [m run] symex run depth 14 opaque matrixAncestors left reflexivity }
+  { intro a u ran cases ran as [m run] symex run depth 18 opaque matrixAncestors matrixRow less
+    { right
+      find Eval fuelQ Nil (App (App (App (Quote matrixAncestors) (Quote ((nameQ :: dataQ) :: ps)))
+        (Quote 2)) (Quote a)) ((nameQ :: dataQ) :: restQ) as call
+      exists nameQ dataQ restQ reflexivity }
+    { apply ih[a, u] evaluate } }
+qed
+
+theorem the_highest_row_takes_precedence :
+  forall z d c a l s root rows rest ps.
+    returns1(matrixProfiles, z, (z :: [d :: l, c :: s, a :: (root :: rows) :: rest]) :: ps) ->
+    chooses3(z, root)
+proof
+  intro z d c a l s root rows rest ps made exists rows
+  cases a_tree_is_a_pair_or_not[l] as [x xs leftShape]
+  { rewrite leftShape in made cases a_tree_is_a_pair_or_not[s] as [y ys rightShape]
+    { rewrite rightShape in made evaluate } { evaluate } }
+  { cases a_tree_is_a_pair_or_not[s] as [y ys rightShape]
+    { rewrite rightShape in made evaluate } { evaluate } }
+qed
+
+theorem the_middle_row_takes_precedence :
+  forall d c l root rows rest extra. (extra = Nil \/ (exists a. extra = [[a]])) ->
+    returns3(highestParent, (d :: l) :: (c :: (root :: rows) :: rest) :: extra, 0, Nil,
+      1 :: root :: rows)
+proof
+  intro d c l root rows rest extra
+  intro suffix cases suffix as [a full]
+  { rewrite suffix1 cases a_tree_is_a_pair_or_not[l] as [x xs shape]
+    { rewrite shape evaluate } { evaluate } }
+  { rewrite full cases a_tree_is_a_pair_or_not[l] as [x xs shape]
+    { rewrite shape evaluate } { evaluate } }
+qed
+
+define projectsCuts(z, y) := forall n. tick(n) ->
+  exists x w. returns2(expandPadded, z, n, x) /\ returns2(expandPadded, y, n, w) /\ shades(x, w)
+
+theorem a_lower_cut_commutes_with_projection :
+  forall p q ps qs d c a l r s t. tick(d) -> shades(p, q) ->
+    returns1(matrixProfiles, column3(p, d, c, a), entry3(p, d, l, c, s, a, Nil) :: ps) ->
+    returns1(matrixProfiles, column2(q, d, c), entry2(q, d, r, c, t) :: qs) ->
+    pairedHit(ps, qs, d, l, r) -> pairedHit(ps, qs, d, s, t) ->
+    projectsCuts(column3(p, d, c, a), column2(q, d, c))
+proof
+  intro p q ps qs d c a l r s t isD view built small low middle n count
+  cases middle as [h b z w v xs ys tail rest one two smaller old]
+  { rewrite h in built find t = Nil as last rewrite last in small
+    cases low as [j e u g f leftRows rightRows leftPath rightPath leftShape rightShape lower link]
+    { rewrite j in built find r = Nil as empty rewrite empty in small
+      exists p q split { evaluate } { split { evaluate } { exact view } } }
+    { rewrite leftShape in built rewrite rightShape in small
+      cases link as [isJ covers includes run]
+      have row : 0 = 0 \/ 0 = 1 { left reflexivity }
+      cases repeating_lower_blocks_preserves_the_shadow[n, column3(g, j, e, u), column2(f, j, e),
+        ps, qs, 0, d, c, a, p, q] count run row isD view as [x y copied other after]
+      exists x y split { evaluate } { split { evaluate } { exact after } } } }
+  { rewrite one in built rewrite two in small
+    cases old as [isH covers includes run]
+    have row : 1 = 0 \/ 1 = 1 { right reflexivity }
+    have extra : [[a]] = Nil \/ (exists k. [[a]] = [[k]]) { right exists a reflexivity }
+    have none : Nil = Nil \/ (exists k. Nil = [[k]]) { left reflexivity }
+    have high := the_middle_row_takes_precedence[d, c, l, column3(w, h, b, z), xs, tail, [[a]]] extra
+    have short := the_middle_row_takes_precedence[d, c, r, column2(v, h, b), ys, rest, Nil] none
+    cases repeating_lower_blocks_preserves_the_shadow[n, column3(w, h, b, z), column2(v, h, b),
+      ps, qs, 1, d, c, a, p, q] count run row isD view as [x y copied other after]
+    exists x y split { evaluate } { split { evaluate } { exact after } } }
+qed
+
+theorem every_cut_either_projects_or_selects_the_third_row :
+  forall z y. shades(z, y) -> (exists root. chooses3(z, root)) \/ projectsCuts(z, y)
+proof
+  intro z y view cases splitting_a_shadow view as [d c a p q pair shape isD isC isA rest]
+  { rewrite d find y = Nil as empty rewrite empty
+    right intro n number exists Nil Nil split { evaluate } { split { evaluate } { evaluate } } }
+  { rewrite pair rewrite shape
+    cases the_two_lower_searches_agree rest as [ps qs built small prior]
+    cases prior[d] isD as [l r full low hit ready next]
+    cases next[c] isC as [s t found other match]
+    cases ready[c] isC as [v ran third] rewrite (evaluates_one_value ran found) in third
+    cases third[a] as [u last]
+    have huge : returns1(matrixProfiles, column3(p, d, c, a), entry3(p, d, l, c, s, a, u) :: ps) { evaluate }
+    cases the_third_search_has_a_named_head last as [root rows tail choice]
+    { find u = Nil as empty rewrite empty in huge
+      have short : returns1(matrixProfiles, column2(q, d, c), entry2(q, d, r, c, t) :: qs) { evaluate }
+      right exact a_lower_cut_commutes_with_projection isD rest huge short hit match }
+    { rewrite choice in huge left exists root exact the_highest_row_takes_precedence huge } }
+qed

@@ -1,0 +1,112 @@
+import anchors
+
+define pairedHit(ps, qs, k, l, r) := (l = Nil /\ r = Nil) \/
+  (exists h b z w v xs ys tail rest.
+    l = (column3(w, h, b, z) :: xs) :: tail /\ r = (column2(v, h, b) :: ys) :: rest
+    /\ before(h, k) /\ anchored(column3(w, h, b, z), column2(v, h, b), h, ps, qs))
+
+define pathPair(ps, qs, k, l, r) :=
+  parentPath(ps, k, l) /\ parentPath(qs, k, r) /\ pairedHit(ps, qs, k, l, r) /\ secondSearch(l)
+  /\ (forall m. tick(m) -> exists s t. returns3(matrixAncestors, l, 1, m, s)
+      /\ returns3(matrixAncestors, r, 1, m, t) /\ pairedHit(ps, qs, k, s, t))
+
+define mirrored(ps, qs) := forall k. tick(k) -> exists l r. pathPair(ps, qs, k, l, r)
+
+theorem empty_profiles_agree :
+  mirrored(Nil, Nil)
+proof
+  intro k isK cases the_empty_three_row_site isK as [built number found ready clean]
+  exists Nil Nil split { evaluate } { split { evaluate }
+    { split { left split { reflexivity } { reflexivity } } { split { exact ready }
+      { intro m isM exists Nil Nil split { evaluate } { split { evaluate }
+        { left split { reflexivity } { reflexivity } } } } } } }
+qed
+
+theorem retaining_paired_hits :
+  forall p q d c a l r s t u ps qs j k. tick(d) -> tick(c) -> tick(a) ->
+    parentPath(ps, d, l) -> parentPath(qs, d, r) ->
+    (forall h. tick(h) -> before(h, j) -> before(h, d) /\ before(h, k)) ->
+    forall x y. pairedHit(ps, qs, j, x, y) ->
+      pairedHit(entry3(p, d, l, c, s, a, u) :: ps, entry2(q, d, r, c, t) :: qs, k, x, y)
+proof
+  intro p q d c a l r s t u ps qs j k isD isC isA full low bounds x y prior
+  cases prior as [h b z w v xs ys tail rest one two smaller old]
+  { left split { exact h } { assumption } }
+  { cases old as [isH data] cases bounds[h] isH smaller as [under below]
+    right exists h b z w v xs ys tail rest
+    split { exact one } { split { exact two } { split { exact below }
+      { exact extending_a_pair_of_blocks[h, b, z, w, v, p, q, d, c, a, l, r, s, t, u, ps, qs]
+          old isD isC isA under full low } } } }
+qed
+
+theorem taking_the_new_pair :
+  forall p q d c a l r s t u ps qs k x y. tick(d) -> tick(c) -> tick(a) -> before(d, k) ->
+    pairedHit(entry3(p, d, l, c, s, a, u) :: ps, entry2(q, d, r, c, t) :: qs, k,
+      entry3(p, d, l, c, s, a, u) :: x, entry2(q, d, r, c, t) :: y)
+proof
+  intro p q d c a l r s t u ps qs k x y isD isC isA lower
+  right exists d c a p q [d :: l, c :: s, a :: u] [d :: r, c :: t] x y
+  split { reflexivity } { split { reflexivity } { split { exact lower }
+    { exact a_new_pair_of_roots[p, q, d, c, a, l, r, s, t, u, ps, qs] isD isC isA } } }
+qed
+
+theorem extending_the_mirrored_searches :
+  forall p q d c a l r s t u ps qs. tick(d) -> tick(c) -> tick(a) ->
+    mirrored(ps, qs) -> pathPair(ps, qs, d, l, r) ->
+    returns3(matrixAncestors, l, 1, c, s) -> returns3(matrixAncestors, r, 1, c, t) ->
+    mirrored(entry3(p, d, l, c, s, a, u) :: ps, entry2(q, d, r, c, t) :: qs)
+proof
+  intro p q d c a l r s t u ps qs isD isC isA prior here found other k isK
+  cases here as [full low hit ready next]
+  let x := entry3(p, d, l, c, s, a, u)
+  let y := entry2(q, d, r, c, t)
+  cases less_always_returns[k, d] as [w tested] by_cases w = True as yes
+  { rewrite yes in tested
+    have take := taking_the_new_pair[p, q, d, c, a, l, r, s, t, u, ps, qs, k, l, r] isD isC isA tested
+    exists (x :: l) (y :: r) split { evaluate } { split { evaluate } { split { exact take } { split
+      { exact adding_one_candidate_preserves_both_searches[column3(p, d, c, a), d :: l, c, s, a, u, l]
+          isC ready found }
+      { intro m isM
+        cases less_always_returns[m, c] as [v compared] by_cases v = True as higher
+        { rewrite higher in compared exists (x :: s) (y :: t) split { evaluate } { split { evaluate }
+          { exact taking_the_new_pair[p, q, d, c, a, l, r, s, t, u, ps, qs, k, s, t] isD isC isA tested } } }
+        { cases next[m] isM as [i j leftRun rightRun match]
+          have bounds : forall h. tick(h) -> before(h, d) -> before(h, d) /\ before(h, k) {
+            intro h isH lt split { exact lt } { exact ticks_chain isK isH isD lt tested } }
+          exists i j split { evaluate } { split { evaluate }
+            { exact (retaining_paired_hits[p, q, d, c, a, l, r, s, t, u, ps, qs, d, k]
+                isD isC isA full low bounds)[i, j] match } } } } } } } }
+  { cases prior[k] isK as [i j one two pair scan query]
+    have skip : not before(d, k) { intro lower exact yes (evaluates_one_value tested lower) }
+    have bounds : forall h. tick(h) -> before(h, k) -> before(h, d) /\ before(h, k) {
+      intro h isH lt split { exact skipping_a_label isH isK isD lt skip } { exact lt } }
+    have retain := retaining_paired_hits[p, q, d, c, a, l, r, s, t, u, ps, qs, k, k]
+      isD isC isA full low bounds
+    exists i j split { evaluate } { split { evaluate } { split { exact retain[i, j] pair }
+      { split { exact scan } { intro m isM cases query[m] isM as [v z leftRun rightRun match]
+        exists v z split { exact leftRun } { split { exact rightRun } { exact retain[v, z] match } } } } } } }
+qed
+
+theorem the_two_lower_searches_agree :
+  forall z y. shades(z, y) -> exists ps qs.
+    returns1(matrixProfiles, z, ps) /\ returns1(matrixProfiles, y, qs) /\ mirrored(ps, qs)
+proof
+  intro z induction z as col prev ihCol ih
+  { intro y view cases splitting_a_shadow view as [d c a p q pair shape etc]
+    { rewrite d find y = Nil as empty rewrite empty
+      exists Nil Nil split { evaluate } { split { evaluate } { exact empty_profiles_agree } } }
+    { exfalso exact atom[[d, c, a], p] pair } }
+  { intro y view cases splitting_a_shadow view as [d c a p q pair shape isD isC isA rest]
+    { contradiction }
+    { cases pair as [column earlier] rewrite earlier in ih
+      cases ih[q] rest as [ps qs built small prior]
+      cases prior[d] isD as [l r here] cases here as [full low hit ready next]
+      cases next[c] isC as [s t found other match]
+      cases ready[c] isC as [v ran third] rewrite (evaluates_one_value ran found) in third
+      cases third[a] as [u last]
+      rewrite pair rewrite shape
+      exists (entry3(p, d, l, c, s, a, u) :: ps) (entry2(q, d, r, c, t) :: qs)
+      split { evaluate } { split { evaluate }
+        { exact extending_the_mirrored_searches[p, q, d, c, a, l, r, s, t, u, ps, qs]
+            isD isC isA prior here found other } } } }
+qed
