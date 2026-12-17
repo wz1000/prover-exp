@@ -24,7 +24,6 @@ open At
 module WithSeed (S : Seed) where
   open Types.WithSeed S
   open Model.WithSeed S
-  open Seed S using (repeats)
 
   private
     variable
@@ -56,6 +55,7 @@ module WithSeed (S : Seed) where
 
   module _ (l : ℤ) (η : Env 0) where
     open OfLevel (below l)
+    open Seed (current (below l)) using (repeats)
 
     private
       -- A family as the clauses have it, over the members of its domain,

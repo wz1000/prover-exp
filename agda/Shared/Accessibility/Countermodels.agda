@@ -35,7 +35,8 @@ module Assign (R : Rel)
 
   choice : Seed
   choice = record
-    { enabled = ⊤
+    { start = 0
+    ; enabled = ⊤
     ; family = family Nil
     ; repeats = λ _ → Self.repeats Nil
     ; relation = R

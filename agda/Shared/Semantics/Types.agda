@@ -104,6 +104,7 @@ data Binder : String → Set where
 -- An optional starting case for a self-returning intersection.
 record Seed : Set₁ where
   field
+    start : ℕ
     enabled : Set
     family : Tree
     repeats : enabled → ∀ i → family · i ⇓ TIsect TTree family
@@ -116,7 +117,8 @@ record Seed : Set₁ where
 
 noSeed : Seed
 noSeed = record
-  { enabled = ⊥
+  { start = zero
+  ; enabled = ⊥
   ; family = Nil
   ; repeats = λ ()
   ; relation = Natural
@@ -124,7 +126,18 @@ noSeed = record
   ; transitive = natural-trans
   }
 
-module WithSeed (S : Seed) where
+private
+  delay : ℕ → ℕ → Seed → Seed
+  delay zero n S = S
+  delay (suc k) zero S = noSeed
+  delay (suc k) (suc n) S = delay k n S
+
+  persists : ∀ k {n m} S → n ≤ m → Seed.enabled (delay k n S) → delay k n S ≡ delay k m S
+  persists zero S le ok = refl
+  persists (suc k) {zero} S le ()
+  persists (suc k) {suc n} S (s≤s le) = persists k S le
+
+module Local (S : Seed) where
   open Seed S
 
   -- The types of level `n`, given those of each level below.
@@ -387,7 +400,13 @@ module WithSeed (S : Seed) where
       member : (p : Ty A B) → El p a b → Σ[ q ∈ Ty A A ] El q a b
       member p e = lrefl p , uv p (lrefl p) e
 
-  open Level using (nat; tree; seed; binder; ident; univ)
+module WithSeed (S : Seed) where
+  current : ℕ → Seed
+  current n = delay (Seed.start S) n S
+
+  module Level (n : ℕ) = Local.Level (current n) n
+
+  open Local.Level using (nat; tree; seed; binder; ident; univ)
 
   -- A type of a level is one of any level above that has the same levels
   -- below, and has the members it had.
@@ -403,11 +422,26 @@ module WithSeed (S : Seed) where
       module ₁ = Level n L
       module ₂ = Level n′ L′
 
+      copy : ∀ {P Q} → P ≡ Q → Seed.enabled P →
+        Local.Level.Ty Q n′ L′ (Seed.loop P) (Seed.loop P)
+      copy refl ok = seed ok
+
+      copy-up : ∀ {P Q} (eq : P ≡ Q) (ok : Seed.enabled P) →
+        Seed.relation P a b → Local.Level.El Q n′ L′ (copy eq ok) a b
+      copy-up refl _ e = e
+
+      copy-down : ∀ {P Q} (eq : P ≡ Q) (ok : Seed.enabled P) →
+        Local.Level.El Q n′ L′ (copy eq ok) a b → Seed.relation P a b
+      copy-down refl _ e = e
+
+      same : Seed.enabled (current n) → current n ≡ current n′
+      same = persists (Seed.start S) S le
+
     mutual
       lift : ₁.Ty A B → ₂.Ty A B
       lift nat = nat
       lift tree = tree
-      lift (seed ok) = seed ok
+      lift (seed ok) = copy (same ok) ok
       lift (binder k pd pf) =
         binder k (lift pd) λ x y e′ →
           let r = pf x y (lift-el⁻ pd e′)
@@ -422,7 +456,7 @@ module WithSeed (S : Seed) where
       lift-el : (p : ₁.Ty A B) → ₁.El p a b → ₂.El (lift p) a b
       lift-el nat e = e
       lift-el tree e = e
-      lift-el (seed _) e = e
+      lift-el (seed ok) e = copy-up (same ok) ok e
       lift-el (binder pi pd pf) h x y e′ =
         let e = lift-el⁻ pd e′
             u , v , au , bv , m = h x y e
@@ -448,7 +482,7 @@ module WithSeed (S : Seed) where
       lift-el⁻ : (p : ₁.Ty A B) → ₂.El (lift p) a b → ₁.El p a b
       lift-el⁻ nat e = e
       lift-el⁻ tree e = e
-      lift-el⁻ (seed _) e = e
+      lift-el⁻ (seed ok) e = copy-down (same ok) ok e
       lift-el⁻ (binder pi pd pf) h x y e =
         let e₀ = lift-el⁻ pd (lift-el pd e)
             u , v , au , bv , m = h x y (lift-el pd e)
