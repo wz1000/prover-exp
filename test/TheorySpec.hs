@@ -401,11 +401,13 @@ tests =
         , rests theories "theories/Shared/Comprehension/grafttotal.px"
             "recursion_on_labelled_forests"
         , rests theories "theories/Shared/Comprehension/graftmatrix.px"
-            "reducing_the_third_seed_to_one_padded_cut"
+            "induction_at_the_third_seed"
+        , rests theories "theories/Shared/Comprehension/thirdseed.px"
+            "recursion_through_the_third_seed"
         , testCase "graft induction replays" $
             mapM_ (\name -> theories ("theories/Shared/Comprehension/" ++ name ++ ".px") >>= replay)
-              ["grantquery", "graftinduction", "graftclosure", "graftroot", "grafttotal", "graftmatrix"]
-        , testCase "the graph theorem uses exactly the Agda premise" $ do
+              ["grantquery", "graftinduction", "graftclosure", "graftroot", "grafttotal", "graftmatrix", "thirdseed"]
+        , testCase "graph and matrix recursion use exactly the Agda premise" $ do
             queries <- theories "theories/Shared/Comprehension/queries.px"
             replay queries
             classes <- theories "theories/Shared/Comprehension/classes.px"
@@ -415,6 +417,9 @@ tests =
             expected <- antecedent classes "excluded_middle_for_halting"
             actual <- antecedent queries "one_program_handles_all_the_graphs_with_previous_row_queries"
             actual @?= expected
+            third <- theories "theories/Shared/Comprehension/thirdseed.px"
+            premise <- antecedent third "recursion_through_the_third_seed"
+            premise @?= expected
         , testCase "the graph series replays" $
             theories "theories/Shared/Comprehension/graphseries.px" >>= replay
         , testCase "the inductive series replays and constructs an actual class name" $ do
@@ -1715,12 +1720,17 @@ tests =
             "scanning_a_printed_forest"
         , rests theories "theories/Shared/Ordinals/labelcopies.px"
             "row_one_repeats_with_the_depth_shift"
+        , rests theories "theories/Shared/Ordinals/labeltip.px" "copying_at_the_higher_parent"
+        , rests theories "theories/Shared/Ordinals/labelparent.px"
+            "discharging_the_higher_tip_or_passing_it_up"
+        , rests theories "theories/Shared/Ordinals/labelcut.px"
+            "every_padded_cut_is_simulated_by_a_graft"
         , rests theories "theories/Shared/Ordinals/graftcuts.px"
             "the_cut_which_grows_the_second_row_is_parallel"
         , testCase "labelled forest moves replay" $
             mapM_ (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px") >>= replay)
-              ["grafts", "labels", "grantbounds", "graftcuts", "labelprint", "labeltrim", "labelshift", "labelhole"
-              , "labelpaths", "labelblock", "labelcopies"
+              [ "grafts", "labels", "grantbounds", "graftcuts", "labelprint", "labeltrim", "labelshift", "labelhole"
+              , "labelpaths", "labelblock", "labelcopies", "labeltip", "labelparent", "labelcut"
               ]
         , rests theories "theories/Shared/Ordinals/forestmatrix.px" "matching_a_specific_forest_child"
         , testCase "raw matrix descent replays" $

@@ -1,0 +1,80 @@
+import labeltip
+
+theorem discharging_the_direct_tip :
+  forall k d p ps path b bs rows f z n. tick(d) -> tick(n) -> tick(b) ->
+    position(k, p, ps, d, path) -> columnFor(k, b, bs) -> rowFor(bs, path, rows) ->
+    directTip(f, k, S :: d, (d :: bs) :: p, atColumn(p, d, bs, path, rows) :: path, z) ->
+    completed(crown(b, f), k, d, p, z, n)
+proof
+  intro k d p ps path b bs rows f z n isD number isB start col entry leaf
+  cases leaf as [tail q qs c base shape no made found erased valid printed]
+  have repeat := the_selected_block_is_a_whole_subtree isD start col entry valid printed made
+  have whole : decorated(crown(b, base)) { evaluate }
+  cases row_zero_repeats_the_erased_subtree[n, crown(b, base), k, d, (d :: bs) :: p, qs,
+    (S :: d) :: tail, p, q] number whole (printing_the_root_column col printed) repeat
+      as [g w built good post copied]
+  have cut := copying_at_the_first_parent no made found copied
+  exists (c :: Copies :: n) g w
+  split { evaluate } { split { exact good } { split { exact post }
+    { right exists ((S :: d) :: tail) q split { exact shape } { rewrite shape exact cut } } } }
+qed
+
+theorem a_full_profile_records_the_label :
+  forall b bs k rows path. not (k = 1) -> columnFor(k, b, bs) -> rowFor(bs, path, rows) ->
+    bs = [b] /\ (exists s. rows = [b :: s])
+proof
+  intro b bs k rows path wide col entry cases col as [kind list]
+  { contradiction }
+  { split { exact list } { rewrite list in entry
+    cases entry as [v rest]
+    { contradiction }
+    { cases rest as [s eq shape ran] cases eq as [same end]
+      rewrite same exists s exact shape } } }
+qed
+
+theorem discharging_the_higher_tip_or_passing_it_up :
+  forall k d p ps path b bs rows f z n. tick(d) -> tick(n) -> tick(b) ->
+    position(k, p, ps, d, path) -> columnFor(k, b, bs) -> rowFor(bs, path, rows) ->
+    highTip(f, k, S :: d, (d :: bs) :: p, atColumn(p, d, bs, path, rows) :: path, z) ->
+    completed(crown(b, f), k, d, p, z, n) \/ highTip(crown(b, f), k, d, p, path, z)
+proof
+  intro k d p ps path b bs rows f z n isD number isB start col entry leaf
+  cases leaf as [a gap base e q qs anc next shape wide isA open printed amount made lower nonempty high here]
+  cases open as [size good erase fill]
+  have plusOne := one_more_root_in_the_gap size amount
+  have fullPrint := printing_the_root_column col printed
+  cases a_full_profile_records_the_label wide col entry as [tail s eq]
+  cases less_always_returns[a, b] as [v tested]
+  by_cases v = True as yes
+  { rewrite yes in tested
+    let r := atColumn(p, d, bs, path, rows)
+    have nearest : returns3(matrixAncestors, r :: path, 1, a, r :: s) { rewrite eq evaluate }
+    rewrite (evaluates_one_value here nearest) in high
+    have repeat := the_selected_block_is_a_whole_subtree isD start col entry good printed made
+    cases row_one_repeats_with_the_depth_shift[n, crown(b, base), k, d, (d :: bs) :: p,
+      qs, e, [a], S :: gap, p, q] number isD (next_tick size) plusOne fullPrint repeat
+      as [w rolled copied]
+    have cut := copying_at_the_higher_parent made lower high copied
+    cases nesting_produces_the_shifted_copies number wide isB tested open as [cmd g moved valid all]
+    cases all[d, p] isD as [u post shiftedRun]
+    rewrite (evaluates_one_value shiftedRun rolled) in post
+    left exists cmd crown(b, g) w
+    split { exact moved } { split { evaluate } { split { exact post }
+      { right exists [e, a] q split { exact shape } { rewrite shape exact cut } } } } }
+  { have skip : not before(b, a) {
+      intro small exact yes (evaluates_one_value tested small) }
+    cases start as [computed prior ready] cases ready
+    { contradiction }
+    { cases ready1[a] as [other rest]
+      have pass : returns3(matrixAncestors, atColumn(p, d, bs, path, rows) :: path, 1, a, other) {
+        rewrite eq evaluate }
+      rewrite (evaluates_one_value pass here) in rest
+      have more := a_hole_below_a_skipped_root wide isB isA skip open
+      right exists a (S :: gap) crown(b, base) e q qs anc next
+      split { exact shape } { split { exact wide }
+        { split { exact isA } { split { exact more }
+          { split { exact fullPrint } { split { exact plusOne }
+            { split { exact made } { split { exact lower }
+              { split { exact nonempty } { split { exact high }
+                { exact rest } } } } } } } } } } } }
+qed

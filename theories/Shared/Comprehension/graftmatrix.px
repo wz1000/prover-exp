@@ -1,8 +1,13 @@
 import grafttotal
 import stairs
 import ../Ordinals/labeltrim
+import ../Ordinals/labelcut
 
-define allArrivals(t, z) := forall i. belongs(t, matrixAcc(), i :: z)
+define childrenReady(t, a, z) := forall n. tick(n) ->
+  returns1(matrixStep, z :: n, Nil)
+    \/ (exists w. returns1(matrixStep, z :: n, [w]) /\ belongs(t, a, w))
+
+define matrixProgress(t, a) := forall z. childrenReady(t, a, z) -> belongs(t, a, z)
 
 theorem no_matrix_step_from_empty :
   forall n. returns1(matrixStep, Nil :: n, Nil)
@@ -16,72 +21,53 @@ proof
   intro u n ready cases ready as [zero view ps profiles] evaluate
 qed
 
-theorem erasing_every_row_leaves_an_accessible_matrix :
-  forall t. tableLaws(t) -> forall p z. returns2(trimMatrix, 0, p, z) ->
-    emptyColumns(z) /\ allArrivals(t, z)
+theorem erasing_every_row_leaves_only_deletions :
+  forall t a. matrixProgress(t, a) -> forall p z. returns2(trimMatrix, 0, p, z) ->
+    emptyColumns(z) /\ belongs(t, a, z)
 proof
-  intro t laws cases laws as [logic project]
+  intro t a step
   intro p induction p as col rest first ih
   { have made : returns2(trimMatrix, 0, p, Nil) { evaluate }
     intro z trim rewrite (evaluates_one_value trim made)
     split { split { evaluate } { split { evaluate } { exists Nil evaluate } } }
-    { intro i
-      cases the_accessible_part_is_closed_and_hereditary[t, 0, 0, matrixEdges(), i :: Nil] logic project
-        as [fold unfold]
-      apply fold intro y edge
-      cases the_edge_carries_its_copy_count laws edge as [n w shape number raw]
-      have none := no_matrix_step_from_empty[n]
-      have impossible := evaluates_one_value raw none contradiction } }
+    { apply step[Nil] intro n number left exact no_matrix_step_from_empty[n] } }
   { cases erasing_all_rows_preserves_the_empty_columns[rest] as [u trimmed empty]
     have made : returns2(trimMatrix, 0, col :: rest, Nil :: u) { evaluate }
     intro z trim rewrite (evaluates_one_value trim made)
     cases ih[u] trimmed as [ready smaller]
     split { exact adding_an_empty_column empty }
-    { intro i
-      cases the_accessible_part_is_closed_and_hereditary[t, 0, 0, matrixEdges(), i :: Nil :: u] logic project
-        as [fold unfold]
-      apply fold intro y edge
-      cases the_edge_carries_its_copy_count laws edge as [n w shape number raw]
-      have cut := deleting_the_last_empty_column[u, n] ready
-      cases evaluates_one_value raw cut as [same end]
-      rewrite shape rewrite same exact smaller[n] } }
+    { apply step[Nil :: u] intro n number right exists u
+      split { exact deleting_the_last_empty_column[u, n] ready } { exact smaller } } }
 qed
 
-notation printedClass() :=
-  entails(accepts(labelled), forEach(alongMap(printForest, forEach(matrixAcc()))))
+notation printedClass(a) :=
+  entails(accepts(labelled), forEach(alongMap(printForest, a)))
 
-define forestsArrive(t, f) := decorated(f) ->
-  forall k z. prints(f, k, 0, Nil, z) -> allArrivals(t, z)
+define forestsArrive(t, a, f) := decorated(f) ->
+  forall k z. prints(f, k, 0, Nil, z) -> belongs(t, a, z)
 
 theorem reading_the_printed_class :
-  forall t f. tableLaws(t) ->
-    (belongs(t, printedClass(), f) -> forestsArrive(t, f))
-    /\ (forestsArrive(t, f) -> belongs(t, printedClass(), f))
+  forall t a f. tableLaws(t) ->
+    (belongs(t, printedClass(a), f) -> forestsArrive(t, a, f))
+    /\ (forestsArrive(t, a, f) -> belongs(t, printedClass(a), f))
 proof
-  intro t f laws
-  let p := alongMap(printForest, forEach(matrixAcc()))
+  intro t a f laws
+  let p := alongMap(printForest, a)
   cases implication_between_classes[t, accepts(labelled), forEach(p), f] laws as [use make]
   cases the_class_a_program_accepts[t, labelled, f] laws as [get put]
   cases universal_over_a_class[t, p, f] laws as [read write]
   split
   { intro here valid k z shown
     have ran : returns1(printForest, k :: f, z) { evaluate }
-    cases pulling_along_a_run[t, printForest, forEach(matrixAcc()), k :: f, z] laws ran as [out back]
-    cases universal_over_a_class[t, matrixAcc(), z] laws as [each all]
-    exact each (out ((read (use here (put valid)))[k])) }
+    cases pulling_along_a_run[t, printForest, a, k :: f, z] laws ran as [out back]
+    exact out ((read (use here (put valid)))[k]) }
   { intro ready apply make intro test apply write intro k
     have valid := get test
     cases (printing_labelled_forests_is_total valid)[k, 0, Nil] as [z printed]
     have ran : returns1(printForest, k :: f, z) { evaluate }
-    cases pulling_along_a_run[t, printForest, forEach(matrixAcc()), k :: f, z] laws ran as [out back]
-    cases universal_over_a_class[t, matrixAcc(), z] laws as [each all]
-    exact back (all ((ready valid)[k, z] printed)) }
+    cases pulling_along_a_run[t, printForest, a, k :: f, z] laws ran as [out back]
+    exact back ((ready valid)[k, z] printed) }
 qed
-
-define paddedSimulation() := forall f k z n. depicts(f, k, z) -> tick(n) ->
-  z = Nil \/ (exists c g. moves(f, Nil, c, g) /\
-     (depicts(g, k, z) \/ (exists col rest p. z = col :: rest /\
-       returns2(expandPadded, z, n, p) /\ depicts(g, k, p))))
 
 theorem normalizing_an_expansion_is_a_step :
   forall col rest n p w. returns2(expandPadded, col :: rest, n, p) -> normalized(p, w) ->
@@ -90,47 +76,60 @@ proof
   intro col rest n p w expanded trimmed cases trimmed as [j height trim] evaluate
 qed
 
-theorem the_local_simulation_suffices :
-  forall t. tableLaws(t) -> paddedSimulation() -> internalProgress(t, printedClass())
+theorem printing_transports_graft_induction :
+  forall t a. classicalTable(t) -> tableLaws(t) -> matrixProgress(t, a) ->
+    internalProgress(t, printedClass(a))
 proof
-  intro t laws simulate f prior
-  cases laws as [logic project]
-  cases reading_the_printed_class[t, f] laws as [read write]
-  apply write intro valid k z printed i
+  intro t a classical laws step f prior
+  cases classical as [formed decide]
+  cases reading_the_printed_class[t, a, f] laws as [read write]
+  apply write intro valid k z printed
   have state : depicts(f, k, z) { split { exact valid } { exact printed } }
-  cases the_accessible_part_is_closed_and_hereditary[t, 0, 0, matrixEdges(), i :: z] logic project
-    as [fold unfold]
-  apply fold intro y edge
-  cases the_edge_carries_its_copy_count laws edge as [n w shape number raw]
-  cases simulate[f, k, z, n] state number as [c g moved choice]
-  { rewrite h in raw have impossible := evaluates_one_value raw (no_matrix_step_from_empty[n])
-    contradiction }
-  { cases reading_the_printed_class[t, g] laws as [out back]
-    have reached := out (prior[c, g] moved)
-    cases choice as [p data]
-    { exact (unfold (((reached p)[k, z] data)[i]))[y] edge }
-    { cases data as [rest v pair expanded shown]
-      cases all_trimming_outcomes shown as [u norm result]
-      rewrite pair in expanded rewrite pair in raw
-      cases evaluates_one_value raw (normalizing_an_expansion_is_a_step expanded norm) as [same end]
-      rewrite shape rewrite same
-      cases result as [j seen]
-      { have trim : returns2(trimMatrix, 0, v, u) { exists j exact seen }
-        cases (erasing_every_row_leaves_an_accessible_matrix laws)[v, u] trim as [empty all]
-        exact all[n] }
-      { cases seen as [good made] exact ((reached good)[j, u] made)[n] } } }
+  cases decide[a, z]
+  { assumption }
+  { apply step[z] intro n number
+    cases every_padded_cut_is_simulated_by_a_graft state number as [c g moved choice]
+    { rewrite h1 left exact no_matrix_step_from_empty[n] }
+    { cases reading_the_printed_class[t, a, g] laws as [out back]
+      have reached := out (prior[c, g] moved)
+      cases choice as [p data]
+      { exfalso exact h ((reached p)[k, z] data) }
+      { cases data as [rest v pair expanded shown]
+        cases all_trimming_outcomes shown as [u norm result]
+        right exists u split
+        { rewrite pair in expanded rewrite pair exact normalizing_an_expansion_is_a_step expanded norm }
+        { cases result as [j seen]
+          { have trim : returns2(trimMatrix, 0, v, u) { exists j exact seen }
+            cases (erasing_every_row_leaves_only_deletions step)[v, u] trim as [empty all]
+            exact all }
+          { cases seen as [good made] exact (reached good)[j, u] made } } } } }
 qed
 
-theorem reducing_the_third_seed_to_one_padded_cut :
-  forall t. classicalTable(t) -> tableLaws(t) -> paddedSimulation() -> seedAccessible(t, 2)
+theorem induction_on_printed_matrices :
+  forall t a. classicalTable(t) -> tableLaws(t) -> matrixProgress(t, a) ->
+    forall f k z. depicts(f, k, z) -> belongs(t, a, z)
 proof
-  intro t classical laws local cases classical as [formed decide]
-  cases the_three_row_problem_is_exactly_the_positive_staircases laws formed as [forward back]
-  apply back intro n z number ran
-  cases each_staircase_is_a_labelled_chain (next_tick number) as [f u stairsRun [valid printed] extend]
-  rewrite (evaluates_one_value ran stairsRun)
-  have step := the_local_simulation_suffices laws local
-  have hit := ((induction_over_every_internal_graft classical laws)[printedClass()] step)[f] valid
-  cases reading_the_printed_class[t, f] laws as [get put]
-  exact ((get hit valid)[2, u] printed)[S :: n]
+  intro t a classical laws progress f k z state cases state as [valid printed]
+  have step := printing_transports_graft_induction classical laws progress
+  have hit := ((induction_over_every_internal_graft classical laws)[printedClass(a)] step)[f] valid
+  cases reading_the_printed_class[t, a, f] laws as [get put]
+  exact (get hit valid)[k, z] printed
+qed
+
+theorem induction_at_the_third_seed :
+  forall t a. classicalTable(t) -> tableLaws(t) -> matrixProgress(t, a) ->
+    belongs(t, a, threeRowSeed())
+proof
+  intro t a classical laws step apply step[threeRowSeed()] intro n number
+  cases tick_cases number as [j same valid]
+  { rewrite h right exists [Nil] split { evaluate }
+    { have zero : returns2(trimMatrix, 0, [[0]], [Nil]) { evaluate }
+      cases (erasing_every_row_leaves_only_deletions step)[[[0]], [Nil]] zero as [empty all]
+      exact all } }
+  { rewrite same
+    cases every_positive_branch_of_the_three_row_seed_is_a_staircase valid as [z made raw]
+    cases each_staircase_is_a_labelled_chain (next_tick valid) as [f u printed state extend]
+    rewrite (evaluates_one_value made printed) in raw
+    right exists u split { exact raw }
+    { exact (induction_on_printed_matrices classical laws step)[f, 2, u] state } }
 qed

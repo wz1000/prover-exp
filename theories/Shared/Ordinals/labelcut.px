@@ -1,0 +1,130 @@
+import labelparent
+
+theorem locating_the_cut_under_a_root :
+  forall b f. tick(b) -> decorated(f) -> locates(f) -> locates(crown(b, f))
+proof
+  intro b f isB isF ih valid k d p ps path n isD start number
+  cases start as [computed prior ready]
+  cases choosing_the_column[k, b] as [bs col]
+  cases a_profile_for_the_column ready col as [rows entry]
+  let r := atColumn(p, d, bs, path, rows)
+  have next := descending_into_a_root isD start col entry
+  cases (ih isF)[k, S :: d, (d :: bs) :: p, r :: ps, r :: path, n] (next_tick isD) next number
+    as [z post found]
+  exists z split { exact printing_the_root_column col post }
+  { cases found as [x rest]
+    { rewrite x exact classifying_the_last_leaf[k, d, p, ps, path, n, b, bs, z] start isB col rest }
+    { cases rest as [g w moved good printed done]
+      right left exists (x :: Down) crown(b, g) w
+      split { evaluate } { split { evaluate } { split { exact printing_the_root_column col printed } { exact done } } } }
+    { have leaf : directTip(f, k, S :: d, (d :: bs) :: p, r :: path, z) { exists x exact rest }
+      right left exact discharging_the_direct_tip isD number isB start col entry leaf }
+    { have leaf : highTip(f, k, S :: d, (d :: bs) :: p, r :: path, z) { exists x exact rest }
+      cases discharging_the_higher_tip_or_passing_it_up isD number isB start col entry leaf as [s proofData]
+      { right left exists s exact proofData }
+      { right right right exists s exact proofData } } }
+qed
+
+theorem locating_the_cut_in_the_last_summand :
+  forall x y. decorated(x) -> decorated(y) -> locates(y) -> locates(joined(x, y))
+proof
+  intro x y isX isY ih valid k d p ps path n isD start number
+  cases (scanning_a_printed_forest isX)[k, d, p, ps, path] isD start as [r rs pre built kept copy]
+  have next := past_a_subtree isD start built kept
+  cases (ih isY)[k, d, r, rs, path, n] isD next number as [z post found]
+  exists z split { exact printing_a_sum pre post }
+  { cases found as [a data]
+    { right left exists Drop x r split { evaluate }
+      { split { exact isX } { split { exact pre } { left exact data } } } }
+    { cases data as [g w moved good printed done]
+      right left exists (a :: Right) joined(x, g) w split { evaluate }
+      { split { evaluate } { split { exact printing_a_sum pre printed } { exact done } } } }
+    { cases data as [q qs c base shape no made lower erase good printed]
+      right right left exists a q qs (c :: Right) joined(x, base)
+      split { exact shape } { split { exact no }
+        { split { exact made } { split { exact lower }
+          { split { evaluate } { split { evaluate }
+            { exact printing_a_sum pre printed } } } } } } }
+    { cases data as [gap base e q qs anc ans shape wide isA open printed amount made lower nonempty high here]
+      right right right exists a gap joined(x, base) e q qs anc ans
+      split { exact shape } { split { exact wide }
+        { split { exact isA } { split { exact a_hole_in_the_final_summand isX open }
+          { split { exact printing_a_sum pre printed } { split { exact amount }
+            { split { exact made } { split { exact lower }
+              { split { exact nonempty } { split { exact high }
+                { exact here } } } } } } } } } } } }
+qed
+
+theorem a_cut_is_internal_or_seeks_an_ancestor :
+  forall f. locates(f)
+proof
+  have all : forall f. locates(f) /\ (forall x y. f = x :: y -> locates(x) /\ locates(y)) {
+    intro f induction f as tag rest ihTag ih
+    { split
+      { intro valid cases decomposing_a_labelled_forest valid as [x y shape a b]
+        { rewrite h intro k d p ps path n isD start number
+          exists p split { evaluate } { left split { reflexivity } { reflexivity } } }
+        { exfalso exact atom[Root, x :: y] shape }
+        { exfalso exact atom[Join, x :: y] shape } }
+      { intro x y shape exfalso exact atom[x, y] shape } }
+    { cases ihTag as [first leftChildren] cases ih as [last children]
+      split
+      { intro valid cases decomposing_a_labelled_forest valid as [x y shape a b]
+        { contradiction }
+        { cases shape as [label body] rewrite label in valid rewrite body in valid rewrite label rewrite body
+          cases children[x, y] body as [isX isY]
+          exact locating_the_cut_under_a_root a b isY valid }
+        { cases shape as [label body] rewrite label in valid rewrite body in valid rewrite label rewrite body
+          cases children[x, y] body as [isX isY]
+          exact locating_the_cut_in_the_last_summand a b isY valid } }
+      { intro x y shape cases shape as [leftEq rightEq]
+        rewrite leftEq in first rewrite rightEq in last split { exact first } { exact last } } }
+  }
+  intro f cases all[f] as [result children] exact result
+qed
+
+theorem the_empty_path_cannot_give_a_higher_parent :
+  forall a w. returns3(matrixAncestors, Nil, 1, a, w) -> w = Nil
+proof
+  intro a w have none : returns3(matrixAncestors, Nil, 1, a, Nil) { evaluate }
+  intro given exact evaluates_one_value given none
+qed
+
+theorem a_leaf_with_no_parent_is_deleted :
+  forall q qs tail k n. returns1(matrixProfiles, q, qs) -> parentPath(qs, 0, Nil) ->
+    noHigher(k, Nil, tail) -> returns2(expandPadded, (0 :: tail) :: q, n, q)
+proof
+  intro q qs tail k n made found no cases no as [x rest]
+  { rewrite rest evaluate }
+  { cases rest as [wide shape higher] rewrite shape evaluate }
+qed
+
+define paddedSimulation() := forall f k z n. depicts(f, k, z) -> tick(n) ->
+  z = Nil \/ (exists c g. moves(f, Nil, c, g) /\
+     (depicts(g, k, z) \/ (exists col rest p. z = col :: rest /\
+       returns2(expandPadded, z, n, p) /\ depicts(g, k, p))))
+
+theorem every_padded_cut_is_simulated_by_a_graft :
+  paddedSimulation()
+proof
+  intro f k z n state number cases state as [valid printed]
+  have start : position(k, Nil, Nil, 0, Nil) {
+    split { evaluate } { split { evaluate } { right intro a exists Nil evaluate } } }
+  cases (a_cut_is_internal_or_seeks_an_ancestor valid)[k, 0, Nil, Nil, Nil, n] first_tick start number
+    as [u made found]
+  rewrite (evaluates_one_value made printed) in found
+  cases found as [x data]
+  { left exact data }
+  { cases data as [g w moved ok post done] right exists x g split { exact moved }
+    { cases done as [col rest shape cut]
+      { left rewrite done1 split { exact ok } { exact post } }
+      { right exists col rest w split { exact shape } { split { exact cut }
+        { split { exact ok } { exact post } } } } } }
+  { cases data as [q qs c base shape no computed lower erase good written]
+    right exists c base split { exact erase }
+    { right exists (0 :: x) q q split { exact shape }
+      { split { rewrite shape exact a_leaf_with_no_parent_is_deleted[q, qs, x, k, n] computed lower no }
+        { split { exact good } { exact written } } } } }
+  { cases data as [gap base e q qs anc next shape wide isA open post amount computed lower nonempty high here]
+    exfalso exact nonempty (the_empty_path_cannot_give_a_higher_parent here) }
+qed

@@ -1,0 +1,77 @@
+import labelcopies
+
+define completed(f, k, d, p, z, n) :=
+  exists c g w. moves(f, Nil, c, g) /\ decorated(g) /\ prints(g, k, d, p, w) /\
+    (z = w \/ (exists col rest. z = col :: rest /\ returns2(expandPadded, z, n, w)))
+
+define noHigher(k, path, tail) :=
+  (k = 1 /\ tail = Nil) \/ (exists a. not (k = 1) /\ tail = [a]
+    /\ returns3(matrixAncestors, path, 1, a, Nil))
+
+define directTip(f, k, d, p, path, z) :=
+  exists tail q qs c base. z = (d :: tail) :: q /\ noHigher(k, path, tail)
+    /\ returns1(matrixProfiles, q, qs) /\ parentPath(qs, d, path)
+    /\ moves(f, Nil, c, base) /\ decorated(base) /\ prints(base, k, d, p, q)
+
+define highTip(f, k, d, p, path, z) :=
+  exists a gap base e q qs anc next. z = [e, a] :: q /\ not (k = 1) /\ tick(a)
+    /\ hole(f, k, a, gap, base) /\ prints(base, k, d, p, q) /\ plus(gap, d, e)
+    /\ returns1(matrixProfiles, q, qs) /\ parentPath(qs, e, anc) /\ not (next = Nil)
+    /\ returns3(matrixAncestors, anc, 1, a, next) /\ returns3(matrixAncestors, path, 1, a, next)
+
+define tip(f, k, d, p, path, z, n) :=
+  (f = Nil /\ z = p) \/ completed(f, k, d, p, z, n)
+    \/ directTip(f, k, d, p, path, z) \/ highTip(f, k, d, p, path, z)
+
+define locates(f) := decorated(f) -> forall k d p ps path n.
+  tick(d) -> position(k, p, ps, d, path) -> tick(n) ->
+    exists z. prints(f, k, d, p, z) /\ tip(f, k, d, p, path, z, n)
+
+theorem classifying_the_last_leaf :
+  forall k d p ps path n b bs z. position(k, p, ps, d, path) -> tick(b) ->
+    columnFor(k, b, bs) -> z = (d :: bs) :: p -> tip(crown(b, Nil), k, d, p, path, z, n)
+proof
+  intro k d p ps path n b bs z start valid col shape
+  cases start as [made lower ready]
+  have direct : noHigher(k, path, bs) -> directTip(crown(b, Nil), k, d, p, path, z) {
+    intro ok exists bs p ps Drop Nil
+    split { exact shape } { split { exact ok } { split { exact made } { split { exact lower }
+      { split { evaluate } { split { evaluate } { evaluate } } } } } } }
+  right right cases col as [mode tail]
+  { left apply direct left split { exact mode } { exact tail } }
+  { cases ready
+    { contradiction }
+    { cases ready1[b] as [next found]
+      by_cases next = Nil as zero
+      { rewrite zero in found left apply direct right exists b
+        split { exact mode } { split { exact tail } { exact found } } }
+      { right exists b 0 Nil d p ps path next
+        rewrite tail in shape
+        split { exact shape } { split { exact mode } { split { exact valid }
+          { split { exact a_leaf_is_a_hole[b, k] } { split { evaluate } { split { evaluate }
+            { split { exact made } { split { exact lower } { split { exact zero }
+              { split { exact found } { exact found } } } } } } } } } } } } }
+qed
+
+theorem copying_at_the_first_parent :
+  forall d bs p path rows q qs tail k n z. noHigher(k, atColumn(p, d, bs, path, rows) :: path, tail) ->
+    returns1(matrixProfiles, q, qs) -> parentPath(qs, S :: d, atColumn(p, d, bs, path, rows) :: path) ->
+    copiesRun((d :: bs) :: p, n, 0, (S :: d) :: tail, qs, q, z) ->
+    returns2(expandPadded, ((S :: d) :: tail) :: q, n, z)
+proof
+  intro d bs p path rows q qs tail k n z zero made lower copied
+  cases zero as [x rest]
+  { rewrite rest in copied rewrite rest evaluate }
+  { cases rest as [mode eq found] rewrite eq in copied rewrite eq evaluate }
+qed
+
+theorem copying_at_the_higher_parent :
+  forall e a q qs anc next n z root rows. returns1(matrixProfiles, q, qs) ->
+    parentPath(qs, e, anc) -> returns3(matrixAncestors, anc, 1, a, (root :: rows) :: next) ->
+    copiesRun(root, n, 1, [e, a], qs, q, z) -> returns2(expandPadded, [e, a] :: q, n, z)
+proof
+  intro e a q qs anc next n z root rows made lower higher copied
+  cases a_tree_is_a_pair_or_not[anc] as [r path pair]
+  { rewrite pair in lower rewrite pair in higher evaluate }
+  { evaluate }
+qed

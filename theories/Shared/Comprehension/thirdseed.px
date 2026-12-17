@@ -1,0 +1,63 @@
+import graftmatrix
+
+theorem the_matrix_accessible_part_accepts_total_branches :
+  forall t. tableLaws(t) -> matrixProgress(t, forEach(matrixAcc()))
+proof
+  intro t laws z children cases laws as [logic project]
+  cases universal_over_a_class[t, matrixAcc(), z] laws as [get put]
+  apply put intro i
+  cases the_accessible_part_is_closed_and_hereditary[t, 0, 0, matrixEdges(), i :: z] logic project
+    as [fold unfold]
+  apply fold intro y edge
+  cases the_edge_carries_its_copy_count laws edge as [n w shape number raw]
+  cases children[n] number as [u cut inside]
+  { have none : returns1(matrixStep, z :: n, Nil) { exists u exact h }
+    have impossible := evaluates_one_value raw none contradiction }
+  { cases evaluates_one_value raw cut as [same rest] rewrite shape rewrite same
+    cases universal_over_a_class[t, matrixAcc(), u] laws as [out back] exact (out inside)[n] }
+qed
+
+theorem all_printed_matrices_are_accessible :
+  forall t. classicalTable(t) -> tableLaws(t) ->
+    forall f k z. depicts(f, k, z) -> forall i. belongs(t, matrixAcc(), i :: z)
+proof
+  intro t classical laws f k z state
+  cases universal_over_a_class[t, matrixAcc(), z] laws as [out back]
+  have step := the_matrix_accessible_part_accepts_total_branches laws
+  exact out ((induction_on_printed_matrices classical laws step)[f, k, z] state)
+qed
+
+theorem the_third_seed_is_accessible :
+  forall t. classicalTable(t) -> tableLaws(t) -> seedAccessible(t, 2)
+proof
+  intro t classical laws z made
+  have seed : returns1(matrixSeed, 3, threeRowSeed()) { evaluate }
+  rewrite (evaluates_one_value made seed)
+  cases universal_over_a_class[t, matrixAcc(), threeRowSeed()] laws as [out back]
+  have step := the_matrix_accessible_part_accepts_total_branches laws
+  exact (out (induction_at_the_third_seed classical laws step))[2]
+qed
+
+theorem only_heights_four_and_above_remain :
+  forall t. classicalTable(t) -> tableLaws(t) ->
+    (forall n. tick(n) -> seedAccessible(t, S :: S :: S :: n)) -> belongs(t, matrixAcc(), Nil :: MatrixLimit)
+proof
+  intro t classical laws higher cases classical as [formed decide]
+  apply only_heights_three_and_above_remain laws formed
+  intro n number cases tick_cases number as [j same valid]
+  { rewrite h exact the_third_seed_is_accessible classical laws }
+  { rewrite same exact higher[j] valid }
+qed
+
+theorem recursion_through_the_third_seed :
+  comprehension() -> forall f. followsCuts(f) ->
+    stopsAt(f, threeRowSeed()) /\ (forall g k z. depicts(g, k, z) -> stopsAt(f, z))
+proof
+  intro model f step cases model as [t classical laws]
+  have along := recursion_over_accessible_raw_matrices laws step
+  have seed : returns1(matrixSeed, 3, threeRowSeed()) { evaluate }
+  split
+  { exact along[threeRowSeed(), 2] ((the_third_seed_is_accessible classical laws)[threeRowSeed()] seed) }
+  { intro g k z state
+    exact along[z, 0] (((all_printed_matrices_are_accessible classical laws)[g, k, z] state)[0]) }
+qed
