@@ -1,0 +1,164 @@
+import reflectionorder
+
+define atOrder(out, k, f, g, h) :=
+  exists r. returns2(relationAt, out, k, r) /\ related(r, f, g, h)
+
+theorem computing_the_next_relation :
+  forall out k r. returns2(relationAt, out, k, r) -> returns2(relationAt, out, S :: k, arrowRel(r, r))
+proof
+  intro out k r built evaluate
+qed
+
+theorem applying_an_operation_at_any_order :
+  forall k. tick(k) -> forall out f g h a b c. relation(out)
+    -> atOrder(out, S :: k, f, g, h) -> atOrder(out, k, a, b, c)
+    -> exists x y z. returns1(f, a, x) /\ returns1(g, b, y) /\ returns1(h, c, z) /\ atOrder(out, k, x, y, z)
+proof
+  intro k isK out f g h a b c valid ops args
+  cases (diagonals_work_at_every_finite_order[k] isK) valid as [base built formed closure]
+  cases ops as [higher made maps]
+  cases args as [lower found relatedArgs]
+  rewrite (evaluates_one_value made (computing_the_next_relation built)) in maps
+  rewrite (evaluates_one_value found built) in relatedArgs
+  cases (applying_related_programs formed maps) relatedArgs as [x y z one two three results]
+  exists x y z split { exact one } { split { exact two } { split { exact three }
+    { exists base split { exact built } { exact results } }
+  } }
+qed
+
+theorem promotion_preserves_every_output_relation :
+  forall k. tick(k) -> forall out. relation(out)
+    -> atOrder(out, S :: S :: k, promotion(k), promotion(k), promotion(k))
+proof
+  intro k isK out valid
+  cases (diagonals_work_at_every_finite_order[k] isK) valid as [base built formed closure]
+  exists arrowRel(arrowRel(base, base), arrowRel(base, base))
+  split { exact computing_the_next_relation (computing_the_next_relation built) }
+  { exact promotion_is_an_operation_two_orders_up formed closure }
+qed
+
+define promotionFamily(out, familyOp) :=
+  forall j. tick(j) -> exists t. returns1(familyOp, j, t) /\ atOrder(out, S :: S :: j, t, t, t)
+
+theorem promotion_starts_a_family :
+  forall out. relation(out) -> promotionFamily(out, promoteAt)
+proof
+  intro out valid j isJ
+  exists promotion(j) split { evaluate }
+  { exact (promotion_preserves_every_output_relation[j] isJ) valid }
+qed
+
+def leaveAlone = fun x -> x
+
+def rec climbAt = fun familyOp k j -> case k of
+  { S :: i -> climbAt familyOp i (S :: j) (familyOp j)
+  ; _ -> leaveAlone }
+
+theorem the_empty_tower_works_at_every_order :
+  forall j. tick(j) -> forall out. relation(out) -> atOrder(out, S :: j, leaveAlone, leaveAlone, leaveAlone)
+proof
+  intro j isJ out valid
+  cases (diagonals_work_at_every_finite_order[j] isJ) valid as [base made formed closure]
+  exists arrowRel(base, base) split { exact computing_the_next_relation made }
+  { apply programs_preserving_related_inputs_are_related formed formed
+    intro a b c args
+    exists a b c split { evaluate } { split { evaluate } { split { evaluate } { exact args } } }
+  }
+qed
+
+theorem the_same_operation_gives_the_same_result :
+  forall j. tick(j) -> forall out f a. relation(out) -> atOrder(out, S :: j, f, f, f)
+    -> atOrder(out, j, a, a, a) -> exists b. returns1(f, a, b) /\ atOrder(out, j, b, b, b)
+proof
+  intro j isJ out f a valid op arg
+  cases (applying_an_operation_at_any_order[j] isJ) valid op arg as [x y z one two three results]
+  rewrite (evaluates_one_value two one) in results
+  rewrite (evaluates_one_value three one) in results
+  exists x split { exact one } { exact results }
+qed
+
+theorem adding_a_promotion_at_the_bottom_of_a_tower :
+  forall familyOp i j t a b.
+    returns3(climbAt, familyOp, i, S :: j, t) -> returns1(familyOp, j, a) -> returns1(t, a, b)
+    -> returns3(climbAt, familyOp, S :: i, j, b)
+proof
+  intro familyOp i j t a b made built ran
+  cases built as [k first] symex first depth 1
+  cases ran as [l second] symex second depth 1 evaluate
+qed
+
+theorem towers_of_arbitrary_height_start_at_any_order :
+  forall k. tick(k) -> forall out familyOp j. relation(out) -> promotionFamily(out, familyOp) -> tick(j)
+    -> exists t. returns3(climbAt, familyOp, k, j, t) /\ atOrder(out, S :: S :: j, t, t, t)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro isK out familyOp j valid ops isJ
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    exists leaveAlone split { evaluate }
+    { exact (the_empty_tower_works_at_every_order[S :: j] (next_tick isJ)) valid }
+  }
+  { intro isK out familyOp j valid ops isJ
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) valid ops (next_tick isJ) as [top made higher]
+    cases ops[j] isJ as [bottom built lower]
+    cases (the_same_operation_gives_the_same_result[S :: S :: j] (next_tick (next_tick isJ))) valid higher lower
+      as [result ran next]
+    exists result split { exact adding_a_promotion_at_the_bottom_of_a_tower made built ran }
+    { exact next }
+  }
+qed
+
+theorem choosing_an_operation_by_the_final_input :
+  forall j. tick(j) -> forall out rows. relation(out)
+    -> (forall i. tick(i) -> exists t. returns1(rows, i, t) /\ atOrder(out, j, t, t, t))
+    -> atOrder(out, j, diagonalAt(j, rows), diagonalAt(j, rows), diagonalAt(j, rows))
+proof
+  intro j isJ out rows valid each
+  cases (diagonals_work_at_every_finite_order[j] isJ) valid as [base built formed closure]
+  exists base split { exact built }
+  { apply closure intro i isI
+    cases each[i] isI as [op made rel generated maps]
+    rewrite (evaluates_one_value generated built) in maps
+    exists op op op split { exact made } { split { exact made } { split { exact made } { exact maps } } }
+  }
+qed
+
+def towerAt = fun familyOp j ->
+  let rows = Clo [familyOp, j] (App (App (App (Quote climbAt) (Var 1)) (Var 0)) (Var 2)) in
+  Clo [diagonalCall, (S :: S :: j) :: rows] (App (App (Var 1) (Var 2)) (Var 0))
+
+def towerLift = fun familyOp -> Clo [familyOp] (App (App (Quote towerAt) (Var 1)) (Var 0))
+notation towerRows(ops, j) := Clo [ops, j] code[i, ops, j](climbAt ops i j)
+notation towers(ops) := Clo [ops] code[j, ops](towerAt ops j)
+
+theorem a_diagonal_of_towers_is_another_family :
+  forall out ops. relation(out) -> promotionFamily(out, ops) -> promotionFamily(out, towers(ops))
+proof
+  intro out ops valid familyOps j isJ
+  exists diagonalAt(S :: S :: j, towerRows(ops, j)) split { evaluate }
+  { apply (choosing_an_operation_by_the_final_input[S :: S :: j] (next_tick (next_tick isJ))) valid
+    intro i isI
+    cases (towers_of_arbitrary_height_start_at_any_order[i] isI) valid familyOps isJ as [op made maps]
+    exists op split { evaluate } { exact maps }
+  }
+qed
+
+theorem tower_promotion_can_itself_be_iterated :
+  forall m. tick(m) -> forall out. relation(out) -> exists ops.
+    returns3(buildStages, towerLift, promoteAt, m, ops) /\ promotionFamily(out, ops)
+proof
+  intro m
+  induction m as tag rest forTag ih
+  { intro isM out valid
+    cases isM as [fuel test] symex test depth 5 opaque isNumber
+    exists promoteAt split { evaluate } { exact promotion_starts_a_family valid }
+  }
+  { intro isM out valid
+    cases isM as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) valid as [ops made maps]
+    exists towers(ops) split { evaluate } { exact a_diagonal_of_towers_is_another_family valid maps }
+  }
+qed

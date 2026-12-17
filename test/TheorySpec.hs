@@ -1016,6 +1016,8 @@ tests =
             "the_second_diagonal_beats_omega_to_the_double_omega"
         , rests theories "theories/Shared/BusyBeaver/reflectionorder.px"
             "promotion_is_an_operation_two_orders_up"
+        , rests theories "theories/Shared/BusyBeaver/reflectiontower.px"
+            "tower_promotion_can_itself_be_iterated"
         , testCase "the diagonal can itself start a progression" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectionlimit.px"
             let call = Recheck.answer budget
