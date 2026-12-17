@@ -89,8 +89,11 @@ qed
 define printedUpToThree(q) :=
   forest3(q) \/ (exists f k. depicts(f, k, q)) \/ (exists p. returns2(trimMatrix, 0, p, q))
 
-theorem trimming_a_three_row_forest :
-  forall p. forest3(p) -> exists q. normalized(p, q) /\ printedUpToThree(q)
+define trimOutcome3(p, q) :=
+  p = q \/ (exists f k. depicts(f, k, q)) \/ (exists v. returns2(trimMatrix, 0, v, q))
+
+theorem trimming_preserves_the_matrix_or_loses_a_row :
+  forall p. forest3(p) -> exists q. normalized(p, q) /\ trimOutcome3(p, q)
 proof
   intro p state cases state as [f valid made]
   have empty : views3(Nil, Nil, Nil) {
@@ -99,7 +102,7 @@ proof
   rewrite (evaluates_one_value full made) in view
   cases view as [intact wide short height]
   cases height as [m ran]
-  { exists p split { exists 3 split { exists m exact ran } { exact intact } } { left exact state } }
+  { exists p split { exists 3 split { exists m exact ran } { exact intact } } { left reflexivity } }
   { cases erasing_all_rows_preserves_the_empty_columns[p] as [q trim ok]
     exists q split { exists 0 split { exists m exact ran } { exact trim } }
       { right right exists p exact trim } }
@@ -107,6 +110,17 @@ proof
       { right left exists g 1 split { exact good } { exact one } } }
   { exists y split { exists 2 split { exists m exact ran } { exact wide } }
       { right left exists g 2 split { exact good } { exact two } } }
+qed
+
+theorem trimming_a_three_row_forest :
+  forall p. forest3(p) -> exists q. normalized(p, q) /\ printedUpToThree(q)
+proof
+  intro p state cases trimming_preserves_the_matrix_or_loses_a_row state as [q norm result]
+  exists q split { exact norm }
+  { cases result as [x y rest]
+    { rewrite result1 in state left exact state }
+    { right left exists x y exact rest }
+    { right right exists x y exact rest } }
 qed
 
 theorem a_third_row_cut_repaints_then_trims :
