@@ -1080,6 +1080,8 @@ tests =
             "every_nil_tree_occurs_after_every_position"
         , rests theories "theories/Shared/BusyBeaver/rankrecursion.px"
             "induction_yields_a_rank_extension"
+        , rests theories "theories/Shared/BusyBeaver/gammashapes.px"
+            "each_tower_block_occurs_in_every_larger_block_after_every_position"
         , rests theories "theories/Shared/BusyBeaver/gammaranks.px"
             "the_second_veblen_tower_gives_a_rank_extension"
         , rests theories "theories/Shared/BusyBeaver/gammaclock.px"

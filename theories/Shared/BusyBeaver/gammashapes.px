@@ -1,0 +1,108 @@
+import rankrecursion
+import ../Ordinals/towers
+
+define usesNil(m) := forall a. returns1(m, a, True) -> builtFrom(Nil, a)
+
+theorem the_epsilon_zero_notations_use_only_nil : usesNil(isOrdinal)
+proof
+  intro a
+  induction a as head tail forHead forTail
+  { intro inside
+    cases inside as [cost ran] symex ran depth 5 opaque isOrdinal evaluate
+  }
+  { intro inside
+    cases the_parts_of_an_ordinal inside as [top rest bounds]
+    have first := forHead top
+    have second := forTail rest
+    evaluate
+  }
+qed
+
+theorem taking_veblen_terms_preserves_the_alphabet :
+  forall m l. anOrder(m, l) -> linearOn(m, l) -> usesNil(m) -> usesNil(phiTerms(m, l))
+proof
+  intro m l order linear allowed
+  have terms : forall t.
+    (returns1(phiMember(m, l), t, True) -> builtFrom(Nil, t)) /\
+    (descends(phiMember(m, l), phiOrd(m, l), t) -> builtFrom(Nil, t)) {
+    intro t
+    induction t as head tail forHead forTail
+    { split
+      { intro inside cases inside as [cost ran] symex ran depth 8 opaque phiIn }
+      { intro inside cases inside as [cost ran] symex ran depth 8 opaque isDescending evaluate }
+    }
+    { cases forHead as [principal list]
+      cases forTail as [other suffix]
+      split
+      { intro inside
+        cases the_parts_of_a_principal_term inside as [index arg fixed]
+        have first := allowed index
+        have second := suffix arg
+        evaluate
+      }
+      { intro inside
+        cases the_parts_of_a_descending_list inside as [top rest smaller]
+        have first := principal top
+        have second := suffix rest
+        evaluate
+      }
+    }
+  }
+  intro a isIn
+  cases terms[a] as [principal list]
+  exact list ((isDescending_answers_as_lists_of (the_principal_terms_are_an_order order linear)) isIn)
+qed
+
+theorem every_veblen_tower_uses_only_nil :
+  forall h. tick(h) -> forall m l. returns2(phiTowerOf, [isOrdinal, precedes], h, [m, l]) -> usesNil(m)
+proof
+  intro h
+  induction h as tag rest forTag ih
+  { intro isH m l made
+    cases isH as [cost ran] symex ran depth 5 opaque isNumber
+    have computed : returns2(phiTowerOf, [isOrdinal, precedes], 0, [isOrdinal, precedes]) { evaluate }
+    cases evaluates_one_value made computed as [domain compare]
+    rewrite domain exact the_epsilon_zero_notations_use_only_nil
+  }
+  { intro isH m l made
+    cases isH as [cost ran] symex ran depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases every_tower_over_the_notations_below_epsilon_zero_is_a_linear_order[rest]
+      as [base compare computed ordered linear]
+    cases evaluates_one_value made (a_tower_one_higher_is_the_terms_over_it computed) as [domain same]
+    rewrite domain exact taking_veblen_terms_preserves_the_alphabet ordered linear ((ih prior) computed)
+  }
+qed
+
+theorem every_tower_member_occurs_after_every_position :
+  forall h m l a k. tick(h) -> returns2(phiTowerOf, [isOrdinal, precedes], h, [m, l]) ->
+    returns1(m, a, True) -> tick(k) ->
+    exists i. tick(i) /\ before(k, i) /\ returns1(rankCandidate, i, a)
+proof
+  intro h m l a k isH made inside isK
+  exact every_nil_tree_occurs_after_every_position (((every_veblen_tower_uses_only_nil isH) made) inside) isK
+qed
+
+theorem each_tower_block_occurs_in_every_larger_block_after_every_position :
+  forall h m l a k. tick(h) -> returns2(phiTowerOf, [isOrdinal, precedes], h, [m, l]) ->
+    returns1(m, a, True) -> tick(k) ->
+    exists i. tick(i) /\ before(k, i) /\
+      returns1(filteredRows(m, l, m), i, blockBelow(m, l, a)) /\
+      (forall b. returns2(l, a, b, True) ->
+        returns1(filteredRows(m, l, candidatesBelow(m, l, b)), i, blockBelow(m, l, a)))
+proof
+  intro h m l a k isH made inside isK
+  cases every_tower_member_occurs_after_every_position isH made inside isK as [i isI after candidate]
+  exists i split { exact isI } { split { exact after }
+    { split
+      { exact a_selected_row_returns_the_smaller_block[m, l, m, i, a] candidate inside }
+      { intro b smaller
+        have yes : returns1(candidatesBelow(m, l, b), a, True) {
+          cases inside as [cost ran] symex ran depth 1
+          cases smaller as [time cmp] symex cmp depth 1
+          symex cmp1 depth 1 evaluate
+        }
+        exact a_selected_row_returns_the_smaller_block[m, l, candidatesBelow(m, l, b), i, a] candidate yes
+      }
+    } }
+qed
