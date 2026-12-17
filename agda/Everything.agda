@@ -56,7 +56,9 @@ import Shared.Accessibility.Signed
 import Shared.Accessibility.Walk
 import Shared.Agreement.Accessibility
 import Shared.Agreement.Agreement
+import Shared.Agreement.Comprehension
 import Shared.Agreement.SpareAgreement
+import Shared.Comprehension.Names
 import Shared.Denotation.DenoteAgreement
 import Shared.Denotation.DenoteCantor
 import Shared.Denotation.DenoteEpsilon

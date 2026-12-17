@@ -362,6 +362,15 @@ tests =
                 `Imp` (All "yes" . All "no")
                   (applies (bound I2) (bound I1) "True" `Imp` applies (bound I2) (bound IZ) "True")
         ]
+    , sharing "class comprehension" $ \theories ->
+        [ rests theories "theories/Shared/Comprehension/classes.px" "excluded_middle_for_halting"
+        , testCase "the comprehension premise agrees with Agda" $ do
+            classes <- theories "theories/Shared/Comprehension/classes.px"
+            replay classes
+            case lookup "excluded_middle_for_halting" classes.proved of
+              Just th | Imp premise _ <- th.concl -> AgdaSpec.comprehension premise
+              _ -> assertFailure "missing comprehension premise"
+        ]
     , sharing "accessibility" $ \theories ->
         [ rests theories "theories/Shared/Accessibility/accessibility.px" "children_of_accessible_nodes_are_accessible"
         , rests theories "theories/Shared/Accessibility/traps.px" "a_self_loop_is_inaccessible"

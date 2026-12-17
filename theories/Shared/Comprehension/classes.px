@@ -1,0 +1,122 @@
+import ../Evaluation/evaluation
+
+define belongs(t, a, x) := (a :: x) in t at 0
+notation section(d, p, s) := Class :: d :: p :: s
+define reads(t, d, p, x, s) := belongs(t, section(d, p, s), x)
+
+define arithmeticClasses(t, d) :=
+  (forall x s. not reads(t, d, Empty, x, s))
+  /\ (forall x a s.
+       (reads(t, d, Head, x, a :: s) -> belongs(t, a, x))
+       /\ (belongs(t, a, x) -> reads(t, d, Head, x, a :: s)))
+  /\ (forall p x a s.
+       (reads(t, d, Skip :: p, x, a :: s) -> reads(t, d, p, x, s))
+       /\ (reads(t, d, p, x, s) -> reads(t, d, Skip :: p, x, a :: s)))
+  /\ (forall f p x s.
+       (reads(t, d, Pull :: f :: p, x, s) -> exists y. returns1(f, x, y) /\ reads(t, d, p, y, s))
+       /\ ((exists y. returns1(f, x, y) /\ reads(t, d, p, y, s)) -> reads(t, d, Pull :: f :: p, x, s)))
+  /\ (forall p q x s.
+       (reads(t, d, If :: p :: q, x, s) -> reads(t, d, p, x, s) -> reads(t, d, q, x, s))
+       /\ ((reads(t, d, p, x, s) -> reads(t, d, q, x, s)) -> reads(t, d, If :: p :: q, x, s)))
+  /\ (forall p x s.
+       (reads(t, d, Objects :: p, x, s) -> forall y. reads(t, d, p, y :: x, s))
+       /\ ((forall y. reads(t, d, p, y :: x, s)) -> reads(t, d, Objects :: p, x, s)))
+
+define projectsClasses(t, d, e) :=
+  forall p x s.
+    (reads(t, d, Classes :: p, x, s) -> forall a. reads(t, e, p, x, a :: s))
+    /\ ((forall a. reads(t, e, p, x, a :: s)) -> reads(t, d, Classes :: p, x, s))
+
+define classicalTable(t) :=
+  t type at 0 /\ (forall a x. belongs(t, a, x) \/ not belongs(t, a, x))
+
+define comprehension() := exists t.
+  classicalTable(t) /\ arithmeticClasses(t, 0) /\ projectsClasses(t, 0, 0)
+
+notation negated(p) := If :: p :: Empty
+notation allObjects() := If :: Empty :: Empty
+
+theorem a_section_has_a_complement :
+  forall t d p x s. arithmeticClasses(t, d) ->
+    (reads(t, d, negated(p), x, s) -> not reads(t, d, p, x, s))
+    /\ (not reads(t, d, p, x, s) -> reads(t, d, negated(p), x, s))
+proof
+  intro t d p x s logic
+  cases logic as [empty headTest skip pull arrow objects]
+  cases arrow[p, Empty, x, s] as [out back]
+  split { intro yes no exact empty[x, s] (out yes no) }
+  { intro no apply back intro yes contradiction }
+qed
+
+theorem a_class_of_returning_inputs :
+  forall t d f x s. arithmeticClasses(t, d) ->
+    (reads(t, d, Pull :: f :: allObjects(), x, s) -> exists y. returns1(f, x, y))
+    /\ ((exists y. returns1(f, x, y)) -> reads(t, d, Pull :: f :: allObjects(), x, s))
+proof
+  intro t d f x s logic
+  cases logic as [empty headTest skip pull arrow objects]
+  cases pull[f, allObjects(), x, s] as [out back]
+  split
+  { intro yes cases out yes as [y ran held] exists y exact ran }
+  { intro yes cases yes as [y ran]
+    apply back exists y split { exact ran }
+    { cases arrow[Empty, Empty, y, s] as [use make]
+      apply make intro h exact h }
+  }
+qed
+
+theorem every_named_class_has_a_complement :
+  forall t d a. arithmeticClasses(t, d) -> exists b. forall x.
+    (belongs(t, b, x) -> not belongs(t, a, x))
+    /\ (not belongs(t, a, x) -> belongs(t, b, x))
+proof
+  intro t d a logic
+  cases logic as [empty headTest skip pull arrow objects]
+  exists section(d, negated(Head), [a])
+  intro x
+  cases headTest[x, a, Nil] as [out back]
+  cases a_section_has_a_complement[t, d, Head, x, [a]] logic as [away inside]
+  split { intro yes no exact away yes (back no) }
+  { intro no apply inside intro yes exact no (out yes) }
+qed
+
+theorem the_names_cannot_be_read_as_data :
+  forall t d. arithmeticClasses(t, d) ->
+    not (exists a. forall x. (belongs(t, a, x) -> belongs(t, x, x))
+                           /\ (belongs(t, x, x) -> belongs(t, a, x)))
+proof
+  intro t d logic exposed
+  cases exposed as [a diag]
+  cases every_named_class_has_a_complement[t, d, a] logic as [b complement]
+  cases diag[b] as [enter leave]
+  cases complement[b] as [disjoint complete]
+  have no : not belongs(t, a, b) { intro yes exact disjoint (enter yes) yes }
+  exact no (leave (complete no))
+qed
+
+theorem even_partial_lookup_of_the_diagonal_is_impossible :
+  forall t d. arithmeticClasses(t, d) ->
+    not (exists f. forall x. ((exists y. returns1(f, x, y)) -> belongs(t, x, x))
+                            /\ (belongs(t, x, x) -> exists y. returns1(f, x, y)))
+proof
+  intro t d logic observer
+  cases observer as [f diagonal]
+  apply the_names_cannot_be_read_as_data[t, d] logic
+  exists section(d, Pull :: f :: allObjects(), Nil)
+  intro x
+  cases a_class_of_returning_inputs[t, d, f, x, Nil] logic as [out back]
+  cases diagonal[x] as [read write]
+  split { intro yes exact read (out yes) } { intro yes exact back (write yes) }
+qed
+
+theorem excluded_middle_for_halting :
+  comprehension() -> forall f x. (exists y. returns1(f, x, y)) \/ not (exists y. returns1(f, x, y))
+proof
+  intro model f x
+  cases model as [t classical logic project]
+  cases classical as [formed decide]
+  cases a_class_of_returning_inputs[t, 0, f, x, Nil] logic as [out back]
+  cases decide[section(0, Pull :: f :: allObjects(), Nil), x]
+  { left exact out h }
+  { right intro ran exact h (back ran) }
+qed
