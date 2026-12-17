@@ -1,0 +1,76 @@
+import gammaranks
+import powerclock
+
+def runGamma = fun h task n -> runExtension (gammaRanks h :: 0) task n
+
+define gammaAt(h) := forall n p q u. tick(n) -> related(numberMaps(), p, q, u)
+  -> exists x y. clockResult(runGamma, h, n, p, q, u, x, y)
+
+theorem each_gamma_block_gives_a_clock :
+  forall h. gammaBlock(h) -> gammaAt(h)
+proof
+  intro h block n p q u isN args
+  cases block as [v made valid]
+  cases every_rank_extension_compiles_searches_and_beats_its_benchmark valid first_tick isN args
+    as [lo hi small fast slow isLo isHi lt]
+  exists lo hi split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact isLo } { split { exact isHi } { exact lt } } }
+  } }
+qed
+
+theorem clocks_at_the_first_three_gamma_stages : gammaAt(0) /\ gammaAt(1) /\ gammaAt(2)
+proof
+  split { exact each_gamma_block_gives_a_clock the_tower_over_epsilon_zero_gives_a_rank_extension }
+  { split { exact each_gamma_block_gives_a_clock the_first_veblen_tower_gives_a_rank_extension }
+    { exact each_gamma_block_gives_a_clock the_second_veblen_tower_gives_a_rank_extension } }
+qed
+
+def gammaBound = fun n -> runGamma n (finiteMaker :: firstScore) n
+def gammaClock = fun n ->
+  runGamma n (numericFork :: Clo [firstScore] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+def gammaSearch = fun n ->
+  runGamma n (numericSearch :: Clo [firstScore] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+
+define everyGammaBlock() := forall h. tick(h) -> gammaBlock(h)
+
+theorem induction_at_all_heights_suffices_for_the_gamma_blocks :
+  (forall h. tick(h) -> towerInduction(h)) -> everyGammaBlock()
+proof
+  intro everyHeight h isH
+  exact a_tower_with_induction_supplies_a_rank_extension (everyHeight isH)
+qed
+
+theorem the_gamma_diagonal_from_the_blocks :
+  everyGammaBlock() -> beatsWithSearch(gammaBound, gammaClock, gammaSearch)
+proof
+  intro blocks n isN
+  cases (each_gamma_block_gives_a_clock (blocks isN)) isN successor_and_its_record_start_the_comparison
+    as [lo hi small fast slow isLo isHi lt]
+  exists lo hi split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact isLo } { split { exact isHi } { exact lt } } }
+  } }
+qed
+
+theorem the_gamma_blocks_form_a_series :
+  everyGammaBlock() -> rankSeries(gammaRanks)
+proof
+  intro blocks i isI
+  cases blocks isI as [v made valid]
+  exact spelling_out_a_rank_row made valid
+qed
+
+def afterGamma = fun extra task n -> runExtension (sumRanks gammaRanks :: extra) task n
+
+theorem compilation_after_the_sum_of_gamma_blocks :
+  everyGammaBlock() -> forall extra n p q u. tick(extra) -> tick(n) -> related(numberMaps(), p, q, u)
+    -> exists x y. clockResult(afterGamma, extra, n, p, q, u, x, y)
+proof
+  intro blocks extra n p q u count isN args
+  cases a_countable_sum_of_rank_extensions_is_a_rank_extension (the_gamma_blocks_form_a_series blocks)
+    as [made valid]
+  cases every_rank_extension_compiles_searches_and_beats_its_benchmark valid count isN args
+    as [lo hi small fast slow isLo isHi lt]
+  exists lo hi split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact isLo } { split { exact isHi } { exact lt } } }
+  } }
+qed

@@ -1082,6 +1082,40 @@ tests =
             "induction_yields_a_rank_extension"
         , rests theories "theories/Shared/BusyBeaver/gammaranks.px"
             "the_second_veblen_tower_gives_a_rank_extension"
+        , rests theories "theories/Shared/BusyBeaver/gammaclock.px"
+            "compilation_after_the_sum_of_gamma_blocks"
+        , testCase "gamma clocks choose exactly the rows in the order" $ do
+            driver <- theories "theories/Shared/BusyBeaver/gammaclock.px"
+            let call f x = either (Left . show) Right (Recheck.answer budget f x)
+                program name = driver.context.globals Map.! name
+                row h i = do
+                  phi <- call (program "phiTowerOf") (list [program "isOrdinal", program "precedes"])
+                  order <- call phi (numeral h)
+                  case order of
+                    m :. l :. Nil -> do
+                      next <- call (program "rankRow") (program "rankRow" :. m :. l :. m)
+                      (/= program "oneJump") <$> call next (numeral i)
+                    _ -> Left "missing tower order"
+                nest n = iterate (\t -> t :. Nil) Nil !! n
+            forM_ [(0,0), (4,1), (17,2), (94,3)] $ \(i,height) ->
+              call (program "rankCandidate") (numeral i) @?= Right (nest height)
+            traverse (\h -> traverse (row h) [0,4,17,94]) [0..2] @?=
+              Right [[True,True,True,True], [True,False,True,True], [True,False,True,False]]
+        , testCase "gamma clocks run searches at each proved height and on the diagonal" $ do
+            driver <- theories "theories/Shared/BusyBeaver/gammaclock.px"
+            let call = Recheck.answer budget
+                program name = driver.context.globals Map.! name
+                run name h op = do
+                  entry <- call (program name) (numeral h)
+                  seed <- call (program "recordScore") (program "firstScore")
+                  f <- call entry (program op :. seed)
+                  call f Zero
+            forM_ ["numericFork", "numericSearch"] $ \op -> do
+              forM_ [0..2] $ \h -> run "runGamma" h op @?= Right (numeral 14)
+              forM_ [0,1] $ \j -> run "afterGamma" j op @?= Right (numeral 14)
+            call (program "gammaClock") Zero @?= Right (numeral 14)
+            call (program "gammaSearch") Zero @?= Right (numeral 14)
+            call (program "gammaBound") (numeral 1) @?= Right (numeral 3)
         , testCase "rank tower representation replays" $
             theories "theories/Shared/BusyBeaver/rankpredicate.px" >>= replay
         , rests theories "theories/Shared/BusyBeaver/powerclock.px"
@@ -1108,6 +1142,7 @@ tests =
             blocks <- theories "theories/Shared/BusyBeaver/blockclock.px"
             powers <- theories "theories/Shared/BusyBeaver/powerlimit.px"
             stacks <- theories "theories/Shared/BusyBeaver/ranktowerclock.px"
+            gamma <- theories "theories/Shared/BusyBeaver/gammaclock.px"
             let call = Recheck.answer budget
                 program name = driver.context.globals Map.! name
                 block = blocks.context.globals Map.! "blockBuilder"
@@ -1177,6 +1212,12 @@ tests =
                 expect "sum of towers" 7 project family
                 components [2] 16 family
               Left err -> assertFailure (show err)
+            forM_ [(0,128), (1,126), (2,126)] $ \(h,expected) ->
+              case call (gamma.context.globals Map.! "gammaRanks") (numeral h) of
+                Right v -> withFamily (power "extensionBuilder") (v :. Zero) $ \project family -> do
+                  expect (show h) 7 project family
+                  assertEqual (show (h,expected)) (Right (numeral expected)) (count [5] project family)
+                Left err -> assertFailure (show err)
         , testCase "rank tower searches and further jumps" $ do
             driver <- theories "theories/Shared/BusyBeaver/ranktowerclock.px"
             let call = Recheck.answer budget
