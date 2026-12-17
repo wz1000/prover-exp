@@ -1,6 +1,7 @@
 import certifiedtower
 import ../../Shared/BusyBeaver/veblenclock
 import ../../Shared/BusyBeaver/blockclock
+import ../../Shared/BusyBeaver/powerclock
 
 def recordedTicket = fun request -> case request of { h :: ps :: d ->
   let trial = Clo [h] (App (App (Quote underHypothesis) (Var 1)) (Var 0)) in
@@ -9,6 +10,25 @@ def recordedTicket = fun request -> case request of { h :: ps :: d ->
 
 def checkedVeblen = fun request k n -> runVeblen k (numericSearch :: recordedTicket request) n
 def checkedBlocks = fun request index n -> runBlocks index (numericSearch :: recordedTicket request) n
+def checkedExtension = fun request index n -> runExtension index (numericSearch :: recordedTicket request) n
+def checkedPowers = fun request n -> checkedExtension request (powerRequest n) n
+
+define compilesSeeds(run, index, n) := forall p q u. related(numberMaps(), p, q, u)
+  -> exists x y. clockResult(run, index, n, p, q, u, x, y)
+
+theorem a_successor_license_can_be_erased_from_any_compiled_search :
+  forall h ps d run index n. holdsHere(h) -> licensedUnder(h, firstScore, ps, d)
+    -> compilesSeeds(run, index, n) -> exists x y.
+      clockResult(run, index, n, firstScore, doubleLeaf(), doubleLeaf(), x, y)
+        /\ returns3(run, index, numericSearch :: certifiedSeed(h, ps, d), n, y)
+proof
+  intro h ps d run index n valid permit compiled
+  cases compiled (a_licensed_successor_gives_related_seeds valid permit) as [lo hi one two three isLo isHi lt]
+  cases compiled successor_and_its_record_start_the_comparison as [x y result]
+  cases result as [small fast rest]
+  rewrite (evaluates_one_value fast two) in result
+  exists x hi split { exact result } { exact three }
+qed
 
 theorem a_single_license_compiles_every_finite_veblen_rank :
   forall h ps d k n. holdsHere(h) -> licensedUnder(h, firstScore, ps, d) -> tick(k) -> tick(n)
@@ -16,13 +36,11 @@ theorem a_single_license_compiles_every_finite_veblen_rank :
       /\ returns3(checkedVeblen, h :: ps :: d, k, n, y)
 proof
   intro h ps d k n valid permit isK isN
-  cases all_finite_ranks_compile_searches_and_beat_their_benchmarks isK isN
-    (a_licensed_successor_gives_related_seeds valid permit) as [lo hi one two three isLo isHi lt]
-  cases all_finite_ranks_compile_searches_and_beat_their_benchmarks isK isN
-    successor_and_its_record_start_the_comparison as [x y result]
-  cases result as [small fast rest]
-  rewrite (evaluates_one_value fast two) in result
-  exists x hi split { exact result } { evaluate }
+  have compiled : compilesSeeds(runVeblen, k, n) {
+    intro p q u args exact all_finite_ranks_compile_searches_and_beat_their_benchmarks isK isN args
+  }
+  cases a_successor_license_can_be_erased_from_any_compiled_search valid permit compiled as [x y result ran]
+  exists x y split { exact result } { evaluate }
 qed
 
 theorem the_veblen_diagonal_erases_every_license_check :
@@ -43,13 +61,11 @@ theorem a_single_license_compiles_every_block_of_jumps :
         /\ returns3(checkedBlocks, h :: ps :: d, m :: k, n, y)
 proof
   intro h ps d m k n valid permit isM isK isN
-  cases blocks_of_jumps_compile_searches_and_beat_their_benchmarks isM isK isN
-    (a_licensed_successor_gives_related_seeds valid permit) as [lo hi one two three isLo isHi lt]
-  cases blocks_of_jumps_compile_searches_and_beat_their_benchmarks isM isK isN
-    successor_and_its_record_start_the_comparison as [x y result]
-  cases result as [small fast rest]
-  rewrite (evaluates_one_value fast two) in result
-  exists x hi split { exact result } { evaluate }
+  have compiled : compilesSeeds(runBlocks, m :: k, n) {
+    intro p q u args exact blocks_of_jumps_compile_searches_and_beat_their_benchmarks isM isK isN args
+  }
+  cases a_successor_license_can_be_erased_from_any_compiled_search valid permit compiled as [x y result ran]
+  exists x y split { exact result } { evaluate }
 qed
 
 theorem the_block_diagonal_erases_every_license_check :
@@ -61,4 +77,29 @@ proof
   cases a_single_license_compiles_every_block_of_jumps valid permit isN first_tick isN as [x y result checked]
   cases result as [small fast slow isX isY lt]
   exists y split { exact checked } { split { evaluate } { exact isY } }
+qed
+
+theorem a_single_license_compiles_every_rank_extension :
+  forall h ps d v extra n. holdsHere(h) -> licensedUnder(h, firstScore, ps, d)
+    -> rankExtension(v) -> tick(extra) -> tick(n) -> exists x y.
+      clockResult(runExtension, v :: extra, n, firstScore, doubleLeaf(), doubleLeaf(), x, y)
+        /\ returns3(checkedExtension, h :: ps :: d, v :: extra, n, y)
+proof
+  intro h ps d v extra n valid permit ext count isN
+  have compiled : compilesSeeds(runExtension, v :: extra, n) {
+    intro p q u args exact every_rank_extension_compiles_searches_and_beats_its_benchmark ext count isN args
+  }
+  cases a_successor_license_can_be_erased_from_any_compiled_search valid permit compiled as [x y result ran]
+  exists x y split { exact result } { evaluate }
+qed
+
+theorem the_power_diagonal_erases_every_license_check :
+  forall h ps d n. holdsHere(h) -> licensedUnder(h, firstScore, ps, d) -> tick(n)
+    -> exists y. returns2(checkedPowers, h :: ps :: d, n, y) /\ returns1(powerClock, n, y) /\ tick(y)
+proof
+  intro h ps d n valid permit isN
+  cases the_power_diagonal_supplies_an_extension isN as [v made ext]
+  cases a_single_license_compiles_every_rank_extension valid permit ext first_tick isN as [x y result checked]
+  cases result as [small fast slow isX isY lt]
+  exists y split { evaluate } { split { evaluate } { exact isY } }
 qed
