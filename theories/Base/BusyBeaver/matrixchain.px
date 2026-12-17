@@ -1,0 +1,98 @@
+import matrixsound
+import forestchain
+
+define rawExtension(u, a, b) := forall z w. matrixAt(a, z) -> matrixAt(b, w)
+  -> strictlyExtends(matrixStep, u, z, w)
+
+theorem a_raw_forest_step_is_strict :
+  forall u a i b. tick(i) -> returns1(forestCut, a :: i, [b]) -> rawExtension(u, a, b)
+proof
+  intro u a i b isI edge z w state child
+  cases matching_a_specific_forest_child state isI edge as [v next raw]
+  cases the_forest_matrix_is_computable child as [isB printed]
+  cases the_forest_matrix_is_computable next as [valid made]
+  rewrite (evaluates_one_value made printed) in raw
+  exact any_parent_strictly_extends_a_sound_child[matrixStep, u, z, i, w]
+    isI raw (every_matrix_in_the_forest_descent_is_sound[u, b, w] child)
+qed
+
+theorem raw_extensions_compose :
+  forall u a b c. ordinal(b) -> rawExtension(u, a, b) -> rawExtension(u, b, c) -> rawExtension(u, a, c)
+proof
+  intro u a b c isB first second z w start end
+  cases every_forest_is_represented (an_ordinal_is_a_forest isB) as [v middle]
+  exact successive_strict_extensions_compose
+    [checkBase, selectLevel, levelAtMost, assembleClaims, system(matrixStep, u), nodeBody(), z, v, w]
+    (first[z, v] start middle) (second[v, w] middle end)
+qed
+
+theorem raw_strictness_along_a_fixed_branch :
+  forall u j. tick(j) -> forall a i b. ordinal(a) -> tick(i) ->
+    returns3(stepsDown, a, S :: i, j, b) -> a = b \/ rawExtension(u, a, b)
+proof
+  intro u j induction j as tag rest forTag forRest
+  { intro isJ a i b isA isI ran
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    cases ran as [level call] symex call depth 4 opaque stepsDown
+    left reflexivity }
+  { intro isJ a i b isA isI
+    cases tick_cases isJ as [prev shape next]
+    { contradiction }
+    { cases shape as [isHead isTail]
+      rewrite isHead rewrite <- isTail in next
+      cases a_tree_is_a_pair_or_not[a] as [x xs pair]
+      { rewrite pair in isA rewrite pair
+        cases lowering_goes_below[S :: i, x :: xs] isA as [d lower isD under]
+        have cut := a_cut_in_a_forest_is_a_cantor_step_with_one_extra_copy lower
+        have above := a_raw_forest_step_is_strict[u, x :: xs, i, d] isI cut
+        cases stepsDown_returns[rest, d, S :: i] as [e after]
+        have whole : returns3(stepsDown, x :: xs, S :: i, S :: rest, e) { evaluate }
+        intro ran rewrite (evaluates_one_value whole ran) in after
+        right
+        cases (forRest next)[d, i, b] isD isI after
+        { rewrite <- h exact above }
+        { exact raw_extensions_compose[u, x :: xs, d, b] isD above h }
+      }
+      { have zero := the_only_atomic_ordinal_is_empty isA h
+        rewrite zero intro ran left exact evaluates_one_value (zero_stays_zero[S :: rest, S :: i]) ran }
+    }
+  }
+qed
+
+theorem the_raw_theories_strictly_increase_through_the_forests :
+  forall u a b. ordinal(a) -> ordinal(b) -> below(b, a) -> rawExtension(u, a, b)
+proof
+  intro u a b isA isB lt
+  cases a_fixed_copy_count_reaches_any_lesser_forest isA isB lt as [i isI j isJ steps]
+  cases (raw_strictness_along_a_fixed_branch[u, j] isJ)[a, i, b] isA isI steps
+  { rewrite h in lt exfalso exact nothing_is_below_itself[b] lt }
+  { exact h }
+qed
+
+theorem the_raw_two_row_seed_strictly_extends_every_cantor_stage :
+  forall u b w. ordinal(b) -> asMatrix(b, w) -> strictlyExtends(matrixStep, u, twoRowSeed(), w)
+proof
+  intro u b w isB written
+  cases a_single_branch_of_the_two_row_seed_lies_above_any_given_forest isB as [i a isI isA cut lt]
+  have step := a_raw_forest_step_is_strict[u, ForestLimit, i, a] isI cut
+  have rest := the_raw_theories_strictly_increase_through_the_forests[u, a, b] isA isB lt
+  cases the_first_two_seeds_are_in_the_descent as [first second]
+  have child : matrixAt(b, w) { right split { exact isB } { exact written } }
+  exact (raw_extensions_compose[u, ForestLimit, a, b] isA step rest)[twoRowSeed(), w] second child
+qed
+
+theorem the_limit_strictly_extends_every_represented_matrix :
+  forall u a z. matrixAt(a, z) -> strictlyExtends(matrixStep, u, MatrixLimit, z)
+proof
+  intro u a z state
+  cases the_first_two_raw_matrix_seeds_are_sound[u] as [one two]
+  have cut : returns1(matrixStep, MatrixLimit :: 1, [twoRowSeed()]) { evaluate }
+  have above := any_parent_strictly_extends_a_sound_child[matrixStep, u, MatrixLimit, 1, twoRowSeed()]
+    (next_tick first_tick) cut two
+  cases state as [top seed]
+  { rewrite seed exact above }
+  { exact successive_strict_extensions_compose
+      [checkBase, selectLevel, levelAtMost, assembleClaims, system(matrixStep, u), nodeBody(),
+       MatrixLimit, twoRowSeed(), z] above
+        (the_raw_two_row_seed_strictly_extends_every_cantor_stage[u, a, z] top seed) }
+qed
