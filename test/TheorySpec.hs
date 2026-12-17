@@ -1030,6 +1030,8 @@ tests =
             "the_product_of_diagonal_spaces_is_a_diagonal_space"
         , rests theories "theories/Shared/BusyBeaver/familyrelation.px"
             "family_transformations_are_represented_at_level_zero"
+        , rests theories "theories/Shared/BusyBeaver/diagonalspace.px"
+            "promotion_works_over_any_diagonal_space"
         , testCase "variable order towers choose their row at the final numeral" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectiondirect.px"
             let call = Recheck.answer budget

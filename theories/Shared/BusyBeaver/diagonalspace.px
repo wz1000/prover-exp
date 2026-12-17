@@ -1,0 +1,105 @@
+import indexedrelations
+import reflectiontower
+
+notation endos(r) := arrowRel(r, r)
+define realizesAt(r, a) := related(r, a, a, a)
+
+def numberDiagonal = fun rows -> Clo [diagonalCall, 0 :: rows] (App (App (Var 1) (Var 2)) (Var 0))
+
+theorem numerical_maps_are_a_diagonal_space :
+  forall out. relation(out) -> diagonalSpace(arrowRel(sameNumeral, out), numberDiagonal)
+proof
+  intro out valid
+  split { exact the_arrow_of_two_relations_is_a_relation equal_numerals_form_a_relation valid }
+  { intro f g h rows
+    exists diagonalAt(0, f) diagonalAt(0, g) diagonalAt(0, h)
+    split { evaluate } { split { evaluate } { split { evaluate }
+      { exact (the_numeric_diagonal_preserves_any_output_relation valid) rows }
+    } }
+  }
+qed
+
+def nextRelation = fun r -> Clo [r :: r] (App (App (Quote arrowType) (Var 1)) (Var 0))
+
+def underArgument = fun task x -> case task of { d :: rows ->
+  d (Clo [rows :: x] (App (App (Quote feedRow) (Var 1)) (Var 0))) }
+
+def underRows = fun d rows -> Clo [d :: rows] (App (App (Quote underArgument) (Var 1)) (Var 0))
+def nextDiagonal = fun d -> Clo [d] (App (App (Quote underRows) (Var 1)) (Var 0))
+
+notation onArguments(d, rows) := Clo [d :: rows] code[x, task](underArgument task x)
+notation underDiag(d) := Clo [d] code[rows, d](underRows d rows)
+
+theorem applying_a_diagonal_under_an_argument :
+  forall d f a x. returns1(d, along(f, a), x) -> returns1(onArguments(d, f), a, x)
+proof
+  intro d f a x made cases made as [fuel ran] symex ran depth 1 evaluate
+qed
+
+theorem endomorphisms_of_a_diagonal_space_form_a_diagonal_space :
+  forall r d. diagonalSpace(r, d) -> diagonalSpace(endos(r), underDiag(d))
+proof
+  intro r d space
+  cases space as [valid diag]
+  split { exact the_arrow_of_two_relations_is_a_relation valid valid }
+  { intro f g h rows
+    exists onArguments(d, f) onArguments(d, g) onArguments(d, h)
+    split { evaluate } { split { evaluate } { split { evaluate }
+      { apply programs_preserving_related_inputs_are_related valid valid
+        intro a b c args
+        have cols : relatedRows(r, along(f, a), along(g, b), along(h, c)) {
+          intro i isI
+          cases rows[i] isI as [one two three made built listed maps]
+          cases (applying_related_programs valid maps) args as [lo mid hi first second third results]
+          exists lo mid hi split { exact supplying_one_argument_to_a_row made first }
+          { split { exact supplying_one_argument_to_a_row built second }
+            { split { exact supplying_one_argument_to_a_row listed third } { exact results } }
+          }
+        }
+        cases diag cols as [p q t first second third results]
+        exists p q t split { exact applying_a_diagonal_under_an_argument first }
+        { split { exact applying_a_diagonal_under_an_argument second }
+          { split { exact applying_a_diagonal_under_an_argument third } { exact results } } }
+      }
+    } }
+  }
+qed
+
+def applyOrbit = fun task p -> case task of { d :: op ->
+  d (Clo [op, p] (App (App (App (Quote buildStages) (Var 1)) (Var 2)) (Var 0))) }
+
+def orbitMap = fun d op -> Clo [d :: op] (App (App (Quote applyOrbit) (Var 1)) (Var 0))
+
+notation orbitOf(d, op) := Clo [d :: op] code[p, task](applyOrbit task p)
+notation omegaAt(d) := Clo [d] code[op, d](orbitMap d op)
+
+theorem running_a_promoted_operation :
+  forall d op p z. returns1(d, orbit(op, p), z) -> returns1(orbitOf(d, op), p, z)
+proof
+  intro d op p z made cases made as [fuel ran] symex ran depth 1 evaluate
+qed
+
+theorem promotion_works_over_any_diagonal_space :
+  forall r d. diagonalSpace(r, d) -> realizesAt(endos(endos(r)), omegaAt(d))
+proof
+  intro r d space
+  cases space as [valid diag]
+  have higher := the_arrow_of_two_relations_is_a_relation valid valid
+  apply programs_preserving_related_inputs_are_related higher higher
+  intro f g h maps
+  exists orbitOf(d, f) orbitOf(d, g) orbitOf(d, h)
+  split { evaluate } { split { evaluate } { split { evaluate }
+    { apply programs_preserving_related_inputs_are_related valid valid
+      intro a b c args
+      have rows : relatedRows(r, orbit(f, a), orbit(g, b), orbit(h, c)) {
+        intro i isI
+        cases (iteration_preserves_related_arguments[i] isI) valid maps args as [lo mid hi one two three results]
+        exists lo mid hi split { evaluate } { split { evaluate } { split { evaluate } { exact results } } }
+      }
+      cases diag rows as [p q t first second third relatedOps]
+      exists p q t split { exact running_a_promoted_operation first }
+      { split { exact running_a_promoted_operation second } { split { exact running_a_promoted_operation third }
+        { exact relatedOps } } }
+    }
+  } }
+qed
