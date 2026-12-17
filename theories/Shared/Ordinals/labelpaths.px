@@ -1,0 +1,103 @@
+import labelhole
+import oneprofile
+
+define searches(k, path) := k = 1 \/ (forall a. exists s. returns3(matrixAncestors, path, 1, a, s))
+define position(k, p, ps, d, path) :=
+  returns1(matrixProfiles, p, ps) /\ parentPath(ps, d, path) /\ searches(k, path)
+
+define keepsPaths(ps, qs, d) := forall h path.
+  tick(h) -> before(h, S :: d) -> parentPath(ps, h, path) -> parentPath(qs, h, path)
+
+define columnFor(k, b, bs) := (k = 1 /\ bs = Nil) \/ (not (k = 1) /\ bs = [b])
+define rowFor(bs, path, rows) :=
+  (bs = Nil /\ rows = Nil) \/ (exists b s. bs = [b] /\ rows = [b :: s]
+    /\ returns3(matrixAncestors, path, 1, b, s))
+
+notation atColumn(p, d, bs, path, rows) := (((d :: bs) :: p) :: (d :: path) :: rows)
+
+theorem choosing_the_column :
+  forall k b. exists bs. columnFor(k, b, bs)
+proof
+  intro k b by_cases k = 1 as yes
+  { exists Nil left split { exact yes } { reflexivity } }
+  { exists [b] right split { exact yes } { reflexivity } }
+qed
+
+theorem a_profile_for_the_column :
+  forall k path b bs. searches(k, path) -> columnFor(k, b, bs) -> exists rows. rowFor(bs, path, rows)
+proof
+  intro k path b bs ready col cases col as [mode tail]
+  { exists Nil left split { exact tail } { reflexivity } }
+  { cases ready
+    { contradiction }
+    { cases ready1[b] as [s ran] exists [b :: s]
+      right exists b s split { exact tail } { split { reflexivity } { exact ran } } } }
+qed
+
+theorem printing_the_root_column :
+  forall b f k d p bs z. columnFor(k, b, bs) -> prints(f, k, S :: d, (d :: bs) :: p, z) ->
+    prints(crown(b, f), k, d, p, z)
+proof
+  intro b f k d p bs z col post cases col as [mode tail]
+  { rewrite tail in post rewrite mode in post rewrite mode evaluate }
+  { rewrite tail in post evaluate }
+qed
+
+theorem extending_the_search_path :
+  forall k p d b bs path rows. searches(k, path) -> columnFor(k, b, bs) -> rowFor(bs, path, rows) ->
+    searches(k, atColumn(p, d, bs, path, rows) :: path)
+proof
+  intro k p d b bs path rows ready col row cases ready
+  { left assumption }
+  { cases row as [v rest]
+    { cases col as [mode tail]
+      { left exact mode }
+      { rewrite tail in v contradiction } }
+    { cases rest as [s shape eq ran] rewrite eq right intro a
+      cases ready1[a] as [older prior]
+      cases less_always_returns[a, v] as [w tested]
+      by_cases w = True as yes
+      { rewrite yes in tested exists (atColumn(p, d, bs, path, [v :: s]) :: s) evaluate }
+      { exists older evaluate } } }
+qed
+
+theorem descending_into_a_root :
+  forall k p ps d path b bs rows. tick(d) -> position(k, p, ps, d, path) ->
+    columnFor(k, b, bs) -> rowFor(bs, path, rows) ->
+    position(k, (d :: bs) :: p, atColumn(p, d, bs, path, rows) :: ps, S :: d,
+      atColumn(p, d, bs, path, rows) :: path)
+proof
+  intro k p ps d path b bs rows number here col row cases here as [made found ready]
+  split
+  { cases row as [v rest]
+    { rewrite v rewrite rest evaluate }
+    { cases rest as [s shape eq ran] rewrite shape rewrite eq evaluate } }
+  { split { have higher := before_next number evaluate }
+    { exact extending_the_search_path[k, p, d, b, bs, path, rows] ready col row } }
+qed
+
+theorem one_column_preserves_shallower_paths :
+  forall p d bs path rows ps. tick(d) ->
+    keepsPaths(ps, atColumn(p, d, bs, path, rows) :: ps, d)
+proof
+  intro p d bs path rows ps number h prior valid small ran
+  cases less_always_returns[h, d] as [w tested]
+  by_cases w = True as yes
+  { rewrite yes in tested exfalso
+    cases before_a_successor valid number small as [m run]
+    { rewrite h in tested exact no_tick_precedes_itself number tested }
+    { have less : before(h, d) { exists m exact run }
+      exact no_tick_precedes_itself number (ticks_chain number number valid tested less) } }
+  { evaluate }
+qed
+
+theorem retaining_the_path_after_a_subtree :
+  forall p d bs path rows ps qs. tick(d) ->
+    keepsPaths(atColumn(p, d, bs, path, rows) :: ps, qs, S :: d) -> keepsPaths(ps, qs, d)
+proof
+  intro p d bs path rows ps qs number kept h prior valid small ran
+  have deeper := ticks_chain (next_tick (next_tick number)) valid (next_tick number)
+    small (before_next (next_tick number))
+  exact kept[h, prior] valid deeper
+    ((one_column_preserves_shallower_paths[p, d, bs, path, rows, ps] number)[h, prior] valid small ran)
+qed

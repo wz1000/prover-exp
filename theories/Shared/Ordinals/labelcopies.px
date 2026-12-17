@@ -1,0 +1,75 @@
+import labelblock
+
+define repeatable(f, k, d, root, qs) :=
+  forall i j top v acc. raised(i, j, d, top, d, v) ->
+    exists u. prints(f, k, v, acc, u) /\ blockRun(root, i, j, top, qs, acc, u)
+
+theorem the_selected_block_is_a_whole_subtree :
+  forall k d p ps path b bs rows f q qs. tick(d) -> position(k, p, ps, d, path) ->
+    columnFor(k, b, bs) -> rowFor(bs, path, rows) -> decorated(f) ->
+    prints(f, k, S :: d, (d :: bs) :: p, q) -> returns1(matrixProfiles, q, qs) ->
+    repeatable(crown(b, f), k, d, (d :: bs) :: p, qs)
+proof
+  intro k d p ps path b bs rows f q qs isD start col entry valid made computed
+  let r := atColumn(p, d, bs, path, rows)
+  have next := descending_into_a_root isD start col entry
+  cases (scanning_a_printed_forest valid)[k, S :: d, (d :: bs) :: p, r :: ps, r :: path]
+    (next_tick isD) next as [z zs printed built kept copy]
+  rewrite (evaluates_one_value printed made) in built
+  rewrite (evaluates_one_value built computed) in copy
+  intro i j top v acc up
+  have below : insideBlock(d, bs, p, S :: d, r :: path) {
+    split { exact isD } { split { exact before_next isD } { evaluate } } }
+  have begin := starting_at_the_selected_column[p, d, bs, path, rows, ps, i, j, top, v, acc] entry up
+  cases copy[d, bs, p, i, j, top, S :: v, acc, (v :: bs) :: acc] below
+    (children_have_the_same_shift up) begin as [u post out]
+  exists u split { exact printing_the_root_column col post } { exact out }
+qed
+
+define copiesRun(root, n, j, top, qs, q, z) :=
+  evaluates(Nil, App (App (App (App (App (App (Quote matrixCopies)
+    (Quote root)) (Quote n)) (Quote j)) (Quote top)) (Quote qs)) (Quote q), z)
+
+theorem row_zero_repeats_the_erased_subtree :
+  forall n f k d root qs top p q. tick(n) -> decorated(f) -> prints(f, k, d, p, q) ->
+    repeatable(f, k, d, root, qs) ->
+    exists g z. returns2(parallel, n, f, g) /\ decorated(g) /\ prints(g, k, d, p, z)
+      /\ copiesRun(root, n, 0, top, qs, q, z)
+proof
+  intro n induction n as tag i ihTag ih
+  { intro f k d root qs top p q number valid made repeat
+    cases number as [m test] symex test depth 5 opaque isNumber
+    exists f q split { evaluate } { split { exact valid } { split { exact made } { evaluate } } } }
+  { intro f k d root qs top p q number valid made repeat
+    have same : tag = S { cases number as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in number rewrite same
+    cases ih[f, k, d, root, qs, top, p, q] (previous_tick number) valid made repeat
+      as [g w built good printed older]
+    have flat : raised(S :: i, 0, d, top, d, d) { left split { reflexivity } { reflexivity } }
+    cases repeat[S :: i, 0, top, d, w] flat as [z post added]
+    exists joined(g, f) z split { evaluate }
+    { split { evaluate } { split { exact printing_a_sum printed post } { evaluate } } } }
+qed
+
+theorem row_one_repeats_with_the_depth_shift :
+  forall n f k d root qs e rest gap p q. tick(n) -> tick(d) -> tick(gap) ->
+    plus(gap, d, e) -> prints(f, k, d, p, q) -> repeatable(f, k, d, root, qs) ->
+    exists z. shifted(f, k, gap, n, d, p, z) /\ copiesRun(root, n, 1, e :: rest, qs, q, z)
+proof
+  intro n induction n as tag i ihTag ih
+  { intro f k d root qs e rest gap p q number isD size amount made repeat
+    cases number as [m test] symex test depth 5 opaque isNumber
+    exists q split { evaluate } { evaluate } }
+  { intro f k d root qs e rest gap p q number isD size amount made repeat
+    have same : tag = S { cases number as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in number rewrite same
+    cases ih[f, k, d, root, qs, e, rest, gap, p, q] (previous_tick number) isD size amount made repeat
+      as [w earlier older]
+    cases offsets_are_numbers number size isD as [v off nat]
+    have higher : raised(S :: i, 1, d, e :: rest, d, v) {
+      right exists e rest gap split { reflexivity } { split { reflexivity }
+        { split { exact number } { split { exact size }
+          { split { exact the_gap_is_the_matrix_difference isD size amount } { exact off } } } } } }
+    cases repeat[S :: i, 1, e :: rest, v, w] higher as [z post added]
+    exists z split { evaluate } { evaluate } }
+qed

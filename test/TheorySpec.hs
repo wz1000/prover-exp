@@ -1709,11 +1709,19 @@ tests =
             "starting_the_shift_one_copy_later"
         , rests theories "theories/Shared/Ordinals/labelhole.px"
             "nesting_produces_the_shifted_copies"
+        , rests theories "theories/Shared/Ordinals/labelpaths.px"
+            "retaining_the_path_after_a_subtree"
+        , rests theories "theories/Shared/Ordinals/labelblock.px"
+            "scanning_a_printed_forest"
+        , rests theories "theories/Shared/Ordinals/labelcopies.px"
+            "row_one_repeats_with_the_depth_shift"
         , rests theories "theories/Shared/Ordinals/graftcuts.px"
             "the_cut_which_grows_the_second_row_is_parallel"
         , testCase "labelled forest moves replay" $
             mapM_ (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px") >>= replay)
-              ["grafts", "labels", "grantbounds", "graftcuts", "labelprint", "labeltrim", "labelshift", "labelhole"]
+              ["grafts", "labels", "grantbounds", "graftcuts", "labelprint", "labeltrim", "labelshift", "labelhole"
+              , "labelpaths", "labelblock", "labelcopies"
+              ]
         , rests theories "theories/Shared/Ordinals/forestmatrix.px" "matching_a_specific_forest_child"
         , testCase "raw matrix descent replays" $
             mapM_ (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px") >>= replay)

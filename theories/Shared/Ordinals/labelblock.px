@@ -1,0 +1,168 @@
+import labelpaths
+
+define blockRun(root, i, j, top, ps, acc, z) :=
+  evaluates(Nil, App (App (App (App (App (App (Quote matrixBlock)
+    (Quote root)) (Quote i)) (Quote j)) (Quote top)) (Quote ps)) (Quote acc), z)
+
+define raised(i, j, h, top, d, v) :=
+  (j = 0 /\ v = d) \/ (exists e rest gap. j = 1 /\ top = e :: rest /\ tick(i)
+     /\ tick(gap) /\ returns2(matrixDifference, e, h, gap) /\ offset(i, gap, d, v))
+
+theorem children_have_the_same_shift :
+  forall i j h top d v. raised(i, j, h, top, d, v) -> raised(i, j, h, top, S :: d, S :: v)
+proof
+  intro i j h top d v up cases up as [x more]
+  { left split { exact x } { rewrite more reflexivity } }
+  { cases more as [rest gap row shape number size diff delta]
+    right exists x rest gap split { exact row } { split { exact shape }
+      { split { exact number } { split { exact size } { split { exact diff }
+        { exact shifting_the_next_depth number size delta } } } } } }
+qed
+
+theorem starting_at_the_selected_column :
+  forall p d bs path rows ps i j top v acc.
+    rowFor(bs, path, rows) -> raised(i, j, d, top, d, v) ->
+    blockRun((d :: bs) :: p, i, j, top, atColumn(p, d, bs, path, rows) :: ps, acc, (v :: bs) :: acc)
+proof
+  intro p d bs path rows ps i j top v acc entry up
+  cases up as [x more]
+  { rewrite x rewrite more cases entry as [b rest]
+    { rewrite b rewrite rest evaluate }
+    { cases rest as [s tail shape found] rewrite tail rewrite shape evaluate } }
+  { cases more as [rest gap row shape number size diff delta] rewrite row rewrite shape
+    cases entry as [b data]
+    { rewrite b rewrite data evaluate }
+    { cases data as [s tail list found] rewrite tail rewrite list evaluate } }
+qed
+
+define insideBlock(h, rs, prefix, d, path) :=
+  tick(h) /\ before(h, d) /\ returns2(onMatrixPath, (h :: rs) :: prefix, path, True)
+
+theorem deeper_columns_have_distinct_prefixes :
+  forall h d rs prefix bs p. tick(h) -> before(h, d) ->
+    not ((d :: bs) :: p = (h :: rs) :: prefix)
+proof
+  intro h d rs prefix bs p number deeper same cases same as [col rest]
+  rewrite col in deeper exact no_tick_precedes_itself number deeper
+qed
+
+theorem extending_the_selected_block :
+  forall p d bs path rows ps h rs prefix i j top v acc w.
+    rowFor(bs, path, rows) -> insideBlock(h, rs, prefix, d, path) ->
+    raised(i, j, h, top, d, v) ->
+    blockRun((h :: rs) :: prefix, i, j, top, ps, acc, w) ->
+    blockRun((h :: rs) :: prefix, i, j, top, atColumn(p, d, bs, path, rows) :: ps, acc, (v :: bs) :: w)
+proof
+  intro p d bs path rows ps h rs prefix i j top v acc w entry below up copied
+  cases below as [number deeper on]
+  have distinct := deeper_columns_have_distinct_prefixes[h, d, rs, prefix, bs, p] number deeper
+  cases up as [x more]
+  { rewrite x in copied rewrite x rewrite more cases entry as [b rest]
+    { rewrite b in distinct rewrite b rewrite rest evaluate }
+    { cases rest as [s tail shape found] rewrite tail in distinct rewrite tail rewrite shape evaluate } }
+  { cases more as [rest gap row shape count size diff delta]
+    rewrite row in copied rewrite shape in copied rewrite row rewrite shape
+    cases entry as [b data]
+    { rewrite b in distinct rewrite b rewrite data evaluate }
+    { cases data as [s tail list found] rewrite tail in distinct rewrite tail rewrite list evaluate } }
+qed
+
+theorem a_child_is_still_inside_the_block :
+  forall p d bs path rows h rs prefix. tick(d) -> insideBlock(h, rs, prefix, d, path) ->
+    insideBlock(h, rs, prefix, S :: d, atColumn(p, d, bs, path, rows) :: path)
+proof
+  intro p d bs path rows h rs prefix isD below cases below as [isH deeper on]
+  have distinct := deeper_columns_have_distinct_prefixes[h, d, rs, prefix, bs, p] isH deeper
+  split { exact isH } { split
+    { exact ticks_chain (next_tick isD) isH isD deeper (before_next isD) } { evaluate } }
+qed
+
+define copyThrough(f, k, d, path, ps, qs) :=
+  forall h rs prefix i j top v acc w. insideBlock(h, rs, prefix, d, path) ->
+    raised(i, j, h, top, d, v) -> blockRun((h :: rs) :: prefix, i, j, top, ps, acc, w) ->
+    exists u. prints(f, k, v, w, u) /\ blockRun((h :: rs) :: prefix, i, j, top, qs, acc, u)
+
+define sweep(f, k, d, p, ps, path) :=
+  exists z qs. prints(f, k, d, p, z) /\ returns1(matrixProfiles, z, qs)
+    /\ keepsPaths(ps, qs, d) /\ copyThrough(f, k, d, path, ps, qs)
+
+define scans(f) := decorated(f) -> forall k d p ps path.
+  tick(d) -> position(k, p, ps, d, path) -> sweep(f, k, d, p, ps, path)
+
+theorem past_a_subtree :
+  forall k p ps d path z qs. tick(d) -> position(k, p, ps, d, path) ->
+    returns1(matrixProfiles, z, qs) -> keepsPaths(ps, qs, d) -> position(k, z, qs, d, path)
+proof
+  intro k p ps d path z qs number start made kept cases start as [prior found ready]
+  split { exact made } { split { exact kept[d, path] number (before_next number) found } { exact ready } }
+qed
+
+theorem scanning_a_root :
+  forall b f. tick(b) -> decorated(f) -> scans(f) -> scans(crown(b, f))
+proof
+  intro b f isB isF ih valid k d p ps path number start
+  cases start as [prior found ready]
+  cases choosing_the_column[k, b] as [bs col]
+  cases a_profile_for_the_column ready col as [rows entry]
+  let r := atColumn(p, d, bs, path, rows)
+  have next := descending_into_a_root number start col entry
+  cases (ih isF)[k, S :: d, (d :: bs) :: p, r :: ps, r :: path] (next_tick number) next
+    as [z qs made computed kept copy]
+  exists z qs split { exact printing_the_root_column col made }
+  { split { exact computed } { split
+    { exact retaining_the_path_after_a_subtree number kept }
+    { intro h rs prefix i j top v acc w below up copied
+      have deeper := a_child_is_still_inside_the_block[p, d, bs, path, rows, h, rs, prefix] number below
+      have one := extending_the_selected_block[p, d, bs, path, rows, ps, h, rs, prefix, i, j, top, v, acc, w]
+        entry below up copied
+      cases copy[h, rs, prefix, i, j, top, S :: v, acc, (v :: bs) :: w] deeper
+        (children_have_the_same_shift up) one as [u post done]
+      exists u split { exact printing_the_root_column col post } { exact done } } } }
+qed
+
+theorem scanning_a_sum :
+  forall x y. decorated(x) -> decorated(y) -> scans(x) -> scans(y) -> scans(joined(x, y))
+proof
+  intro x y isX isY first last valid k d p ps path number start
+  cases (first isX)[k, d, p, ps, path] number start as [q qs pre built preserved leftCopy]
+  have next := past_a_subtree number start built preserved
+  cases (last isY)[k, d, q, qs, path] number next as [z zs post computed kept rightCopy]
+  exists z zs split { exact printing_a_sum pre post }
+  { split { exact computed } { split
+    { intro h prior isH smaller ran exact kept[h, prior] isH smaller (preserved[h, prior] isH smaller ran) }
+    { intro h rs prefix i j top v acc w below up copied
+      cases leftCopy[h, rs, prefix, i, j, top, v, acc, w] below up copied as [r l middle]
+      cases rightCopy[h, rs, prefix, i, j, top, v, acc, r] below up middle as [u rprint done]
+      exists u split { exact printing_a_sum l rprint } { exact done } } } }
+qed
+
+theorem scanning_a_printed_forest :
+  forall f. scans(f)
+proof
+  have all : forall f. scans(f) /\ (forall x y. f = x :: y -> scans(x) /\ scans(y)) {
+    intro f induction f as tag rest ihTag ih
+    { split
+      { intro valid cases decomposing_a_labelled_forest valid as [x y shape a b]
+        { rewrite h intro k d p ps path number start cases start as [made found ready]
+          exists p ps split { evaluate } { split { exact made } { split
+            { intro b prev isB lower ran exact ran }
+            { intro b rs r i j top v acc w below up copied
+              exists w split { evaluate } { exact copied } } } } }
+        { exfalso exact atom[Root, x :: y] shape }
+        { exfalso exact atom[Join, x :: y] shape } }
+      { intro x y shape exfalso exact atom[x, y] shape } }
+    { cases ihTag as [first leftChildren] cases ih as [last children]
+      split
+      { intro valid cases decomposing_a_labelled_forest valid as [x y shape a b]
+        { contradiction }
+        { cases shape as [label body] rewrite label in valid rewrite body in valid rewrite label rewrite body
+          cases children[x, y] body as [isX isY]
+          exact scanning_a_root a b isY valid }
+        { cases shape as [label body] rewrite label in valid rewrite body in valid rewrite label rewrite body
+          cases children[x, y] body as [isX isY]
+          exact scanning_a_sum a b isX isY valid } }
+      { intro x y shape cases shape as [leftEq rightEq]
+        rewrite leftEq in first rewrite rightEq in last split { exact first } { exact last } } }
+  }
+  intro f cases all[f] as [result children] exact result
+qed
