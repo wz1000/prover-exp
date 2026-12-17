@@ -313,6 +313,14 @@ makes the reflection depth itself programmable. PX proves that
 all the nested searches can be removed at once and that one
 first-order stack interpreter works at every depth.
 
+[Promotion towers](PROMOTION-TOWERS.md) make the order of the
+operation programmable as well. A PX logical relation at level zero
+handles every finite order. The resulting programs beat benchmarks
+at $\varepsilon_0$, $\varepsilon_\omega$ and
+$\varepsilon_{\omega^\omega}$ with the indicated fundamental
+sequences. These are source programs. The corresponding binary
+state counts remain open.
+
 The [schedule theorem](SCHEDULED-LOOPS.md) removes the need for a
 permanent leader in another family. Two alternating budgets each
 win on arbitrarily large inputs. PX proves that exactly two fixed

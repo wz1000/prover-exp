@@ -6,6 +6,12 @@
 [Binary simulation](DEPTH-TAPE.md) ·
 [Previous clock](BRANCH-CLOCK.md)
 
+[Promotion towers](PROMOTION-TOWERS.md) extend the PX construction to
+variable function orders. The three new diagonals have benchmarks at
+$\varepsilon_0$, $\varepsilon_\omega$ and $\varepsilon_{\omega^\omega}$
+with specified fundamental sequences.
+The tape bounds below refer to the two-pass depth clock.
+
 The [branching clock](BRANCH-CLOCK.md) searches a language of loops,
 uses the answer as the next primitive and repeats. Its growth is
 between adjacent values of $F_{\omega^2}$. We can make the **operation
