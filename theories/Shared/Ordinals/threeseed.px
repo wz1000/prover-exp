@@ -1,0 +1,49 @@
+import matrixlimit
+import matrixseed
+
+notation threeRowSeed() := [[1, 1, 1], [0, 0, 0]]
+def rec stairs = fun n ->
+  case n of { S :: k -> [n, n] :: stairs k ; _ -> [[0, 0]] }
+
+define stairCopies(n, p) :=
+  evaluates(Nil, App (App (App (App (App (App (Quote matrixCopies)
+    (Quote [[0, 0, 0]])) (Quote n)) (Quote 2)) (Quote [1, 1, 1]))
+    (Quote [ [[0, 0, 0]] :: [[0], [0], [0]] ])) (Quote [[0, 0, 0]]), p)
+
+theorem another_copy_raises_both_entries :
+  forall n p. tick(n) -> stairCopies(n, p) -> stairCopies(S :: n, [S :: n, S :: n, 0] :: p)
+proof
+  intro n p valid made
+  have raised := the_seed_increment_is_the_copy_number (next_tick valid)
+  evaluate
+qed
+
+theorem the_three_row_seed_makes_stairs :
+  forall n. tick(n) -> exists p z. stairCopies(n, p) /\ returns1(stairs, n, z)
+    /\ returns2(trimMatrix, 2, p, z)
+    /\ (returns1(matrixHeight, p, 0) \/ returns1(matrixHeight, p, 2))
+proof
+  intro n induction n as tag j ihTag ih
+  { intro valid cases valid as [fuel test] symex test depth 5 opaque isNumber
+    exists [[0, 0, 0]] [[0, 0]]
+    split { evaluate } { split { evaluate } { split { evaluate } { left evaluate } } } }
+  { intro valid
+    have same : tag = S { cases valid as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in valid rewrite same
+    have ok := previous_tick valid
+    cases ih ok as [p z made written trim height]
+    exists ([S :: j, S :: j, 0] :: p) ([S :: j, S :: j] :: z)
+    split { exact another_copy_raises_both_entries ok made }
+    { split { evaluate } { split { evaluate } { right cases height { evaluate } { evaluate } } } } }
+qed
+
+theorem every_positive_branch_of_the_three_row_seed_is_a_staircase :
+  forall n. tick(n) -> exists z. returns1(stairs, S :: n, z)
+    /\ returns1(matrixStep, threeRowSeed() :: (S :: n), [z])
+proof
+  intro n isN
+  cases the_three_row_seed_makes_stairs isN as [p z made written trim height]
+  have copied := another_copy_raises_both_entries isN made
+  exists ([S :: n, S :: n] :: z)
+  split { evaluate } { cases height { evaluate } { evaluate } }
+qed

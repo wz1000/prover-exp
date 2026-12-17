@@ -375,8 +375,11 @@ tests =
         , rests theories "theories/Shared/Comprehension/climb.px" "uniform_induction_along_the_veblen_tower"
         , rests theories "theories/Shared/Comprehension/tablefamily.px" "what_the_class_family_says"
         , rests theories "theories/Shared/Comprehension/matrices.px" "only_heights_three_and_above_remain"
-        , testCase "the matrix accessibility proofs replay" $
+        , rests theories "theories/Shared/Comprehension/stairs.px"
+            "the_three_row_problem_is_exactly_the_positive_staircases"
+        , testCase "the matrix accessibility proofs replay" $ do
             theories "theories/Shared/Comprehension/matrices.px" >>= replay
+            theories "theories/Shared/Comprehension/stairs.px" >>= replay
         , rests theories "theories/Shared/Comprehension/towers.px" "uniform_recursion_along_the_veblen_tower"
         , rests theories "theories/Shared/Comprehension/lower.px" "induction_at_all_heights_from_relative_comprehension"
         , testCase "the uniform tower argument replays" $
@@ -1678,10 +1681,12 @@ tests =
         , rests theories "theories/Shared/Ordinals/onetrim.px" "deleting_a_root_after_normalization"
         , rests theories "theories/Shared/Ordinals/onedescent.px" "the_one_row_matrix_expansion_strictly_descends"
         , rests theories "theories/Shared/Ordinals/twoseed.px" "matrix_descent_through_the_two_row_seed"
+        , rests theories "theories/Shared/Ordinals/threeseed.px"
+            "every_positive_branch_of_the_three_row_seed_is_a_staircase"
         , rests theories "theories/Shared/Ordinals/forestmatrix.px" "matching_a_specific_forest_child"
         , testCase "raw matrix descent replays" $
             mapM_ (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px") >>= replay)
-              ["oneprofile", "oneblock", "onecopies", "onecut", "onetrim", "onedescent", "twoseed", "forestmatrix"]
+              ["oneprofile", "oneblock", "onecopies", "onecut", "onetrim", "onedescent", "twoseed", "threeseed", "forestmatrix"]
         , testCase "raw BM4 and forest cuts agree through six nodes" $ do
             driver <- theories "theories/Shared/Ordinals/forestmatrix.px"
             let cut name a n = Recheck.answer budget (driver.context.globals Map.! name) (a :. numeral n)

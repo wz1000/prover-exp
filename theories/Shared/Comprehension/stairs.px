@@ -1,0 +1,39 @@
+import matrices
+import ../Ordinals/threeseed
+
+define stairsAccessible(t) :=
+  forall n z. tick(n) -> returns1(stairs, S :: n, z) -> belongs(t, matrixAcc(), (S :: n) :: z)
+
+theorem the_three_row_problem_is_exactly_the_positive_staircases :
+  forall t. tableLaws(t) -> t type at 0 ->
+    (seedAccessible(t, 2) -> stairsAccessible(t)) /\ (stairsAccessible(t) -> seedAccessible(t, 2))
+proof
+  intro t laws formed cases laws as [logic project]
+  have built : returns1(matrixSeed, 3, threeRowSeed()) { evaluate }
+  cases the_accessible_part_is_closed_and_hereditary[t, 0, 0, matrixEdges(), 2 :: threeRowSeed()]
+    logic project as [fold unfold]
+  split
+  { intro seed n z isN written
+    cases every_positive_branch_of_the_three_row_seed_is_a_staircase isN as [w made raw]
+    rewrite (evaluates_one_value written made)
+    have inside := seed[threeRowSeed()] built
+    exact (unfold inside)[(S :: n) :: w]
+      (every_matrix_cut_is_an_edge[t, 2, threeRowSeed(), S :: n, w] laws (next_tick isN) raw) }
+  { intro all z made rewrite (evaluates_one_value made built)
+    apply fold intro y edge
+    cases the_edge_carries_its_copy_count laws edge as [n w shape isN raw]
+    rewrite shape
+    cases tick_cases isN as [j same ok]
+    { rewrite h in raw rewrite h
+      have base : matrixAt([Nil], [Nil]) {
+        right split { evaluate }
+        { exists [[0]] split { evaluate } { exists 0 split { evaluate } { evaluate } } }
+      }
+      have cut : returns1(matrixStep, threeRowSeed() :: 0, [[Nil]]) { evaluate }
+      cases evaluates_one_value raw cut as [match rest] rewrite match
+      exact ((the_raw_matrices_are_in_the_accessible_part laws formed)[[Nil], [Nil]] base)[0] }
+    { rewrite same in raw rewrite same
+      cases every_positive_branch_of_the_three_row_seed_is_a_staircase ok as [v print cut]
+      cases evaluates_one_value raw cut as [match rest] rewrite match
+      exact all[j, v] ok print } }
+qed
