@@ -1,0 +1,68 @@
+import familylimit
+import builderclock
+
+def blockBuilder = fun index -> case index of { m :: k ->
+  let base = buildStages limitBuilder (towerKit :: firstOrderOf) m in
+  buildStages jumpBuilder base k }
+
+def blockIterator = fun index -> case blockBuilder index of { kit :: project ->
+  case kit numberDiagonal of { diag :: seed :: step -> project (step seed) } }
+
+def runBlocks = fun index task n -> case task of { op :: p -> blockIterator index op p n }
+
+def blockBound = fun n -> runBlocks (n :: 0) (finiteMaker :: firstScore) n
+def blockClock = fun n ->
+  runBlocks (n :: 0) (numericFork :: Clo [firstScore] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+def blockSearch = fun n ->
+  runBlocks (n :: 0) (numericSearch :: Clo [firstScore] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+
+theorem iterating_limits_and_then_jumps :
+  forall m k. tick(m) -> tick(k) -> exists gen kit project.
+    returns1(blockBuilder, m :: k, kit :: project) /\ buildsFamilies(gen, kit, project)
+proof
+  intro m k isM isK
+  cases (iterating_an_operation_on_builders[m] isM) taking_a_limit_operates_on_builders
+    the_tower_construction_builds_families_over_any_diagonal_space as [other next extract made valid]
+  cases (iterating_an_operation_on_builders[k] isK) a_jump_operates_on_builders valid
+    as [gen kit project built builder]
+  exists gen kit project split { evaluate } { exact builder }
+qed
+
+theorem running_the_iterator_after_blocks_of_jumps :
+  forall index kit project t. returns1(blockBuilder, index, kit :: project) -> extracts(kit, project, t)
+    -> usesIterator(runBlocks, index, t)
+proof
+  intro index kit project t built steps
+  cases steps as [e p h q generated step extract]
+  have ready : returns1(blockIterator, index, t) {
+    cases generated as [fuel run] symex run depth 1
+    cases step as [cost call] symex call depth 1
+    cases extract as [limit answer] symex answer depth 1 evaluate
+  }
+  intro op a seed b n x made applied ran
+  cases made as [i one] symex one depth 1
+  cases applied as [j two] symex two depth 1
+  cases ran as [cost three] symex three depth 1 evaluate
+qed
+
+theorem blocks_of_jumps_compile_searches_and_beat_their_benchmarks :
+  forall m k n p q u. tick(m) -> tick(k) -> tick(n) -> related(numberMaps(), p, q, u)
+    -> exists x y. clockResult(runBlocks, m :: k, n, p, q, u, x, y)
+proof
+  intro m k n p q u isM isK isN args
+  cases iterating_limits_and_then_jumps isM isK as [gen kit project built builder]
+  cases any_builder_gives_a_valid_iterator builder strict_comparison_is_a_relation as [t steps valid]
+  have uses := running_the_iterator_after_blocks_of_jumps built steps
+  exact any_valid_iterator_compiles_searches_and_beats_its_benchmark uses valid isN args
+qed
+
+theorem the_block_diagonal_compiles_and_beats_its_benchmark :
+  beatsWithSearch(blockBound, blockClock, blockSearch)
+proof
+  intro n isN
+  cases blocks_of_jumps_compile_searches_and_beat_their_benchmarks isN first_tick isN
+    successor_and_its_record_start_the_comparison as [lo hi small fast slow isLo isHi lt]
+  exists lo hi split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact isLo } { split { exact isHi } { exact lt } } }
+  } }
+qed
