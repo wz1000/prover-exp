@@ -1,0 +1,77 @@
+import thirdmatrix
+import walkproofs
+import ../../Shared/Comprehension/Grafts/second
+
+define visitsChains(u) :=
+  forall n z. tick(n) -> returns1(onesChain, n, z) -> soundVisits(u, z)
+
+theorem accessible_chains_justify_the_visits :
+  forall t. classicalTable(t) -> tableLaws(t) -> chainsAccessible(t) -> forall u. visitsChains(u)
+proof
+  intro t classical laws all u n z number made
+  cases every_child_of_the_second_diagonal_is_a_binary_chain number as [w shown state bits cut]
+  rewrite (evaluates_one_value shown made) in state
+  have progress := visitation_is_progressive laws (matrix_node_visits_are_progressive[u])
+  have here := (accessibility_entails_three_row_induction classical laws progress)[z, n] state (all[n, z] number made)
+  cases reading_the_visit_class[t, runMatrixNode(u), z] laws as [get put]
+  exact get here
+qed
+
+theorem visits_at_the_second_diagonal :
+  forall u. visitsChains(u) -> soundVisits(u, secondDiagonal())
+proof
+  intro u all
+  have children : nextVisits(u, secondDiagonal()) {
+    intro n number
+    cases every_child_of_the_second_diagonal_is_a_binary_chain number as [z made state bits cut]
+    right exists z split { exact cut } { exact all[n, z] number made } }
+  exact extending_the_visits children ((matrix_node_visits_are_progressive[u])[secondDiagonal()] children)
+qed
+
+theorem the_fourth_seed_and_longer_diagonals_extend_the_second :
+  forall u. visitsChains(u) ->
+    robustNode(u, secondDiagonal())
+    /\ (forall path z. returns2(matrixWalk, secondDiagonal(), path, z) -> robustNode(u, z))
+    /\ strictlyExtends(matrixStep, u, fourRowSeed(), secondDiagonal())
+    /\ (forall n z. tick(n) -> returns1(stairs3, S :: S :: S :: n, z) ->
+          strictlyExtends(matrixStep, u, z, secondDiagonal()))
+proof
+  intro u all
+  have here := visits_at_the_second_diagonal all
+  have robust := every_visited_node_strictly_extends_each_child here
+  cases robust as [sound total above]
+  split { exact robust }
+  { split
+    { intro path z walk
+      exact every_visited_node_strictly_extends_each_child (visits_follow_every_successful_matrix_walk here walk) }
+    { split
+      { have cut : returns1(matrixStep, fourRowSeed() :: 2, [secondDiagonal()]) { evaluate }
+        exact any_parent_strictly_extends_a_sound_child[matrixStep, u, fourRowSeed(), 2, secondDiagonal()]
+          (next_tick (next_tick first_tick)) cut sound }
+      { intro n z number full
+        have printed : returns1(stairs3, 2, secondDiagonal()) { evaluate }
+        have smaller : before(1, S :: S :: n) { evaluate }
+        cases every_longer_diagonal_reaches_the_shorter_one (next_tick (next_tick number))
+          (next_tick first_tick) smaller full printed as [path walk]
+        exact every_nonempty_walk_strictly_extends_a_sound_endpoint[u, z, 0, path, secondDiagonal()] walk sound } } }
+qed
+
+theorem the_second_diagonal_beats_each_binary_chain :
+  forall u. visitsChains(u) -> forall n. tick(n) -> exists z x y.
+    returns1(onesChain, n, z) /\ strictlyExtends(matrixStep, u, secondDiagonal(), z)
+    /\ returns1(node(matrixStep, u, z), S :: n, x) /\ tick(x)
+    /\ returns1(node(matrixStep, u, secondDiagonal()), n, y) /\ tick(y) /\ before(x, y)
+proof
+  intro u all n number
+  cases every_visited_node_strictly_extends_each_child (visits_at_the_second_diagonal all)
+    as [[ready safe] total strict]
+  cases every_child_of_the_second_diagonal_is_a_binary_chain number as [z made state bits cut]
+  cases every_visited_node_strictly_extends_each_child (all[n, z] number made)
+    as [[plans lower] childTotal above]
+  cases the_node_beats_both_kinds_of_ticket lower (next_tick number) as [x ran isX up child guests]
+  cases the_node_beats_both_kinds_of_ticket safe number as [y called isY higher beats rivals]
+  exists z x y
+  split { exact made } { split { exact strict[n, z] number cut }
+    { split { exact ran } { split { exact isX } { split { exact called }
+      { split { exact isY } { exact beats[z, x] cut ran isX } } } } } }
+qed

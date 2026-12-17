@@ -2198,6 +2198,10 @@ tests =
             "the_fourth_seed_beats_its_selected_diagonal"
         , rests theories "theories/Base/BusyBeaver/fourthchain.px"
             "a_single_accessible_diagonal_is_strictly_below_all_longer_ones"
+        , rests theories "theories/Base/BusyBeaver/secondmatrix.px"
+            "the_second_diagonal_beats_each_binary_chain"
+        , testCase "second diagonal comparisons replay" $
+            theories "theories/Base/BusyBeaver/secondmatrix.px" >>= replayLocal
         , testCase "fourth seed comparisons with the third use only comprehension" $ do
             classes <- theories "theories/Shared/Comprehension/classes.px"
             expected <- antecedent classes "excluded_middle_for_halting"
