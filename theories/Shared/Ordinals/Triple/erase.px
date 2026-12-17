@@ -1,0 +1,38 @@
+import projection
+
+theorem zero_copies_leave_the_shadow_prefix :
+  forall p q d c. tick(d) -> tick(c) -> shades(p, q) ->
+    returns2(expandPadded, column2(q, d, c), 0, q)
+proof
+  intro p q d c isD isC prior
+  cases the_two_lower_searches_agree prior as [ps qs built small agree]
+  cases agree[d] isD as [l r full low hit ready next]
+  cases next[c] isC as [s t found other match]
+  have made : returns1(matrixProfiles, column2(q, d, c), entry2(q, d, r, c, t) :: qs) { evaluate }
+  cases match as [h b z w v xs ys tail rest one two etc]
+  { find t = Nil as empty rewrite empty in made
+    cases hit as [j e u g f leftRows rightRows leftPath rightPath leftShape rightShape more]
+    { find r = Nil as none rewrite none in made evaluate }
+    { rewrite rightShape in made evaluate } }
+  { rewrite two in made
+    have none : Nil = Nil \/ (exists k. Nil = [[k]]) { left reflexivity }
+    have short := the_middle_row_takes_precedence[d, c, r, column2(v, h, b), ys, rest, Nil] none
+    evaluate }
+qed
+
+theorem even_the_high_cut_projects_at_zero :
+  forall z y p root. shades(z, y) -> expansion3(z, 0, p, root) ->
+    exists w. returns2(expandPadded, y, 0, w) /\ shades(p, w)
+proof
+  have erase : forall f h b a delta g old. redraws(0, f, h, b, a, delta, g, old, old) {
+    intro f h b a delta g old evaluate }
+  intro z y p root view data cases data as [raw formed end mid tip old us shape sim]
+  cases sim as [f seed ps h b a base delta g name block run etc]
+  have zero := erase[f, h, b, a, delta, g, old]
+  rewrite (evaluates_one_value run zero)
+  rewrite shape in view
+  cases splitting_a_shadow view as [d c k u q pair cols isD isC isA rest]
+  { contradiction }
+  { cases pair as [dep label value equal] rewrite equal rewrite cols exists q
+    split { exact zero_copies_leave_the_shadow_prefix isD isC rest } { exact rest } }
+qed

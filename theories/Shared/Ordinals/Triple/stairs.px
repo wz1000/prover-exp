@@ -1,0 +1,44 @@
+import shadow
+import ../fourlabels
+
+def rec stairs3 = fun n ->
+  case n of { S :: k -> [n, n, n] :: stairs3 k ; _ -> [[0, 0, 0]] }
+
+theorem the_fourth_seed_prints_the_diagonal :
+  forall n. tick(n) -> exists p z y.
+    copiesRun([[0, 0, 0, 0]], n, 3, [1, 1, 1, 1], [ [[0, 0, 0, 0]] :: [[0], [0], [0], [0]] ],
+      [[0, 0, 0, 0]], p)
+    /\ returns1(stairs3, n, z) /\ returns1(stairs, n, y) /\ shades(z, y)
+    /\ returns2(trimMatrix, 3, p, z) /\ (returns1(matrixHeight, p, 0) \/ returns1(matrixHeight, p, 3))
+proof
+  intro n induction n as tag j ihTag ih
+  { intro valid cases valid as [fuel test] symex test depth 5 opaque isNumber
+    exists [[0, 0, 0, 0]] [[0, 0, 0]] [[0, 0]]
+    split { evaluate } { split { evaluate } { split { evaluate } { split { evaluate }
+      { split { evaluate } { left evaluate } } } } } }
+  { intro valid
+    have same : tag = S { cases valid as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in valid rewrite same
+    cases ih (previous_tick valid) as [p z y copied written printed view trim height]
+    have raised := the_seed_increment_is_the_copy_number valid
+    exists ([S :: j, S :: j, S :: j, 0] :: p) ([S :: j, S :: j, S :: j] :: z) ([S :: j, S :: j] :: y)
+    split { evaluate } { split { evaluate } { split { evaluate } { split { evaluate }
+      { split { evaluate } { right cases height { evaluate } { evaluate } } } } } } }
+qed
+
+theorem every_positive_branch_of_the_fourth_seed_is_a_three_row_forest :
+  forall n. tick(n) -> exists z. returns1(stairs3, S :: n, z) /\ forest3(z)
+    /\ returns1(matrixStep, fourRowSeed() :: (S :: n), [z])
+proof
+  intro n isN
+  cases the_fourth_seed_prints_the_diagonal isN as [p x y copied written printed view trim height]
+  have valid := next_tick isN
+  have raised := the_seed_increment_is_the_copy_number valid
+  have short : returns1(stairs, S :: n, [S :: n, S :: n] :: y) { evaluate }
+  cases each_staircase_is_a_labelled_chain valid as [f u stairsRun state extend]
+  have full : shades([S :: n, S :: n, S :: n] :: x, [S :: n, S :: n] :: y) { evaluate }
+  rewrite (evaluates_one_value stairsRun short) in state
+  exists ([S :: n, S :: n, S :: n] :: x)
+  split { evaluate } { split { exact a_labelled_shadow_lifts_to_a_three_row_forest state full }
+    { cases height { evaluate } { evaluate } } }
+qed

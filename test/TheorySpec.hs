@@ -1794,12 +1794,16 @@ tests =
             "the_two_lower_searches_agree"
         , rests theories "theories/Shared/Ordinals/Triple/projection.px"
             "every_cut_either_projects_or_selects_the_third_row"
+        , rests theories "theories/Shared/Ordinals/Triple/erase.px"
+            "even_the_high_cut_projects_at_zero"
+        , rests theories "theories/Shared/Ordinals/Triple/stairs.px"
+            "every_positive_branch_of_the_fourth_seed_is_a_three_row_forest"
         , testCase "three-row subtree proofs replay" $
             mapM (\name -> theories ("theories/Shared/Ordinals/Triple/" ++ name ++ ".px"))
               [ "profiles", "paint", "forests", "exits", "lookup", "block"
               , "advance", "sweep", "root", "site", "repeat", "example"
               , "space", "rooms", "fill", "locate", "select", "trim"
-              , "shadow", "anchors", "mirrors", "projection" ] >>= replayTogether
+              , "shadow", "anchors", "mirrors", "projection", "erase", "stairs" ] >>= replayTogether
         , rests theories "theories/Shared/Ordinals/Labelled/grafts.px" "moving_at_a_root"
         , rests theories "theories/Shared/Ordinals/Labelled/syntax.px" "decomposing_a_labelled_forest"
         , rests theories "theories/Shared/Ordinals/Labelled/print.px" "each_staircase_is_a_labelled_chain"
