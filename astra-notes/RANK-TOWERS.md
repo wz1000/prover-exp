@@ -2,7 +2,8 @@
 
 [Rank sums](RANK-SERIES.md) ·
 [The PX proof](../theories/Shared/BusyBeaver/ranktower.px) ·
-[The clock](../theories/Shared/BusyBeaver/ranktowerclock.px)
+[The clock](../theories/Shared/BusyBeaver/ranktowerclock.px) ·
+[Clocks from Veblen induction](GAMMA-CLOCK.md)
 
 One jump advances a builder by one Veblen rank. The operation
 `sumRanks` takes a program producing a sequence of jumps or larger
