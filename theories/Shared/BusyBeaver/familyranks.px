@@ -1,0 +1,162 @@
+import familyjump
+
+def widenKit = fun task d -> case task of { kit :: project ->
+  let ks = Clo [kit :: d] (App (App (Quote chainEntry) (Var 1)) (Var 0)) in
+  let ds = Clo [ks] (App (App (Quote diagonalOfEntry) (Var 1)) (Var 0)) in
+  let e = Clo [ds] (App (App (Quote takeSections) (Var 1)) (Var 0)) in
+  let seed = Clo [ks] (App (App (Quote seedOfEntry) (Var 1)) (Var 0)) in
+  let advance = Clo [ks] (App (App (Quote advanceAll) (Var 1)) (Var 0)) in
+  e :: seed :: advance }
+
+def jumpBuilder = fun task -> case task of { kit :: project ->
+  let next = Clo [task] (App (App (Quote chainKit) (Var 1)) (Var 0)) in
+  let extract = Clo [project] (App (App (Quote bottomIterator) (Var 1)) (Var 0)) in
+  next :: extract }
+
+def widenBuilder = fun task -> case task of { kit :: project ->
+  let next = Clo [task] (App (App (Quote widenKit) (Var 1)) (Var 0)) in
+  let extract = Clo [project] (App (App (Quote bottomIterator) (Var 1)) (Var 0)) in
+  next :: extract }
+
+notation wideKit(kit, project) := Clo [kit :: project] code[d, task](widenKit task d)
+
+define extendsBuilder(push) := forall gen kit project. buildsFamilies(gen, kit, project)
+  -> exists next extract. returns1(push, kit :: project, next :: extract)
+    /\ buildsFamilies(liftRelation(gen), next, extract)
+
+theorem jumping_extends_a_builder :
+  extendsBuilder(jumpBuilder)
+proof
+  intro gen kit project builder
+  exists liftKit(kit, project) projectFirst(project) split { evaluate }
+  { exact the_jump_builds_another_family_construction builder }
+qed
+
+theorem lifting_the_old_step_extends_the_same_spaces :
+  extendsBuilder(widenBuilder)
+proof
+  intro gen kit project builder
+  exists wideKit(kit, project) projectFirst(project) split { evaluate }
+  { intro r d space
+    have chain := a_builder_produces_a_chain_with_an_iterator_at_each_link builder space
+    let ks := entriesOf(kit, d)
+    exists productRel(chainOf(gen, r)) productDiag(entryDiags(ks)) entrySeeds(ks) advanceChain(ks)
+    split { evaluate } { split { evaluate }
+      { split { exact the_product_of_diagonal_spaces_is_a_diagonal_space (a_chain_gives_indexed_spaces chain) }
+        { split { exact the_chain_of_seeds_inhabits_the_product chain }
+          { split { exact advancing_all_components_preserves_the_chain chain }
+            { exact a_chain_exposes_its_bottom_iterator builder space } }
+        }
+      }
+    }
+  }
+qed
+
+def rec rankRelation = fun task i -> case task of { gen :: r ->
+  case i of
+    { S :: j -> rankRelation ((Clo [gen] (App (App (Quote chainProduct) (Var 1)) (Var 0))) :: r) j
+    ; _ -> gen r } }
+
+def rec rankEntry = fun task i -> case task of { push :: base :: d ->
+  case i of
+    { S :: j -> rankEntry (push :: push base :: d) j
+    ; _ -> case base of { kit :: project -> kit d } } }
+
+notation ranksOf(gen, r) := Clo [gen :: r] code[i, task](rankRelation task i)
+notation rankEntries(push, base, d) := Clo [push :: base :: d] code[i, task](rankEntry task i)
+
+theorem moving_to_the_next_rank :
+  forall gen r i s. returns1(ranksOf(liftRelation(gen), r), i, s)
+    -> returns1(ranksOf(gen, r), S :: i, s)
+proof
+  intro gen r i s made cases made as [cost run] symex run depth 3 evaluate
+qed
+
+theorem moving_to_the_next_entry :
+  forall push base next d i z. returns1(push, base, next) -> returns1(rankEntries(push, next, d), i, z)
+    -> returns1(rankEntries(push, base, d), S :: i, z)
+proof
+  intro push base next d i z made ran
+  cases made as [cost call] symex call depth 1
+  cases ran as [fuel run] symex run depth 3 evaluate
+qed
+
+theorem either_extension_produces_a_step_at_every_rank :
+  forall i. tick(i) -> forall push gen kit project r d. extendsBuilder(push)
+    -> buildsFamilies(gen, kit, project) -> diagonalSpace(r, d) -> exists s e p h.
+      returns1(ranksOf(gen, r), i, s) /\ returns1(rankEntries(push, kit :: project, d), i, e :: p :: h)
+        /\ diagonalSpace(s, e) /\ realizesAt(s, p) /\ realizesAt(endos(s), h)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI push gen kit project r d extends builder space
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    cases builder space as [target diag initial advance made ran valid seed step maps]
+    cases made as [time one] symex one depth 1
+    cases ran as [cost two] symex two depth 1
+    exists target diag initial advance split { evaluate } { split { evaluate }
+      { split { exact valid } { split { exact seed } { exact step } } } }
+  }
+  { intro isI push gen kit project r d extends builder space
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases extends builder as [next extract lifted new]
+    cases (ih prior) extends new space as [target diag initial advance made ran valid seed step]
+    exists target diag initial advance split { exact moving_to_the_next_rank made }
+    { split { exact moving_to_the_next_entry lifted ran }
+      { split { exact valid } { split { exact seed } { exact step } } } }
+  }
+qed
+
+notation jumpEntries(kit, project, d) := rankEntries(jumpBuilder, kit :: project, d)
+
+theorem successive_jumps_give_indexed_spaces :
+  forall gen kit project r d. buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
+    -> indexedSpaces(ranksOf(gen, r), entryDiags(jumpEntries(kit, project, d)))
+proof
+  intro gen kit project r d builder space i isI
+  cases (either_extension_produces_a_step_at_every_rank[i] isI) jumping_extends_a_builder builder space
+    as [s e p h made ran valid seed step]
+  cases ran as [cost run] symex run depth 1
+  exists s e split { exact made } { split { evaluate } { exact valid } }
+qed
+
+theorem starting_every_rank_with_the_seed :
+  forall gen kit project r d. buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
+    -> realizesAt(productRel(ranksOf(gen, r)), entrySeeds(jumpEntries(kit, project, d)))
+proof
+  intro gen kit project r d builder space
+  apply related_components_give_related_families
+    (each_space_supplies_its_relation (successive_jumps_give_indexed_spaces builder space))
+  intro i target isI generated
+  cases (either_extension_produces_a_step_at_every_rank[i] isI) jumping_extends_a_builder builder space
+    as [s e p h made ran valid seed step]
+  rewrite (evaluates_one_value generated made)
+  cases ran as [cost run] symex run depth 1
+  exists p p p split { evaluate } { split { evaluate } { split { evaluate } { exact seed } } }
+qed
+
+theorem rank_zero_invokes_the_initial_builder :
+  forall gen r s. returns1(gen, r, s) -> returns1(ranksOf(gen, r), 0, s)
+proof
+  intro gen r s made cases made as [cost run] symex run depth 1 evaluate
+qed
+
+theorem the_rank_product_has_a_projection :
+  forall gen kit project r d. buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
+    -> realizesAt(arrowRel(productRel(ranksOf(gen, r)), endos(endos(r))), projectFirst(project))
+proof
+  intro gen kit project r d builder space
+  cases space as [formed closure]
+  have valid := each_space_supplies_its_relation (successive_jumps_give_indexed_spaces builder space)
+  have up := the_arrow_of_two_relations_is_a_relation formed formed
+  have higher := the_arrow_of_two_relations_is_a_relation up up
+  apply programs_preserving_related_inputs_are_related (the_product_of_relations_is_a_relation valid) higher
+  intro f g h args
+  cases builder space as [s e p next made built good initial step maps]
+  cases (related_families_have_related_components valid args) first_tick (rank_zero_invokes_the_initial_builder made)
+    as [a b c one two three inputs]
+  cases (applying_related_programs higher maps) inputs as [lo mid hi first second third results]
+  exists lo mid hi split { exact projecting_a_chain one first }
+  { split { exact projecting_a_chain two second } { split { exact projecting_a_chain three third } { exact results } } }
+qed
