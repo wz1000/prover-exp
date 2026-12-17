@@ -1,0 +1,75 @@
+import profiles
+
+def paint = fun args c -> case args of { [i, g, b, active] ->
+  if active then (if less b c then True :: addCopies i g c else False :: c) else False :: c }
+
+define paints(i, g, b, active, c, here, u) := returns2(paint, [i, g, b, active], c, here :: u)
+
+theorem matrix_path_flags_are_boolean :
+  forall s root flag. returns2(onMatrixPath, root, s, flag) -> flag = True \/ flag = False
+proof
+  intro s induction s as p ps ihP ih
+  { intro root flag ran cases ran as [m run] symex run depth 9 opaque onMatrixPath
+    right reflexivity }
+  { intro root flag ran cases ran as [m run] symex run depth 10 opaque onMatrixPath
+    { left reflexivity }
+    { apply ih[root, flag] evaluate }
+    { right reflexivity } }
+qed
+
+theorem the_path_bit_determines_the_colour :
+  forall root b l active c s here. tick(c) -> riseFront(root, b, l, active) ->
+    marked(root, l, c, s, here) -> riseAt(b, active, c, here)
+proof
+  intro root b l active c s here number front seen cases seen as [found test]
+  cases front[c] number as [p flag [ran checked] out back]
+  rewrite (evaluates_one_value ran found) in checked
+  rewrite (evaluates_one_value checked test) in out
+  rewrite (evaluates_one_value checked test) in back
+  split { exact out } { exact back }
+qed
+
+theorem a_strict_increase_excludes_a_drop :
+  forall b c. tick(b) -> tick(c) -> before(b, c) -> not before(c, b)
+proof
+  intro b c isB isC higher lower
+  exact no_tick_precedes_itself isB (ticks_chain isB isB isC higher lower)
+qed
+
+define colourStep(i, g, b, active, c, here, u) :=
+  paints(i, g, b, active, c, here, u) /\ tick(u)
+    /\ (here = True -> active = True /\ not before(c, b) /\ not before(u, b))
+
+theorem the_paint_program_matches_the_row_update :
+  forall root b l active c s here i e more rest a high g u.
+    tick(i) -> tick(g) -> tick(b) -> tick(c) -> riseFront(root, b, l, active) ->
+    marked(root, l, c, s, here) -> returns2(matrixDifference, e, b, g) ->
+    copySecond(root, i, e, more, b, rest, c, s, a, high, [u, a]) ->
+    colourStep(i, g, b, active, c, here, u)
+proof
+  intro root b l active c s here i e more rest a high g u count gap isB isC front seen diff copied
+  cases the_path_bit_determines_the_colour isC front seen as [out back]
+  cases offsets_are_numbers count gap isC as [v added valid]
+  cases the_bit_decides_whether_the_second_entry_changes[root, b, l, active, c, s, here, i,
+    e, more, rest, a, high, g, v] isC front seen diff added as [up stay]
+  cases seen as [found tested] cases matrix_path_flags_are_boolean tested
+  { have cond := out h cases cond as [on lt]
+    cases evaluates_one_value copied (up cond) as [same end]
+    rewrite h rewrite same split
+    { rewrite on evaluate }
+    { split { exact valid }
+      { intro yes have skip := a_strict_increase_excludes_a_drop isB isC lt
+        split { exact on } { split { exact skip }
+          { intro less exact skip (shifting_only_the_candidate_cannot_produce_a_hit count gap isC isB added less) } } } } }
+  { have off : not (active = True /\ before(b, c)) {
+      intro both cases both as [on lt] have yes := back on lt rewrite h in yes contradiction }
+    cases evaluates_one_value copied (stay off) as [same end]
+    rewrite h rewrite same split
+    { by_cases active = True as on
+      { rewrite on cases less_always_returns[c, b] as [w ran]
+        by_cases w = True as hit
+        { rewrite hit in ran exfalso apply off split { exact on } { exact ran } }
+        { evaluate } }
+      { evaluate } }
+    { split { exact isC } { intro yes contradiction } } }
+qed

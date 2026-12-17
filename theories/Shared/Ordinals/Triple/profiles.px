@@ -1,0 +1,105 @@
+import ../copytops
+import ../Labelled/copies
+
+notation column3(p, d, c, a) := [d, c, a] :: p
+notation entry3(p, d, l, c, s, a, t) := profile3(column3(p, d, c, a), d :: l, c, s, a, t)
+
+define thirdSearch(s) := forall a. exists t. returns3(matrixAncestors, s, 2, a, t)
+define secondSearch(l) := forall c. tick(c) ->
+  exists s. returns3(matrixAncestors, l, 1, c, s) /\ thirdSearch(s)
+define cleanAt(d, l) := forall h rs p. tick(h) -> before(d, S :: h) ->
+  excludedRoot((h :: rs) :: p, l)
+define location(ps, d, l) := tick(d) /\ parentPath(ps, d, l) /\ secondSearch(l) /\ cleanAt(d, l)
+define site(p, ps, d, l) := returns1(matrixProfiles, p, ps) /\ location(ps, d, l)
+
+theorem the_empty_three_row_site :
+  forall d. tick(d) -> site(Nil, Nil, d, Nil)
+proof
+  intro d number split { evaluate }
+  { split { exact number } { split { evaluate } { split
+    { intro c isC exists Nil split { evaluate } { intro a exists Nil evaluate } }
+    { intro h rs p isH below exact nothing_earlier_at_the_start[(h :: rs) :: p] } } } }
+qed
+
+theorem a_third_search_is_total_after_one_more_profile :
+  forall x low c s a t. thirdSearch(s) ->
+    thirdSearch(profile3(x, low, c, s, a, t) :: s)
+proof
+  intro x low c s a t ready z cases less_always_returns[z, a] as [w tested]
+  by_cases w = True as yes
+  { rewrite yes in tested exists (profile3(x, low, c, s, a, t) :: t) evaluate }
+  { cases ready[z] as [u found] exists u evaluate }
+qed
+
+theorem adding_one_candidate_preserves_both_searches :
+  forall x low c s a t l. tick(c) -> secondSearch(l) ->
+    returns3(matrixAncestors, l, 1, c, s) ->
+    secondSearch(profile3(x, low, c, s, a, t) :: l)
+proof
+  intro x low c s a t l isC ready found z number
+  cases ready[c] isC as [v made valid] rewrite (evaluates_one_value made found) in valid
+  cases less_always_returns[z, c] as [w tested]
+  by_cases w = True as yes
+  { rewrite yes in tested exists (profile3(x, low, c, s, a, t) :: s)
+    split { evaluate } { exact a_third_search_is_total_after_one_more_profile[x, low, c, s, a, t] valid } }
+  { cases ready[z] number as [u previous good] exists u split { evaluate } { exact good } }
+qed
+
+theorem future_roots_are_absent_after_one_more_profile :
+  forall p d l c s a t. tick(d) -> tick(c) -> cleanAt(d, l) ->
+    returns3(matrixAncestors, l, 1, c, s) ->
+    cleanAt(S :: d, entry3(p, d, l, c, s, a, t) :: l)
+proof
+  intro p d l c s a t isD isC clean found h rs q isH below
+  have lt := before_predecessors below
+  have le : byTick(d, h) { right exact lt }
+  have old := clean[h, rs, q] isH (through_then_before isD isH le)
+  have different : not (column3(p, d, c, a) = (h :: rs) :: q) {
+    intro same cases same as [col rest] rewrite col in lt exact no_tick_precedes_itself isH lt }
+  cases old[c] isC as [v ran absent] rewrite (evaluates_one_value ran found) in absent
+  exact an_earlier_profile_cannot_introduce_the_root[(h :: rs) :: q, l, column3(p, d, c, a),
+    d :: l, c, s, [a :: t]] different old absent
+qed
+
+define rowSearch(l, c, s, a, t) :=
+  returns3(matrixAncestors, l, 1, c, s) /\ returns3(matrixAncestors, s, 2, a, t)
+
+theorem the_new_rows_are_computed :
+  forall l c a. secondSearch(l) -> tick(c) -> exists s t. rowSearch(l, c, s, a, t)
+proof
+  intro l c a ready isC cases ready[c] isC as [s found valid]
+  cases valid[a] as [t ran] exists s t split { exact found } { exact ran }
+qed
+
+theorem appending_a_three_row_column :
+  forall p ps d l c s a t. site(p, ps, d, l) -> tick(c) -> rowSearch(l, c, s, a, t) ->
+    site(column3(p, d, c, a), entry3(p, d, l, c, s, a, t) :: ps,
+      S :: d, entry3(p, d, l, c, s, a, t) :: l)
+proof
+  intro p ps d l c s a t start isC rows cases start as [built isD found ready clean]
+  cases rows as [second third]
+  split { evaluate } { split { exact next_tick isD }
+    { split { have less := before_next isD evaluate }
+      { split
+        { exact adding_one_candidate_preserves_both_searches[column3(p, d, c, a), d :: l, c, s, a, t, l]
+            isC ready second }
+        { exact future_roots_are_absent_after_one_more_profile[p, d, l, c, s, a, t] isD isC clean second } } } }
+qed
+
+theorem a_sibling_resumes_at_the_previous_site :
+  forall p ps d l z zs. site(p, ps, d, l) -> returns1(matrixProfiles, z, zs) ->
+    keepsPaths(ps, zs, d) -> site(z, zs, d, l)
+proof
+  intro p ps d l z zs start built kept cases start as [made isD found ready clean]
+  split { exact built } { split { exact isD }
+    { split { exact kept[d, l] isD (before_next isD) found }
+      { split { exact ready } { exact clean } } } }
+qed
+
+theorem retaining_a_three_row_path :
+  forall p ps d l c s a t qs. tick(d) ->
+    keepsPaths(entry3(p, d, l, c, s, a, t) :: ps, qs, S :: d) -> keepsPaths(ps, qs, d)
+proof
+  intro p ps d l c s a t qs number kept
+  exact retaining_the_path_after_a_subtree[p, d, [c, a], l, [c :: s, a :: t], ps, qs] number kept
+qed

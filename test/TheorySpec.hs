@@ -1750,6 +1750,13 @@ tests =
         , testCase "fourth seed ancestry proofs replay" $
             mapM (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px"))
               ["fourlabels", "rise", "copysearch", "copytops", "fourpaths"] >>= replayTogether
+        , rests theories "theories/Shared/Ordinals/Triple/profiles.px"
+            "retaining_a_three_row_path"
+        , rests theories "theories/Shared/Ordinals/Triple/paint.px"
+            "the_paint_program_matches_the_row_update"
+        , testCase "three-row subtree proofs replay" $
+            mapM (\name -> theories ("theories/Shared/Ordinals/Triple/" ++ name ++ ".px"))
+              ["profiles", "paint"] >>= replayTogether
         , rests theories "theories/Shared/Ordinals/Labelled/grafts.px" "moving_at_a_root"
         , rests theories "theories/Shared/Ordinals/Labelled/syntax.px" "decomposing_a_labelled_forest"
         , rests theories "theories/Shared/Ordinals/Labelled/print.px" "each_staircase_is_a_labelled_chain"
