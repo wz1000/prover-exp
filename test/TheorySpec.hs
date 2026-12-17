@@ -2170,6 +2170,23 @@ tests =
             paths <- theories "theories/Base/BusyBeaver/walkproofs.px"
             transport <- theories "theories/Shared/BusyBeaver/walktransport.px"
             mapM_ replayLocal [stages, transport, paths]
+        , rests theories "theories/Base/BusyBeaver/selfticket.px"
+            "a_self_loop_issues_a_false_totality_certificate"
+        , testCase "the self-loop ticket projects its own totality hypothesis" $ do
+            driver <- theories "theories/Base/BusyBeaver/selfticket.px"
+            replayLocal driver
+            let program name = driver.context.globals Map.! name
+                call = Recheck.answer ticketBudget
+                system = program "makeNode" :. program "sameNode" :. Nil
+                verdict = do
+                  p <- call (program "nodeProgram") system >>= (\g -> call g Nil)
+                  h <- call (program "assembleClaims") system >>= (\g -> call g Nil) >>= (\g -> call g (list [Zero]))
+                  let ticket = list [Nil, list ["ImpI", h, list ["AndE2", list ["Assume", h]]]]
+                  claim <- call (program "totalFormula") p
+                  result <- call (program "checkBase") ticket
+                  level <- call (program "selectLevel") ticket
+                  pure (result == list ["Proved", Nil, list ["Imp", h, claim]], level)
+            verdict @?= Right (True, list ["Some", Zero])
         , rests theories "theories/Base/BusyBeaver/nodeclaims.px"
             "every_expansion_gives_a_strict_extension"
         , testCase "the two-row seed certifies its first child" $ do

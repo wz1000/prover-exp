@@ -1,0 +1,62 @@
+import walkproofs
+
+theorem a_single_completed_trial_sets_a_lower_bound :
+  forall g x y. returns1(g, x :: x, y) ->
+    exists r. returns3(race, g, [x], x, r) /\ tick(r) /\ (tick(y) -> before(y, r))
+proof
+  intro g x y trial
+  cases scoring_keeps_the_old_and_new_bounds[0, x] first_tick as [b start isB old input]
+  cases scoring_keeps_the_old_and_new_bounds[b, y] isB as [k score isK prior bound]
+  exists (S :: k) split
+    { cases trial as [fuel call] symex call depth 1 evaluate }
+    { split { exact next_tick isK } { intro isY exact through_then_before isY isK (bound isY) } }
+qed
+
+theorem a_self_ticket_is_a_nonterminating_input :
+  forall c u z t ps d. admits(c, u, z, t, node(c, u, z), ps, d) ->
+    forall v. not returns1(node(c, u, z), bundle(t, node(c, u, z), ps, d), v)
+proof
+  intro c u z t ps d ticket
+  let x := bundle(t, node(c, u, z), ps, d)
+  have useRace : forall r. returns3(race, trialsAt(c, u, z), [x], x, r) ->
+    returns1(node(c, u, z), x, r) {
+    intro r ran have setup := constructing_the_trials_at_a_node[c, u, z] evaluate }
+  intro v answer
+  have trial := an_accepted_ticket_runs_at_its_node ticket answer
+  cases a_single_completed_trial_sets_a_lower_bound trial as [r ran isR higher]
+  rewrite (evaluates_one_value answer (useRace[r] ran)) in higher
+  exact no_tick_precedes_itself isR (higher isR)
+qed
+
+theorem a_cycle_supplies_its_own_divergence_witness :
+  forall u z i rest. returns2(matrixWalk, z, i :: rest, z) ->
+    exists t ps d. admits(matrixStep, u, z, t, node(matrixStep, u, z), ps, d) /\
+      (forall v. not returns1(node(matrixStep, u, z), bundle(t, node(matrixStep, u, z), ps, d), v))
+proof
+  intro u z i rest walk
+  have step := every_matrix_edge_transports_scoped_tickets[u]
+  cases (transporting_tickets_along_a_successful_walk step)[i :: rest, z, z] walk as [carry adds]
+  { contradiction }
+  { cases adds as [t ps d h built scoped permit]
+    have ticket : admits(matrixStep, u, z, t, node(matrixStep, u, z), ps, d) {
+      exists h split { exact built } { exact permit } }
+    exists t ps d split { exact ticket } { exact a_self_ticket_is_a_nonterminating_input ticket } }
+qed
+
+def sameNode = fun arg -> case arg of { z :: i -> [z] }
+
+notation loopProof(u, z) := takeNew(withClaim(startStage(), node(sameNode, u, z)))
+
+theorem a_self_loop_issues_a_false_totality_certificate :
+  forall u z. admits(sameNode, u, z, [0], node(sameNode, u, z), Nil, loopProof(u, z)) /\
+    (forall v. not returns1(node(sameNode, u, z),
+      bundle([0], node(sameNode, u, z), Nil, loopProof(u, z)), v))
+proof
+  intro u z have loop : returns1(sameNode, z :: 0, [z]) { evaluate }
+  have base : builds(sameNode, u, z, Nil, startStage()) { evaluate }
+  have ticket : admits(sameNode, u, z, [0], node(sameNode, u, z), Nil, loopProof(u, z)) {
+    exists withClaim(startStage(), node(sameNode, u, z))
+    split { exact taking_one_branch_adjoins_its_totality_claim first_tick loop base }
+      { exact the_last_claim_is_licensed[startStage(), node(sameNode, u, z)] the_initial_stage_is_ready } }
+  split { exact ticket } { exact a_self_ticket_is_a_nonterminating_input ticket }
+qed
