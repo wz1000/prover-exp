@@ -189,8 +189,7 @@ import Shared.Kernel.Discharge
 import Shared.Kernel.Parameters
 import Shared.Kernel.Renaming
 import Shared.Kernel.ReplayNames
-import Shared.Ordinals.Binary.Diagonal
-import Shared.Ordinals.Binary.Expansion
+import Shared.Ordinals.Binary.Matrix
 import Shared.Ordinals.Cantor
 import Shared.Ordinals.GammaZero
 import Shared.Ordinals.Veblen
