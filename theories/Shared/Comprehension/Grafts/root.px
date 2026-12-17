@@ -1,4 +1,4 @@
-import graftclosure
+import closure
 
 theorem one_more_label_is_available :
   forall t h b q. tick(b) -> granted(t, h, b, q) -> granted(t, h, S :: b, q)
@@ -10,7 +10,7 @@ proof
 qed
 
 theorem the_previous_copy_funds_the_next :
-  forall t h b g. tick(b) -> atStage(t, h, b, crown(b, g)) -> granted(t, h, S :: b, b :: g)
+  forall t h b g. tick(b) -> inGraftStage(t, h, b, crown(b, g)) -> granted(t, h, S :: b, b :: g)
 proof
   intro t h b g isB here
   split { have less := before_next isB evaluate }
@@ -19,10 +19,10 @@ proof
 qed
 
 define rootPrior(t, h, b, g) := forall q c z.
-  granted(t, h, S :: b, q) -> moves(g, q, c, z) -> atStage(t, h, b, crown(b, z))
+  granted(t, h, S :: b, q) -> moves(g, q, c, z) -> inGraftStage(t, h, b, crown(b, z))
 
 define rootResult(t, h, b, g, c) := forall q z.
-  granted(t, h, b, q) -> moves(crown(b, g), q, c, z) -> atStage(t, h, b, z)
+  granted(t, h, b, q) -> moves(crown(b, g), q, c, z) -> inGraftStage(t, h, b, z)
 
 theorem discharging_a_nested_copy :
   forall t h b g c. graftHistory(t, h) -> tick(b) -> rootPrior(t, h, b, g) ->
@@ -62,7 +62,7 @@ qed
 
 theorem closing_a_forest_under_a_label :
   forall t h b g. graftHistory(t, h) -> tick(b) ->
-    atStage(t, h, S :: b, g) -> atStage(t, h, b, crown(b, g))
+    inGraftStage(t, h, S :: b, g) -> inGraftStage(t, h, b, crown(b, g))
 proof
   intro t h b g history number here cases history as [classical laws rows]
   let a := overForest(Root, b, h, b)

@@ -1,4 +1,4 @@
-import grantquery
+import stages
 
 def forestOf = fun v -> case v of { data :: f -> f ; _ -> Nil }
 
@@ -21,8 +21,8 @@ qed
 
 theorem entering_a_graft_stage :
   forall t h d f. graftHistory(t, h) -> tick(d) ->
-    (forall q c z. granted(t, h, d, q) -> moves(f, q, c, z) -> atStage(t, h, d, z)) ->
-    atStage(t, h, d, f)
+    (forall q c z. granted(t, h, d, q) -> moves(f, q, c, z) -> inGraftStage(t, h, d, z)) ->
+    inGraftStage(t, h, d, f)
 proof
   intro t h d f history number step
   cases history as [classical [logic project] rows]
@@ -36,8 +36,8 @@ proof
 qed
 
 theorem moving_within_a_graft_stage :
-  forall t h d f q c z. graftHistory(t, h) -> tick(d) -> atStage(t, h, d, f) ->
-    granted(t, h, d, q) -> moves(f, q, c, z) -> atStage(t, h, d, z)
+  forall t h d f q c z. graftHistory(t, h) -> tick(d) -> inGraftStage(t, h, d, f) ->
+    granted(t, h, d, q) -> moves(f, q, c, z) -> inGraftStage(t, h, d, z)
 proof
   intro t h d f q c z history number here grant moved
   cases history as [classical [logic project] rows]
@@ -61,7 +61,7 @@ define graftProgress(t, h, d, a) :=
 
 theorem induction_over_grafts :
   forall t h d a. graftHistory(t, h) -> tick(d) -> graftProgress(t, h, d, a) ->
-    forall f. atStage(t, h, d, f) -> belongs(t, a, f)
+    forall f. inGraftStage(t, h, d, f) -> belongs(t, a, f)
 proof
   intro t h d a history number step f here
   cases history as [classical laws rows] cases laws as [logic project]

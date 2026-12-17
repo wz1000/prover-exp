@@ -1,5 +1,5 @@
-import cuttrace
-import ../Ordinals/stairrank
+import visits
+import ../../Ordinals/stairrank
 
 theorem visits_follow_every_successful_matrix_walk :
   forall path f z w. visits(f, z) -> returns2(matrixWalk, z, path, w) -> visits(f, w)

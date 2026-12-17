@@ -1,5 +1,5 @@
 import grafts
-import stairrank
+import ../stairrank
 
 notation unary(b) := crown(b, Nil)
 notation secondBranch() := crown(0, crown(1, unary(2)))

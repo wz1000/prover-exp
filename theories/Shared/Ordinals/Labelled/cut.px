@@ -1,4 +1,4 @@
-import labelparent
+import parent
 
 theorem locating_the_cut_under_a_root :
   forall b f. tick(b) -> decorated(f) -> locates(f) -> locates(crown(b, f))

@@ -1,5 +1,5 @@
-import labelshift
-import ../Checking/termination
+import shifts
+import ../../Checking/termination
 
 define fillsAt(k, gap, base, block, whole) := forall d p q e z.
   prints(base, k, d, p, q) -> plus(gap, d, e) -> prints(block, k, e, q, z) ->
@@ -93,7 +93,7 @@ theorem nesting_produces_the_shifted_copies :
     hole(f, k, a, gap, base) ->
     exists c g. moves(crown(b, f), Nil, c, crown(b, g)) /\ decorated(g)
       /\ (forall d p. tick(d) -> exists z. prints(crown(b, g), k, d, p, z)
-            /\ shifted(crown(b, base), k, S :: gap, n, d, p, z))
+            /\ shiftedPrint(crown(b, base), k, S :: gap, n, d, p, z))
 proof
   intro n induction n as tag j ihTag ih
   { intro b f k a gap base number wide isB smaller open

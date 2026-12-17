@@ -1,5 +1,5 @@
-import labelhole
-import oneprofile
+import holes
+import ../oneprofile
 
 define searches(k, path) := k = 1 \/ (forall a. exists s. returns3(matrixAncestors, path, 1, a, s))
 define position(k, p, ps, d, path) :=

@@ -1,4 +1,4 @@
-import graftinduction
+import induction
 
 notation forestStage(h, d) := alongMap(Clo [d] code[f, d](d :: Nil :: f), h)
 notation topTest(d) := Clo [d] code[f, d](topBound d f)
@@ -6,8 +6,8 @@ notation transfer(h, b, d) := entails(accepts(topTest(b)), forestStage(h, d))
 
 theorem reading_a_forest_stage :
   forall t h d f. tableLaws(t) ->
-    (belongs(t, forestStage(h, d), f) -> atStage(t, h, d, f))
-    /\ (atStage(t, h, d, f) -> belongs(t, forestStage(h, d), f))
+    (belongs(t, forestStage(h, d), f) -> inGraftStage(t, h, d, f))
+    /\ (inGraftStage(t, h, d, f) -> belongs(t, forestStage(h, d), f))
 proof
   intro t h d f laws
   apply pulling_along_a_run[t, Clo [d] code[f, d](d :: Nil :: f), h, f, d :: Nil :: f] laws
@@ -16,8 +16,8 @@ qed
 
 theorem reading_the_transfer_class :
   forall t h b d f. tableLaws(t) ->
-    (belongs(t, transfer(h, b, d), f) -> boundedTops(b, f) -> atStage(t, h, d, f))
-    /\ ((boundedTops(b, f) -> atStage(t, h, d, f)) -> belongs(t, transfer(h, b, d), f))
+    (belongs(t, transfer(h, b, d), f) -> boundedTops(b, f) -> inGraftStage(t, h, d, f))
+    /\ ((boundedTops(b, f) -> inGraftStage(t, h, d, f)) -> belongs(t, transfer(h, b, d), f))
 proof
   intro t h b d f laws
   cases implication_between_classes[t, accepts(topTest(b)), forestStage(h, d), f] laws as [use make]
@@ -30,8 +30,8 @@ proof
 qed
 
 theorem bounded_forests_transfer_to_any_stage :
-  forall t h b d f. graftHistory(t, h) -> tick(b) -> tick(d) -> atStage(t, h, b, f) ->
-    boundedTops(b, f) -> atStage(t, h, d, f)
+  forall t h b d f. graftHistory(t, h) -> tick(b) -> tick(d) -> inGraftStage(t, h, b, f) ->
+    boundedTops(b, f) -> inGraftStage(t, h, d, f)
 proof
   intro t h b d f history isB isD here valid
   cases history as [classical laws rows]
@@ -52,8 +52,8 @@ proof
 qed
 
 theorem a_root_can_be_used_at_any_stage :
-  forall t h b d g. graftHistory(t, h) -> tick(b) -> tick(d) -> atStage(t, h, b, crown(b, g)) ->
-    atStage(t, h, d, crown(b, g))
+  forall t h b d g. graftHistory(t, h) -> tick(b) -> tick(d) -> inGraftStage(t, h, b, crown(b, g)) ->
+    inGraftStage(t, h, d, crown(b, g))
 proof
   intro t h b d g history isB isD hit
   apply bounded_forests_transfer_to_any_stage history isB isD hit
@@ -65,8 +65,8 @@ notation overForest(k, x, h, d) :=
 
 theorem reading_a_forest_extension :
   forall t h d k x y. tableLaws(t) ->
-    (belongs(t, overForest(k, x, h, d), y) -> atStage(t, h, d, k :: x :: y))
-    /\ (atStage(t, h, d, k :: x :: y) -> belongs(t, overForest(k, x, h, d), y))
+    (belongs(t, overForest(k, x, h, d), y) -> inGraftStage(t, h, d, k :: x :: y))
+    /\ (inGraftStage(t, h, d, k :: x :: y) -> belongs(t, overForest(k, x, h, d), y))
 proof
   intro t h d k x y laws
   let f := Clo [k, x] code[y, k, x](k :: x :: y)
@@ -77,7 +77,7 @@ proof
 qed
 
 theorem the_empty_forest_is_in_every_stage :
-  forall t h d. graftHistory(t, h) -> tick(d) -> atStage(t, h, d, Nil)
+  forall t h d. graftHistory(t, h) -> tick(d) -> inGraftStage(t, h, d, Nil)
 proof
   intro t h d history number apply entering_a_graft_stage history number
   intro q c z grant moved exfalso exact an_empty_forest_has_no_move moved
@@ -85,7 +85,7 @@ qed
 
 theorem joining_two_accessible_forests :
   forall t h d x y. graftHistory(t, h) -> tick(d) ->
-    atStage(t, h, d, x) -> atStage(t, h, d, y) -> atStage(t, h, d, joined(x, y))
+    inGraftStage(t, h, d, x) -> inGraftStage(t, h, d, y) -> inGraftStage(t, h, d, joined(x, y))
 proof
   intro t h d x y history number first last cases history as [classical laws rows]
   let a := overForest(Join, x, h, d)
@@ -105,8 +105,8 @@ proof
 qed
 
 theorem repeating_an_accessible_forest :
-  forall n t h d x z. graftHistory(t, h) -> tick(d) -> atStage(t, h, d, x) ->
-    returns2(parallel, n, x, z) -> atStage(t, h, d, z)
+  forall n t h d x z. graftHistory(t, h) -> tick(d) -> inGraftStage(t, h, d, x) ->
+    returns2(parallel, n, x, z) -> inGraftStage(t, h, d, z)
 proof
   intro n induction n as tag k ihTag ih
   { intro t h d x z history number here ran cases ran as [m run]

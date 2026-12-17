@@ -1,5 +1,5 @@
-import labelprint
-import ../Mathematics/arithmetic
+import print
+import ../../Mathematics/arithmetic
 
 define plus(x, y, z) := returns2(add, x, y, z)
 define offset(i, gap, d, e) := returns3(addCopies, i, gap, d, e)
@@ -92,13 +92,13 @@ def rec shiftedCopies = fun n arg ->
     { S :: j -> columnsOf f (k :: addCopies n gap d :: shiftedCopies j arg)
     ; _ -> columnsOf f (k :: d :: p) } }
 
-define shifted(f, k, gap, n, d, p, z) :=
+define shiftedPrint(f, k, gap, n, d, p, z) :=
   returns2(shiftedCopies, n, f :: k :: gap :: d :: p, z)
 
 theorem starting_the_shift_one_copy_later :
   forall n f k gap d e p q. tick(n) -> decorated(f) -> tick(gap) -> tick(d) ->
     plus(gap, d, e) -> prints(f, k, d, p, q) ->
-    exists z. shifted(f, k, gap, n, e, q, z) /\ shifted(f, k, gap, S :: n, d, p, z)
+    exists z. shiftedPrint(f, k, gap, n, e, q, z) /\ shiftedPrint(f, k, gap, S :: n, d, p, z)
 proof
   intro n induction n as tag j ihTag ih
   { intro f k gap d e p q number valid size start next made

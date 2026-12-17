@@ -1,4 +1,4 @@
-import labeltip
+import tip
 
 theorem discharging_the_direct_tip :
   forall k d p ps path b bs rows f z n. tick(d) -> tick(n) -> tick(b) ->

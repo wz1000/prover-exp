@@ -1,7 +1,7 @@
-import grafttotal
-import stairs
-import ../Ordinals/labeltrim
-import ../Ordinals/labelcut
+import forests
+import ../stairs
+import ../../Ordinals/Labelled/trim
+import ../../Ordinals/Labelled/cut
 
 define childrenReady(t, a, z) := forall n. tick(n) ->
   returns1(matrixStep, z :: n, Nil)

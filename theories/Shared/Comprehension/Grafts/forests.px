@@ -1,8 +1,8 @@
-import graftroot
-import ../Ordinals/labels
+import root
+import ../../Ordinals/Labelled/syntax
 
 define everyStage(f) := decorated(f) ->
-  forall t h d. graftHistory(t, h) -> tick(d) -> atStage(t, h, d, f)
+  forall t h d. graftHistory(t, h) -> tick(d) -> inGraftStage(t, h, d, f)
 
 theorem all_labelled_forests_are_accessible :
   forall f. everyStage(f)

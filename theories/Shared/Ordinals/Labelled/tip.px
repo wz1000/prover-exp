@@ -1,4 +1,4 @@
-import labelcopies
+import copies
 
 define completed(f, k, d, p, z, n) :=
   exists c g w. moves(f, Nil, c, g) /\ decorated(g) /\ prints(g, k, d, p, w) /\

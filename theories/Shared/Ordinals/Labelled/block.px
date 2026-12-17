@@ -1,4 +1,4 @@
-import labelpaths
+import paths
 
 define blockRun(root, i, j, top, ps, acc, z) :=
   evaluates(Nil, App (App (App (App (App (App (Quote matrixBlock)

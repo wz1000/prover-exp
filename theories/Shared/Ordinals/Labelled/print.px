@@ -1,5 +1,5 @@
-import labels
-import threeseed
+import syntax
+import ../threeseed
 
 def rec columnsOf = fun f arg ->
   case arg of { k :: d :: p -> case f of

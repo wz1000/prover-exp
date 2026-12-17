@@ -1,5 +1,5 @@
-import ../Difference/clock
-import ../Evaluation/bounded
+import ../../Difference/clock
+import ../../Evaluation/bounded
 
 notation crown(b, g) := Root :: b :: g
 notation joined(x, y) := Join :: x :: y

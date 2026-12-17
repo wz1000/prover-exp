@@ -1,4 +1,4 @@
-import labelblock
+import block
 
 define repeatable(f, k, d, root, qs) :=
   forall i j top v acc. raised(i, j, d, top, d, v) ->
@@ -54,7 +54,7 @@ qed
 theorem row_one_repeats_with_the_depth_shift :
   forall n f k d root qs e rest gap p q. tick(n) -> tick(d) -> tick(gap) ->
     plus(gap, d, e) -> prints(f, k, d, p, q) -> repeatable(f, k, d, root, qs) ->
-    exists z. shifted(f, k, gap, n, d, p, z) /\ copiesRun(root, n, 1, e :: rest, qs, q, z)
+    exists z. shiftedPrint(f, k, gap, n, d, p, z) /\ copiesRun(root, n, 1, e :: rest, qs, q, z)
 proof
   intro n induction n as tag i ihTag ih
   { intro f k d root qs e rest gap p q number isD size amount made repeat

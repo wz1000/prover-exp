@@ -1,4 +1,4 @@
-import graftmatrix
+import matrices
 
 theorem the_matrix_accessible_part_accepts_total_branches :
   forall t. tableLaws(t) -> matrixProgress(t, forEach(matrixAcc()))

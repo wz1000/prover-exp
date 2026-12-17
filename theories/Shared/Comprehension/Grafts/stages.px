@@ -1,6 +1,6 @@
-import queries
-import operations
-import ../Ordinals/grantbounds
+import ../queries
+import ../operations
+import ../../Ordinals/Labelled/bounds
 
 def checkMove = fun arg ->
   case arg of { ((q :: c) :: z) :: d :: data :: f ->
@@ -15,8 +15,8 @@ def grantQuery = fun arg ->
 notation askGrant() := If :: runsTest(needsGrant) :: Pull :: grantQuery :: Head
 notation graftGraph() := combined(runsTest(checkMove), askGrant())
 
-define atStage(t, h, d, f) := belongs(t, h, d :: Nil :: f)
-define funded(t, h, q) := forall a g. q = a :: g -> atStage(t, h, a, crown(a, g))
+define inGraftStage(t, h, d, f) := belongs(t, h, d :: Nil :: f)
+define funded(t, h, q) := forall a g. q = a :: g -> inGraftStage(t, h, a, crown(a, g))
 define granted(t, h, d, q) := permitted(q, d) /\ funded(t, h, q)
 define graftEdge(t, h, d, y, x) :=
   exists q c z data f. y = (q :: c) :: z /\ x = data :: f /\
