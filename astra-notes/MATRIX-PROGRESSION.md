@@ -34,7 +34,9 @@ over that reduced program at input 7 when its atoms are available.
 | Sound children suffice for a sound parent. Each parent certifies the child program and inherits all the child's certificates. A sound child cannot certify its own program. | [Internal PX](../theories/Base/BusyBeaver/localstep.px), for any expansion program, with the hypotheses just stated. |
 | For the Cantor forests and one top element $B_2$, every node is sound. Whenever $b<a$, $T_b\subsetneq T_a$. | [Internal PX](../theories/Base/BusyBeaver/forestchain.px). No descent premise left over. |
 | On every numeral, $P_a(n)>H_a(n)$ for $a<\varepsilon_0$ and `forestEntry u n` $>H_{\varepsilon_0}(n+1)$. | [Internal PX](../theories/Base/BusyBeaver/forest.px), for every stock $u$. Both sides return numerals. |
-| The raw $B_2$ expansion and the forest implementation give the same tower for all copy counts, retaining zero padding. | [Internal PX](../theories/Shared/Ordinals/matrixseed.px). The general one-row correspondence below is a paper argument. |
+| Every raw cut through $B_2$ agrees with the forest cut, including removal of zero rows. | [Internal PX](../theories/Shared/Ordinals/twoseed.px) for every numeral copy count and every canonical forest. |
+| The raw programs at $B_1,B_2$ and all represented forests are total on trees. Their certificate sets grow strictly in forest order. The $B_2$ program beats $H_{\varepsilon_0}(n+1)$. | [Base PX soundness](../theories/Base/BusyBeaver/matrixsound.px), [strictness](../theories/Base/BusyBeaver/matrixchain.px) and [growth](../theories/Base/BusyBeaver/matrixgrowth.px) for every stock. No table premise. |
+| In a class table, all these matrices are accessible. Accessibility of the limit is equivalent to accessibility of all its seeds. | [Internal PX](../theories/Shared/Comprehension/matrices.px) with explicit table hypotheses. Heights three and above remain. |
 | For arbitrary heights, `matrixEntry` starts at the limit, with branch 7 selecting $B_8$. The limit issues certificates for every seed. Soundness of the seeds implies soundness and strictness at the limit. | [Internal PX](../theories/Base/BusyBeaver/matrix.px). The implication has an explicit premise. |
 | Soundness throughout BM4, fast-growing bounds and the extra iteration at the limit. | External arguments below. These results have no Agda proof or full PX proof here. |
 
@@ -109,6 +111,89 @@ $w_{j+1}=\omega^{w_j}$. The depths describe $w_{i+1}$.
 `spineColumns` on the tower returned by `forestCut` gives exactly the
 columns returned by `expandPadded` on the two-row seed. For $i=2$
 the ordinal is $\omega^\omega$.
+
+### Why the raw program agrees at every subsequent step
+
+The [representation](../theories/Shared/Ordinals/forestmatrix.px)
+maps the special top to $B_2$. Elsewhere it prints the forest depths
+in reverse order, then applies the raw program's height and trimming
+operations. The [descent theorem](../theories/Shared/Ordinals/twoseed.px)
+compares the two programs at a represented pair $(a,z)$. For **every**
+numeral $n$, either both programs return no child, or they return
+children $(b,w)$ in the same relation with $b<a$. Any sequence of
+copy counts is allowed, including choices based on previous results.
+
+There are three points where matching the actual code matters.
+
+1. A final leaf at depth $h+1$ must find the parent at depth $h$.
+   Every intervening column has depth at least $h+1$. The
+   [block proof](../theories/Shared/Ordinals/oneblock.px) maintains
+   both the parent search and the copying operation as we print
+   a subtree. An intervening column cannot have the same prefix
+   identifier as the parent because their depths already differ.
+2. The raw rule adds $n$ copies of a block that is still present.
+   The [copy proof](../theories/Shared/Ordinals/onecopies.px)
+   shows this equals printing $n+1$ identical trees. The
+   [structural induction](../theories/Shared/Ordinals/onecut.px)
+   follows the last subtree. A successor leaves a single exposed
+   leaf for the enclosing parent to handle. A limit has already
+   copied a block deeper inside.
+3. A matrix of one row of zeros becomes a list of empty columns.
+   Each remaining root still takes one step to delete. The
+   [trimming proof](../theories/Shared/Ordinals/onetrim.px)
+   preserves those steps, even when the copy count was zero and
+   the first child of $B_2$ is just one empty column.
+
+This covers $B_1$ as the forest for $\omega$ and every descendant of
+$B_2$. It does not cover every rectangular matrix. For example,
+$B_3[2]$ has chronological columns $(0,0),(1,1),(2,2)$.
+Its next copy can change depths. The unchanged-subtree lemma above
+no longer describes that operation.
+
+### The first open height
+
+Write $D_j$ for the two-row staircase with chronological columns
+$(0,0),(1,1),\ldots,(j,j)$. The [third-seed proof](../theories/Shared/Ordinals/threeseed.px)
+computes $B_3[j]=D_j$ for **every** positive $j$. Its branch at
+zero is a single empty column, already covered by the forest proof.
+Thus in the [table argument](../theories/Shared/Comprehension/stairs.px),
+accessibility of $B_3$ is equivalent to accessibility of every
+positive staircase. This is a reduction. It leaves the descendants
+of those staircases to analyze.
+
+The [first obstruction](../theories/Shared/Ordinals/stairrank.px)
+uses two actual cuts of $D_2$. The columns below are in chronological
+order.
+
+| Matrix | First row | Second row |
+| --- | --- | --- |
+| $D_2$ | 0, 1, 2 | 0, 1, 2 |
+| $D_2[1]$ | 0, 1, 2 | 0, 1, 1 |
+| $D_2[2]$ | 0, 1, 2, 3 | 0, 1, 1, 1 |
+
+The first cut leaves the entire first row unchanged. PX proves that
+no irreflexive comparison program on first rows can therefore rank
+even these staircase cuts. The second cut gives a strict increase
+in the projected forest order. Its spine gains a node. These failures
+explain why a ranking for height three must retain more information.
+
+What if we read the second row first? Three further cuts at copy
+count one take $D_2$ to $Q$ below. The same PX file checks every
+step and proves the corresponding two obstructions for the second row.
+
+| Matrix | First row | Second row |
+| --- | --- | --- |
+| $Q$ | 0, 1, 2, 3 | 0, 1, 0, 0 |
+| $Q[1]$ | 0, 1, 2, 2 | 0, 1, 0, 0 |
+| $Q[2]$ | 0, 1, 2, 2, 2 | 0, 1, 0, 0, 0 |
+
+Thus neither row by itself can give a strict ranking. Even a
+lexicographic pair of the two ordinary forest ordinals fails in
+both orders. Whichever row comes first can strictly increase.
+A next experiment is to annotate the first-row forest with the
+second-row ancestor links and compare whole annotated subtrees.
+The key lemma would need to order a copied block below the
+original even when some of its nodes increase in depth.
 
 ## Finite assumptions at an infinite stage
 
@@ -200,6 +285,27 @@ with a greatest element. The ambient PX proof uses more reasoning
 than the selector-zero proofs it checks. No kernel rule or axiom has
 been added.
 
+### Transporting the proofs to the raw programs
+
+The [matrix soundness proof](../theories/Base/BusyBeaver/matrixsound.px)
+applies forest induction to the program that computes the matrix for
+$a$ and then builds its **raw** node. At each inductive step it checks
+finite plans by induction on the plan tree. Every numerical branch
+either stops or reaches a raw child at a smaller forest, whose
+totality the induction hypothesis supplies. Hence every plan is
+true and every trial returns. This proof does not assume that a
+certificate for the forest implementation also works for the raw
+one. The two implementations can have different program codes and
+different successful tickets.
+
+[Strict inclusion](../theories/Base/BusyBeaver/matrixchain.px)
+uses the same simulation on each edge of a finite path. The forest
+reachability theorem supplies such a path to any smaller forest.
+In particular $T_{B_2}$ strictly contains every represented Cantor
+stage. Even $T_\Lambda$ strictly contains $T_{B_2}$, since branch
+one selects $B_2$. This last separation needs soundness of the child
+alone. It gives no guarantee that every claim at $\Lambda$ is true.
+
 ## Growth, with and without a formal proof
 
 Let $C_a(n)$ be the first numerical race. It returns one more than the
@@ -234,8 +340,11 @@ $$
      = H_{\varepsilon_0}(n+1).
 $$
 
-This uses only the first race at each node. Even if the stock is too
-small to express any interesting competing proof, the bound holds.
+The [raw comparison](../theories/Base/BusyBeaver/matrixgrowth.px)
+proves the same inequality for the matrix program by matching its
+chosen child at each step. This uses only the first race at each node.
+Even if the stock is too small to express any interesting competing
+proof, the bound holds.
 It therefore measures the direct call's contribution. It does not
 isolate a growth advantage from proof search.
 
@@ -315,7 +424,9 @@ Finally [`soundness_of_all_seeds_suffices_for_the_limit`](../theories/Base/BusyB
 gives $S(\Lambda)$ and strict inclusion of every positive-height seed
 stage in $T_\Lambda$. This proves totality externally for
 `matrixEntry u n`. The use of Hunter's theorem is external. Inside
-PX the seed premise remains open.
+PX the [remaining sufficient premises](../theories/Base/BusyBeaver/matrixremaining.px)
+are soundness of the positive staircases and soundness at every
+height from four onwards.
 
 ### An extra fast-growing step at the limit
 
@@ -478,9 +589,9 @@ soundness development and takes several minutes.
 
 ```sh
 cabal test spec --test-option=--num-threads=1 --test-option=-p \
-  --test-option='/Ordinals\/allinputs.px/||/Ordinals\/forest/||/Ordinals\/matri/||/BusyBeaver\/matrixcore.px/||/BusyBeaver\/forestgrowth.px/||/raw BM4 and forest cuts/||/matrix seed cuts/||/a level-zero ticket/'
+  --test-option='/Ordinals\/allinputs.px/||/Ordinals\/forest/||/Ordinals\/matri/||/Ordinals\/one/||/Ordinals\/twoseed/||/Ordinals\/threeseed/||/Ordinals\/stairrank/||/class comprehension/||/BusyBeaver\/matrixcore.px/||/BusyBeaver\/forestgrowth.px/||/raw BM4/||/raw matrix descent/||/matrix seed cuts/||/a level-zero ticket/'
 cabal test spec --test-option=--num-threads=1 --test-option=-p \
-  --test-option='/Base\/BusyBeaver\/node/||/Base\/BusyBeaver\/forest/||/Base\/BusyBeaver\/matrix.px/||/two-row seed certifies/'
+  --test-option='/Base\/BusyBeaver\/node/||/Base\/BusyBeaver\/forest/||/Base\/BusyBeaver\/matrix/||/two-row seed certifies/'
 ```
 
 [`TheorySpec`](../test/TheorySpec.hs) compares the two expansion

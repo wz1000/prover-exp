@@ -133,7 +133,7 @@ $\varphi_{\gamma_h}(0)=\gamma_{h+1}$. The
 [benchmark convention](VEBLEN-CLOCK.md#calculating-the-benchmark)
 retains the actual sequences of children, including rejected rows.
 
-## Where the uniform proof stops
+## Why the fixed-height proof needs a new level
 
 [`towerInduction(h)`](../theories/Shared/Ordinals/towerinduction.px)
 expresses level-one induction along the order at height $h$.

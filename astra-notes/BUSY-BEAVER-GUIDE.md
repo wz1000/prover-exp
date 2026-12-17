@@ -181,6 +181,7 @@ controls what can be assumed and what must be beaten.
 | --- | --- |
 | Sound children justify the parent. The parent inherits the child's proofs and can certify the child's program. | [Internal PX](../theories/Base/BusyBeaver/localstep.px) and [certificate transformations](../theories/Base/BusyBeaver/nodeclaims.px). |
 | Strict increase through the Cantor forests and their two-row top, and a numerical bound beating Hardy at $\varepsilon_0$. | [Internal PX](../theories/Base/BusyBeaver/forestchain.px) and [growth proof](../theories/Base/BusyBeaver/forest.px). |
+| The same bounds and strict inclusions for the actual raw matrix nodes through $B_2$. | [Internal PX](../theories/Base/BusyBeaver/matrixchain.px) and [raw growth proof](../theories/Base/BusyBeaver/matrixgrowth.px). The [first open case](MATRIX-PROGRESSION.md#the-first-open-height) reduces to two-row staircases. |
 | At $\Lambda$, soundness of all positive-height seeds implies soundness and strict extension. | [Internal PX implication](../theories/Base/BusyBeaver/matrix.px). The universal premise is open internally. |
 | All these matrix passes terminate and the fast-growing comparisons hold at $\Lambda$. | External arguments using [Hunter's well-ordering theorem](https://arxiv.org/abs/2307.04606) and the linked counting results. No end-to-end Agda or PX proof. |
 
