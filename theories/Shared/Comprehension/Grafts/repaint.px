@@ -1,0 +1,81 @@
+import reduction
+
+define addsCopy(z, root, n, p, q) :=
+  exists end mid tip old us f seed ps h b a base delta g v y.
+    z = column3(old, end, mid, tip) /\ root = column3(seed, h, b, a)
+    /\ blockData(f, seed, ps, h, b, a, base, end, mid, tip, delta, g, old, us)
+    /\ redraws(n, f, h, b, a, delta, g, old, p)
+    /\ offset(S :: n, delta, h, v) /\ shiftedBlock(f, S :: n, g, b, a, y)
+    /\ triple(y) /\ draws(y, v, p, q)
+
+theorem successive_expansions_differ_by_one_repainted_block :
+  forall z root n p q. tick(n) -> expansion3(z, n, p, root) -> expansion3(z, S :: n, q, root) ->
+    addsCopy(z, root, n, p, q)
+proof
+  intro z root n p q number prior next
+  cases prior as [made rest]
+  cases next as [raw formed end mid tip old us shape sim]
+  cases sim as [f seed ps h b a base delta g name data run last extra]
+  have same : S :: n = S :: n { reflexivity }
+  cases last[n] same as [acc v w vs y prefix raised shift changed good printed more]
+  cases copying_any_number_of_whole_blocks number data as [u computed copied ready paired]
+  cases data as [valid isB isA source isEnd isM lower size sum gap label drawn built chosen]
+  have earlier := expansion_at_the_third_row built chosen copied
+  rewrite shape in made rewrite (evaluates_one_value earlier made) in computed
+  rewrite (evaluates_one_value prefix computed) in printed
+  exists end mid tip old us f seed ps h b a base delta g v y
+  split { exact shape } { split { exact name } { split { exact data } { split { exact computed }
+    { split { exact raised } { split { exact changed } { split { exact good } { exact printed } } } } } } }
+qed
+
+define oneMoreCopy(t, a) :=
+  forall z y root n p q. forest3(z) -> shades(z, y) -> chooses3(z, root) -> readyBelow(t, a, y) ->
+    tick(n) -> expansion3(z, n, p, root) -> expansion3(z, S :: n, q, root) ->
+    addsCopy(z, root, n, p, q) -> belongs(t, a, p) -> belongs(t, a, q)
+
+theorem all_repainted_prefixes :
+  forall t a z y root. oneMoreCopy(t, a) -> forest3(z) -> shades(z, y) ->
+    chooses3(z, root) -> readyBelow(t, a, y) ->
+    forall n. tick(n) -> forall q. expansion3(z, n, q, root) -> belongs(t, a, q)
+proof
+  intro t a z y root addBlock state view chosen below n
+  induction n as tag j ihTag ih
+  { intro valid cases valid as [m test] symex test depth 5 opaque isNumber
+    intro q next cases even_the_high_cut_projects_at_zero view next as [w made after]
+    cases below[0] first_tick as [target forest raw shown reached]
+    rewrite (evaluates_one_value made raw) in after exact reached[q] after }
+  { intro valid
+    have same : tag = S { cases valid as [m test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in valid rewrite same
+    have number := previous_tick valid
+    cases every_third_row_cut_is_a_sequence_of_repainted_subtrees state number chosen as [p prior]
+    intro q next
+    have block := successive_expansions_differ_by_one_repainted_block number prior next
+    exact addBlock[z, y, root, j, p, q] state view chosen below number prior next block ((ih number)[p] prior) }
+qed
+
+theorem one_more_copy_discharges_the_high_cases :
+  forall t a. classicalTable(t) -> tableLaws(t) -> matrixProgress(t, a) -> oneMoreCopy(t, a) ->
+    highStep(t, a)
+proof
+  intro t a classical laws step extra z y root state view chosen below
+  have reached := all_repainted_prefixes extra state view chosen below
+  apply step[z] intro n number
+  cases every_third_row_cut_is_a_sequence_of_repainted_subtrees state number chosen as [p result]
+  have hit := (reached[n] number)[p] result
+  cases result as [raw formed end mid tip old us shape data]
+  rewrite shape in raw rewrite shape right
+  exact a_known_expansion_survives_trimming classical laws step raw formed hit
+qed
+
+theorem induction_on_three_rows_is_exactly_one_more_copy :
+  forall t a. classicalTable(t) -> tableLaws(t) -> matrixProgress(t, a) ->
+    (oneMoreCopy(t, a) -> forall z. forest3(z) -> belongs(t, a, z))
+    /\ ((forall z. forest3(z) -> belongs(t, a, z)) -> oneMoreCopy(t, a))
+proof
+  intro t a classical laws step split
+  { intro extra exact the_third_row_cases_suffice classical laws step
+      (one_more_copy_discharges_the_high_cases classical laws step extra) }
+  { intro all z y root n p q state view chosen below number prior next block here
+    cases next as [raw good data] exact all[q] good }
+qed

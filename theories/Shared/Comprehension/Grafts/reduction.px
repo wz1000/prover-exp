@@ -1,0 +1,81 @@
+import ../../Ordinals/Triple/erase
+import overlays
+
+theorem a_known_expansion_survives_trimming :
+  forall t a col rest n p. classicalTable(t) -> tableLaws(t) -> matrixProgress(t, a) ->
+    returns2(expandPadded, col :: rest, n, p) -> forest3(p) -> belongs(t, a, p) ->
+    exists w. returns1(matrixStep, (col :: rest) :: n, [w]) /\ belongs(t, a, w)
+proof
+  intro t a col rest n p classical laws step expanded state here
+  cases trimming_preserves_the_matrix_or_loses_a_row state as [w norm result]
+  exists w split { exact normalizing_an_expansion_is_a_step expanded norm }
+  { cases result as [f k printed]
+    { rewrite result1 in here exact here }
+    { exact (induction_on_printed_matrices classical laws step)[f, k, w] printed }
+    { have trim : returns2(trimMatrix, 0, f, w) { exists k exact printed }
+      cases (erasing_every_row_leaves_only_deletions step)[f, w] trim as [empty all] exact all } }
+qed
+
+define readyBelow(t, a, y) := forall n. tick(n) -> exists w g.
+  returns2(expandPadded, y, n, w) /\ depicts(g, 2, w)
+    /\ (forall p. shades(p, w) -> belongs(t, a, p))
+
+theorem every_lower_branch_is_available :
+  forall t a f z y. tableLaws(t) -> matrixProgress(t, a) ->
+    (forall c g. moves(f, Nil, c, g) -> belongs(t, overlays(a), g)) ->
+    depicts(f, 2, y) -> shades(z, y) -> not belongs(t, a, z) -> readyBelow(t, a, y)
+proof
+  intro t a f z y laws step prior state view missing n number
+  cases every_padded_cut_is_simulated_by_a_graft state number as [c g moved choice]
+  { find y = Nil as empty rewrite empty in view
+    exfalso apply missing rewrite (only_the_empty_list_has_empty_shadow view)
+    apply step[Nil] intro k isK left exact no_matrix_step_from_empty[k] }
+  { cases naming_all_overlays[t, a, g] laws as [out back]
+    have reached := out (prior[c, g] moved)
+    cases choice as [p data]
+    { have still : depicts(g, 2, y) { split { exact p } { exact data } }
+      exfalso exact missing (reached[z, y] still view) }
+    { cases data as [rest w pair expanded shown]
+      exists w g split { exact expanded } { split { exact shown }
+        { intro x after exact reached[x, w] shown after } } } }
+qed
+
+define highStep(t, a) := forall z y root.
+  forest3(z) -> shades(z, y) -> chooses3(z, root) -> readyBelow(t, a, y) -> belongs(t, a, z)
+
+theorem lifting_progress_to_all_third_labels :
+  forall t a. classicalTable(t) -> tableLaws(t) -> matrixProgress(t, a) -> highStep(t, a) ->
+    internalProgress(t, overlays(a))
+proof
+  intro t a classical laws step higher f prior
+  cases classical as [formed decide]
+  cases naming_all_overlays[t, a, f] laws as [read write]
+  apply write intro z y state view
+  cases decide[a, z]
+  { assumption }
+  { have below := every_lower_branch_is_available laws step prior state view h
+    cases every_cut_either_projects_or_selects_the_third_row view as [root picked]
+    { exact higher[z, y, root] (a_labelled_shadow_lifts_to_a_three_row_forest state view) view picked below }
+    { find projectsCuts(z, y) as project
+      apply step[z] intro n number
+      cases splitting_a_shadow view as [d e u prefix q shape cols more]
+      { rewrite d left exact no_matrix_step_from_empty[n] }
+      { cases below[n] number as [w g expanded shown reached]
+        cases project[n] number as [x v raw low after]
+        rewrite (evaluates_one_value low expanded) in after
+        have good := a_labelled_shadow_lifts_to_a_three_row_forest shown after
+        rewrite shape in raw rewrite shape right
+        exact a_known_expansion_survives_trimming classical laws step raw good (reached[x] after) } } }
+qed
+
+theorem the_third_row_cases_suffice :
+  forall t a. classicalTable(t) -> tableLaws(t) -> matrixProgress(t, a) -> highStep(t, a) ->
+    forall z. forest3(z) -> belongs(t, a, z)
+proof
+  intro t a classical laws step higher z state
+  cases every_forest_has_a_shadow state as [g y shown view] cases shown as [valid made]
+  have progress := lifting_progress_to_all_third_labels classical laws step higher
+  have hit := ((induction_over_every_internal_graft classical laws)[overlays(a)] progress)[g] valid
+  cases naming_all_overlays[t, a, g] laws as [read write]
+  exact (read hit)[z, y] shown view
+qed

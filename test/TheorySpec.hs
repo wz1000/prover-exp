@@ -438,10 +438,17 @@ tests =
             "totality_along_every_path_from_the_third_seed"
         , rests theories "theories/Shared/Comprehension/Grafts/walks.px"
             "visits_follow_every_successful_matrix_walk"
+        , rests theories "theories/Shared/Comprehension/Grafts/overlays.px"
+            "naming_all_overlays"
+        , rests theories "theories/Shared/Comprehension/Grafts/reduction.px"
+            "the_third_row_cases_suffice"
+        , rests theories "theories/Shared/Comprehension/Grafts/repaint.px"
+            "induction_on_three_rows_is_exactly_one_more_copy"
         , testCase "graft induction replays" $
             mapM (\name -> theories ("theories/Shared/Comprehension/Grafts/" ++ name ++ ".px"))
               [ "stages", "induction", "closure", "root", "forests"
               , "matrices", "thirdseed", "visits", "walks"
+              , "overlays", "reduction", "repaint"
               ] >>= replayTogether
         , testCase "graph and matrix recursion use exactly the Agda premise" $ do
             queries <- theories "theories/Shared/Comprehension/queries.px"

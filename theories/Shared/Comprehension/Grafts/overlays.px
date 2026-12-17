@@ -1,0 +1,44 @@
+import matrices
+import ../../Ordinals/Triple/projection
+
+def overlay = fun arg -> case arg of
+  { z :: g -> both (labelled g) (shadow z == columnsOf g [2, 0]) }
+
+notation overlays(a) := forEach(entails(accepts(overlay), alongMap(firstObject, a)))
+
+define allOverlays(t, a, g) :=
+  forall z y. depicts(g, 2, y) -> shades(z, y) -> belongs(t, a, z)
+
+theorem reading_an_overlay :
+  forall z g. returns1(overlay, z :: g, True) -> exists y. depicts(g, 2, y) /\ shades(z, y)
+proof
+  intro z g test cases test as [m ran] symex ran depth 18 opaque labelled shadow columnsOf
+  find Eval fuelR [[2, 0], g, columnsOf] bodyR yR as view
+  exists yR split { split { evaluate } { evaluate } } { evaluate }
+qed
+
+theorem naming_all_overlays :
+  forall t a g. tableLaws(t) ->
+    (belongs(t, overlays(a), g) -> allOverlays(t, a, g))
+    /\ (allOverlays(t, a, g) -> belongs(t, overlays(a), g))
+proof
+  intro t a g laws
+  let b := accepts(overlay)
+  let c := alongMap(firstObject, a)
+  cases universal_over_a_class[t, entails(b, c), g] laws as [out back]
+  split
+  { intro member z y state view cases state as [valid printed]
+    cases implication_between_classes[t, b, c, z :: g] laws as [use make]
+    cases the_class_a_program_accepts[t, overlay, z :: g] laws as [get put]
+    have test : returns1(overlay, z :: g, True) { evaluate }
+    have leftRun : returns1(firstObject, z :: g, z) { evaluate }
+    cases pulling_along_a_run[t, firstObject, a, z :: g, z] laws leftRun as [read write]
+    exact read (use ((out member)[z]) (put test)) }
+  { intro ready apply back intro z
+    cases implication_between_classes[t, b, c, z :: g] laws as [use make]
+    cases the_class_a_program_accepts[t, overlay, z :: g] laws as [get put]
+    have leftRun : returns1(firstObject, z :: g, z) { evaluate }
+    cases pulling_along_a_run[t, firstObject, a, z :: g, z] laws leftRun as [read write]
+    apply make intro hit cases reading_an_overlay (get hit) as [y state view]
+    exact write (ready[z, y] state view) }
+qed
