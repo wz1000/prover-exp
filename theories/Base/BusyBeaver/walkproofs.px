@@ -1,0 +1,49 @@
+import nodeclaims
+import ../../Shared/BusyBeaver/walktransport
+
+define scopedTicket(c, u, z, f) :=
+  scopedUsing(checkBase, selectLevel, levelAtMost, assembleClaims, system(c, u), z, f)
+
+theorem carrying_a_ticket_over_one_edge :
+  forall c u z i w f. tick(i) -> returns1(c, z :: i, [w]) ->
+    scopedTicket(c, u, w, f) -> scopedTicket(c, u, z, f)
+proof
+  intro c u z i w f number cut ticket cases ticket as [t ps d h built scoped permit]
+  exists (i :: t) ps weakenTicket(h, node(c, u, w), f, d) withClaim(h, node(c, u, w))
+  split { exact taking_one_branch_adjoins_its_totality_claim number cut built }
+  { split { evaluate }
+    { exact a_well_scoped_hypothesis_suffices_for_weakening[h, node(c, u, w), f, ps, d] scoped permit } }
+qed
+
+theorem the_last_edge_gives_a_scoped_ticket :
+  forall c u z i w. tick(i) -> returns1(c, z :: i, [w]) ->
+    scopedTicket(c, u, z, node(c, u, w))
+proof
+  intro c u z i w number cut
+  have base : builds(c, u, w, Nil, startStage()) { evaluate }
+  let h := withClaim(startStage(), node(c, u, w))
+  exists (i :: Nil) Nil takeNew(h) h
+  split { exact taking_one_branch_adjoins_its_totality_claim number cut base }
+  { split { evaluate }
+    { exact the_last_claim_is_licensed[startStage(), node(c, u, w)] the_initial_stage_is_ready } }
+qed
+
+theorem every_matrix_edge_transports_scoped_tickets :
+  forall u. alongEdges(checkBase, selectLevel, levelAtMost, assembleClaims, system(matrixStep, u),
+    code[x, frame](atNode frame x))
+proof
+  intro u x j y number cut split
+  { intro f prior exact carrying_a_ticket_over_one_edge number cut prior }
+  { exact the_last_edge_gives_a_scoped_ticket[matrixStep, u, x, j, y] number cut }
+qed
+
+theorem every_nonempty_walk_strictly_extends_a_sound_endpoint :
+  forall u z i rest w. returns2(matrixWalk, z, i :: rest, w) -> soundNode(matrixStep, u, w) ->
+    strictlyExtends(matrixStep, u, z, w)
+proof
+  intro u z i rest w walk sound cases sound as [plans safe]
+  apply (lifting_from_a_single_endpoint (every_matrix_edge_transports_scoped_tickets[u]))[z, i, rest, w] walk
+  { intro t cases plans[t] as [h made valid scoped]
+    exists h split { exact made } { exact scoped } }
+  { exact no_node_certifies_its_own_program safe }
+qed

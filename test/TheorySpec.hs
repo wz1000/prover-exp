@@ -2161,6 +2161,15 @@ tests =
             actual @?= expected
             comparisons <- theories "theories/Base/BusyBeaver/thirdchain.px"
             mapM_ replayLocal [nodes, comparisons]
+        , rests theories "theories/Shared/BusyBeaver/walktransport.px"
+            "lifting_from_a_single_endpoint"
+        , rests theories "theories/Base/BusyBeaver/walkproofs.px"
+            "every_nonempty_walk_strictly_extends_a_sound_endpoint"
+        , testCase "matrix walk certificates replay with scoped weakening" $ do
+            stages <- theories "theories/Base/BusyBeaver/progression.px"
+            paths <- theories "theories/Base/BusyBeaver/walkproofs.px"
+            transport <- theories "theories/Shared/BusyBeaver/walktransport.px"
+            mapM_ replayLocal [stages, transport, paths]
         , rests theories "theories/Base/BusyBeaver/nodeclaims.px"
             "every_expansion_gives_a_strict_extension"
         , testCase "the two-row seed certifies its first child" $ do

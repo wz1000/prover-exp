@@ -1,0 +1,57 @@
+import pathlifting
+import ../Ordinals/stairrank
+
+define scopedUsing(k, v, l, p, s, z, f) := exists t ps d h.
+  returns3(p, s, z, t, h) /\ returns2(isFormula, 0, h, True) /\ licensedBy(k, v, l, h, f, ps, d)
+
+define transportsUsing(k, v, l, p, s, body, z, w) :=
+  (forall f. scopedUsing(k, v, l, p, s, w, f) -> scopedUsing(k, v, l, p, s, z, f))
+    /\ scopedUsing(k, v, l, p, s, z, Clo [s :: w] body)
+
+define alongEdges(k, v, l, p, s, body) := forall z i w.
+  tick(i) -> returns1(matrixStep, z :: i, [w]) -> transportsUsing(k, v, l, p, s, body, z, w)
+
+theorem transporting_tickets_along_a_successful_walk :
+  forall k v l p s body. alongEdges(k, v, l, p, s, body) ->
+    forall path z w. returns2(matrixWalk, z, path, w) ->
+      (path = Nil /\ z = w) \/ transportsUsing(k, v, l, p, s, body, z, w)
+proof
+  intro k v l p s body step path induction path as i rest first ih
+  { intro z w walk cases walk as [m ran] symex ran depth 16 opaque matrixStep matrixWalk isNumber
+    left split { reflexivity } { reflexivity } }
+  { intro z w walk cases walk as [m ran] symex ran depth 19 opaque matrixStep matrixWalk isNumber
+    find Eval fuelV [rest, childV, matrixWalk] bodyV w as post
+    have number : tick(i) { evaluate }
+    have cut : returns1(matrixStep, z :: i, [childV]) { evaluate }
+    have after : returns2(matrixWalk, childV, rest, w) { evaluate }
+    right cases ih[childV, w] after as [carry adds]
+    { find childV = w as same rewrite same in cut exact step[z, i, w] number cut }
+    { cases step[z, i, childV] number cut as [push new]
+      split { intro guest prior exact push[guest] (carry[guest] prior) }
+      { exact push[Clo [s :: w] body] adds } } }
+qed
+
+theorem forgetting_the_scope_check :
+  forall k v l p s z f. scopedUsing(k, v, l, p, s, z, f) -> certifiedUsing(k, v, l, p, s, z, f)
+proof
+  intro k v l p s z f ticket cases ticket as [t ps d h built scoped permit]
+  exists t ps d h split { exact built } { exact permit }
+qed
+
+theorem lifting_from_a_single_endpoint :
+  forall k v l p s body. alongEdges(k, v, l, p, s, body) ->
+    forall z i rest w. returns2(matrixWalk, z, i :: rest, w) ->
+      (forall t. exists h. returns3(p, s, w, t, h) /\ returns2(isFormula, 0, h, True)) ->
+      not certifiedUsing(k, v, l, p, s, w, Clo [s :: w] body) -> extendsUsing(k, v, l, p, s, body, z, w)
+proof
+  intro k v l p s body step z i rest w walk plans outside
+  cases (transporting_tickets_along_a_successful_walk step)[i :: rest, z, w] walk as [carry adds]
+  { contradiction }
+  { split
+    { intro f old cases old as [t ps d h built permit]
+      cases plans[t] as [g computed scoped]
+      rewrite (evaluates_one_value computed built) in scoped
+      apply forgetting_the_scope_check[k, v, l, p, s, z, f] apply carry[f]
+      exists t ps d h split { exact built } { split { exact scoped } { exact permit } } }
+    { split { exact forgetting_the_scope_check adds } { exact outside } } }
+qed
