@@ -1,0 +1,132 @@
+import operations
+import graphs
+import ../Ordinals/ladder
+
+notation orderEdge(m, l) := Clo [m, l] code[pair, m, l](
+  case pair of { y :: x -> both (m y) (l y x) })
+notation accessibleNames(m, l) := accessiblePart(0, accepts(orderEdge(m, l)))
+define reached(t, m, l, x) := belongs(t, accessibleNames(m, l), x)
+define wellFounded(t, m, l) := forall x. returns1(m, x, True) -> reached(t, m, l, x)
+
+theorem the_edges_of_an_order :
+  forall t m l y x. tableLaws(t) ->
+    (belongs(t, accepts(orderEdge(m, l)), y :: x) -> returns1(m, y, True) /\ returns2(l, y, x, True))
+    /\ (returns1(m, y, True) -> returns2(l, y, x, True) -> belongs(t, accepts(orderEdge(m, l)), y :: x))
+proof
+  intro t m l y x laws
+  cases the_class_a_program_accepts[t, orderEdge(m, l), y :: x] laws as [out back]
+  split
+  { intro edge cases out edge as [k ran] symex ran depth 15
+    split { evaluate } { evaluate } }
+  { intro member lower apply back
+    cases member as [k ran] symex ran depth 1
+    cases lower as [j called] symex called depth 1 symex called1 depth 1 evaluate }
+qed
+
+theorem entering_the_accessible_part :
+  forall t m l x. tableLaws(t) ->
+    (forall y. returns1(m, y, True) -> returns2(l, y, x, True) -> reached(t, m, l, y))
+    -> reached(t, m, l, x)
+proof
+  intro t m l x laws step
+  cases laws as [logic project]
+  cases the_accessible_part_is_closed_and_hereditary[t, 0, 0, accepts(orderEdge(m, l)), x]
+    logic project as [fold unfold]
+  apply fold intro y edge
+  cases the_edges_of_an_order[t, m, l, y, x] laws as [out back]
+  cases out edge as [member lower] exact step[y] member lower
+qed
+
+theorem reaching_a_predecessor :
+  forall t m l x y. tableLaws(t) -> reached(t, m, l, x) -> returns1(m, y, True)
+    -> returns2(l, y, x, True) -> reached(t, m, l, y)
+proof
+  intro t m l x y laws here member lower
+  cases laws as [logic project]
+  cases the_accessible_part_is_closed_and_hereditary[t, 0, 0, accepts(orderEdge(m, l)), x]
+    logic project as [fold unfold]
+  cases the_edges_of_an_order[t, m, l, y, x] laws as [out back]
+  exact (unfold here)[y] (back member lower)
+qed
+
+define progressOn(t, m, l, b) :=
+  forall x. returns1(m, x, True) -> reached(t, m, l, x) ->
+    (forall y. returns1(m, y, True) -> returns2(l, y, x, True) -> belongs(t, b, y)) -> belongs(t, b, x)
+
+theorem induction_on_the_accessible_part :
+  forall t m l b. tableLaws(t) -> progressOn(t, m, l, b) ->
+    forall x. returns1(m, x, True) -> reached(t, m, l, x) -> belongs(t, b, x)
+proof
+  intro t m l b laws progress x member here
+  cases laws as [logic project]
+  let a := accessibleNames(m, l)
+  let target := entails(accepts(m), entails(a, b))
+  let edges := accepts(orderEdge(m, l))
+  have stable : closedClass(t, 0, childrenTest(), [edges], target) {
+    intro u hit
+    cases testing_all_predecessors[t, 0, edges, target, u] logic as [out back]
+    cases implication_between_classes[t, accepts(m), entails(a, b), u] laws as [read write]
+    cases implication_between_classes[t, a, b, u] laws as [take pack]
+    cases the_class_a_program_accepts[t, m, u] laws as [yes ok]
+    apply write intro accepted apply pack intro acc
+    apply progress[u] (yes accepted) acc intro y valid lower
+    cases the_edges_of_an_order[t, m, l, y, u] laws as [remove put]
+    have child := (out hit)[y] (put valid lower)
+    cases implication_between_classes[t, accepts(m), entails(a, b), y] laws as [from to]
+    cases implication_between_classes[t, a, b, y] laws as [get build]
+    cases the_class_a_program_accepts[t, m, y] laws as [inM make]
+    exact get (from child (make valid)) (reaching_a_predecessor laws acc valid lower)
+  }
+  have step := (one_class_quantifier_supplies_induction[t, 0, 0, childrenTest(), [edges]]
+    logic project)[target] stable
+  cases implication_between_classes[t, accepts(m), entails(a, b), x] laws as [read write]
+  cases implication_between_classes[t, a, b, x] laws as [take pack]
+  cases the_class_a_program_accepts[t, m, x] laws as [yes ok]
+  exact take (read (step[x] here) (ok member)) here
+qed
+
+notation classFamily(t, b) := Clo [t, b] code[x, t, b](Id t (b :: x) (b :: x))
+
+theorem membership_is_an_identity_proposition :
+  forall t b. t type at 0 -> propositions(classFamily(t, b))
+proof
+  intro t b formed x
+  exists (Id t (b :: x) (b :: x))
+  split { evaluate }
+  { split
+    { constructor id { right reflexivity } { right reflexivity } }
+    { intro w v member exact an_identity_with_a_member_stands member } }
+qed
+
+theorem what_the_class_family_says :
+  forall t b x. t type at 0 ->
+    (holdsAt(classFamily(t, b), x) -> belongs(t, b, x))
+    /\ (belongs(t, b, x) -> holdsAt(classFamily(t, b), x))
+proof
+  intro t b x formed
+  have made : applies(classFamily(t, b), x, Id t (b :: x) (b :: x)) { evaluate }
+  split
+  { intro holds cases holds as [p ran hit]
+    rewrite (evaluates_one_value ran made) in hit
+    cases a_member_of_an_identity_is_refl hit as [first second inside] exact inside }
+  { intro hit exists (Id t (b :: x) (b :: x)) split { exact made }
+    { constructor id
+      { constructor id { right reflexivity } { right reflexivity } } } }
+qed
+
+theorem ordinary_induction_reaches_the_whole_order :
+  forall t m l. tableLaws(t) -> t type at 0 -> inductionAlong(m, l) -> wellFounded(t, m, l)
+proof
+  intro t m l laws formed inductive
+  let a := accessibleNames(m, l)
+  have step : progressiveAlong(m, l, classFamily(t, a)) {
+    intro x member lower
+    cases what_the_class_family_says[t, a, x] formed as [read write]
+    apply write apply entering_the_accessible_part[t, m, l, x] laws
+    intro y valid edge
+    cases what_the_class_family_says[t, a, y] formed as [out back]
+    exact out (lower[y] valid edge)
+  }
+  intro x member cases what_the_class_family_says[t, a, x] formed as [read write]
+  exact read ((inductive[classFamily(t, a)] (membership_is_an_identity_proposition[t, a] formed) step)[x] member)
+qed

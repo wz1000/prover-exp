@@ -1,0 +1,82 @@
+import prefix
+
+define termOf(m, l, y) := returns1(phiTerms(m, l), y, True)
+define principalOf(m, l, p) := returns1(phiMember(m, l), p, True)
+define termReached(t, m, l, x) := reached(t, phiTerms(m, l), phiTermOrder(m, l), x)
+
+theorem the_tail_stays_below_a_principal :
+  forall m l p r q. anOrder(m, l) -> linearOn(m, l) ->
+    descends(phiMember(m, l), phiOrd(m, l), p :: r) -> phiLess(m, l, p, q) ->
+    lexLess(phiOrd(m, l), r, [q])
+proof
+  intro m l p r q order linear desc lower
+  cases a_tree_is_a_pair_or_not[r] as [z zs shape]
+  { rewrite shape rewrite shape in desc
+    have empty : returns2(append, Nil, p :: z :: zs, p :: z :: zs) { evaluate }
+    have bounded := members_of_a_descending_list_do_not_grow desc empty
+    have terms := the_principal_terms_are_an_order order linear
+    exact lexically_below_by_the_first[phiOrd(m, l), z, zs, q, Nil] (less_than_what_is_less terms bounded lower) }
+  { exact what_is_atomic_is_lexically_below_a_list[phiOrd(m, l), r, q, Nil] (the (atomic(r))) }
+qed
+
+theorem atomic_terms_are_reached :
+  forall t m l x. tableLaws(t) -> anOrder(m, l) -> linearOn(m, l) -> atomic(x) -> termReached(t, m, l, x)
+proof
+  intro t m l x laws order linear atomX
+  have terms := the_principal_terms_are_an_order order linear
+  apply entering_the_accessible_part[t, phiTerms(m, l), phiTermOrder(m, l), x] laws
+  intro y valid lower
+  cases only_a_list_has_anything_lexically_below ((lexBelow_answers_as_lex_of terms) lower)
+    as [p r shape]
+  exfalso exact atomX[p, r] shape
+qed
+
+define principalStep(t, m, l, q) :=
+  forall b y. principalOf(m, l, b :: y) -> phiLess(m, l, b :: y, q) ->
+    (lexLess(phiOrd(m, l), y, [q]) -> termReached(t, m, l, y)) -> termReached(t, m, l, [b :: y])
+
+define belowPrincipal(t, m, l, q, x) :=
+  (termOf(m, l, x) -> lexLess(phiOrd(m, l), x, [q]) -> termReached(t, m, l, x))
+  /\ (principalOf(m, l, x) -> phiLess(m, l, x, q) -> termReached(t, m, l, [x]))
+
+theorem structural_induction_below_one_principal :
+  forall t m l q. tableLaws(t) -> anOrder(m, l) -> linearOn(m, l) -> principalStep(t, m, l, q) ->
+    forall x. belowPrincipal(t, m, l, q, x)
+proof
+  intro t m l q laws order linear step
+  have terms := the_principal_terms_are_an_order order linear
+  intro x induction x as p r forP forR
+  { split
+    { intro valid lower exact atomic_terms_are_reached[t, m, l, x] laws order linear atom }
+    { intro valid lower
+      have bad : returns1(phiMember(m, l), x, False) { evaluate }
+      have impossible := evaluates_one_value valid bad contradiction }
+  }
+  { cases forP as [onP underP]
+    cases forR as [onR underR]
+    split
+    { intro valid lower
+      have desc := (isDescending_answers_as_lists_of terms) valid
+      cases the_parts_of_a_descending_list desc as [member rest bounded]
+      have smaller := the_first_of_a_list_below_one_principal_term order lower
+      have reachedP := underP member smaller
+      have reachedR := onR (lists_of_answer_as_isDescending rest)
+        (the_tail_stays_below_a_principal order linear desc smaller)
+      exact prefixing_an_accessible_list laws terms reachedP reachedR valid }
+    { intro member lower
+      cases the_parts_of_a_principal_term member as [inside desc unfixed]
+      exact step[p, r] member lower (onR (lists_of_answer_as_isDescending desc)) }
+  }
+qed
+
+theorem reaching_a_principal_from_the_smaller_ones :
+  forall t m l q. tableLaws(t) -> anOrder(m, l) -> linearOn(m, l) -> principalStep(t, m, l, q) ->
+    termReached(t, m, l, [q])
+proof
+  intro t m l q laws order linear step
+  have terms := the_principal_terms_are_an_order order linear
+  apply entering_the_accessible_part[t, phiTerms(m, l), phiTermOrder(m, l), [q]] laws
+  intro y valid lower
+  cases (structural_induction_below_one_principal[t, m, l, q] laws order linear step)[y] as [out single]
+  exact out valid ((lexBelow_answers_as_lex_of terms) lower)
+qed

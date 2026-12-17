@@ -1,0 +1,76 @@
+import wellfounded
+import ../Ordinals/phi
+
+notation placing(p) := Clo [p] (Pair (Var 1) (Var 0))
+notation checkedMap(f, m, a) := alongMap(f, entails(accepts(m), a))
+
+theorem membership_after_a_checked_map :
+  forall t f m a x y. tableLaws(t) -> returns1(f, x, y) ->
+    (belongs(t, checkedMap(f, m, a), x) -> returns1(m, y, True) -> belongs(t, a, y))
+    /\ ((returns1(m, y, True) -> belongs(t, a, y)) -> belongs(t, checkedMap(f, m, a), x))
+proof
+  intro t f m a x y laws ran
+  cases pulling_along_a_run[t, f, entails(accepts(m), a), x, y] laws ran as [out back]
+  cases implication_between_classes[t, accepts(m), a, y] laws as [use make]
+  cases the_class_a_program_accepts[t, m, y] laws as [get put]
+  split { intro hit valid exact use (out hit) (put valid) }
+  { intro step apply back apply make intro hit exact step (get hit) }
+qed
+
+theorem a_list_below_a_prefix :
+  forall m l p s y. anOrder(m, l) -> returns1(listsOf(m, l), y, True) ->
+    returns2(lexOf(l), y, p :: s, True) ->
+      returns2(lexOf(l), y, [p], True) \/
+      (exists r. y = p :: r /\ returns1(listsOf(m, l), r, True) /\ returns2(lexOf(l), r, s, True))
+proof
+  intro m l p s y order valid lower
+  have less := (lexBelow_answers_as_lex_of[m, l] order) lower
+  cases a_tree_is_a_pair_or_not[y] as [q r shape]
+  { rewrite shape in less rewrite shape in valid rewrite shape
+    cases order as [domain compare trans]
+    cases compare[q, p] as [w ran]
+    by_cases w = True as yes
+    { rewrite yes in ran left
+      exact lex_of_answers_as_lexBelow (lexically_below_by_the_first[l, q, r, p, Nil] ran) }
+    { cases lexically_below_with_the_same_first less (an_answer_other_than_true ran yes) as [same rest]
+      cases the_parts_of_a_descending_list ((isDescending_answers_as_lists_of[m, l] order) valid)
+        as [member desc bound]
+      right exists r split { rewrite same reflexivity }
+      { split { exact lists_of_answer_as_isDescending desc } { exact lex_of_answers_as_lexBelow rest } } }
+  }
+  { left exact lex_of_answers_as_lexBelow
+      (what_is_atomic_is_lexically_below_a_list[l, y, p, Nil] (the (atomic(y)))) }
+qed
+
+theorem prefixing_an_accessible_list :
+  forall t m l p s. tableLaws(t) -> anOrder(m, l) ->
+    reached(t, listsOf(m, l), lexOf(l), [p]) ->
+    reached(t, listsOf(m, l), lexOf(l), s) ->
+    returns1(listsOf(m, l), p :: s, True) -> reached(t, listsOf(m, l), lexOf(l), p :: s)
+proof
+  intro t m l p s laws order first rest valid
+  let dom := listsOf(m, l)
+  let rel := lexOf(l)
+  let a := accessibleNames(dom, rel)
+  let test := checkedMap(placing(p), dom, a)
+  have step : progressOn(t, dom, rel, test) {
+    intro x member here prior
+    have made : returns1(placing(p), x, p :: x) { evaluate }
+    cases membership_after_a_checked_map[t, placing(p), dom, a, x, p :: x] laws made as [read write]
+    apply write intro ok
+    apply entering_the_accessible_part[t, dom, rel, p :: x] laws
+    intro y inside lower
+    cases a_list_below_a_prefix[m, l, p, x, y] order inside lower as [r shape good less]
+    { apply reaching_a_predecessor[t, dom, rel, [p], y] laws first inside evaluate }
+    { rewrite shape rewrite shape in inside
+      have built : returns1(placing(p), r, p :: r) { evaluate }
+      cases membership_after_a_checked_map[t, placing(p), dom, a, r, p :: r] laws built as [out back]
+      exact out (prior[r] good less) inside }
+  }
+  cases the_parts_of_a_descending_list ((isDescending_answers_as_lists_of[m, l] order) valid)
+    as [member desc bound]
+  have placed : returns1(placing(p), s, p :: s) { evaluate }
+  cases membership_after_a_checked_map[t, placing(p), dom, a, s, p :: s] laws placed as [get put]
+  exact get ((induction_on_the_accessible_part[t, dom, rel, test] laws step)[s]
+    (lists_of_answer_as_isDescending desc) rest) valid
+qed

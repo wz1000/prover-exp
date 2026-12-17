@@ -1,0 +1,149 @@
+import principal
+
+def singletonTerm = fun q -> [q]
+def indexAndArgument = fun pair -> case pair of { x :: a -> a :: x }
+
+notation reachedTerms(m, l) := accessibleNames(phiTerms(m, l), phiTermOrder(m, l))
+notation onPrincipal(m, l) := entails(accepts(phiMember(m, l)), alongMap(singletonTerm, reachedTerms(m, l)))
+notation atIndex(m, l, a) := alongMap(placing(a), onPrincipal(m, l))
+notation indexStep(m, l) := entails(alongMap(firstObject, reachedTerms(m, l)), alongMap(indexAndArgument, onPrincipal(m, l)))
+
+define closesAt(t, m, l, a) := forall x. termReached(t, m, l, x) ->
+  principalOf(m, l, a :: x) -> termReached(t, m, l, [a :: x])
+
+theorem testing_one_principal :
+  forall t m l q. tableLaws(t) ->
+    (belongs(t, onPrincipal(m, l), q) -> principalOf(m, l, q) -> termReached(t, m, l, [q]))
+    /\ ((principalOf(m, l, q) -> termReached(t, m, l, [q])) -> belongs(t, onPrincipal(m, l), q))
+proof
+  intro t m l q laws
+  let a := reachedTerms(m, l)
+  cases implication_between_classes[t, accepts(phiMember(m, l)), alongMap(singletonTerm, a), q] laws as [out back]
+  cases the_class_a_program_accepts[t, phiMember(m, l), q] laws as [read write]
+  have made : returns1(singletonTerm, q, [q]) { evaluate }
+  cases pulling_along_a_run[t, singletonTerm, a, q, [q]] laws made as [take pack]
+  split { intro hit valid exact take (out hit (write valid)) }
+  { intro step apply back intro ok exact pack (step (read ok)) }
+qed
+
+theorem naming_the_indices_that_close_the_accessible_part :
+  forall t m l a. tableLaws(t) ->
+    (belongs(t, forEach(indexStep(m, l)), a) -> closesAt(t, m, l, a))
+    /\ (closesAt(t, m, l, a) -> belongs(t, forEach(indexStep(m, l)), a))
+proof
+  intro t m l a laws
+  let input := alongMap(firstObject, reachedTerms(m, l))
+  let output := alongMap(indexAndArgument, onPrincipal(m, l))
+  cases universal_over_a_class[t, indexStep(m, l), a] laws as [out back]
+  split
+  { intro hit x here valid
+    cases implication_between_classes[t, input, output, x :: a] laws as [use make]
+    have leftRun : returns1(firstObject, x :: a, x) { evaluate }
+    have rightRun : returns1(indexAndArgument, x :: a, a :: x) { evaluate }
+    cases pulling_along_a_run[t, firstObject, reachedTerms(m, l), x :: a, x] laws leftRun as [get put]
+    cases pulling_along_a_run[t, indexAndArgument, onPrincipal(m, l), x :: a, a :: x] laws rightRun as [take pack]
+    cases testing_one_principal[t, m, l, a :: x] laws as [read write]
+    exact read (take (use ((out hit)[x]) (put here))) valid }
+  { intro step apply back intro x
+    cases implication_between_classes[t, input, output, x :: a] laws as [use make]
+    have leftRun : returns1(firstObject, x :: a, x) { evaluate }
+    have rightRun : returns1(indexAndArgument, x :: a, a :: x) { evaluate }
+    cases pulling_along_a_run[t, firstObject, reachedTerms(m, l), x :: a, x] laws leftRun as [get put]
+    cases pulling_along_a_run[t, indexAndArgument, onPrincipal(m, l), x :: a, a :: x] laws rightRun as [take pack]
+    cases testing_one_principal[t, m, l, a :: x] laws as [read write]
+    apply make intro here exact pack (write (step[x] (get here))) }
+qed
+
+theorem closing_the_next_veblen_index :
+  forall t m l a. tableLaws(t) -> anOrder(m, l) -> linearOn(m, l) ->
+    (forall b. returns1(m, b, True) -> returns2(l, b, a, True) -> closesAt(t, m, l, b))
+    -> closesAt(t, m, l, a)
+proof
+  intro t m l a laws order linear prior
+  have terms := the_principal_terms_are_an_order order linear
+  have step : progressOn(t, phiTerms(m, l), phiTermOrder(m, l), atIndex(m, l, a)) {
+    intro x valid here smaller
+    have ran : returns1(placing(a), x, a :: x) { evaluate }
+    cases pulling_along_a_run[t, placing(a), onPrincipal(m, l), x, a :: x] laws ran as [get put]
+    cases testing_one_principal[t, m, l, a :: x] laws as [out back]
+    apply put apply back intro principal
+    apply reaching_a_principal_from_the_smaller_ones[t, m, l, a :: x] laws order linear
+    intro b y validB lower sub
+    cases the_parts_of_a_principal_term validB as [member desc normal]
+    cases what_is_below_a_principal_term order lower as [bIn aIn comparison]
+    cases comparison as [less bound]
+    { exact (prior[b] member less)[y] (sub bound) validB }
+    { rewrite less in validB rewrite less
+      have good := smaller[y] (lists_of_answer_as_isDescending desc) (lex_of_answers_as_lexBelow bound)
+      have placed : returns1(placing(a), y, a :: y) { evaluate }
+      cases pulling_along_a_run[t, placing(a), onPrincipal(m, l), y, a :: y] laws placed as [read write]
+      cases testing_one_principal[t, m, l, a :: y] laws as [take pack]
+      exact take (read good) validB }
+    { exact reaching_a_predecessor laws here
+        (lists_of_answer_as_isDescending (one_principal_term_is_a_term validB))
+        (lex_of_answers_as_lexBelow bound) }
+  }
+  intro x here principal
+  cases the_parts_of_a_principal_term principal as [member desc normal]
+  have valid := lists_of_answer_as_isDescending desc
+  have good := (induction_on_the_accessible_part laws step)[x] valid here
+  have ran : returns1(placing(a), x, a :: x) { evaluate }
+  cases pulling_along_a_run[t, placing(a), onPrincipal(m, l), x, a :: x] laws ran as [get put]
+  cases testing_one_principal[t, m, l, a :: x] laws as [out back]
+  exact out (get good) principal
+qed
+
+theorem every_index_closes_the_accessible_part :
+  forall t m l. tableLaws(t) -> anOrder(m, l) -> linearOn(m, l) -> wellFounded(t, m, l)
+    -> forall a. returns1(m, a, True) -> closesAt(t, m, l, a)
+proof
+  intro t m l laws order linear wf
+  have step : progressOn(t, m, l, forEach(indexStep(m, l))) {
+    intro a valid here prior
+    cases naming_the_indices_that_close_the_accessible_part[t, m, l, a] laws as [out back]
+    apply back apply closing_the_next_veblen_index[t, m, l, a] laws order linear
+    intro b member lower
+    cases naming_the_indices_that_close_the_accessible_part[t, m, l, b] laws as [get put]
+    exact get (prior[b] member lower)
+  }
+  intro a valid
+  cases naming_the_indices_that_close_the_accessible_part[t, m, l, a] laws as [out back]
+  exact out ((induction_on_the_accessible_part laws step)[a] valid (wf[a] valid))
+qed
+
+theorem the_accessible_part_covers_all_terms :
+  forall t m l. tableLaws(t) -> anOrder(m, l) -> linearOn(m, l) -> wellFounded(t, m, l)
+    -> forall x. (termOf(m, l, x) -> termReached(t, m, l, x))
+             /\ (principalOf(m, l, x) -> termReached(t, m, l, [x]))
+proof
+  intro t m l laws order linear wf
+  have indices := every_index_closes_the_accessible_part laws order linear wf
+  have terms := the_principal_terms_are_an_order order linear
+  intro x induction x as p r forP forR
+  { split
+    { intro valid exact atomic_terms_are_reached[t, m, l, x] laws order linear atom }
+    { intro valid
+      have bad : returns1(phiMember(m, l), x, False) { evaluate }
+      have impossible := evaluates_one_value valid bad contradiction }
+  }
+  { cases forP as [onP underP] cases forR as [onR underR]
+    split
+    { intro valid
+      cases the_parts_of_a_descending_list ((isDescending_answers_as_lists_of terms) valid)
+        as [member desc bound]
+      exact prefixing_an_accessible_list laws terms (underP member)
+        (onR (lists_of_answer_as_isDescending desc)) valid }
+    { intro member
+      cases the_parts_of_a_principal_term member as [inside desc normal]
+      exact (indices[p] inside)[r] (onR (lists_of_answer_as_isDescending desc)) member }
+  }
+qed
+
+theorem veblen_closure_preserves_well_foundedness_in_the_same_table :
+  forall t m l. tableLaws(t) -> anOrder(m, l) -> linearOn(m, l) -> wellFounded(t, m, l)
+    -> wellFounded(t, phiTerms(m, l), phiTermOrder(m, l))
+proof
+  intro t m l laws order linear wf x valid
+  cases (the_accessible_part_covers_all_terms laws order linear wf)[x] as [terms principals]
+  exact terms valid
+qed

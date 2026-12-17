@@ -1,0 +1,65 @@
+import signed
+
+define tableLaws(t) := arithmeticClasses(t, 0) /\ projectsClasses(t, 0, 0)
+
+notation entails(a, b) := classSection(0, If :: Head :: Skip :: Head, [a, b])
+notation forEach(a) := classSection(0, Objects :: Head, [a])
+notation alongMap(f, a) := inverseImage(0, f, a)
+notation domainOf(f) := classSection(0, Pull :: f :: allObjects(), Nil)
+notation accepts(f) := domainOf(Clo [f] code[x, f](case f x of { True -> Nil }))
+
+theorem implication_between_classes :
+  forall t a b x. tableLaws(t) ->
+    (belongs(t, entails(a, b), x) -> belongs(t, a, x) -> belongs(t, b, x))
+    /\ ((belongs(t, a, x) -> belongs(t, b, x)) -> belongs(t, entails(a, b), x))
+proof
+  intro t a b x laws
+  cases laws as [logic project]
+  cases logic as [empty headTest skip pull arrow objects]
+  cases headTest[x, a, [b]] as [getA putA]
+  cases headTest[x, b, Nil] as [getB putB]
+  cases skip[Head, x, a, [b]] as [get put]
+  cases arrow[Head, Skip :: Head, x, [a, b]] as [out back]
+  split { intro yes hit exact getB (get (out yes (putA hit))) }
+  { intro step apply back intro hit exact put (putB (step (getA hit))) }
+qed
+
+theorem universal_over_a_class :
+  forall t a x. tableLaws(t) ->
+    (belongs(t, forEach(a), x) -> forall y. belongs(t, a, y :: x))
+    /\ ((forall y. belongs(t, a, y :: x)) -> belongs(t, forEach(a), x))
+proof
+  intro t a x laws
+  cases laws as [logic project]
+  cases logic as [empty headTest skip pull arrow objects]
+  cases objects[Head, x, [a]] as [out back]
+  split
+  { intro yes y cases headTest[y :: x, a, Nil] as [get put] exact get ((out yes)[y]) }
+  { intro each apply back intro y cases headTest[y :: x, a, Nil] as [get put] exact put each[y] }
+qed
+
+theorem pulling_along_a_run :
+  forall t f a x y. tableLaws(t) -> returns1(f, x, y) ->
+    (belongs(t, alongMap(f, a), x) -> belongs(t, a, y))
+    /\ (belongs(t, a, y) -> belongs(t, alongMap(f, a), x))
+proof
+  intro t f a x y laws ran
+  cases laws as [logic project]
+  cases inverse_images_of_classes[t, 0, f, a, x] logic as [out back]
+  split { intro hit cases out hit as [z made inside] rewrite (evaluates_one_value made ran) in inside exact inside }
+  { intro hit apply back exists y split { exact ran } { exact hit } }
+qed
+
+theorem the_class_a_program_accepts :
+  forall t f x. tableLaws(t) ->
+    (belongs(t, accepts(f), x) -> returns1(f, x, True))
+    /\ (returns1(f, x, True) -> belongs(t, accepts(f), x))
+proof
+  intro t f x laws
+  cases laws as [logic project]
+  let test := Clo [f] code[x, f](case f x of { True -> Nil })
+  cases a_class_of_returning_inputs[t, 0, test, x, Nil] logic as [out back]
+  split
+  { intro hit cases out hit as [y k ran] symex ran depth 6 evaluate }
+  { intro hit cases hit as [k ran] symex ran depth 1 apply back exists Nil evaluate }
+qed

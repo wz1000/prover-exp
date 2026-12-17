@@ -367,6 +367,15 @@ tests =
         , rests theories "theories/Shared/Comprehension/least.px" "the_same_program_builds_every_least_fixed_point"
         , rests theories "theories/Shared/Comprehension/graphs.px" "class_induction_justifies_recursive_calls"
         , rests theories "theories/Shared/Comprehension/signed.px" "a_signed_inductive_definition_cannot_explain_the_table"
+        , rests theories "theories/Shared/Comprehension/operations.px" "the_class_a_program_accepts"
+        , rests theories "theories/Shared/Comprehension/wellfounded.px" "ordinary_induction_reaches_the_whole_order"
+        , rests theories "theories/Shared/Comprehension/prefix.px" "prefixing_an_accessible_list"
+        , rests theories "theories/Shared/Comprehension/principal.px" "reaching_a_principal_from_the_smaller_ones"
+        , rests theories "theories/Shared/Comprehension/phi.px" "veblen_closure_preserves_well_foundedness_in_the_same_table"
+        , rests theories "theories/Shared/Comprehension/towers.px" "uniform_recursion_along_the_veblen_tower"
+        , testCase "the uniform tower argument replays" $
+            mapM_ (\name -> theories ("theories/Shared/Comprehension/" ++ name ++ ".px") >>= replay)
+              ["operations", "wellfounded", "prefix", "principal", "phi", "towers"]
         , rests theories "theories/Shared/Comprehension/history.px" "one_class_contains_every_stage_of_the_recursion"
         , rests theories "theories/Shared/Comprehension/series.px" "the_same_program_builds_all_the_stages"
         , rests theories "theories/Shared/Comprehension/graphseries.px" "two_class_quantifiers_iterate_accessibility"
