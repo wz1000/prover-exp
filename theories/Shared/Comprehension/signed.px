@@ -1,0 +1,103 @@
+import least
+
+notation inverseImage(e, f, a) := section(e, Pull :: f :: Head, [a])
+notation oppositeComplement(e, f, a) := section(e, negated(Pull :: f :: Head), [a])
+
+theorem inverse_images_of_classes :
+  forall t e f a x. arithmeticClasses(t, e) ->
+    (belongs(t, inverseImage(e, f, a), x) -> exists y. returns1(f, x, y) /\ belongs(t, a, y))
+    /\ ((exists y. returns1(f, x, y) /\ belongs(t, a, y)) -> belongs(t, inverseImage(e, f, a), x))
+proof
+  intro t e f a x logic
+  cases logic as [empty headTest skip pull arrow objects]
+  cases pull[f, Head, x, [a]] as [out back]
+  split
+  { intro yes cases out yes as [y ran held]
+    cases headTest[y, a, Nil] as [get put]
+    exists y split { exact ran } { exact get held } }
+  { intro yes cases yes as [y ran held]
+    cases headTest[y, a, Nil] as [get put]
+    apply back exists y split { exact ran } { exact put held } }
+qed
+
+define separatedSigns(t, f, a, b) :=
+  forall x y. returns1(f, x, y) -> belongs(t, a, x) -> not belongs(t, b, y)
+
+theorem the_largest_class_avoiding_opposites :
+  forall t e f a b. arithmeticClasses(t, e) ->
+    (subsetOf(t, b, oppositeComplement(e, f, a)) -> separatedSigns(t, f, b, a))
+    /\ (separatedSigns(t, f, b, a) -> subsetOf(t, b, oppositeComplement(e, f, a)))
+proof
+  intro t e f a b logic
+  split
+  { intro sub x y ran held hit
+    cases a_section_has_a_complement[t, e, Pull :: f :: Head, x, [a]] logic as [out back]
+    cases inverse_images_of_classes[t, e, f, a, x] logic as [read write]
+    apply out (sub[x] held) apply write exists y split { exact ran } { exact hit } }
+  { intro safe x held
+    cases a_section_has_a_complement[t, e, Pull :: f :: Head, x, [a]] logic as [out back]
+    cases inverse_images_of_classes[t, e, f, a, x] logic as [read write]
+    apply back intro hit cases read hit as [y ran inside]
+    exact safe[x, y] ran held inside }
+qed
+
+define preservesSeparation(t, e, p, s, f) :=
+  forall a b. separatedSigns(t, f, a, b) ->
+    separatedSigns(t, f, image(e, p, s, a), image(e, p, s, b))
+
+theorem the_signed_least_fixed_point_has_no_clash :
+  forall t d e p s f. arithmeticClasses(t, e) -> projectsClasses(t, d, e) ->
+    increasingClass(t, e, p, s) -> preservesSeparation(t, e, p, s, f) ->
+    separatedSigns(t, f, leastName(d, p, s), leastName(d, p, s))
+proof
+  intro t d e p s f logic project mono dual
+  let l := leastName(d, p, s)
+  let n := oppositeComplement(e, f, l)
+  cases the_largest_class_avoiding_opposites[t, e, f, l, n] logic as [avoid maximal]
+  have safe : separatedSigns(t, f, n, l) { apply avoid intro x h exact h }
+  have next := dual[n, l] safe
+  cases one_class_quantifier_supplies_a_least_fixed_point[t, d, e, p, s] logic project mono
+    as [fold unfold]
+  have closedN : closedClass(t, e, p, s, n) {
+    cases the_largest_class_avoiding_opposites[t, e, f, l, image(e, p, s, n)] logic as [out back]
+    apply back intro x y ran held hit
+    exact next[x, y] ran held (unfold[y] hit)
+  }
+  cases the_largest_class_avoiding_opposites[t, e, f, l, l] logic as [out back]
+  exact out ((one_class_quantifier_supplies_induction[t, d, e, p, s] logic project)[n] closedN)
+qed
+
+define coversSelfQueries(t, l, f, pack) :=
+  forall x. exists u v. returns1(pack, x, u) /\ returns1(f, u, v)
+    /\ (belongs(t, x, x) -> belongs(t, l, u))
+    /\ (not belongs(t, x, x) -> belongs(t, l, v))
+
+theorem separated_answers_cannot_cover_the_table :
+  forall t e l f pack. classicalTable(t) -> arithmeticClasses(t, e) ->
+    separatedSigns(t, f, l, l) -> not coversSelfQueries(t, l, f, pack)
+proof
+  intro t e l f pack classical logic safe covers
+  cases classical as [formed decide]
+  apply the_names_cannot_be_read_as_data[t, e] logic
+  exists inverseImage(e, pack, l) intro x
+  cases inverse_images_of_classes[t, e, pack, l, x] logic as [read write]
+  cases covers[x] as [u v made ran yes no]
+  split
+  { intro hit cases read hit as [y built held]
+    rewrite (evaluates_one_value built made) in held
+    cases decide[x, x]
+    { exact h }
+    { have clash := safe[u, v] ran held (no h) contradiction }
+  }
+  { intro hit apply write exists u split { exact made } { exact yes hit } }
+qed
+
+theorem a_signed_inductive_definition_cannot_explain_the_table :
+  forall t d e p s f pack. classicalTable(t) -> arithmeticClasses(t, e) ->
+    projectsClasses(t, d, e) -> increasingClass(t, e, p, s) ->
+    preservesSeparation(t, e, p, s, f) -> not coversSelfQueries(t, leastName(d, p, s), f, pack)
+proof
+  intro t d e p s f pack classical logic project mono dual
+  have safe := the_signed_least_fixed_point_has_no_clash[t, d, e, p, s, f] logic project mono dual
+  exact separated_answers_cannot_cover_the_table[t, e, leastName(d, p, s), f, pack] classical logic safe
+qed

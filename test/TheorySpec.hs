@@ -366,6 +366,9 @@ tests =
         [ rests theories "theories/Shared/Comprehension/classes.px" "excluded_middle_for_halting"
         , rests theories "theories/Shared/Comprehension/least.px" "the_same_program_builds_every_least_fixed_point"
         , rests theories "theories/Shared/Comprehension/graphs.px" "class_induction_justifies_recursive_calls"
+        , rests theories "theories/Shared/Comprehension/signed.px" "a_signed_inductive_definition_cannot_explain_the_table"
+        , testCase "the signed diagonal proofs replay" $
+            theories "theories/Shared/Comprehension/signed.px" >>= replay
         , testCase "the fixed point and recursion proofs replay" $ do
             least <- theories "theories/Shared/Comprehension/least.px"
             graphs <- theories "theories/Shared/Comprehension/graphs.px"
