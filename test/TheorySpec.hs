@@ -1038,6 +1038,43 @@ tests =
             "a_chain_exposes_its_bottom_iterator"
         , rests theories "theories/Shared/BusyBeaver/familyjump.px"
             "the_jump_builds_another_family_construction"
+        , rests theories "theories/Shared/BusyBeaver/veblenclock.px"
+            "the_veblen_diagonal_compiles_and_beats_its_benchmark"
+        , testCase "Veblen clock compilation at several ranks" $ do
+            driver <- theories "theories/Shared/BusyBeaver/veblenclock.px"
+            let call = Recheck.answer budget
+                program name = driver.context.globals Map.! name
+                run k op = do
+                  entry <- call (program "runVeblen") (numeral k)
+                  seed <- call (program "recordScore") (program "firstScore")
+                  f <- call entry (program op :. seed)
+                  call f Zero
+            forM_ [0..3] $ \k -> do
+              run k "numericFork" @?= Right (numeral 14)
+              run k "numericSearch" @?= Right (numeral 14)
+            call (program "veblenBound") (numeral 1) @?= Right (numeral 3)
+            call (program "veblenClock") Zero @?= Right (numeral 14)
+            call (program "veblenSearch") Zero @?= Right (numeral 14)
+        , testCase "Veblen builders count nested limit choices" $ do
+            driver <- theories "theories/Shared/BusyBeaver/veblenclock.px"
+            let call = Recheck.answer budget
+                program name = driver.context.globals Map.! name
+                rowOne = CApp (CVar (Succ Zero)) (CQuote (numeral 1))
+                countLimit = Clo Nil $ CLam (CPair (CVar Zero) (CQuote Nil)) $
+                  CApp (CQuote (program "firstScore")) (CApp rowOne (CVar Zero))
+                count project jump seed = do
+                  family <- call jump seed
+                  iterateAt <- call project family
+                  op <- call iterateAt identity
+                  f <- call op identity
+                  call f Zero
+            forM_ (zip [0..] [2, 5, 11, 23]) $ \(k, expected) ->
+              case call (program "veblenBuilder") (numeral k) of
+                Right (kit :. project) -> case call kit countLimit of
+                  Right (_ :. seed :. jump) ->
+                    assertEqual (show k) (Right (numeral expected)) (count project jump seed)
+                  _ -> assertFailure "missing diagonal, seed or jump"
+                _ -> assertFailure "missing family builder or projection"
         , testCase "variable order towers choose their row at the final numeral" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectiondirect.px"
             let call = Recheck.answer budget

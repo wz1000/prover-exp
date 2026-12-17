@@ -1,0 +1,127 @@
+import familyjump
+import reflectioncomparison
+
+def rec veblenBuilder = fun k -> case k of
+  { S :: j -> case veblenBuilder j of { kit :: project ->
+      let next = Clo [kit :: project] (App (App (Quote chainKit) (Var 1)) (Var 0)) in
+      let extract = Clo [project] (App (App (Quote bottomIterator) (Var 1)) (Var 0)) in
+      next :: extract }
+  ; _ -> towerKit :: firstOrderOf }
+
+def veblenIterator = fun k -> case veblenBuilder k of { kit :: project ->
+  case kit numberDiagonal of { diag :: seed :: step -> project (step seed) } }
+
+def runVeblen = fun k task n -> case task of { op :: p -> veblenIterator k op p n }
+
+def veblenBound = fun n -> runVeblen n (finiteMaker :: firstScore) n
+def veblenClock = fun n ->
+  runVeblen n (numericFork :: Clo [firstScore] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+def veblenSearch = fun n ->
+  runVeblen n (numericSearch :: Clo [firstScore] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+
+theorem producing_the_family_construction_at_any_rank :
+  forall k. tick(k) -> exists gen kit project.
+    returns1(veblenBuilder, k, kit :: project) /\ buildsFamilies(gen, kit, project)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro isK
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    exists towerRelation towerKit firstOrderOf split { evaluate }
+    { exact the_tower_construction_builds_families_over_any_diagonal_space }
+  }
+  { intro isK
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases ih prior as [make old extract ran builder]
+    exists liftRelation(make) liftKit(old, extract) projectFirst(extract)
+    split { evaluate } { exact the_jump_builds_another_family_construction builder }
+  }
+qed
+
+theorem applying_a_map_to_one_related_argument :
+  forall u v f a. relation(v) -> realizesAt(arrowRel(u, v), f) -> realizesAt(u, a)
+    -> exists b. returns1(f, a, b) /\ realizesAt(v, b)
+proof
+  intro u v f a valid maps arg
+  cases (applying_related_programs valid maps) arg as [x y z one two three results]
+  rewrite (evaluates_one_value two one) in results
+  rewrite (evaluates_one_value three one) in results
+  exists x split { exact one } { exact results }
+qed
+
+theorem extracting_the_iterator_after_one_jump :
+  forall k kit project e p h q t. returns1(veblenBuilder, k, kit :: project)
+    -> returns1(kit, numberDiagonal, e :: p :: h) -> returns1(h, p, q) -> returns1(project, q, t)
+    -> returns1(veblenIterator, k, t)
+proof
+  intro k kit project e p h q t built generated step extract
+  cases generated as [fuel run] symex run depth 1
+  cases step as [cost call] symex call depth 1
+  cases extract as [limit answer] symex answer depth 1 evaluate
+qed
+
+theorem every_rank_gives_a_valid_iterator :
+  forall k. tick(k) -> forall out. relation(out) -> exists t.
+    returns1(veblenIterator, k, t) /\ realizesAt(endos(endos(arrowRel(sameNumeral, out))), t)
+proof
+  intro k isK out valid
+  cases producing_the_family_construction_at_any_rank isK as [gen kit project built builder]
+  have space := numerical_maps_are_a_diagonal_space valid
+  cases space as [formed closure]
+  cases builder space as [s e p h generated made good seed step maps]
+  cases good as [typed diag]
+  have functions := the_arrow_of_two_relations_is_a_relation formed formed
+  have operations := the_arrow_of_two_relations_is_a_relation functions functions
+  cases applying_a_map_to_one_related_argument typed step seed as [q next advancedSeed]
+  cases applying_a_map_to_one_related_argument operations maps advancedSeed as [op last ready]
+  exists op split { exact extracting_the_iterator_after_one_jump built made next last } { exact ready }
+qed
+
+theorem running_an_extracted_iterator :
+  forall k t op a p b n x. returns1(veblenIterator, k, t) -> returns1(t, op, a)
+    -> returns1(a, p, b) -> returns1(b, n, x) -> returns3(runVeblen, k, op :: p, n, x)
+proof
+  intro k t op a p b n x built made applied ran
+  cases made as [i one] symex one depth 1
+  cases applied as [j two] symex two depth 1
+  cases ran as [cost three] symex three depth 1 evaluate
+qed
+
+define rankedResult(k, n, p, q, u, x, y) :=
+  returns3(runVeblen, k, finiteMaker :: p, n, x)
+    /\ returns3(runVeblen, k, numericFork :: q, n, y)
+    /\ returns3(runVeblen, k, numericSearch :: u, n, y)
+    /\ tick(x) /\ tick(y) /\ before(x, y)
+
+theorem all_finite_ranks_compile_searches_and_beat_their_benchmarks :
+  forall k n p q u. tick(k) -> tick(n) -> related(numberMaps(), p, q, u)
+    -> exists x y. rankedResult(k, n, p, q, u, x, y)
+proof
+  intro k n p q u isK isN args
+  have functions := the_arrow_of_two_relations_is_a_relation
+    equal_numerals_form_a_relation strict_comparison_is_a_relation
+  have operations := the_arrow_of_two_relations_is_a_relation functions functions
+  cases (every_rank_gives_a_valid_iterator[k] isK) strict_comparison_is_a_relation as [t built valid]
+  cases (applying_related_programs operations valid) the_recorded_fork_compiles_search_and_beats_the_successor
+    as [s f g made compiled listed maps]
+  cases (applying_related_programs functions maps) args as [a b c first second third results]
+  cases (comparing_related_functions results)[n] isN as [lo hi one two three isLo isHi lt]
+  exists lo hi split { exact running_an_extracted_iterator built made first one }
+  { split { exact running_an_extracted_iterator built compiled second two }
+    { split { exact running_an_extracted_iterator built listed third three }
+      { split { exact isLo } { split { exact isHi } { exact lt } } }
+    }
+  }
+qed
+
+theorem the_veblen_diagonal_compiles_and_beats_its_benchmark :
+  beatsWithSearch(veblenBound, veblenClock, veblenSearch)
+proof
+  intro n isN
+  cases all_finite_ranks_compile_searches_and_beat_their_benchmarks isN isN
+    successor_and_its_record_start_the_comparison as [lo hi small fast slow isLo isHi lt]
+  exists lo hi split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact isLo } { split { exact isHi } { exact lt } } }
+  } }
+qed
