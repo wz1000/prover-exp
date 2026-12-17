@@ -32,6 +32,7 @@ answers to arbitrary self-membership questions by halting is impossible.
 | Induction for named classes through every finite Veblen tower, including the class of terminating inputs. | [Internal PX](../theories/Shared/Comprehension/towers.px) under the original premise. |
 | The uniform Gamma clock comparison. | [Internal PX](../theories/Shared/BusyBeaver/gammauniform.px) under a different, stratified premise, validated in [safe Agda](../agda/Shared/Comprehension/Relative.agda) with excluded middle. |
 | Accessibility for the actual matrix program through the two-row seed. | [Internal PX](../theories/Shared/Comprehension/matrices.px) from the table equations and the [ordinary descent proof](../theories/Shared/Ordinals/twoseed.px). |
+| Recursion through the three-row seed and totality at all nodes reached from it. | [Labelled forest induction](LABELLED-FORESTS.md) in PX under the original classical premise. |
 | Encoding iterated hyperjumps, interpreting second-order arithmetic and separating arithmetic strength from ordinary PX. | Paper arguments. We have no checked translation of the second-order calculus or of the full matrix system. |
 
 ## One extra kind of quantification
@@ -485,11 +486,15 @@ along `forestMatrix` gives a named class on the forest order.
 then puts every represented matrix in the accessible part.
 
 The full limit belongs to this class exactly if every seed does.
-The remaining premise of `only_heights_three_and_above_remain` is
-uniform accessibility at heights $n+3$ for every numeral $n$.
-The one-row proof cannot handle a copy that increases lower entries.
-That is the first obstacle at height three. No universal descent
-result or binary size improvement follows yet.
+The [labelled forest argument](LABELLED-FORESTS.md) uses the graph
+history construction to handle the third seed. It obtains induction
+over raw one- and two-row printouts of labelled forests, including
+all positive staircases. At label $b$ the stage for the children
+can refer to classes through $b$. Inserting a previously justified
+copy is therefore a single permitted move for those children.
+The [new sufficient premise](../theories/Shared/Comprehension/Grafts/thirdseed.px)
+for the full limit is uniform accessibility at heights $n+4$ for
+every numeral $n$. The table has not changed.
 
 ## Rechecking
 

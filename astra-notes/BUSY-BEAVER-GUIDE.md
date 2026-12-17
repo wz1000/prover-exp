@@ -181,7 +181,8 @@ controls what can be assumed and what must be beaten.
 | --- | --- |
 | Sound children justify the parent. The parent inherits the child's proofs and can certify the child's program. | [Internal PX](../theories/Base/BusyBeaver/localstep.px) and [certificate transformations](../theories/Base/BusyBeaver/nodeclaims.px). |
 | Strict increase through the Cantor forests and their two-row top, and a numerical bound beating Hardy at $\varepsilon_0$. | [Internal PX](../theories/Base/BusyBeaver/forestchain.px) and [growth proof](../theories/Base/BusyBeaver/forest.px). |
-| The same bounds and strict inclusions for the actual raw matrix nodes through $B_2$. | [Internal PX](../theories/Base/BusyBeaver/matrixchain.px) and [raw growth proof](../theories/Base/BusyBeaver/matrixgrowth.px). The [first open case](MATRIX-PROGRESSION.md#the-first-open-height) reduces to two-row staircases. |
+| The same bounds and strict inclusions for the actual raw matrix nodes through $B_2$. | [Internal PX](../theories/Base/BusyBeaver/matrixchain.px) and [raw growth proof](../theories/Base/BusyBeaver/matrixgrowth.px). |
+| With comprehension, all nodes reached from $B_3$ are sound and total. The positive staircases form a strict chain starting at $B_2$ and bounded by $B_3$. | [Labelled forest induction](LABELLED-FORESTS.md) and [PX certificate comparisons](../theories/Base/BusyBeaver/thirdchain.px). The program at $B_3$ on $j>0$ beats its selected staircase on $j+1$. |
 | At $\Lambda$, soundness of all positive-height seeds implies soundness and strict extension. | [Internal PX implication](../theories/Base/BusyBeaver/matrix.px). The universal premise is open internally. |
 | All these matrix passes terminate and the fast-growing comparisons hold at $\Lambda$. | External arguments using [Hunter's well-ordering theorem](https://arxiv.org/abs/2307.04606) and the linked counting results. No end-to-end Agda or PX proof. |
 

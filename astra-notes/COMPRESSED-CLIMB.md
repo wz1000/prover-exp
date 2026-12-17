@@ -406,7 +406,9 @@ $J^2(38)<J^7(7)=f_{\omega+2}(7)$.
 
 The [matrix progression](MATRIX-PROGRESSION.md) uses these same cuts
 to select both numerical calls and totality claims. It includes a PX
-program at the full limit and a proof in PX through the two-row seed.
+program at the full limit. PX proves totality through the two-row
+seed unconditionally and through the [three-row seed](LABELLED-FORESTS.md)
+under classical comprehension.
 The [111-state matrix machine](MATRIX-MACHINE.md) implements the outer
 feedback using a fixed-index descent within each pass.
 

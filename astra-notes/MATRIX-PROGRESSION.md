@@ -36,7 +36,7 @@ over that reduced program at input 7 when its atoms are available.
 | On every numeral, $P_a(n)>H_a(n)$ for $a<\varepsilon_0$ and `forestEntry u n` $>H_{\varepsilon_0}(n+1)$. | [Internal PX](../theories/Base/BusyBeaver/forest.px), for every stock $u$. Both sides return numerals. |
 | Every raw cut through $B_2$ agrees with the forest cut, including removal of zero rows. | [Internal PX](../theories/Shared/Ordinals/twoseed.px) for every numeral copy count and every canonical forest. |
 | The raw programs at $B_1,B_2$ and all represented forests are total on trees. Their certificate sets grow strictly in forest order. The $B_2$ program beats $H_{\varepsilon_0}(n+1)$. | [Base PX soundness](../theories/Base/BusyBeaver/matrixsound.px), [strictness](../theories/Base/BusyBeaver/matrixchain.px) and [growth](../theories/Base/BusyBeaver/matrixgrowth.px) for every stock. No table premise. |
-| In a class table, all these matrices are accessible. Accessibility of the limit is equivalent to accessibility of all its seeds. | [Internal PX](../theories/Shared/Comprehension/matrices.px) with explicit table hypotheses. Heights three and above remain. |
+| With classical comprehension, $B_3$ and all descendants are accessible. Every node there is sound and total, and strictly extends each child. | [PX induction](../theories/Shared/Comprehension/Grafts/thirdseed.px) and [Base node proof](../theories/Base/BusyBeaver/thirdmatrix.px). The full limit still needs the seeds at heights four and above. |
 | For arbitrary heights, `matrixEntry` starts at the limit, with branch 7 selecting $B_8$. The limit issues certificates for every seed. Soundness of the seeds implies soundness and strictness at the limit. | [Internal PX](../theories/Base/BusyBeaver/matrix.px). The implication has an explicit premise. |
 | Soundness throughout BM4, fast-growing bounds and the extra iteration at the limit. | External arguments below. These results have no Agda proof or full PX proof here. |
 
@@ -150,7 +150,7 @@ $B_3[2]$ has chronological columns $(0,0),(1,1),(2,2)$.
 Its next copy can change depths. The unchanged-subtree lemma above
 no longer describes that operation.
 
-### The first open height
+### Why one row is insufficient
 
 Write $D_j$ for the two-row staircase with chronological columns
 $(0,0),(1,1),\ldots,(j,j)$. The [third-seed proof](../theories/Shared/Ordinals/threeseed.px)
@@ -158,8 +158,8 @@ computes $B_3[j]=D_j$ for **every** positive $j$. Its branch at
 zero is a single empty column, already covered by the forest proof.
 Thus in the [table argument](../theories/Shared/Comprehension/stairs.px),
 accessibility of $B_3$ is equivalent to accessibility of every
-positive staircase. This is a reduction. It leaves the descendants
-of those staircases to analyze.
+positive staircase. The [labelled forest proof](LABELLED-FORESTS.md)
+now establishes both sides under classical comprehension.
 
 The [first obstruction](../theories/Shared/Ordinals/stairrank.px)
 uses two actual cuts of $D_2$. The columns below are in chronological
@@ -190,10 +190,30 @@ step and proves the corresponding two obstructions for the second row.
 Thus neither row by itself can give a strict ranking. Even a
 lexicographic pair of the two ordinary forest ordinals fails in
 both orders. Whichever row comes first can strictly increase.
-A next experiment is to annotate the first-row forest with the
-second-row ancestor links and compare whole annotated subtrees.
-The key lemma would need to order a copied block below the
-original even when some of its nodes increase in depth.
+
+### How the third seed works
+
+Use the first row as depths and the second as labels on the same
+forest. At a cut with a second-row parent labelled $b$, every skipped
+ancestor has label greater than $b$. An ordinary depth cut makes
+parallel copies. A second-row cut nests copies into the hole left
+by the last leaf. The [unconditional simulation](../theories/Shared/Ordinals/Labelled/cut.px)
+and [trimming proof](../theories/Shared/Ordinals/Labelled/trim.px)
+check these statements against the PX evaluator.
+
+The [accessibility argument](LABELLED-FORESTS.md#how-the-circular-looking-call-is-discharged)
+uses a series of classes $W_d$. While constructing $W_{b+1}$, we
+can insert a tree rooted at $b$ if it belongs to $W_b$. Each copy
+gives exactly the evidence needed to insert the next. This permits
+arbitrarily many copies with the existing comprehension premise.
+
+The [consequence for certificates](LABELLED-FORESTS.md#the-certificate-hierarchy)
+is an infinite strict chain from $D_1=B_2$ through the positive
+staircases, all strictly below $B_3$. For every positive $j$,
+the program at $B_3$ also beats the program at $D_j$ on input $j+1$
+when started on $j$. At the [next open seed](LABELLED-FORESTS.md#a-reachable-obstruction-at-the-fourth-seed),
+$B_4$, identical labels in the same block can change differently
+when copied.
 
 ## Finite assumptions at an infinite stage
 
@@ -423,10 +443,12 @@ reasoning. It needs no algorithm deciding the full BM4 order.
 Finally [`soundness_of_all_seeds_suffices_for_the_limit`](../theories/Base/BusyBeaver/matrix.px)
 gives $S(\Lambda)$ and strict inclusion of every positive-height seed
 stage in $T_\Lambda$. This proves totality externally for
-`matrixEntry u n`. The use of Hunter's theorem is external. Inside
-PX the [remaining sufficient premises](../theories/Base/BusyBeaver/matrixremaining.px)
-are soundness of the positive staircases and soundness at every
-height from four onwards.
+`matrixEntry u n`. The use of Hunter's theorem is external. In
+[bare Base PX](../theories/Base/BusyBeaver/matrixremaining.px) the
+remaining sufficient premises are soundness of the positive
+staircases and soundness at every height from four onwards.
+[Adding the comprehension premise](../theories/Base/BusyBeaver/thirdmatrix.px)
+discharges the staircase premise.
 
 ### An extra fast-growing step at the limit
 
@@ -585,7 +607,9 @@ implements the earlier finite recurrence.
 
 The following targets check the PX proofs and the examples with one
 test worker. The second group loads the base checker and its
-soundness development and takes several minutes.
+soundness development and takes several minutes. The [third-seed
+checks](LABELLED-FORESTS.md#rechecking) include the new Base proofs
+and fourth-seed examples.
 
 ```sh
 cabal test spec --test-option=--num-threads=1 --test-option=-p \
