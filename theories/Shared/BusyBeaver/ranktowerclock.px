@@ -1,0 +1,51 @@
+import ranktower
+import powerclock
+
+def towerSeries = fun n -> towerRanks (n :: n)
+def rankTowerBound = fun n -> runExtension (towerSeries n :: 0) (finiteMaker :: firstScore) n
+def rankTowerClock = fun n ->
+  runExtension (towerSeries n :: 0) (numericFork :: Clo [firstScore] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+def rankTowerSearch = fun n ->
+  runExtension (towerSeries n :: 0) (numericSearch :: Clo [firstScore] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+
+theorem the_rank_tower_diagonal_compiles_and_beats_its_benchmark :
+  beatsWithSearch(rankTowerBound, rankTowerClock, rankTowerSearch)
+proof
+  intro n isN
+  cases a_tower_of_arbitrary_height_and_stage_gives_a_rank_extension isN isN as [v made valid]
+  cases every_rank_extension_compiles_searches_and_beats_its_benchmark valid first_tick isN
+    successor_and_its_record_start_the_comparison as [lo hi small fast slow isLo isHi lt]
+  exists lo hi split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact isLo } { split { exact isHi } { exact lt } } }
+  } }
+qed
+
+theorem the_rank_towers_form_a_series : rankSeries(towerSeries)
+proof
+  intro n isN
+  cases a_tower_of_arbitrary_height_and_stage_gives_a_rank_extension isN isN as [v made valid]
+  cases valid as [link push wide same jumps lifts]
+  rewrite same in made
+  exists link push wide split { evaluate } { split { exact jumps } { exact lifts } }
+qed
+
+theorem the_sum_of_rank_towers_is_reusable :
+  returns1(sumRanks, towerSeries, sumOfRanks(towerSeries)) /\ rankExtension(sumOfRanks(towerSeries))
+proof
+  exact a_countable_sum_of_rank_extensions_is_a_rank_extension the_rank_towers_form_a_series
+qed
+
+def afterRankTowers = fun extra task n -> runExtension (sumRanks towerSeries :: extra) task n
+
+theorem the_clock_compiles_after_the_sum_of_rank_towers :
+  forall extra n p q u. tick(extra) -> tick(n) -> related(numberMaps(), p, q, u)
+    -> exists x y. clockResult(afterRankTowers, extra, n, p, q, u, x, y)
+proof
+  intro extra n p q u count isN args
+  cases the_sum_of_rank_towers_is_reusable as [made valid]
+  cases every_rank_extension_compiles_searches_and_beats_its_benchmark valid count isN args
+    as [lo hi small fast slow isLo isHi lt]
+  exists lo hi split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact isLo } { split { exact isHi } { exact lt } } }
+  } }
+qed

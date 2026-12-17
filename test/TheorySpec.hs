@@ -1065,6 +1065,10 @@ tests =
             "a_level_one_predicate_recognises_exactly_the_rank_extensions"
         , rests theories "theories/Shared/BusyBeaver/ranktower.px"
             "a_tower_of_arbitrary_height_and_stage_gives_a_rank_extension"
+        , rests theories "theories/Shared/BusyBeaver/ranktowerclock.px"
+            "the_clock_compiles_after_the_sum_of_rank_towers"
+        , testCase "rank tower representation replays" $
+            theories "theories/Shared/BusyBeaver/rankpredicate.px" >>= replay
         , rests theories "theories/Shared/BusyBeaver/powerclock.px"
             "the_power_diagonal_compiles_and_beats_its_benchmark"
         , rests theories "theories/Shared/BusyBeaver/powerlimit.px"
@@ -1088,10 +1092,12 @@ tests =
             driver <- theories "theories/Shared/BusyBeaver/veblenclock.px"
             blocks <- theories "theories/Shared/BusyBeaver/blockclock.px"
             powers <- theories "theories/Shared/BusyBeaver/powerlimit.px"
+            stacks <- theories "theories/Shared/BusyBeaver/ranktowerclock.px"
             let call = Recheck.answer budget
                 program name = driver.context.globals Map.! name
                 block = blocks.context.globals Map.! "blockBuilder"
                 power name = powers.context.globals Map.! name
+                tower name = stacks.context.globals Map.! name
                 var = CVar . numeral
                 choose = CSplit (var 0) (CApp (CApp (var 3) (var 0)) (var 1))
                   (CApp (CApp (var 1) (CQuote (numeral 1))) (CQuote Zero))
@@ -1139,6 +1145,37 @@ tests =
                   components [2] 16 family
                 withFamily (power "extensionBuilder") (v :. numeral 1) (expect "next jump" 15)
               Left err -> assertFailure (show err)
+            let paths = [[], [2], [2,2], [2,2,2]]
+                rows = [(0,0,[6,12,17,19]), (0,1,[6,13,25,36]), (0,2,[7,15,30,58]),
+                        (0,3,[7,16,32,63]), (0,4,[8,18,37,73]), (1,1,[7,15,30,58]),
+                        (1,2,[8,18,37,73]), (2,2,[8,19,39,78]), (2,3,[9,22,46,93])]
+                withTower m k use = case call (tower "towerRanks") (numeral m :. numeral k) of
+                  Right v -> withFamily (power "extensionBuilder") (v :. Zero) use
+                  Left err -> assertFailure (show err)
+            forM_ rows $ \(m,k,expected) -> withTower m k $ \project family ->
+              assertEqual (show (m,k)) (Right (map numeral expected))
+                (traverse (\path -> count path project family) paths)
+            withTower 0 2 $ \_ -> components [3] 31
+            withTower 1 1 $ \_ -> components [3] 32
+            case call (tower "sumRanks") (tower "towerSeries") of
+              Right v -> withFamily (power "extensionBuilder") (v :. Zero) $ \project family -> do
+                expect "sum of towers" 7 project family
+                components [2] 16 family
+              Left err -> assertFailure (show err)
+        , testCase "rank tower searches and further jumps" $ do
+            driver <- theories "theories/Shared/BusyBeaver/ranktowerclock.px"
+            let call = Recheck.answer budget
+                program name = driver.context.globals Map.! name
+                search extra op = do
+                  entry <- call (program "afterRankTowers") (numeral extra)
+                  seed <- call (program "recordScore") (program "firstScore")
+                  f <- call entry (program op :. seed)
+                  call f Zero
+            forM_ [0,1] $ \extra -> forM_ ["numericFork", "numericSearch"] $ \op ->
+              search extra op @?= Right (numeral 14)
+            call (program "rankTowerClock") Zero @?= Right (numeral 14)
+            call (program "rankTowerSearch") Zero @?= Right (numeral 14)
+            call (program "rankTowerBound") (numeral 1) @?= Right (numeral 3)
         , testCase "Veblen searches after limits and jumps" $ do
             driver <- theories "theories/Shared/BusyBeaver/blockclock.px"
             let call = Recheck.answer budget
