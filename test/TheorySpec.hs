@@ -2187,6 +2187,20 @@ tests =
                   level <- call (program "selectLevel") ticket
                   pure (result == list ["Proved", Nil, list ["Imp", h, claim]], level)
             verdict @?= Right (True, list ["Some", Zero])
+        , rests theories "theories/Base/BusyBeaver/fourthmatrix.px"
+            "the_fourth_seed_beats_its_selected_diagonal"
+        , rests theories "theories/Base/BusyBeaver/fourthchain.px"
+            "a_single_accessible_diagonal_is_strictly_below_all_longer_ones"
+        , testCase "fourth seed comparisons with the third use only comprehension" $ do
+            classes <- theories "theories/Shared/Comprehension/classes.px"
+            expected <- antecedent classes "excluded_middle_for_halting"
+            nodes <- theories "theories/Base/BusyBeaver/fourthmatrix.px"
+            stairs <- theories "theories/Base/BusyBeaver/fourthchain.px"
+            seed <- antecedent nodes "the_fourth_seed_strictly_extends_the_third"
+            longer <- antecedent stairs "longer_diagonals_already_extend_the_third_seed"
+            seed @?= expected
+            longer @?= expected
+            mapM_ replayLocal [nodes, stairs]
         , rests theories "theories/Base/BusyBeaver/nodeclaims.px"
             "every_expansion_gives_a_strict_extension"
         , testCase "the two-row seed certifies its first child" $ do

@@ -1,0 +1,60 @@
+import thirdmatrix
+import ../../Shared/Comprehension/Grafts/fourthseed
+
+theorem the_fourth_seed_strictly_extends_the_third :
+  comprehension() -> forall u. strictlyExtends(matrixStep, u, fourRowSeed(), threeRowSeed())
+proof
+  intro model u
+  cases (soundness_on_every_path_from_the_third_seed model)[u] as [[sound total above] rest]
+  have cut : returns1(matrixStep, fourRowSeed() :: 1, [threeRowSeed()]) { evaluate }
+  exact any_parent_strictly_extends_a_sound_child[matrixStep, u, fourRowSeed(), 1, threeRowSeed()]
+    (next_tick first_tick) cut sound
+qed
+
+theorem fourth_seed_nodes_from_diagonal_accessibility :
+  forall t. classicalTable(t) -> tableLaws(t) -> diagonalAccessible(t) ->
+    forall u. robustNode(u, fourRowSeed())
+    /\ (forall path z. returns2(matrixWalk, fourRowSeed(), path, z) -> robustNode(u, z))
+proof
+  intro t classical laws diagonal u
+  have top := (visiting_the_fourth_seed classical laws diagonal)[runMatrixNode(u)]
+    (matrix_node_visits_are_progressive[u])
+  split { exact every_visited_node_strictly_extends_each_child top }
+    { intro path z walk
+      exact every_visited_node_strictly_extends_each_child (visits_follow_every_successful_matrix_walk top walk) }
+qed
+
+theorem repaint_closure_makes_every_three_row_node_sound :
+  forall t. classicalTable(t) -> tableLaws(t) -> repaintClosure(t) ->
+    forall u z. forest3(z) -> robustNode(u, z)
+proof
+  intro t classical laws extra u z state
+  cases one_accessibility_closure_suffices_for_every_class classical laws as [out back]
+  have progress := visitation_is_progressive laws (matrix_node_visits_are_progressive[u])
+  have here := ((out extra)[visitClass(runMatrixNode(u))] progress)[z] state
+  cases reading_the_visit_class[t, runMatrixNode(u), z] laws as [get put]
+  exact every_visited_node_strictly_extends_each_child (get here)
+qed
+
+theorem the_fourth_seed_beats_its_selected_diagonal :
+  forall t. classicalTable(t) -> tableLaws(t) -> diagonalAccessible(t) ->
+    forall u n. tick(n) -> exists z x y.
+      returns1(stairs3, S :: n, z) /\ strictlyExtends(matrixStep, u, fourRowSeed(), z)
+      /\ returns1(node(matrixStep, u, z), S :: S :: n, x) /\ tick(x)
+      /\ returns1(node(matrixStep, u, fourRowSeed()), S :: n, y) /\ tick(y) /\ before(x, y)
+proof
+  intro t classical laws diagonal u n number
+  cases (fourth_seed_nodes_from_diagonal_accessibility classical laws diagonal)[u]
+    as [[sound total above] paths]
+  cases sound as [ready safe]
+  cases every_positive_branch_of_the_fourth_seed_is_a_three_row_forest number as [z made state cut]
+  have more := next_tick number
+  have walk : returns2(matrixWalk, fourRowSeed(), [S :: n], z) { evaluate }
+  cases paths[[S :: n], z] walk as [[plans lower] childTotal strict]
+  cases the_node_beats_both_kinds_of_ticket lower (next_tick more) as [x ran isX up child guests]
+  cases the_node_beats_both_kinds_of_ticket safe more as [y called isY higher beats rivals]
+  exists z x y
+  split { exact made } { split { exact above[S :: n, z] more cut }
+    { split { exact ran } { split { exact isX } { split { exact called }
+      { split { exact isY } { exact beats[z, x] cut ran isX } } } } } }
+qed

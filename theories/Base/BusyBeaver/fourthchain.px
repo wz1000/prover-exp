@@ -1,0 +1,33 @@
+import walkproofs
+import fourthmatrix
+import ../../Shared/Ordinals/Triple/zero
+
+theorem longer_diagonals_already_extend_the_third_seed :
+  comprehension() -> forall u n z. tick(n) -> returns1(stairs3, S :: S :: n, z) ->
+    strictlyExtends(matrixStep, u, z, threeRowSeed())
+proof
+  intro model u n z number full
+  cases (soundness_on_every_path_from_the_third_seed model)[u] as [[sound total above] rest]
+  have base : returns1(stairs3, 1, threeRowSeed()) { evaluate }
+  have lt : before(0, S :: n) { evaluate }
+  cases every_longer_diagonal_reaches_the_shorter_one (next_tick number) first_tick lt full base
+    as [path walk]
+  exact every_nonempty_walk_strictly_extends_a_sound_endpoint[u, z, 0, path, threeRowSeed()] walk sound
+qed
+
+theorem a_single_accessible_diagonal_is_strictly_below_all_longer_ones :
+  forall t. classicalTable(t) -> tableLaws(t) ->
+    forall u m n x y. tick(m) -> tick(n) -> before(m, n) ->
+      returns1(stairs3, S :: m, x) -> returns1(stairs3, S :: n, y) ->
+      belongs(t, matrixAcc(), (S :: m) :: x) -> strictlyExtends(matrixStep, u, y, x)
+proof
+  intro t classical laws u m n x y isM isN smaller first last accessible
+  cases every_positive_branch_of_the_fourth_seed_is_a_three_row_forest isM as [v made state cut]
+  rewrite (evaluates_one_value made first) in state
+  have progress := visitation_is_progressive laws (matrix_node_visits_are_progressive[u])
+  have here := (accessibility_entails_three_row_induction classical laws progress)[x, S :: m] state accessible
+  cases reading_the_visit_class[t, runMatrixNode(u), x] laws as [get put]
+  cases every_visited_node_strictly_extends_each_child (get here) as [sound total strict]
+  cases every_longer_diagonal_reaches_the_shorter_one isN isM smaller last first as [path walk]
+  exact every_nonempty_walk_strictly_extends_a_sound_endpoint[u, y, 0, path, x] walk sound
+qed
