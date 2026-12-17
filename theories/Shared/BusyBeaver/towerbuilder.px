@@ -1,0 +1,210 @@
+import diagonalspace
+
+define buildsFamilies(gen, kit, project) :=
+  forall r d. diagonalSpace(r, d) -> exists s e p h.
+    returns1(gen, r, s) /\ returns1(kit, d, e :: p :: h)
+      /\ diagonalSpace(s, e) /\ realizesAt(s, p) /\ realizesAt(endos(s), h)
+      /\ realizesAt(arrowRel(s, endos(endos(r))), project)
+
+def orderRelation = fun r i -> buildStages nextRelation r (S :: S :: i)
+def orderDiagonal = fun d i -> buildStages nextDiagonal d (S :: S :: i)
+def promoteOver = fun d i ->
+  Clo [buildStages nextDiagonal d i] (App (App (Quote orbitMap) (Var 1)) (Var 0))
+
+notation ordersFrom(r) := Clo [r] code[i, r](orderRelation r i)
+notation diagonalsFrom(d) := Clo [d] code[i, d](orderDiagonal d i)
+notation promotionsFrom(d) := Clo [d] code[i, d](promoteOver d i)
+
+theorem increasing_the_order_of_any_space :
+  forall i. tick(i) -> forall r d. diagonalSpace(r, d) -> exists s e.
+    returns3(buildStages, nextRelation, r, i, s) /\ returns3(buildStages, nextDiagonal, d, i, e)
+      /\ diagonalSpace(s, e)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI r d space
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists r d split { evaluate } { split { evaluate } { exact space } }
+  }
+  { intro isI r d space
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) space as [base diag built made valid]
+    exists endos(base) underDiag(diag) split { evaluate } { split { evaluate }
+      { exact endomorphisms_of_a_diagonal_space_form_a_diagonal_space valid } }
+  }
+qed
+
+theorem the_orders_of_a_space_form_an_indexed_system :
+  forall r d. diagonalSpace(r, d) -> indexedSpaces(ordersFrom(r), diagonalsFrom(d))
+proof
+  intro r d space i isI
+  cases (increasing_the_order_of_any_space[S :: S :: i] (next_tick (next_tick isI))) space
+    as [base diag built made valid]
+  exists base diag split { evaluate } { split { evaluate } { exact valid } }
+qed
+
+theorem computing_the_order_of_a_promotion :
+  forall r i s. returns3(buildStages, nextRelation, r, i, s)
+    -> returns1(ordersFrom(r), i, endos(endos(s)))
+proof
+  intro r i s built evaluate
+qed
+
+theorem the_promotions_from_any_space_form_a_family :
+  forall r d. diagonalSpace(r, d) -> realizesAt(productRel(ordersFrom(r)), promotionsFrom(d))
+proof
+  intro r d space
+  have spaces := the_orders_of_a_space_form_an_indexed_system space
+  apply related_components_give_related_families (each_space_supplies_its_relation spaces)
+  intro i t isI generated
+  cases (increasing_the_order_of_any_space[i] isI) space as [base diag built made valid]
+  rewrite (evaluates_one_value generated (computing_the_order_of_a_promotion built))
+  exists omegaAt(diag) omegaAt(diag) omegaAt(diag)
+  split { evaluate } { split { evaluate } { split { evaluate }
+    { exact promotion_works_over_any_diagonal_space valid }
+  } }
+qed
+
+theorem the_next_order_is_the_endomorphism_relation :
+  forall r i s. returns3(buildStages, nextRelation, r, S :: S :: i, s)
+    -> returns1(ordersFrom(r), i, s) /\ returns1(ordersFrom(r), S :: i, endos(s))
+proof
+  intro r i s made split { evaluate } { evaluate }
+qed
+
+theorem the_identity_at_an_arbitrary_order :
+  forall r. relation(r) -> realizesAt(endos(r), leaveAlone)
+proof
+  intro r valid
+  apply programs_preserving_related_inputs_are_related valid valid
+  intro a b c args exists a b c split { evaluate } { split { evaluate } { split { evaluate } { exact args } } }
+qed
+
+theorem related_families_build_related_towers :
+  forall k. tick(k) -> forall r d f g h i s. diagonalSpace(r, d)
+    -> related(productRel(ordersFrom(r)), f, g, h) -> tick(i) -> returns1(ordersFrom(r), i, s)
+    -> exists x y z. returns3(climbAt, f, k, i, x) /\ returns3(climbAt, g, k, i, y)
+      /\ returns3(climbAt, h, k, i, z) /\ related(s, x, y, z)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro isK r d f g h i target space maps isI generated
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    cases (increasing_the_order_of_any_space[i] isI) space as [base diag built made formed closure]
+    rewrite (evaluates_one_value generated (computing_the_order_of_a_promotion built))
+    exists leaveAlone leaveAlone leaveAlone split { evaluate } { split { evaluate } { split { evaluate }
+      { exact the_identity_at_an_arbitrary_order (the_arrow_of_two_relations_is_a_relation formed formed) }
+    } }
+  }
+  { intro isK r d f g h i target space maps isI generated
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (increasing_the_order_of_any_space[S :: S :: i] (next_tick (next_tick isI))) space
+      as [base diag built made formed closure]
+    cases the_next_order_is_the_endomorphism_relation built as [here there]
+    rewrite (evaluates_one_value generated here)
+    cases (ih prior) space maps (next_tick isI) there as [highA highB highC first second third ops]
+    have valid := each_space_supplies_its_relation (the_orders_of_a_space_form_an_indexed_system space)
+    cases (related_families_have_related_components valid maps) isI here as [lowA lowB lowC one two three args]
+    cases (applying_related_programs formed ops) args as [resA resB resC callA callB callC results]
+    exists resA resB resC split { exact adding_a_promotion_at_the_bottom_of_a_tower first one callA }
+    { split { exact adding_a_promotion_at_the_bottom_of_a_tower second two callB }
+      { split { exact adding_a_promotion_at_the_bottom_of_a_tower third three callC } { exact results } }
+    }
+  }
+qed
+
+def towerOver = fun task i -> case task of { d :: ops ->
+  orderDiagonal d i (Clo [ops, i] (App (App (App (Quote climbAt) (Var 1)) (Var 0)) (Var 2))) }
+
+def overFamily = fun d ops -> Clo [d :: ops] (App (App (Quote towerOver) (Var 1)) (Var 0))
+
+notation nextFamily(d, ops) := Clo [d :: ops] code[i, task](towerOver task i)
+notation towerOverSpace(d) := Clo [d] code[ops, d](overFamily d ops)
+
+theorem calling_the_tower_diagonal :
+  forall d i e ops z. returns3(buildStages, nextDiagonal, d, S :: S :: i, e)
+    -> returns1(e, towerRows(ops, i), z) -> returns1(nextFamily(d, ops), i, z)
+proof
+  intro d i e ops z made called
+  cases called as [cost run] symex run depth 1 evaluate
+qed
+
+theorem taking_tower_limits_over_an_arbitrary_space :
+  forall r d. diagonalSpace(r, d) -> realizesAt(endos(productRel(ordersFrom(r))), towerOverSpace(d))
+proof
+  intro r d space
+  have valid := each_space_supplies_its_relation (the_orders_of_a_space_form_an_indexed_system space)
+  have formed := the_product_of_relations_is_a_relation valid
+  apply programs_preserving_related_inputs_are_related formed formed
+  intro f g h maps
+  exists nextFamily(d, f) nextFamily(d, g) nextFamily(d, h)
+  split { evaluate } { split { evaluate } { split { evaluate }
+    { apply related_components_give_related_families valid
+      intro i t isI generated
+      cases (increasing_the_order_of_any_space[S :: S :: i] (next_tick (next_tick isI))) space
+        as [base diag built made well closure]
+      cases the_next_order_is_the_endomorphism_relation built as [here there]
+      rewrite (evaluates_one_value generated here)
+      have rows : relatedRows(base, towerRows(f, i), towerRows(g, i), towerRows(h, i)) {
+        intro k isK
+        cases (related_families_build_related_towers[k] isK) space maps isI here
+          as [lo mid hi one two three results]
+        exists lo mid hi split { evaluate } { split { evaluate } { split { evaluate } { exact results } } }
+      }
+      cases closure rows as [p q u first second third values]
+      exists p q u split { exact calling_the_tower_diagonal made first }
+      { split { exact calling_the_tower_diagonal made second }
+        { split { exact calling_the_tower_diagonal made third } { exact values } }
+      }
+    }
+  } }
+qed
+
+def firstOrderOf = fun ops -> ops 0
+
+theorem extracting_the_bottom_operation :
+  forall r d. diagonalSpace(r, d) -> realizesAt(arrowRel(productRel(ordersFrom(r)), endos(endos(r))), firstOrderOf)
+proof
+  intro r d space
+  cases space as [formed closure]
+  have valid := each_space_supplies_its_relation (the_orders_of_a_space_form_an_indexed_system space)
+  have up := the_arrow_of_two_relations_is_a_relation formed formed
+  apply programs_preserving_related_inputs_are_related (the_product_of_relations_is_a_relation valid)
+    (the_arrow_of_two_relations_is_a_relation up up)
+  intro f g h maps
+  have base : returns1(ordersFrom(r), 0, endos(endos(r))) { evaluate }
+  cases (related_families_have_related_components valid maps) first_tick base as [lo mid hi one two three results]
+  cases one as [k1 run1] symex run1 depth 1
+  cases two as [costB run2] symex run2 depth 1
+  cases three as [costC run3] symex run3 depth 1
+  exists lo mid hi split { evaluate } { split { evaluate } { split { evaluate } { exact results } } }
+qed
+
+def towerRelation = fun r ->
+  let rs = Clo [r] (App (App (Quote orderRelation) (Var 1)) (Var 0)) in
+  Clo [rs] (App (App (Quote productType) (Var 1)) (Var 0))
+
+def towerKit = fun d ->
+  let ds = Clo [d] (App (App (Quote orderDiagonal) (Var 1)) (Var 0)) in
+  let e = Clo [ds] (App (App (Quote takeSections) (Var 1)) (Var 0)) in
+  let seed = Clo [d] (App (App (Quote promoteOver) (Var 1)) (Var 0)) in
+  let step = Clo [d] (App (App (Quote overFamily) (Var 1)) (Var 0)) in
+  e :: seed :: step
+
+theorem the_tower_construction_builds_families_over_any_diagonal_space :
+  buildsFamilies(towerRelation, towerKit, firstOrderOf)
+proof
+  intro r d space
+  exists productRel(ordersFrom(r)) productDiag(diagonalsFrom(d)) promotionsFrom(d) towerOverSpace(d)
+  split { evaluate } { split { evaluate }
+    { split { exact the_product_of_diagonal_spaces_is_a_diagonal_space
+                (the_orders_of_a_space_form_an_indexed_system space) }
+      { split { exact the_promotions_from_any_space_form_a_family space }
+        { split { exact taking_tower_limits_over_an_arbitrary_space space }
+          { exact extracting_the_bottom_operation space } }
+      }
+    }
+  }
+qed
