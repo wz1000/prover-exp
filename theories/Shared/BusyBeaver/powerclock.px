@@ -1,0 +1,77 @@
+import rankorbit
+import builderclock
+
+def extensionBuilder = fun request -> case request of { (link :: push :: wide) :: extra ->
+  buildStages jumpBuilder (push (towerKit :: firstOrderOf)) extra }
+
+def runExtension = fun request task n -> case task of { op :: p ->
+  case extensionBuilder request of { kit :: project -> case kit numberDiagonal of { diag :: seed :: step ->
+    project (step seed) op p n } } }
+
+def powerRequest = fun n -> powerRanks (n :: 1 :: 1) :: 0
+
+def powerBound = fun n -> runExtension (powerRequest n) (finiteMaker :: firstScore) n
+def powerClock = fun n ->
+  runExtension (powerRequest n) (numericFork :: Clo [firstScore] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+def powerSearch = fun n ->
+  runExtension (powerRequest n) (numericSearch :: Clo [firstScore] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+
+theorem an_extension_can_be_followed_by_further_jumps :
+  forall v extra. rankExtension(v) -> tick(extra) -> exists gen kit project.
+    returns1(extensionBuilder, v :: extra, kit :: project) /\ buildsFamilies(gen, kit, project)
+proof
+  intro v extra valid isExtra
+  cases valid as [link push wide same jumps lifts]
+  rewrite same
+  cases jumps the_tower_construction_builds_families_over_any_diagonal_space
+    as [higher next extract linked made ready back]
+  cases (iterating_an_operation_on_builders[extra] isExtra) a_jump_operates_on_builders ready
+    as [gen kit project built builder]
+  exists gen kit project split { cases made as [cost run] symex run depth 1 evaluate } { exact builder }
+qed
+
+theorem running_the_extension_iterator :
+  forall request kit project t. returns1(extensionBuilder, request, kit :: project) -> extracts(kit, project, t)
+    -> usesIterator(runExtension, request, t)
+proof
+  intro request kit project t built steps op a seed b n x made applied ran
+  cases steps as [e p h q generated step extract]
+  cases generated as [fuel run] symex run depth 1
+  cases step as [time call] symex call depth 1
+  cases extract as [limit answer] symex answer depth 1
+  cases made as [i one] symex one depth 1
+  cases applied as [j two] symex two depth 1
+  cases ran as [cost three] symex three depth 1 evaluate
+qed
+
+theorem every_rank_extension_compiles_searches_and_beats_its_benchmark :
+  forall v extra n p q u. rankExtension(v) -> tick(extra) -> tick(n) -> related(numberMaps(), p, q, u)
+    -> exists x y. clockResult(runExtension, v :: extra, n, p, q, u, x, y)
+proof
+  intro v extra n p q u valid isExtra isN args
+  cases an_extension_can_be_followed_by_further_jumps valid isExtra as [gen kit project built builder]
+  cases any_builder_gives_a_valid_iterator builder strict_comparison_is_a_relation as [t steps fits]
+  have uses := running_the_extension_iterator built steps
+  exact any_valid_iterator_compiles_searches_and_beats_its_benchmark uses fits isN args
+qed
+
+theorem the_power_diagonal_supplies_an_extension :
+  forall n. tick(n) -> exists v. returns1(powerRequest, n, v :: 0) /\ rankExtension(v)
+proof
+  intro n isN
+  cases the_three_iterations_produce_a_reusable_extension isN (next_tick first_tick) (next_tick first_tick)
+    as [v made ready]
+  exists v split { evaluate } { exact ready }
+qed
+
+theorem the_power_diagonal_compiles_and_beats_its_benchmark :
+  beatsWithSearch(powerBound, powerClock, powerSearch)
+proof
+  intro n isN
+  cases the_power_diagonal_supplies_an_extension isN as [v made valid]
+  cases every_rank_extension_compiles_searches_and_beats_its_benchmark valid first_tick isN
+    successor_and_its_record_start_the_comparison as [lo hi small fast slow isLo isHi lt]
+  exists lo hi split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact isLo } { split { exact isHi } { exact lt } } }
+  } }
+qed

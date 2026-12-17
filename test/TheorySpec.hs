@@ -1052,6 +1052,10 @@ tests =
             "the_veblen_diagonal_compiles_and_beats_its_benchmark"
         , rests theories "theories/Shared/BusyBeaver/blockclock.px"
             "the_block_diagonal_compiles_and_beats_its_benchmark"
+        , rests theories "theories/Shared/BusyBeaver/rankorbit.px"
+            "the_three_iterations_produce_a_reusable_extension"
+        , rests theories "theories/Shared/BusyBeaver/powerclock.px"
+            "the_power_diagonal_compiles_and_beats_its_benchmark"
         , testCase "Veblen clock compilation at several ranks" $ do
             driver <- theories "theories/Shared/BusyBeaver/veblenclock.px"
             let call = Recheck.answer budget
@@ -1070,17 +1074,21 @@ tests =
         , testCase "Veblen builders count nested limit choices" $ do
             driver <- theories "theories/Shared/BusyBeaver/veblenclock.px"
             blocks <- theories "theories/Shared/BusyBeaver/blockclock.px"
+            powers <- theories "theories/Shared/BusyBeaver/powerclock.px"
             let call = Recheck.answer budget
                 program name = driver.context.globals Map.! name
                 block = blocks.context.globals Map.! "blockBuilder"
-                rowOne = CApp (CVar (Succ Zero)) (CQuote (numeral 1))
+                power name = powers.context.globals Map.! name
+                var = CVar . numeral
+                choose = CSplit (var 0) (CApp (CApp (var 3) (var 0)) (var 1))
+                  (CApp (CApp (var 1) (CQuote (numeral 1))) (CQuote Zero))
                 countLimit = Clo Nil $ CLam (CPair (CVar Zero) (CQuote Nil)) $
-                  CApp (CQuote (program "firstScore")) (CApp rowOne (CVar Zero))
-                count project family = do
+                  CApp (CQuote (program "firstScore")) choose
+                count path project family = do
                   iterateAt <- call project family
                   op <- call iterateAt identity
                   f <- call op identity
-                  call f Zero
+                  call f (foldr ((:.) . numeral) Zero path)
                 withFamily make index check = case call make index of
                   Right (kit :. project) -> case call kit countLimit of
                     Right (_ :. seed :. jump) -> case call jump seed of
@@ -1089,16 +1097,28 @@ tests =
                     _ -> assertFailure "missing diagonal, seed or jump"
                   _ -> assertFailure "missing family builder or projection"
                 expect label expected project family =
-                  assertEqual label (Right (numeral expected)) (count project family)
+                  assertEqual label (Right (numeral expected)) (count [] project family)
+                components path expected family =
+                  forM_ [0..3] $ \k -> case call (program "veblenBuilder") (numeral k) of
+                    Right (_ :. project) -> assertEqual (show (path,k)) (Right (numeral expected))
+                      (call family (numeral k) >>= count path project)
+                    _ -> assertFailure "missing component projection"
             forM_ (zip [0..] [2, 5, 11, 23]) $ \(k, expected) ->
               withFamily (program "veblenBuilder") (numeral k) (expect (show k) expected)
             forM_ [(1, 0, 6), (1, 1, 13), (2, 0, 14)] $ \(m, k, expected) ->
               withFamily block (numeral m :. numeral k) (expect (show (m,k)) expected)
-            withFamily block (numeral 1 :. Zero) $ \_ family ->
-              forM_ [0..3] $ \k -> case call (program "veblenBuilder") (numeral k) of
-                Right (_ :. project) ->
-                  assertEqual (show k) (Right (numeral 6)) (call family (numeral k) >>= count project)
-                _ -> assertFailure "missing component projection"
+            withFamily block (numeral 1 :. Zero) $ \_ -> components [] 6
+            let withPower j m k extra check =
+                  case call (power "powerRanks") (numeral j :. numeral m :. numeral k) of
+                    Right v -> withFamily (power "extensionBuilder") (v :. numeral extra) check
+                    Left err -> assertFailure (show err)
+            forM_ [0..4] $ \k -> withPower 0 0 k 0 (expect (show k) (5 + k))
+            withPower 0 0 1 1 (expect "jump after a limit" 13)
+            withPower 0 1 1 0 $ \_ -> components [2] 13
+            forM_ [(0, 0, [2], 12), (1, 1, [2], 15), (2, 1, [2], 16),
+                   (1, 1, [2,2], 30), (2, 1, [2,2], 32), (3, 1, [2,2], 33)] $ \(j,m,path,expected) ->
+              withPower j m 1 0 $ \project family ->
+                assertEqual (show (j,m,path)) (Right (numeral expected)) (count path project family)
         , testCase "Veblen searches after limits and jumps" $ do
             driver <- theories "theories/Shared/BusyBeaver/blockclock.px"
             let call = Recheck.answer budget
@@ -1114,6 +1134,22 @@ tests =
             call (program "blockBound") (numeral 1) @?= Right (numeral 3)
             call (program "blockClock") Zero @?= Right (numeral 14)
             call (program "blockSearch") Zero @?= Right (numeral 14)
+        , testCase "Veblen searches after sums of varying blocks" $ do
+            driver <- theories "theories/Shared/BusyBeaver/powerclock.px"
+            let call = Recheck.answer budget
+                program name = driver.context.globals Map.! name
+                run j m k extra op = do
+                  ext <- call (program "powerRanks") (numeral j :. numeral m :. numeral k)
+                  entry <- call (program "runExtension") (ext :. numeral extra)
+                  seed <- call (program "recordScore") (program "firstScore")
+                  f <- call entry (program op :. seed)
+                  call f Zero
+            forM_ [(0,0,2,0), (0,1,1,1), (2,1,1,0)] $ \(j,m,k,extra) -> do
+              run j m k extra "numericFork" @?= Right (numeral 14)
+              run j m k extra "numericSearch" @?= Right (numeral 14)
+            call (program "powerBound") (numeral 1) @?= Right (numeral 3)
+            call (program "powerClock") Zero @?= Right (numeral 14)
+            call (program "powerSearch") Zero @?= Right (numeral 14)
         , testCase "variable order towers choose their row at the final numeral" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectiondirect.px"
             let call = Recheck.answer budget
