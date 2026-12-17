@@ -1,0 +1,63 @@
+import exits
+
+define linkedAt(root, image, i, g, b, base, ps, qs, h, k) :=
+  exists l r active. location(ps, h, l) /\ location(qs, k, r)
+    /\ alongBranch(root, image, i, g, b, base, active, l, r)
+
+theorem finding_a_deeper_site :
+  forall ps d l name c s a t h. tick(d) -> tick(h) -> before(d, h) ->
+    location(profile3(name, d :: l, c, s, a, t) :: ps, S :: d, profile3(name, d :: l, c, s, a, t) :: l) ->
+    location(profile3(name, d :: l, c, s, a, t) :: ps, h, profile3(name, d :: l, c, s, a, t) :: l)
+proof
+  intro ps d l name c s a t h isD isH lower ready
+  cases ready as [next found good fresh]
+  split { exact isH } { split { evaluate } { split { exact good }
+    { intro j rs p number deep
+      have small : not before(j, h) {
+        intro less cases before_a_successor isH number deep as [m run]
+        { rewrite h in less exact no_tick_precedes_itself number less }
+        { have lt : before(h, j) { exists m exact run }
+          exact a_strict_increase_excludes_a_drop isH number lt less } }
+      exact fresh[j, rs, p] number (before_successors (skipping_a_label isD isH number lower small)) } } }
+qed
+
+theorem skipping_a_deeper_site :
+  forall ps d l name c s a t h path. not before(d, h) -> location(ps, h, path) ->
+    location(profile3(name, d :: l, c, s, a, t) :: ps, h, path)
+proof
+  intro ps d l name c s a t h path skip old cases old as [number ran good clean]
+  cases less_always_returns[h, d] as [w tested]
+  by_cases w = True as yes
+  { rewrite yes in tested exfalso exact skip tested }
+  { split { exact number } { split { evaluate } { split { exact good } { exact clean } } } }
+qed
+
+theorem the_two_depth_searches_stay_linked :
+  forall root image i g b base ps qs h k gap d v p q c u a l r s t high above here.
+    tick(i) -> tick(gap) -> offset(i, gap, h, k) -> offset(i, gap, d, v) ->
+    tick(d) -> tick(v) -> linkedAt(root, image, i, g, b, base, ps, qs, h, k) ->
+    location(entry3(p, d, l, c, s, a, high) :: ps, S :: d, entry3(p, d, l, c, s, a, high) :: l) ->
+    location(entry3(q, v, r, u, t, a, above) :: qs, S :: v, entry3(q, v, r, u, t, a, above) :: r) ->
+    alongBranch(root, image, i, g, b, base, here, entry3(p, d, l, c, s, a, high) :: l,
+      entry3(q, v, r, u, t, a, above) :: r) ->
+    linkedAt(root, image, i, g, b, base, entry3(p, d, l, c, s, a, high) :: ps,
+      entry3(q, v, r, u, t, a, above) :: qs, h, k)
+proof
+  intro root image i g b base ps qs h k gap d v p q c u a l r s t high above here
+    count size end atDepth isD isV old leftNext rightNext next
+  cases old as [path target flag first last pair] cases first as [isH prior] cases last as [isK history]
+  cases less_always_returns[h, d] as [w tested]
+  by_cases w = True as yes
+  { rewrite yes in tested
+    have hit := shifting_both_labels_keeps_strict_order count size isD isH atDepth end tested
+    exists (entry3(p, d, l, c, s, a, high) :: l) (entry3(q, v, r, u, t, a, above) :: r) here
+    split { exact finding_a_deeper_site isD isH tested leftNext }
+    { split { exact finding_a_deeper_site isV isK hit rightNext } { exact next } } }
+  { have skip : not before(d, h) { intro lt exact yes (evaluates_one_value tested lt) }
+    have pass : not before(v, k) {
+      intro lt exact skip (shifting_both_labels_cannot_create_strict_order count size isD isH atDepth end lt) }
+    exists path target flag
+    split { exact skipping_a_deeper_site[ps, d, l, column3(p, d, c, a), c, s, a, high, h, path] skip first }
+    { split { exact skipping_a_deeper_site[qs, v, r, column3(q, v, u, a), u, t, a, above, k, target] pass last }
+      { exact pair } } }
+qed

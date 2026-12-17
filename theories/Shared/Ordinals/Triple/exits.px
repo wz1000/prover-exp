@@ -1,0 +1,90 @@
+import forests
+
+define lowExits(b, base, l) := forall a. tick(a) -> not before(b, a) ->
+  exists s. returns3(matrixAncestors, base, 1, a, s) /\ returns3(matrixAncestors, l, 1, a, s)
+
+theorem the_original_path_gives_the_exits :
+  forall b l. secondSearch(l) -> lowExits(b, l, l)
+proof
+  intro b l ready a number small cases ready[a] number as [s ran valid]
+  exists s split { exact ran } { exact ran }
+qed
+
+theorem equal_exits_match_at_any_pair_of_roots :
+  forall root image b l r. lowExits(b, l, r) ->
+    forall a. tick(a) -> not before(b, a) -> matchedAnswers(compareTops(root, image), l, r, a, a)
+proof
+  intro root image b l r same a number small cases same[a] number small as [u first second]
+  exists u u split { exact first } { split { exact second } { exact identical_exits_match[root, image, u] } }
+qed
+
+theorem adding_a_large_label_keeps_the_exits :
+  forall b base l x d c s a t. tick(b) -> tick(c) -> not before(c, b) -> lowExits(b, base, l) ->
+    lowExits(b, base, profile3(x, d, c, s, a, t) :: l)
+proof
+  intro b base l x d c s a t isB isC large old z number small
+  cases old[z] number small as [v first second]
+  have skip : not before(c, z) {
+    intro hit exact large (skipping_a_label isC number isB hit small) }
+  exists v split { exact first }
+  { exact skipping_a_second_row_candidate[z, c, l, v, x, d, s, [a :: t]] skip second }
+qed
+
+define alongBranch(root, image, i, g, b, base, active, l, r) :=
+  topSearch(root, image, i, g, b, active, l, r)
+    /\ (active = True -> lowExits(b, base, l) /\ lowExits(b, base, r))
+
+theorem starting_both_branches :
+  forall root image i g b u l r d e s t a high above.
+    tick(i) -> tick(g) -> tick(b) -> offset(i, g, b, u) -> excludedRoot(root, l) ->
+    secondSearch(l) -> lowExits(b, l, r) ->
+    alongBranch(root, image, i, g, b, l, True, profile3(root, d, b, s, a, high) :: l,
+      profile3(image, e, u, t, a, above) :: r)
+proof
+  intro root image i g b u l r d e s t a high above count gap isB shift absent ready old
+  have outside := equal_exits_match_at_any_pair_of_roots[root, image, b, l, r] old
+  split
+  { exact matching_at_the_root_allows_distinct_parent_chains[root, image, i, g, b, u, l, r, d, e, s, t, a,
+      high, above] count gap isB shift absent outside }
+  { intro active cases offsets_are_numbers count gap isB as [v added isU]
+    rewrite (evaluates_one_value added shift) in isU
+    have large : not before(u, b) {
+      intro hit exact no_tick_precedes_itself isB
+        (shifting_only_the_candidate_cannot_produce_a_hit count gap isB isB shift hit) }
+    split
+    { exact adding_a_large_label_keeps_the_exits[b, l, l, root, d, b, s, a, high]
+        isB isB (no_tick_precedes_itself isB) (the_original_path_gives_the_exits[b, l] ready) }
+    { exact adding_a_large_label_keeps_the_exits[b, l, r, image, e, u, t, a, above] isB isU large old } }
+qed
+
+theorem extending_both_branches :
+  forall root image i g b base active c l r x d top more rest a high.
+    tick(i) -> tick(g) -> tick(b) -> tick(c) -> not (x = root) ->
+    returns2(matrixDifference, top, b, g) ->
+    alongBranch(root, image, i, g, b, base, active, l, r) ->
+    exists s t here u. marked(root, l, c, s, here)
+      /\ copySecond(root, i, top, more, b, rest, c, s, a, high, [u, a])
+      /\ paints(i, g, b, active, c, here, u) /\ tick(u)
+      /\ returns3(matrixAncestors, r, 1, u, t) /\ returns2(compareTops(root, image), s, t, True)
+      /\ (forall y e above. not (y = image) ->
+           alongBranch(root, image, i, g, b, base, here, profile3(x, d, c, s, a, high) :: l,
+             profile3(y, e, u, t, a, above) :: r))
+proof
+  intro root image i g b base active c l r x d top more rest a high count gap isB isC fresh diff old
+  cases old as [prior outside] cases prior as [front matches]
+  cases copied_parent_chains_agree_through_the_selected_root[root, image, i, g, b, active, c, l, r,
+    x, d, top, more, rest, a, high] count gap isB isC fresh diff prior
+    as [s t here u seen copied found pair extend]
+  cases the_paint_program_matches_the_row_update count gap isB isC front seen diff copied
+    as [ran valid rise]
+  exists s t here u
+  split { exact seen } { split { exact copied } { split { exact ran }
+    { split { exact valid } { split { exact found } { split { exact pair }
+      { intro y e above new split { exact extend[y, e, above] new }
+        { intro on cases rise on as [live large highEnough] cases outside live as [first last]
+          split
+          { exact adding_a_large_label_keeps_the_exits[b, base, l, x, d, c, s, a, high]
+              isB isC large first }
+          { exact adding_a_large_label_keeps_the_exits[b, base, r, y, e, u, t, a, above]
+              isB valid highEnough last } } } } } } } }
+qed

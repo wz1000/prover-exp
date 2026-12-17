@@ -1754,9 +1754,17 @@ tests =
             "retaining_a_three_row_path"
         , rests theories "theories/Shared/Ordinals/Triple/paint.px"
             "the_paint_program_matches_the_row_update"
+        , rests theories "theories/Shared/Ordinals/Triple/forests.px"
+            "crossing_a_sibling_restores_the_bit"
+        , rests theories "theories/Shared/Ordinals/Triple/exits.px"
+            "extending_both_branches"
+        , rests theories "theories/Shared/Ordinals/Triple/lookup.px"
+            "the_two_depth_searches_stay_linked"
+        , rests theories "theories/Shared/Ordinals/Triple/block.px"
+            "copying_a_three_row_descendant"
         , testCase "three-row subtree proofs replay" $
             mapM (\name -> theories ("theories/Shared/Ordinals/Triple/" ++ name ++ ".px"))
-              ["profiles", "paint"] >>= replayTogether
+              ["profiles", "paint", "forests", "exits", "lookup", "block"] >>= replayTogether
         , rests theories "theories/Shared/Ordinals/Labelled/grafts.px" "moving_at_a_root"
         , rests theories "theories/Shared/Ordinals/Labelled/syntax.px" "decomposing_a_labelled_forest"
         , rests theories "theories/Shared/Ordinals/Labelled/print.px" "each_staircase_is_a_labelled_chain"

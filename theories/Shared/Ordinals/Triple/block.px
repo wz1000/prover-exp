@@ -1,0 +1,54 @@
+import lookup
+
+def rec matchingBlock = fun roots ps qs ->
+  case roots of { root :: image ->
+    case ps of { (x :: d :: (c :: s) :: [a :: high]) :: old ->
+      case qs of { (y :: e :: (u :: t) :: [v :: above]) :: new ->
+        if a == v then
+          if x == root then y == image
+          else if y == image then False
+          else both (sameTops roots s t) (matchingBlock roots old new)
+        else False } } }
+
+define pairedBlock(root, image, ps, qs) := returns3(matchingBlock, root :: image, ps, qs, True)
+
+theorem the_roots_delimit_the_block :
+  forall root image d e b u s t a high above ps qs.
+    pairedBlock(root, image, profile3(root, d, b, s, a, high) :: ps, profile3(image, e, u, t, a, above) :: qs)
+proof
+  intro root image d e b u s t a high above ps qs evaluate
+qed
+
+theorem one_more_column_matches :
+  forall root image x y d e c u s t a high above ps qs. not (x = root) -> not (y = image) ->
+    returns2(compareTops(root, image), s, t, True) -> pairedBlock(root, image, ps, qs) ->
+    pairedBlock(root, image, profile3(x, d, c, s, a, high) :: ps, profile3(y, e, u, t, a, above) :: qs)
+proof
+  intro root image x y d e c u s t a high above ps qs distinct fresh agree old
+  cases agree as [m run] symex run depth 10 opaque sameTops evaluate
+qed
+
+theorem copying_the_three_row_root :
+  forall seed h b z l s t ps i end mid tip delta g v u acc.
+    returns2(matrixDifference, end, h, delta) -> returns2(matrixDifference, mid, b, g) ->
+    offset(i, delta, h, v) -> offset(i, g, b, u) ->
+    blockRun(column3(seed, h, b, z), i, 2, [end, mid, tip], entry3(seed, h, l, b, s, z, t) :: ps, acc,
+      column3(acc, v, u, z))
+proof
+  intro seed h b z l s t ps i end mid tip delta g v u acc depthGap label shifted raised evaluate
+qed
+
+theorem copying_a_three_row_descendant :
+  forall seed h b z i end mid tip delta d v p ps c a l s high u acc q.
+    insideBlock(h, [b, z], seed, d, l) ->
+    returns2(matrixDifference, end, h, delta) -> offset(i, delta, d, v) ->
+    copySecond(column3(seed, h, b, z), i, mid, [tip], b, [z], c, s, a, high, [u, a]) ->
+    blockRun(column3(seed, h, b, z), i, 2, [end, mid, tip], ps, acc, q) ->
+    blockRun(column3(seed, h, b, z), i, 2, [end, mid, tip], entry3(p, d, l, c, s, a, high) :: ps, acc,
+      column3(q, v, u, a))
+proof
+  intro seed h b z i end mid tip delta d v p ps c a l s high u acc q below depthGap shifted changed copied
+  cases below as [isH deeper on]
+  have distinct := deeper_columns_have_distinct_prefixes[h, d, [b, z], seed, [c, a], p] isH deeper
+  evaluate
+qed

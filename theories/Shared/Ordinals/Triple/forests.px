@@ -1,0 +1,101 @@
+import paint
+
+notation tree3(c, a, f) := crown(c :: a, f)
+
+def rec threeRows = fun f ->
+  case f of
+    { Nil -> True
+    ; Root :: (c :: a) :: h -> both (isNumber c) (both (isNumber a) (threeRows h))
+    ; Join :: x :: y -> both (threeRows x) (threeRows y) }
+
+def rec drawThree = fun f d p ->
+  case f of
+    { Nil -> p
+    ; Root :: (c :: a) :: h -> drawThree h (S :: d) ([d, c, a] :: p)
+    ; Join :: x :: y -> drawThree y d (drawThree x d p) }
+
+def rec repaint = fun f args ->
+  case f of
+    { Nil -> Nil
+    ; Root :: (c :: a) :: h -> case args of { [i, g, b, active] ->
+        case paint args c of { here :: u ->
+          Root :: (u :: a) :: repaint h [i, g, b, here] } }
+    ; Join :: x :: y -> Join :: repaint x args :: repaint y args }
+
+define triple(f) := returns1(threeRows, f, True)
+define draws(f, d, p, q) := returns3(drawThree, f, d, p, q)
+define repaints(f, i, g, b, active, y) := returns2(repaint, f, [i, g, b, active], y)
+
+theorem decomposing_a_three_row_forest :
+  forall f. triple(f) ->
+    f = Nil \/ (exists c a h. f = tree3(c, a, h) /\ tick(c) /\ tick(a) /\ triple(h))
+      \/ (exists x y. f = joined(x, y) /\ triple(x) /\ triple(y))
+proof
+  intro f valid cases valid as [m run]
+  symex run depth 19 opaque threeRows isNumber
+  { left reflexivity }
+  { right left
+    find Eval fuelR Nil (App (Quote threeRows) (Quote (Root :: (cR :: aR) :: hR))) True as first
+    exists cR aR hR split { reflexivity } { split { evaluate } { split { evaluate } { evaluate } } } }
+  { right right
+    find Eval fuelS Nil (App (Quote threeRows) (Quote (Join :: xS :: yS))) True as second
+    exists xS yS split { reflexivity } { split { evaluate } { evaluate } } }
+qed
+
+define drawn(f) := triple(f) -> forall d p. exists q. draws(f, d, p, q)
+
+theorem every_three_row_forest_prints :
+  forall f. drawn(f)
+proof
+  have all : forall f. drawn(f) /\ (forall x y. f = x :: y -> drawn(x) /\ drawn(y)) {
+    intro f induction f as tag rest ihTag ih
+    { split
+      { intro valid cases decomposing_a_three_row_forest valid as [x y z shape b]
+        { rewrite h intro d p exists p evaluate }
+        { exfalso exact atom[Root, (x :: y) :: z] shape }
+        { exfalso exact atom[Join, x :: y] z } }
+      { intro x y shape exfalso exact atom[x, y] shape } }
+    { cases ihTag as [first leftChildren] cases ih as [last children]
+      split
+      { intro valid cases decomposing_a_three_row_forest valid as [x y z shape b]
+        { contradiction }
+        { cases b as [isB isA body] cases shape as [label parts] rewrite label rewrite parts
+          cases children[x :: y, z] parts as [leftBranch rightBranch]
+          intro d p cases (rightBranch body)[S :: d, column3(p, d, x, y)] as [q ran]
+          exists q evaluate }
+        { cases z as [label parts] rewrite label rewrite parts
+          cases children[x, y] parts as [isX isY] intro d p
+          cases (isX shape)[d, p] as [s pre] cases (isY b)[d, s] as [q post]
+          exists q evaluate } }
+      { intro x y shape cases shape as [leftEq rightEq]
+        rewrite leftEq in first rewrite rightEq in last split { exact first } { exact last } } }
+  }
+  intro f cases all[f] as [result children] exact result
+qed
+
+theorem drawing_two_siblings :
+  forall x y d p r z. draws(x, d, p, r) -> draws(y, d, r, z) -> draws(joined(x, y), d, p, z)
+proof
+  intro x y d p r z first last evaluate
+qed
+
+theorem repainting_below_the_same_parent :
+  forall x y i g b active u v. repaints(x, i, g, b, active, u) -> repaints(y, i, g, b, active, v) ->
+    repaints(joined(x, y), i, g, b, active, joined(u, v))
+proof
+  intro x y i g b active u v first last evaluate
+qed
+
+theorem repainting_under_a_node :
+  forall c a f i g b active here u y. paints(i, g, b, active, c, here, u) ->
+    repaints(f, i, g, b, here, y) -> repaints(tree3(c, a, f), i, g, b, active, tree3(u, a, y))
+proof
+  intro c a f i g b active here u y entry kids evaluate
+qed
+
+theorem crossing_a_sibling_restores_the_bit :
+  repaints(joined(tree3(0, 1, tree3(2, 0, Nil)), tree3(2, 0, Nil)), 2, 3, 1, True,
+    joined(tree3(0, 1, tree3(2, 0, Nil)), tree3(8, 0, Nil)))
+proof
+  evaluate
+qed
