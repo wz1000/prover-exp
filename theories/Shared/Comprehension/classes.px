@@ -1,8 +1,8 @@
 import ../Evaluation/evaluation
 
 define belongs(t, a, x) := (a :: x) in t at 0
-notation section(d, p, s) := Class :: d :: p :: s
-define reads(t, d, p, x, s) := belongs(t, section(d, p, s), x)
+notation classSection(d, p, s) := Class :: d :: p :: s
+define reads(t, d, p, x, s) := belongs(t, classSection(d, p, s), x)
 
 define arithmeticClasses(t, d) :=
   (forall x s. not reads(t, d, Empty, x, s))
@@ -72,7 +72,7 @@ theorem every_named_class_has_a_complement :
 proof
   intro t d a logic
   cases logic as [empty headTest skip pull arrow objects]
-  exists section(d, negated(Head), [a])
+  exists classSection(d, negated(Head), [a])
   intro x
   cases headTest[x, a, Nil] as [out back]
   cases a_section_has_a_complement[t, d, Head, x, [a]] logic as [away inside]
@@ -102,7 +102,7 @@ proof
   intro t d logic observer
   cases observer as [f diagonal]
   apply the_names_cannot_be_read_as_data[t, d] logic
-  exists section(d, Pull :: f :: allObjects(), Nil)
+  exists classSection(d, Pull :: f :: allObjects(), Nil)
   intro x
   cases a_class_of_returning_inputs[t, d, f, x, Nil] logic as [out back]
   cases diagonal[x] as [read write]
@@ -116,7 +116,7 @@ proof
   cases model as [t classical logic project]
   cases classical as [formed decide]
   cases a_class_of_returning_inputs[t, 0, f, x, Nil] logic as [out back]
-  cases decide[section(0, Pull :: f :: allObjects(), Nil), x]
+  cases decide[classSection(0, Pull :: f :: allObjects(), Nil), x]
   { left exact out h }
   { right intro ran exact h (back ran) }
 qed

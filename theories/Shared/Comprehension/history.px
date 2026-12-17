@@ -67,7 +67,7 @@ define fitsBefore(t, e, p, s, a, i) :=
   includedBefore(t, e, Head, p, a :: s, i) /\ includedBefore(t, e, p, Head, a :: s, i)
 
 notation historyTest(p) := Classes :: If :: prefixTest(Head, p) :: If :: prefixTest(p, Head) :: p
-notation historyName(d, p, s) := section(d, historyTest(p), s)
+notation historyName(d, p, s) := classSection(d, historyTest(p), s)
 define stepHolds(t, e, p, s, a, i, x) := reads(t, e, p, i :: x, a :: s)
 
 theorem the_history_consults_every_solution_up_to_the_requested_index :

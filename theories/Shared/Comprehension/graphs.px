@@ -63,7 +63,7 @@ theorem class_induction_justifies_recursive_calls :
     callsBelow(t, r, f) -> forall x. belongs(t, accessiblePart(d, r), x) -> stopsAt(f, x)
 proof
   intro t d e r f logic project step x accessible
-  let halts := section(e, Pull :: f :: allObjects(), Nil)
+  let halts := classSection(e, Pull :: f :: allObjects(), Nil)
   have progressive : closedClass(t, e, childrenTest(), [r], halts) {
     intro v held
     cases testing_all_predecessors[t, e, r, halts, v] logic as [out back]

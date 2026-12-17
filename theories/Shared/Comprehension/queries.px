@@ -45,10 +45,10 @@ proof
   cases arrow[p, negated(q), x, s] as [use make]
   split
   { intro hit split
-    { cases decide[section(r, p, s), x]
+    { cases decide[classSection(r, p, s), x]
       { exact h }
       { exfalso apply out hit apply make intro yes contradiction } }
-    { cases decide[section(r, q, s), x]
+    { cases decide[classSection(r, q, s), x]
       { exact h }
       { exfalso apply out hit apply make intro yes exact put h } } }
   { intro leftHit rightHit apply back intro bad exact get (use bad leftHit) rightHit }

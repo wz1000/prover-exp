@@ -1,7 +1,7 @@
 import least
 
-notation inverseImage(e, f, a) := section(e, Pull :: f :: Head, [a])
-notation oppositeComplement(e, f, a) := section(e, negated(Pull :: f :: Head), [a])
+notation inverseImage(e, f, a) := classSection(e, Pull :: f :: Head, [a])
+notation oppositeComplement(e, f, a) := classSection(e, negated(Pull :: f :: Head), [a])
 
 theorem inverse_images_of_classes :
   forall t e f a x. arithmeticClasses(t, e) ->

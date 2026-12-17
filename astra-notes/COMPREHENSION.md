@@ -39,8 +39,8 @@ have the same members. To denote the class defined by a formula
 $p$ with class parameters $s$, use the finite tree
 
 ```text
-section(d,p,s) = Class :: d :: p :: s
-reads(t,d,p,x,s) = E(section(d,p,s), x).
+classSection(d,p,s) = Class :: d :: p :: s
+reads(t,d,p,x,s) = E(classSection(d,p,s), x).
 ```
 
 The index $d$ selects a collection of equations. These indices are
@@ -99,7 +99,7 @@ using the arithmetic clauses alone.
 
 ## From one fixed point to an infinite history
 
-For a formula $p$ let $F(A)$ have name `section(e,p,A :: s)`.
+For a formula $p$ let $F(A)$ have name `classSection(e,p,A :: s)`.
 The [first construction](../theories/Shared/Comprehension/least.px)
 is the same intersection that occurs in the
 [arithmetic upper bound](SIGNED-MEMBERSHIP.md#available-machinery),
@@ -344,7 +344,7 @@ two-sorted classical arithmetic in PX under the premise.
   travel on the object stack and set parameters on the class stack.
   Induction on each source formula gives its defining equivalence.
   To form $\{n\mid P(n,\vec m,\vec X)\}$, precompose its test with
-  $n\mapsto n::\vec m$ and take the resulting `section` with stack
+  $n\mapsto n::\vec m$ and take the resulting `classSection` with stack
   $\vec X$. This gives an explicit comprehension witness.
 * For classical proofs one can use the negative translation with
   $\bot,\to,\forall$ and double-negated atoms. Each translated

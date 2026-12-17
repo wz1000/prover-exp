@@ -19,13 +19,13 @@ proof
 qed
 
 define subsetOf(t, a, b) := forall x. belongs(t, a, x) -> belongs(t, b, x)
-notation image(d, p, s, a) := section(d, p, a :: s)
+notation image(d, p, s, a) := classSection(d, p, a :: s)
 define closedClass(t, d, p, s, a) := subsetOf(t, image(d, p, s, a), a)
 define increasingClass(t, d, p, s) :=
   forall a b. subsetOf(t, a, b) -> subsetOf(t, image(d, p, s, a), image(d, p, s, b))
 
 notation closedTest(p) := Objects :: If :: onFirst(p) :: onFirst(Head)
-notation leastName(d, p, s) := section(d, Classes :: If :: closedTest(p) :: Head, s)
+notation leastName(d, p, s) := classSection(d, Classes :: If :: closedTest(p) :: Head, s)
 
 theorem testing_closure_of_a_named_class :
   forall t d p s a z. arithmeticClasses(t, d) ->
