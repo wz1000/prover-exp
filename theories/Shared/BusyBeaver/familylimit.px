@@ -4,11 +4,11 @@ def syncedLimit = fun task f -> case task of { base :: d :: diag ->
   diag (Clo [base :: d :: f] (App (App (Quote syncRanks) (Var 1)) (Var 0))) }
 
 notation syncedRows(base, d, f) := Clo [base :: d :: f] code[n, task](syncRanks task n)
-notation limitStep(base, d, diag) := Clo [base :: d :: diag] code[f, task](syncedLimit task f)
+notation rankLimitStep(base, d, diag) := Clo [base :: d :: diag] code[f, task](syncedLimit task f)
 
 theorem taking_synchronised_rows :
   forall base d diag f a. returns1(diag, syncedRows(base, d, f), a)
-    -> returns1(limitStep(base, d, diag), f, a)
+    -> returns1(rankLimitStep(base, d, diag), f, a)
 proof
   intro base d diag f a ran cases ran as [cost run] symex run depth 1 evaluate
 qed
@@ -16,7 +16,7 @@ qed
 theorem the_limit_step_preserves_the_rank_product :
   forall gen kit project r d diag. buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
     -> diagonalSpace(productRel(ranksOf(gen, r)), diag)
-    -> realizesAt(endos(productRel(ranksOf(gen, r))), limitStep(kit :: project, d, diag))
+    -> realizesAt(endos(productRel(ranksOf(gen, r))), rankLimitStep(kit :: project, d, diag))
 proof
   intro gen kit project r d diag builder space product
   cases product as [formed closure]
@@ -64,7 +64,7 @@ proof
   have product := the_product_of_diagonal_spaces_is_a_diagonal_space indexed
   let ks := jumpEntries(kit, project, d)
   let diag := productDiag(entryDiags(ks))
-  exists productRel(ranksOf(gen, r)) diag entrySeeds(ks) limitStep(kit :: project, d, diag)
+  exists productRel(ranksOf(gen, r)) diag entrySeeds(ks) rankLimitStep(kit :: project, d, diag)
   split { evaluate } { split { evaluate }
     { split { exact product }
       { split { exact starting_every_rank_with_the_seed builder space }

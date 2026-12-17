@@ -1,0 +1,63 @@
+import towerbuilder
+import reflectioncomparison
+
+theorem applying_a_map_to_one_related_argument :
+  forall u v f a. relation(v) -> realizesAt(arrowRel(u, v), f) -> realizesAt(u, a)
+    -> exists b. returns1(f, a, b) /\ realizesAt(v, b)
+proof
+  intro u v f a valid maps arg
+  cases (applying_related_programs valid maps) arg as [x y z one two three results]
+  rewrite (evaluates_one_value two one) in results
+  rewrite (evaluates_one_value three one) in results
+  exists x split { exact one } { exact results }
+qed
+
+define extracts(kit, project, t) := exists e p h q.
+  returns1(kit, numberDiagonal, e :: p :: h) /\ returns1(h, p, q) /\ returns1(project, q, t)
+
+theorem any_builder_gives_a_valid_iterator :
+  forall gen kit project out. buildsFamilies(gen, kit, project) -> relation(out) -> exists t.
+    extracts(kit, project, t) /\ realizesAt(endos(endos(arrowRel(sameNumeral, out))), t)
+proof
+  intro gen kit project out builder valid
+  have space := numerical_maps_are_a_diagonal_space valid
+  cases space as [formed closure]
+  cases builder space as [s e p h generated made good seed step maps]
+  cases good as [typed diag]
+  have functions := the_arrow_of_two_relations_is_a_relation formed formed
+  have operations := the_arrow_of_two_relations_is_a_relation functions functions
+  cases applying_a_map_to_one_related_argument typed step seed as [q next advancedSeed]
+  cases applying_a_map_to_one_related_argument operations maps advancedSeed as [op last ready]
+  exists op split { exists e p h q split { exact made } { split { exact next } { exact last } } }
+  { exact ready }
+qed
+
+define usesIterator(run, k, t) := forall op a p b n x.
+  returns1(t, op, a) -> returns1(a, p, b) -> returns1(b, n, x) -> returns3(run, k, op :: p, n, x)
+
+define clockResult(run, k, n, p, q, u, x, y) :=
+  returns3(run, k, finiteMaker :: p, n, x)
+    /\ returns3(run, k, numericFork :: q, n, y)
+    /\ returns3(run, k, numericSearch :: u, n, y)
+    /\ tick(x) /\ tick(y) /\ before(x, y)
+
+theorem any_valid_iterator_compiles_searches_and_beats_its_benchmark :
+  forall run k t n p q u. usesIterator(run, k, t) -> realizesAt(endos(endos(numberMaps())), t)
+    -> tick(n) -> related(numberMaps(), p, q, u)
+    -> exists x y. clockResult(run, k, n, p, q, u, x, y)
+proof
+  intro run k t n p q u appliesIt valid isN args
+  have functions := the_arrow_of_two_relations_is_a_relation
+    equal_numerals_form_a_relation strict_comparison_is_a_relation
+  have operations := the_arrow_of_two_relations_is_a_relation functions functions
+  cases (applying_related_programs operations valid) the_recorded_fork_compiles_search_and_beats_the_successor
+    as [s f g made compiled listed maps]
+  cases (applying_related_programs functions maps) args as [a b c first second third results]
+  cases (comparing_related_functions results)[n] isN as [lo hi one two three isLo isHi lt]
+  exists lo hi split { exact appliesIt made first one }
+  { split { exact appliesIt compiled second two }
+    { split { exact appliesIt listed third three }
+      { split { exact isLo } { split { exact isHi } { exact lt } } }
+    }
+  }
+qed
