@@ -1,0 +1,86 @@
+import stairs
+
+define ascendingDiagonal(n, z) :=
+  returns1(stairs3, n, z) /\ returns2(trimMatrix, 3, z, z)
+  /\ (returns1(matrixHeight, z, 0) \/ returns1(matrixHeight, z, 3))
+  /\ (exists ps path middle upper. returns1(matrixProfiles, z, (z :: [n :: path, n :: middle, n :: upper]) :: ps))
+
+theorem all_diagonals_select_the_previous_column :
+  forall n. tick(n) -> exists z. ascendingDiagonal(n, z)
+proof
+  intro n induction n as tag j ihTag ih
+  { intro valid cases valid as [m test] symex test depth 5 opaque isNumber
+    exists [[0, 0, 0]] split { evaluate } { split { evaluate }
+      { split { left evaluate } { exists Nil Nil Nil Nil evaluate } } } }
+  { intro valid
+    have same : tag = S { cases valid as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in valid rewrite same
+    cases ih (previous_tick valid) as [z made trim height ps path middle upper ran]
+    have less := before_next (previous_tick valid)
+    let r := z :: [j :: path, j :: middle, j :: upper]
+    exists ([S :: j, S :: j, S :: j] :: z) split { evaluate } { split { evaluate }
+      { split { right cases height { evaluate } { evaluate } }
+        { exists (r :: ps) (r :: path) (r :: middle) (r :: upper) evaluate } } } }
+qed
+
+theorem cutting_a_positive_diagonal_at_zero :
+  forall n. tick(n) -> exists u v. returns1(stairs3, S :: n, u)
+    /\ returns1(stairs3, S :: S :: n, v) /\ returns1(matrixStep, v :: 0, [u])
+proof
+  intro n number
+  cases all_diagonals_select_the_previous_column number as [z made trim height ps path middle upper ran]
+  have less := before_next number
+  have more := before_next (next_tick number)
+  let u := ([S :: n, S :: n, S :: n] :: z)
+  exists u ([S :: S :: n, S :: S :: n, S :: S :: n] :: u)
+  split { evaluate } { split { evaluate } { cases height { evaluate } { evaluate } } }
+qed
+
+theorem every_longer_diagonal_reaches_the_shorter_one :
+  forall n m x y. tick(n) -> tick(m) -> before(m, n) ->
+    returns1(stairs3, S :: n, x) -> returns1(stairs3, S :: m, y) ->
+    exists rest. returns2(matrixWalk, x, 0 :: rest, y)
+proof
+  intro n induction n as tag j ihTag ih
+  { intro m x y isN isM lt
+    cases isN as [d test] symex test depth 5 opaque isNumber exfalso exact none_before_zero lt }
+  { intro m x y isN isM lt first last
+    have same : tag = S { cases isN as [d test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in isN rewrite same in lt rewrite same in first
+    have isJ := previous_tick isN
+    cases cutting_a_positive_diagonal_at_zero isJ as [v w previous full edge]
+    rewrite (evaluates_one_value full first) in edge
+    cases before_a_successor isM isJ lt as [d test]
+    { rewrite h in last rewrite (evaluates_one_value previous last) in edge exists Nil evaluate }
+    { have smaller : before(m, j) { exists d exact test }
+      cases ih[m, v, y] isJ isM smaller previous last as [more ran]
+      exists (0 :: more) evaluate } }
+qed
+
+theorem the_first_two_rows_cannot_see_the_diagonal_cut_at_one :
+  forall n. tick(n) -> exists x y w.
+    returns1(matrixStep, fourRowSeed() :: (S :: S :: n), [x])
+    /\ returns1(matrixStep, x :: 1, [w]) /\ shades(x, y) /\ shades(w, y) /\ not (x = w)
+proof
+  intro n number
+  cases all_diagonals_select_the_previous_column number as [z made trim height ps path middle upper ran]
+  have high := next_tick number
+  have higher := next_tick high
+  have less := before_next number
+  have more := before_next high
+  have inc : plus(1, S :: n, S :: S :: n) { evaluate }
+  have diff := the_gap_is_the_matrix_difference high (next_tick first_tick) inc
+  let u := ([S :: n, S :: n, S :: n] :: z)
+  let x := ([S :: S :: n, S :: S :: n, S :: S :: n] :: u)
+  let w := ([S :: S :: n, S :: S :: n, S :: n] :: u)
+  have printed : returns1(stairs3, S :: S :: n, x) { evaluate }
+  cases every_positive_branch_of_the_fourth_seed_is_a_three_row_forest high as [v full state cut]
+  rewrite (evaluates_one_value full printed) in cut
+  cases the_fourth_seed_prints_the_diagonal number as [p r s copies original short view etc]
+  rewrite (evaluates_one_value original made) in view
+  exists x ([S :: S :: n, S :: S :: n] :: [S :: n, S :: n] :: s) w split { exact cut }
+    { split { cases height { evaluate } { evaluate } }
+      { split { evaluate } { split { evaluate }
+        { intro same cases same as [eq rest]
+          rewrite eq in less exact no_tick_precedes_itself number less } } } }
+qed
