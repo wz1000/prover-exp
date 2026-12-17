@@ -1966,6 +1966,8 @@ tests =
             "the_two_row_seed_strictly_extends_every_cantor_stage"
         , rests theories "theories/Base/BusyBeaver/matrix.px"
             "soundness_of_all_seeds_suffices_for_the_limit"
+        , rests theories "theories/Base/BusyBeaver/matrixsound.px"
+            "the_first_two_raw_matrix_seeds_are_sound"
         , rests theories "theories/Base/BusyBeaver/nodeclaims.px"
             "every_expansion_gives_a_strict_extension"
         , testCase "the two-row seed certifies its first child" $ do
