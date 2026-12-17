@@ -1,0 +1,132 @@
+import queries
+import operations
+import ../Ordinals/grantbounds
+
+def checkMove = fun arg ->
+  case arg of { ((q :: c) :: z) :: d :: data :: f ->
+    case permits q d of { True -> case graft f q c == z of { True -> Nil } } }
+
+def needsGrant = fun arg ->
+  case arg of { (((a :: g) :: c) :: z) :: rest -> Nil }
+
+def grantQuery = fun arg ->
+  case arg of { (((a :: g) :: c) :: z) :: rest -> a :: Nil :: Root :: a :: g }
+
+notation askGrant() := If :: runsTest(needsGrant) :: Pull :: grantQuery :: Head
+notation graftGraph() := combined(runsTest(checkMove), askGrant())
+
+define atStage(t, h, d, f) := belongs(t, h, d :: Nil :: f)
+define funded(t, h, q) := forall a g. q = a :: g -> atStage(t, h, a, crown(a, g))
+define granted(t, h, d, q) := permitted(q, d) /\ funded(t, h, q)
+define graftEdge(t, h, d, y, x) :=
+  exists q c z data f. y = (q :: c) :: z /\ x = data :: f /\
+    moves(f, q, c, z) /\ granted(t, h, d, q)
+
+theorem parsing_a_graft :
+  forall y d x w. returns1(checkMove, y :: d :: x, w) ->
+    exists q c z data f. y = (q :: c) :: z /\ x = data :: f /\
+      moves(f, q, c, z) /\ permitted(q, d)
+proof
+  intro y d x w ran cases ran as [m run]
+  symex run depth 21 opaque permits graft
+  find Eval fuelA Nil (App (Quote checkMove) (Quote (((qA :: cA) :: zA) :: d :: dataA :: fA))) Nil as parsed
+  exists qA cA zA dataA fA split { reflexivity }
+  { split { reflexivity } { split { evaluate } { evaluate } } }
+qed
+
+theorem checking_the_grant :
+  forall t h d q c z x. arithmeticClasses(t, 0) -> permitted(q, d) ->
+    (edgeAt(t, 0, askGrant(), Nil, h, d, (q :: c) :: z, x) -> funded(t, h, q))
+    /\ (funded(t, h, q) -> edgeAt(t, 0, askGrant(), Nil, h, d, (q :: c) :: z, x))
+proof
+  intro t h d q c z x logic ok
+  let arg := ((q :: c) :: z) :: d :: x
+  cases logic as [empty headTest skip pull arrow objects]
+  cases arrow[runsTest(needsGrant), Pull :: grantQuery :: Head, arg, [h]] as [use make]
+  cases pull[grantQuery, Head, arg, [h]] as [out back]
+  cases a_class_of_returning_inputs[t, 0, needsGrant, arg, [h]] logic as [get put]
+  split
+  { intro test a g pair
+    have asks : returns1(needsGrant, arg, Nil) { rewrite pair evaluate }
+    have query : returns1(grantQuery, arg, a :: Nil :: crown(a, g)) { rewrite pair evaluate }
+    have needs : reads(t, 0, runsTest(needsGrant), arg, [h]) { apply put exists Nil exact asks }
+    cases out (use test needs) as [cell ran held]
+    rewrite (evaluates_one_value ran query) in held
+    cases headTest[a :: Nil :: crown(a, g), h, Nil] as [take pack] exact take held }
+  { intro credit apply make intro hit
+    cases a_grant_names_a_lower_label ok as [a g pair isA lower]
+    { cases get hit as [v m ran] rewrite h in ran symex ran depth 12 }
+    { apply back exists (a :: Nil :: crown(a, g))
+      split { rewrite pair evaluate }
+      { cases headTest[a :: Nil :: crown(a, g), h, Nil] as [take pack]
+        exact pack (credit[a, g] pair) } } }
+qed
+
+theorem the_graph_checks_one_graft_and_its_grant :
+  forall t h d y x. classicalTable(t) -> arithmeticClasses(t, 0) ->
+    (edgeAt(t, 0, graftGraph(), Nil, h, d, y, x) -> graftEdge(t, h, d, y, x))
+    /\ (graftEdge(t, h, d, y, x) -> edgeAt(t, 0, graftGraph(), Nil, h, d, y, x))
+proof
+  intro t h d y x classical logic
+  cases combining_two_classical_tests[t, 0, runsTest(checkMove), askGrant(), y :: d :: x, [h]]
+    classical logic as [out back]
+  cases a_class_of_returning_inputs[t, 0, checkMove, y :: d :: x, [h]] logic as [get put]
+  split
+  { intro hit cases out hit as [tested query]
+    cases get tested as [w ran]
+    cases parsing_a_graft ran as [q c z data f target source moved ok]
+    rewrite target in query
+    cases checking_the_grant[t, h, d, q, c, z, x] logic ok as [take pack]
+    exists q c z data f split { exact target } { split { exact source }
+      { split { exact moved } { split { exact ok } { exact take query } } } } }
+  { intro edge cases edge as [q c z data f target source moved ok credit]
+    apply back
+    { apply put exists Nil rewrite target rewrite source evaluate }
+    { rewrite target cases checking_the_grant[t, h, d, q, c, z, x] logic ok as [take pack]
+      exact pack credit } }
+qed
+
+theorem the_grant_only_reads_smaller_labels :
+  forall t h k d y x. sameBefore(t, h, k, d) -> graftEdge(t, h, d, y, x) -> graftEdge(t, k, d, y, x)
+proof
+  intro t h k d y x same edge cases edge as [q c z data f target source moved ok credit]
+  exists q c z data f split { exact target } { split { exact source } { split { exact moved }
+    { split { exact ok }
+      { intro a g pair rewrite pair in ok
+        cases a_grant_names_a_lower_label ok as [i j equal valid lower]
+        { contradiction }
+        { cases equal as [label rest]
+          rewrite label in pair rewrite label
+          cases same[i, Nil :: crown(i, g)] valid lower as [forth away]
+          exact forth (credit[i, g] pair) } } } } }
+qed
+
+theorem grafts_use_earlier_rows :
+  forall t. classicalTable(t) -> arithmeticClasses(t, 0) -> edgesUseEarlierRows(t, 0, graftGraph(), Nil)
+proof
+  intro t classical logic d h k number same y x
+  cases the_graph_checks_one_graft_and_its_grant[t, h, d, y, x] classical logic as [getH putH]
+  cases the_graph_checks_one_graft_and_its_grant[t, k, d, y, x] classical logic as [getK putK]
+  split
+  { intro hit exact putK (the_grant_only_reads_smaller_labels same (getH hit)) }
+  { intro hit
+    have back : sameBefore(t, k, h, d) {
+      intro a z isA less cases same[a, z] isA less as [forth away]
+      split { exact away } { exact forth } }
+    exact putH (the_grant_only_reads_smaller_labels back (getK hit)) }
+qed
+
+define graftHistory(t, h) :=
+  classicalTable(t) /\ tableLaws(t) /\ accessibleRows(t, 0, graftGraph(), Nil, h)
+
+theorem all_the_graft_stages_in_one_class :
+  forall t. classicalTable(t) -> tableLaws(t) ->
+    exists h. returns1(buildStages, 0 :: graphStep(graftGraph()) :: Nil, h) /\ graftHistory(t, h)
+proof
+  intro t classical laws cases laws as [logic project]
+  have safe := grafts_use_earlier_rows classical logic
+  cases two_class_quantifiers_iterate_accessibility[t, 0, 0, 0, graftGraph(), Nil]
+    logic project logic project safe as [h ran result]
+  exists h split { exact ran }
+  { split { exact classical } { split { exact laws } { exact result } } }
+qed

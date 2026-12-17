@@ -1,0 +1,90 @@
+import grantquery
+
+def forestOf = fun v -> case v of { data :: f -> f ; _ -> Nil }
+
+theorem arriving_with_any_graft_certificate :
+  forall t h d f a b. graftHistory(t, h) -> tick(d) ->
+    belongs(t, h, d :: a :: f) -> belongs(t, h, d :: b :: f)
+proof
+  intro t h d f a b history number here
+  cases history as [classical [logic project] rows]
+  cases rows[d] number as [unfold fold least]
+  apply fold[b :: f] intro y hit
+  cases the_graph_checks_one_graft_and_its_grant[t, h, d, y, b :: f] classical logic as [out back]
+  cases the_graph_checks_one_graft_and_its_grant[t, h, d, y, a :: f] classical logic as [get put]
+  cases out hit as [q c z data g target source moved grant]
+  cases source as [label equal] rewrite equal in here
+  apply (unfold[a :: g] here)[y]
+  rewrite equal in put apply put exists q c z a g
+  split { exact target } { split { reflexivity } { split { exact moved } { exact grant } } }
+qed
+
+theorem entering_a_graft_stage :
+  forall t h d f. graftHistory(t, h) -> tick(d) ->
+    (forall q c z. granted(t, h, d, q) -> moves(f, q, c, z) -> atStage(t, h, d, z)) ->
+    atStage(t, h, d, f)
+proof
+  intro t h d f history number step
+  cases history as [classical [logic project] rows]
+  cases rows[d] number as [unfold fold least]
+  apply fold[Nil :: f] intro y edge
+  cases the_graph_checks_one_graft_and_its_grant[t, h, d, y, Nil :: f] classical logic as [out back]
+  cases out edge as [q c z data g target source moved grant]
+  cases source as [label equal] rewrite equal in step rewrite target
+  exact arriving_with_any_graft_certificate[t, h, d, z, Nil, q :: c] history number
+    (step[q, c, z] grant moved)
+qed
+
+theorem moving_within_a_graft_stage :
+  forall t h d f q c z. graftHistory(t, h) -> tick(d) -> atStage(t, h, d, f) ->
+    granted(t, h, d, q) -> moves(f, q, c, z) -> atStage(t, h, d, z)
+proof
+  intro t h d f q c z history number here grant moved
+  cases history as [classical [logic project] rows]
+  cases rows[d] number as [unfold fold least]
+  let y := (q :: c) :: z
+  cases the_graph_checks_one_graft_and_its_grant[t, h, d, y, Nil :: f] classical logic as [out back]
+  apply arriving_with_any_graft_certificate[t, h, d, z, q :: c, Nil] history number
+  apply (unfold[Nil :: f] here)[y] apply back exists q c z Nil f
+  split { reflexivity } { split { reflexivity } { split { exact moved } { exact grant } } }
+qed
+
+theorem internal_moves_are_always_permitted :
+  forall t h d. granted(t, h, d, Nil)
+proof
+  intro t h d split { evaluate } { intro a g pair contradiction }
+qed
+
+define graftProgress(t, h, d, a) :=
+  forall f. (forall q c z. granted(t, h, d, q) -> moves(f, q, c, z) -> belongs(t, a, z)) ->
+    belongs(t, a, f)
+
+theorem induction_over_grafts :
+  forall t h d a. graftHistory(t, h) -> tick(d) -> graftProgress(t, h, d, a) ->
+    forall f. atStage(t, h, d, f) -> belongs(t, a, f)
+proof
+  intro t h d a history number step f here
+  cases history as [classical laws rows] cases laws as [logic project]
+  cases rows[d] number as [unfold fold least]
+  let p := alongMap(forestOf, a)
+  have stable : forall x. childrenIn(t, 0, graftGraph(), Nil, h, d, x, p) -> belongs(t, p, x) {
+    intro x each cases a_tree_is_a_pair_or_not[x] as [data g shape]
+    { rewrite shape rewrite shape in each
+      have ran : returns1(forestOf, data :: g, g) { evaluate }
+      cases pulling_along_a_run[t, forestOf, a, data :: g, g] laws ran as [out back]
+      apply back apply step[g] intro q c z grant moved
+      let y := (q :: c) :: z
+      have read : returns1(forestOf, y, z) { evaluate }
+      cases pulling_along_a_run[t, forestOf, a, y, z] laws read as [get put]
+      cases the_graph_checks_one_graft_and_its_grant[t, h, d, y, data :: g] classical logic as [take pack]
+      apply get apply each[y] apply pack exists q c z data g
+      split { reflexivity } { split { reflexivity } { split { exact moved } { exact grant } } } }
+    { have ran : returns1(forestOf, x, Nil) { evaluate }
+      cases pulling_along_a_run[t, forestOf, a, x, Nil] laws ran as [out back]
+      apply back apply step[Nil] intro q c z grant moved
+      exfalso exact an_empty_forest_has_no_move moved }
+  }
+  have read : returns1(forestOf, Nil :: f, f) { evaluate }
+  cases pulling_along_a_run[t, forestOf, a, Nil :: f, f] laws read as [get put]
+  exact get ((least[p] stable)[Nil :: f] here)
+qed

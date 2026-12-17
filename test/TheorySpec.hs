@@ -390,6 +390,13 @@ tests =
         , rests theories "theories/Shared/Comprehension/graphseries.px" "two_class_quantifiers_iterate_accessibility"
         , rests theories "theories/Shared/Comprehension/queries.px"
             "one_program_handles_all_the_graphs_with_previous_row_queries"
+        , rests theories "theories/Shared/Comprehension/grantquery.px"
+            "all_the_graft_stages_in_one_class"
+        , rests theories "theories/Shared/Comprehension/graftinduction.px"
+            "induction_over_grafts"
+        , testCase "graft induction replays" $
+            mapM_ (\name -> theories ("theories/Shared/Comprehension/" ++ name ++ ".px") >>= replay)
+              ["grantquery", "graftinduction"]
         , testCase "the graph theorem uses exactly the Agda premise" $ do
             queries <- theories "theories/Shared/Comprehension/queries.px"
             replay queries
