@@ -1,0 +1,82 @@
+import reflectionepsilon
+
+def addOneToCall = fun f n -> S :: f n
+def directFork = fun f -> liftStages forkMaker (Clo [f] (App (App (Quote addOneToCall) (Var 1)) (Var 0)))
+def addTwoToInput = fun n -> S :: S :: n
+def directTower = fun m k n -> runTower (m :: k) (directFork :: addTwoToInput) n
+def directNested = fun n -> directTower n n n
+
+notation oneMoreThan(p) := Clo [p] code[n, p](addOneToCall p n)
+
+define growsAtEachInput(p) :=
+  advancesOnNumbers(p) /\ (forall n x y. tick(n) -> returns1(p, n, x) -> returns1(p, S :: n, y) -> before(x, y))
+
+theorem the_latest_score_suffices :
+  forall x y. tick(x) -> tick(y) -> byTick(x, y) -> returns2(withScore, x, y, y)
+proof
+  intro x y isX isY le
+  cases le as [k run]
+  { rewrite le1
+    cases less_always_returns[y, y] as [flag test]
+    by_cases flag = True as yes
+    { rewrite yes in test exfalso exact no_tick_precedes_itself isY test }
+    { evaluate }
+  }
+  { have lt : before(x, y) { exists k exact run } evaluate }
+qed
+
+theorem a_strictly_growing_record_only_needs_the_last_call :
+  forall n. tick(n) -> forall f. growsAtEachInput(f) -> exists x.
+    returns1(f, n, x) /\ tick(x) /\ returns2(recordScore, f, n, S :: x)
+proof
+  intro n
+  induction n as tag rest forTag ih
+  { intro isN f good
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    cases good as [rises grows]
+    cases rises[0] first_tick as [out ran isOut up]
+    have score := the_latest_score_suffices first_tick isOut (zero_is_an_available_cutoff isOut)
+    exists out split { exact ran } { split { exact isOut }
+      { cases ran as [cost call] symex call depth 1 evaluate }
+    }
+  }
+  { intro isN f good
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) good as [old first isOld previous]
+    cases good as [rises grows]
+    cases rises[S :: rest] isN as [out ran isOut up]
+    have order := after_what_is_before isOld isOut (grows prior first ran)
+    have score := the_latest_score_suffices (next_tick isOld) isOut order
+    exists out split { exact ran } { split { exact isOut }
+      { cases ran as [cost call] symex call depth 1 evaluate }
+    }
+  }
+qed
+
+theorem recording_a_strictly_growing_seed_adds_one :
+  forall f. growsAtEachInput(f) -> agreesOnNumbers(recordOf(f), oneMoreThan(f))
+proof
+  intro f good n y isN ran
+  cases (a_strictly_growing_record_only_needs_the_last_call[n] isN) good as [out first isOut actual]
+  have computed : returns1(recordOf(f), n, S :: out) { evaluate }
+  rewrite (evaluates_one_value ran computed)
+  cases first as [cost call] symex call depth 1 evaluate
+qed
+
+theorem the_direct_constructor_agrees_with_the_search_constructor :
+  forall f. growsAtEachInput(f) -> exists a b.
+    returns1(directFork, f, a) /\ returns1(numericSearch, f, b) /\ agreesOnNumbers(a, b)
+proof
+  intro f good
+  cases good as [rises grows]
+  have total : runsOnNumbers(f) {
+    intro n isN cases rises[n] isN as [out ran isOut up] exists out exact ran
+  }
+  have valid := recording_a_total_guest_gives_a_rising_map total
+  cases a_rising_map_transfers_to_an_equivalent_program valid (recording_a_strictly_growing_seed_adds_one good)
+    as [fast same]
+  cases the_first_lift_computes_a_real_search as [steps compile]
+  cases compile fast same as [a b built listed safe equal]
+  exists a b split { evaluate } { split { evaluate } { exact equal } }
+qed

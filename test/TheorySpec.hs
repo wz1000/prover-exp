@@ -1022,8 +1022,10 @@ tests =
             "the_recorded_fork_compiles_search_and_beats_the_successor"
         , rests theories "theories/Shared/BusyBeaver/reflectionepsilon.px"
             "the_nested_diagonal_compiles_and_beats_its_benchmark"
+        , rests theories "theories/Shared/BusyBeaver/reflectiondirect.px"
+            "the_direct_constructor_agrees_with_the_search_constructor"
         , testCase "variable order towers choose their row at the final numeral" $ do
-            driver <- theories "theories/Shared/BusyBeaver/reflectionepsilon.px"
+            driver <- theories "theories/Shared/BusyBeaver/reflectiondirect.px"
             let call = Recheck.answer budget
                 run name = call (driver.context.globals Map.! name)
                 tower name m k n = do
@@ -1035,15 +1037,22 @@ tests =
               let value = if even k then 14 else 2
               tower "towerClock" 0 k 0 @?= Right (numeral value)
               tower "towerSearch" 0 k 0 @?= Right (numeral value)
+              tower "directTower" 0 k 0 @?= Right (numeral value)
             tower "towerBound" 0 0 2 @?= Right (numeral 5)
             tower "towerBound" 0 1 2 @?= Right (numeral 23)
             forM_ [1,2] $ \m -> do
               tower "towerBound" m 2 1 @?= Right (numeral 3)
               tower "towerClock" m 1 0 @?= Right (numeral 14)
               tower "towerSearch" m 1 0 @?= Right (numeral 14)
+              tower "directTower" m 1 0 @?= Right (numeral 14)
             forM_ ["epsilonBound", "nestedBound"] $ \name -> run name (numeral 1) @?= Right (numeral 3)
-            forM_ ["epsilonClock", "epsilonSearch", "nestedClock", "nestedSearch"] $ \name ->
+            forM_ ["epsilonClock", "epsilonSearch", "nestedClock", "nestedSearch", "directNested"] $ \name ->
               run name Zero @?= Right (numeral 14)
+            let seed = driver.context.globals Map.! "addTwoToInput"
+            forM_ [0, 1, 5, 17] $ \n -> do
+              let with name = run name seed >>= (\f -> call f (numeral n))
+              with "addOneToCall" @?= Right (numeral (n + 3))
+              with "recordScore" @?= with "addOneToCall"
         , testCase "counting promotions gives finite power towers" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectionepsilon.px"
             let call = Recheck.answer budget
