@@ -1,0 +1,145 @@
+import reflectionepsilon
+
+define transformsFamilies(out, h) :=
+  forall ops. promotionFamily(out, ops) ->
+    exists next. returns1(h, ops, next) /\ promotionFamily(out, next)
+
+theorem the_tower_lift_transforms_families :
+  forall out. relation(out) -> transformsFamilies(out, towerLift)
+proof
+  intro out valid ops familyOps
+  exists towers(ops) split { evaluate } { exact a_diagonal_of_towers_is_another_family valid familyOps }
+qed
+
+theorem iterating_a_family_transformation :
+  forall i. tick(i) -> forall out h ops. transformsFamilies(out, h) -> promotionFamily(out, ops)
+    -> exists next. returns3(buildStages, h, ops, i, next) /\ promotionFamily(out, next)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI out h ops transform valid
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists ops split { evaluate } { exact valid }
+  }
+  { intro isI out h ops transform valid
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) transform valid as [old ran familyOps]
+    cases transform familyOps as [new made ready]
+    exists new split { exact extending_a_progression_by_one_stage ran made } { exact ready }
+  }
+qed
+
+def familyAt = fun task j -> case task of { h :: ops ->
+  let fs = Clo [h, ops] (App (App (App (Quote buildStages) (Var 1)) (Var 2)) (Var 0)) in
+  let rows = Clo [fs :: j] (App (App (Quote feedRow) (Var 1)) (Var 0)) in
+  Clo [diagonalCall, (S :: S :: j) :: rows] (App (App (Var 1) (Var 2)) (Var 0)) }
+
+def makeFamily = fun h ops -> Clo [h :: ops] (App (App (Quote familyAt) (Var 1)) (Var 0))
+def promoteFamily = fun h -> Clo [h] (App (App (Quote makeFamily) (Var 1)) (Var 0))
+
+notation familyLimit(h, ops) := Clo [h :: ops] code[j, task](familyAt task j)
+notation familyLift(h) := Clo [h] code[ops, h](makeFamily h ops)
+
+theorem a_diagonal_of_family_transformations_is_a_family_transformation :
+  forall out h. relation(out) -> transformsFamilies(out, h) -> transformsFamilies(out, familyLift(h))
+proof
+  intro out h valid transform ops familyOps
+  exists familyLimit(h, ops) split { evaluate }
+  { intro j isJ
+    exists diagonalAt(S :: S :: j, along(orbit(h, ops), j)) split { evaluate }
+    { apply (choosing_an_operation_by_the_final_input[S :: S :: j] (next_tick (next_tick isJ))) valid
+      intro i isI
+      cases (iterating_a_family_transformation[i] isI) transform familyOps as [next ran ready]
+      cases ready[j] isJ as [op made maps]
+      have row : returns1(orbit(h, ops), i, next) { evaluate }
+      exists op split { exact supplying_one_argument_to_a_row row made } { exact maps }
+    }
+  }
+qed
+
+theorem the_rule_for_promoting_families_can_be_promoted_again :
+  forall d. tick(d) -> forall out. relation(out) -> exists h.
+    returns3(buildStages, promoteFamily, towerLift, d, h) /\ transformsFamilies(out, h)
+proof
+  intro d
+  induction d as tag rest forTag ih
+  { intro isD out valid
+    cases isD as [fuel test] symex test depth 5 opaque isNumber
+    exists towerLift split { evaluate } { exact the_tower_lift_transforms_families valid }
+  }
+  { intro isD out valid
+    cases isD as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) valid as [op made transform]
+    exists familyLift(op) split { evaluate }
+    { exact a_diagonal_of_family_transformations_is_a_family_transformation valid transform }
+  }
+qed
+
+def familyOperation = fun d -> buildStages promoteFamily towerLift d promoteAt 0
+
+def runFamily = fun d task n -> case task of
+  { op :: p -> familyOperation d op p n }
+
+def familyBound = fun n -> runFamily n (finiteMaker :: firstScore) n
+def familyClock = fun n ->
+  runFamily n (numericFork :: Clo [firstScore] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+def familySearch = fun n ->
+  runFamily n (numericSearch :: Clo [firstScore] (App (App (Quote recordScore) (Var 1)) (Var 0))) n
+
+theorem producing_the_final_operation :
+  forall d h ops t.
+    returns3(buildStages, promoteFamily, towerLift, d, h) -> returns1(h, promoteAt, ops)
+    -> returns1(ops, 0, t) -> returns1(familyOperation, d, t)
+proof
+  intro d h ops t built generated result
+  cases generated as [cost first] symex first depth 1
+  cases result as [fuel second] symex second depth 1 evaluate
+qed
+
+theorem every_promoted_family_operates_on_searches :
+  forall d. tick(d) -> exists t. returns1(familyOperation, d, t)
+    /\ related(arrowRel(numberOps(), numberOps()), t, t, t)
+proof
+  intro d isD
+  have valid := strict_comparison_is_a_relation
+  cases (the_rule_for_promoting_families_can_be_promoted_again[d] isD) valid as [op made transform]
+  cases transform (promotion_starts_a_family valid) as [ops generated ready]
+  cases ready[0] first_tick as [result ran rel formed maps]
+  have base : returns2(relationAt, strictResults, 0, numberMaps()) { evaluate }
+  rewrite (evaluates_one_value formed (computing_the_next_relation (computing_the_next_relation base))) in maps
+  exists result split { exact producing_the_final_operation made generated ran } { exact maps }
+qed
+
+theorem running_the_final_operation :
+  forall d t op a p b n x.
+    returns1(familyOperation, d, t) -> returns1(t, op, a) -> returns1(a, p, b) -> returns1(b, n, x)
+    -> returns3(runFamily, d, op :: p, n, x)
+proof
+  intro d t op a p b n x built made applied ran
+  cases made as [i one] symex one depth 1
+  cases applied as [j two] symex two depth 1
+  cases ran as [cost three] symex three depth 1 evaluate
+qed
+
+theorem the_family_diagonal_compiles_and_beats_its_benchmark :
+  beatsWithSearch(familyBound, familyClock, familySearch)
+proof
+  intro n isN
+  have functions := the_arrow_of_two_relations_is_a_relation
+    equal_numerals_form_a_relation strict_comparison_is_a_relation
+  have operations := the_arrow_of_two_relations_is_a_relation functions functions
+  cases every_promoted_family_operates_on_searches isN as [t built valid]
+  cases (applying_related_programs operations valid) the_recorded_fork_compiles_search_and_beats_the_successor
+    as [s f g made compiled listed maps]
+  cases (applying_related_programs functions maps) successor_and_its_record_start_the_comparison
+    as [a b c first second third results]
+  cases (comparing_related_functions results)[n] isN as [lo hi one two three isLo isHi lt]
+  have small := running_the_final_operation built made first one
+  have fast := running_the_final_operation built compiled second two
+  have slow := running_the_final_operation built listed third three
+  exists lo hi split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact isLo } { split { exact isHi } { exact lt } } }
+  } }
+qed

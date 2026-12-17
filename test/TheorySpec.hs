@@ -1024,6 +1024,8 @@ tests =
             "the_nested_diagonal_compiles_and_beats_its_benchmark"
         , rests theories "theories/Shared/BusyBeaver/reflectiondirect.px"
             "the_direct_constructor_agrees_with_the_search_constructor"
+        , rests theories "theories/Shared/BusyBeaver/reflectionfamily.px"
+            "the_family_diagonal_compiles_and_beats_its_benchmark"
         , testCase "variable order towers choose their row at the final numeral" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectiondirect.px"
             let call = Recheck.answer budget
@@ -1054,7 +1056,7 @@ tests =
               with "addOneToCall" @?= Right (numeral (n + 3))
               with "recordScore" @?= with "addOneToCall"
         , testCase "counting promotions gives finite power towers" $ do
-            driver <- theories "theories/Shared/BusyBeaver/reflectionepsilon.px"
+            driver <- theories "theories/Shared/BusyBeaver/reflectionfamily.px"
             let call = Recheck.answer budget
                 program name = driver.context.globals Map.! name
                 bump = Clo Nil $ CLam (CPair (CVar Zero) (CQuote Nil)) $
@@ -1063,12 +1065,22 @@ tests =
                   run <- call (program "runTower") (numeral m :. numeral k)
                   f <- call run (bump :. identity)
                   call f (numeral n)
+                countFamily d n = do
+                  run <- call (program "runFamily") (numeral d)
+                  f <- call run (bump :. identity)
+                  call f (numeral n)
                 examples =
                   [ (0, 0, 2, 1), (0, 1, 2, 2), (0, 2, 2, 4), (0, 3, 2, 16)
                   , (0, 2, 3, 27), (1, 1, 2, 4), (1, 2, 2, 256), (2, 1, 2, 256)
                   ]
             forM_ examples $ \(m, k, n, calls) ->
               assertEqual (show (m, k, n)) (Right (numeral (n + calls))) (count m k n)
+            countFamily 0 2 @?= Right (numeral 6)
+            countFamily 1 2 @?= Right (numeral 258)
+            countFamily 3 1 @?= Right (numeral 2)
+            call (program "familyBound") (numeral 1) @?= Right (numeral 3)
+            call (program "familyClock") Zero @?= Right (numeral 14)
+            call (program "familySearch") Zero @?= Right (numeral 14)
         , testCase "the diagonal can itself start a progression" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectionlimit.px"
             let call = Recheck.answer budget
