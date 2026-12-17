@@ -13,6 +13,8 @@ open import Relation.Nullary using (¬_; yes; no)
 
 open import Shared.Agreement.Comprehension using (premise)
 open import Shared.Comprehension.Model em using (module Table)
+open import Shared.Evaluation.Certificate using (Certified; terminatesAt)
+open import Shared.Evaluation.Totality using (total; at-input)
 open import Shared.Kernel.Bundle using (checkBundle; derives)
 open import Shared.Kernel.Rules using (withMP)
 open import Shared.Kernel.Step using (_⊦_)
@@ -35,3 +37,7 @@ bundle d ok = with-table λ where
 
 no-contradiction : ∀ d → checkBundle withMP d ≡ just ([] ⊦ Imp premise Bot) → ⊥
 no-contradiction d ok = bundle d ok .wherever (λ _ → Nil) []
+
+pointwise : ∀ d f → checkBundle withMP d ≡ just ([] ⊦ Imp premise (total f)) →
+  ∀ x → Certified (terminatesAt f x)
+pointwise d f ok = at-input Table.choice f {λ _ → Nil} (bundle d ok .wherever (λ _ → Nil) [])

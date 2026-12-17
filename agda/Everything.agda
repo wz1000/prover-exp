@@ -180,6 +180,7 @@ import Shared.Evaluation.Certificate
 import Shared.Evaluation.Completeness
 import Shared.Evaluation.Decision
 import Shared.Evaluation.Depth
+import Shared.Evaluation.Totality
 import Shared.Kernel.Bundle
 import Shared.Kernel.Certificates
 import Shared.Kernel.Discharge
