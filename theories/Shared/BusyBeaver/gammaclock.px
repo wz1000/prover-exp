@@ -40,15 +40,26 @@ proof
   exact a_tower_with_induction_supplies_a_rank_extension (everyHeight isH)
 qed
 
-theorem the_gamma_diagonal_from_the_blocks :
-  everyGammaBlock() -> beatsWithSearch(gammaBound, gammaClock, gammaSearch)
+define gammaComparison(n) :=
+  exists x y. returns1(gammaBound, n, x) /\ returns1(gammaClock, n, y) /\ returns1(gammaSearch, n, y)
+    /\ tick(x) /\ tick(y) /\ before(x, y)
+
+theorem the_diagonal_at_a_single_height :
+  forall n. tick(n) -> gammaBlock(n) -> gammaComparison(n)
 proof
-  intro blocks n isN
-  cases (each_gamma_block_gives_a_clock (blocks isN)) isN successor_and_its_record_start_the_comparison
+  intro n isN block
+  cases (each_gamma_block_gives_a_clock block) isN successor_and_its_record_start_the_comparison
     as [lo hi small fast slow isLo isHi lt]
   exists lo hi split { evaluate } { split { evaluate } { split { evaluate }
     { split { exact isLo } { split { exact isHi } { exact lt } } }
   } }
+qed
+
+theorem the_gamma_diagonal_from_the_blocks :
+  everyGammaBlock() -> beatsWithSearch(gammaBound, gammaClock, gammaSearch)
+proof
+  intro blocks n isN
+  exact the_diagonal_at_a_single_height isN (blocks isN)
 qed
 
 theorem the_gamma_blocks_form_a_series :
