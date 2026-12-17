@@ -1,0 +1,124 @@
+import select
+import ../Labelled/trim
+
+define views3(p, r, s) :=
+  returns2(trimMatrix, 3, p, p) /\ returns2(trimMatrix, 2, p, r) /\ returns2(trimMatrix, 1, p, s)
+  /\ (returns1(matrixHeight, p, 3) \/ smallHeight(p))
+
+define heightAtMostThree(h) := h = 3 \/ h = 0 \/ h = 1 \/ h = 2
+
+theorem advancing_the_extent :
+  forall c j h. heightAtMostThree(S :: j) -> heightAtMostThree(h) ->
+    exists k. heightAtMostThree(k) /\ (forall rest t. returns3(matrixExtent, rest, S :: j, k, t) ->
+      returns3(matrixExtent, c :: rest, j, h, t))
+proof
+  intro c j h next prior by_cases c = 0 as zero
+  { rewrite zero exists h split { exact prior } { intro rest t ran evaluate } }
+  { cases less_always_returns[S :: j, h] as [w tested] by_cases w = True as yes
+    { rewrite yes in tested exists (S :: j) split { exact next } { intro rest t ran evaluate } }
+    { exists h split { exact prior } { intro rest t ran evaluate } } }
+qed
+
+theorem extending_the_three_views :
+  forall p r s d c a. views3(p, r, s) -> views3(column3(p, d, c, a), [d, c] :: r, [d] :: s)
+proof
+  intro p r s d c a prior cases prior as [intact two one height]
+  have known : exists h. returns1(matrixHeight, p, h) /\ heightAtMostThree(h) {
+    cases height
+    { exists 3 split { evaluate } { left reflexivity } }
+    { exists 0 split { evaluate } { right left reflexivity } }
+    { exists 1 split { evaluate } { right right left reflexivity } }
+    { exists 2 split { evaluate } { right right right reflexivity } } }
+  cases known as [h old bounded]
+  have a1 : heightAtMostThree(1) { right right left reflexivity }
+  have a2 : heightAtMostThree(2) { right right right reflexivity }
+  have a3 : heightAtMostThree(3) { left reflexivity }
+  cases advancing_the_extent[d, 0, h] a1 bounded as [u first p1]
+  cases advancing_the_extent[c, 1, u] a2 first as [v second p2]
+  cases advancing_the_extent[a, 2, v] a3 second as [k choices p3]
+  have done : returns3(matrixExtent, Nil, 3, k, k) { evaluate }
+  have full := p1[[c, a], k] (p2[[a], k] (p3[Nil, k] done))
+  split { evaluate } { split { evaluate } { split { evaluate }
+    { cases choices
+      { rewrite choices1 in full left evaluate }
+      { rewrite choices1 in full right left evaluate }
+      { rewrite choices1 in full right right left evaluate }
+      { rewrite choices1 in full right right right evaluate } } } }
+qed
+
+define projects3(f) := triple(f) -> forall d p r s. views3(p, r, s) ->
+  exists g x y z. decorated(g) /\ draws(f, d, p, x)
+    /\ prints(g, 2, d, r, y) /\ prints(g, 1, d, s, z) /\ views3(x, y, z)
+
+theorem all_three_row_projections :
+  forall f. projects3(f)
+proof
+  have all : forall f. projects3(f) /\ (forall x y. f = x :: y -> projects3(x) /\ projects3(y)) {
+    intro f induction f as tag rest ihTag ih
+    { split
+      { intro valid cases decomposing_a_three_row_forest valid as [x y z shape b]
+        { rewrite h intro d p r s prior exists Nil p r s
+          split { evaluate } { split { evaluate } { split { evaluate }
+            { split { evaluate } { exact prior } } } } }
+        { exfalso exact atom[Root, (x :: y) :: z] shape }
+        { exfalso exact atom[Join, x :: y] z } }
+      { intro x y shape exfalso exact atom[x, y] shape } }
+    { cases ihTag as [first leftChildren] cases ih as [last children]
+      split
+      { intro valid cases decomposing_a_three_row_forest valid as [x y z shape b]
+        { contradiction }
+        { cases b as [isB isA body] cases shape as [label parts] rewrite label rewrite parts
+          cases children[x :: y, z] parts as [leftBranch rightBranch] intro d p r s prior
+          cases (rightBranch body)[S :: d, column3(p, d, x, y), [d, x] :: r, [d] :: s]
+            (extending_the_three_views[p, r, s, d, x, y] prior) as [g q u v good full two one view]
+          exists crown(x, g) q u v split { evaluate } { split { evaluate } { split { evaluate }
+            { split { evaluate } { exact view } } } } }
+        { cases z as [label parts] rewrite label rewrite parts
+          cases children[x, y] parts as [isX isY] intro d p r s prior
+          cases (isX shape)[d, p, r, s] prior as [g q u v good full two one view]
+          cases (isY b)[d, q, u, v] view as [j a m n ok more wide short after]
+          exists joined(g, j) a m n split { evaluate }
+          { split { exact drawing_two_siblings full more } { split { exact printing_a_sum two wide }
+            { split { exact printing_a_sum one short } { exact after } } } } } }
+      { intro x y shape cases shape as [leftEq rightEq]
+        rewrite leftEq in first rewrite rightEq in last split { exact first } { exact last } } }
+  }
+  intro f cases all[f] as [result children] exact result
+qed
+
+define printedUpToThree(q) :=
+  forest3(q) \/ (exists f k. depicts(f, k, q)) \/ (exists p. returns2(trimMatrix, 0, p, q))
+
+theorem trimming_a_three_row_forest :
+  forall p. forest3(p) -> exists q. normalized(p, q) /\ printedUpToThree(q)
+proof
+  intro p state cases state as [f valid made]
+  have empty : views3(Nil, Nil, Nil) {
+    split { evaluate } { split { evaluate } { split { evaluate } { right left evaluate } } } }
+  cases (all_three_row_projections valid)[0, Nil, Nil, Nil] empty as [g x y z good full two one view]
+  rewrite (evaluates_one_value full made) in view
+  cases view as [intact wide short height]
+  cases height as [m ran]
+  { exists p split { exists 3 split { exists m exact ran } { exact intact } } { left exact state } }
+  { cases erasing_all_rows_preserves_the_empty_columns[p] as [q trim ok]
+    exists q split { exists 0 split { exists m exact ran } { exact trim } }
+      { right right exists p exact trim } }
+  { exists z split { exists 1 split { exists m exact ran } { exact short } }
+      { right left exists g 1 split { exact good } { exact one } } }
+  { exists y split { exists 2 split { exists m exact ran } { exact wide } }
+      { right left exists g 2 split { exact good } { exact two } } }
+qed
+
+theorem a_third_row_cut_repaints_then_trims :
+  forall z n root. forest3(z) -> tick(n) -> chooses3(z, root) ->
+    exists p q. expansion3(z, n, p, root) /\ normalized(p, q)
+      /\ returns1(matrixStep, z :: n, [q]) /\ printedUpToThree(q)
+proof
+  intro z n root state number picked
+  cases every_third_row_cut_is_a_sequence_of_repainted_subtrees state number picked as [p expanded]
+  cases expanded as [raw formed end mid tip old us shape data]
+  cases trimming_a_three_row_forest formed as [q norm printed]
+  exists p q split { exact expanded } { split { exact norm } { split
+    { cases norm as [j height trim] rewrite shape in raw rewrite shape evaluate }
+    { exact printed } } }
+qed

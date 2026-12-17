@@ -1,0 +1,76 @@
+import locate
+
+def matrixChoice = fun cols ->
+  case matrixProfiles cols of { (name :: rows) :: prev -> highestParent rows 0 Nil }
+
+define chooses3(z, root) := exists rows. returns1(matrixChoice, z, 2 :: root :: rows)
+
+theorem a_choice_in_the_third_row_comes_from_the_last_search :
+  forall end mid tip l s t root rows.
+    returns3(highestParent, [end :: l, mid :: s, tip :: t], 0, Nil, 2 :: root :: rows) ->
+    exists rest. t = (root :: rows) :: rest
+proof
+  intro end mid tip l s t root rows ran
+  cases a_tree_is_a_pair_or_not[t] as [chosen rest shape]
+  { rewrite shape in ran rewrite shape cases ran as [m run] symex run depth 38
+    { exists rest reflexivity } { exists rest reflexivity }
+    { exists rest reflexivity } { exists rest reflexivity } }
+  { cases ran as [m run] symex run depth 38 }
+qed
+
+theorem a_choice_uses_the_newest_profile :
+  forall cols root. chooses3(cols, root) ->
+    exists name rows prev result. returns1(matrixProfiles, cols, (name :: rows) :: prev)
+      /\ returns3(highestParent, rows, 0, Nil, 2 :: root :: result)
+proof
+  intro cols root picked cases picked as [result m run] symex run depth 10 opaque matrixProfiles highestParent
+  find Eval fuelR [cols, recR] bodyR ((nameR :: rowsR) :: prevR) as computed
+  exists nameR rowsR prevR result split { evaluate } { evaluate }
+qed
+
+theorem reading_the_choice :
+  forall p ps end mid tip l root. site(p, ps, end, l) -> tick(mid) ->
+    chooses3(column3(p, end, mid, tip), root) -> selected3(root, end, mid, tip, ps)
+proof
+  intro p ps end mid tip l root start isM picked
+  cases start as [made isEnd lower ready clean]
+  cases the_new_rows_are_computed[l, mid, tip] ready isM as [s t rows]
+  cases appending_a_three_row_column start isM rows as [built more]
+  cases a_choice_uses_the_newest_profile picked as [name values prev result actual choice]
+  cases evaluates_one_value actual built as [first entries rest]
+  rewrite entries in choice
+  cases a_choice_in_the_third_row_comes_from_the_last_search choice as [prior tail]
+  cases rows as [middle high]
+  exists l s result prior split { exact lower } { split { exact middle } { rewrite <- tail exact high } }
+qed
+
+theorem a_third_row_selection_needs_a_column :
+  forall root. not chooses3(Nil, root)
+proof
+  intro root picked cases picked as [result m run] symex run depth 15 opaque highestParent
+qed
+
+define expansion3(z, n, q, root) :=
+  returns2(expandPadded, z, n, q) /\ forest3(q)
+  /\ (exists end mid tip p us. z = column3(p, end, mid, tip) /\
+       simulated3(root, p, us, end, mid, tip, n, q))
+
+theorem every_third_row_cut_is_a_sequence_of_repainted_subtrees :
+  forall z n root. forest3(z) -> tick(n) -> chooses3(z, root) -> exists q. expansion3(z, n, q, root)
+proof
+  intro z n root input number picked cases input as [f valid made]
+  cases (finding_the_last_three_row_column valid)[0, Nil, Nil, Nil] (an_empty_space[0, Nil])
+    (the_empty_three_row_site first_tick) as [x xs printed built kept last]
+  rewrite (evaluates_one_value printed made) in last
+  cases last as [end mid tip p us erased shape isEnd isM isTip lower ok pre openSpace ready whereAt locate]
+  { find z = Nil as empty rewrite empty in picked exfalso exact a_third_row_selection_needs_a_column picked }
+  { cases whereAt as [l here] have start : site(p, us, end, l) { split { exact ready } { exact here } }
+    rewrite shape in picked
+    have chosen := reading_the_choice start isM picked
+    have span := locate[root] nothing_earlier_at_the_start[root] chosen
+    cases expanding_a_selected_subtree_returns_a_forest number isEnd isM ready chosen span
+      as [q computed formed described]
+    exists q split { rewrite shape exact computed }
+    { split { exact formed }
+      { exists end mid tip p us split { exact shape } { exact described } } } }
+qed

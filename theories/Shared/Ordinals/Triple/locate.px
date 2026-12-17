@@ -1,0 +1,124 @@
+import fill
+
+define tip3(d, p, l, z) :=
+  z = p \/ (exists end mid tip q us f. z = column3(q, end, mid, tip)
+    /\ tick(end) /\ tick(mid) /\ tick(tip) /\ before(d, S :: end)
+    /\ triple(f) /\ draws(f, d, p, q) /\ open3(f, d, end)
+    /\ returns1(matrixProfiles, q, us) /\ (exists path. location(us, end, path))
+    /\ (forall root. excludedRoot(root, l) -> selected3(root, end, mid, tip, us) -> spans3(root, end, q)))
+
+define locates3(f) := triple(f) -> forall d p ps l. fits3(Nil, 0, p, d) -> site(p, ps, d, l) ->
+  exists z zs. draws(f, d, p, z) /\ returns1(matrixProfiles, z, zs) /\ keepsPaths(ps, zs, d) /\ tip3(d, p, l, z)
+
+theorem a_leaf_seeks_its_parent_outside_the_leaf :
+  forall d p ps l c a. site(p, ps, d, l) -> tick(c) -> tick(a) -> tip3(d, p, l, column3(p, d, c, a))
+proof
+  intro d p ps l c a start isC isA cases start as [made here] cases here as [isD found ready clean]
+  right exists d c a p ps Nil
+  split { reflexivity } { split { exact isD } { split { exact isC } { split { exact isA }
+    { split { exact before_next isD } { split { evaluate } { split { evaluate }
+      { split { exact space_at_a_removed_tip[d] } { split { exact made }
+        { split { exists l exact here }
+          { intro root absent chosen cases chosen as [path s rows rest first second third]
+            rewrite (evaluates_one_value first found) in second
+            cases absent[c] isC as [t ran missing]
+            rewrite (evaluates_one_value second ran) in third
+            have present := an_ancestor_search_returns_a_candidate third
+            have impossible := evaluates_one_value missing present contradiction } } } } } } } } } }
+qed
+
+theorem locating_the_selected_root_or_passing_it_up :
+  forall d p ps l c s a t z. fits3(Nil, 0, p, d) -> site(p, ps, d, l) ->
+    tick(c) -> tick(a) -> rowSearch(l, c, s, a, t) ->
+    tip3(S :: d, column3(p, d, c, a), entry3(p, d, l, c, s, a, t) :: l, z) ->
+    tip3(d, p, l, z)
+proof
+  intro d p ps l c s a t z prefix start isC isA rows child
+  cases child as [end mid tip q us f shape isEnd isMid isTip deep valid made available built whereAt locate]
+  { find z = column3(p, d, c, a) as only rewrite only exact a_leaf_seeks_its_parent_outside_the_leaf start isC isA }
+  { cases start as [pre isD found ready clean] cases rows as [middle high]
+    have lower := before_predecessors deep
+    have earlier := ticks_chain (next_tick isEnd) isD isEnd lower (before_next isEnd)
+    have entire : draws(tree3(c, a, f), d, p, q) { evaluate }
+    right exists end mid tip q us tree3(c, a, f)
+    split { exact shape } { split { exact isEnd } { split { exact isMid } { split { exact isTip }
+      { split { exact earlier } { split { evaluate } { split { exact entire }
+        { split { exact moving_a_space_under_a_root isC isA available }
+          { split { exact built } { split { exact whereAt }
+            { intro root outside chosen by_cases column3(p, d, c, a) = root as same
+              { exists p ps d c a l f split { symmetry exact same }
+                { split { exact prefix } { split { exact start } { split { exact isC } { split { exact isA }
+                  { split { exact valid } { split { exact lower }
+                    { split { exact entire } { exact available } } } } } } } } }
+              { cases outside[c] isC as [u ran absent]
+                rewrite (evaluates_one_value ran middle) in absent
+                have pass := an_earlier_profile_cannot_introduce_the_root[root, l, column3(p, d, c, a),
+                  d :: l, c, s, [a :: t]] same outside absent
+                exact locate[root] pass chosen } } } } } } } } } } } }
+qed
+
+theorem locating_under_a_three_row_node :
+  forall c a f. tick(c) -> tick(a) -> triple(f) -> locates3(f) -> locates3(tree3(c, a, f))
+proof
+  intro c a f isC isA good ih valid d p ps l prefix start
+  cases start as [made isD found ready clean]
+  cases the_new_rows_are_computed[l, c, a] ready isC as [s t rows]
+  have next := appending_a_three_row_column start isC rows
+  have first := joining_spaces prefix (space_under_a_root[p, d, c, a] isC isA)
+  let profile := entry3(p, d, l, c, s, a, t)
+  cases (ih good)[S :: d, column3(p, d, c, a), profile :: ps, profile :: l] first next
+    as [z zs printed built kept child]
+  exists z zs split { evaluate } { split { exact built }
+    { split { exact retaining_a_three_row_path isD kept }
+      { exact locating_the_selected_root_or_passing_it_up prefix start isC isA rows child } } }
+qed
+
+theorem locating_across_three_row_siblings :
+  forall x y. triple(x) -> triple(y) -> locates3(x) -> locates3(y) -> locates3(joined(x, y))
+proof
+  intro x y valid good ih ihNext pair d p ps l prefix start
+  cases (ih valid)[d, p, ps, l] prefix start as [r rs first made kept earlier]
+  have next := a_sibling_resumes_at_the_previous_site start made kept
+  have more := joining_spaces prefix (space_after_a_sibling valid first)
+  cases (ihNext good)[d, r, rs, l] more next as [z zs last built stayed later]
+  exists z zs split { exact drawing_two_siblings first last } { split { exact built }
+    { split
+      { intro h path isH lower ran exact stayed[h, path] isH lower (kept[h, path] isH lower ran) }
+      { cases later as [end mid tip q us f shape isEnd isMid isTip deep ok post available computed whereAt locate]
+        { find z = r as empty rewrite empty exact earlier }
+        { right exists end mid tip q us joined(x, f)
+          split { exact shape } { split { exact isEnd } { split { exact isMid } { split { exact isTip }
+            { split { exact deep } { split { evaluate } { split { exact drawing_two_siblings first post }
+              { split { exact moving_a_space_past_a_sibling valid available }
+                { split { exact computed } { split { exact whereAt } { exact locate } } } } } } } } } } } } } }
+qed
+
+theorem finding_the_last_three_row_column :
+  forall f. locates3(f)
+proof
+  have all : forall f. locates3(f) /\ (forall x y. f = x :: y -> locates3(x) /\ locates3(y)) {
+    intro f induction f as tag rest ihTag ih
+    { split
+      { intro valid cases decomposing_a_three_row_forest valid as [x y z shape b]
+        { rewrite h intro d p ps l prefix start cases start as [made here]
+          exists p ps split { evaluate } { split { exact made }
+            { split { intro j path isJ earlier ran exact ran } { left reflexivity } } } }
+        { exfalso exact atom[Root, (x :: y) :: z] shape }
+        { exfalso exact atom[Join, x :: y] z } }
+      { intro x y shape exfalso exact atom[x, y] shape } }
+    { cases ihTag as [first leftChildren] cases ih as [last children]
+      split
+      { intro valid cases decomposing_a_three_row_forest valid as [x y z shape b]
+        { contradiction }
+        { cases b as [isB isA body] cases shape as [label parts]
+          rewrite label in valid rewrite parts in valid rewrite label rewrite parts
+          cases children[x :: y, z] parts as [leftBranch rightBranch]
+          exact locating_under_a_three_row_node isB isA body rightBranch valid }
+        { cases z as [label parts] rewrite label in valid rewrite parts in valid rewrite label rewrite parts
+          cases children[x, y] parts as [isX isY]
+          exact locating_across_three_row_siblings shape b isX isY valid } }
+      { intro x y shape cases shape as [leftEq rightEq]
+        rewrite leftEq in first rewrite rightEq in last split { exact first } { exact last } } }
+  }
+  intro f cases all[f] as [result children] exact result
+qed
