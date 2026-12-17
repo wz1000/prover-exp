@@ -459,6 +459,9 @@ clock](VEBLEN-CLOCK.md) represents the family condition itself as
 a relation and runs arbitrary-order towers over whole families.
 It reaches a benchmark of index $\varphi_\omega(0)$ by using an
 iterator from the next layer to count steps of the current one.
+A [reusable limit](VEBLEN-CLOCK.md#a-limit-we-can-use-again) keeps
+the components synchronised and takes the next diagonal to
+$\varphi_{\omega^2}(0)$.
 
 The Shared files check the numerical results without an assumption
 of Markov's principle. The separate Base file imports the soundness

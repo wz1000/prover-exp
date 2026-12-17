@@ -1,6 +1,7 @@
 # The Veblen clock
 
 [PX entry points](../theories/Shared/BusyBeaver/veblenclock.px) ·
+[Blocks of jumps](../theories/Shared/BusyBeaver/blockclock.px) ·
 [Previous construction](PROMOTION-TOWERS.md) ·
 [Independent Veblen notations](../theories/Shared/Ordinals/phi.px)
 
@@ -39,6 +40,10 @@ calculation** identifying the first program is external. The rank
 argument makes actual operations on programs. The computation never
 traverses a Veblen notation or consults an ordinal comparison
 procedure.
+
+There is also a [reusable limit](#a-limit-we-can-use-again).
+Taking the limit, jumping again, taking a further limit and so on
+gives a second diagonal with benchmark index $\varphi_{\omega^2}(0)$.
 
 ## What changed in the proof
 
@@ -294,6 +299,135 @@ that construct spaces. We have no internal equality with the
 [independently implemented ordinal descent](../theories/Shared/Ordinals/phihardy.px)
 and no claim that their fundamental sequences agree.
 
+## A limit we can use again
+
+The diagonal above selects a **number** from each rank. A stronger
+construction returns a **builder**. After taking a limit we can
+ask for an iterator on a different space, feed it a step acting on
+whole families, or take another limit.
+
+Write $B^{[i]}$ for the result of jumping $i$ times from a given
+builder $B$. The [limit builder](../theories/Shared/BusyBeaver/familylimit.px)
+uses
+
+$$
+  B^*(X)=\prod_i B^{[i]}(X).
+$$
+
+Take the seed and the diagonal componentwise. To project an iterator,
+read component zero and use the projection of $B$. What should the
+step do?
+
+It is tempting to make component $i$ collect the steps at ranks
+$i,i+1,i+2,\ldots$. This would give the intended supremum in every
+component, with **different** fundamental sequences. Then an upper
+component used as an iteration count could disagree with the lower
+one even on a very small input.
+
+### Keeping the rows synchronised
+
+Fix the row $n$. Every component must perform the step at rank $n$.
+The [rank construction](../theories/Shared/BusyBeaver/familyranks.px)
+provides two ways to extend a builder to exactly the same family
+space. `jumpBuilder` uses the full jump $h'$.
+`widenBuilder` uses only $U$, applying the existing step pointwise.
+For a coherent representative of $a$, this second operation changes
+the space in which the step acts while keeping its notation operation.
+
+The [program](../theories/Shared/BusyBeaver/synchronised.px) for row
+$n$ works in three stages.
+
+1. Drop the first $n$ components of the input family. Each time one
+   is dropped, take one full jump of the builder.
+2. Apply the resulting step to every remaining component. The first
+   uses it directly. Each further component needs one more pointwise
+   extension.
+3. Restore the missing components. Given a family $f$ on the
+   remaining ranks, one restoration returns
+   $(f(0)(0), f(0), f(1), \ldots)$. The inner zero reads the first
+   component of a successor product, exactly the space we just dropped.
+
+PX proves that each row preserves the entire product relation.
+The product diagonal now gives the new step. Its projection, seed
+and step satisfy the original `buildsFamilies` predicate, so both
+`jumpBuilder` and `limitBuilder` can consume its output.
+
+Externally, let $H_n$ be the notation operation at rank $n$ above
+$B$. On a family representing $a$ the first remaining component in
+stage 2 represents $H_n(a)$. Pointwise extension preserves this
+description by induction on the number of extra products. Reading
+component zero preserves it too. Thus *all* components of row $n$
+represent $H_n(a)$, and the limit step represents precisely
+
+$$
+ H^*(a)=\mathrm L(n\mapsto H_n(a)).
+$$
+
+The two facts about coherent representatives extend to this product
+by the same projection and diagonal argument as before. In particular,
+starting at the original builder and taking one limit gives
+$H^*(\omega)=b$ with the very same children used by `veblenBound`.
+This last identification is an external calculation.
+
+### Whole blocks of jumps
+
+The [block clock](../theories/Shared/BusyBeaver/blockclock.px) takes
+two independent numerals $m,k$. It iterates `limitBuilder` $m$ times
+from the original builder and then `jumpBuilder` $k$ times. Call the
+resulting notation step $H_{m,k}$. The equations are
+
+$$
+ \begin{aligned}
+ H_{0,0}&=J_0,\\
+ H_{m,k+1}&=\operatorname{jump}(H_{m,k}),\\
+ H_{m+1,0}(a)&=\mathrm L(n\mapsto H_{m,n}(a)).
+ \end{aligned}
+$$
+
+Here $\operatorname{jump}$ is the $J,K$ construction above, including
+the initial step before the orbit. Write
+$\tau(m,k)=1+\omega\cdot m+k$, using ordinal addition in this order.
+The invariant for $|a|\ge\omega$ is that $|H_{m,k}(a)|$ is the least
+member of the range of $\varphi_{\tau(m,k)}$ strictly above $|a|$.
+
+* The base case goes to the next epsilon number. The successor
+  calculation applies to any such enumeration. Iteration through
+  an infinite count $\beta$ yields $\varphi_\tau(\beta)$, so the
+  jump reaches the next fixed point of $\varphi_\tau$.
+* For a new block let $\lambda=\sup_n\tau(m,n)=\omega\cdot(m+1)$.
+  For each $\gamma<\lambda$, sufficiently late rows are fixed by
+  $\varphi_\gamma$. Their supremum is fixed by it too. The first row
+  is already strictly above $|a|$. Every common fixed point above
+  $|a|$ bounds every row by minimality at the earlier ranks.
+  This is the desired least member of the range of
+  $\varphi_\lambda$.
+
+In particular the first limit absorbs the initial offset.
+
+| $m$ | $k$ | Index at the seed $\omega$ |
+| --- | --- | --- |
+| 0 | 2 | $\varphi_3(0)$ |
+| 1 | 0 | $\varphi_\omega(0)$ |
+| 1 | 1 | $\varphi_{\omega+1}(0)$ |
+| 2 | 0 | $\varphi_{\omega\cdot 2}(0)$ |
+| Any | Any | $\varphi_{1+\omega\cdot m+k}(0)$ |
+
+Finally set $c=\mathrm L(m\mapsto H_{m,0}(\omega))$. The ordinals
+$1,\omega,\omega\cdot 2,\ldots$ are cofinal in $\omega^2$. The same
+common fixed point argument gives $|c|=\varphi_{\omega^2}(0)$.
+With exactly these sequences,
+
+$$
+ F_c(n)=\texttt{blockBound}(n)<\texttt{blockClock}(n)
+ =\texttt{blockSearch}(n).
+$$
+
+The [general comparison theorem](../theories/Shared/BusyBeaver/builderclock.px)
+uses only the action of the extracted iterator on related programs.
+The PX proof instantiates it at every $m,k,n$, then sets $m=n,k=0$.
+It establishes the numerical comparison and search equality without
+having to name $c$.
+
 ## How to test a fast-growing iterator
 
 The [tests](../test/TheorySpec.hs) run both the compiled and
@@ -328,18 +462,28 @@ first four ranks. This checks the interaction between adjacent
 layers and the supplied diagonal, independently of the clock's
 rapid numerical growth.
 
+The first limit adds one choice and goes to finite rank one, giving
+$1+5=6$. One more jump yields $1+2\cdot 6=13$, and the second limit
+gives $1+13=14$. The tests also read components zero through three
+of the first limit separately and apply their own projections. Each
+counts six choices. This exercises both the restored prefix and the
+pointwise extensions on the far side of the chosen row.
+
 ## Proof boundaries
 
 * [Shared PX](../theories/Shared/BusyBeaver/veblenclock.px) proves
   totality, comparison and exact search compilation for every
-  finite rank and input, allowing arbitrary related seeds. The
-  proof uses the existing level-zero propositions without Markov.
+  finite rank and input, allowing arbitrary related seeds.
+  [Blocks](../theories/Shared/BusyBeaver/blockclock.px) extend this
+  to any number of limits followed by any number of jumps. Both
+  proofs use the existing level-zero propositions without Markov.
 * [Base PX](../theories/Base/BusyBeaver/certifiedveblen.px) starts
   the exhaustive search with a checked successor guest. Under a
   well-formed true hypothesis and a level-zero license, the proof
   checks can be eliminated throughout the construction. The test
-  uses a real successor proof at rank two and input zero. The
-  answer changes from 14 to 8 when that proof is replaced by `Nil`.
+  uses a real successor proof at rank two and also after one limit
+  and one jump, both at input zero. Replacing that proof with `Nil`
+  changes the answer from 14 to 8 in both cases.
 * The calculation of the ordinal index is external. The programs
   have no binary state count yet. In particular the
   [99-state table](DEPTH-TAPE.md) still runs the earlier depth clock.
@@ -347,29 +491,30 @@ rapid numerical growth.
 ```sh
 cabal run -v0 prover-exp -- theories/Shared/BusyBeaver/familyrelation.px
 cabal run -v0 prover-exp -- theories/Shared/BusyBeaver/veblenclock.px
+cabal run -v0 prover-exp -- theories/Shared/BusyBeaver/blockclock.px
 cabal run -v0 prover-exp -- theories/Base/BusyBeaver/certifiedveblen.px
 ```
 
 ## The next boundary
 
-The last diagonal computes a number. It has no projection supplying
-an iterator for the limit rank. To continue past $\omega$ as a
-**builder rank** we would want a builder at the limit with the same
-interface as the finite ones.
+The current limit operation is specialised to a sequence of ordinary
+jumps. The next experiment would take the **operation being repeated**
+as an argument. The predicate `onBuilders` alone is too weak for the
+present proof. It says nothing about recovering a smaller space from
+a larger one, or lifting an old step into that larger space.
 
-A candidate space is $\prod_i B_i(X)$. At component $i$ we can
-take the step at rank $i+n$ and project down $n$ times by reading
-component zero. A diagonal over $n$ would then approach a common
-fixed point. The unresolved issue is coherence. The sequence of
-approximants would depend on $i$, so the components might represent
-different notations of the same ordinal value. The calculation
-above deliberately uses the same notation in every component. A
-limit construction must either synchronise the rows or explain why
-this weaker form of agreement suffices.
+One candidate interface would package the operation with its
+pointwise extension and a projection back to the input space. Ordinary
+jumps have all three. For the limit of such operations the projection
+would again read component zero. To lift an old step, apply its
+successive pointwise extensions to the corresponding components,
+omitting the final diagonal. The proof obligation is that this
+extension and the full limit generate the same spaces and preserve
+the same notation convention.
 
-For synchronised rows, use step $n$ everywhere in row $n$.
-When $i\le n$, apply the step to component $n$ and read component
-zero $n-i$ times. When $i>n$, lift step $n$ pointwise through the
-extra products. This last operation already appears as $U$ in the
-successor construction. The question is whether we can implement both
-directions uniformly while preserving the relations on all inputs.
+If that interface closes under taking limits, a single higher-order
+operation could turn a step spanning $\delta$ ranks into one spanning
+$\delta\cdot\omega$. Iterating the operation would give blocks of
+length $\omega^j$. This is a proposal. The checked construction
+currently returns a reusable builder for each $\omega\cdot m+k$
+and a numerical diagonal at $\omega^2$.
