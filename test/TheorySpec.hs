@@ -1884,6 +1884,9 @@ tests =
                 assertEqual (show (a, n)) (Right expected) (cut "matrixStep" (columns a) n)
         , rests theories "theories/Shared/Ordinals/matrixlimit.px"
             "the_matrix_limit_at_seven_is_the_eight_row_seed"
+        , testCase "Agda profile cuts match PX" $ do
+            driver <- theories "theories/Shared/Ordinals/matrixlimit.px"
+            AgdaSpec.matrixCuts (driver.context.globals Map.! "matrixStep")
         , testCase "matrix seed cuts through eight rows" $ do
             driver <- theories "theories/Shared/Ordinals/matrixlimit.px"
             let call name = Recheck.answer budget (driver.context.globals Map.! name)

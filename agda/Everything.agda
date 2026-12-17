@@ -59,6 +59,7 @@ import Shared.Accessibility.Walk
 import Shared.Agreement.Accessibility
 import Shared.Agreement.Agreement
 import Shared.Agreement.Comprehension
+import Shared.Agreement.Matrix
 import Shared.Agreement.Relative
 import Shared.Agreement.SpareAgreement
 import Shared.Comprehension.Model
