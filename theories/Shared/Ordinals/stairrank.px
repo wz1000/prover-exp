@@ -1,0 +1,78 @@
+import threeseed
+import onedescent
+
+notation secondStair() := [[2, 2], [1, 1], [0, 0]]
+
+def rec matrixWalk = fun z choices ->
+  case choices of
+    { Nil -> z
+    ; n :: rest -> case isNumber n of { True ->
+        case matrixStep (z :: n) of { [w] -> matrixWalk w rest } } }
+
+def firstRow = fun z -> trimMatrix 1 z
+def rec secondRow = fun z ->
+  case z of { (a :: b :: rest) :: zs -> [b] :: secondRow zs ; _ -> Nil }
+
+define ranksProjection(r, row) := forall choices z n w p q.
+  returns2(matrixWalk, threeRowSeed(), choices, z) ->
+  tick(n) -> returns1(matrixStep, z :: n, [w]) ->
+  returns1(row, z, p) -> returns1(row, w, q) -> returns2(r, q, p, True)
+
+theorem a_cut_invisible_to_the_projection_rules_out_a_strict_ranking :
+  forall row choices z n w p.
+    returns2(matrixWalk, threeRowSeed(), choices, z) ->
+    tick(n) -> returns1(matrixStep, z :: n, [w]) ->
+    returns1(row, z, p) -> returns1(row, w, p) ->
+    forall r. (forall q. not returns2(r, q, q, True)) -> not ranksProjection(r, row)
+proof
+  intro row choices z n w p path valid step beforeCut afterCut r strict ranks
+  exact strict[p] (ranks[choices, z, n, w, p, p] path valid step beforeCut afterCut)
+qed
+
+theorem no_strict_order_on_first_rows_ranks_the_cuts :
+  forall r. (forall p. not returns2(r, p, p, True)) -> not ranksProjection(r, firstRow)
+proof
+  apply a_cut_invisible_to_the_projection_rules_out_a_strict_ranking
+    [firstRow, [2], secondStair(), 1, [[2, 1], [1, 1], [0, 0]], [[2], [1], [0]]]
+    { evaluate } { evaluate } { evaluate } { evaluate } { evaluate }
+qed
+
+theorem the_projected_forest_can_strictly_grow :
+  exists w p q a b. returns1(matrixStep, secondStair() :: 2, [w])
+    /\ returns2(trimMatrix, 1, secondStair(), p) /\ returns2(trimMatrix, 1, w, q)
+    /\ asMatrix(a, p) /\ asMatrix(b, q) /\ ordinal(a) /\ ordinal(b) /\ below(a, b)
+proof
+  exists [[3, 1], [2, 1], [1, 1], [0, 0]] [[2], [1], [0]] [[3], [2], [1], [0]]
+    [[[Nil]]] [[[[Nil]]]]
+  split { evaluate } { split { evaluate } { split { evaluate }
+    { split
+      { exists [[2], [1], [0]] split { evaluate } { exists 1 split { evaluate } { evaluate } } }
+      { split
+        { exists [[3], [2], [1], [0]] split { evaluate } { exists 1 split { evaluate } { evaluate } } }
+        { split { evaluate } { split { evaluate } { evaluate } } } } } } }
+qed
+
+notation plateau() := [[3, 0], [2, 0], [1, 1], [0, 0]]
+
+theorem no_strict_order_on_second_rows_ranks_the_cuts :
+  forall r. (forall p. not returns2(r, p, p, True)) -> not ranksProjection(r, secondRow)
+proof
+  apply a_cut_invisible_to_the_projection_rules_out_a_strict_ranking
+    [secondRow, [2, 1, 1, 1], plateau(), 1, [[2, 0], [2, 0], [1, 1], [0, 0]], [[0], [0], [1], [0]]]
+    { evaluate } { evaluate } { evaluate } { evaluate } { evaluate }
+qed
+
+theorem the_second_row_forest_can_also_grow :
+  exists w p q a b. returns1(matrixStep, plateau() :: 2, [w])
+    /\ returns1(secondRow, plateau(), p) /\ returns1(secondRow, w, q)
+    /\ asMatrix(a, p) /\ asMatrix(b, q) /\ ordinal(a) /\ ordinal(b) /\ below(a, b)
+proof
+  exists [[2, 0], [2, 0], [2, 0], [1, 1], [0, 0]] [[0], [0], [1], [0]] [[0], [0], [0], [1], [0]]
+    [[Nil], Nil, Nil] [[Nil], Nil, Nil, Nil]
+  split { evaluate } { split { evaluate } { split { evaluate }
+    { split
+      { exists [[0], [0], [1], [0]] split { evaluate } { exists 1 split { evaluate } { evaluate } } }
+      { split
+        { exists [[0], [0], [0], [1], [0]] split { evaluate } { exists 1 split { evaluate } { evaluate } } }
+        { split { evaluate } { split { evaluate } { evaluate } } } } } } }
+qed
