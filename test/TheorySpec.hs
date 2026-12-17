@@ -1034,6 +1034,8 @@ tests =
             "promotion_works_over_any_diagonal_space"
         , rests theories "theories/Shared/BusyBeaver/towerbuilder.px"
             "the_tower_construction_builds_families_over_any_diagonal_space"
+        , rests theories "theories/Shared/BusyBeaver/familychain.px"
+            "a_chain_exposes_its_bottom_iterator"
         , testCase "variable order towers choose their row at the final numeral" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectiondirect.px"
             let call = Recheck.answer budget

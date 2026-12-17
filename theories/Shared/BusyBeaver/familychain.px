@@ -1,0 +1,129 @@
+import towerbuilder
+
+def chainRelation = fun gen i -> case gen of { make :: r -> buildStages make r (S :: i) }
+
+def rec chainEntry = fun start i -> case start of { kit :: d ->
+  case i of
+    { S :: j -> case chainEntry start j of { e :: rest -> kit e }
+    ; _ -> kit d } }
+
+notation chainOf(gen, r) := Clo [gen :: r] code[i, task](chainRelation task i)
+notation entriesOf(kit, d) := Clo [kit :: d] code[i, task](chainEntry task i)
+
+define chainStep(rs, ks, project, i) := exists s e p h t.
+  returns1(rs, i, s) /\ returns1(ks, i, e :: p :: h) /\ diagonalSpace(s, e)
+    /\ realizesAt(s, p) /\ realizesAt(endos(s), h)
+    /\ returns1(rs, S :: i, t) /\ realizesAt(arrowRel(t, endos(endos(s))), project)
+
+define familyChain(rs, ks, project) := forall i. tick(i) -> chainStep(rs, ks, project, i)
+
+theorem starting_the_chain :
+  forall kit d value. returns1(kit, d, value) -> returns2(chainEntry, kit :: d, 0, value)
+proof
+  intro kit d value ran cases ran as [cost call] symex call depth 1 evaluate
+qed
+
+theorem extending_the_chain :
+  forall kit d i e rest value. returns2(chainEntry, kit :: d, i, e :: rest) -> returns1(kit, e, value)
+    -> returns2(chainEntry, kit :: d, S :: i, value)
+proof
+  intro kit d i e rest value prev ran cases ran as [cost call] symex call depth 1 evaluate
+qed
+
+theorem building_families_over_families :
+  forall i. tick(i) -> forall gen kit project r d. buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
+    -> exists s e p h. returns3(buildStages, gen, r, S :: i, s) /\ returns2(chainEntry, kit :: d, i, e :: p :: h)
+      /\ diagonalSpace(s, e) /\ realizesAt(s, p) /\ realizesAt(endos(s), h)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI gen kit project base diag builder space
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    cases builder space as [rel choice seed step made built valid initial next extract]
+    have zero : returns3(buildStages, gen, base, 0, base) { evaluate }
+    exists rel choice seed step split { exact extending_a_progression_by_one_stage zero made }
+    { split { exact starting_the_chain built }
+      { split { exact valid } { split { exact initial } { exact next } } } }
+  }
+  { intro isI gen kit project base diag builder space
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) builder space as [old earlier first advance prev ran lower lowerSeed lowerStep]
+    cases builder lower as [rel choice seed step made built valid initial next extract]
+    exists rel choice seed step split { exact extending_a_progression_by_one_stage prev made }
+    { split { exact extending_the_chain ran built }
+      { split { exact valid } { split { exact initial } { exact next } } } }
+  }
+qed
+
+theorem a_builder_produces_a_chain_with_an_iterator_at_each_link :
+  forall gen kit project r d. buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
+    -> familyChain(chainOf(gen, r), entriesOf(kit, d), project)
+proof
+  intro gen kit project r d builder space i isI
+  cases (building_families_over_families[i] isI) builder space as [s e p h rel entry valid initial step]
+  cases builder valid as [t other a b made built ready seed next maps]
+  have higher := extending_a_progression_by_one_stage rel made
+  exists s e p h t split { evaluate } { split { evaluate } { split { exact valid }
+    { split { exact initial } { split { exact step } { split { evaluate } { exact maps } } } }
+  } }
+qed
+
+def diagonalOfEntry = fun ks i -> case ks i of { e :: p :: h -> e }
+def seedOfEntry = fun ks i -> case ks i of { e :: p :: h -> p }
+
+notation entryDiags(ks) := Clo [ks] code[i, ks](diagonalOfEntry ks i)
+notation entrySeeds(ks) := Clo [ks] code[i, ks](seedOfEntry ks i)
+
+theorem a_chain_gives_indexed_spaces :
+  forall rs ks project. familyChain(rs, ks, project) -> indexedSpaces(rs, entryDiags(ks))
+proof
+  intro rs ks project chain i isI
+  cases chain[i] isI as [s e p h t made built valid initial step higher maps]
+  cases built as [cost ran] symex ran depth 1
+  exists s e split { exact made } { split { evaluate } { exact valid } }
+qed
+
+theorem the_chain_of_seeds_inhabits_the_product :
+  forall rs ks project. familyChain(rs, ks, project) -> realizesAt(productRel(rs), entrySeeds(ks))
+proof
+  intro rs ks project chain
+  apply related_components_give_related_families (each_space_supplies_its_relation (a_chain_gives_indexed_spaces chain))
+  intro i r isI generated
+  cases chain[i] isI as [s e p h t made built valid initial step higher maps]
+  rewrite (evaluates_one_value generated made)
+  cases built as [cost ran] symex ran depth 1
+  exists p p p split { evaluate } { split { evaluate } { split { evaluate } { exact initial } } }
+qed
+
+def bottomIterator = fun project ops -> project (ops 0)
+notation projectFirst(project) := Clo [project] code[ops, project](bottomIterator project ops)
+
+theorem projecting_a_chain :
+  forall project a x y. returns1(a, 0, x) -> returns1(project, x, y) -> returns1(projectFirst(project), a, y)
+proof
+  intro project a x y made ran
+  cases made as [cost call] symex call depth 1
+  cases ran as [fuel body] symex body depth 1 evaluate
+qed
+
+theorem a_chain_exposes_its_bottom_iterator :
+  forall gen kit project r d. buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
+    -> realizesAt(arrowRel(productRel(chainOf(gen, r)), endos(endos(r))), projectFirst(project))
+proof
+  intro gen kit project r d builder space
+  cases space as [formed closure]
+  have chain := a_builder_produces_a_chain_with_an_iterator_at_each_link builder space
+  have valid := each_space_supplies_its_relation (a_chain_gives_indexed_spaces chain)
+  have up := the_arrow_of_two_relations_is_a_relation formed formed
+  have high := the_arrow_of_two_relations_is_a_relation up up
+  apply programs_preserving_related_inputs_are_related (the_product_of_relations_is_a_relation valid) high
+  intro f g h args
+  cases builder space as [s e p next made built good initial step maps]
+  have base : returns1(chainOf(gen, r), 0, s) { cases made as [cost run] symex run depth 1 evaluate }
+  cases (related_families_have_related_components valid args) first_tick base
+    as [lowA lowB lowC one two three inputs]
+  cases (applying_related_programs high maps) inputs as [topA topB topC first second third results]
+  exists topA topB topC split { exact projecting_a_chain one first }
+  { split { exact projecting_a_chain two second } { split { exact projecting_a_chain three third } { exact results } } }
+qed
