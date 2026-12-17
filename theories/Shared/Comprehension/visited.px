@@ -1,0 +1,21 @@
+import cuttrace
+import ../Ordinals/stairrank
+
+theorem visits_follow_every_successful_matrix_walk :
+  forall path f z w. visits(f, z) -> returns2(matrixWalk, z, path, w) -> visits(f, w)
+proof
+  intro path induction path as n more ihN ih
+  { intro f z w here ran
+    cases ran as [m run] symex run depth 16 opaque matrixStep matrixWalk isNumber exact here }
+  { intro f z w here ran
+    cases ran as [m run] symex run depth 19 opaque matrixStep matrixWalk isNumber
+    find Eval fuelV [more, childV, matrixWalk] bodyV w as rest
+    have number : tick(n) { evaluate }
+    have edge : returns1(matrixStep, z :: n, [childV]) { evaluate }
+    have post : returns2(matrixWalk, childV, more, w) { evaluate }
+    cases (visits_are_hereditary here)[n] number as [endpoint cut child]
+    { have none : returns1(matrixStep, z :: n, Nil) { exists endpoint exact h }
+      have impossible := evaluates_one_value edge none contradiction }
+    { cases evaluates_one_value cut edge as [samePath endPath] rewrite samePath in child
+      exact ih[f, childV, w] child post } }
+qed

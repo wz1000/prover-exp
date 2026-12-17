@@ -1,0 +1,119 @@
+import thirdseed
+
+def rec visitMatrix = fun f arg ->
+  case arg of
+    { path :: x :: z -> case path of
+        { n :: more -> if isNumber n then case matrixStep (z :: n) of
+            { Nil -> Nil ; [w] -> visitMatrix f (more :: x :: w) }
+          else Nil
+        ; _ -> f (x :: z) } }
+
+define visits(f, z) := forall path x. exists v. returns2(visitMatrix, f, path :: x :: z, v)
+define visitsChildren(f, z) := forall n. tick(n) ->
+  returns1(matrixStep, z :: n, Nil)
+    \/ (exists w. returns1(matrixStep, z :: n, [w]) /\ visits(f, w))
+
+theorem a_visit_without_a_cut :
+  forall f z. visits(f, z) -> forall x. stopsAt(f, x :: z)
+proof
+  intro f z here x cases here[Nil, x] as [v m run]
+  symex run depth 13 exists v evaluate
+qed
+
+theorem a_visit_takes_a_real_step :
+  forall f z n more x v. returns2(visitMatrix, f, (n :: more) :: x :: z, v) -> tick(n) ->
+    returns1(matrixStep, z :: n, Nil)
+      \/ (exists w. returns1(matrixStep, z :: n, [w]) /\ returns2(visitMatrix, f, more :: x :: w, v))
+proof
+  intro f z n more x v ran cases ran as [m run]
+  symex run depth 23 opaque isNumber matrixStep visitMatrix
+  { intro number left evaluate }
+  { intro number right find Eval fuelV [more :: x :: wV, f, visitMatrix] bodyV v as call
+    exists wV split { evaluate } { evaluate } }
+  { find not (flag = True) as no
+    have test : returns1(isNumber, n, flag) { evaluate }
+    intro number exfalso exact no (evaluates_one_value test number) }
+qed
+
+theorem visits_are_hereditary :
+  forall f z. visits(f, z) -> visitsChildren(f, z)
+proof
+  intro f z here n number
+  cases here[[n], Nil] as [v ran]
+  cases a_visit_takes_a_real_step ran number as [w cut other]
+  { left exists w exact h }
+  { right exists w split { exact cut }
+    { intro path x cases here[n :: path, x] as [u actual]
+      cases a_visit_takes_a_real_step actual number as [r branch followed]
+      { have empty : returns1(matrixStep, z :: n, Nil) { exists r exact h }
+        have impossible := evaluates_one_value cut empty contradiction }
+      { cases evaluates_one_value branch cut as [same end] rewrite same in followed
+        exists u exact followed } } }
+qed
+
+theorem extending_the_visits :
+  forall f z. visitsChildren(f, z) -> (forall x. stopsAt(f, x :: z)) -> visits(f, z)
+proof
+  intro f z children now path x
+  cases a_tree_is_a_pair_or_not[path] as [n more shape]
+  { rewrite shape cases isNumber_always_returns[n] as [flag tested]
+    by_cases flag = True as yes
+    { rewrite yes in tested
+      cases children[n] tested as [w edge rest]
+      { exists Nil evaluate }
+      { cases rest[more, x] as [v ran] exists v evaluate } }
+    { exists Nil evaluate } }
+  { cases now[x] as [u m run] symex run depth 1 exists u evaluate }
+qed
+
+notation probe(f) := Clo [f] code[arg, f](visitMatrix f arg)
+notation visitClass(f) := forEach(forEach(domainOf(probe(f))))
+
+theorem reading_the_visit_class :
+  forall t f z. tableLaws(t) ->
+    (belongs(t, visitClass(f), z) -> visits(f, z))
+    /\ (visits(f, z) -> belongs(t, visitClass(f), z))
+proof
+  intro t f z laws cases laws as [logic project]
+  let test := domainOf(probe(f))
+  cases universal_over_a_class[t, forEach(test), z] laws as [out back]
+  split
+  { intro hit path x
+    cases universal_over_a_class[t, test, x :: z] laws as [get put]
+    cases a_class_of_returning_inputs[t, 0, probe(f), path :: x :: z, Nil] logic as [read write]
+    cases read ((get ((out hit)[x]))[path]) as [v m run]
+    exists v symex run depth 1 symex run1 depth 1 symex run2 depth 1 evaluate }
+  { intro here apply back intro x
+    cases universal_over_a_class[t, test, x :: z] laws as [get put]
+    apply put intro path
+    cases a_class_of_returning_inputs[t, 0, probe(f), path :: x :: z, Nil] logic as [read write]
+    cases here[path, x] as [v ran] apply write exists v evaluate }
+qed
+
+define visitStep(f) := forall z. visitsChildren(f, z) -> forall x. stopsAt(f, x :: z)
+
+theorem visitation_is_progressive :
+  forall t f. tableLaws(t) -> visitStep(f) -> matrixProgress(t, visitClass(f))
+proof
+  intro t f laws step z each
+  cases reading_the_visit_class[t, f, z] laws as [get put]
+  have children : visitsChildren(f, z) {
+    intro n number cases each[n] number as [w cut inside]
+    { left exists w exact h }
+    { cases reading_the_visit_class[t, f, w] laws as [out back]
+      right exists w split { exact cut } { exact out inside } } }
+  exact put (extending_the_visits children (step[z] children))
+qed
+
+theorem totality_along_every_path_from_the_third_seed :
+  comprehension() -> forall f. visitStep(f) -> visits(f, threeRowSeed())
+    /\ (forall g k z. depicts(g, k, z) -> visits(f, z))
+proof
+  intro model f step cases model as [t classical laws]
+  have progress := visitation_is_progressive laws step
+  split
+  { cases reading_the_visit_class[t, f, threeRowSeed()] laws as [get put]
+    exact get (induction_at_the_third_seed classical laws progress) }
+  { intro g k z state cases reading_the_visit_class[t, f, z] laws as [get put]
+    exact get ((induction_on_printed_matrices classical laws progress)[g, k, z] state) }
+qed

@@ -404,9 +404,15 @@ tests =
             "induction_at_the_third_seed"
         , rests theories "theories/Shared/Comprehension/thirdseed.px"
             "recursion_through_the_third_seed"
+        , rests theories "theories/Shared/Comprehension/cuttrace.px"
+            "totality_along_every_path_from_the_third_seed"
+        , rests theories "theories/Shared/Comprehension/visited.px"
+            "visits_follow_every_successful_matrix_walk"
         , testCase "graft induction replays" $
             mapM_ (\name -> theories ("theories/Shared/Comprehension/" ++ name ++ ".px") >>= replay)
-              ["grantquery", "graftinduction", "graftclosure", "graftroot", "grafttotal", "graftmatrix", "thirdseed"]
+              [ "grantquery", "graftinduction", "graftclosure", "graftroot", "grafttotal"
+              , "graftmatrix", "thirdseed", "cuttrace", "visited"
+              ]
         , testCase "graph and matrix recursion use exactly the Agda premise" $ do
             queries <- theories "theories/Shared/Comprehension/queries.px"
             replay queries
