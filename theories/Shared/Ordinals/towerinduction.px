@@ -1,0 +1,16 @@
+level 1
+
+import towers
+import inductionhigh
+
+define towerInduction(n) := forall m l.
+  returns2(phiTowerOf, [isOrdinal, precedes], n, [m, l]) -> inductionAlongHigh(m, l)
+
+theorem the_empty_tower_has_induction : towerInduction(0)
+proof
+  intro m l made
+  have computed : returns2(phiTowerOf, [isOrdinal, precedes], 0, [isOrdinal, precedes]) { evaluate }
+  cases evaluates_one_value made computed as [domain order]
+  rewrite domain rewrite order
+  exact induction_along_the_notations_below_epsilon_zero_at_level_one
+qed

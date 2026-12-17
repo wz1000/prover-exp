@@ -1080,6 +1080,8 @@ tests =
             "every_nil_tree_occurs_after_every_position"
         , rests theories "theories/Shared/BusyBeaver/rankrecursion.px"
             "induction_yields_a_rank_extension"
+        , rests theories "theories/Shared/BusyBeaver/gammaranks.px"
+            "the_second_veblen_tower_gives_a_rank_extension"
         , testCase "rank tower representation replays" $
             theories "theories/Shared/BusyBeaver/rankpredicate.px" >>= replay
         , rests theories "theories/Shared/BusyBeaver/powerclock.px"
@@ -1657,6 +1659,8 @@ tests =
             "theories/Shared/Ordinals/sumsalong.px"
             "a_sum_along_a_linear_order_of_linear_orders_is_linear"
         , rests theories "theories/Shared/Ordinals/towers.px" "the_tower_of_height_two_over_omega_is_inductive"
+        , rests theories "theories/Shared/Ordinals/towerinduction.px" "the_empty_tower_has_induction"
+        , rests theories "theories/Shared/Ordinals/towerstep.px" "trading_one_level_for_one_more_tower_step"
         , rests theories "theories/Shared/Types/typeshigh.px" "what_says_the_everywhere_type_at_level_one"
         , rests theories "theories/Shared/Ordinals/phihigher.px" "induction_gives_induction_a_level_down"
         , restsAt 3 "theories/Shared/Ordinals/phihigher.px" "induction_gives_induction_a_level_down@3"

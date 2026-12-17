@@ -1,0 +1,34 @@
+import rankrecursion
+import ../Ordinals/towerstep
+import ../Ordinals/towerstep at 3
+
+def gammaRanks = fun h -> rankOfOrder (phiTowerOf [isOrdinal, precedes] h)
+
+define gammaBlock(h) := exists v. returns1(gammaRanks, h, v) /\ rankExtension(v)
+
+theorem a_tower_with_induction_supplies_a_rank_extension :
+  forall h. towerInduction(h) -> gammaBlock(h)
+proof
+  intro h inductive
+  cases every_tower_over_the_notations_below_epsilon_zero_is_a_linear_order[h]
+    as [m l made order linear]
+  cases induction_yields_a_rank_extension order (inductive made) as [built valid]
+  exists blockOf(m, l) split { evaluate } { exact valid }
+qed
+
+theorem the_tower_over_epsilon_zero_gives_a_rank_extension : gammaBlock(0)
+proof
+  exact a_tower_with_induction_supplies_a_rank_extension the_empty_tower_has_induction
+qed
+
+theorem the_first_veblen_tower_gives_a_rank_extension : gammaBlock(1)
+proof
+  exact a_tower_with_induction_supplies_a_rank_extension
+    (trading_one_level_for_one_more_tower_step the_empty_tower_has_induction@2)
+qed
+
+theorem the_second_veblen_tower_gives_a_rank_extension : gammaBlock(2)
+proof
+  have first := trading_one_level_for_one_more_tower_step@3 the_empty_tower_has_induction@3
+  exact a_tower_with_induction_supplies_a_rank_extension (trading_one_level_for_one_more_tower_step first)
+qed

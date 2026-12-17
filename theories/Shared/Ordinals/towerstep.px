@@ -1,0 +1,17 @@
+level 2
+
+import towerinduction
+import towerinduction at 2
+import phihigher
+
+theorem trading_one_level_for_one_more_tower_step :
+  forall n. towerInduction@2(n) -> towerInduction(S :: n)
+proof
+  intro n prior m l made
+  cases every_tower_over_the_notations_below_epsilon_zero_is_a_linear_order[n]
+    as [base compare computed ordered linear]
+  cases evaluates_one_value made (a_tower_one_higher_is_the_terms_over_it computed) as [domain order]
+  rewrite domain rewrite order
+  exact induction_along_the_indices_gives_induction_a_level_down_along_the_terms
+    ordered linear (prior computed)
+qed
