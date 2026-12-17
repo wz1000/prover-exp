@@ -331,8 +331,9 @@ these blocks at level one and promote the operations at all
 finite orders. Their diagonal reaches $\varphi_{\varepsilon_\omega}(0)$.
 The [Gamma clock](GAMMA-CLOCK.md) turns induction along a Veblen
 order into a rank extension. Each fixed height has a proof schema.
-Its diagonal reaches $\Gamma_0$ externally, with a uniform premise
-still open in PX. The corresponding binary state counts remain open.
+Its diagonal reaches $\Gamma_0$ externally. A [uniform PX proof](../theories/Shared/BusyBeaver/gammauniform.px)
+now gives the comparison assuming a table naming the level-one
+predicates. The corresponding binary state counts remain open.
 
 [Class comprehension](COMPREHENSION.md) takes a separate approach to
 strengthening the termination proofs. A new explicit premise lets PX

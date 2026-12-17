@@ -9,7 +9,7 @@ first graph was accessible. Either answer may enable the edge. Repeat
 this at every finite stage. Can a single PX proof handle them all?
 
 There is an experiment with one extra premise, `comprehension()`.
-The last [PX theorem](../theories/Shared/Comprehension/queries.px)
+The [graph theorem](../theories/Shared/Comprehension/queries.px)
 gives one program which builds one finite name $H$ for this whole
 sequence. Membership of $(i,x)$ in $H$ says that $x$ is in the
 accessible part at stage $i$. PX proves the defining equation and
@@ -29,7 +29,10 @@ answers to arbitrary self-membership questions by halting is impossible.
 | Either answer to a previous accessibility question can select an arbitrary partial edge program. | Internal PX from `comprehension()`, which includes excluded middle for entries. No hypotheses on those programs. |
 | The exact premise has a model. Accepted totality proofs with the premise give ordinary base-checker certificates at each input. | Safe Agda, with an explicit excluded-middle parameter. Covers both base and Markov bundles. |
 | No monotone signed definition preserving separation can cover all the table's self-queries. | Internal PX. Applying this to the particular raw PX membership operator is a paper argument below. |
-| Encoding iterated hyperjumps, interpreting second-order arithmetic and separating arithmetic strength from ordinary PX. | Paper arguments. We have no checked translation of the second-order calculus or the matrix notation system. |
+| Induction for named classes through every finite Veblen tower, including the class of terminating inputs. | [Internal PX](../theories/Shared/Comprehension/towers.px) under the original premise. |
+| The uniform Gamma clock comparison. | [Internal PX](../theories/Shared/BusyBeaver/gammauniform.px) under a different, stratified premise, validated in [safe Agda](../agda/Shared/Comprehension/Relative.agda) with excluded middle. |
+| Accessibility for the actual matrix program through the two-row seed. | [Internal PX](../theories/Shared/Comprehension/matrices.px) from the table equations and the [ordinary descent proof](../theories/Shared/Ordinals/twoseed.px). |
+| Encoding iterated hyperjumps, interpreting second-order arithmetic and separating arithmetic strength from ordinary PX. | Paper arguments. We have no checked translation of the second-order calculus or of the full matrix system. |
 
 ## One extra kind of quantification
 
@@ -416,15 +419,50 @@ a matching upper bound or the minimal number of projections.
 
 ## Consequences for the clocks
 
-The [Gamma construction](GAMMA-CLOCK.md) stays in the ordinary
-theory. Its proof at each fixed height uses a new universe level.
-The uniform height theorem is still a premise of its diagonal. The
-present extension gives a different way of proving *arithmetic*
-termination statements. One can try to represent the recursion
-graphs for the generated clocks, prove accessibility of their roots,
-then use the domain-of-termination argument. Translating the
-level-dependent PX type predicate `rankExtension` as if it were
-already an arithmetic graph would skip a real proof obligation.
+The [Gamma construction](GAMMA-CLOCK.md#one-proof-at-all-heights)
+gives a way to see exactly which predicates we need. For the ordinary
+table, PX can build a name for the accessible part of any order.
+Its closure under Veblen terms is a theorem in the same table. The
+class of inputs on which a program returns has a name too. This
+suffices to justify recursion on each tower, uniformly in the height.
+
+The clock's induction predicate says something stronger. The result
+of a recursive call must preserve an entire family of relations on
+programs. Its PX proof uses level-one type membership. To run the
+same induction with this predicate we use
+[`relativeComprehension()`](../theories/Shared/Comprehension/lower.px).
+It asks for a type $t$ at level two satisfying the same arithmetic
+and projection equations there, and for every program $f$ a name
+$a$ such that
+
+$$
+ E_2(a,x)\quad\longleftrightarrow\quad
+ \exists u.\ f(x)\Downarrow u\ \land\ \mathrm{Refl}\in_1 u.
+$$
+
+This covers partial programs and malformed results. The formula
+does not require a decision procedure for the right side, excluded
+middle for table entries, or any hypothesis about ordinals. It is
+a different premise from the level-zero table. We have no derivation
+of this naming principle from that table.
+
+In the [relative model](../agda/Shared/Comprehension/Relative.agda)
+the self-returning intersection first acquires its assigned PER at
+level two. Below it, membership is definitionally identical to
+ordinary membership. Agda checks this by reflexivity. So we can
+interpret a name `Lower :: f` by the right side above **before**
+we construct the new table. The [cumulativity proof](../agda/Shared/Semantics/Types.agda)
+uses the fact that once active the assigned PER persists unchanged.
+Allowing names for predicates on the table's own level would instead
+admit the diagonal self-query described above.
+
+The [export](../agda/Shared/Agreement/Relative.agda) is the antecedent
+of the actual uniform clock theorem. The test also checks that the
+all-tree wrapper proves exactly the corresponding totality implication.
+Both soundness modules instantiate their bundle and pointwise theorems
+as `Higher`. This verifies the model and a general certificate theorem
+in Agda, with the same classical parameter. The concrete derivations
+are checked and replayed by the Haskell PX kernel.
 
 The [Lean comparison with BM4](https://github.com/apgoucher/z2_eq_bm4)
 identifies the supremum of the recursive well-order types certified
@@ -436,12 +474,22 @@ presentations and the particular descent program in
 [the matrix experiment](MATRIX-PROGRESSION.md). Even an equality
 of order types supplies no executable simulation on a specific input.
 
-A concrete next target is a fixed-height matrix cut relation on
-canonical codes. Give its one-step simulation, put its recursive
-calls inside the accessible class, and prove that its seed is in
-that class. The last obligation is where the stronger theory must
-do work. The construction here neither discharges matrix soundness
-for all heights nor gives a smaller binary machine.
+The [matrix class](../theories/Shared/Comprehension/matrices.px)
+uses vertices $(i,z)$, with $z$ the raw matrix. A child $(n,w)$
+records the numerical choice $n$ that produced $w$. The incoming
+label $i$ has no effect on the next step. This makes edge recognition
+one evaluation of `matrixStep`, with no search over copy counts.
+Taking the universal quantifier over arrival labels and pulling back
+along `forestMatrix` gives a named class on the forest order.
+[Exact descent](MATRIX-PROGRESSION.md#reading-a-forest-as-one-row)
+then puts every represented matrix in the accessible part.
+
+The full limit belongs to this class exactly if every seed does.
+The remaining premise of `only_heights_three_and_above_remain` is
+uniform accessibility at heights $n+3$ for every numeral $n$.
+The one-row proof cannot handle a copy that increases lower entries.
+That is the first obstacle at height three. No universal descent
+result or binary size improvement follows yet.
 
 ## Rechecking
 

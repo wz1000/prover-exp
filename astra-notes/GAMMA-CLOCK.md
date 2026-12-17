@@ -27,7 +27,9 @@ larger index than the [previous benchmark](RANK-TOWERS.md#where-this-sits-in-the
 whose index lies strictly between $\gamma_1$ and $\gamma_2$.
 The earlier construction gave a uniform theorem about its numerical
 diagonal. The new one reaches higher indices at fixed heights.
-A single PX proof covering its whole diagonal is open.
+There is now also a [single PX proof](../theories/Shared/BusyBeaver/gammauniform.px)
+for all heights at once, assuming relative comprehension. The table
+is used only in the proof. The three programs are unchanged.
 
 ## How to turn an order into a block
 
@@ -166,7 +168,7 @@ gives three uses of the result.
    $\Gamma_0$. For the single universally quantified theorem the
    checked premise is `everyGammaBlock()`, namely
    $\forall h.\ \texttt{tick}(h)\to\texttt{gammaBlock}(h)$.
-   Uniform tower induction would suffice.
+   The uniform induction theorem below supplies that premise.
 3. `afterGamma` first takes `sumRanks gammaRanks` and then adds
    $\ell$ jumps. The same universal premise suffices. Externally,
    the sum has length $\sum_{h<\omega}\gamma_h=\Gamma_0$, giving
@@ -174,11 +176,58 @@ gives three uses of the result.
    again $\Gamma_0$. Its first row uses the empty prefix, whereas
    the numerical diagonal starts with the entire height-zero block.
 
-In the intended semantics the standard numerals exhaust `tick`,
-so the fixed-height proofs at every standard height justify the
-universal premise externally. We have no internal derivation of
-that premise and no proof that one is impossible. The construction
-uses the existing kernel and shared theories.
+## One proof at all heights
+
+The obstacle in the fixed-height proof is that the induction
+hypothesis itself has to become a proposition at the next level.
+Instead take a table in which the accessible part of **any** coded
+order has a name. Write $A_L$ for the accessible part of the order
+$L$. Being accessible means that every predecessor has already
+been admitted by the least class closed under this rule. PX gives
+[induction there](../theories/Shared/Comprehension/wellfounded.px)
+for each named predicate, including predicates using $A_L$.
+
+Here is the key [Veblen step](../theories/Shared/Comprehension/phi.px).
+Let $V$ be the Veblen terms with indices in $L$. For an index $a$
+prove that whenever $x$ is accessible in $V$, so is the singleton
+term $[\varphi_a(x)]$, provided it is in normal form. **This whole
+assertion about $a$ has a name in the same table.** Induct on $a$
+and then on accessible $x$. To admit a smaller principal term
+$\varphi_b(y)$ there are three cases.
+
+* If $b<a$, the argument $y$ is below the target. Descend through
+  its syntax to establish accessibility and use the index hypothesis.
+* If $b=a$, use the argument hypothesis at $y<x$.
+* If $a<b$, the smaller principal is itself below $x$. Accessibility
+  passes to predecessors.
+
+The structural descent in the first case is what prevents a circle.
+The [principal-term lemma](../theories/Shared/Comprehension/principal.px)
+uses induction on a candidate smaller list. A separate
+[prefix lemma](../theories/Shared/Comprehension/prefix.px) admits a
+valid sum from an accessible leading singleton and accessible tail.
+Induction on the height now takes us from the known $\varepsilon_0$
+base through every finite tower, using just one table.
+
+There are two different applications.
+
+* With the original [comprehension](COMPREHENSION.md) premise,
+  [uniform recursion](../theories/Shared/Comprehension/towers.px)
+  applies to the named class of inputs on which a program halts.
+* For the clock we need induction for a level-one predicate about
+  rank extensions. [Relative comprehension](../theories/Shared/Comprehension/lower.px)
+  gives a name in a level-two table to every level-one family.
+  Pulling induction back along these names gives
+  `forall n. towerInduction(n)`. The [clock proof](../theories/Shared/BusyBeaver/gammauniform.px)
+  derives every block, the simultaneous comparison at every numeral,
+  and compilation after their sum. Its total wrapper returns zero on
+  nonnumerals.
+
+The [Agda model](../agda/Shared/Comprehension/Relative.agda) validates
+the exact extra premise given excluded middle. The PX result is an
+implication. Deriving the uniform comparison in ordinary PX without
+the table remains open. The interpretation of the benchmark index
+as $\Gamma_0$ is still external.
 
 ## Checks and limits
 
