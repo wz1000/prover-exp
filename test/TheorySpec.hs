@@ -1044,6 +1044,22 @@ tests =
             forM_ ["epsilonBound", "nestedBound"] $ \name -> run name (numeral 1) @?= Right (numeral 3)
             forM_ ["epsilonClock", "epsilonSearch", "nestedClock", "nestedSearch"] $ \name ->
               run name Zero @?= Right (numeral 14)
+        , testCase "counting promotions gives finite power towers" $ do
+            driver <- theories "theories/Shared/BusyBeaver/reflectionepsilon.px"
+            let call = Recheck.answer budget
+                program name = driver.context.globals Map.! name
+                bump = Clo Nil $ CLam (CPair (CVar Zero) (CQuote Nil)) $
+                  CApp (CQuote (program "firstScore")) (CApp (CVar (Succ Zero)) (CVar Zero))
+                count m k n = do
+                  run <- call (program "runTower") (numeral m :. numeral k)
+                  f <- call run (bump :. identity)
+                  call f (numeral n)
+                examples =
+                  [ (0, 0, 2, 1), (0, 1, 2, 2), (0, 2, 2, 4), (0, 3, 2, 16)
+                  , (0, 2, 3, 27), (1, 1, 2, 4), (1, 2, 2, 256), (2, 1, 2, 256)
+                  ]
+            forM_ examples $ \(m, k, n, calls) ->
+              assertEqual (show (m, k, n)) (Right (numeral (n + calls))) (count m k n)
         , testCase "the diagonal can itself start a progression" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectionlimit.px"
             let call = Recheck.answer budget
