@@ -1,0 +1,48 @@
+import twoseed
+
+def forestMatrix = fun a ->
+  if a == ForestLimit then [[1, 1], [0, 0]]
+  else let p = writeDepths a 0 Nil in trimMatrix (matrixHeight p) p
+
+theorem every_forest_is_represented :
+  forall a. returns1(isForest, a, True) -> exists z. matrixAt(a, z)
+proof
+  intro a valid
+  by_cases a = ForestLimit as top
+  { exists twoRowSeed() left split { exact top } { reflexivity } }
+  { cases every_forest_has_a_matrix[a] as [z made]
+    exists z right split
+    { cases valid as [fuel ran] symex ran depth 5 opaque isOrdinal evaluate }
+    { exact made } }
+qed
+
+theorem the_forest_matrix_is_computable :
+  forall a z. matrixAt(a, z) -> returns1(isForest, a, True) /\ returns1(forestMatrix, a, z)
+proof
+  intro a z state
+  cases state as [top seed]
+  { rewrite top rewrite seed split { evaluate } { evaluate } }
+  { have proper := no_ordinal_is_the_two_row_seed top
+    cases seed as [p printed height rows trim]
+    split { exact an_ordinal_is_a_forest top } { evaluate } }
+qed
+
+theorem the_first_two_seeds_are_in_the_descent :
+  matrixAt([[Nil]], [[1], [0]]) /\ matrixAt(ForestLimit, twoRowSeed())
+proof
+  split
+  { right split { evaluate }
+    { exists [[1], [0]] split { evaluate } { exists 1 split { evaluate } { evaluate } } } }
+  { left split { reflexivity } { reflexivity } }
+qed
+
+theorem matching_a_specific_forest_child :
+  forall a z n b. matrixAt(a, z) -> tick(n) -> returns1(forestCut, a :: n, [b]) ->
+    exists w. matrixAt(b, w) /\ returns1(matrixStep, z :: n, [w])
+proof
+  intro a z n b state isN given
+  cases matrix_descent_through_the_two_row_seed state isN as [c w lt child edge actual]
+  { have impossible := evaluates_one_value given c contradiction }
+  { cases evaluates_one_value given edge as [same rest]
+    rewrite same exists w split { exact child } { exact actual } }
+qed

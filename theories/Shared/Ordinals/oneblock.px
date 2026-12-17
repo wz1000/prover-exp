@@ -1,0 +1,84 @@
+import oneprofile
+
+define oneBlock(h, base, i, ps, acc, v) :=
+  evaluates(Nil, App (App (App (App (App (App (Quote matrixBlock)
+    (Quote ([h] :: base))) (Quote i)) (Quote 0)) (Quote [S :: h])) (Quote ps)) (Quote acc), v)
+
+define blockState(h, base, i, acc, path, p, v) :=
+  exists ps. profiled(p, ps) /\ parentPath(ps, S :: h, path) /\ oneBlock(h, base, i, ps, acc, v)
+
+theorem a_deeper_column_extends_the_copied_block :
+  forall h base i acc path p v d. tick(h) -> tick(d) -> before(h, d) ->
+    blockState(h, base, i, acc, path, p, v) ->
+    blockState(h, base, i, acc, path, [d] :: p, [d] :: v)
+proof
+  intro h base i acc path p v d isH isD deeper state
+  cases state as [ps ready found copied]
+  cases ready as [ran all empty]
+  cases all[d] as [anc prior]
+  cases a_deeper_column_is_skipped isH isD deeper as [w tested no]
+  have different : not (([d] :: p) = ([h] :: base)) {
+    intro same cases same as [sameCol sameP]
+    rewrite sameCol in deeper exact no_tick_precedes_itself isH deeper
+  }
+  exists (oneProfile(p, d, anc) :: ps)
+  split { exact adding_a_one_row_profile ready prior }
+  { split { evaluate } { evaluate } }
+qed
+
+theorem a_subforest_copies_unchanged :
+  forall a h d base i acc path p v q w. tick(h) -> tick(d) -> before(h, d) ->
+    blockState(h, base, i, acc, path, p, v) ->
+    writes(a, d, p, q) -> writes(a, d, v, w) ->
+    blockState(h, base, i, acc, path, q, w)
+proof
+  intro a induction a as x xs ihX ih
+  { intro h d base i acc path p v q w isH isD deeper state
+    have first : writes(a, d, p, p) { evaluate }
+    have second : writes(a, d, v, v) { evaluate }
+    intro made done
+    rewrite (evaluates_one_value made first) rewrite (evaluates_one_value done second)
+    exact state }
+  { intro h d base i acc path p v q w isH isD deeper state made done
+    cases splitting_a_forest_printout made as [r start finish]
+    cases splitting_a_forest_printout done as [s from to]
+    have more := a_deeper_column_extends_the_copied_block isH isD deeper state
+    have lower := ticks_chain (next_tick isD) isH isD deeper (before_next isD)
+    have middle := ihX[h, S :: d, base, i, acc, path, [d] :: p, [d] :: v, r, s]
+      isH (next_tick isD) lower more start from
+    exact ih[h, d, base, i, acc, path, r, s, q, w] isH isD deeper middle finish to }
+qed
+
+theorem the_parent_starts_the_copied_block :
+  forall h p ps i acc path. tick(h) -> profiled(p, ps) -> parentPath(ps, h, path) ->
+    blockState(h, p, i, acc, oneProfile(p, h, path) :: path, [h] :: p, [h] :: acc)
+proof
+  intro h p ps i acc path isH ready found
+  have smaller := before_next isH
+  exists (oneProfile(p, h, path) :: ps)
+  split { exact adding_a_one_row_profile ready found }
+  { split { evaluate } { evaluate } }
+qed
+
+define repeatsBlock(a, h, p, qs) := forall i acc w.
+  writes(a, S :: h, [h] :: acc, w) -> oneBlock(h, p, i, qs, acc, w)
+
+theorem locating_the_parent_of_the_final_leaf :
+  forall h p ps a q. tick(h) -> profiled(p, ps) -> writes(a, S :: h, [h] :: p, q) ->
+    exists qs path. profiled(q, qs) /\ parentPath(qs, S :: h, oneProfile(p, h, path) :: path)
+      /\ repeatsBlock(a, h, p, qs)
+proof
+  intro h p ps a q isH ready made
+  cases ready as [ran all empty]
+  cases all[h] as [path found]
+  have initial := the_parent_starts_the_copied_block[h, p, ps, 0, p, path] isH ready found
+  cases a_subforest_copies_unchanged isH (next_tick isH) (before_next isH) initial made made
+    as [qs done parent copied]
+  exists qs path split { exact done } { split { exact parent }
+    { intro i acc w out
+      have base := the_parent_starts_the_copied_block[h, p, ps, i, acc, path] isH ready found
+      cases a_subforest_copies_unchanged isH (next_tick isH) (before_next isH) base made out
+        as [rs finished same result]
+      cases finished as [other total nil] cases done as [computed full lack]
+      rewrite (evaluates_one_value other computed) in result exact result } }
+qed

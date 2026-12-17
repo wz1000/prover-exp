@@ -1,0 +1,85 @@
+import onetrim
+
+define asMatrix(a, z) := exists p. writes(a, 0, Nil, p) /\ normalized(p, z)
+
+theorem every_forest_has_a_matrix :
+  forall a. exists z. asMatrix(a, z)
+proof
+  intro a cases writing_depths_is_total[a, 0, Nil] as [p made]
+  cases trimming_one_row_is_total (depths_are_one_row no_columns_are_thin made) as [z norm]
+  exists z p split { exact made } { exact norm }
+qed
+
+theorem a_forest_has_only_one_matrix :
+  forall a z w. asMatrix(a, z) -> asMatrix(a, w) -> z = w
+proof
+  intro a z w first second
+  cases first as [p made norm] cases second as [q printed trim]
+  rewrite (evaluates_one_value printed made) in trim exact normalization_is_unique norm trim
+qed
+
+theorem printed_depths_have_profiles :
+  forall a p. writes(a, 0, Nil, p) -> exists ps. profiled(p, ps)
+proof
+  intro a p made
+  cases every_forest_makes_one_row_profiles[a, 0, Nil, Nil] no_columns_have_no_parents as [q ps printed done]
+  rewrite (evaluates_one_value made printed) exists ps exact done
+qed
+
+theorem the_raw_cut_is_the_forest_cut :
+  forall x xs n z. ordinal(x :: xs) -> tick(n) -> asMatrix(x :: xs, z) ->
+    exists b w. returns2(lowered, x :: xs, S :: n, b) /\ asMatrix(b, w)
+      /\ returns1(matrixStep, z :: n, [w])
+proof
+  intro x xs n z valid isN input
+  cases input as [p printed norm]
+  have same : x :: xs = x :: xs { reflexivity }
+  cases (the_last_leaf_determines_the_whole_cut valid first_tick isN no_columns_have_no_parents)[x, xs] same
+    as [b e r v test lower pre post cut]
+  { have first : writes(x :: xs, 0, Nil, [0] :: e) { assumption }
+    have written : writes(b, 0, Nil, e) { evaluate }
+    rewrite (evaluates_one_value printed first) in norm
+    cases printed_depths_have_profiles written as [ps ready]
+    cases deleting_a_root_after_normalization[e, ps, z, n] ready
+      (depths_are_one_row no_columns_are_thin written) norm as [w trimmed raw]
+    exists b w split { evaluate }
+    { split { exists e split { exact written } { exact trimmed } } { exact raw } } }
+  { rewrite (evaluates_one_value printed pre) in norm
+    rewrite (a_positive_depth_keeps_the_row (depths_are_one_row no_columns_are_thin pre) norm)
+    cases trimming_one_row_is_total (depths_are_one_row no_columns_are_thin post) as [w trimmed]
+    cases trimmed as [height rows done]
+    exists b w split { exact lower }
+    { split { exists v split { exact post } { exact trimmed } } { evaluate } } }
+qed
+
+theorem the_empty_forest_is_terminal_as_a_matrix :
+  forall z n. asMatrix(Nil, z) -> returns1(matrixStep, z :: n, Nil)
+proof
+  intro z n input
+  have zero : asMatrix(Nil, Nil) {
+    exists Nil split { evaluate } { exists 0 split { evaluate } { evaluate } }
+  }
+  rewrite (a_forest_has_only_one_matrix input zero) evaluate
+qed
+
+theorem the_one_row_matrix_expansion_strictly_descends :
+  forall a z n. ordinal(a) -> asMatrix(a, z) -> tick(n) ->
+    (returns1(forestCut, a :: n, Nil) /\ returns1(matrixStep, z :: n, Nil))
+    \/ (exists b w. ordinal(b) /\ below(b, a) /\ asMatrix(b, w)
+      /\ returns1(forestCut, a :: n, [b]) /\ returns1(matrixStep, z :: n, [w]))
+proof
+  intro a z n valid input isN
+  cases a_tree_is_a_pair_or_not[a] as [x xs shape]
+  { rewrite shape in valid rewrite shape in input rewrite shape
+    cases the_raw_cut_is_the_forest_cut valid isN input as [b w lower out raw]
+    cases lowering_goes_below[S :: n, x :: xs] valid as [c step isC under]
+    have same : x :: xs = x :: xs { reflexivity }
+    cases under[x, xs] same as [lt bounded]
+    rewrite (evaluates_one_value step lower) in lt
+    rewrite (evaluates_one_value step lower) in isC
+    right exists b w split { exact isC } { split { exact lt } { split { exact out }
+      { split { evaluate } { exact raw } } } } }
+  { have zero := the_only_atomic_ordinal_is_empty valid h
+    rewrite zero in input rewrite zero left
+    split { evaluate } { exact the_empty_forest_is_terminal_as_a_matrix[z, n] input } }
+qed

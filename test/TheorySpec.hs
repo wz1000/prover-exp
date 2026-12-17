@@ -1667,8 +1667,19 @@ tests =
             "ascent_is_checked_separately_at_each_row"
         , rests theories "theories/Shared/Ordinals/matrixseed.px"
             "the_raw_and_forest_seed_agree_up_to_zero_padding"
+        , rests theories "theories/Shared/Ordinals/oneprofile.px" "a_deeper_column_is_skipped"
+        , rests theories "theories/Shared/Ordinals/oneblock.px" "locating_the_parent_of_the_final_leaf"
+        , rests theories "theories/Shared/Ordinals/onecopies.px" "cutting_a_leaf_with_a_parent"
+        , rests theories "theories/Shared/Ordinals/onecut.px" "the_last_leaf_determines_the_whole_cut"
+        , rests theories "theories/Shared/Ordinals/onetrim.px" "deleting_a_root_after_normalization"
+        , rests theories "theories/Shared/Ordinals/onedescent.px" "the_one_row_matrix_expansion_strictly_descends"
+        , rests theories "theories/Shared/Ordinals/twoseed.px" "matrix_descent_through_the_two_row_seed"
+        , rests theories "theories/Shared/Ordinals/forestmatrix.px" "matching_a_specific_forest_child"
+        , testCase "raw matrix descent replays" $
+            mapM_ (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px") >>= replay)
+              ["oneprofile", "oneblock", "onecopies", "onecut", "onetrim", "onedescent", "twoseed", "forestmatrix"]
         , testCase "raw BM4 and forest cuts agree through six nodes" $ do
-            driver <- theories "theories/Shared/Ordinals/matrixseed.px"
+            driver <- theories "theories/Shared/Ordinals/forestmatrix.px"
             let cut name a n = Recheck.answer budget (driver.context.globals Map.! name) (a :. numeral n)
                 forests :: Int -> [Tree]
                 forests 0 = [Nil]
@@ -1678,13 +1689,15 @@ tests =
                 columns a =
                   let ds = reverse (preorder 0 a)
                    in if all (== 0) ds then list (map (const Nil) ds) else list [list [numeral d] | d <- ds]
-            forM_ (concatMap forests [0 .. 6]) $ \a ->
+            forM_ (concatMap forests [0 .. 6]) $ \a -> do
+              Recheck.answer budget (driver.context.globals Map.! "forestMatrix") a @?= Right (columns a)
               forM_ [0 .. 3] $ \n -> do
                 expected <- case cut "forestCut" a n of
                   Right Nil -> pure Nil
                   Right (b :. Nil) -> pure (list [columns b])
                   other -> assertFailure (show other)
                 assertEqual (show (a, n)) (Right expected) (cut "matrixCut" (columns a) n)
+                assertEqual (show (a, n)) (Right expected) (cut "matrixStep" (columns a) n)
         , rests theories "theories/Shared/Ordinals/matrixlimit.px"
             "the_matrix_limit_at_seven_is_the_eight_row_seed"
         , testCase "matrix seed cuts through eight rows" $ do

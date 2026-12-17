@@ -1,0 +1,112 @@
+import onedescent
+import forestlimit
+
+theorem an_empty_forest_adds_no_columns :
+  forall d q. writes(Nil, d, q, q)
+proof
+  intro d q evaluate
+qed
+
+theorem extending_a_spine_adds_one_deepest_leaf :
+  forall n a. tick(n) -> returns1(tower, S :: n, a) ->
+    forall d p top r. writes(a, d, p, [top] :: r) ->
+      writes([a], d, p, [S :: top] :: [top] :: r)
+proof
+  intro n induction n as tag j ihTag ih
+  { intro a valid
+    have zero : n = 0 { cases valid as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite zero
+    have built : returns1(tower, 1, [Nil]) { evaluate }
+    intro made rewrite (evaluates_one_value made built)
+    intro d p top r
+    have written : writes([Nil], d, p, [d] :: p) { evaluate }
+    intro first cases evaluates_one_value first written as [level same]
+    rewrite level rewrite same evaluate }
+  { intro a valid
+    have same : tag = S { cases valid as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in valid rewrite same
+    cases a_tower_is_an_ordinal[S :: j] as [b ran isB]
+    have built : returns1(tower, S :: S :: j, [b]) { evaluate }
+    intro made rewrite (evaluates_one_value made built)
+    intro d p top r first
+    cases splitting_a_forest_printout first as [q head done]
+    have nil := an_empty_forest_adds_no_columns[d, q]
+    rewrite (evaluates_one_value nil done) in head
+    have extended := (ih[b] (previous_tick valid) ran)[S :: d, [d] :: p, top, r] head
+    evaluate }
+qed
+
+theorem depth_columns_of_the_two_row_seed :
+  forall n. tick(n) -> exists a r s.
+    returns1(tower, S :: n, a) /\ writes(a, 0, Nil, [n] :: r) /\ seedCopies(n, [n, 0] :: s)
+    /\ returns2(trimMatrix, 1, s, r)
+    /\ (returns1(matrixHeight, s, 0) \/ returns1(matrixHeight, s, 1))
+proof
+  intro n induction n as tag j ihTag ih
+  { intro valid cases valid as [fuel test] symex test depth 5 opaque isNumber
+    exists [Nil] Nil Nil split { evaluate } { split { evaluate } { split { evaluate }
+      { split { evaluate } { left evaluate } } } } }
+  { intro valid
+    have same : tag = S { cases valid as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in valid rewrite same
+    have ok := previous_tick valid
+    cases ih ok as [a r s built printed copied trim height]
+    have more := extending_a_spine_adds_one_deepest_leaf ok built printed
+    exists [a] ([j] :: r) ([j, 0] :: s)
+    split { evaluate } { split { exact more } { split { exact copying_the_seed_once_more ok copied }
+      { split { evaluate }
+        { cases height
+          { by_cases j = 0 as zero { rewrite zero left evaluate } { right evaluate } }
+          { right by_cases j = 0 as zero { rewrite zero evaluate } { evaluate } } } } } }
+  }
+qed
+
+notation twoRowSeed() := [[1, 1], [0, 0]]
+
+theorem the_two_row_seed_gives_the_exact_normalized_tower :
+  forall n. tick(n) -> exists a z.
+    returns1(tower, S :: n, a) /\ asMatrix(a, z) /\ returns1(matrixStep, twoRowSeed() :: n, [z])
+proof
+  intro n valid
+  cases tick_cases valid as [j same ok]
+  { rewrite h exists [Nil] [Nil] split { evaluate }
+    { split { exists [[0]] split { evaluate } { exists 0 split { evaluate } { evaluate } } }
+      { evaluate } } }
+  { rewrite same rewrite same in valid
+    cases depth_columns_of_the_two_row_seed valid as [a r s built printed copied trim height]
+    have norm : normalized([S :: j] :: r, [S :: j] :: r) {
+      cases trimming_one_row_is_total (depths_are_one_row no_columns_are_thin printed) as [z normalizedZ]
+      rewrite (a_positive_depth_keeps_the_row (depths_are_one_row no_columns_are_thin printed) normalizedZ)
+        in normalizedZ
+      exact normalizedZ
+    }
+    exists a ([S :: j] :: r)
+    split { exact built } { split { exists ([S :: j] :: r) split { exact printed } { exact norm } }
+      { cases height { evaluate } { evaluate } } } }
+qed
+
+define matrixAt(a, z) :=
+  (a = ForestLimit /\ z = twoRowSeed()) \/ (ordinal(a) /\ asMatrix(a, z))
+
+theorem matrix_descent_through_the_two_row_seed :
+  forall a z n. matrixAt(a, z) -> tick(n) ->
+    (returns1(forestCut, a :: n, Nil) /\ returns1(matrixStep, z :: n, Nil))
+    \/ (exists b w. returns2(beforeForest, b, a, True) /\ matrixAt(b, w)
+      /\ returns1(forestCut, a :: n, [b]) /\ returns1(matrixStep, z :: n, [w]))
+proof
+  intro a z n state isN
+  cases state as [root seed]
+  { rewrite root rewrite seed
+    cases the_two_row_seed_gives_the_exact_normalized_tower isN as [b w built printed raw]
+    cases a_tower_is_an_ordinal[S :: n] as [c made ok]
+    rewrite (evaluates_one_value made built) in ok
+    have proper := no_ordinal_is_the_two_row_seed ok
+    right exists b w split { evaluate }
+    { split { right split { exact ok } { exact printed } }
+      { split { evaluate } { exact raw } } } }
+  { cases the_one_row_matrix_expansion_strictly_descends root seed isN as [b w ok lt out cut step]
+    { left split { evaluate } { evaluate } }
+    { right exists b w split { exact the_ordinary_order_extends_to_forests ok root lt }
+      { split { right split { exact ok } { exact out } }
+        { split { exact cut } { exact step } } } } }
+qed

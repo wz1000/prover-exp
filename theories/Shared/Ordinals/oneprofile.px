@@ -1,0 +1,93 @@
+import matrixseed
+import matrixlimit
+import ../Checking/termination
+
+def rec writeDepths = fun a d p ->
+  case a of
+    { x :: xs -> writeDepths xs d (writeDepths x (S :: d) ([d] :: p))
+    ; _ -> p }
+
+define writes(a, d, p, q) := returns3(writeDepths, a, d, p, q)
+define parentPath(ps, d, path) := returns3(matrixAncestors, ps, 0, d, path)
+define profiled(p, ps) := returns1(matrixProfiles, p, ps)
+  /\ (forall d. exists path. parentPath(ps, d, path))
+  /\ parentPath(ps, 0, Nil)
+
+theorem no_columns_have_no_parents : profiled(Nil, Nil)
+proof
+  split { evaluate } { split { intro d exists Nil evaluate } { evaluate } }
+qed
+
+notation oneProfile(p, d, path) := (([d] :: p) :: [d :: path])
+
+theorem adding_a_one_row_profile :
+  forall p ps d path. profiled(p, ps) -> parentPath(ps, d, path)
+  -> profiled([d] :: p, oneProfile(p, d, path) :: ps)
+proof
+  intro p ps d path ready found
+  cases ready as [ran all empty]
+  split { evaluate }
+  { split
+    { intro h cases all[h] as [older previous]
+      cases less_always_returns[h, d] as [w tested]
+      by_cases w = True as yes
+      { rewrite yes in tested exists (oneProfile(p, d, path) :: path) evaluate }
+      { exists older evaluate } }
+    { evaluate } }
+qed
+
+theorem every_forest_makes_one_row_profiles :
+  forall a d p ps. profiled(p, ps) ->
+    exists q qs. writes(a, d, p, q) /\ profiled(q, qs)
+proof
+  intro a induction a as x xs ihX ih
+  { intro d p ps ready exists p ps split { evaluate } { exact ready } }
+  { intro d p ps ready
+    cases ready as [ran all empty]
+    cases all[d] as [path found]
+    cases ihX[S :: d, [d] :: p, oneProfile(p, d, path) :: ps]
+      (adding_a_one_row_profile ready found) as [r rs root ok]
+    cases ih[d, r, rs] ok as [q qs rest done]
+    exists q qs split { evaluate } { exact done } }
+qed
+
+theorem writing_depths_is_total :
+  forall a d p. exists q. writes(a, d, p, q)
+proof
+  intro a induction a as x xs ihX ih
+  { intro d p exists p evaluate }
+  { intro d p cases ihX[S :: d, [d] :: p] as [r first]
+    cases ih[d, r] as [q last] exists q evaluate }
+qed
+
+theorem writing_a_node :
+  forall x xs d p r z. writes(x, S :: d, [d] :: p, r) -> writes(xs, d, r, z) -> writes(x :: xs, d, p, z)
+proof
+  intro x xs d p r z first last evaluate
+qed
+
+theorem splitting_a_forest_printout :
+  forall x xs d p q. writes(x :: xs, d, p, q) ->
+    exists r. writes(x, S :: d, [d] :: p, r) /\ writes(xs, d, r, q)
+proof
+  intro x xs d p q ran
+  cases writing_depths_is_total[x, S :: d, [d] :: p] as [r first]
+  cases writing_depths_is_total[xs, d, r] as [z last]
+  have same := writing_a_node first last
+  rewrite (evaluates_one_value ran same)
+  exists r split { exact first } { exact last }
+qed
+
+theorem a_deeper_column_is_skipped :
+  forall h d. tick(h) -> tick(d) -> before(h, d) ->
+    exists w. returns2(less, d, S :: h, w) /\ not (w = True)
+proof
+  intro h d isH isD deeper
+  cases less_always_returns[S :: h, d] as [w tested]
+  exists w split { exact tested }
+  { intro yes rewrite yes in tested
+    cases before_a_successor isD isH tested as [k step]
+    { rewrite h in deeper exact no_tick_precedes_itself isH deeper }
+    { have back : before(d, h) { exists k exact step }
+      exact no_tick_precedes_itself isH (ticks_chain isH isH isD deeper back) } }
+qed

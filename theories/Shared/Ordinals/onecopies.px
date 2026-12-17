@@ -1,0 +1,63 @@
+import oneblock
+
+define rowCopies(h, p, n, qs, q, out) :=
+  evaluates(Nil, App (App (App (App (App (App (Quote matrixCopies)
+    (Quote ([h] :: p))) (Quote n)) (Quote 0)) (Quote [S :: h])) (Quote qs)) (Quote q), out)
+
+theorem the_last_identical_tree_can_be_written_first :
+  forall n a h p k q w. returns2(copies, a, n, k) ->
+    writes(k, h, p, q) -> writes(a, S :: h, [h] :: q, w) -> writes(a :: k, h, p, w)
+proof
+  intro n induction n as tag j ihTag ih
+  { intro a h p k q w
+    have none : returns2(copies, a, n, Nil) { evaluate }
+    intro made rewrite (evaluates_one_value made none)
+    have stays : writes(Nil, h, p, p) { evaluate }
+    intro start rewrite (evaluates_one_value start stays)
+    intro last evaluate }
+  { intro a h p k q w
+    by_cases tag = S as yes
+    { rewrite yes
+      cases copies_returns[j, a] as [b fewer]
+      have printed : returns2(copies, a, S :: j, a :: b) { evaluate }
+      intro made rewrite (evaluates_one_value made printed)
+      intro start last cases splitting_a_forest_printout start as [r first rest]
+      have through := ih[a, h, r, b, q, w] fewer rest last
+      exact writing_a_node first through }
+    { have none : returns2(copies, a, tag :: j, Nil) { evaluate }
+      intro made rewrite (evaluates_one_value made none)
+      have stays : writes(Nil, h, p, p) { evaluate }
+      intro start rewrite (evaluates_one_value start stays)
+      intro last evaluate } }
+qed
+
+theorem a_matrix_copy_adds_a_tree :
+  forall n a h p q qs. tick(n) -> writes(a, S :: h, [h] :: p, q) -> repeatsBlock(a, h, p, qs) ->
+    exists k w. returns2(copies, a, S :: n, k) /\ writes(k, h, p, w) /\ rowCopies(h, p, n, qs, q, w)
+proof
+  intro n induction n as tag j ihTag ih
+  { intro a h p q qs valid made repeat
+    cases valid as [fuel test] symex test depth 5 opaque isNumber
+    exists [a] q split { evaluate } { split { evaluate } { evaluate } } }
+  { intro a h p q qs valid made repeat
+    have same : tag = S { cases valid as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in valid rewrite same
+    have ok := previous_tick valid
+    cases ih[a, h, p, q, qs] ok made repeat as [trees r built printed copied]
+    cases writing_depths_is_total[a, S :: h, [h] :: r] as [w last]
+    have block := repeat[S :: j, r, w] last
+    exists (a :: trees) w split { evaluate }
+    { split { exact the_last_identical_tree_can_be_written_first built printed last } { evaluate } } }
+qed
+
+theorem cutting_a_leaf_with_a_parent :
+  forall h p ps a q n. tick(h) -> profiled(p, ps) -> writes(a, S :: h, [h] :: p, q) -> tick(n) ->
+    exists k w. returns2(copies, a, S :: n, k) /\ writes(k, h, p, w)
+      /\ returns2(expandPadded, [S :: h] :: q, n, w)
+proof
+  intro h p ps a q n isH ready made valid
+  cases locating_the_parent_of_the_final_leaf isH ready made as [qs path done parent repeat]
+  cases done as [computed all empty]
+  cases a_matrix_copy_adds_a_tree valid made repeat as [k w built printed copied]
+  exists k w split { exact built } { split { exact printed } { evaluate } }
+qed

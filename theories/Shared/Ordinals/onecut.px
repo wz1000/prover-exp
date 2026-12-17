@@ -1,0 +1,69 @@
+import onecopies
+
+define forestStep(a, d, p, n) :=
+  (exists b q. returns1(isSuccessor, a, True) /\ returns2(lowered, a, S :: n, b)
+    /\ writes(a, d, p, [d] :: q) /\ writes(b, d, p, q))
+  \/ (exists b e r w. returns1(isSuccessor, a, False) /\ returns2(lowered, a, S :: n, b)
+    /\ writes(a, d, p, [S :: e] :: r) /\ writes(b, d, p, w)
+    /\ returns2(expandPadded, [S :: e] :: r, n, w))
+
+theorem earlier_trees_do_not_change_the_cut :
+  forall x y ys d p start n. writes(x, S :: d, [d] :: p, start) ->
+    forestStep(y :: ys, d, start, n) -> forestStep(x :: y :: ys, d, p, n)
+proof
+  intro x y ys d p start n first step
+  cases step as [b e r w test lower pre post cut]
+  { left exists (x :: b) e
+    split { evaluate } { split { evaluate } { split { evaluate } { evaluate } } } }
+  { right exists (x :: b) e r w
+    split { evaluate } { split { evaluate } { split { evaluate } { split { evaluate } { exact cut } } } } }
+qed
+
+theorem cutting_under_a_single_root :
+  forall x xs d p ps n. tick(d) -> tick(n) -> profiled(p, ps) ->
+    forestStep(x :: xs, S :: d, [d] :: p, n) -> forestStep([x :: xs], d, p, n)
+proof
+  intro x xs d p ps n isD isN ready step
+  cases step as [b e r w test lower pre post cut]
+  { have printout : writes(b, S :: d, [d] :: p, e) { evaluate }
+    cases cutting_a_leaf_with_a_parent isD ready printout isN as [trees out repeated written copied]
+    right exists trees d e out
+    split { evaluate } { split { evaluate } { split { evaluate }
+      { split { exact written } { exact copied } } } } }
+  { right exists [b] e r w
+    split { evaluate } { split { evaluate } { split { evaluate } { split { evaluate } { exact cut } } } } }
+qed
+
+theorem the_only_atomic_ordinal_is_empty :
+  forall x. ordinal(x) -> atomic(x) -> x = Nil
+proof
+  intro x valid leaf cases valid as [fuel test] symex test depth 5 opaque isOrdinal reflexivity
+qed
+
+theorem the_last_leaf_determines_the_whole_cut :
+  forall a d p ps n. ordinal(a) -> tick(d) -> tick(n) -> profiled(p, ps) ->
+    forall x xs. a = x :: xs -> forestStep(a, d, p, n)
+proof
+  intro a induction a as root rest ihRoot ih
+  { intro d p ps n valid isD isN ready x xs same exfalso exact atom same }
+  { intro d p ps n valid isD isN ready x xs same
+    cases the_parts_of_an_ordinal valid as [isRoot isRest bound]
+    cases ready as [ran all none]
+    cases all[d] as [path parent]
+    have start := adding_a_one_row_profile ready parent
+    cases a_tree_is_a_pair_or_not[rest] as [y ys shape]
+    { cases every_forest_makes_one_row_profiles[root, S :: d, [d] :: p, oneProfile(p, d, path) :: ps]
+        start as [r rs first done]
+      have step := (ih[d, r, rs, n] isRest isD isN done)[y, ys] shape
+      rewrite shape in step rewrite shape
+      exact earlier_trees_do_not_change_the_cut first step }
+    { rewrite (the_only_atomic_ordinal_is_empty isRest h)
+      cases a_tree_is_a_pair_or_not[root] as [z zs tree]
+      { have step := (ihRoot[S :: d, [d] :: p, oneProfile(p, d, path) :: ps, n]
+          isRoot (next_tick isD) isN start)[z, zs] tree
+        rewrite tree in step rewrite tree exact cutting_under_a_single_root isD isN ready step }
+      { rewrite (the_only_atomic_ordinal_is_empty isRoot h1)
+        left exists Nil p split { evaluate } { split { evaluate } { split { evaluate } { evaluate } } } }
+    }
+  }
+qed

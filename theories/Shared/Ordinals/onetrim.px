@@ -1,0 +1,91 @@
+import onecut
+
+define normalized(p, z) := exists j. returns1(matrixHeight, p, j) /\ returns2(trimMatrix, j, p, z)
+define emptyColumns(z) := returns1(matrixHeight, z, 0) /\ returns2(trimMatrix, 0, z, z)
+  /\ (exists ps. returns1(matrixProfiles, z, ps))
+define thin(p) := returns2(trimMatrix, 1, p, p)
+  /\ (returns1(matrixHeight, p, 1)
+    \/ (returns1(matrixHeight, p, 0) /\ (exists z. returns2(trimMatrix, 0, p, z) /\ emptyColumns(z))))
+
+theorem normalization_is_unique :
+  forall p z w. normalized(p, z) -> normalized(p, w) -> z = w
+proof
+  intro p z w first second
+  cases first as [h ran cut] cases second as [j computed trim]
+  rewrite (evaluates_one_value computed ran) in trim exact evaluates_one_value cut trim
+qed
+
+theorem no_columns_are_thin : thin(Nil)
+proof
+  split { evaluate } { right split { evaluate }
+    { exists Nil split { evaluate } { split { evaluate } { split { evaluate } { exists Nil evaluate } } } } }
+qed
+
+theorem adding_an_empty_column :
+  forall z. emptyColumns(z) -> emptyColumns(Nil :: z)
+proof
+  intro z empty cases empty as [height trim ps computed]
+  split { evaluate } { split { evaluate } { exists (((Nil :: z) :: Nil) :: ps) evaluate } }
+qed
+
+theorem a_single_entry_keeps_the_matrix_thin :
+  forall p d. thin(p) -> thin([d] :: p)
+proof
+  intro p d thinP cases thinP as [intact height]
+  split { evaluate }
+  { cases height as [zero z trim empty]
+    { left by_cases d = 0 as yes { rewrite yes evaluate } { evaluate } }
+    { by_cases d = 0 as yes
+      { rewrite yes right split { evaluate }
+        { exists (Nil :: z) split { evaluate } { exact adding_an_empty_column empty } } }
+      { left evaluate } } }
+qed
+
+theorem depths_are_one_row :
+  forall a d p q. thin(p) -> writes(a, d, p, q) -> thin(q)
+proof
+  intro a induction a as x xs ihX ih
+  { intro d p q start
+    have same : writes(a, d, p, p) { evaluate }
+    intro made rewrite (evaluates_one_value made same) exact start }
+  { intro d p q start made
+    cases splitting_a_forest_printout made as [r first last]
+    exact ih[d, r, q] (ihX[S :: d, [d] :: p, r] (a_single_entry_keeps_the_matrix_thin[p, d] start) first) last }
+qed
+
+theorem trimming_one_row_is_total :
+  forall p. thin(p) -> exists z. normalized(p, z)
+proof
+  intro p ok cases ok as [intact height]
+  cases height as [zero z trim empty]
+  { exists p 1 split { evaluate } { exact intact } }
+  { exists z 0 split { evaluate } { exact trim } }
+qed
+
+theorem a_positive_depth_keeps_the_row :
+  forall d p z. thin([S :: d] :: p) -> normalized([S :: d] :: p, z) -> z = ([S :: d] :: p)
+proof
+  intro d p z valid norm
+  cases valid as [intact height] cases height as [zero other trim empty]
+  { have id : normalized([S :: d] :: p, [S :: d] :: p) {
+      exists 1 split { evaluate } { exact intact }
+    }
+    exact normalization_is_unique norm id }
+  { cases zero as [fuel run] symex run depth 18 opaque matrixHeight }
+qed
+
+theorem deleting_a_root_after_normalization :
+  forall p ps z n. profiled(p, ps) -> thin(p) -> normalized([0] :: p, z) ->
+    exists w. normalized(p, w) /\ returns1(matrixStep, z :: n, [w])
+proof
+  intro p ps z n ready valid norm
+  cases ready as [computed all none]
+  cases valid as [intact height] cases height as [zero other trim empty]
+  { have id : normalized([0] :: p, [0] :: p) { exists 1 split { evaluate } { evaluate } }
+    rewrite (normalization_is_unique norm id)
+    exists p split { exists 1 split { evaluate } { exact intact } } { evaluate } }
+  { have erased : normalized([0] :: p, Nil :: other) { exists 0 split { evaluate } { evaluate } }
+    rewrite (normalization_is_unique norm erased)
+    cases empty as [noRows remains qs built]
+    exists other split { exists 0 split { exact zero } { exact trim } } { evaluate } }
+qed
