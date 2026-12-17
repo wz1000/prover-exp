@@ -1,0 +1,51 @@
+import matrixsound
+import ../../Shared/BusyBeaver/forestgrowth
+
+theorem raw_matrix_programs_beat_their_forest_children :
+  forall u. indexedGrowth(isForest, forestCut, rawPrograms(u))
+proof
+  intro u a n valid isN
+  cases every_forest_is_represented valid as [z state]
+  cases every_matrix_in_the_forest_descent_is_sound[u, a, z] state as [ready safe]
+  cases the_node_beats_both_kinds_of_ticket safe isN as [x ran isX up child guests]
+  cases an_indexed_call_uses_the_program_at_its_index[rawPrograms(u), a, node(matrixStep, u, z), n, x]
+    (an_indexed_matrix_program_is_the_raw_node[u, a, z] state) as [to from]
+  exists x split { exact to ran }
+  { split { exact isX } { split { exact up }
+    { intro b y edge called isY
+      cases matching_a_specific_forest_child state isN edge as [w next raw]
+      cases an_indexed_call_uses_the_program_at_its_index[rawPrograms(u), b, node(matrixStep, u, w), S :: n, y]
+        (an_indexed_matrix_program_is_the_raw_node[u, b, w] next) as [forward backward]
+      exact child[w, y] raw (backward called) isY } } }
+qed
+
+theorem each_raw_forest_program_beats_its_hardy_function :
+  forall u a z n. ordinal(a) -> asMatrix(a, z) -> tick(n) -> exists x y.
+    returns2(hardy, a, n, x) /\ tick(x) /\ returns1(node(matrixStep, u, z), n, y)
+      /\ tick(y) /\ before(x, y)
+proof
+  intro u a z n isA written isN
+  have state : matrixAt(a, z) { right split { exact isA } { exact written } }
+  cases (beating_the_selected_child_beats_hardy (raw_matrix_programs_beat_their_forest_children[u]))
+    [a, n] isA isN as [x y low isX ran isY larger]
+  cases an_indexed_call_uses_the_program_at_its_index[rawPrograms(u), a, node(matrixStep, u, z), n, y]
+    (an_indexed_matrix_program_is_the_raw_node[u, a, z] state) as [to from]
+  exists x y split { exact low } { split { exact isX }
+    { split { exact from ran } { split { exact isY } { exact larger } } } }
+qed
+
+theorem the_raw_two_row_program_beats_hardy_at_epsilon_zero :
+  forall u n. tick(n) -> exists x y.
+    returns1(hardyAtEpsilonZero, S :: n, x) /\ tick(x)
+      /\ returns1(node(matrixStep, u, twoRowSeed()), n, y) /\ tick(y) /\ before(x, y)
+proof
+  intro u n isN
+  cases the_first_two_seeds_are_in_the_descent as [first second]
+  cases (the_two_row_diagonal_beats_hardy_at_epsilon_zero
+    (raw_matrix_programs_beat_their_forest_children[u]))[n] isN as [x y low isX ran isY larger]
+  cases an_indexed_call_uses_the_program_at_its_index
+    [rawPrograms(u), ForestLimit, node(matrixStep, u, twoRowSeed()), n, y]
+    (an_indexed_matrix_program_is_the_raw_node[u, ForestLimit, twoRowSeed()] second) as [to from]
+  exists x y split { exact low } { split { exact isX }
+    { split { exact from ran } { split { exact isY } { exact larger } } } }
+qed

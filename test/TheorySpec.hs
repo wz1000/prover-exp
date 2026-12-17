@@ -1968,6 +1968,8 @@ tests =
             "soundness_of_all_seeds_suffices_for_the_limit"
         , rests theories "theories/Base/BusyBeaver/matrixsound.px"
             "the_first_two_raw_matrix_seeds_are_sound"
+        , rests theories "theories/Base/BusyBeaver/matrixgrowth.px"
+            "the_raw_two_row_program_beats_hardy_at_epsilon_zero"
         , rests theories "theories/Base/BusyBeaver/nodeclaims.px"
             "every_expansion_gives_a_strict_extension"
         , testCase "the two-row seed certifies its first child" $ do
