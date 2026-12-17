@@ -1,0 +1,50 @@
+import certifiedloops
+import ../../Shared/BusyBeaver/reflectionepsilon
+
+def checkedTower = fun request index n -> case request of { h :: ps :: d ->
+  let trial = Clo [h] (App (App (Quote underHypothesis) (Var 1)) (Var 0)) in
+  let f = Clo [trial :: firstScore :: ps :: d] (App (App (Quote invokeRow) (Var 1)) (Var 0)) in
+  let p = Clo [f] (App (App (Quote recordScore) (Var 1)) (Var 0)) in
+  runTower index (numericSearch :: p) n }
+
+notation certifiedSeed(h, ps, d) := recordOf(rowFunction(stage(h), firstScore :: ps :: d))
+
+theorem a_licensed_successor_gives_related_seeds :
+  forall h ps d. holdsHere(h) -> licensedUnder(h, firstScore, ps, d)
+    -> related(numberMaps(), firstScore, doubleLeaf(), certifiedSeed(h, ps, d))
+proof
+  intro h ps d valid permit
+  cases a_licensed_program_can_replace_its_own_proof_at_every_leaf valid permit as [total same]
+  cases equal_guests_are_interchangeable_below_all_searches total same as [good equal]
+  apply strict_comparison_relates_functions
+  intro n isN
+  cases (comparing_related_functions successor_and_its_record_start_the_comparison)[n] isN
+    as [lo hi one two three isLo isHi lt]
+  exists lo hi split { exact one } { split { exact two } { split { exact equal isN three }
+    { split { exact isLo } { split { exact isHi } { exact lt } } }
+  } }
+qed
+
+theorem one_license_eliminates_checking_at_every_order :
+  forall h ps d m k n. holdsHere(h) -> licensedUnder(h, firstScore, ps, d)
+    -> tick(m) -> tick(k) -> tick(n) -> exists x y.
+      towerResult(m, k, n, x, y) /\ returns3(checkedTower, h :: ps :: d, m :: k, n, y)
+proof
+  intro h ps d m k n valid permit isM isK isN
+  have args := a_licensed_successor_gives_related_seeds valid permit
+  have functions := the_arrow_of_two_relations_is_a_relation
+    equal_numerals_form_a_relation strict_comparison_is_a_relation
+  have operations := the_arrow_of_two_relations_is_a_relation functions functions
+  cases every_tower_operates_on_searches isM isK as [op built relatedOps]
+  cases (applying_related_programs operations relatedOps) the_recorded_fork_compiles_search_and_beats_the_successor
+    as [s f g made compiled listed maps]
+  cases (applying_related_programs functions maps) args as [a b c first second third results]
+  cases (comparing_related_functions results)[n] isN as [lo hi one two three isLo isHi lt]
+  have fast := running_a_tower built compiled second two
+  have slow := running_a_tower built listed third three
+  have actual : returns3(towerClock, m, k, n, hi) { evaluate }
+  cases compilation_and_strict_growth_at_all_tower_heights isM isK isN as [x y result]
+  cases result as [benchmark clock rest]
+  rewrite (evaluates_one_value clock actual) in result
+  exists x hi split { exact result } { evaluate }
+qed

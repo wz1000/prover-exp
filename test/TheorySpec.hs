@@ -1520,6 +1520,23 @@ tests =
                 trial ps Nil @?= Right (numeral 13)
                 run "depthFeedback" Zero @?= Right (numeral 25)
               _ -> assertFailure "missing successor certificate"
+        , rests theories "theories/Base/BusyBeaver/certifiedtower.px"
+            "one_license_eliminates_checking_at_every_order"
+        , testCase "a successor ticket survives promotion of the whole family" $ do
+            tickets <- theories "theories/Base/BusyBeaver/certifiedreflection.px"
+            driver <- theories "theories/Base/BusyBeaver/certifiedtower.px"
+            let call = Recheck.answer ticketBudget
+                run name = call (driver.context.globals Map.! name)
+                trial ps d = do
+                  h <- run "axiomAt" Zero
+                  entry <- run "checkedTower" (h :. ps :. d)
+                  row <- call entry (numeral 1 :. numeral 1)
+                  call row Zero
+            case lookup "successor_under_the_empty_plan" tickets.proved of
+              Just thm | Just [ps, d] <- unlist (Encode.bundle thm.proof) -> do
+                trial ps d @?= Right (numeral 14)
+                trial ps Nil @?= Right (numeral 8)
+              _ -> assertFailure "missing successor certificate"
         , rests theories "theories/Base/BusyBeaver/certifiedpair.px"
             "one_extra_input_covers_both_certified_guests_through_the_limit"
         , testCase "a checked loop guest changes the answer" $ do
