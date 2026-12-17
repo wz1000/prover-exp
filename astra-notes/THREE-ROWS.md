@@ -6,8 +6,11 @@ seed $B_4$ starts with $(0,0,0,0),(1,1,1,1)$. Its branch at zero
 leaves one empty column. [Every positive branch](../theories/Shared/Ordinals/Triple/stairs.px)
 $j$ gives $E_j$. In particular $E_1=B_3$.
 
-The main open problem is to prove accessibility for all the
-positive $E_j$. A stronger target is induction on every forest
+[Safe Agda with excluded middle proves accessibility of $E_2$](BINARY-FORESTS.md)
+and of every forest with binary top labels. PX checks the exact
+first cut and the reduction to accessibility of its children.
+An internal PX proof for $E_2$ and a uniform proof for all positive
+$E_j$ remain open. A stronger target is induction on every forest
 printed in three rows. PX now reduces that stronger target to a
 closure property of **one class**. The extra operation appends
 one prescribed copy to an already accessible prefix. It may
@@ -196,7 +199,7 @@ in `readyBelow` is useful only after a genuine lower move. An
 attempt to require all labellings of the new projection after
 this high move would include the very starting state.
 
-## What would settle the open case
+## What would settle the general case
 
 A proof strategy is to fix a selected root and let $C$ be the erased
 subtree with its tip hole. Define the context $C_i$ by repainting
@@ -223,6 +226,11 @@ a shifted subtree under this condition. It has to be stable under
 subsequent cuts *inside* the inserted copy, including cuts which
 choose a different root. The simulation alone gives no such
 accessibility transfer.
+
+For a binary top row, the [shifted-root lemma](BINARY-FORESTS.md#the-induction-and-its-missing-step)
+provides this transfer in Agda. Its key restriction is that
+a root raised in a high cut has top zero. At the next diagonal
+a raised root can have top one.
 
 For a quick test of a proposed induction rule, use the two equal
 labels in the reachable example and the one-copy diagonal above.
@@ -276,9 +284,9 @@ $$
 Neither conclusion assumes fourth-seed accessibility. More
 generally [one accessible diagonal](../theories/Base/BusyBeaver/fourthchain.px)
 suffices for strict inclusion of its certificates in those of
-every longer diagonal. This makes the first unsolved comparison
-among the diagonals precise. Accessibility of $E_2$ would suffice
-for all comparisons starting at $E_2$.
+every longer diagonal. The [second diagonal proof](BINARY-FORESTS.md)
+separates what we can now conclude by external induction from the
+remaining premise inside PX.
 
 For a [numerical bound](../theories/Base/BusyBeaver/fourthmatrix.px)
 the truth of the plans matters. Given accessibility of every positive
@@ -336,4 +344,5 @@ With one test worker the shared group passed 284 tests in 237 s
 and the Base group passed 15 in 392 s. The RTS reported 3035 MiB
 and 5364 MiB total memory in use respectively. The existing Agda
 development also checks with `agda --safe Everything.agda` from
-`agda/`. That last command does not check the new matrix proofs.
+`agda/`. That command includes the binary forest development and its
+agreement examples. The PX derivations are checked separately.
