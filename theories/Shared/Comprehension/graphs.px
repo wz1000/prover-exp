@@ -1,0 +1,79 @@
+import least
+
+notation childrenTest() := Objects :: If :: (Skip :: Head) :: onFirst(Head)
+notation accessiblePart(d, r) := leastName(d, childrenTest(), [r])
+
+define allBelow(t, r, a, x) := forall y. belongs(t, r, y :: x) -> belongs(t, a, y)
+
+theorem testing_all_predecessors :
+  forall t e r a x. arithmeticClasses(t, e) ->
+    (belongs(t, image(e, childrenTest(), [r], a), x) -> allBelow(t, r, a, x))
+    /\ (allBelow(t, r, a, x) -> belongs(t, image(e, childrenTest(), [r], a), x))
+proof
+  intro t e r a x logic
+  cases logic as [empty headTest skip pull arrow objects]
+  cases objects[If :: (Skip :: Head) :: onFirst(Head), x, [a, r]] as [out back]
+  split
+  { intro held y edge
+    cases arrow[Skip :: Head, onFirst(Head), y :: x, [a, r]] as [use make]
+    cases skip[Head, y :: x, a, [r]] as [remove pass]
+    cases headTest[y :: x, r, Nil] as [read write]
+    cases a_test_on_the_first_object[t, e, Head, y, x, [a, r]] logic as [take pack]
+    cases headTest[y, a, [r]] as [get put]
+    exact get (take (use ((out held)[y]) (pass (write edge))))
+  }
+  { intro each apply back intro arg
+    cases arrow[Skip :: Head, onFirst(Head), arg :: x, [a, r]] as [use make]
+    cases skip[Head, arg :: x, a, [r]] as [remove pass]
+    cases headTest[arg :: x, r, Nil] as [read write]
+    cases a_test_on_the_first_object[t, e, Head, arg, x, [a, r]] logic as [take pack]
+    cases headTest[arg, a, [r]] as [get put]
+    apply make intro hit exact pack (put (each[arg] (read (remove hit))))
+  }
+qed
+
+theorem the_predecessor_test_is_increasing :
+  forall t e r. arithmeticClasses(t, e) -> increasingClass(t, e, childrenTest(), [r])
+proof
+  intro t e r logic a b sub x held
+  cases testing_all_predecessors[t, e, r, a, x] logic as [out back]
+  cases testing_all_predecessors[t, e, r, b, x] logic as [take pack]
+  apply pack intro arg edge exact sub[arg] ((out held)[arg] edge)
+qed
+
+theorem the_accessible_part_is_closed_and_hereditary :
+  forall t d e r x. arithmeticClasses(t, e) -> projectsClasses(t, d, e) ->
+    (allBelow(t, r, accessiblePart(d, r), x) -> belongs(t, accessiblePart(d, r), x))
+    /\ (belongs(t, accessiblePart(d, r), x) -> allBelow(t, r, accessiblePart(d, r), x))
+proof
+  intro t d e r x logic project
+  have mono := the_predecessor_test_is_increasing[t, e, r] logic
+  cases one_class_quantifier_supplies_a_least_fixed_point[t, d, e, childrenTest(), [r]] logic project mono
+    as [fold unfold]
+  cases testing_all_predecessors[t, e, r, accessiblePart(d, r), x] logic as [out back]
+  split { intro each exact fold[x] (back each) } { intro held exact out (unfold[x] held) }
+qed
+
+define stopsAt(f, x) := exists y. returns1(f, x, y)
+define callsBelow(t, r, f) :=
+  forall x. (forall y. belongs(t, r, y :: x) -> stopsAt(f, y)) -> stopsAt(f, x)
+
+theorem class_induction_justifies_recursive_calls :
+  forall t d e r f. arithmeticClasses(t, e) -> projectsClasses(t, d, e) ->
+    callsBelow(t, r, f) -> forall x. belongs(t, accessiblePart(d, r), x) -> stopsAt(f, x)
+proof
+  intro t d e r f logic project step x accessible
+  let halts := section(e, Pull :: f :: allObjects(), Nil)
+  have progressive : closedClass(t, e, childrenTest(), [r], halts) {
+    intro v held
+    cases testing_all_predecessors[t, e, r, halts, v] logic as [out back]
+    cases a_class_of_returning_inputs[t, e, f, v, Nil] logic as [read write]
+    apply write apply step[v] intro arg edge
+    cases a_class_of_returning_inputs[t, e, f, arg, Nil] logic as [get put]
+    exact get ((out held)[arg] edge)
+  }
+  have inside := (one_class_quantifier_supplies_induction[t, d, e, childrenTest(), [r]]
+    logic project)[halts] progressive
+  cases a_class_of_returning_inputs[t, e, f, x, Nil] logic as [out back]
+  exact out (inside[x] accessible)
+qed

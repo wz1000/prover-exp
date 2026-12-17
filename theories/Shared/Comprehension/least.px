@@ -1,0 +1,124 @@
+import classes
+
+def firstObject = fun pair -> case pair of { x :: rest -> x }
+notation onFirst(p) := Pull :: firstObject :: p
+
+theorem a_test_on_the_first_object :
+  forall t d p x y s. arithmeticClasses(t, d) ->
+    (reads(t, d, onFirst(p), x :: y, s) -> reads(t, d, p, x, s))
+    /\ (reads(t, d, p, x, s) -> reads(t, d, onFirst(p), x :: y, s))
+proof
+  intro t d p x y s logic
+  cases logic as [empty headTest skip pull arrow objects]
+  cases pull[firstObject, p, x :: y, s] as [out back]
+  have ran : returns1(firstObject, x :: y, x) { evaluate }
+  split
+  { intro yes cases out yes as [u made ok]
+    rewrite (evaluates_one_value made ran) in ok exact ok }
+  { intro yes apply back exists x split { exact ran } { exact yes } }
+qed
+
+define subsetOf(t, a, b) := forall x. belongs(t, a, x) -> belongs(t, b, x)
+notation image(d, p, s, a) := section(d, p, a :: s)
+define closedClass(t, d, p, s, a) := subsetOf(t, image(d, p, s, a), a)
+define increasingClass(t, d, p, s) :=
+  forall a b. subsetOf(t, a, b) -> subsetOf(t, image(d, p, s, a), image(d, p, s, b))
+
+notation closedTest(p) := Objects :: If :: onFirst(p) :: onFirst(Head)
+notation leastName(d, p, s) := section(d, Classes :: If :: closedTest(p) :: Head, s)
+
+theorem testing_closure_of_a_named_class :
+  forall t d p s a z. arithmeticClasses(t, d) ->
+    (reads(t, d, closedTest(p), z, a :: s) -> closedClass(t, d, p, s, a))
+    /\ (closedClass(t, d, p, s, a) -> reads(t, d, closedTest(p), z, a :: s))
+proof
+  intro t d p s a z logic
+  cases logic as [empty headTest skip pull arrow objects]
+  cases objects[If :: onFirst(p) :: onFirst(Head), z, a :: s] as [out back]
+  split
+  { intro yes x inside
+    cases arrow[onFirst(p), onFirst(Head), x :: z, a :: s] as [use make]
+    cases a_test_on_the_first_object[t, d, p, x, z, a :: s] logic as [take pack]
+    cases a_test_on_the_first_object[t, d, Head, x, z, a :: s] logic as [unpack put]
+    cases headTest[x, a, s] as [read write]
+    exact read (unpack (use ((out yes)[x]) (pack inside)))
+  }
+  { intro closedClass1 apply back intro arg
+    cases arrow[onFirst(p), onFirst(Head), arg :: z, a :: s] as [use make]
+    cases a_test_on_the_first_object[t, d, p, arg, z, a :: s] logic as [take pack]
+    cases a_test_on_the_first_object[t, d, Head, arg, z, a :: s] logic as [unpack put]
+    cases headTest[arg, a, s] as [read write]
+    apply make intro held exact put (write (closedClass1[arg] (take held)))
+  }
+qed
+
+theorem membership_in_the_intersection_of_closed_classes :
+  forall t d e p s x. arithmeticClasses(t, e) -> projectsClasses(t, d, e) ->
+    (belongs(t, leastName(d, p, s), x) ->
+      forall a. closedClass(t, e, p, s, a) -> belongs(t, a, x))
+    /\ ((forall a. closedClass(t, e, p, s, a) -> belongs(t, a, x)) ->
+      belongs(t, leastName(d, p, s), x))
+proof
+  intro t d e p s x logic project
+  cases logic as [empty headTest skip pull arrow objects]
+  cases project[If :: closedTest(p) :: Head, x, s] as [out back]
+  split
+  { intro inside a closedA
+    cases testing_closure_of_a_named_class[t, e, p, s, a, x] logic as [take pack]
+    cases arrow[closedTest(p), Head, x, a :: s] as [use make]
+    cases headTest[x, a, s] as [read write]
+    exact read (use ((out inside)[a]) (pack closedA))
+  }
+  { intro each apply back intro arg
+    cases testing_closure_of_a_named_class[t, e, p, s, arg, x] logic as [take pack]
+    cases arrow[closedTest(p), Head, x, arg :: s] as [use make]
+    cases headTest[x, arg, s] as [read write]
+    apply make intro held exact write (each[arg] (take held))
+  }
+qed
+
+theorem one_class_quantifier_supplies_induction :
+  forall t d e p s. arithmeticClasses(t, e) -> projectsClasses(t, d, e) ->
+    forall a. closedClass(t, e, p, s, a) -> subsetOf(t, leastName(d, p, s), a)
+proof
+  intro t d e p s logic project a closedA x inside
+  cases membership_in_the_intersection_of_closed_classes[t, d, e, p, s, x] logic project as [out back]
+  exact (out inside)[a] closedA
+qed
+
+theorem one_class_quantifier_supplies_a_least_fixed_point :
+  forall t d e p s. arithmeticClasses(t, e) -> projectsClasses(t, d, e) ->
+    increasingClass(t, e, p, s) ->
+    closedClass(t, e, p, s, leastName(d, p, s))
+    /\ subsetOf(t, leastName(d, p, s), image(e, p, s, leastName(d, p, s)))
+proof
+  intro t d e p s logic project mono
+  let l := leastName(d, p, s)
+  have least := one_class_quantifier_supplies_induction[t, d, e, p, s] logic project
+  have stable : closedClass(t, e, p, s, l) {
+    intro x inside
+    cases membership_in_the_intersection_of_closed_classes[t, d, e, p, s, x] logic project as [out back]
+    apply back intro arg closedA
+    exact closedA[x] ((mono[l, arg] (least[arg] closedA))[x] inside)
+  }
+  split { exact stable } { exact least[image(e, p, s, l)] (mono[image(e, p, s, l), l] stable) }
+qed
+
+def leastClass = fun request -> case request of { d :: p :: s ->
+  Class :: d :: (Classes :: If :: (Objects ::
+    If :: (Pull :: firstObject :: p) :: (Pull :: firstObject :: Head)) :: Head) :: s }
+
+theorem the_same_program_builds_every_least_fixed_point :
+  forall t d e p s. arithmeticClasses(t, e) -> projectsClasses(t, d, e) -> increasingClass(t, e, p, s)
+    -> exists l. returns1(leastClass, d :: p :: s, l)
+      /\ closedClass(t, e, p, s, l)
+      /\ subsetOf(t, l, image(e, p, s, l))
+      /\ (forall a. closedClass(t, e, p, s, a) -> subsetOf(t, l, a))
+proof
+  intro t d e p s logic project mono
+  cases one_class_quantifier_supplies_a_least_fixed_point[t, d, e, p, s] logic project mono
+    as [fold unfold]
+  exists leastName(d, p, s)
+  split { evaluate } { split { exact fold } { split { exact unfold }
+    { exact one_class_quantifier_supplies_induction[t, d, e, p, s] logic project } } }
+qed

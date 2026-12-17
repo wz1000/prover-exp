@@ -364,6 +364,18 @@ tests =
         ]
     , sharing "class comprehension" $ \theories ->
         [ rests theories "theories/Shared/Comprehension/classes.px" "excluded_middle_for_halting"
+        , rests theories "theories/Shared/Comprehension/least.px" "the_same_program_builds_every_least_fixed_point"
+        , rests theories "theories/Shared/Comprehension/graphs.px" "class_induction_justifies_recursive_calls"
+        , testCase "the fixed point and recursion proofs replay" $ do
+            least <- theories "theories/Shared/Comprehension/least.px"
+            graphs <- theories "theories/Shared/Comprehension/graphs.px"
+            mapM_ replay [least, graphs]
+            let program name = least.context.globals Map.! name
+                first p = "Pull" :. program "firstObject" :. p
+                closed = "Objects" :. "If" :. first "P" :. first "Head"
+                fixed = "Classes" :. "If" :. closed :. "Head"
+            Recheck.answer budget (program "leastClass") ("D" :. "P" :. "S") @?=
+              Right ("Class" :. "D" :. fixed :. "S")
         , testCase "the comprehension premise agrees with Agda" $ do
             classes <- theories "theories/Shared/Comprehension/classes.px"
             replay classes
