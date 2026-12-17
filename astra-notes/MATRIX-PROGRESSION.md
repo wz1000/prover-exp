@@ -213,7 +213,10 @@ staircases, all strictly below $B_3$. For every positive $j$,
 the program at $B_3$ also beats the program at $D_j$ on input $j+1$
 when started on $j$. At the [next open seed](LABELLED-FORESTS.md#a-reachable-obstruction-at-the-fourth-seed),
 $B_4$, identical labels in the same block can change differently
-when copied.
+when copied. The [three-row proof](THREE-ROWS.md) computes these
+changes throughout a subtree using one bit per branch. Every lower
+cut projects to the two-row argument before trimming. The open
+case is closure of accessibility under one more repainted copy.
 
 ## Finite assumptions at an infinite stage
 
@@ -256,6 +259,14 @@ conjunct and apply the old proof. Projecting the right conjunct instead
 gives a certificate for $P_b$ itself. This second construction works
 even before we know that $P_b$ is total. **Issuing a certificate and
 establishing its truth are separate steps.**
+
+The [walk theorem](THREE-ROWS.md#proofs-travel-farther-than-soundness)
+sharpens this. For a nonempty successful path from $a$ to $b$,
+soundness at $b$ alone gives $T_b\subsetneq T_a$. The proof preserves
+scope as it travels up through intermediate hypotheses. The
+[cycle test](THREE-ROWS.md#what-a-cycle-would-do) goes further.
+Any accepted self-ticket is a divergent input, even without a
+global termination hypothesis for the trials.
 
 On a nonnumeral $x$, $P_b$ races the one ticket $x$ on input $x$ and
 returns a numeral strictly above any numerical answer. Suppose $x$
@@ -609,7 +620,8 @@ The following targets check the PX proofs and the examples with one
 test worker. The second group loads the base checker and its
 soundness development and takes several minutes. The [third-seed
 checks](LABELLED-FORESTS.md#rechecking) include the new Base proofs
-and fourth-seed examples.
+and fourth-seed examples. The [fourth-seed checks](THREE-ROWS.md#rechecking)
+also replay the new certificate comparisons.
 
 ```sh
 cabal test spec --test-option=--num-threads=1 --test-option=-p \

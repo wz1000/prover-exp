@@ -292,10 +292,11 @@ had second-row ancestors $[r]$. Its copy has $[r',r]$. The next
 search, in the third row at label 1, returns $[r]$ and $[r']$
 respectively. Requiring equal lengths would already lose this case.
 
-These are local rules for extending paths. A proof for $B_4$ still
-has to propagate them through the full traversal of a block, handle
-the change of parent at its root, and establish induction for the
-resulting moves.
+The [three-row proof](THREE-ROWS.md) now propagates these rules
+through a complete subtree and across any number of copies. It
+allows the copied root to have a different parent. It also reduces
+induction on three-row forests to [one remaining closure rule](THREE-ROWS.md#the-remaining-rule).
+Proving that rule for accessibility is open.
 
 ## Rechecking
 
