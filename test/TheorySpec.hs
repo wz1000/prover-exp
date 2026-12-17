@@ -452,13 +452,15 @@ tests =
             "one_accessibility_closure_suffices_for_every_class"
         , rests theories "theories/Shared/Comprehension/Grafts/fourthseed.px"
             "the_limit_after_repaint_closure"
+        , rests theories "theories/Shared/Comprehension/Grafts/second.px"
+            "recursion_from_the_binary_chains"
         , testCase "graft induction replays" $
             mapM (\name -> theories ("theories/Shared/Comprehension/Grafts/" ++ name ++ ".px"))
               [ "stages", "induction", "closure", "root", "forests"
               , "matrices", "thirdseed", "visits", "walks"
               , "overlays", "reduction", "repaint"
               , "silent", "children", "accessible"
-              , "fourthseed"
+              , "fourthseed", "second"
               ] >>= replayTogether
         , testCase "graph and matrix recursion use exactly the Agda premise" $ do
             queries <- theories "theories/Shared/Comprehension/queries.px"
@@ -1817,13 +1819,15 @@ tests =
             "every_positive_branch_of_the_fourth_seed_is_a_three_row_forest"
         , rests theories "theories/Shared/Ordinals/Triple/zero.px"
             "the_first_two_rows_cannot_see_the_diagonal_cut_at_one"
+        , rests theories "theories/Shared/Ordinals/Triple/binary.px"
+            "every_child_of_the_second_diagonal_is_a_binary_chain"
         , testCase "three-row subtree proofs replay" $
             mapM (\name -> theories ("theories/Shared/Ordinals/Triple/" ++ name ++ ".px"))
               [ "profiles", "paint", "forests", "exits", "lookup", "block"
               , "advance", "sweep", "root", "site", "repeat", "example"
               , "space", "rooms", "fill", "locate", "select", "trim"
               , "shadow", "anchors", "mirrors", "projection", "erase", "stairs"
-              , "zero" ] >>= replayTogether
+              , "zero", "binary" ] >>= replayTogether
         , rests theories "theories/Shared/Ordinals/Labelled/grafts.px" "moving_at_a_root"
         , rests theories "theories/Shared/Ordinals/Labelled/syntax.px" "decomposing_a_labelled_forest"
         , rests theories "theories/Shared/Ordinals/Labelled/print.px" "each_staircase_is_a_labelled_chain"

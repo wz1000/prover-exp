@@ -1,0 +1,46 @@
+import fourthseed
+import ../../Ordinals/Triple/binary
+
+define chainsAccessible(t) :=
+  forall n z. tick(n) -> returns1(onesChain, n, z) -> belongs(t, matrixAcc(), n :: z)
+
+theorem induction_at_the_second_diagonal :
+  forall t a. classicalTable(t) -> tableLaws(t) -> matrixProgress(t, a) ->
+    chainsAccessible(t) -> belongs(t, a, secondDiagonal())
+proof
+  intro t a classical laws step all
+  apply step[secondDiagonal()] intro n number
+  cases every_child_of_the_second_diagonal_is_a_binary_chain number as [z made state bits cut]
+  right exists z split { exact cut }
+    { exact (accessibility_entails_three_row_induction classical laws step)[z, n]
+        state (all[n, z] number made) }
+qed
+
+theorem the_second_diagonal_is_accessible_exactly_for_the_binary_chains :
+  forall t i. classicalTable(t) -> tableLaws(t) ->
+    (belongs(t, matrixAcc(), i :: secondDiagonal()) -> chainsAccessible(t))
+    /\ (chainsAccessible(t) -> belongs(t, matrixAcc(), i :: secondDiagonal()))
+proof
+  intro t i classical laws cases laws as [logic project]
+  split
+  { intro here n z number printed
+    cases every_child_of_the_second_diagonal_is_a_binary_chain number as [w made state bits cut]
+    rewrite (evaluates_one_value printed made)
+    cases the_accessible_part_is_closed_and_hereditary[t, 0, 0, matrixEdges(), i :: secondDiagonal()]
+      logic project as [fold unfold]
+    exact (unfold here)[n :: w]
+      (every_matrix_cut_is_an_edge[t, i, secondDiagonal(), n, w] laws number cut) }
+  { intro all
+    cases universal_over_a_class[t, matrixAcc(), secondDiagonal()] laws as [out back]
+    have step := the_matrix_accessible_part_accepts_total_branches laws
+    exact (out (induction_at_the_second_diagonal classical laws step all))[i] }
+qed
+
+theorem recursion_from_the_binary_chains :
+  forall t. classicalTable(t) -> tableLaws(t) -> chainsAccessible(t) ->
+    forall f. followsCuts(f) -> stopsAt(f, secondDiagonal())
+proof
+  intro t classical laws all f follows
+  cases the_second_diagonal_is_accessible_exactly_for_the_binary_chains[t, 0] classical laws as [out back]
+  exact (recursion_over_accessible_raw_matrices laws follows)[secondDiagonal(), 0] (back all)
+qed

@@ -1,0 +1,56 @@
+import zero
+
+notation secondDiagonal() := [[2, 2, 2], [1, 1, 1], [0, 0, 0]]
+notation firstProfile() := [[0, 0, 0]] :: [[0], [0], [0]]
+notation secondProfile() := [[1, 1, 1], [0, 0, 0]] :: [[1, firstProfile()], [1, firstProfile()], [1, firstProfile()]]
+
+def rec onesChain = fun n ->
+  case n of
+    { S :: k -> [S :: n, S :: n, 1] :: onesChain k
+    ; _ -> [[1, 1, 1], [0, 0, 0]] }
+
+def rec binaryTop = fun z ->
+  case z of
+    { Nil -> True
+    ; [d, c, a] :: p -> if less a 2 then binaryTop p else False }
+
+define bitsOnly(z) := returns1(binaryTop, z, True)
+
+define buildsOnes(n, z) :=
+  copiesRun([[1, 1, 1], [0, 0, 0]], n, 2, [2, 2, 2], [secondProfile(), firstProfile()],
+    [[1, 1, 1], [0, 0, 0]], z)
+  /\ returns1(onesChain, n, z) /\ returns1(matrixHeight, z, 3)
+  /\ returns2(trimMatrix, 3, z, z) /\ bitsOnly(z)
+  /\ (exists y. returns1(stairs, S :: n, y) /\ shades(z, y))
+
+theorem copying_the_second_column_keeps_its_top_label :
+  forall n. tick(n) -> exists z. buildsOnes(n, z)
+proof
+  intro n induction n as tag j ihTag ih
+  { intro number cases number as [fuel test] symex test depth 5 opaque isNumber
+    exists [[1, 1, 1], [0, 0, 0]]
+    split { evaluate } { split { evaluate } { split { evaluate } { split { evaluate }
+      { split { evaluate } { exists [[1, 1], [0, 0]] split { evaluate } { evaluate } } } } } } }
+  { intro number
+    have same : tag = S { cases number as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in number rewrite same
+    cases ih (previous_tick number) as [p copied chain height trim bits y old view]
+    have raised := shifting_the_next_depth number (next_tick first_tick)
+      (the_seed_increment_is_the_copy_number number)
+    exists ([S :: S :: j, S :: S :: j, 1] :: p)
+    split { evaluate } { split { evaluate } { split { evaluate } { split { evaluate }
+      { split { evaluate } { exists ([S :: S :: j, S :: S :: j] :: y)
+        split { evaluate } { evaluate } } } } } } }
+qed
+
+theorem every_child_of_the_second_diagonal_is_a_binary_chain :
+  forall n. tick(n) -> exists z. returns1(onesChain, n, z)
+    /\ forest3(z) /\ bitsOnly(z) /\ returns1(matrixStep, secondDiagonal() :: n, [z])
+proof
+  intro n number
+  cases copying_the_second_column_keeps_its_top_label number as [z copied chain height trim bits y made view]
+  cases each_staircase_is_a_labelled_chain (next_tick number) as [f u written state extend]
+  rewrite (evaluates_one_value written made) in state
+  exists z split { exact chain } { split { exact a_labelled_shadow_lifts_to_a_three_row_forest state view }
+    { split { exact bits } { evaluate } } }
+qed
