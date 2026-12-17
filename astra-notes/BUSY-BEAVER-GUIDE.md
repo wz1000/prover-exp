@@ -326,6 +326,9 @@ and a second diagonal at $\varphi_{\omega^2}(0)$. A
 [series of varying blocks](RANK-SERIES.md) lets the clock iterate
 the operation that lengthens a block. The resulting benchmark index
 is $\varphi_{\Theta}(0)$ with $\Theta=\omega^{\omega^{\omega^\omega}}$.
+[Rank towers](RANK-TOWERS.md) represent the full predicate on
+these blocks at level one and promote the operations at all
+finite orders. Their diagonal reaches $\varphi_{\varepsilon_\omega}(0)$.
 These are source programs. The corresponding binary state counts
 remain open.
 

@@ -156,6 +156,8 @@ Two hazards recur. The premise `Mₙ(D,x,y)` occurs to the **left** of an implic
 
 A `theorem … proof … qed` script builds an abstract `Thm` through `by`, which calls `step` and records a `Proof`. The kernel can replay that tree with `check`. [Clause tactics](src/Tactic/Clause.hs) derive introduction and inversion rules from the equations. [Evaluation tactics](src/Tactic/Eval.hs) construct or decompose evaluation proofs. On closed code `evaluate` asks the kernel for `EvalRun` within $10^7$ steps, and `evaluate within N` within `N`. `symex` exposes branches of a run with symbolic inputs. `opaque` can stop at a helper whose specification has already been proved. A short script may thus stand for a very large proof.
 
+With [Truth/disquote](theories/Shared/Truth/disquote.px) imported, `disquote` proves that a closed unary level-zero formula has a code whose level-one truth agrees with the formula in both directions. The [rank extension proof](theories/Shared/BusyBeaver/rankpredicate.px) uses the resulting proposition family to [iterate operations at arbitrary finite orders](astra-notes/RANK-TOWERS.md). The tactic constructs an ordinary replayable derivation.
+
 ## What self-hosts
 
 The evaluator, formula operations, clause generator and proof checker all have executable PX counterparts. The parser, compiler, tactic engine, import system and command line are in Haskell. There are three different objects to keep in view.
