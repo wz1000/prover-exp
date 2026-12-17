@@ -367,6 +367,9 @@ tests =
         , rests theories "theories/Shared/Comprehension/least.px" "the_same_program_builds_every_least_fixed_point"
         , rests theories "theories/Shared/Comprehension/graphs.px" "class_induction_justifies_recursive_calls"
         , rests theories "theories/Shared/Comprehension/signed.px" "a_signed_inductive_definition_cannot_explain_the_table"
+        , rests theories "theories/Shared/Comprehension/history.px" "one_class_contains_every_stage_of_the_recursion"
+        , testCase "the recursion on class histories replays" $
+            theories "theories/Shared/Comprehension/history.px" >>= replay
         , testCase "the signed diagonal proofs replay" $
             theories "theories/Shared/Comprehension/signed.px" >>= replay
         , testCase "the fixed point and recursion proofs replay" $ do

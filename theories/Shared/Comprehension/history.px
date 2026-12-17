@@ -1,0 +1,228 @@
+import classes
+import ../Difference/clock
+
+def earlierIndex = fun input -> case input of
+  { j :: i :: x -> case isNumber j :: less j i of { True :: True -> Nil } }
+
+def earlierCell = fun input -> case input of { y :: j :: i :: x -> j :: y }
+
+theorem testing_earlier_indices :
+  forall j i x. ((exists v. returns1(earlierIndex, j :: i :: x, v)) -> tick(j) /\ before(j, i))
+    /\ (tick(j) -> before(j, i) -> exists v. returns1(earlierIndex, j :: i :: x, v))
+proof
+  intro j i x
+  split
+  { intro result cases result as [v k run]
+    symex run depth 18 opaque isNumber less
+    split { evaluate } { evaluate } }
+  { intro isJ prior exists Nil evaluate }
+qed
+
+define includedBefore(t, d, p, q, s, i) :=
+  forall j y. tick(j) -> before(j, i) -> reads(t, d, p, j :: y, s) -> reads(t, d, q, j :: y, s)
+
+notation earlierTest() := Pull :: earlierIndex :: allObjects()
+notation prefixTest(p, q) :=
+  Objects :: If :: earlierTest() :: Objects :: Pull :: earlierCell :: If :: p :: q
+
+theorem testing_a_prefix_of_a_history :
+  forall t d p q s i x. arithmeticClasses(t, d) ->
+    (reads(t, d, prefixTest(p, q), i :: x, s) -> includedBefore(t, d, p, q, s, i))
+    /\ (includedBefore(t, d, p, q, s, i) -> reads(t, d, prefixTest(p, q), i :: x, s))
+proof
+  intro t d p q s i x logic
+  cases logic as [empty headTest skip pull arrow objects]
+  let test := Objects :: Pull :: earlierCell :: If :: p :: q
+  cases objects[If :: earlierTest() :: test, i :: x, s] as [out back]
+  split
+  { intro prefix j y number prior hit
+    cases arrow[earlierTest(), test, j :: i :: x, s] as [use make]
+    cases a_class_of_returning_inputs[t, d, earlierIndex, j :: i :: x, s] logic as [read write]
+    cases testing_earlier_indices[j, i, x] as [get put]
+    have body := use ((out prefix)[j]) (write (put number prior))
+    cases objects[Pull :: earlierCell :: If :: p :: q, j :: i :: x, s] as [take pack]
+    cases pull[earlierCell, If :: p :: q, y :: j :: i :: x, s] as [pick place]
+    have made : returns1(earlierCell, y :: j :: i :: x, j :: y) { evaluate }
+    cases pick ((take body)[y]) as [cell ran held]
+    rewrite (evaluates_one_value ran made) in held
+    cases arrow[p, q, j :: y, s] as [consume build]
+    exact consume held hit
+  }
+  { intro sub apply back intro j
+    cases arrow[earlierTest(), test, j :: i :: x, s] as [use make]
+    apply make intro prior
+    cases a_class_of_returning_inputs[t, d, earlierIndex, j :: i :: x, s] logic as [read write]
+    cases testing_earlier_indices[j, i, x] as [get put]
+    cases get (read prior) as [number less]
+    cases objects[Pull :: earlierCell :: If :: p :: q, j :: i :: x, s] as [take pack]
+    apply pack intro y
+    cases pull[earlierCell, If :: p :: q, y :: j :: i :: x, s] as [pick place]
+    apply place exists (j :: y) split { evaluate }
+    { cases arrow[p, q, j :: y, s] as [consume build]
+      exact build (sub[j, y] number less) }
+  }
+qed
+
+define fitsBefore(t, e, p, s, a, i) :=
+  includedBefore(t, e, Head, p, a :: s, i) /\ includedBefore(t, e, p, Head, a :: s, i)
+
+notation historyTest(p) := Classes :: If :: prefixTest(Head, p) :: If :: prefixTest(p, Head) :: p
+notation historyName(d, p, s) := section(d, historyTest(p), s)
+define stepHolds(t, e, p, s, a, i, x) := reads(t, e, p, i :: x, a :: s)
+
+theorem the_history_consults_every_solution_up_to_the_requested_index :
+  forall t d e p s i x. arithmeticClasses(t, e) -> projectsClasses(t, d, e) ->
+    (belongs(t, historyName(d, p, s), i :: x) ->
+       forall a. fitsBefore(t, e, p, s, a, i) -> stepHolds(t, e, p, s, a, i, x))
+    /\ ((forall a. fitsBefore(t, e, p, s, a, i) -> stepHolds(t, e, p, s, a, i, x)) ->
+       belongs(t, historyName(d, p, s), i :: x))
+proof
+  intro t d e p s i x logic project
+  cases logic as [empty headTest skip pull arrow objects]
+  let rest := If :: prefixTest(p, Head) :: p
+  cases project[If :: prefixTest(Head, p) :: rest, i :: x, s] as [out back]
+  split
+  { intro held a good
+    cases good as [forth away]
+    cases arrow[prefixTest(Head, p), rest, i :: x, a :: s] as [use make]
+    cases arrow[prefixTest(p, Head), p, i :: x, a :: s] as [take pack]
+    cases testing_a_prefix_of_a_history[t, e, Head, p, a :: s, i, x] logic as [get put]
+    cases testing_a_prefix_of_a_history[t, e, p, Head, a :: s, i, x] logic as [read write]
+    exact take (use ((out held)[a]) (put forth)) (write away)
+  }
+  { intro each apply back intro a
+    cases arrow[prefixTest(Head, p), rest, i :: x, a :: s] as [use make]
+    cases arrow[prefixTest(p, Head), p, i :: x, a :: s] as [take pack]
+    cases testing_a_prefix_of_a_history[t, e, Head, p, a :: s, i, x] logic as [get put]
+    cases testing_a_prefix_of_a_history[t, e, p, Head, a :: s, i, x] logic as [read write]
+    apply make intro forth apply pack intro away apply each[a]
+    split { exact get forth } { exact read away }
+  }
+qed
+
+define solutionAt(t, e, p, s, a, i) :=
+  forall x. (belongs(t, a, i :: x) -> stepHolds(t, e, p, s, a, i, x))
+    /\ (stepHolds(t, e, p, s, a, i, x) -> belongs(t, a, i :: x))
+
+theorem the_equations_before_a_cut :
+  forall t e p s a i. arithmeticClasses(t, e) ->
+    (fitsBefore(t, e, p, s, a, i) -> forall j. tick(j) -> before(j, i) -> solutionAt(t, e, p, s, a, j))
+    /\ ((forall j. tick(j) -> before(j, i) -> solutionAt(t, e, p, s, a, j)) -> fitsBefore(t, e, p, s, a, i))
+proof
+  intro t e p s a i logic
+  cases logic as [empty headTest skip pull arrow objects]
+  split
+  { intro good j number prior x
+    cases good as [forth away]
+    cases headTest[j :: x, a, s] as [get put]
+    split { intro held exact forth[j, x] number prior (put held) }
+    { intro hit exact get (away[j, x] number prior hit) } }
+  { intro each split
+    { intro j x number prior held
+      cases headTest[j :: x, a, s] as [get put]
+      cases (each[j] number prior)[x] as [out back]
+      exact out (get held) }
+    { intro j x number prior hit
+      cases headTest[j :: x, a, s] as [get put]
+      cases (each[j] number prior)[x] as [out back]
+      exact put (back hit) }
+  }
+qed
+
+define sameBefore(t, a, b, i) :=
+  forall j x. tick(j) -> before(j, i) ->
+    (belongs(t, a, j :: x) -> belongs(t, b, j :: x))
+    /\ (belongs(t, b, j :: x) -> belongs(t, a, j :: x))
+
+define usesOnlyEarlierRows(t, e, p, s) :=
+  forall i a b. tick(i) -> sameBefore(t, a, b, i) -> forall x.
+    (stepHolds(t, e, p, s, a, i, x) -> stepHolds(t, e, p, s, b, i, x))
+    /\ (stepHolds(t, e, p, s, b, i, x) -> stepHolds(t, e, p, s, a, i, x))
+
+theorem solutions_agree_before_the_cut :
+  forall t e p s. arithmeticClasses(t, e) -> usesOnlyEarlierRows(t, e, p, s) ->
+    forall i. tick(i) -> forall a b.
+      fitsBefore(t, e, p, s, a, i) -> fitsBefore(t, e, p, s, b, i) -> sameBefore(t, a, b, i)
+proof
+  intro t e p s logic causal i
+  induction i as tag rest ihTag ih
+  { intro number a b goodA goodB j x isJ prior
+    cases number as [d run] symex run depth 5 opaque isNumber
+    exfalso exact none_before_zero prior }
+  { intro number a b goodA goodB
+    cases number as [d run] symex run depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    have isNext := next_tick isRest
+    cases the_equations_before_a_cut[t, e, p, s, a, S :: rest] logic as [fromA toA]
+    cases the_equations_before_a_cut[t, e, p, s, b, S :: rest] logic as [fromB toB]
+    cases the_equations_before_a_cut[t, e, p, s, a, rest] logic as [outA backA]
+    cases the_equations_before_a_cut[t, e, p, s, b, rest] logic as [outB backB]
+    have smallA : fitsBefore(t, e, p, s, a, rest) {
+      apply backA intro j isJ less
+      exact (fromA goodA)[j] isJ (ticks_chain isNext isJ isRest less (before_next isRest))
+    }
+    have smallB : fitsBefore(t, e, p, s, b, rest) {
+      apply backB intro j isJ less
+      exact (fromB goodB)[j] isJ (ticks_chain isNext isJ isRest less (before_next isRest))
+    }
+    have earlier := (ih isRest)[a, b] smallA smallB
+    intro j cell isJ prior
+    cases before_a_successor isJ isRest prior
+    { rewrite h
+      cases ((fromA goodA)[rest] isRest (before_next isRest))[cell] as [getA putA]
+      cases ((fromB goodB)[rest] isRest (before_next isRest))[cell] as [getB putB]
+      cases (causal[rest, a, b] isRest earlier)[cell] as [forth away]
+      split { intro hit exact putB (forth (getA hit)) } { intro hit exact putA (away (getB hit)) } }
+    { apply earlier[j, cell] isJ evaluate }
+  }
+qed
+
+theorem extending_the_history_by_one_row :
+  forall t d e p s i. arithmeticClasses(t, e) -> projectsClasses(t, d, e) ->
+    usesOnlyEarlierRows(t, e, p, s) -> tick(i) -> fitsBefore(t, e, p, s, historyName(d, p, s), i) ->
+    solutionAt(t, e, p, s, historyName(d, p, s), i)
+proof
+  intro t d e p s i logic project causal number good x
+  let h := historyName(d, p, s)
+  cases the_history_consults_every_solution_up_to_the_requested_index[t, d, e, p, s, i, x]
+    logic project as [out back]
+  split { intro hit exact (out hit)[h] good }
+  { intro hit apply back intro a prefix
+    have same := ((solutions_agree_before_the_cut[t, e, p, s] logic causal)[i] number)[h, a] good prefix
+    cases (causal[i, h, a] number same)[x] as [get put]
+    exact get hit }
+qed
+
+theorem the_history_solves_every_finite_prefix :
+  forall t d e p s. arithmeticClasses(t, e) -> projectsClasses(t, d, e) ->
+    usesOnlyEarlierRows(t, e, p, s) ->
+    forall i. tick(i) -> fitsBefore(t, e, p, s, historyName(d, p, s), i)
+proof
+  intro t d e p s logic project causal i
+  induction i as tag rest ihTag ih
+  { intro number
+    cases number as [d1 run] symex run depth 5 opaque isNumber
+    cases the_equations_before_a_cut[t, e, p, s, historyName(d, p, s), 0] logic as [out back]
+    apply back intro j isJ earlier exfalso exact none_before_zero earlier }
+  { intro number
+    cases number as [d1 run] symex run depth 5 opaque isNumber
+    have isRest : tick(rest) { evaluate }
+    cases the_equations_before_a_cut[t, e, p, s, historyName(d, p, s), S :: rest] logic as [out back]
+    cases the_equations_before_a_cut[t, e, p, s, historyName(d, p, s), rest] logic as [get put]
+    apply back intro j isJ earlier
+    cases before_a_successor isJ isRest earlier
+    { rewrite h exact extending_the_history_by_one_row[t, d, e, p, s, rest] logic project causal
+        isRest (ih isRest) }
+    { apply (get (ih isRest))[j] isJ evaluate }
+  }
+qed
+
+theorem one_class_contains_every_stage_of_the_recursion :
+  forall t d e p s. arithmeticClasses(t, e) -> projectsClasses(t, d, e) ->
+    usesOnlyEarlierRows(t, e, p, s) ->
+    forall i. tick(i) -> solutionAt(t, e, p, s, historyName(d, p, s), i)
+proof
+  intro t d e p s logic project causal i number
+  have good := (the_history_solves_every_finite_prefix[t, d, e, p, s] logic project causal)[i] number
+  exact extending_the_history_by_one_row[t, d, e, p, s, i] logic project causal number good
+qed
