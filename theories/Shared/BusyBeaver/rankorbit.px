@@ -1,0 +1,145 @@
+import familylimit
+
+define rankMap(f) :=
+  forall a. rankExtension(a) -> exists b. returns1(f, a, b) /\ rankExtension(b)
+
+define rankOperator(g) :=
+  forall f. rankMap(f) -> exists next. returns1(g, f, next) /\ rankMap(next)
+
+theorem the_identity_preserves_extensions : rankMap(leaveAlone)
+proof
+  intro a valid exists a split { evaluate } { exact valid }
+qed
+
+theorem iterating_a_map_of_extensions :
+  forall i. tick(i) -> forall f a. rankMap(f) -> rankExtension(a)
+    -> exists b. returns3(buildStages, f, a, i, b) /\ rankExtension(b)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI f a maps valid
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists a split { evaluate } { exact valid }
+  }
+  { intro isI f a maps valid
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) maps valid as [old built earlier]
+    cases maps earlier as [new next ready]
+    exists new split { exact extending_a_progression_by_one_stage built next } { exact ready }
+  }
+qed
+
+theorem the_orbit_of_an_extension_is_a_series :
+  forall f a. rankMap(f) -> rankExtension(a) -> rankSeries(orbit(f, a))
+proof
+  intro f a maps valid i isI
+  cases (iterating_a_map_of_extensions[i] isI) maps valid as [b made good]
+  cases good as [link push wide same jumps lifts]
+  rewrite same in made
+  exists link push wide split { evaluate } { split { exact jumps } { exact lifts } }
+qed
+
+theorem summing_an_orbit_gives_another_map :
+  forall f. rankMap(f) -> rankMap(orbitOf(sumRanks, f))
+proof
+  intro f maps a valid
+  have series := the_orbit_of_an_extension_is_a_series maps valid
+  cases a_countable_sum_of_rank_extensions_is_a_rank_extension series as [made good]
+  exists sumOfRanks(orbit(f, a)) split { exact running_a_promoted_operation made } { exact good }
+qed
+
+theorem promotion_by_summing_operates_on_rank_maps :
+  rankOperator(omegaAt(sumRanks))
+proof
+  intro f maps
+  exists orbitOf(sumRanks, f) split { evaluate } { exact summing_an_orbit_gives_another_map maps }
+qed
+
+theorem iterating_an_operator_on_rank_maps :
+  forall i. tick(i) -> forall g f. rankOperator(g) -> rankMap(f)
+    -> exists next. returns3(buildStages, g, f, i, next) /\ rankMap(next)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI g f transform maps
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists f split { evaluate } { exact maps }
+  }
+  { intro isI g f transform maps
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) transform maps as [old built earlier]
+    cases transform earlier as [new next ready]
+    exists new split { exact extending_a_progression_by_one_stage built next } { exact ready }
+  }
+qed
+
+theorem an_orbit_of_maps_on_one_argument_is_a_series :
+  forall g f a. rankOperator(g) -> rankMap(f) -> rankExtension(a)
+    -> rankSeries(along(orbit(g, f), a))
+proof
+  intro g f a transform maps valid i isI
+  cases (iterating_an_operator_on_rank_maps[i] isI) transform maps as [next built ready]
+  cases ready valid as [b made good]
+  cases good as [link push wide same jumps lifts]
+  rewrite same in made
+  have row : returns1(orbit(g, f), i, next) { evaluate }
+  exists link push wide split { exact supplying_one_argument_to_a_row row made }
+  { split { exact jumps } { exact lifts } }
+qed
+
+theorem summing_an_orbit_of_maps_gives_another_operator :
+  forall g. rankOperator(g) -> rankOperator(orbitOf(underDiag(sumRanks), g))
+proof
+  intro g transform f maps
+  have made : returns1(underDiag(sumRanks), orbit(g, f), onArguments(sumRanks, orbit(g, f))) { evaluate }
+  exists onArguments(sumRanks, orbit(g, f)) split { exact running_a_promoted_operation made }
+  { intro a valid
+    have series := an_orbit_of_maps_on_one_argument_is_a_series transform maps valid
+    cases a_countable_sum_of_rank_extensions_is_a_rank_extension series as [ran ready]
+    exists sumOfRanks(along(orbit(g, f), a))
+    split { exact applying_a_diagonal_under_an_argument ran } { exact ready }
+  }
+qed
+
+def rankPromotion = Clo [sumRanks] (App (App (Quote orbitMap) (Var 1)) (Var 0))
+def promoteOperator = fun g -> orbitMap (nextDiagonal sumRanks) g
+
+def powerRanks = fun index -> case index of { j :: m :: k ->
+  let change = buildStages promoteOperator rankPromotion j in
+  let grow = buildStages change (orbitMap sumRanks leaveAlone) m in
+  buildStages grow oneJump k }
+
+theorem promoting_the_rule_for_changing_rank_maps :
+  forall j. tick(j) -> exists change. returns3(buildStages, promoteOperator, rankPromotion, j, change)
+    /\ rankOperator(change)
+proof
+  intro j
+  induction j as tag rest forTag ih
+  { intro isJ
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    exists rankPromotion split { evaluate } { exact promotion_by_summing_operates_on_rank_maps }
+  }
+  { intro isJ
+    cases isJ as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases ih prior as [previous made valid]
+    let new := orbitOf(underDiag(sumRanks), previous)
+    have next : returns1(promoteOperator, previous, new) { evaluate }
+    exists new split { exact extending_a_progression_by_one_stage made next }
+    { exact summing_an_orbit_of_maps_gives_another_operator valid }
+  }
+qed
+
+theorem the_three_iterations_produce_a_reusable_extension :
+  forall j m k. tick(j) -> tick(m) -> tick(k)
+    -> exists v. returns1(powerRanks, j :: m :: k, v) /\ rankExtension(v)
+proof
+  intro j m k isJ isM isK
+  cases promoting_the_rule_for_changing_rank_maps isJ as [change built transform]
+  have scale := summing_an_orbit_gives_another_map the_identity_preserves_extensions
+  cases (iterating_an_operator_on_rank_maps[m] isM) transform scale as [grow made maps]
+  cases (iterating_a_map_of_extensions[k] isK) maps one_jump_is_a_rank_extension as [v ran ready]
+  exists v split { evaluate } { exact ready }
+qed
