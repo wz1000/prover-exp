@@ -1425,6 +1425,7 @@ tests =
         ]
     , sharing "truth" $ \theories ->
         [ rests theories "theories/Shared/Types/propositions.px" "an_identity_with_a_member_stands"
+        , rests theories "theories/Shared/Types/relations.px" "programs_preserving_related_inputs_are_related"
         , rests theories "theories/Shared/Types/meaning.px" "a_body_makes_a_family"
         , rests theories "theories/Shared/Truth/tarski.px" "what_is_true_of_one_is_a_true_existential"
         , rests theories "theories/Shared/Mathematics/among.px" "what_is_in_a_union_is_in_one"

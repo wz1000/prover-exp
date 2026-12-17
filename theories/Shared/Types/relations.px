@@ -1,0 +1,190 @@
+import ../Ordinals/induction
+import ../Evaluation/deciding
+
+define relation(r) := forall a b c. exists t. applies(r, a :: b :: c, t) /\ proposition(t)
+define related(r, a, b, c) := holdsAt(r, a :: b :: c)
+
+def checkResult = fun task k -> case task of { v :: codeTree ->
+  case evalAt k Nil codeTree of
+    { Some y -> v y
+    ; _ -> Id Tree A B } }
+
+notation calls(f, g, h, a, b, c) :=
+  Pair (App (Quote f) (Quote a)) (Pair (App (Quote g) (Quote b)) (App (Quote h) (Quote c)))
+notation resultsOf(v, e) := Clo [v :: e] code[k, task](checkResult task k)
+
+theorem three_calls_at_one_depth :
+  forall f g h a b c k y. Eval k Nil calls(f, g, h, a, b, c) y -> exists x z w.
+    y = x :: z :: w /\ returns1(f, a, x) /\ returns1(g, b, z) /\ returns1(h, c, w)
+proof
+  intro f g h a b c k y ran
+  invert ran
+  invert ran2
+  find Eval k Nil (App (Quote f) (Quote a)) first as one
+  find Eval k Nil (App (Quote g) (Quote b)) second as two
+  find Eval k Nil (App (Quote h) (Quote c)) third as three
+  exists first second third split { reflexivity }
+  { split { exists k exact one } { split { exists k exact two } { exists k exact three } } }
+qed
+
+theorem testing_three_results :
+  forall v e k y t. returns3(evalAt, k, Nil, e, Some y) -> applies(v, y, t)
+    -> applies(resultsOf(v, e), k, t)
+proof
+  intro v e k y t found typed
+  cases typed as [fuel call] symex call depth 1 evaluate
+qed
+
+theorem testing_results_forms_a_family :
+  forall v f g h a b c. relation(v) -> family(resultsOf(v, calls(f, g, h, a, b, c)))
+proof
+  intro v f g h a b c valid k
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[k, calls(f, g, h, a, b, c), Nil]) as [y found ran]
+  { cases three_calls_at_one_depth ran as [x z w eq one two three]
+    rewrite eq in found
+    cases valid[x, z, w] as [t typed formed canonical]
+    exists t split { exact testing_three_results found typed } { exact formed }
+  }
+  { exists never() split { evaluate } { exact an_identity_of_trees_is_a_type[A, B] } }
+qed
+
+define relatedResults(v, f, g, h, a, b, c) := exists x y z.
+  returns1(f, a, x) /\ returns1(g, b, y) /\ returns1(h, c, z) /\ related(v, x, y, z)
+
+theorem successful_tests_supply_related_results :
+  forall v f g h a b c. relation(v) -> stands(some(resultsOf(v, calls(f, g, h, a, b, c))))
+    -> relatedResults(v, f, g, h, a, b, c)
+proof
+  intro v f g h a b c valid ok
+  cases some_has_one ok as [k t w typed member]
+  cases evaluated_or_not (the_evaluator_at_a_depth_decides[k, calls(f, g, h, a, b, c), Nil]) as [out found ran]
+  { cases three_calls_at_one_depth ran as [x y z eq one two three]
+    rewrite eq in found
+    cases valid[x, y, z] as [p produced formed canonical]
+    rewrite (a_program_returns_one_value typed (testing_three_results found produced)) in member
+    exists x y z split { exact one } { split { exact two } { split { exact three }
+      { exists p split { exact produced } { exact canonical[w, w] member } }
+    } }
+  }
+  { have bad : applies(resultsOf(v, calls(f, g, h, a, b, c)), k, never()) { evaluate }
+    rewrite (a_program_returns_one_value typed bad) in member
+    have impossible := a_test_that_stands_passed (an_identity_with_a_member_stands member)
+    contradiction
+  }
+qed
+
+theorem related_results_pass_the_test :
+  forall v f g h a b c. relation(v) -> relatedResults(v, f, g, h, a, b, c)
+    -> stands(some(resultsOf(v, calls(f, g, h, a, b, c))))
+proof
+  intro v f g h a b c valid results
+  cases results as [x y z one two three t typed ok]
+  cases evaluates_pair one (evaluates_pair two three) as [k ran]
+  have found := the_evaluator_finds_each_evaluation ran
+  exact some_stands (testing_results_forms_a_family[v, f, g, h, a, b, c] valid)
+    (testing_three_results found typed) ok
+qed
+
+def tripleView = fun x -> case x of { a :: b :: c -> x ; _ -> Nil :: Nil :: Nil }
+
+def arrowAt = fun task x -> case task of { u :: v :: f :: g :: h ->
+  case tripleView x of { a :: b :: c ->
+    let e = Pair (App (Quote f) (Quote a)) (Pair (App (Quote g) (Quote b)) (App (Quote h) (Quote c))) in
+    implies (u (a :: b :: c))
+      (Set (Id Tree Nil Nil)
+        (Clo [Sigma Tree (Clo [v :: e] (App (App (Quote checkResult) (Var 1)) (Var 0)))] (Var 1))) } }
+
+def arrowType = fun uv fs -> case uv of { u :: v ->
+  Isect Tree (Clo [u :: v :: fs] (App (App (Quote arrowAt) (Var 1)) (Var 0))) }
+
+notation arrowRel(u, v) := Clo [u :: v] code[fs, uv](arrowType uv fs)
+notation arrowTests(u, v, f, g, h) := Clo [u :: v :: f :: g :: h] code[x, task](arrowAt task x)
+
+define preserves(u, v, f, g, h) :=
+  forall a b c. related(u, a, b, c) -> relatedResults(v, f, g, h, a, b, c)
+
+theorem every_tree_has_a_triple_view :
+  forall x. exists a b c. returns1(tripleView, x, a :: b :: c)
+proof
+  intro x
+  cases a_tree_is_a_pair_or_not[x] as [a rest eq]
+  { rewrite eq
+    cases a_tree_is_a_pair_or_not[rest] as [b c splitRest]
+    { rewrite splitRest exists a b c evaluate }
+    { exists Nil Nil Nil evaluate }
+  }
+  { exists Nil Nil Nil evaluate }
+qed
+
+theorem computing_the_arrow_test :
+  forall u v f g h x a b c p. returns1(tripleView, x, a :: b :: c) -> applies(u, a :: b :: c, p)
+    -> applies(arrowTests(u, v, f, g, h), x, gives(p, some(resultsOf(v, calls(f, g, h, a, b, c)))))
+proof
+  intro u v f g h x a b c p view made
+  cases made as [fuel ran] symex ran depth 1 evaluate
+qed
+
+theorem arrow_tests_are_propositions :
+  forall u v f g h. relation(u) -> relation(v) -> propositions(arrowTests(u, v, f, g, h))
+proof
+  intro u v f g h domain range x
+  cases every_tree_has_a_triple_view[x] as [a b c view]
+  cases domain[a, b, c] as [p made formed canonical]
+  exists gives(p, some(resultsOf(v, calls(f, g, h, a, b, c))))
+  split { exact computing_the_arrow_test[u, v, f, g, h, x, a, b, c, p] view made }
+  { apply an_implication_is_a_proposition formed
+    split { exact some_is_a_type (testing_results_forms_a_family[v, f, g, h, a, b, c] range) }
+    { intro w z member exact what_is_inhabited_stands member }
+  }
+qed
+
+theorem the_arrow_of_two_relations_is_a_relation :
+  forall u v. relation(u) -> relation(v) -> relation(arrowRel(u, v))
+proof
+  intro u v domain range f g h
+  have tests := arrow_tests_are_propositions[u, v, f, g, h] domain range
+  exists every(arrowTests(u, v, f, g, h)) split { evaluate }
+  { apply a_universal_is_a_proposition
+    { intro arg cases tests[arg] as [s ran well canon]
+      exists s split { exact ran } { exact well } }
+    { intro x t typed
+      cases tests[x] as [p made prop]
+      rewrite (a_program_returns_one_value typed made) exact prop }
+  }
+qed
+
+theorem applying_related_programs :
+  forall u v f g h. relation(v) -> related(arrowRel(u, v), f, g, h) -> preserves(u, v, f, g, h)
+proof
+  intro u v f g h range valid a b c args
+  cases valid as [t typed standing]
+  have actual : applies(arrowRel(u, v), f :: g :: h, every(arrowTests(u, v, f, g, h))) { evaluate }
+  rewrite (a_program_returns_one_value typed actual) in standing
+  cases args as [p made ok]
+  have view : returns1(tripleView, a :: b :: c, a :: b :: c) { evaluate }
+  have test := computing_the_arrow_test[u, v, f, g, h, a :: b :: c, a, b, c, p] view made
+  exact successful_tests_supply_related_results range
+    (gives_passes_on (every_holds_of_each standing test) ok)
+qed
+
+theorem programs_preserving_related_inputs_are_related :
+  forall u v f g h. relation(u) -> relation(v) -> preserves(u, v, f, g, h)
+    -> related(arrowRel(u, v), f, g, h)
+proof
+  intro u v f g h domain range maps
+  exists every(arrowTests(u, v, f, g, h)) split { evaluate }
+  { apply every_stands
+    { intro arg cases (arrow_tests_are_propositions[u, v, f, g, h] domain range)[arg] as [s ran well canon]
+      exists s split { exact ran } { exact well } }
+    { intro x t typed
+      cases every_tree_has_a_triple_view[x] as [a b c view]
+      cases domain[a, b, c] as [p made formed canonical]
+      have test := computing_the_arrow_test[u, v, f, g, h, x, a, b, c, p] view made
+      rewrite (a_program_returns_one_value typed test)
+      apply gives_stands formed (some_is_a_type (testing_results_forms_a_family[v, f, g, h, a, b, c] range))
+      intro w z member
+      apply related_results_pass_the_test range
+      apply maps[a, b, c] exists p split { exact made } { exact canonical[w, z] member }
+    }
+  }
+qed
