@@ -1,34 +1,6 @@
 import climb
+import tablefamily
 import ../Ordinals/ladder
-
-notation classFamily(t, b) := Clo [t, b] code[x, t, b](Id t (b :: x) (b :: x))
-
-theorem membership_is_an_identity_proposition :
-  forall t b. t type at 0 -> propositions(classFamily(t, b))
-proof
-  intro t b formed x
-  exists (Id t (b :: x) (b :: x))
-  split { evaluate }
-  { split
-    { constructor id { right reflexivity } { right reflexivity } }
-    { intro w v member exact an_identity_with_a_member_stands member } }
-qed
-
-theorem what_the_class_family_says :
-  forall t b x. t type at 0 ->
-    (holdsAt(classFamily(t, b), x) -> belongs(t, b, x))
-    /\ (belongs(t, b, x) -> holdsAt(classFamily(t, b), x))
-proof
-  intro t b x formed
-  have made : applies(classFamily(t, b), x, Id t (b :: x) (b :: x)) { evaluate }
-  split
-  { intro holds cases holds as [p ran hit]
-    rewrite (evaluates_one_value ran made) in hit
-    cases a_member_of_an_identity_is_refl hit as [first second inside] exact inside }
-  { intro hit exists (Id t (b :: x) (b :: x)) split { exact made }
-    { constructor id
-      { constructor id { right reflexivity } { right reflexivity } } } }
-qed
 
 theorem ordinary_induction_reaches_the_whole_order :
   forall t m l. tableLaws(t) -> t type at 0 -> inductionAlong(m, l) -> wellFounded(t, m, l)

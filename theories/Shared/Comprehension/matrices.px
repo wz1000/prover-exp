@@ -1,0 +1,181 @@
+import tablefamily
+import graphs
+import ../Ordinals/forestmatrix
+
+def matrixEdge = fun e ->
+  case e of { (n :: w) :: tag :: z -> both (isNumber n) (matrixStep (z :: n) == [w]) }
+
+notation matrixEdges() := accepts(matrixEdge)
+notation matrixAcc() := accessiblePart(0, matrixEdges())
+notation matrixClass() := alongMap(forestMatrix, forEach(matrixAcc()))
+
+theorem the_edge_carries_its_copy_count :
+  forall t tag z y. tableLaws(t) -> belongs(t, matrixEdges(), y :: tag :: z) ->
+    exists n w. y = (n :: w) /\ tick(n) /\ returns1(matrixStep, z :: n, [w])
+proof
+  intro t tag z y laws edge
+  cases the_class_a_program_accepts[t, matrixEdge, y :: tag :: z] laws as [out back]
+  cases out edge as [k ran]
+  cases a_tree_is_a_pair_or_not[y] as [n w shape]
+  { rewrite shape in ran rewrite shape symex ran depth 16 opaque matrixStep isNumber
+    exists n w split { reflexivity } { split { evaluate } { evaluate } } }
+  { symex ran depth 5 }
+qed
+
+theorem every_matrix_cut_is_an_edge :
+  forall t tag z n w. tableLaws(t) -> tick(n) -> returns1(matrixStep, z :: n, [w]) ->
+    belongs(t, matrixEdges(), (n :: w) :: tag :: z)
+proof
+  intro t tag z n w laws isN step
+  cases the_class_a_program_accepts[t, matrixEdge, (n :: w) :: tag :: z] laws as [out back]
+  apply back evaluate
+qed
+
+theorem each_actual_matrix_child_has_a_smaller_rank :
+  forall a z n w. matrixAt(a, z) -> tick(n) -> returns1(matrixStep, z :: n, [w]) ->
+    exists b. matrixAt(b, w) /\ returns2(beforeForest, b, a, True)
+proof
+  intro a z n w state isN given
+  cases matrix_descent_through_the_two_row_seed state isN as [b v lt child cut raw]
+  { have terminal : returns1(matrixStep, z :: n, Nil) { exists v exact h }
+    have impossible := evaluates_one_value given terminal contradiction }
+  { cases evaluates_one_value given raw as [same rest]
+    rewrite same exists b split { exact child } { exact lt } }
+qed
+
+theorem the_matrix_class_collects_all_arrival_labels :
+  forall t a z. tableLaws(t) -> matrixAt(a, z) ->
+    (belongs(t, matrixClass(), a) -> forall i. belongs(t, matrixAcc(), i :: z))
+    /\ ((forall i. belongs(t, matrixAcc(), i :: z)) -> belongs(t, matrixClass(), a))
+proof
+  intro t a z laws state
+  cases the_forest_matrix_is_computable state as [valid ran]
+  cases pulling_along_a_run[t, forestMatrix, forEach(matrixAcc()), a, z] laws ran as [out back]
+  cases universal_over_a_class[t, matrixAcc(), z] laws as [get put]
+  split { intro yes exact get (out yes) } { intro each exact back (put each) }
+qed
+
+theorem the_raw_matrices_are_in_the_accessible_part :
+  forall t. tableLaws(t) -> t type at 0 ->
+    forall a z. matrixAt(a, z) -> forall i. belongs(t, matrixAcc(), i :: z)
+proof
+  intro t laws formed
+  cases laws as [logic project]
+  let f := classFamily(t, matrixClass())
+  have progress : progressiveAlong(isForest, beforeForest, f) {
+    intro a valid prior
+    cases every_forest_is_represented valid as [z state]
+    cases what_the_class_family_says[t, matrixClass(), a] formed as [out back]
+    cases the_matrix_class_collects_all_arrival_labels laws state as [get put]
+    apply back apply put intro i
+    cases the_accessible_part_is_closed_and_hereditary[t, 0, 0, matrixEdges(), i :: z] logic project
+      as [fold unfold]
+    apply fold intro y edge
+    cases the_edge_carries_its_copy_count laws edge as [n w shape isN raw]
+    rewrite shape
+    cases each_actual_matrix_child_has_a_smaller_rank state isN raw as [b child lt]
+    cases the_forest_matrix_is_computable child as [member printed]
+    cases what_the_class_family_says[t, matrixClass(), b] formed as [read write]
+    cases the_matrix_class_collects_all_arrival_labels laws child as [take pack]
+    exact (take (read (prior[b] member lt)))[n]
+  }
+  have along := induction_through_the_two_row_seed[f]
+    (membership_is_an_identity_proposition[t, matrixClass()] formed) progress
+  intro a z state
+  cases the_forest_matrix_is_computable state as [valid printed]
+  cases what_the_class_family_says[t, matrixClass(), a] formed as [out back]
+  cases the_matrix_class_collects_all_arrival_labels laws state as [get put]
+  exact get (out (along[a] valid))
+qed
+
+define followsCuts(f) := forall z.
+  (forall n w. tick(n) -> returns1(matrixStep, z :: n, [w]) -> stopsAt(f, w)) -> stopsAt(f, z)
+
+theorem recursion_over_accessible_raw_matrices :
+  forall t f. tableLaws(t) -> followsCuts(f) ->
+    forall z i. belongs(t, matrixAcc(), i :: z) -> stopsAt(f, z)
+proof
+  intro t f laws step
+  cases laws as [logic project]
+  let g := Clo [f] code[state, f](case state of { tag :: z -> f z ; _ -> Nil })
+  have remove : forall n w. stopsAt(g, n :: w) -> stopsAt(f, w) {
+    intro n w stopped cases stopped as [v k ran] symex ran depth 6
+    exists v evaluate
+  }
+  have local : callsBelow(t, matrixEdges(), g) {
+    intro x prior
+    cases a_tree_is_a_pair_or_not[x] as [tag z shape]
+    { rewrite shape in prior rewrite shape
+      have smaller : forall n w. tick(n) -> returns1(matrixStep, z :: n, [w]) -> stopsAt(f, w) {
+        intro n w isN raw
+        exact remove[n, w] (prior[n :: w] (every_matrix_cut_is_an_edge[t, tag, z, n, w] laws isN raw))
+      }
+      cases step[z] smaller as [v k ran] symex ran depth 1 exists v evaluate }
+    { exists Nil evaluate }
+  }
+  intro z i inside
+  exact remove[i, z] ((class_induction_justifies_recursive_calls[t, 0, 0, matrixEdges(), g]
+    logic project local)[i :: z] inside)
+qed
+
+theorem recursion_on_every_raw_forest_and_both_seeds :
+  comprehension() -> forall f. followsCuts(f) ->
+    (forall a z. matrixAt(a, z) -> stopsAt(f, z))
+    /\ stopsAt(f, [[1], [0]]) /\ stopsAt(f, twoRowSeed())
+proof
+  intro model f step cases model as [t classical logic project]
+  cases classical as [formed decide]
+  have laws : tableLaws(t) { split { exact logic } { exact project } }
+  have total : forall a z. matrixAt(a, z) -> stopsAt(f, z) {
+    intro a z state
+    exact (recursion_over_accessible_raw_matrices laws step)[z, 0]
+      (((the_raw_matrices_are_in_the_accessible_part laws formed)[a, z] state)[0])
+  }
+  cases the_first_two_seeds_are_in_the_descent as [first second]
+  split { exact total } { split { exact total first } { exact total second } }
+qed
+
+define seedAccessible(t, n) :=
+  forall z. returns1(matrixSeed, S :: n, z) -> belongs(t, matrixAcc(), n :: z)
+
+theorem the_matrix_limit_is_accessible_exactly_when_all_seeds_are :
+  forall t. tableLaws(t) ->
+    (belongs(t, matrixAcc(), Nil :: MatrixLimit) -> forall n. tick(n) -> seedAccessible(t, n))
+    /\ ((forall n. tick(n) -> seedAccessible(t, n)) -> belongs(t, matrixAcc(), Nil :: MatrixLimit))
+proof
+  intro t laws cases laws as [logic project]
+  cases the_accessible_part_is_closed_and_hereditary[t, 0, 0, matrixEdges(), Nil :: MatrixLimit]
+    logic project as [fold unfold]
+  split
+  { intro top n isN z made
+    have ran : returns1(matrixStep, MatrixLimit :: n, [z]) { evaluate }
+    exact (unfold top)[n :: z] (every_matrix_cut_is_an_edge[t, Nil, MatrixLimit, n, z] laws isN ran) }
+  { intro seeds apply fold intro y edge
+    cases the_edge_carries_its_copy_count laws edge as [n w shape isN raw]
+    cases every_branch_of_the_matrix_limit_is_a_seed isN as [v made cut]
+    cases evaluates_one_value raw cut as [same rest]
+    rewrite shape rewrite same exact (seeds[n] isN)[v] made }
+qed
+
+theorem only_heights_three_and_above_remain :
+  forall t. tableLaws(t) -> t type at 0 ->
+    (forall n. tick(n) -> seedAccessible(t, S :: S :: n)) -> belongs(t, matrixAcc(), Nil :: MatrixLimit)
+proof
+  intro t laws formed higher
+  cases the_matrix_limit_is_accessible_exactly_when_all_seeds_are laws as [out back]
+  cases the_first_two_seeds_are_in_the_descent as [first second]
+  have all := the_raw_matrices_are_in_the_accessible_part laws formed
+  apply back intro n isN
+  cases tick_cases isN as [j shape ok]
+  { rewrite h
+    have made : returns1(matrixSeed, 1, [[1], [0]]) { evaluate }
+    intro z ran rewrite (evaluates_one_value ran made)
+    exact ((all[[[Nil]], [[1], [0]]] first)[0]) }
+  { rewrite shape
+    cases tick_cases ok as [k same valid]
+    { rewrite h
+      have made : returns1(matrixSeed, 2, twoRowSeed()) { evaluate }
+      intro z ran rewrite (evaluates_one_value ran made)
+      exact (all[ForestLimit, twoRowSeed()] second)[1] }
+    { rewrite same exact higher[k] valid } }
+qed

@@ -373,11 +373,15 @@ tests =
         , rests theories "theories/Shared/Comprehension/principal.px" "reaching_a_principal_from_the_smaller_ones"
         , rests theories "theories/Shared/Comprehension/phi.px" "veblen_closure_preserves_well_foundedness_in_the_same_table"
         , rests theories "theories/Shared/Comprehension/climb.px" "uniform_induction_along_the_veblen_tower"
+        , rests theories "theories/Shared/Comprehension/tablefamily.px" "what_the_class_family_says"
+        , rests theories "theories/Shared/Comprehension/matrices.px" "only_heights_three_and_above_remain"
+        , testCase "the matrix accessibility proofs replay" $
+            theories "theories/Shared/Comprehension/matrices.px" >>= replay
         , rests theories "theories/Shared/Comprehension/towers.px" "uniform_recursion_along_the_veblen_tower"
         , rests theories "theories/Shared/Comprehension/lower.px" "induction_at_all_heights_from_relative_comprehension"
         , testCase "the uniform tower argument replays" $
             mapM_ (\name -> theories ("theories/Shared/Comprehension/" ++ name ++ ".px") >>= replay)
-              ["operations", "wellfounded", "prefix", "principal", "phi", "climb", "towers", "lower"]
+              ["operations", "wellfounded", "prefix", "principal", "phi", "climb", "tablefamily", "towers", "lower"]
         , rests theories "theories/Shared/Comprehension/history.px" "one_class_contains_every_stage_of_the_recursion"
         , rests theories "theories/Shared/Comprehension/series.px" "the_same_program_builds_all_the_stages"
         , rests theories "theories/Shared/Comprehension/graphseries.px" "two_class_quantifiers_iterate_accessibility"
