@@ -1741,9 +1741,15 @@ tests =
             "a_reachable_copy_cannot_be_relabelled_pointwise"
         , rests theories "theories/Shared/Ordinals/rise.px"
             "the_bit_decides_whether_the_second_entry_changes"
+        , rests theories "theories/Shared/Ordinals/copysearch.px"
+            "one_profile_copies_the_value_and_preserves_the_parent_search"
+        , rests theories "theories/Shared/Ordinals/copytops.px"
+            "copied_parent_chains_agree_through_the_selected_root"
+        , rests theories "theories/Shared/Ordinals/fourpaths.px"
+            "the_matched_chains_have_different_lengths"
         , testCase "fourth seed ancestry proofs replay" $
             mapM (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px"))
-              ["fourlabels", "rise"] >>= replayTogether
+              ["fourlabels", "rise", "copysearch", "copytops", "fourpaths"] >>= replayTogether
         , rests theories "theories/Shared/Ordinals/Labelled/grafts.px" "moving_at_a_root"
         , rests theories "theories/Shared/Ordinals/Labelled/syntax.px" "decomposing_a_labelled_forest"
         , rests theories "theories/Shared/Ordinals/Labelled/print.px" "each_staircase_is_a_labelled_chain"

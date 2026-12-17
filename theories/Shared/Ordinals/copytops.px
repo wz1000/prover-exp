@@ -1,0 +1,94 @@
+import copysearch
+
+def rec sameTops = fun roots p q ->
+  if p == q then True else
+    case roots of { root :: image ->
+      case p of { (x :: d :: c :: (a :: high) :: more) :: s ->
+        case q of { (y :: e :: u :: (v :: above) :: rest) :: t ->
+          if a == v then
+            if x == root then y == image
+            else if y == image then False else sameTops roots s t
+          else False } } }
+
+notation compareTops(root, image) := Clo [root, image] code[s, x, y](fun t -> sameTops (x :: y) s t)
+notation profile3(x, d, c, s, a, high) := underLabel(x, d, c, s, [a :: high])
+
+theorem identical_exits_match :
+  forall root image p. returns2(compareTops(root, image), p, p, True)
+proof
+  intro root image p evaluate
+qed
+
+theorem the_roots_end_the_comparison :
+  forall root image d e b u s t a high above.
+    returns2(compareTops(root, image), profile3(root, d, b, s, a, high) :: s,
+      profile3(image, e, u, t, a, above) :: t, True)
+proof
+  intro root image d e b u s t a high above
+  by_cases profile3(root, d, b, s, a, high) :: s = profile3(image, e, u, t, a, above) :: t as same
+  { rewrite same exact identical_exits_match[root, image, profile3(image, e, u, t, a, above) :: t] }
+  { evaluate }
+qed
+
+theorem a_common_top_extends_the_comparison :
+  forall root image x y d e c u s t a high above. not (x = root) -> not (y = image) ->
+    returns2(compareTops(root, image), s, t, True) ->
+    returns2(compareTops(root, image), profile3(x, d, c, s, a, high) :: s,
+      profile3(y, e, u, t, a, above) :: t, True)
+proof
+  intro root image x y d e c u s t a high above older newer agree
+  by_cases profile3(x, d, c, s, a, high) :: s = profile3(y, e, u, t, a, above) :: t as same
+  { rewrite same exact identical_exits_match[root, image, profile3(y, e, u, t, a, above) :: t] }
+  { cases agree as [m run] symex run depth 10 opaque sameTops evaluate }
+qed
+
+theorem the_same_prefix_gives_matching_exits :
+  forall root image b p. (forall a. tick(a) -> exists s. returns3(matrixAncestors, p, 1, a, s)) ->
+    forall a. tick(a) -> not before(b, a) ->
+      matchedAnswers(compareTops(root, image), p, p, a, a)
+proof
+  intro root image b p total a number low cases total[a] number as [s found]
+  exists s s split { exact found } { split { exact found } { exact identical_exits_match[root, image, s] } }
+qed
+
+define topSearch(root, image, i, g, b, active, p, q) :=
+  riseFront(root, b, p, active) /\ matchedSearch(compareTops(root, image), i, g, b, active, p, q)
+
+theorem matching_at_the_root_allows_distinct_parent_chains :
+  forall root image i g b u p q d e s t a high above.
+    tick(i) -> tick(g) -> tick(b) -> offset(i, g, b, u) -> excludedRoot(root, p) ->
+    (forall z. tick(z) -> not before(b, z) -> matchedAnswers(compareTops(root, image), p, q, z, z)) ->
+    topSearch(root, image, i, g, b, True, profile3(root, d, b, s, a, high) :: p,
+      profile3(image, e, u, t, a, above) :: q)
+proof
+  intro root image i g b u p q d e s t a high above count gap isB shift absent outside
+  split { exact the_selected_root_starts_the_rise[root, b, p, d, s, [a :: high]] absent }
+  { exact matching_searches_start_at_the_copied_root[compareTops(root, image), i, g, b, u, p, q,
+      root, d, s, [a :: high], image, e, t, [a :: above]] count gap isB shift outside
+      the_roots_end_the_comparison[root, image, d, e, b, u, s, t, a, high, above] }
+qed
+
+theorem copied_parent_chains_agree_through_the_selected_root :
+  forall root image i g b active c p q x d top more rest a high.
+    tick(i) -> tick(g) -> tick(b) -> tick(c) -> not (x = root) ->
+    returns2(matrixDifference, top, b, g) ->
+    topSearch(root, image, i, g, b, active, p, q) ->
+    exists s t here u. marked(root, p, c, s, here)
+      /\ copySecond(root, i, top, more, b, rest, c, s, a, high, [u, a])
+      /\ returns3(matrixAncestors, q, 1, u, t) /\ returns2(compareTops(root, image), s, t, True)
+      /\ (forall y e above. not (y = image) ->
+           topSearch(root, image, i, g, b, here, profile3(x, d, c, s, a, high) :: p,
+             profile3(y, e, u, t, a, above) :: q))
+proof
+  intro root image i g b active c p q x d top more rest a high count gap isB isC fresh diff old
+  cases old as [front prior]
+  cases one_profile_copies_the_value_and_preserves_the_parent_search[compareTops(root, image), i, g,
+    root, b, active, c, p, q, x, d, [a :: high], top, more, rest, a, high]
+    count gap isB isC fresh diff front prior as [s t here u lookup copied found match next extend]
+  exists s t here u split { exact lookup } { split { exact copied } { split { exact found }
+    { split { exact match }
+      { intro y e above new split { exact next }
+        { exact extend[y, e, [a :: above]]
+            (a_common_top_extends_the_comparison[root, image, x, y, d, e, c, u, s, t, a, high, above]
+              fresh new match) } } } } }
+qed

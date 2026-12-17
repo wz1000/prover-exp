@@ -1,0 +1,239 @@
+import rise
+import ../Difference/cost
+
+theorem offsets_are_translations :
+  forall d i g m v. tick(d) -> tick(i) -> tick(g) ->
+    offset(i, g, 0, m) -> offset(i, g, d, v) -> plus(m, d, v)
+proof
+  intro d induction d as tag k ihTag ih
+  { intro i g m v number count gap base shifted
+    cases number as [fuel test] symex test depth 5 opaque isNumber
+    cases offsets_are_numbers count gap first_tick as [w made nat]
+    rewrite (evaluates_one_value shifted base)
+    rewrite (evaluates_one_value made base) in nat exact adding_zero nat }
+  { intro i g m v number count gap base shifted
+    have same : tag = S { cases number as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in number rewrite same in shifted rewrite same
+    cases offsets_are_numbers count gap first_tick as [w made nat]
+    rewrite (evaluates_one_value made base) in nat
+    cases offsets_are_numbers count gap (previous_tick number) as [z prev valid]
+    rewrite (evaluates_one_value shifted (shifting_the_next_depth count gap prev))
+    exact adding_a_successor nat (ih (previous_tick number) count gap base prev) }
+qed
+
+theorem shifting_both_labels_keeps_strict_order :
+  forall i g x y u v. tick(i) -> tick(g) -> tick(x) -> tick(y) ->
+    offset(i, g, x, u) -> offset(i, g, y, v) -> before(x, y) -> before(u, v)
+proof
+  intro i g x y u v count gap isX isY leftShift rightShift less
+  cases offsets_are_numbers count gap first_tick as [m base valid]
+  exact an_improvement_on_the_right_lowers_the_cost valid isX isY
+    (offsets_are_translations isX count gap base leftShift)
+    (offsets_are_translations isY count gap base rightShift) less
+qed
+
+theorem shifting_both_labels_cannot_create_strict_order :
+  forall i g x y u v. tick(i) -> tick(g) -> tick(x) -> tick(y) ->
+    offset(i, g, x, u) -> offset(i, g, y, v) -> before(u, v) -> before(x, y)
+proof
+  intro i g x y u v count gap isX isY first second less
+  cases offsets_are_numbers count gap isX as [s ran isU]
+  rewrite (evaluates_one_value ran first) in isU
+  cases offsets_are_numbers count gap isY as [t made isV]
+  rewrite (evaluates_one_value made second) in isV
+  cases tick_comparison isY isX as [m run]
+  { rewrite h in second rewrite (evaluates_one_value second first) in less
+    exfalso exact no_tick_precedes_itself isU less }
+  { have back : before(y, x) { exists m exact run }
+    have more := shifting_both_labels_keeps_strict_order count gap isY isX second first back
+    exfalso exact no_tick_precedes_itself isU (ticks_chain isU isU isV less more) }
+  { exists m exact run }
+qed
+
+theorem shifting_only_the_candidate_cannot_produce_a_hit :
+  forall i g c a u. tick(i) -> tick(g) -> tick(c) -> tick(a) ->
+    offset(i, g, c, u) -> before(u, a) -> before(c, a)
+proof
+  intro i g c a u count gap isC isA shift less
+  cases offsets_are_numbers count gap first_tick as [m base nat]
+  have sum := offsets_are_translations isC count gap base shift
+  have zero : plus(0, c, c) { evaluate }
+  cases tick_cases nat as [k shape number]
+  { rewrite h in sum rewrite (evaluates_one_value sum zero) in less exact less }
+  { have positive : before(0, m) { rewrite shape evaluate }
+    have raised := an_improvement_on_the_left_lowers_the_cost isC first_tick nat zero sum positive
+    cases offsets_are_numbers count gap isC as [z ran valid]
+    rewrite (evaluates_one_value ran shift) in valid
+    exact ticks_chain isA isC valid raised less }
+qed
+
+define riseAt(b, active, c, here) :=
+  (here = True -> active = True /\ before(b, c))
+  /\ (active = True -> before(b, c) -> here = True)
+
+define translatedTest(i, g, b, active, a, v) :=
+  ((active = True /\ before(b, a)) /\ offset(i, g, a, v))
+  \/ (not (active = True /\ before(b, a)) /\ v = a)
+
+theorem a_skipped_candidate_passes_the_same_translation_up :
+  forall i g b active c here a v. tick(b) -> tick(c) -> tick(a) ->
+    riseAt(b, active, c, here) -> not before(c, a) ->
+    translatedTest(i, g, b, here, a, v) -> translatedTest(i, g, b, active, a, v)
+proof
+  intro i g b active c here a v isB isC isA bit skip test cases bit as [out back]
+  cases test as [cond value]
+  { cases cond as [live above] cases out live as [on higher]
+    left split { split { exact on } { exact above } } { exact value } }
+  { right split
+    { intro both cases both as [on above]
+      apply cond split
+      { exact back on (skipping_a_label isB isA isC above skip) }
+      { exact above } }
+    { exact value } }
+qed
+
+theorem a_copied_candidate_makes_the_same_decision :
+  forall i g b active c here a u v. tick(i) -> tick(g) -> tick(b) -> tick(c) -> tick(a) ->
+    riseAt(b, active, c, here) -> translatedTest(i, g, b, active, c, u) ->
+    translatedTest(i, g, b, here, a, v) ->
+    (before(c, a) -> before(u, v)) /\ (before(u, v) -> before(c, a))
+proof
+  intro i g b active c here a u v count gap isB isC isA bit candidate test
+  cases bit as [out back] cases candidate as [cond value]
+  { cases cond as [on high] have live := back on high
+    cases test as [go result]
+    { split
+      { exact shifting_both_labels_keeps_strict_order count gap isC isA value result }
+      { exact shifting_both_labels_cannot_create_strict_order count gap isC isA value result } }
+    { rewrite result split
+      { intro hit exfalso apply go split { exact live } { exact ticks_chain isA isB isC high hit } }
+      { exact shifting_only_the_candidate_cannot_produce_a_hit count gap isC isA value } } }
+  { cases test as [go result]
+    { cases go as [live high] exfalso exact cond (out live) }
+    { rewrite value rewrite result split { intro hit exact hit } { intro hit exact hit } } }
+qed
+
+define matchedAnswers(r, p, q, a, v) :=
+  exists s t. returns3(matrixAncestors, p, 1, a, s)
+    /\ returns3(matrixAncestors, q, 1, v, t) /\ returns2(r, s, t, True)
+
+define matchedSearch(r, i, g, b, active, p, q) :=
+  forall a v. tick(a) -> translatedTest(i, g, b, active, a, v) ->
+    matchedAnswers(r, p, q, a, v)
+
+theorem skipping_a_second_row_candidate :
+  forall a c p s name low prior rest. not before(c, a) -> returns3(matrixAncestors, p, 1, a, s) ->
+    returns3(matrixAncestors, underLabel(name, low, c, prior, rest) :: p, 1, a, s)
+proof
+  intro a c p s name low prior rest skip old
+  cases less_always_returns[a, c] as [v ran]
+  by_cases v = True as yes
+  { rewrite yes in ran exfalso exact skip ran }
+  { evaluate }
+qed
+
+theorem skipping_both_candidates_preserves_the_answer_relation :
+  forall r p q a v c u x d s h y e t k.
+    not before(c, a) -> not before(u, v) -> matchedAnswers(r, p, q, a, v) ->
+    matchedAnswers(r, underLabel(x, d, c, s, h) :: p, underLabel(y, e, u, t, k) :: q, a, v)
+proof
+  intro r p q a v c u x d s h y e t k skip pass old
+  cases old as [leftPath rightPath first second same]
+  exists leftPath rightPath
+  split { exact skipping_a_second_row_candidate[a, c, p, leftPath, x, d, s, h] skip first }
+  { split { exact skipping_a_second_row_candidate[v, u, q, rightPath, y, e, t, k] pass second }
+    { exact same } }
+qed
+
+theorem matching_searches_start_at_the_copied_root :
+  forall r i g b u p q x d s h y e t k. tick(i) -> tick(g) -> tick(b) ->
+    offset(i, g, b, u) ->
+    (forall a. tick(a) -> not before(b, a) -> matchedAnswers(r, p, q, a, a)) ->
+    returns2(r, underLabel(x, d, b, s, h) :: s, underLabel(y, e, u, t, k) :: t, True) ->
+    matchedSearch(r, i, g, b, True, underLabel(x, d, b, s, h) :: p, underLabel(y, e, u, t, k) :: q)
+proof
+  intro r i g b u p q x d s h y e t k count gap isB root outside pair a v isA translated
+  cases translated as [cond value]
+  { cases cond as [on less] have more := shifting_both_labels_keeps_strict_order count gap isB isA root value less
+    exists (underLabel(x, d, b, s, h) :: s) (underLabel(y, e, u, t, k) :: t)
+    split { evaluate } { split { evaluate } { exact pair } } }
+  { rewrite value
+    have skip : not before(b, a) { intro less apply cond split { reflexivity } { exact less } }
+    have pass : not before(u, a) {
+      intro less exact skip (shifting_only_the_candidate_cannot_produce_a_hit count gap isB isA root less) }
+    exact skipping_both_candidates_preserves_the_answer_relation[r, p, q, a, a, b, u, x, d, s, h, y, e, t, k]
+      skip pass (outside[a] isA skip) }
+qed
+
+theorem matching_searches_extend_below_a_copied_profile :
+  forall r i g b active c here u p q x d s h y e t k. tick(i) -> tick(g) -> tick(b) -> tick(c) ->
+    riseAt(b, active, c, here) -> translatedTest(i, g, b, active, c, u) ->
+    matchedSearch(r, i, g, b, active, p, q) ->
+    returns2(r, underLabel(x, d, c, s, h) :: s, underLabel(y, e, u, t, k) :: t, True) ->
+    matchedSearch(r, i, g, b, here, underLabel(x, d, c, s, h) :: p, underLabel(y, e, u, t, k) :: q)
+proof
+  intro r i g b active c here u p q x d s h y e t k count gap isB isC bit changed old pair a v isA test
+  cases a_copied_candidate_makes_the_same_decision count gap isB isC isA bit changed test as [out back]
+  cases less_always_returns[a, c] as [w ran]
+  by_cases w = True as yes
+  { rewrite yes in ran have more := out ran
+    exists (underLabel(x, d, c, s, h) :: s) (underLabel(y, e, u, t, k) :: t)
+    split { evaluate } { split { evaluate } { exact pair } } }
+  { have skip : not before(c, a) { intro lt exact yes (evaluates_one_value ran lt) }
+    have pass : not before(u, v) { intro lt exact skip (back lt) }
+    have send := a_skipped_candidate_passes_the_same_translation_up isB isC isA bit skip test
+    exact skipping_both_candidates_preserves_the_answer_relation[r, p, q, a, v, c, u, x, d, s, h, y, e, t, k]
+      skip pass (old[a, v] isA send) }
+qed
+
+theorem extending_the_copy_site_above_the_threshold_preserves_exits :
+  forall r b p q x d c s h. tick(b) -> tick(c) -> not before(c, b) ->
+    (forall a. tick(a) -> not before(b, a) -> matchedAnswers(r, p, q, a, a)) ->
+    forall a. tick(a) -> not before(b, a) ->
+      matchedAnswers(r, p, underLabel(x, d, c, s, h) :: q, a, a)
+proof
+  intro r b p q x d c s h isB isC large outside a isA low
+  cases outside[a] isA low as [l m old copied pair]
+  have skip : not before(c, a) {
+    intro hit exact large (skipping_a_label isC isA isB hit low) }
+  exists l m split { exact old }
+  { split { exact skipping_a_second_row_candidate[a, c, q, m, x, d, s, h] skip copied }
+    { exact pair } }
+qed
+
+theorem one_profile_copies_the_value_and_preserves_the_parent_search :
+  forall r i g root b active c p q x d h top more rest a high.
+    tick(i) -> tick(g) -> tick(b) -> tick(c) -> not (x = root) ->
+    returns2(matrixDifference, top, b, g) ->
+    riseFront(root, b, p, active) -> matchedSearch(r, i, g, b, active, p, q) ->
+    exists s t here u.
+      marked(root, p, c, s, here)
+      /\ copySecond(root, i, top, more, b, rest, c, s, a, high, [u, a])
+      /\ returns3(matrixAncestors, q, 1, u, t) /\ returns2(r, s, t, True)
+      /\ riseFront(root, b, underLabel(x, d, c, s, h) :: p, here)
+      /\ (forall y e k. returns2(r, underLabel(x, d, c, s, h) :: s, underLabel(y, e, u, t, k) :: t, True) ->
+         matchedSearch(r, i, g, b, here, underLabel(x, d, c, s, h) :: p, underLabel(y, e, u, t, k) :: q))
+proof
+  intro r i g root b active c p q x d h top more rest a high count gap isB isC new diff front old
+  cases one_bit_tracks_the_second_row_along_a_branch[root, b, p, active, x, d, c, h]
+    isB isC new front as [s here seen out back next]
+  have bit : riseAt(b, active, c, here) { split { exact out } { exact back } }
+  cases offsets_are_numbers count gap isC as [v added valid]
+  cases the_bit_decides_whether_the_second_entry_changes[root, b, p, active, c, s, here, i,
+    top, more, rest, a, high, g, v] isC front seen diff added as [up stay]
+  have made : exists u. translatedTest(i, g, b, active, c, u)
+    /\ copySecond(root, i, top, more, b, rest, c, s, a, high, [u, a]) {
+    by_cases here = True as on
+    { exists v split { left split { exact out on } { exact added } } { exact up (out on) } }
+    { have off : not (active = True /\ before(b, c)) {
+        intro cond cases cond as [live above] exact on (back live above) }
+      exists c split { right split { exact off } { reflexivity } } { exact stay off } } }
+  cases made as [u changed copied]
+  cases old[c, u] isC changed as [l t ran found matched]
+  cases seen as [prior tested] rewrite (evaluates_one_value ran prior) in matched
+  exists s t here u split { exact seen } { split { exact copied } { split { exact found }
+    { split { exact matched } { split { exact next }
+      { intro y e k pair
+        exact matching_searches_extend_below_a_copied_profile[r, i, g, b, active, c, here, u, p, q,
+          x, d, s, h, y, e, t, k] count gap isB isC bit changed old pair } } } } }
+qed

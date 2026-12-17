@@ -1,0 +1,53 @@
+import copytops
+import fourlabels
+
+notation oldRootName() := [[0, 0, 0]]
+notation newRootName() := [1, 1, 0] :: originalBlock()
+notation oldRootProfile() := profile3(oldRootName(), [0], 0, Nil, 0, Nil)
+notation newRootProfile() := profile3(newRootName(), [1, oldRootProfile()], 1, [oldRootProfile()], 0, Nil)
+notation afterUnequalRise() := [3, 0, 0] :: [2, 2, 1] :: newRootName()
+
+theorem the_old_and_new_profiles_occur_together :
+  exists oldChild oldTip newChild newTip.
+    returns2(matrixWalk, fourRowSeed(), unequalRisePath(), unequalRise())
+    /\ returns1(matrixStep, unequalRise() :: 1, [afterUnequalRise()])
+    /\ returns1(matrixProfiles, afterUnequalRise(),
+        [newTip, ([2, 2, 1] :: newRootName()) :: newChild, newRootProfile(),
+         oldTip, ([1, 1, 1] :: oldRootName()) :: oldChild, oldRootProfile()])
+    /\ returns2(matrixRow, 1, oldChild, [1, oldRootProfile()])
+    /\ returns2(matrixRow, 1, newChild, [2, newRootProfile(), oldRootProfile()])
+proof
+  cases a_reachable_copy_cannot_be_relabelled_pointwise as [seed walk more obstruction]
+  let r := oldRootProfile()
+  let v := newRootProfile()
+  let a := profile3([1, 1, 1] :: oldRootName(), [1, r], 1, [r], 1, [r])
+  let b := profile3(originalBlock(), [2, a, r], 0, Nil, 0, Nil)
+  let c := profile3([2, 2, 1] :: newRootName(), [2, v, r], 2, [v, r], 1, [v])
+  let d := profile3(afterUnequalRise(), [3, c, v, r], 0, Nil, 0, Nil)
+  exists [[1, r], [1, r], [1, r]] b [[2, v, r], [2, v, r], [1, v]] d
+  split { exact walk } { split { evaluate } { split { evaluate }
+    { split { evaluate } { evaluate } } } }
+qed
+
+theorem the_matched_chains_have_different_lengths :
+  topSearch(oldRootName(), newRootName(), 1, 1, 0, True, [oldRootProfile()], [newRootProfile(), oldRootProfile()])
+    /\ returns2(compareTops(oldRootName(), newRootName()), [oldRootProfile()], [newRootProfile(), oldRootProfile()], True)
+    /\ returns3(matrixAncestors, [oldRootProfile()], 2, 1, [oldRootProfile()])
+    /\ returns3(matrixAncestors, [newRootProfile(), oldRootProfile()], 2, 1, [newRootProfile()])
+proof
+  let r := oldRootProfile()
+  let test := compareTops(oldRootName(), newRootName())
+  have empty : forall a. tick(a) -> exists s. returns3(matrixAncestors, Nil, 1, a, s) {
+    intro a number exists Nil evaluate }
+  have start := the_same_prefix_gives_matching_exits[oldRootName(), newRootName(), 0, Nil] empty
+  have exit := extending_the_copy_site_above_the_threshold_preserves_exits
+    [test, 0, Nil, Nil, oldRootName(), [0], 0, Nil, [0 :: Nil]] first_tick first_tick
+    (none_before_zero[0]) start
+  have shift : offset(1, 1, 0, 1) { evaluate }
+  split
+  { exact matching_at_the_root_allows_distinct_parent_chains
+      [oldRootName(), newRootName(), 1, 1, 0, 1, Nil, [r], [0], [1, r], Nil, [r], 0, Nil, Nil]
+      (next_tick first_tick) (next_tick first_tick) first_tick shift
+      nothing_earlier_at_the_start[oldRootName()] exit }
+  { split { evaluate } { split { evaluate } { evaluate } } }
+qed
