@@ -1026,6 +1026,8 @@ tests =
             "the_direct_constructor_agrees_with_the_search_constructor"
         , rests theories "theories/Shared/BusyBeaver/reflectionfamily.px"
             "the_family_diagonal_compiles_and_beats_its_benchmark"
+        , rests theories "theories/Shared/BusyBeaver/indexedrelations.px"
+            "the_product_of_diagonal_spaces_is_a_diagonal_space"
         , testCase "variable order towers choose their row at the final numeral" $ do
             driver <- theories "theories/Shared/BusyBeaver/reflectiondirect.px"
             let call = Recheck.answer budget

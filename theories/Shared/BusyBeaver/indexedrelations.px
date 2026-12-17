@@ -1,0 +1,172 @@
+import reflectionorder
+
+define indexedRelations(rs) :=
+  forall i. tick(i) -> exists r. returns1(rs, i, r) /\ relation(r)
+
+def testIndex = fun task i -> case task of { rs :: f :: g :: h ->
+  if isNumber i then
+    let e = Pair (App (Quote f) (Quote i)) (Pair (App (Quote g) (Quote i)) (App (Quote h) (Quote i))) in
+    Set (Id Tree Nil Nil)
+      (Clo [Sigma Tree (Clo [rs i :: e] (App (App (Quote checkResult) (Var 1)) (Var 0)))] (Var 1))
+  else Id Tree Nil Nil }
+
+def productType = fun rs fs ->
+  Isect Tree (Clo [rs :: fs] (App (App (Quote testIndex) (Var 1)) (Var 0)))
+
+notation productRel(rs) := Clo [rs] code[fs, rs](productType rs fs)
+notation indexTests(rs, f, g, h) := Clo [rs :: f :: g :: h] code[i, task](testIndex task i)
+
+define relatedSections(rs, f, g, h) :=
+  forall i r. tick(i) -> returns1(rs, i, r) -> relatedResults(r, f, g, h, i, i, i)
+
+theorem the_test_at_a_numeral :
+  forall rs f g h i r. tick(i) -> returns1(rs, i, r)
+    -> applies(indexTests(rs, f, g, h), i, some(resultsOf(r, calls(f, g, h, i, i, i))))
+proof
+  intro rs f g h i r isI made
+  cases made as [fuel run] symex run depth 1 evaluate
+qed
+
+theorem the_test_outside_the_index_set :
+  forall rs f g h i w. returns1(isNumber, i, w) -> not (w = True)
+    -> applies(indexTests(rs, f, g, h), i, trivial())
+proof
+  intro rs f g h i w read no evaluate
+qed
+
+theorem an_indexed_relation_is_a_proposition_at_each_argument :
+  forall rs f g h. indexedRelations(rs) -> propositions(indexTests(rs, f, g, h))
+proof
+  intro rs f g h valid i
+  cases isNumber_always_returns[i] as [w read]
+  by_cases w = True as yes
+  { rewrite yes in read
+    cases valid[i] read as [r made formed]
+    exists some(resultsOf(r, calls(f, g, h, i, i, i)))
+    split { exact the_test_at_a_numeral[rs, f, g, h, i, r] read made }
+    { split { exact some_is_a_type (testing_results_forms_a_family[r, f, g, h, i, i, i] formed) }
+      { intro p q member exact what_is_inhabited_stands member }
+    }
+  }
+  { exists trivial() split { exact the_test_outside_the_index_set[rs, f, g, h, i, w] read yes }
+    { exact a_test_is_a_proposition[Nil, Nil] }
+  }
+qed
+
+theorem the_index_tests_form_a_family :
+  forall rs f g h. indexedRelations(rs) -> family(indexTests(rs, f, g, h))
+proof
+  intro rs f g h valid i
+  cases (an_indexed_relation_is_a_proposition_at_each_argument[rs, f, g, h] valid)[i]
+    as [t made formed canonical]
+  exists t split { exact made } { exact formed }
+qed
+
+theorem the_product_of_relations_is_a_relation :
+  forall rs. indexedRelations(rs) -> relation(productRel(rs))
+proof
+  intro rs valid f g h
+  exists every(indexTests(rs, f, g, h)) split { evaluate }
+  { apply a_universal_is_a_proposition (the_index_tests_form_a_family[rs, f, g, h] valid)
+    intro i p typed
+    cases (an_indexed_relation_is_a_proposition_at_each_argument[rs, f, g, h] valid)[i]
+      as [t made prop]
+    rewrite (a_program_returns_one_value typed made) exact prop
+  }
+qed
+
+theorem related_families_have_related_components :
+  forall rs f g h. indexedRelations(rs) -> related(productRel(rs), f, g, h) -> relatedSections(rs, f, g, h)
+proof
+  intro rs f g h valid relatedFs i r isI made
+  cases relatedFs as [t typed standing]
+  have actual : applies(productRel(rs), f :: g :: h, every(indexTests(rs, f, g, h))) { evaluate }
+  rewrite (a_program_returns_one_value typed actual) in standing
+  cases valid[i] isI as [other built formed]
+  rewrite (evaluates_one_value built made) in formed
+  have test := the_test_at_a_numeral[rs, f, g, h, i, r] isI made
+  exact successful_tests_supply_related_results formed (every_holds_of_each standing test)
+qed
+
+theorem related_components_give_related_families :
+  forall rs f g h. indexedRelations(rs) -> relatedSections(rs, f, g, h) -> related(productRel(rs), f, g, h)
+proof
+  intro rs f g h valid sections
+  exists every(indexTests(rs, f, g, h)) split { evaluate }
+  { apply every_stands (the_index_tests_form_a_family[rs, f, g, h] valid)
+    intro i p typed
+    cases isNumber_always_returns[i] as [w read]
+    by_cases w = True as yes
+    { rewrite yes in read
+      cases valid[i] read as [r made formed]
+      have test := the_test_at_a_numeral[rs, f, g, h, i, r] read made
+      rewrite (a_program_returns_one_value typed test)
+      exact related_results_pass_the_test formed (sections read made)
+    }
+    { have test := the_test_outside_the_index_set[rs, f, g, h, i, w] read yes
+      rewrite (a_program_returns_one_value typed test) exact the_trivial_stands
+    }
+  }
+qed
+
+define diagonalSpace(r, d) :=
+  relation(r) /\ (forall s f g. relatedRows(r, s, f, g) -> relatedResults(r, d, d, d, s, f, g))
+
+define indexedSpaces(rs, ds) :=
+  forall i. tick(i) -> exists r d. returns1(rs, i, r) /\ returns1(ds, i, d) /\ diagonalSpace(r, d)
+
+theorem each_space_supplies_its_relation :
+  forall rs ds. indexedSpaces(rs, ds) -> indexedRelations(rs)
+proof
+  intro rs ds spaces i isI
+  cases spaces[i] isI as [r d made built formed diag]
+  exists r split { exact made } { exact formed }
+qed
+
+def sectionAt = fun task i -> case task of { ds :: rows ->
+  ds i (Clo [rows :: i] (App (App (Quote feedRow) (Var 1)) (Var 0))) }
+
+def takeSections = fun ds rows -> Clo [ds :: rows] (App (App (Quote sectionAt) (Var 1)) (Var 0))
+
+notation productDiag(ds) := Clo [ds] code[rows, ds](takeSections ds rows)
+notation sectionsOf(ds, rows) := Clo [ds :: rows] code[i, task](sectionAt task i)
+
+theorem taking_a_section :
+  forall ds i d rows z. returns1(ds, i, d) -> returns1(d, along(rows, i), z)
+    -> returns1(sectionsOf(ds, rows), i, z)
+proof
+  intro ds i d rows z found result
+  cases found as [k first] symex first depth 1
+  cases result as [j ran] symex ran depth 1 evaluate
+qed
+
+theorem the_product_of_diagonal_spaces_is_a_diagonal_space :
+  forall rs ds. indexedSpaces(rs, ds) -> diagonalSpace(productRel(rs), productDiag(ds))
+proof
+  intro rs ds spaces
+  have valid := each_space_supplies_its_relation spaces
+  split { exact the_product_of_relations_is_a_relation valid }
+  { intro s f g rows
+    exists sectionsOf(ds, s) sectionsOf(ds, f) sectionsOf(ds, g)
+    split { evaluate } { split { evaluate } { split { evaluate }
+      { apply related_components_give_related_families valid
+        intro i r isI built
+        cases spaces[i] isI as [base d made found formed diag]
+        rewrite (evaluates_one_value built made)
+        have cols : relatedRows(base, along(s, i), along(f, i), along(g, i)) {
+          intro n isN
+          cases rows[n] isN as [a b c one two three maps]
+          cases (related_families_have_related_components valid maps) isI made
+            as [lo mid hi first second third results]
+          exists lo mid hi split { exact supplying_one_argument_to_a_row one first }
+          { split { exact supplying_one_argument_to_a_row two second }
+            { split { exact supplying_one_argument_to_a_row three third } { exact results } }
+          }
+        }
+        cases diag cols as [p q t one two three results]
+        exists p q t split { exact taking_a_section found one }
+        { split { exact taking_a_section found two } { split { exact taking_a_section found three } { exact results } } }
+      }
+    } }
+  }
+qed
