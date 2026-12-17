@@ -1,0 +1,89 @@
+import ../Difference/clock
+import ../Evaluation/bounded
+
+notation crown(b, g) := Root :: b :: g
+notation joined(x, y) := Join :: x :: y
+
+def permits = fun q b ->
+  case q of { Nil -> True ; a :: h -> both (isNumber a) (less a b) }
+
+def rec parallel = fun n x ->
+  case n of { S :: k -> Join :: parallel k x :: x ; _ -> x }
+
+def rec graft = fun f q c ->
+  case f of
+    { Join :: x :: y -> case c of
+        { Drop -> case q of { Nil -> x }
+        ; k :: Right -> Join :: x :: graft y q k }
+    ; Root :: b :: g -> case permits q b of { True -> case c of
+        { Drop -> case q of { Nil -> Nil }
+        ; Plug -> case q of { a :: h -> Root :: a :: h }
+        ; k :: Down -> Root :: b :: graft g q k
+        ; k :: Copies :: n -> case q of { Nil -> parallel n (Root :: b :: graft g Nil k) }
+        ; k :: Next :: j -> case q of { Nil -> case graft f Nil k of
+            { Root :: a :: h -> case a == b of
+                { True -> Root :: b :: graft g (b :: h) j } } } }
+        } }
+
+define moves(f, q, c, y) := returns3(graft, f, q, c, y)
+define permitted(q, b) := returns2(permits, q, b, True)
+
+theorem a_grant_names_a_lower_label :
+  forall q b. permitted(q, b) -> q = Nil \/ (exists a h. q = a :: h /\ tick(a) /\ before(a, b))
+proof
+  intro q b yes
+  cases a_tree_is_a_pair_or_not[q] as [a h shape]
+  { rewrite shape in yes cases yes as [m run]
+    symex run depth 16 opaque isNumber less
+    right exists a h split { exact shape } { split { evaluate } { evaluate } } }
+  { cases yes as [m run] symex run depth 16 opaque isNumber less left reflexivity }
+qed
+
+theorem an_empty_forest_has_no_move :
+  forall q c y. not moves(Nil, q, c, y)
+proof
+  intro q c y ran cases ran as [m run] symex run depth 12 opaque graft
+qed
+
+theorem moving_in_a_sum :
+  forall x y q c z. moves(joined(x, y), q, c, z) ->
+    (q = Nil /\ z = x) \/ (exists k w. c = k :: Right /\ moves(y, q, k, w) /\ z = joined(x, w))
+proof
+  intro x y q c z ran cases ran as [m run]
+  symex run depth 15 opaque graft
+  { left split { reflexivity } { reflexivity } }
+  { right find Eval fuelK [cmdK, y, q, graft] bodyK targetK as sub
+    exists cmdK targetK split { reflexivity } { split { evaluate } { reflexivity } } }
+qed
+
+define rootMove(b, g, q, c, z) :=
+  (q = Nil /\ z = Nil)
+  \/ (exists a h. q = a :: h /\ z = crown(a, h))
+  \/ (exists k w. moves(g, q, k, w) /\ z = crown(b, w))
+  \/ (exists k n w. q = Nil /\ moves(g, Nil, k, w) /\ returns2(parallel, n, crown(b, w), z))
+  \/ (exists k j h w. (exists r. c = k :: r) /\ q = Nil /\ moves(crown(b, g), Nil, k, crown(b, h))
+        /\ moves(g, b :: h, j, w) /\ z = crown(b, w))
+
+theorem moving_at_a_root :
+  forall b g q c z. moves(crown(b, g), q, c, z) -> permitted(q, b) /\ rootMove(b, g, q, c, z)
+proof
+  intro b g q c z ran cases ran as [m run]
+  symex run depth 24 opaque permits graft parallel
+  { split { evaluate } { left split { reflexivity } { reflexivity } } }
+  { split { evaluate } { right left
+    find Eval fuelP [b, aP :: hP] bodyP True as ok
+    exists aP hP split { reflexivity } { reflexivity } } }
+  { split { evaluate } { right right left
+    find Eval fuelK [cmdK, g, q, graft] bodyK targetK as sub
+    exists cmdK targetK split { evaluate } { reflexivity } } }
+  { split { evaluate } { right right right left
+    find Eval fuelK [cmdK, g, Nil, graft] bodyK targetK as sub
+    find Eval fuelP [crown(b, targetK), nP, parallel] bodyP z as copies
+    exists cmdK nP targetK split { reflexivity } { split { evaluate } { evaluate } } } }
+  { split { evaluate } { right right right right
+    find Eval fuelK [cmdK, crown(b, g), Nil, graft] bodyK (Root :: b :: childK) as sub
+    find Eval fuelJ [cmdJ, g, b :: childK, graft] bodyJ targetJ as inner
+    exists cmdK cmdJ childK targetJ
+    split { exists (Next :: cmdJ) reflexivity }
+    { split { reflexivity } { split { evaluate } { split { evaluate } { reflexivity } } } } } }
+qed

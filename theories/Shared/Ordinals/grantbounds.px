@@ -1,0 +1,115 @@
+import grafts
+
+def rec topBound = fun d f ->
+  case f of
+    { Nil -> True
+    ; Root :: b :: g -> both (isNumber b) (less b (S :: d))
+    ; Join :: x :: y -> both (topBound d x) (topBound d y) }
+
+define boundedTops(d, f) := returns2(topBound, d, f, True)
+
+theorem bounded_roots :
+  forall d b g. boundedTops(d, crown(b, g)) -> tick(b) /\ before(b, S :: d)
+proof
+  intro d b g held cases held as [m run]
+  symex run depth 16 opaque less isNumber split { evaluate } { evaluate }
+qed
+
+theorem bounded_sums :
+  forall d x y. boundedTops(d, joined(x, y)) -> boundedTops(d, x) /\ boundedTops(d, y)
+proof
+  intro d x y held cases held as [m run]
+  symex run depth 16 opaque topBound split { evaluate } { evaluate }
+qed
+
+theorem only_the_outer_labels_are_bounded :
+  forall d f. boundedTops(d, f) ->
+    f = Nil \/ (exists b g. f = crown(b, g)) \/ (exists x y. f = joined(x, y))
+proof
+  intro d f held cases held as [m run]
+  symex run depth 16 opaque topBound less isNumber
+  { left reflexivity }
+  { right left
+    find Eval fuelR Nil (App (App (Quote topBound) (Quote d)) (Quote (Root :: bR :: gR))) True as first
+    exists bR gR reflexivity }
+  { right right
+    find Eval fuelS Nil (App (App (Quote topBound) (Quote d)) (Quote (Join :: xS :: yS))) True as second
+    exists xS yS reflexivity }
+qed
+
+theorem parallel_copies_preserve_the_bound :
+  forall n x z d. boundedTops(d, x) -> returns2(parallel, n, x, z) -> boundedTops(d, z)
+proof
+  intro n induction n as tag k ihTag ih
+  { intro x z d ok ran cases ran as [m run] symex run depth 12 opaque parallel exact ok }
+  { intro x z d ok ran cases ran as [m run] symex run depth 12 opaque parallel
+    { find Eval fuelP [x, k, parallel] bodyP wP as recur
+      have made : returns2(parallel, k, x, wP) { evaluate }
+      have smaller := ih[x, wP, d] ok made evaluate }
+    { exact ok } }
+qed
+
+theorem permissions_weaken :
+  forall q b d. tick(b) -> tick(d) -> before(b, S :: d) -> permitted(q, b) -> permitted(q, d)
+proof
+  intro q b d isB isD le ok
+  cases before_a_successor isB isD le as [k ltD]
+  { rewrite h in ok exact ok }
+  { cases a_grant_names_a_lower_label ok as [a g pair isA smaller]
+    { rewrite h evaluate }
+    { have deeper : before(b, d) { exists k exact ltD }
+      have lt := ticks_chain isD isA isB smaller deeper
+      rewrite pair evaluate } }
+qed
+
+theorem a_bounded_root_controls_the_entire_grant :
+  forall d b g q c z. tick(d) -> boundedTops(d, crown(b, g)) ->
+    moves(crown(b, g), q, c, z) -> permitted(q, d) /\ boundedTops(d, z)
+proof
+  intro d b g q c z number ok ran
+  cases moving_at_a_root ran as [allowed step]
+  cases bounded_roots ok as [isB le]
+  have safe := permissions_weaken isB number le allowed
+  split { exact safe }
+  { cases step as [p rest]
+    { rewrite rest evaluate }
+    { cases rest as [w pair out] rewrite pair in safe
+      cases a_grant_names_a_lower_label safe as [i j same nat lt]
+      { contradiction }
+      { cases same as [eq forest] rewrite eq in out rewrite out
+        have lower := ticks_chain (next_tick number) nat number lt (before_next number)
+        evaluate } }
+    { cases rest as [w inner out] rewrite out evaluate }
+    { cases rest as [n w no inner copies]
+      apply parallel_copies_preserve_the_bound[n, crown(b, w), z, d] evaluate }
+    { cases rest as [j u w prior no inner next out] rewrite out evaluate } }
+qed
+
+define controlsGrant(c) := forall d f q z. tick(d) -> boundedTops(d, f) ->
+  moves(f, q, c, z) -> permitted(q, d) /\ boundedTops(d, z)
+
+theorem checking_a_grant_in_the_final_summand :
+  forall c. (forall k. c = k :: Right -> controlsGrant(k)) -> controlsGrant(c)
+proof
+  intro c ih d f q z number ok ran
+  cases only_the_outer_labels_are_bounded ok as [x y shape]
+  { rewrite h in ran exfalso exact an_empty_forest_has_no_move ran }
+  { rewrite shape in ran rewrite shape in ok
+    exact a_bounded_root_controls_the_entire_grant number ok ran }
+  { rewrite shape in ran rewrite shape in ok
+    cases bounded_sums ok as [leftOk rightOk]
+    cases moving_in_a_sum ran as [p rest]
+    { rewrite p rewrite rest split { evaluate } { exact leftOk } }
+    { cases rest as [w cmd inner out]
+      cases (ih[p] cmd)[d, y, q, w] number rightOk inner as [safe valid]
+      rewrite out split { exact safe } { evaluate } } }
+qed
+
+theorem outer_bounds_limit_every_grant_and_survive_every_move :
+  forall c. controlsGrant(c)
+proof
+  intro c induction c as k extra ih other
+  { apply checking_a_grant_in_the_final_summand intro j shape exfalso exact atom[j, Right] shape }
+  { apply checking_a_grant_in_the_final_summand intro j shape
+    cases shape as [equal tag] rewrite equal in ih exact ih }
+qed

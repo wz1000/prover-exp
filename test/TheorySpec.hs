@@ -1684,6 +1684,14 @@ tests =
         , rests theories "theories/Shared/Ordinals/threeseed.px"
             "every_positive_branch_of_the_three_row_seed_is_a_staircase"
         , rests theories "theories/Shared/Ordinals/stairrank.px" "the_second_row_forest_can_also_grow"
+        , rests theories "theories/Shared/Ordinals/grafts.px" "moving_at_a_root"
+        , rests theories "theories/Shared/Ordinals/grantbounds.px"
+            "outer_bounds_limit_every_grant_and_survive_every_move"
+        , rests theories "theories/Shared/Ordinals/graftcuts.px"
+            "the_cut_which_grows_the_second_row_is_parallel"
+        , testCase "labelled forest moves replay" $
+            mapM_ (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px") >>= replay)
+              ["grafts", "grantbounds", "graftcuts"]
         , rests theories "theories/Shared/Ordinals/forestmatrix.px" "matching_a_specific_forest_child"
         , testCase "raw matrix descent replays" $
             mapM_ (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px") >>= replay)

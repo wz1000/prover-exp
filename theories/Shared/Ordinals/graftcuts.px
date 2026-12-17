@@ -1,0 +1,23 @@
+import grafts
+import stairrank
+
+notation unary(b) := crown(b, Nil)
+notation secondBranch() := crown(0, crown(1, unary(2)))
+notation graftOnce(c) := c :: Next :: Plug
+
+theorem the_cut_which_grows_the_first_row_is_two_grafts :
+  returns1(matrixStep, secondStair() :: 2, [[[3, 1], [2, 1], [1, 1], [0, 0]]])
+  /\ moves(secondBranch(), Nil, (graftOnce(graftOnce(Drop :: Down)) :: Down),
+        crown(0, crown(1, crown(1, unary(1)))))
+proof
+  split { evaluate } { evaluate }
+qed
+
+theorem the_cut_which_grows_the_second_row_is_parallel :
+  returns1(matrixStep, plateau() :: 2, [[[2, 0], [2, 0], [2, 0], [1, 1], [0, 0]]])
+  /\ moves(crown(0, crown(1, crown(0, unary(0)))), Nil,
+       (((Drop :: Copies :: 2) :: Down) :: Down),
+       crown(0, crown(1, joined(joined(unary(0), unary(0)), unary(0)))))
+proof
+  split { evaluate } { evaluate }
+qed
