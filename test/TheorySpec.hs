@@ -1630,7 +1630,7 @@ tests =
         , rests theories "theories/Base/BusyBeaver/certifiedtower.px"
             "one_license_eliminates_checking_at_every_order"
         , rests theories "theories/Base/BusyBeaver/certifiedveblen.px"
-            "the_veblen_diagonal_erases_every_license_check"
+            "the_block_diagonal_erases_every_license_check"
         , testCase "a successor ticket survives promotion of the whole family" $ do
             tickets <- theories "theories/Base/BusyBeaver/certifiedreflection.px"
             driver <- theories "theories/Base/BusyBeaver/certifiedveblen.px"
@@ -1643,7 +1643,10 @@ tests =
                   call row Zero
             case lookup "successor_under_the_empty_plan" tickets.proved of
               Just thm | Just [ps, d] <- unlist (Encode.bundle thm.proof) ->
-                forM_ [("checkedTower", numeral 1 :. numeral 1), ("checkedVeblen", numeral 2)] $ \(name, index) -> do
+                forM_ [ ("checkedTower", numeral 1 :. numeral 1)
+                      , ("checkedVeblen", numeral 2)
+                      , ("checkedBlocks", numeral 1 :. numeral 1)
+                      ] $ \(name, index) -> do
                   trial name index ps d @?= Right (numeral 14)
                   trial name index ps Nil @?= Right (numeral 8)
               _ -> assertFailure "missing successor certificate"

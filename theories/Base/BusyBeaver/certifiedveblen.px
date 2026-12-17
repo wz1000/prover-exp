@@ -1,11 +1,14 @@
 import certifiedtower
 import ../../Shared/BusyBeaver/veblenclock
+import ../../Shared/BusyBeaver/blockclock
 
-def checkedVeblen = fun request k n -> case request of { h :: ps :: d ->
+def recordedTicket = fun request -> case request of { h :: ps :: d ->
   let trial = Clo [h] (App (App (Quote underHypothesis) (Var 1)) (Var 0)) in
   let f = Clo [trial :: firstScore :: ps :: d] (App (App (Quote invokeRow) (Var 1)) (Var 0)) in
-  let p = Clo [f] (App (App (Quote recordScore) (Var 1)) (Var 0)) in
-  runVeblen k (numericSearch :: p) n }
+  Clo [f] (App (App (Quote recordScore) (Var 1)) (Var 0)) }
+
+def checkedVeblen = fun request k n -> runVeblen k (numericSearch :: recordedTicket request) n
+def checkedBlocks = fun request index n -> runBlocks index (numericSearch :: recordedTicket request) n
 
 theorem a_single_license_compiles_every_finite_veblen_rank :
   forall h ps d k n. holdsHere(h) -> licensedUnder(h, firstScore, ps, d) -> tick(k) -> tick(n)
@@ -29,6 +32,33 @@ theorem the_veblen_diagonal_erases_every_license_check :
 proof
   intro h ps d n valid permit isN
   cases a_single_license_compiles_every_finite_veblen_rank valid permit isN isN as [x y result checked]
+  cases result as [small fast slow isX isY lt]
+  exists y split { exact checked } { split { evaluate } { exact isY } }
+qed
+
+theorem a_single_license_compiles_every_block_of_jumps :
+  forall h ps d m k n. holdsHere(h) -> licensedUnder(h, firstScore, ps, d)
+    -> tick(m) -> tick(k) -> tick(n) -> exists x y.
+      clockResult(runBlocks, m :: k, n, firstScore, doubleLeaf(), doubleLeaf(), x, y)
+        /\ returns3(checkedBlocks, h :: ps :: d, m :: k, n, y)
+proof
+  intro h ps d m k n valid permit isM isK isN
+  cases blocks_of_jumps_compile_searches_and_beat_their_benchmarks isM isK isN
+    (a_licensed_successor_gives_related_seeds valid permit) as [lo hi one two three isLo isHi lt]
+  cases blocks_of_jumps_compile_searches_and_beat_their_benchmarks isM isK isN
+    successor_and_its_record_start_the_comparison as [x y result]
+  cases result as [small fast rest]
+  rewrite (evaluates_one_value fast two) in result
+  exists x hi split { exact result } { evaluate }
+qed
+
+theorem the_block_diagonal_erases_every_license_check :
+  forall h ps d n. holdsHere(h) -> licensedUnder(h, firstScore, ps, d) -> tick(n)
+    -> exists y. returns3(checkedBlocks, h :: ps :: d, n :: 0, n, y)
+      /\ returns1(blockClock, n, y) /\ tick(y)
+proof
+  intro h ps d n valid permit isN
+  cases a_single_license_compiles_every_block_of_jumps valid permit isN first_tick isN as [x y result checked]
   cases result as [small fast slow isX isY lt]
   exists y split { exact checked } { split { evaluate } { exact isY } }
 qed
