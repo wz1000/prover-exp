@@ -454,12 +454,11 @@ much larger.
 
 The variable order theorem quantifies over $j$ in $R_j$. The final
 construction also quantifies over transformations of families, but
-always at one fixed function order over families. To extend the
-arbitrary-order theorem to these transformations, one approach would
-be to represent the family condition itself as a relation and prove
-closure of its diagonal. Then the tower proof could be repeated
-with families at the bottom. That would test how much of the proof
-depends on having a number as the final argument.
+always at one fixed function order over families. The [Veblen
+clock](VEBLEN-CLOCK.md) represents the family condition itself as
+a relation and runs arbitrary-order towers over whole families.
+It reaches a benchmark of index $\varphi_\omega(0)$ by using an
+iterator from the next layer to count steps of the current one.
 
 The Shared files check the numerical results without an assumption
 of Markov's principle. The separate Base file imports the soundness

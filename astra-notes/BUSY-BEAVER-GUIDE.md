@@ -318,8 +318,10 @@ operation programmable as well. A PX logical relation at level zero
 handles every finite order. The resulting programs beat benchmarks
 at $\varepsilon_0$, $\varepsilon_\omega$ and
 $\varepsilon_{\omega^\omega}$ with the indicated fundamental
-sequences. These are source programs. The corresponding binary
-state counts remain open.
+sequences. The [Veblen clock](VEBLEN-CLOCK.md) repeats this
+construction over families and obtains a benchmark of index
+$\varphi_\omega(0)$. These are source programs. The corresponding
+binary state counts remain open.
 
 The [schedule theorem](SCHEDULED-LOOPS.md) removes the need for a
 permanent leader in another family. Two alternating budgets each
