@@ -424,10 +424,10 @@ tests =
         , rests theories "theories/Shared/Comprehension/Grafts/walks.px"
             "visits_follow_every_successful_matrix_walk"
         , testCase "graft induction replays" $
-            mapM_ (\name -> theories ("theories/Shared/Comprehension/Grafts/" ++ name ++ ".px") >>= replay)
+            mapM (\name -> theories ("theories/Shared/Comprehension/Grafts/" ++ name ++ ".px"))
               [ "stages", "induction", "closure", "root", "forests"
               , "matrices", "thirdseed", "visits", "walks"
-              ]
+              ] >>= replayTogether
         , testCase "graph and matrix recursion use exactly the Agda premise" $ do
             queries <- theories "theories/Shared/Comprehension/queries.px"
             replay queries
@@ -1746,10 +1746,10 @@ tests =
         , rests theories "theories/Shared/Ordinals/Labelled/examples.px"
             "the_cut_which_grows_the_second_row_is_parallel"
         , testCase "labelled forest moves replay" $
-            mapM_ (\name -> theories ("theories/Shared/Ordinals/Labelled/" ++ name ++ ".px") >>= replay)
+            mapM (\name -> theories ("theories/Shared/Ordinals/Labelled/" ++ name ++ ".px"))
               [ "grafts", "syntax", "bounds", "examples", "print", "trim", "shifts", "holes"
               , "paths", "block", "copies", "tip", "parent", "cut"
-              ]
+              ] >>= replayTogether
         , rests theories "theories/Shared/Ordinals/forestmatrix.px" "matching_a_specific_forest_child"
         , testCase "raw matrix descent replays" $
             mapM_ (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px") >>= replay)
