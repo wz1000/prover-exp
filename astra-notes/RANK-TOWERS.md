@@ -250,6 +250,57 @@ has index $\varphi_{\varepsilon_\omega+\ell}(0)$. Its first row
 uses the empty prefix. The numerical diagonal uses the whole
 block of length $\omega$ there.
 
+## Where this sits in the Bashicu Matrix System
+
+The benchmark index lies between the first two nontrivial terms of
+the [earlier induction sequence](METATHEORY.md). With
+$\gamma_0=\varepsilon_0$ and $\gamma_{j+1}=\varphi_{\gamma_j}(0)$,
+
+$$
+ \gamma_1 < \varphi_{\varepsilon_\omega}(0)
+ < \gamma_2 < \Gamma_0.
+$$
+
+Indeed $\varepsilon_0 < \varepsilon_\omega < \gamma_1$ since
+$\gamma_1$ is a fixed point of $\xi\mapsto\varepsilon_\xi$ above
+$\omega$. Apply the strictly increasing map $\xi\mapsto\varphi_\xi(0)$.
+The [closure property of $\Gamma_0$](https://plato.stanford.edu/entries/proof-theory/)
+keeps all finite iterations below it. The earlier results concern
+transfinite induction. Here the index describes a numerical program.
+
+There is a useful offset of one row. Write $B_h=(0^h)(1^h)$ for a
+two-column seed of height $h$ and $\beta_h$ for the order type of
+the generated matrices with at most $h$ rows. The seed $B_{h+1}$
+has rank $\beta_h$. The [finite-height Lean result](https://github.com/hzyhhzy/proof-theoretic-ordinal-results)
+identifies $\beta_{n+1}$ with the well-ordering ordinal of
+$\Pi^1_n\text{-}\mathrm{CA}_0$, using $\mathrm{ACA}_0$ at $n=0$.
+The [full Lean result](https://github.com/apgoucher/z2_eq_bm4)
+identifies the supremum with the well-ordering ordinal of full
+second-order arithmetic $Z_2$. In particular,
+
+$$
+ \underbrace{\varepsilon_0}_{\beta_1}
+ < \varphi_{\varepsilon_\omega}(0)
+ < \Gamma_0
+ < \underbrace{|\Pi^1_1\text{-}\mathrm{CA}_0|_{\rm WO}}_{\beta_2}
+ < \underbrace{|\Pi^1_6\text{-}\mathrm{CA}_0|_{\rm WO}}_{\beta_7}
+ < \lim(\mathrm{BMS}).
+$$
+
+The [65-state construction](https://github.com/hzyhhzy/busy-beaver-results/blob/c4dbb7181b8401cbb8dba271fc38f9202edc08dc/bb64-65/README.md)
+uses $F_{\lim(\mathrm{BMS})}(7)=F_{B_8}(7)$, hence a starting
+index of rank $\beta_7$. Comparing indices alone leaves the
+fixed-input running times open. The clock theorem supplies a lower
+bound and different choices of fundamental sequences affect finite runs.
+
+The same theory at $\beta_2$ occurs in our [paper interpretation of
+PX arithmetic](SIGNED-MEMBERSHIP.md). If that interpretation holds,
+every unconditional PX proof of totality for a particular program
+on numerals yields such a proof in $\Pi^1_1\text{-}\mathrm{CA}_0$.
+An ordinal comparison alone cannot establish unprovability of a
+particular arithmetic totality statement. Our [matrix program](MATRIX-PROGRESSION.md)
+separately uses the full BMS limit with a soundness premise in PX.
+
 ## Seeing the difference in a short run
 
 Use the [counting diagonal](RANK-SERIES.md#a-small-experiment-that-detects-the-order-of-iteration).
