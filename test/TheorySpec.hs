@@ -1768,9 +1768,15 @@ tests =
             "matching_searches_across_a_whole_forest"
         , rests theories "theories/Shared/Ordinals/Triple/root.px"
             "copying_an_entire_three_row_subtree"
+        , rests theories "theories/Shared/Ordinals/Triple/site.px"
+            "the_distance_to_the_tip"
+        , rests theories "theories/Shared/Ordinals/Triple/repeat.px"
+            "copying_any_number_of_whole_blocks"
+        , rests theories "theories/Shared/Ordinals/Triple/example.px"
+            "the_unequal_rise_cut_for_every_copy_count"
         , testCase "three-row subtree proofs replay" $
             mapM (\name -> theories ("theories/Shared/Ordinals/Triple/" ++ name ++ ".px"))
-              ["profiles", "paint", "forests", "exits", "lookup", "block", "advance", "sweep", "root"] >>= replayTogether
+              ["profiles", "paint", "forests", "exits", "lookup", "block", "advance", "sweep", "root", "site", "repeat", "example"] >>= replayTogether
         , rests theories "theories/Shared/Ordinals/Labelled/grafts.px" "moving_at_a_root"
         , rests theories "theories/Shared/Ordinals/Labelled/syntax.px" "decomposing_a_labelled_forest"
         , rests theories "theories/Shared/Ordinals/Labelled/print.px" "each_staircase_is_a_labelled_chain"

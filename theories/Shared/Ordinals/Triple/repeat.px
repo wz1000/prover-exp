@@ -1,0 +1,121 @@
+import site
+
+def rec redrawCopies = fun n args ->
+  case args of { [f, h, b, z, delta, g, p] -> case n of
+    { S :: j ->
+        let old = redrawCopies j args in
+        let y = Root :: (addCopies n g b :: z) :: repaint f [n, g, b, True] in
+        drawThree y (addCopies n delta h) old
+    ; _ -> p } }
+
+define redraws(n, f, h, b, z, delta, g, p, q) :=
+  returns2(redrawCopies, n, [f, h, b, z, delta, g, p], q)
+
+define blockData(f, seed, ps, h, b, z, base, end, mid, tip, delta, g, p, us) :=
+  triple(f) /\ tick(b) /\ tick(z) /\ site(seed, ps, h, base)
+  /\ tick(end) /\ tick(mid) /\ before(h, end) /\ tick(delta) /\ plus(delta, h, end)
+  /\ tick(g) /\ returns2(matrixDifference, mid, b, g)
+  /\ draws(tree3(b, z, f), h, seed, p) /\ returns1(matrixProfiles, p, us)
+  /\ selected3(column3(seed, h, b, z), end, mid, tip, us)
+
+define nextSite(b, base, delta, end, n, acc) :=
+  exists j qs r. offset(n, delta, end, j) /\ site(acc, qs, j, r) /\ lowExits(b, base, r)
+
+theorem every_copy_prepares_the_next_site :
+  forall f seed ps h b z base end mid tip delta g p us acc i j qs r.
+    blockData(f, seed, ps, h, b, z, base, end, mid, tip, delta, g, p, us) ->
+    tick(i) -> offset(i, delta, h, j) -> site(acc, qs, j, r) -> lowExits(b, base, r) ->
+    nextSite(b, base, delta, end, 0, p)
+    /\ (exists y q w vs. shiftedBlock(f, i, g, b, z, y) /\ triple(y) /\ draws(y, j, acc, q)
+       /\ blockRun(column3(seed, h, b, z), i, 2, [end, mid, tip], us, acc, q)
+       /\ offset(i, g, b, w) /\ returns1(matrixProfiles, q, vs)
+       /\ pairedBlock(column3(seed, h, b, z), column3(acc, j, w, z), us, vs)
+       /\ nextSite(b, base, delta, end, i, q))
+proof
+  intro f seed ps h b z base end mid tip delta g p us acc i j qs r
+    data count shifted target outside
+  cases data as [valid isB isZ source isEnd isM lower size sum gap label drawn built chosen]
+  cases source as [start isH rest]
+  cases offsets_are_numbers count gap isB as [w raised isW]
+  cases offsets_are_numbers count size isEnd as [k finish isK]
+  have settings : shifts3(i, h, b, end, mid, delta, g, k) {
+    split { exact count } { split { exact size } { split { exact gap } { split { exact isB }
+      { split { exact the_gap_is_the_matrix_difference isH size sum }
+        { split { exact label } { exact finish } } } } } } }
+  cases copying_an_entire_three_row_subtree[f, seed, h, b, z, acc, j, w, i, delta, g, base,
+    end, mid, tip, k, ps, qs, r] valid isZ settings isEnd lower shifted raised source target outside
+    as [y x xs q vs made good pre post kept stayed running]
+  rewrite (evaluates_one_value pre drawn) in running
+  cases running as [found computed copied paired linked]
+  have same := evaluates_one_value found built
+  rewrite same in linked rewrite same in copied rewrite same in paired
+  cases the_selected_root_has_an_active_path isM chosen linked as [lt l u old new exits next]
+  split
+  { exists end us l split { evaluate } { split { split { exact built } { exact old } } { exact exits } } }
+  { exists y q w vs split { exact made } { split { exact good } { split { exact post }
+    { split { exact copied } { split { exact raised } { split { exact computed } { split { exact paired }
+      { exists k vs u split { exact finish }
+        { split { split { exact computed } { exact new } } { exact next } } } } } } } } } }
+qed
+
+theorem the_original_block_prepares_the_first_site :
+  forall f seed ps h b z base end mid tip delta g p us.
+    blockData(f, seed, ps, h, b, z, base, end, mid, tip, delta, g, p, us) ->
+    nextSite(b, base, delta, end, 0, p)
+proof
+  intro f seed ps h b z base end mid tip delta g p us data
+  cases data as [valid isB isZ source rest] cases source as [made isH found ready clean]
+  have zero : offset(0, delta, h, h) { evaluate }
+  cases every_copy_prepares_the_next_site data first_tick zero source (the_original_path_gives_the_exits[b, base] ready)
+    as [start more]
+  exact start
+qed
+
+define lastBlock(n, f, seed, h, b, z, delta, g, p, us, q) :=
+  forall j. n = S :: j ->
+    exists acc v w vs y. redraws(j, f, h, b, z, delta, g, p, acc)
+      /\ offset(n, delta, h, v) /\ offset(n, g, b, w) /\ shiftedBlock(f, n, g, b, z, y)
+      /\ triple(y) /\ draws(y, v, acc, q) /\ returns1(matrixProfiles, q, vs)
+      /\ pairedBlock(column3(seed, h, b, z), column3(acc, v, w, z), us, vs)
+
+theorem drawing_one_more_copy :
+  forall n f h b z delta g p acc j y q. redraws(n, f, h, b, z, delta, g, p, acc) ->
+    offset(S :: n, delta, h, j) -> shiftedBlock(f, S :: n, g, b, z, y) ->
+    draws(y, j, acc, q) -> redraws(S :: n, f, h, b, z, delta, g, p, q)
+proof
+  intro n f h b z delta g p acc j y q pre shifted changed drawn
+  cases changed as [w next raised repainted shape] rewrite shape in drawn evaluate
+qed
+
+theorem copying_any_number_of_whole_blocks :
+  forall n f seed ps h b z base end mid tip delta g p us.
+    tick(n) -> blockData(f, seed, ps, h, b, z, base, end, mid, tip, delta, g, p, us) ->
+    exists q. redraws(n, f, h, b, z, delta, g, p, q)
+      /\ copiesRun(column3(seed, h, b, z), n, 2, [end, mid, tip], us, p, q)
+      /\ nextSite(b, base, delta, end, n, q)
+      /\ lastBlock(n, f, seed, h, b, z, delta, g, p, us, q)
+proof
+  intro n induction n as tag m ihTag ih
+  { intro f seed ps h b z base end mid tip delta g p us number data
+    cases number as [fuel test] symex test depth 5 opaque isNumber
+    exists p split { evaluate } { split { evaluate } { split
+      { exact the_original_block_prepares_the_first_site data }
+      { intro j same contradiction } } } }
+  { intro f seed ps h b z base end mid tip delta g p us number data
+    have same : tag = S { cases number as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in number rewrite same
+    cases data as [valid isB isZ source isEnd isM lower size sum rest]
+    cases source as [made isH other]
+    cases ih[f, seed, ps, h, b, z, base, end, mid, tip, delta, g, p, us] (previous_tick number) data
+      as [acc pre earlier [j qs r shifted target outside] old]
+    have next := one_more_offset (previous_tick number) size isH sum shifted
+    cases every_copy_prepares_the_next_site data number next target outside
+      as [start y q w vs changed good drawn copied raised computed paired ready]
+    exists q split
+    { exact drawing_one_more_copy pre next changed drawn }
+    { split { evaluate } { split { exact ready }
+      { intro k index cases index as [prev otherPart] rewrite <- prev
+        exists acc j w vs y split { exact pre } { split { exact next } { split { exact raised }
+          { split { exact changed } { split { exact good } { split { exact drawn }
+            { split { exact computed } { exact paired } } } } } } } } } } }
+qed

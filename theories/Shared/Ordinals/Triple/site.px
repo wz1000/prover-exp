@@ -1,0 +1,89 @@
+import root
+
+define selected3(root, end, mid, tip, ps) :=
+  exists l s rows rest. parentPath(ps, end, l) /\ returns3(matrixAncestors, l, 1, mid, s)
+    /\ returns3(matrixAncestors, s, 2, tip, (root :: rows) :: rest)
+
+theorem an_ancestor_search_returns_a_candidate :
+  forall s a root rows rest. returns3(matrixAncestors, s, 2, a, (root :: rows) :: rest) ->
+    returns2(onMatrixPath, root, s, True)
+proof
+  intro s induction s as p ps ihP ih
+  { intro a root rows rest ran cases ran as [m run] symex run depth 14 opaque matrixAncestors }
+  { intro a root rows rest ran cases ran as [m run]
+    symex run depth 18 opaque matrixAncestors matrixRow less
+    { evaluate }
+    { have older : returns3(matrixAncestors, ps, 2, a, (root :: rows) :: rest) { evaluate }
+      have prior := ih[a, root, rows, rest] older
+      find Eval fuelQ Nil (App (App (App (Quote matrixAncestors) (Quote ((nameQ :: dataQ) :: ps)))
+        (Quote 2)) (Quote a)) ((root :: rows) :: rest) as call
+      by_cases nameQ = root as same
+      { rewrite same evaluate }
+      { evaluate } } }
+qed
+
+theorem the_selected_root_has_an_active_path :
+  forall root image i g b base ps qs end k mid tip.
+    tick(mid) -> selected3(root, end, mid, tip, ps) ->
+    linkedAt(root, image, i, g, b, base, ps, qs, end, k) ->
+    before(b, mid) /\ (exists l r. location(ps, end, l) /\ location(qs, k, r)
+      /\ lowExits(b, base, l) /\ lowExits(b, base, r))
+proof
+  intro root image i g b base ps qs end k mid tip isM chosen linked
+  cases chosen as [prior parents rows rest lower middle higher]
+  cases linked as [l r active old new branch]
+  cases branch as [[front matches] outside] cases old as [isEnd ran good clean]
+  rewrite (evaluates_one_value lower ran) in middle
+  cases front[mid] isM as [s flag [found test] out back]
+  rewrite (evaluates_one_value middle found) in higher
+  have on := an_ancestor_search_returns_a_candidate higher
+  cases out (evaluates_one_value test on) as [live lt]
+  split { exact lt } { exists l r split { exact old } { split { exact new } { exact outside live } } }
+qed
+
+theorem expansion_at_the_third_row :
+  forall root ps p end mid tip n q. returns1(matrixProfiles, p, ps) -> selected3(root, end, mid, tip, ps) ->
+    copiesRun(root, n, 2, [end, mid, tip], ps, p, q) ->
+    returns2(expandPadded, column3(p, end, mid, tip), n, q)
+proof
+  intro root ps p end mid tip n q made chosen copies
+  cases chosen as [l s rows rest lower middle higher]
+  cases a_tree_is_a_pair_or_not[l] as [x xs leftShape]
+  { rewrite leftShape in lower rewrite leftShape in middle
+    cases a_tree_is_a_pair_or_not[s] as [y ys rightShape]
+    { rewrite rightShape in middle rewrite rightShape in higher evaluate }
+    { evaluate } }
+  { cases a_tree_is_a_pair_or_not[s] as [y ys rightShape]
+    { rewrite rightShape in middle rewrite rightShape in higher evaluate }
+    { evaluate } }
+qed
+
+theorem the_difference_of_two_entries_is_a_number :
+  forall h end. tick(h) -> tick(end) -> exists d. returns2(matrixDifference, end, h, d) /\ tick(d)
+proof
+  intro h induction h as tag j ihTag ih
+  { intro end number value cases number as [m test] symex test depth 5 opaque isNumber
+    exists end split { evaluate } { exact value } }
+  { intro end number value
+    have same : tag = S { cases number as [m test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in number rewrite same cases tick_cases value as [k shape valid]
+    { rewrite h exists 0 split { evaluate } { exact first_tick } }
+    { cases ih[k] (previous_tick number) valid as [d diff size]
+      rewrite shape exists d split { evaluate } { exact size } } }
+qed
+
+theorem the_distance_to_the_tip :
+  forall h end. tick(h) -> tick(end) -> before(h, end) -> exists d. tick(d) /\ plus(d, h, end)
+proof
+  intro h induction h as tag j ihTag ih
+  { intro end number value lower cases number as [m test] symex test depth 5 opaque isNumber
+    exists end split { exact value } { exact adding_zero value } }
+  { intro end number value lower
+    have same : tag = S { cases number as [m test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in number rewrite same in lower rewrite same
+    cases tick_cases value as [k shape valid]
+    { rewrite h in lower exfalso exact none_before_zero lower }
+    { rewrite shape in lower
+      cases ih[k] (previous_tick number) valid (before_predecessors lower) as [d size diff]
+      rewrite shape exists d split { exact size } { exact adding_a_successor size diff } } }
+qed

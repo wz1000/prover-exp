@@ -1,0 +1,69 @@
+import repeat
+import ../fourpaths
+
+notation middlePair() := tree3(1, 1, tree3(0, 0, Nil))
+notation middleChild() := profile3([1, 1, 1] :: oldRootName(), [1, oldRootProfile()],
+  1, [oldRootProfile()], 1, [oldRootProfile()])
+notation exampleProfiles() := [profile3(originalBlock(), [2, middleChild(), oldRootProfile()], 0, Nil, 0, Nil),
+  middleChild(), oldRootProfile()]
+
+theorem the_example_has_a_selected_third_row_root :
+  blockData(middlePair(), Nil, Nil, 0, 0, 0, Nil, 1, 1, 1, 1, 1, originalBlock(), exampleProfiles())
+proof
+  split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact the_empty_three_row_site first_tick }
+      { split { evaluate } { split { evaluate } { split { evaluate } { split { evaluate }
+        { split { evaluate } { split { evaluate } { split { evaluate } { split { evaluate }
+          { split { evaluate }
+            { exists [oldRootProfile()] [oldRootProfile()] [[0], [0], [0]] Nil
+              split { evaluate } { split { evaluate } { evaluate } } } } } } } } } } } } } } }
+qed
+
+notation exampleBlock(n, p) := [S :: S :: n, 0, 0] :: [S :: n, S :: n, 1] :: [n, n, 0] :: p
+
+define exampleRun(n, q) := redraws(n, middlePair(), 0, 0, 0, 1, 1, originalBlock(), q)
+define fullHeight(q) := returns1(matrixHeight, q, 3) /\ returns2(trimMatrix, 3, q, q)
+
+theorem another_copy_separates_the_zero_labels :
+  forall n p. tick(n) -> exampleRun(n, p) -> fullHeight(p) ->
+    exampleRun(S :: n, exampleBlock(S :: n, p)) /\ fullHeight(exampleBlock(S :: n, p))
+proof
+  intro n p number prior old
+  have up := the_seed_increment_is_the_copy_number (next_tick number)
+  have shifted := shifting_the_next_depth (next_tick number) (next_tick first_tick) up
+  cases old as [height trim] split { evaluate } { split { evaluate } { evaluate } }
+qed
+
+theorem the_unequal_rise_cut_for_every_copy_count :
+  forall n. tick(n) -> exists p.
+    returns2(matrixWalk, fourRowSeed(), unequalRisePath(), unequalRise())
+    /\ exampleRun(n, p) /\ returns1(matrixStep, unequalRise() :: n, [p])
+    /\ returns1(matrixStep, unequalRise() :: (S :: n), [exampleBlock(S :: n, p)])
+proof
+  intro n number
+  cases a_reachable_copy_cannot_be_relabelled_pointwise as [seed walk rest]
+  have printed : forall j. tick(j) -> exists p. exampleRun(j, p) /\ fullHeight(p) {
+    intro j induction j as tag m ihTag ih
+    { intro valid cases valid as [fuel test] symex test depth 5 opaque isNumber
+      exists originalBlock() split { evaluate } { split { evaluate } { evaluate } } }
+    { intro valid
+      have same : tag = S { cases valid as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+      rewrite same in valid rewrite same
+      cases ih (previous_tick valid) as [p first old]
+      exists exampleBlock(S :: m, p) exact another_copy_separates_the_zero_labels (previous_tick valid) first old } }
+  have cut : forall j p. tick(j) -> exampleRun(j, p) -> fullHeight(p) ->
+    returns1(matrixStep, unequalRise() :: j, [p]) {
+    intro j p valid given complete
+    cases copying_any_number_of_whole_blocks valid the_example_has_a_selected_third_row_root
+      as [q run copies ready]
+    rewrite (evaluates_one_value run given) in copies
+    cases complete as [height trim]
+    cases the_example_has_a_selected_third_row_root as
+      [forest isB isZ source isEnd isM lower size sum gap label drawn built chosen]
+    have step := expansion_at_the_third_row built chosen copies evaluate }
+  cases printed[n] number as [p first old]
+  cases another_copy_separates_the_zero_labels number first old as [next full]
+  exists p split { exact walk } { split { exact first }
+    { split { exact cut[n, p] number first old }
+      { exact cut[S :: n, exampleBlock(S :: n, p)] (next_tick number) next full } } }
+qed
