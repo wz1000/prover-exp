@@ -1,0 +1,71 @@
+import graftroot
+import ../Ordinals/labels
+
+define everyStage(f) := decorated(f) ->
+  forall t h d. graftHistory(t, h) -> tick(d) -> atStage(t, h, d, f)
+
+theorem all_labelled_forests_are_accessible :
+  forall f. everyStage(f)
+proof
+  have all : forall f. everyStage(f) /\ (forall x y. f = x :: y -> everyStage(x) /\ everyStage(y)) {
+    intro f induction f as tag rest ihTag ih
+    { split
+      { intro valid cases decomposing_a_labelled_forest valid as [x y shape a b]
+        { rewrite h intro t r d history number exact the_empty_forest_is_in_every_stage history number }
+        { exfalso exact atom[Root, x :: y] shape }
+        { exfalso exact atom[Join, x :: y] shape } }
+      { intro x y shape exfalso exact atom[x, y] shape } }
+    { cases ihTag as [first leftChildren] cases ih as [last children]
+      split
+      { intro valid cases decomposing_a_labelled_forest valid as [x y shape a b]
+        { contradiction }
+        { cases shape as [label body] rewrite label rewrite body
+          cases children[x, y] body as [isX isY]
+          intro t r d history number
+          have ready := (isY b)[t, r, S :: x] history (next_tick a)
+          exact a_root_can_be_used_at_any_stage history a number (closing_a_forest_under_a_label history a ready) }
+        { cases shape as [label body] rewrite label rewrite body
+          cases children[x, y] body as [isX isY]
+          intro t r d history number
+          exact joining_two_accessible_forests history number
+            ((isX a)[t, r, d] history number) ((isY b)[t, r, d] history number) } }
+      { intro x y shape cases shape as [leftEq rightEq]
+        rewrite leftEq in first rewrite rightEq in last split { exact first } { exact last } } }
+  }
+  intro f cases all[f] as [result children] exact result
+qed
+
+define internalProgress(t, a) := forall f.
+  (forall c z. moves(f, Nil, c, z) -> belongs(t, a, z)) -> belongs(t, a, f)
+
+theorem induction_over_every_internal_graft :
+  forall t. classicalTable(t) -> tableLaws(t) ->
+    forall a. internalProgress(t, a) -> forall f. decorated(f) -> belongs(t, a, f)
+proof
+  intro t classical laws a progress f valid
+  cases all_the_graft_stages_in_one_class classical laws as [h built history]
+  have step : graftProgress(t, h, 0, a) {
+    intro g prior apply progress[g] intro c z moved
+    exact prior[Nil, c, z] (internal_moves_are_always_permitted[t, h, 0]) moved
+  }
+  exact (induction_over_grafts[t, h, 0, a] history first_tick step)[f]
+    ((all_labelled_forests_are_accessible valid)[t, h, 0] history first_tick)
+qed
+
+theorem recursion_on_labelled_forests :
+  comprehension() -> forall p.
+    (forall f. (forall c z. moves(f, Nil, c, z) -> exists v. returns1(p, z, v))
+      -> exists v. returns1(p, f, v)) -> forall f. decorated(f) -> exists v. returns1(p, f, v)
+proof
+  intro model p step f valid
+  cases model as [t classical laws] cases laws as [logic project]
+  have stable : internalProgress(t, domainOf(p)) {
+    intro g each
+    cases a_class_of_returning_inputs[t, 0, p, g, Nil] logic as [get put]
+    apply put apply step[g] intro c z moved
+    cases a_class_of_returning_inputs[t, 0, p, z, Nil] logic as [out back]
+    exact out (each[c, z] moved)
+  }
+  cases a_class_of_returning_inputs[t, 0, p, f, Nil] logic as [get put]
+  exact get (((induction_over_every_internal_graft classical laws)[domainOf(p)] stable)[f] valid)
+qed

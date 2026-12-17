@@ -1,0 +1,120 @@
+import graftinduction
+
+notation forestStage(h, d) := alongMap(Clo [d] code[f, d](d :: Nil :: f), h)
+notation topTest(d) := Clo [d] code[f, d](topBound d f)
+notation transfer(h, b, d) := entails(accepts(topTest(b)), forestStage(h, d))
+
+theorem reading_a_forest_stage :
+  forall t h d f. tableLaws(t) ->
+    (belongs(t, forestStage(h, d), f) -> atStage(t, h, d, f))
+    /\ (atStage(t, h, d, f) -> belongs(t, forestStage(h, d), f))
+proof
+  intro t h d f laws
+  apply pulling_along_a_run[t, Clo [d] code[f, d](d :: Nil :: f), h, f, d :: Nil :: f] laws
+  evaluate
+qed
+
+theorem reading_the_transfer_class :
+  forall t h b d f. tableLaws(t) ->
+    (belongs(t, transfer(h, b, d), f) -> boundedTops(b, f) -> atStage(t, h, d, f))
+    /\ ((boundedTops(b, f) -> atStage(t, h, d, f)) -> belongs(t, transfer(h, b, d), f))
+proof
+  intro t h b d f laws
+  cases implication_between_classes[t, accepts(topTest(b)), forestStage(h, d), f] laws as [use make]
+  cases the_class_a_program_accepts[t, topTest(b), f] laws as [get put]
+  cases reading_a_forest_stage[t, h, d, f] laws as [out back]
+  split
+  { intro hit ok apply out apply use hit apply put evaluate }
+  { intro step apply make intro test have ran := get test
+    apply back apply step cases ran as [m run] symex run depth 1 symex run1 depth 1 symex run2 depth 1 evaluate }
+qed
+
+theorem bounded_forests_transfer_to_any_stage :
+  forall t h b d f. graftHistory(t, h) -> tick(b) -> tick(d) -> atStage(t, h, b, f) ->
+    boundedTops(b, f) -> atStage(t, h, d, f)
+proof
+  intro t h b d f history isB isD here valid
+  cases history as [classical laws rows]
+  let a := transfer(h, b, d)
+  have step : graftProgress(t, h, b, a) {
+    intro x prior
+    cases reading_the_transfer_class[t, h, b, d, x] laws as [get put]
+    apply put intro ok apply entering_a_graft_stage[t, h, d, x] history isD
+    intro q c z grant moved cases grant as [allowed credit]
+    cases outer_bounds_limit_every_grant_and_survive_every_move[c, b, x, q, z]
+      isB ok moved as [safe preserved]
+    have earlier : granted(t, h, b, q) { split { exact safe } { exact credit } }
+    cases reading_the_transfer_class[t, h, b, d, z] laws as [out back]
+    exact out (prior[q, c, z] earlier moved) preserved
+  }
+  cases reading_the_transfer_class[t, h, b, d, f] laws as [get put]
+  exact get ((induction_over_grafts[t, h, b, a] history isB step)[f] here) valid
+qed
+
+theorem a_root_can_be_used_at_any_stage :
+  forall t h b d g. graftHistory(t, h) -> tick(b) -> tick(d) -> atStage(t, h, b, crown(b, g)) ->
+    atStage(t, h, d, crown(b, g))
+proof
+  intro t h b d g history isB isD hit
+  apply bounded_forests_transfer_to_any_stage history isB isD hit
+  have less := before_next isB evaluate
+qed
+
+notation overForest(k, x, h, d) :=
+  alongMap(Clo [k, x] code[y, k, x](k :: x :: y), forestStage(h, d))
+
+theorem reading_a_forest_extension :
+  forall t h d k x y. tableLaws(t) ->
+    (belongs(t, overForest(k, x, h, d), y) -> atStage(t, h, d, k :: x :: y))
+    /\ (atStage(t, h, d, k :: x :: y) -> belongs(t, overForest(k, x, h, d), y))
+proof
+  intro t h d k x y laws
+  let f := Clo [k, x] code[y, k, x](k :: x :: y)
+  have ran : returns1(f, y, k :: x :: y) { evaluate }
+  cases pulling_along_a_run[t, f, forestStage(h, d), y, k :: x :: y] laws ran as [out back]
+  cases reading_a_forest_stage[t, h, d, k :: x :: y] laws as [get put]
+  split { intro hit exact get (out hit) } { intro hit exact back (put hit) }
+qed
+
+theorem the_empty_forest_is_in_every_stage :
+  forall t h d. graftHistory(t, h) -> tick(d) -> atStage(t, h, d, Nil)
+proof
+  intro t h d history number apply entering_a_graft_stage history number
+  intro q c z grant moved exfalso exact an_empty_forest_has_no_move moved
+qed
+
+theorem joining_two_accessible_forests :
+  forall t h d x y. graftHistory(t, h) -> tick(d) ->
+    atStage(t, h, d, x) -> atStage(t, h, d, y) -> atStage(t, h, d, joined(x, y))
+proof
+  intro t h d x y history number first last cases history as [classical laws rows]
+  let a := overForest(Join, x, h, d)
+  have step : graftProgress(t, h, d, a) {
+    intro g prior
+    cases reading_a_forest_extension[t, h, d, Join, x, g] laws as [get put]
+    apply put apply entering_a_graft_stage history number
+    intro q c z grant moved
+    cases moving_in_a_sum moved as [p rest]
+    { rewrite rest exact first }
+    { cases rest as [w cmd inner out] rewrite out
+      cases reading_a_forest_extension[t, h, d, Join, x, w] laws as [take pack]
+      exact take (prior[q, p, w] grant inner) }
+  }
+  cases reading_a_forest_extension[t, h, d, Join, x, y] laws as [get put]
+  exact get ((induction_over_grafts[t, h, d, a] history number step)[y] last)
+qed
+
+theorem repeating_an_accessible_forest :
+  forall n t h d x z. graftHistory(t, h) -> tick(d) -> atStage(t, h, d, x) ->
+    returns2(parallel, n, x, z) -> atStage(t, h, d, z)
+proof
+  intro n induction n as tag k ihTag ih
+  { intro t h d x z history number here ran cases ran as [m run]
+    symex run depth 12 opaque parallel exact here }
+  { intro t h d x z history number here ran cases ran as [m run]
+    symex run depth 12 opaque parallel
+    { find Eval fuelP [x, k, parallel] bodyP wP as recur
+      have made : returns2(parallel, k, x, wP) { evaluate }
+      exact joining_two_accessible_forests history number (ih[t, h, d, x, wP] history number here made) here }
+    { exact here } }
+qed

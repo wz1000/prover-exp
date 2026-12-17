@@ -1,0 +1,25 @@
+import grafts
+
+def rec labelled = fun f ->
+  case f of
+    { Nil -> True
+    ; Root :: b :: g -> both (isNumber b) (labelled g)
+    ; Join :: x :: y -> both (labelled x) (labelled y) }
+
+define decorated(f) := returns1(labelled, f, True)
+
+theorem decomposing_a_labelled_forest :
+  forall f. decorated(f) ->
+    f = Nil \/ (exists b g. f = crown(b, g) /\ tick(b) /\ decorated(g))
+      \/ (exists x y. f = joined(x, y) /\ decorated(x) /\ decorated(y))
+proof
+  intro f ok cases ok as [m run]
+  symex run depth 16 opaque labelled isNumber
+  { left reflexivity }
+  { right left
+    find Eval fuelR Nil (App (Quote labelled) (Quote (Root :: bR :: gR))) True as first
+    exists bR gR split { reflexivity } { split { evaluate } { evaluate } } }
+  { right right
+    find Eval fuelS Nil (App (Quote labelled) (Quote (Join :: xS :: yS))) True as second
+    exists xS yS split { reflexivity } { split { evaluate } { evaluate } } }
+qed

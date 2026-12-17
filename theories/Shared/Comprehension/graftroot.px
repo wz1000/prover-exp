@@ -1,0 +1,82 @@
+import graftclosure
+
+theorem one_more_label_is_available :
+  forall t h b q. tick(b) -> granted(t, h, b, q) -> granted(t, h, S :: b, q)
+proof
+  intro t h b q isB grant cases grant as [ok credit]
+  have lt := ticks_chain (next_tick (next_tick isB)) isB (next_tick isB)
+    (before_next isB) (before_next (next_tick isB))
+  split { exact permissions_weaken isB (next_tick isB) lt ok } { exact credit }
+qed
+
+theorem the_previous_copy_funds_the_next :
+  forall t h b g. tick(b) -> atStage(t, h, b, crown(b, g)) -> granted(t, h, S :: b, b :: g)
+proof
+  intro t h b g isB here
+  split { have less := before_next isB evaluate }
+  { intro a w same cases same as [label children]
+    rewrite label in here rewrite children in here exact here }
+qed
+
+define rootPrior(t, h, b, g) := forall q c z.
+  granted(t, h, S :: b, q) -> moves(g, q, c, z) -> atStage(t, h, b, crown(b, z))
+
+define rootResult(t, h, b, g, c) := forall q z.
+  granted(t, h, b, q) -> moves(crown(b, g), q, c, z) -> atStage(t, h, b, z)
+
+theorem discharging_a_nested_copy :
+  forall t h b g c. graftHistory(t, h) -> tick(b) -> rootPrior(t, h, b, g) ->
+    (forall k r. c = k :: r -> rootResult(t, h, b, g, k)) -> rootResult(t, h, b, g, c)
+proof
+  intro t h b g c history number prior earlier q z grant moved
+  cases moving_at_a_root moved as [ok step]
+  cases step as [p rest]
+  { rewrite rest exact the_empty_forest_is_in_every_stage history number }
+  { cases rest as [w pair out] rewrite out cases grant as [allowed credit]
+    rewrite pair in allowed
+    cases a_grant_names_a_lower_label allowed as [i j same nat lt]
+    { contradiction }
+    { cases same as [equal children] rewrite equal in pair rewrite equal
+      exact a_root_can_be_used_at_any_stage history nat number (credit[i, w] pair) } }
+  { cases rest as [w inner out] rewrite out
+    exact prior[q, p, w] (one_more_label_is_available number grant) inner }
+  { cases rest as [n w no inner copies]
+    have ready := prior[Nil, p, w] (internal_moves_are_always_permitted[t, h, S :: b]) inner
+    exact repeating_an_accessible_forest history number ready copies }
+  { cases rest as [j u w [r cmd] no inner next out] rewrite out
+    have ready := (earlier[p, r] cmd)[Nil, crown(b, u)]
+      (internal_moves_are_always_permitted[t, h, b]) inner
+    exact prior[b :: u, j, w] (the_previous_copy_funds_the_next number ready) next }
+qed
+
+theorem any_finite_nesting_at_the_root :
+  forall t h b g. graftHistory(t, h) -> tick(b) -> rootPrior(t, h, b, g) ->
+    forall c. rootResult(t, h, b, g, c)
+proof
+  intro t h b g history number prior c induction c as k rest ih other
+  { apply discharging_a_nested_copy history number prior
+    intro j r shape exfalso exact atom[j, r] shape }
+  { apply discharging_a_nested_copy history number prior
+    intro j r shape cases shape as [equal tag] rewrite equal in ih exact ih }
+qed
+
+theorem closing_a_forest_under_a_label :
+  forall t h b g. graftHistory(t, h) -> tick(b) ->
+    atStage(t, h, S :: b, g) -> atStage(t, h, b, crown(b, g))
+proof
+  intro t h b g history number here cases history as [classical laws rows]
+  let a := overForest(Root, b, h, b)
+  have step : graftProgress(t, h, S :: b, a) {
+    intro x each
+    have prior : rootPrior(t, h, b, x) {
+      intro q c z credit moved
+      cases reading_a_forest_extension[t, h, b, Root, b, z] laws as [get put]
+      exact get (each[q, c, z] credit moved)
+    }
+    cases reading_a_forest_extension[t, h, b, Root, b, x] laws as [get put]
+    apply put apply entering_a_graft_stage history number
+    intro q c z exact (any_finite_nesting_at_the_root history number prior)[c, q, z]
+  }
+  cases reading_a_forest_extension[t, h, b, Root, b, g] laws as [get put]
+  exact get ((induction_over_grafts[t, h, S :: b, a] history (next_tick number) step)[g] here)
+qed
