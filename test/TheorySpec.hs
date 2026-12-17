@@ -83,6 +83,21 @@ replay loaded = forM_ loaded.proved $ \(name, thm) ->
     (Right (Sequent thm.hyps thm.concl))
     (either (Left . show) Right (check thm.proof))
 
+-- Share imported derivations once across a family of closed theorems.
+replayTogether :: [Loaded] -> Assertion
+replayTogether files = do
+  let thms = concatMap (map snd . (.proved)) files
+      goal = foldr (And . (.concl)) (Equal Nil Nil) thms
+      proof = foldr (\th rest -> Proof (AndI th.proof rest)) (Proof (Refl Nil)) thms
+  case check proof of
+    Left err -> assertFailure (show err)
+    Right result -> result @?= Sequent mempty goal
+
+antecedent :: Loaded -> Text -> IO Fm0
+antecedent file name = case lookup name file.proved of
+  Just th | Imp p _ <- th.concl -> pure p
+  _ -> assertFailure "missing comprehension premise"
+
 -- | The file's theorems are proved, down to its last, on no hypotheses.
 rests :: (FilePath -> IO Loaded) -> FilePath -> Text -> TestTree
 rests = checks (const (pure ()))
@@ -417,9 +432,6 @@ tests =
             queries <- theories "theories/Shared/Comprehension/queries.px"
             replay queries
             classes <- theories "theories/Shared/Comprehension/classes.px"
-            let antecedent file name = case lookup name file.proved of
-                  Just th | Imp premise _ <- th.concl -> pure premise
-                  _ -> assertFailure "missing comprehension premise"
             expected <- antecedent classes "excluded_middle_for_halting"
             actual <- antecedent queries "one_program_handles_all_the_graphs_with_previous_row_queries"
             actual @?= expected
@@ -2031,6 +2043,15 @@ tests =
             "the_limit_strictly_extends_every_represented_matrix"
         , rests theories "theories/Base/BusyBeaver/matrixremaining.px"
             "soundness_at_the_limit_from_the_remaining_cases"
+        , rests theories "theories/Base/BusyBeaver/thirdmatrix.px"
+            "the_limit_needs_only_heights_four_and_above"
+        , testCase "third seed nodes replay with the comprehension premise" $ do
+            nodes <- theories "theories/Base/BusyBeaver/thirdmatrix.px"
+            classes <- theories "theories/Shared/Comprehension/classes.px"
+            expected <- antecedent classes "excluded_middle_for_halting"
+            actual <- antecedent nodes "soundness_on_every_path_from_the_third_seed"
+            actual @?= expected
+            replayTogether [nodes]
         , rests theories "theories/Base/BusyBeaver/nodeclaims.px"
             "every_expansion_gives_a_strict_extension"
         , testCase "the two-row seed certifies its first child" $ do

@@ -1,0 +1,112 @@
+import matrixremaining
+import ../../Shared/Comprehension/Grafts/walks
+
+notation runMatrixNode(u) :=
+  Clo [system(matrixStep, u)] code[arg, s](case arg of { x :: z -> makeNode (s :: z) x })
+define soundVisits(u, z) := visits(runMatrixNode(u), z)
+define nextVisits(u, z) := visitsChildren(runMatrixNode(u), z)
+
+theorem reading_a_visited_node :
+  forall u z. soundVisits(u, z) -> everywhere(node(matrixStep, u, z))
+proof
+  intro u z reached x
+  cases (a_visit_without_a_cut reached)[x] as [v m ran]
+  symex ran depth 10 opaque atNode
+  exists v evaluate
+qed
+
+theorem the_plans_use_only_visited_nodes :
+  forall plan u z. nextVisits(u, z) ->
+    exists hyp. builds(matrixStep, u, z, plan, hyp) /\ readyStage(hyp)
+proof
+  intro plan induction plan as i rest ihI ih
+  { intro u z children exists startStage() split { evaluate } { exact the_initial_stage_is_ready } }
+  { intro u z children cases isNumber_always_returns[i] as [flag tested]
+    by_cases flag = True as yes
+    { rewrite yes in tested cases children[i] tested as [w cut child]
+      { exists startStage() split { evaluate } { exact the_initial_stage_is_ready } }
+      { cases ih[u, w] (visits_are_hereditary child) as [hyp made ready]
+        exists withClaim(hyp, node(matrixStep, u, w))
+        split { exact taking_one_branch_adjoins_its_totality_claim tested cut made }
+        { exact adjoining_a_total_program_preserves_truth ready (reading_a_visited_node child) } } }
+    { cases ihI[u, z] children as [p first good]
+      cases ih[u, z] children as [q last ok]
+      exists (And p q) split { evaluate } { exact conjoining_two_ready_hypotheses good ok } } }
+qed
+
+theorem visiting_the_children_justifies_all_trials :
+  forall u z. nextVisits(u, z) -> soundNode(matrixStep, u, z)
+proof
+  intro u z children
+  have ready : allPlans(matrixStep, u, z) {
+    intro plan exact the_plans_use_only_visited_nodes[plan, u, z] children }
+  split { exact ready }
+  { apply ready_plans_and_returning_children_justify_all_trials[matrixStep, u, z] ready
+    intro i valid cases children[i] valid as [w cut child]
+    { left exists w exact h }
+    { right exists w split { exact cut } { exact reading_a_visited_node child } } }
+qed
+
+theorem matrix_node_visits_are_progressive :
+  forall u. visitStep(runMatrixNode(u))
+proof
+  intro u z children x
+  cases visiting_the_children_justifies_all_trials[u, z] children as [ready safe]
+  cases (a_node_with_total_trials_is_total safe)[x] as [w m run]
+  symex run depth 1 exists w evaluate
+qed
+
+define robustNode(u, z) :=
+  soundNode(matrixStep, u, z) /\ everywhere(node(matrixStep, u, z)) /\
+    (forall n w. tick(n) -> returns1(matrixStep, z :: n, [w]) -> strictlyExtends(matrixStep, u, z, w))
+
+theorem every_visited_node_strictly_extends_each_child :
+  forall u z. soundVisits(u, z) -> robustNode(u, z)
+proof
+  intro u z reached
+  have children := visits_are_hereditary reached
+  split { exact visiting_the_children_justifies_all_trials children }
+  { split { exact reading_a_visited_node reached }
+    { intro n w number given cases children[n] number as [v cut child]
+      { have none : returns1(matrixStep, z :: n, Nil) { exists v exact h }
+        have impossible := evaluates_one_value given none contradiction }
+      { cases evaluates_one_value cut given as [same end] rewrite same in child
+        exact any_parent_strictly_extends_a_sound_child[matrixStep, u, z, n, w]
+          number given (visiting_the_children_justifies_all_trials (visits_are_hereditary child)) } } }
+qed
+
+theorem soundness_on_every_path_from_the_third_seed :
+  comprehension() -> forall u. robustNode(u, threeRowSeed())
+    /\ (forall path z. returns2(matrixWalk, threeRowSeed(), path, z) -> robustNode(u, z))
+    /\ (forall f k z. depicts(f, k, z) -> robustNode(u, z))
+proof
+  intro model u
+  cases (totality_along_every_path_from_the_third_seed model)[runMatrixNode(u)]
+    (matrix_node_visits_are_progressive[u]) as [top all]
+  split { exact every_visited_node_strictly_extends_each_child top }
+  { split
+    { intro path z walk
+      exact every_visited_node_strictly_extends_each_child (visits_follow_every_successful_matrix_walk top walk) }
+    { intro f k z state exact every_visited_node_strictly_extends_each_child (all[f, k, z] state) } }
+qed
+
+theorem all_positive_staircases_are_sound :
+  comprehension() -> forall u. soundStairs(u)
+proof
+  intro model u n z number made
+  cases each_staircase_is_a_labelled_chain (next_tick number) as [f v printed state extend]
+  cases (soundness_on_every_path_from_the_third_seed model)[u] as [top walks all]
+  cases all[f, 2, v] state as [sound total strict]
+  rewrite (evaluates_one_value made printed) exact sound
+qed
+
+theorem the_limit_needs_only_heights_four_and_above :
+  comprehension() -> forall u.
+    (forall n z. tick(n) -> returns1(matrixSeed, S :: S :: S :: S :: n, z) -> soundNode(matrixStep, u, z))
+    -> soundNode(matrixStep, u, MatrixLimit)
+      /\ (forall n z. tick(n) -> returns1(matrixSeed, S :: n, z)
+        -> strictlyExtends(matrixStep, u, MatrixLimit, z))
+proof
+  intro model u
+  exact soundness_at_the_limit_from_the_remaining_cases[u] ((all_positive_staircases_are_sound model)[u])
+qed
