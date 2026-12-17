@@ -5,6 +5,7 @@ module Everything where
 
 import Base.Accessibility.Independence
 import Base.Accessibility.Induction
+import Base.Comprehension.Soundness
 import Base.Consistency.Consistency
 import Base.Consistency.Examples
 import Base.Consistency.Signed
@@ -42,6 +43,7 @@ import Markov.Accessibility.Converse
 import Markov.Accessibility.Independence
 import Markov.Accessibility.Induction
 import Markov.Accessibility.Termination
+import Markov.Comprehension.Soundness
 import Markov.Kernel.Certificates
 import Markov.Kernel.Results
 import Markov.Kernel.Signed
@@ -58,6 +60,7 @@ import Shared.Agreement.Accessibility
 import Shared.Agreement.Agreement
 import Shared.Agreement.Comprehension
 import Shared.Agreement.SpareAgreement
+import Shared.Comprehension.Model
 import Shared.Comprehension.Names
 import Shared.Denotation.DenoteAgreement
 import Shared.Denotation.DenoteCantor
