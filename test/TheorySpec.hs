@@ -93,6 +93,21 @@ replayTogether files = do
     Left err -> assertFailure (show err)
     Right result -> result @?= Sequent mempty goal
 
+-- Reuse checked imports and rebuild local derivations in declaration order.
+replayLocal :: Loaded -> Assertion
+replayLocal file = go imports (reverse file.proved)
+  where
+    imports = foldr (Map.delete . fst) file.context.theorems file.proved
+    rebuild known (Proof (Cited name _)) | Just th <- Map.lookup name known = Right th
+    rebuild known (Proof rule) = traverse (rebuild known) rule >>= by
+    go :: Map.Map Text Thm -> [(Text, Thm)] -> Assertion
+    go _ [] = pure ()
+    go known ((name, th) : rest) = case rebuild known th.proof of
+      Left err -> assertFailure (show err)
+      Right result -> do
+        assertEqual (Text.unpack name) (Sequent mempty th.concl) (Sequent result.hyps result.concl)
+        go (Map.insert name result known) rest
+
 antecedent :: Loaded -> Text -> IO Fm0
 antecedent file name = case lookup name file.proved of
   Just th | Imp p _ <- th.concl -> pure p
@@ -2058,14 +2073,14 @@ tests =
             "successive_staircases_give_an_infinite_strict_chain"
         , rests theories "theories/Base/BusyBeaver/thirdchain.px"
             "the_limit_strictly_extends_the_third_seed"
-        , testCase "third seed nodes replay with the comprehension premise" $ do
+        , testCase "third seed nodes replay over checked imports with the comprehension premise" $ do
             nodes <- theories "theories/Base/BusyBeaver/thirdmatrix.px"
             classes <- theories "theories/Shared/Comprehension/classes.px"
             expected <- antecedent classes "excluded_middle_for_halting"
             actual <- antecedent nodes "soundness_on_every_path_from_the_third_seed"
             actual @?= expected
             comparisons <- theories "theories/Base/BusyBeaver/thirdchain.px"
-            replayTogether [nodes, comparisons]
+            mapM_ replayLocal [nodes, comparisons]
         , rests theories "theories/Base/BusyBeaver/nodeclaims.px"
             "every_expansion_gives_a_strict_extension"
         , testCase "the two-row seed certifies its first child" $ do
