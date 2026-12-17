@@ -1,0 +1,157 @@
+import familyranks
+
+def skipRank = fun f i -> f (S :: i)
+def restoreRank = fun f i -> case i of
+  { S :: j -> f j
+  ; _ -> f 0 0 }
+
+notation higherRanks(f) := Clo [f] code[i, f](skipRank f i)
+notation allRanks(f) := Clo [f] code[i, f](restoreRank f i)
+
+theorem skipping_one_rank :
+  forall f i a. returns1(f, S :: i, a) -> returns1(higherRanks(f), i, a)
+proof
+  intro f i a ran cases ran as [cost run] symex run depth 1 evaluate
+qed
+
+theorem dropping_rank_zero_preserves_the_other_components :
+  forall gen kit project r d f g h. buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
+    -> related(productRel(ranksOf(gen, r)), f, g, h)
+    -> related(productRel(ranksOf(liftRelation(gen), r)), higherRanks(f), higherRanks(g), higherRanks(h))
+proof
+  intro gen kit project r d f g h builder space args
+  have valid := each_space_supplies_its_relation (successive_jumps_give_indexed_spaces builder space)
+  have next := the_jump_builds_another_family_construction builder
+  apply related_components_give_related_families
+    (each_space_supplies_its_relation (successive_jumps_give_indexed_spaces next space))
+  intro i target isI made
+  cases (related_families_have_related_components valid args) (next_tick isI) (moving_to_the_next_rank made)
+    as [a b c one two three results]
+  exists a b c split { exact skipping_one_rank one }
+  { split { exact skipping_one_rank two } { split { exact skipping_one_rank three } { exact results } } }
+qed
+
+theorem restoring_a_positive_rank :
+  forall f i a. returns1(f, i, a) -> returns1(allRanks(f), S :: i, a)
+proof
+  intro f i a ran cases ran as [cost run] symex run depth 1 evaluate
+qed
+
+theorem recovering_the_bottom_rank :
+  forall f a b. returns1(f, 0, a) -> returns1(a, 0, b) -> returns1(allRanks(f), 0, b)
+proof
+  intro f a b made ran
+  cases made as [fuel call] symex call depth 1
+  cases ran as [cost run] symex run depth 1 evaluate
+qed
+
+theorem projecting_rank_zero_restores_the_product :
+  forall gen kit project r d f g h. buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
+    -> related(productRel(ranksOf(liftRelation(gen), r)), f, g, h)
+    -> related(productRel(ranksOf(gen, r)), allRanks(f), allRanks(g), allRanks(h))
+proof
+  intro gen kit project r d f g h builder space args
+  have next := the_jump_builds_another_family_construction builder
+  have spaces := successive_jumps_give_indexed_spaces next space
+  have read := related_families_have_related_components (each_space_supplies_its_relation spaces) args
+  apply related_components_give_related_families
+    (each_space_supplies_its_relation (successive_jumps_give_indexed_spaces builder space))
+  intro i
+  induction i as tag rest forTag ih
+  { intro target isI made
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    cases builder space as [base diag initial advance built ran good seed step maps]
+    rewrite (evaluates_one_value made (rank_zero_invokes_the_initial_builder built))
+    have first : returns1(ranksOf(liftRelation(gen), r), 0, productRel(chainOf(gen, r))) { evaluate }
+    cases read first_tick first as [a0 b0 c0 one two three inputs]
+    have chain := a_builder_produces_a_chain_with_an_iterator_at_each_link builder space
+    have valid := each_space_supplies_its_relation (a_chain_gives_indexed_spaces chain)
+    have bottom : returns1(chainOf(gen, r), 0, base) { cases built as [cost run] symex run depth 1 evaluate }
+    cases (related_families_have_related_components valid inputs) first_tick bottom
+      as [lo mid hi lower middle upper results]
+    exists lo mid hi split { exact recovering_the_bottom_rank one lower }
+    { split { exact recovering_the_bottom_rank two middle }
+      { split { exact recovering_the_bottom_rank three upper } { exact results } } }
+  }
+  { intro target isI made
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases spaces[rest] prior as [base diag built ran good]
+    rewrite (evaluates_one_value made (moving_to_the_next_rank built))
+    cases read prior built as [a0 b0 c0 one two three results]
+    exists a0 b0 c0 split { exact restoring_a_positive_rank one }
+    { split { exact restoring_a_positive_rank two } { split { exact restoring_a_positive_rank three } { exact results } } }
+  }
+qed
+
+notation wideEntries(base, d) := rankEntries(widenBuilder, base, d)
+
+theorem the_base_step_acts_at_all_higher_ranks :
+  forall gen kit project r d f g h. buildsFamilies(gen, kit, project) -> diagonalSpace(r, d)
+    -> related(productRel(ranksOf(gen, r)), f, g, h)
+    -> related(productRel(ranksOf(gen, r)), advanced(wideEntries(kit :: project, d), f),
+        advanced(wideEntries(kit :: project, d), g), advanced(wideEntries(kit :: project, d), h))
+proof
+  intro gen kit project r d f g h builder space args
+  have valid := each_space_supplies_its_relation (successive_jumps_give_indexed_spaces builder space)
+  apply related_components_give_related_families valid
+  intro i target isI generated
+  cases (either_extension_produces_a_step_at_every_rank[i] isI)
+    lifting_the_old_step_extends_the_same_spaces builder space as [s e p op made built good seed maps]
+  cases good as [formed diag]
+  rewrite (evaluates_one_value generated made)
+  cases (related_families_have_related_components valid args) isI made as [a b c one two three inputs]
+  cases (applying_related_programs formed maps) inputs as [lo mid hi first second third results]
+  exists lo mid hi split { exact running_one_component_step built one first }
+  { split { exact running_one_component_step built two second }
+    { split { exact running_one_component_step built three third } { exact results } } }
+qed
+
+def rec syncRanks = fun task n -> case task of { base :: d :: f ->
+  case n of
+    { S :: m ->
+        let rest = Clo [f] (App (App (Quote skipRank) (Var 1)) (Var 0)) in
+        let row = syncRanks (jumpBuilder base :: d :: rest) m in
+        Clo [row] (App (App (Quote restoreRank) (Var 1)) (Var 0))
+    ; _ -> let ks = Clo [widenBuilder :: base :: d] (App (App (Quote rankEntry) (Var 1)) (Var 0)) in
+        advanceAll ks f } }
+
+theorem one_more_rank_in_a_synchronised_row :
+  forall base next d f m row. returns1(jumpBuilder, base, next)
+    -> returns2(syncRanks, next :: d :: higherRanks(f), m, row)
+    -> returns2(syncRanks, base :: d :: f, S :: m, allRanks(row))
+proof
+  intro base next d f m row built ran evaluate
+qed
+
+theorem every_synchronised_row_preserves_the_product :
+  forall n. tick(n) -> forall gen kit project r d f g h. buildsFamilies(gen, kit, project)
+    -> diagonalSpace(r, d) -> related(productRel(ranksOf(gen, r)), f, g, h)
+    -> exists a b c. returns2(syncRanks, (kit :: project) :: d :: f, n, a)
+      /\ returns2(syncRanks, (kit :: project) :: d :: g, n, b)
+      /\ returns2(syncRanks, (kit :: project) :: d :: h, n, c)
+      /\ related(productRel(ranksOf(gen, r)), a, b, c)
+proof
+  intro n
+  induction n as tag rest forTag ih
+  { intro isN gen kit project r d f g h builder space args
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    let ks := wideEntries(kit :: project, d)
+    exists advanced(ks, f) advanced(ks, g) advanced(ks, h)
+    split { evaluate } { split { evaluate } { split { evaluate }
+      { exact the_base_step_acts_at_all_higher_ranks builder space args } } }
+  }
+  { intro isN gen kit project r d f g h builder space args
+    cases isN as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    have dropped := dropping_rank_zero_preserves_the_other_components builder space args
+    cases jumping_extends_a_builder builder as [next extract made ready]
+    cases (ih prior) ready space dropped as [lo mid hi one two three results]
+    exists allRanks(lo) allRanks(mid) allRanks(hi)
+    split { exact one_more_rank_in_a_synchronised_row made one }
+    { split { exact one_more_rank_in_a_synchronised_row made two }
+      { split { exact one_more_rank_in_a_synchronised_row made three }
+        { exact projecting_rank_zero_restores_the_product builder space results } }
+    }
+  }
+qed
