@@ -1,0 +1,204 @@
+import reflection
+import ../Types/relations
+
+def sameNumeral = fun x -> case x of { a :: b :: c -> Id Tree [isNumber a, a, a] [True, b, c] }
+
+def rec relationAt = fun out k -> case k of
+  { S :: j -> let r = relationAt out j in Clo [r :: r] (App (App (Quote arrowType) (Var 1)) (Var 0))
+  ; _ -> Clo [sameNumeral :: out] (App (App (Quote arrowType) (Var 1)) (Var 0)) }
+
+theorem testing_the_input :
+  forall a b c w. returns1(isNumber, a, w) -> applies(sameNumeral, a :: b :: c, Id Tree [w, a, a] [True, b, c])
+proof
+  intro a b c w test evaluate
+qed
+
+theorem equal_numerals_form_a_relation : relation(sameNumeral)
+proof
+  intro a b c
+  cases isNumber_always_returns[a] as [w test]
+  exists (Id Tree [w, a, a] [True, b, c])
+  split { evaluate } { exact a_test_is_a_proposition[[w, a, a], [True, b, c]] }
+qed
+
+theorem a_numeral_is_related_to_itself :
+  forall n. tick(n) -> related(sameNumeral, n, n, n)
+proof
+  intro n isN
+  exists (Id Tree [True, n, n] [True, n, n])
+  split { evaluate } { exact an_equation_stands[[True, n, n]] }
+qed
+
+theorem related_inputs_are_the_same_numeral :
+  forall a b c. related(sameNumeral, a, b, c) -> tick(a) /\ a = b /\ a = c
+proof
+  intro a b c args
+  cases args as [t made ok]
+  cases isNumber_always_returns[a] as [w test]
+  have actual := testing_the_input[a, b, c, w] test
+  rewrite (a_program_returns_one_value made actual) in ok
+  cases a_test_that_stands_passed ok as [yes ab ac]
+  rewrite yes in test
+  split { exact test } { split { exact ab } { exact ac } }
+qed
+
+def feedRow = fun task i -> case task of { rows :: x -> rows i x }
+
+def rec diagonalCall = fun task x -> case task of
+  { (S :: j) :: rows ->
+      let next = Clo [rows :: x] (App (App (Quote feedRow) (Var 1)) (Var 0)) in
+      Clo [diagonalCall, j :: next] (App (App (Var 1) (Var 2)) (Var 0))
+  ; k :: rows -> rows x x }
+
+notation along(rows, x) := Clo [rows :: x] code[i, task](feedRow task i)
+notation diagonalAt(k, rows) := Clo [diagonalCall, k :: rows] code[x, run, task](run task x)
+
+theorem supplying_one_argument_to_a_row :
+  forall rows i f x y. returns1(rows, i, f) -> returns1(f, x, y) -> returns1(along(rows, x), i, y)
+proof
+  intro rows i f x y made ran
+  cases made as [k one] symex one depth 1
+  cases ran as [j two] symex two depth 1 evaluate
+qed
+
+theorem calling_a_diagonal_at_order_zero :
+  forall rows n f y. returns1(rows, n, f) -> returns1(f, n, y) -> returns1(diagonalAt(0, rows), n, y)
+proof
+  intro rows n f y made ran
+  cases made as [k one] symex one depth 1
+  cases ran as [j two] symex two depth 1 evaluate
+qed
+
+theorem supplying_one_argument_to_a_diagonal :
+  forall j rows x. returns1(diagonalAt(S :: j, rows), x, diagonalAt(j, along(rows, x)))
+proof
+  intro j rows x evaluate
+qed
+
+define relatedRows(r, s, f, g) :=
+  forall i. tick(i) -> relatedResults(r, s, f, g, i, i, i)
+
+define closedUnderDiagonal(k, r) :=
+  forall s f g. relatedRows(r, s, f, g)
+    -> related(r, diagonalAt(k, s), diagonalAt(k, f), diagonalAt(k, g))
+
+theorem the_numeric_diagonal_preserves_any_output_relation :
+  forall out. relation(out) -> closedUnderDiagonal(0, arrowRel(sameNumeral, out))
+proof
+  intro out valid s f g rows
+  apply programs_preserving_related_inputs_are_related equal_numerals_form_a_relation valid
+  intro i j k inputs
+  cases related_inputs_are_the_same_numeral inputs as [isI ij ik]
+  rewrite <- ij rewrite <- ik
+  cases rows[i] isI as [a b c first second third relatedMaps]
+  cases (applying_related_programs valid relatedMaps) (a_numeral_is_related_to_itself isI)
+    as [lo mid hi one two three results]
+  exists lo mid hi split { exact calling_a_diagonal_at_order_zero first one }
+  { split { exact calling_a_diagonal_at_order_zero second two }
+    { split { exact calling_a_diagonal_at_order_zero third three } { exact results } }
+  }
+qed
+
+theorem closure_under_diagonals_passes_to_the_next_order :
+  forall k r. relation(r) -> closedUnderDiagonal(k, r) -> closedUnderDiagonal(S :: k, arrowRel(r, r))
+proof
+  intro k r valid closure s f g rows
+  apply programs_preserving_related_inputs_are_related valid valid
+  intro a b c args
+  exists diagonalAt(k, along(s, a)) diagonalAt(k, along(f, b)) diagonalAt(k, along(g, c))
+  split { exact supplying_one_argument_to_a_diagonal[k, s, a] }
+  { split { exact supplying_one_argument_to_a_diagonal[k, f, b] }
+    { split { exact supplying_one_argument_to_a_diagonal[k, g, c] }
+      { apply closure
+        intro i isI
+        cases rows[i] isI as [u v w first second third maps]
+        cases (applying_related_programs valid maps) args as [lo mid hi one two three results]
+        exists lo mid hi split { exact supplying_one_argument_to_a_row first one }
+        { split { exact supplying_one_argument_to_a_row second two }
+          { split { exact supplying_one_argument_to_a_row third three } { exact results } }
+        }
+      }
+    }
+  }
+qed
+
+theorem diagonals_work_at_every_finite_order :
+  forall k. tick(k) -> forall out. relation(out)
+    -> exists r. returns2(relationAt, out, k, r) /\ relation(r) /\ closedUnderDiagonal(k, r)
+proof
+  intro k
+  induction k as tag rest forTag ih
+  { intro isK out valid
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    exists arrowRel(sameNumeral, out) split { evaluate }
+    { split { exact the_arrow_of_two_relations_is_a_relation equal_numerals_form_a_relation valid }
+      { exact the_numeric_diagonal_preserves_any_output_relation valid } }
+  }
+  { intro isK out valid
+    cases isK as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) valid as [base made formed closure]
+    exists arrowRel(base, base) split { evaluate }
+    { split { exact the_arrow_of_two_relations_is_a_relation formed formed }
+      { exact closure_under_diagonals_passes_to_the_next_order formed closure } }
+  }
+qed
+
+def makeDiagonal = fun k op p ->
+  let rows = Clo [op, p] (App (App (App (Quote buildStages) (Var 1)) (Var 2)) (Var 0)) in
+  Clo [diagonalCall, k :: rows] (App (App (Var 1) (Var 2)) (Var 0))
+
+def makePromotion = fun k op -> Clo [k, op] (App (App (App (Quote makeDiagonal) (Var 1)) (Var 2)) (Var 0))
+
+def promoteAt = fun k -> Clo [k] (App (App (Quote makePromotion) (Var 1)) (Var 0))
+
+notation orbit(op, p) := Clo [op, p] code[i, op, p](buildStages op p i)
+notation promotedAt(k, op) := Clo [k, op] code[p, k, op](makeDiagonal k op p)
+notation promotion(k) := Clo [k] code[op, k](makePromotion k op)
+
+theorem iteration_preserves_related_arguments :
+  forall i. tick(i) -> forall r s f g a b c.
+    relation(r) -> related(arrowRel(r, r), s, f, g) -> related(r, a, b, c)
+    -> exists x y z. returns3(buildStages, s, a, i, x) /\ returns3(buildStages, f, b, i, y)
+      /\ returns3(buildStages, g, c, i, z) /\ related(r, x, y, z)
+proof
+  intro i
+  induction i as tag rest forTag ih
+  { intro isI r s f g a b c valid maps args
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    exists a b c split { evaluate } { split { evaluate } { split { evaluate } { exact args } } }
+  }
+  { intro isI r s f g a b c valid maps args
+    cases isI as [fuel test] symex test depth 5 opaque isNumber
+    have prior : tick(rest) { evaluate }
+    cases (ih prior) valid maps args as [prevS prevF prevG first second third results]
+    cases (applying_related_programs valid maps) results as [lo mid hi one two three next]
+    exists lo mid hi split { exact extending_a_progression_by_one_stage first one }
+    { split { exact extending_a_progression_by_one_stage second two }
+      { split { exact extending_a_progression_by_one_stage third three } { exact next } }
+    }
+  }
+qed
+
+theorem promotion_is_an_operation_two_orders_up :
+  forall k r. relation(r) -> closedUnderDiagonal(k, r)
+    -> related(arrowRel(arrowRel(r, r), arrowRel(r, r)), promotion(k), promotion(k), promotion(k))
+proof
+  intro k r valid closure
+  have higher := the_arrow_of_two_relations_is_a_relation valid valid
+  apply programs_preserving_related_inputs_are_related higher higher
+  intro s f g maps
+  exists promotedAt(k, s) promotedAt(k, f) promotedAt(k, g)
+  split { evaluate } { split { evaluate } { split { evaluate }
+    { apply programs_preserving_related_inputs_are_related valid valid
+      intro a b c args
+      exists diagonalAt(k, orbit(s, a)) diagonalAt(k, orbit(f, b)) diagonalAt(k, orbit(g, c))
+      split { evaluate } { split { evaluate } { split { evaluate }
+        { apply closure intro i isI
+          cases (iteration_preserves_related_arguments[i] isI) valid maps args as [u v w one two three results]
+          exists u v w split { evaluate } { split { evaluate } { split { evaluate } { exact results } } }
+        }
+      } }
+    }
+  } }
+qed
