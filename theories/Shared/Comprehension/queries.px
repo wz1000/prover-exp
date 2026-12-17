@@ -1,0 +1,145 @@
+import graphseries
+
+def previousQuery = fun arg -> case arg of { (z :: data) :: (S :: j) :: x -> j :: z }
+
+notation queryTest() := Pull :: previousQuery :: Head
+notation runsTest(f) := Pull :: f :: allObjects()
+notation combined(p, q) := negated(If :: p :: negated(q))
+notation graphQuery(u, v) :=
+  combined(If :: queryTest() :: runsTest(u), If :: negated(queryTest()) :: runsTest(v))
+
+define previousAnswer(t, h, i, y) :=
+  exists j z data. i = S :: j /\ y = z :: data /\ belongs(t, h, j :: z)
+
+theorem asking_the_previous_row :
+  forall t r s h i y x. arithmeticClasses(t, r) ->
+    (edgeAt(t, r, queryTest(), s, h, i, y, x) -> previousAnswer(t, h, i, y))
+    /\ (previousAnswer(t, h, i, y) -> edgeAt(t, r, queryTest(), s, h, i, y, x))
+proof
+  intro t r s h i y x logic
+  cases logic as [empty headTest skip pull arrow objects]
+  cases pull[previousQuery, Head, y :: i :: x, h :: s] as [out back]
+  split
+  { intro hit cases out hit as [cell ran held]
+    cases headTest[cell, h, s] as [get put]
+    have inside := get held
+    cases ran as [k run] symex run depth 20
+    find Eval k Nil (App (Quote previousQuery) (Quote ((z :: data) :: (S :: j) :: node))) cell as ran1
+    exists j z data split { reflexivity } { split { reflexivity } { exact inside } } }
+  { intro hit cases hit as [j z data row item inside]
+    apply back exists (j :: z)
+    split { rewrite row rewrite item evaluate }
+    { cases headTest[j :: z, h, s] as [get put] exact put inside } }
+qed
+
+theorem combining_two_classical_tests :
+  forall t r p q x s. classicalTable(t) -> arithmeticClasses(t, r) ->
+    (reads(t, r, combined(p, q), x, s) -> reads(t, r, p, x, s) /\ reads(t, r, q, x, s))
+    /\ (reads(t, r, p, x, s) -> reads(t, r, q, x, s) -> reads(t, r, combined(p, q), x, s))
+proof
+  intro t r p q x s classical logic
+  cases classical as [formed decide]
+  cases logic as [empty headTest skip pull arrow objects]
+  cases a_section_has_a_complement[t, r, If :: p :: negated(q), x, s] logic as [out back]
+  cases a_section_has_a_complement[t, r, q, x, s] logic as [get put]
+  cases arrow[p, negated(q), x, s] as [use make]
+  split
+  { intro hit split
+    { cases decide[section(r, p, s), x]
+      { exact h }
+      { exfalso apply out hit apply make intro yes contradiction } }
+    { cases decide[section(r, q, s), x]
+      { exact h }
+      { exfalso apply out hit apply make intro yes exact put h } } }
+  { intro leftHit rightHit apply back intro bad exact get (use bad leftHit) rightHit }
+qed
+
+define chooseEdge(t, h, i, y, x, u, v) :=
+  (previousAnswer(t, h, i, y) -> exists w. returns1(u, y :: i :: x, w))
+  /\ (not previousAnswer(t, h, i, y) -> exists w. returns1(v, y :: i :: x, w))
+
+theorem an_edge_uses_one_question_and_the_corresponding_program :
+  forall t r h i y x u v. classicalTable(t) -> arithmeticClasses(t, r) ->
+    (edgeAt(t, r, graphQuery(u, v), Nil, h, i, y, x) -> chooseEdge(t, h, i, y, x, u, v))
+    /\ (chooseEdge(t, h, i, y, x, u, v) -> edgeAt(t, r, graphQuery(u, v), Nil, h, i, y, x))
+proof
+  intro t r h i y x u v classical logic
+  let arg := y :: i :: x
+  cases logic as [empty headTest skip pull arrow objects]
+  cases combining_two_classical_tests[t, r, If :: queryTest() :: runsTest(u),
+    If :: negated(queryTest()) :: runsTest(v), arg, [h]] classical logic as [bothOut bothIn]
+  cases asking_the_previous_row[t, r, Nil, h, i, y, x] logic as [read write]
+  cases a_section_has_a_complement[t, r, queryTest(), arg, [h]] logic as [get put]
+  cases arrow[queryTest(), runsTest(u), arg, [h]] as [useU makeU]
+  cases arrow[negated(queryTest()), runsTest(v), arg, [h]] as [useV makeV]
+  cases a_class_of_returning_inputs[t, r, u, arg, [h]] logic as [takeU packU]
+  cases a_class_of_returning_inputs[t, r, v, arg, [h]] logic as [takeV packV]
+  split
+  { intro hit cases bothOut hit as [ifYes ifNo]
+    split { intro yes exact takeU (useU ifYes (write yes)) }
+    { intro no apply takeV apply useV ifNo apply put intro yes exact no (read yes) } }
+  { intro pair cases pair as [ifYes ifNo]
+    apply bothIn
+    { apply makeU intro yes exact packU (ifYes (read yes)) }
+    { apply makeV intro no apply packV apply ifNo intro yes exact get no (write yes) } }
+qed
+
+theorem the_question_depends_only_on_earlier_rows :
+  forall t i a b y. tick(i) -> sameBefore(t, a, b, i) ->
+    (previousAnswer(t, a, i, y) -> previousAnswer(t, b, i, y))
+    /\ (previousAnswer(t, b, i, y) -> previousAnswer(t, a, i, y))
+proof
+  intro t i a b y number same
+  split
+  { intro hit cases hit as [j z data row item inside]
+    rewrite row in number rewrite row in same
+    have isJ := previous_tick number
+    cases same[j, z] isJ (before_next isJ) as [forth away]
+    exists j z data split { exact row } { split { exact item } { exact forth inside } } }
+  { intro hit cases hit as [j z data row item inside]
+    rewrite row in number rewrite row in same
+    have isJ := previous_tick number
+    cases same[j, z] isJ (before_next isJ) as [forth away]
+    exists j z data split { exact row } { split { exact item } { exact away inside } } }
+qed
+
+theorem arbitrary_programs_are_safe_in_either_branch :
+  forall t r u v. classicalTable(t) -> arithmeticClasses(t, r) ->
+    edgesUseEarlierRows(t, r, graphQuery(u, v), Nil)
+proof
+  intro t r u v classical logic i a b number same y x
+  cases the_question_depends_only_on_earlier_rows[t, i, a, b, y] number same as [forth away]
+  cases an_edge_uses_one_question_and_the_corresponding_program[t, r, a, i, y, x, u, v]
+    classical logic as [getA putA]
+  cases an_edge_uses_one_question_and_the_corresponding_program[t, r, b, i, y, x, u, v]
+    classical logic as [getB putB]
+  split
+  { intro edge cases getA edge as [ifYes ifNo]
+    apply putB split { intro yes exact ifYes (away yes) }
+    { intro no apply ifNo intro hit exact no (forth hit) } }
+  { intro edge cases getB edge as [ifYes ifNo]
+    apply putA split { intro yes exact ifYes (forth yes) }
+    { intro no apply ifNo intro hit exact no (away hit) } }
+qed
+
+theorem one_program_handles_all_the_graphs_with_previous_row_queries :
+  comprehension() -> exists t. classicalTable(t) /\ arithmeticClasses(t, 0) /\
+    (forall u v. exists h. returns1(buildStages, 0 :: graphStep(graphQuery(u, v)) :: Nil, h)
+      /\ accessibleRows(t, 0, graphQuery(u, v), Nil, h)
+      /\ (forall i y x.
+          (edgeAt(t, 0, graphQuery(u, v), Nil, h, i, y, x) -> chooseEdge(t, h, i, y, x, u, v))
+          /\ (chooseEdge(t, h, i, y, x, u, v) -> edgeAt(t, 0, graphQuery(u, v), Nil, h, i, y, x))))
+proof
+  intro model
+  cases model as [t classical logic project]
+  exists t split { exact classical } { split { exact logic }
+    { intro u v
+      have safe := arbitrary_programs_are_safe_in_either_branch[t, 0, u, v] classical logic
+      cases two_class_quantifiers_iterate_accessibility[t, 0, 0, 0, graphQuery(u, v), Nil]
+        logic project logic project safe as [h ran result]
+      exists h split { exact ran } { split { exact result }
+        { intro i y x
+          exact an_edge_uses_one_question_and_the_corresponding_program[t, 0, h, i, y, x, u, v]
+            classical logic } }
+    } }
+qed

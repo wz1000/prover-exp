@@ -370,6 +370,18 @@ tests =
         , rests theories "theories/Shared/Comprehension/history.px" "one_class_contains_every_stage_of_the_recursion"
         , rests theories "theories/Shared/Comprehension/series.px" "the_same_program_builds_all_the_stages"
         , rests theories "theories/Shared/Comprehension/graphseries.px" "two_class_quantifiers_iterate_accessibility"
+        , rests theories "theories/Shared/Comprehension/queries.px"
+            "one_program_handles_all_the_graphs_with_previous_row_queries"
+        , testCase "the graph theorem uses exactly the Agda premise" $ do
+            queries <- theories "theories/Shared/Comprehension/queries.px"
+            replay queries
+            classes <- theories "theories/Shared/Comprehension/classes.px"
+            let antecedent file name = case lookup name file.proved of
+                  Just th | Imp premise _ <- th.concl -> pure premise
+                  _ -> assertFailure "missing comprehension premise"
+            expected <- antecedent classes "excluded_middle_for_halting"
+            actual <- antecedent queries "one_program_handles_all_the_graphs_with_previous_row_queries"
+            actual @?= expected
         , testCase "the graph series replays" $
             theories "theories/Shared/Comprehension/graphseries.px" >>= replay
         , testCase "the inductive series replays and constructs an actual class name" $ do
