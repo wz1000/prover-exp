@@ -1056,6 +1056,8 @@ tests =
             "the_three_iterations_produce_a_reusable_extension"
         , rests theories "theories/Shared/BusyBeaver/powerclock.px"
             "the_power_diagonal_compiles_and_beats_its_benchmark"
+        , rests theories "theories/Shared/BusyBeaver/powerlimit.px"
+            "compilation_continues_after_the_diagonal"
         , testCase "Veblen clock compilation at several ranks" $ do
             driver <- theories "theories/Shared/BusyBeaver/veblenclock.px"
             let call = Recheck.answer budget
@@ -1074,7 +1076,7 @@ tests =
         , testCase "Veblen builders count nested limit choices" $ do
             driver <- theories "theories/Shared/BusyBeaver/veblenclock.px"
             blocks <- theories "theories/Shared/BusyBeaver/blockclock.px"
-            powers <- theories "theories/Shared/BusyBeaver/powerclock.px"
+            powers <- theories "theories/Shared/BusyBeaver/powerlimit.px"
             let call = Recheck.answer budget
                 program name = driver.context.globals Map.! name
                 block = blocks.context.globals Map.! "blockBuilder"
@@ -1119,6 +1121,13 @@ tests =
                    (1, 1, [2,2], 30), (2, 1, [2,2], 32), (3, 1, [2,2], 33)] $ \(j,m,path,expected) ->
               withPower j m 1 0 $ \project family ->
                 assertEqual (show (j,m,path)) (Right (numeral expected)) (count path project family)
+            case call (power "sumRanks") (power "powerSeries") of
+              Right v -> do
+                withFamily (power "extensionBuilder") (v :. Zero) $ \project family -> do
+                  expect "sum of powers" 7 project family
+                  components [2] 16 family
+                withFamily (power "extensionBuilder") (v :. numeral 1) (expect "next jump" 15)
+              Left err -> assertFailure (show err)
         , testCase "Veblen searches after limits and jumps" $ do
             driver <- theories "theories/Shared/BusyBeaver/blockclock.px"
             let call = Recheck.answer budget
@@ -1135,18 +1144,23 @@ tests =
             call (program "blockClock") Zero @?= Right (numeral 14)
             call (program "blockSearch") Zero @?= Right (numeral 14)
         , testCase "Veblen searches after sums of varying blocks" $ do
-            driver <- theories "theories/Shared/BusyBeaver/powerclock.px"
+            driver <- theories "theories/Shared/BusyBeaver/powerlimit.px"
             let call = Recheck.answer budget
                 program name = driver.context.globals Map.! name
-                run j m k extra op = do
-                  ext <- call (program "powerRanks") (numeral j :. numeral m :. numeral k)
-                  entry <- call (program "runExtension") (ext :. numeral extra)
+                search name index op = do
+                  entry <- call (program name) index
                   seed <- call (program "recordScore") (program "firstScore")
                   f <- call entry (program op :. seed)
                   call f Zero
+                run j m k extra op = do
+                  ext <- call (program "powerRanks") (numeral j :. numeral m :. numeral k)
+                  search "runExtension" (ext :. numeral extra) op
             forM_ [(0,0,2,0), (0,1,1,1), (2,1,1,0)] $ \(j,m,k,extra) -> do
               run j m k extra "numericFork" @?= Right (numeral 14)
               run j m k extra "numericSearch" @?= Right (numeral 14)
+            forM_ [0,1,2] $ \extra -> do
+              search "afterPowers" (numeral extra) "numericFork" @?= Right (numeral 14)
+              search "afterPowers" (numeral extra) "numericSearch" @?= Right (numeral 14)
             call (program "powerBound") (numeral 1) @?= Right (numeral 3)
             call (program "powerClock") Zero @?= Right (numeral 14)
             call (program "powerSearch") Zero @?= Right (numeral 14)

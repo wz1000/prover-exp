@@ -1,0 +1,34 @@
+import powerclock
+
+def powerSeries = fun j -> powerRanks (j :: 1 :: 1)
+
+def afterPowers = fun extra task n -> runExtension (sumRanks powerSeries :: extra) task n
+
+theorem the_diagonal_blocks_form_a_series : rankSeries(powerSeries)
+proof
+  intro j isJ
+  cases the_three_iterations_produce_a_reusable_extension isJ (next_tick first_tick) (next_tick first_tick)
+    as [v made valid]
+  cases valid as [link push wide same jumps lifts]
+  rewrite same in made
+  exists link push wide split { evaluate } { split { exact jumps } { exact lifts } }
+qed
+
+theorem the_whole_diagonal_gives_a_reusable_block :
+  returns1(sumRanks, powerSeries, sumOfRanks(powerSeries)) /\ rankExtension(sumOfRanks(powerSeries))
+proof
+  exact a_countable_sum_of_rank_extensions_is_a_rank_extension the_diagonal_blocks_form_a_series
+qed
+
+theorem compilation_continues_after_the_diagonal :
+  forall extra n p q u. tick(extra) -> tick(n) -> related(numberMaps(), p, q, u)
+    -> exists x y. clockResult(afterPowers, extra, n, p, q, u, x, y)
+proof
+  intro extra n p q u count isN args
+  cases the_whole_diagonal_gives_a_reusable_block as [made valid]
+  cases every_rank_extension_compiles_searches_and_beats_its_benchmark valid count isN args
+    as [lo hi small fast slow isLo isHi lt]
+  exists lo hi split { evaluate } { split { evaluate } { split { evaluate }
+    { split { exact isLo } { split { exact isHi } { exact lt } } }
+  } }
+qed
