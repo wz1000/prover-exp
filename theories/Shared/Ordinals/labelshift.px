@@ -1,0 +1,118 @@
+import labelprint
+import ../Mathematics/arithmetic
+
+define plus(x, y, z) := returns2(add, x, y, z)
+define offset(i, gap, d, e) := returns3(addCopies, i, gap, d, e)
+
+theorem shifting_the_next_depth :
+  forall i gap d e. tick(i) -> tick(gap) -> offset(i, gap, d, e) ->
+    offset(i, gap, S :: d, S :: e)
+proof
+  intro i induction i as tag k ihTag ih
+  { intro gap d e number size
+    cases number as [fuel test] symex test depth 5 opaque isNumber
+    have base : offset(0, gap, d, d) { evaluate }
+    intro old rewrite (evaluates_one_value old base) evaluate }
+  { intro gap d e number size
+    have same : tag = S { cases number as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in number rewrite same
+    intro old cases old as [m run] symex run depth 14 opaque addCopies add
+    find Eval fuelA [prevA, gap, add] bodyA e as recur
+    have smaller : offset(k, gap, d, prevA) { evaluate }
+    have changed := ih[gap, d, prevA] (previous_tick number) size smaller
+    have added : plus(gap, prevA, e) { evaluate }
+    have more := adding_a_successor size added evaluate }
+qed
+
+theorem sums_of_depths_are_numbers :
+  forall a b. tick(a) -> tick(b) -> exists e. plus(a, b, e) /\ tick(e)
+proof
+  intro a induction a as tag j ihTag ih
+  { intro b size start cases size as [m test] symex test depth 5 opaque isNumber
+    exists b split { evaluate } { exact start } }
+  { intro b size start cases size as [m test] symex test depth 5 opaque isNumber
+    have num : tick(j) { evaluate }
+    cases ih[b] num start as [value ran ok]
+    exists (S :: value) split { evaluate } { exact next_tick ok } }
+qed
+
+theorem offsets_are_numbers :
+  forall i gap d. tick(i) -> tick(gap) -> tick(d) ->
+    exists e. offset(i, gap, d, e) /\ tick(e)
+proof
+  intro i induction i as tag k ihTag ih
+  { intro gap d number size start cases number as [m test] symex test depth 5 opaque isNumber
+    exists d split { evaluate } { exact start } }
+  { intro gap d number size start
+    have same : tag = S { cases number as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in number rewrite same
+    cases ih[gap, d] (previous_tick number) size start as [e old valid]
+    cases sums_of_depths_are_numbers size valid as [w made nat]
+    exists w split { evaluate } { exact nat } }
+qed
+
+theorem the_gap_is_the_matrix_difference :
+  forall d gap e. tick(d) -> tick(gap) -> plus(gap, d, e) ->
+    returns2(matrixDifference, e, d, gap)
+proof
+  intro d induction d as tag j ihTag ih
+  { intro gap e number size ran cases number as [m test] symex test depth 5 opaque isNumber
+    rewrite (evaluates_one_value ran (adding_zero size)) evaluate }
+  { intro gap e number size ran
+    have same : tag = S { cases number as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in number rewrite same in ran rewrite same
+    cases add_returns[gap, j] size as [prev added]
+    rewrite (evaluates_one_value ran (adding_a_successor size added))
+    have smaller := ih[gap, prev] (previous_tick number) size added evaluate }
+qed
+
+theorem one_more_offset :
+  forall i gap d e u. tick(i) -> tick(gap) -> tick(d) -> plus(gap, d, e) ->
+    offset(i, gap, e, u) -> offset(S :: i, gap, d, u)
+proof
+  intro i induction i as tag j ihTag ih
+  { intro gap d e u number size start next
+    cases number as [m test] symex test depth 5 opaque isNumber
+    have base : offset(0, gap, e, e) { evaluate }
+    intro ran rewrite (evaluates_one_value ran base) evaluate }
+  { intro gap d e u number size start next
+    have same : tag = S { cases number as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in number rewrite same
+    cases sums_of_depths_are_numbers size start as [a sum ok]
+    rewrite (evaluates_one_value sum next) in ok
+    cases offsets_are_numbers (previous_tick number) size ok as [v old isV]
+    have less := ih[gap, d, e, v] (previous_tick number) size start next old
+    cases add_returns[gap, v] size as [w added]
+    have made : offset(S :: j, gap, e, w) { evaluate }
+    intro ran rewrite (evaluates_one_value ran made) evaluate }
+qed
+
+def rec shiftedCopies = fun n arg ->
+  case arg of { f :: k :: gap :: d :: p -> case n of
+    { S :: j -> columnsOf f (k :: addCopies n gap d :: shiftedCopies j arg)
+    ; _ -> columnsOf f (k :: d :: p) } }
+
+define shifted(f, k, gap, n, d, p, z) :=
+  returns2(shiftedCopies, n, f :: k :: gap :: d :: p, z)
+
+theorem starting_the_shift_one_copy_later :
+  forall n f k gap d e p q. tick(n) -> decorated(f) -> tick(gap) -> tick(d) ->
+    plus(gap, d, e) -> prints(f, k, d, p, q) ->
+    exists z. shifted(f, k, gap, n, e, q, z) /\ shifted(f, k, gap, S :: n, d, p, z)
+proof
+  intro n induction n as tag j ihTag ih
+  { intro f k gap d e p q number valid size start next made
+    cases number as [m test] symex test depth 5 opaque isNumber
+    cases (printing_labelled_forests_is_total valid)[k, e, q] as [z post]
+    exists z split { evaluate } { evaluate } }
+  { intro f k gap d e p q number valid size start next made
+    have same : tag = S { cases number as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in number rewrite same
+    cases ih[f, k, gap, d, e, p, q] (previous_tick number) valid size start next made as [w old from]
+    cases sums_of_depths_are_numbers size start as [a sum ok]
+    rewrite (evaluates_one_value sum next) in ok
+    cases offsets_are_numbers number size ok as [v ran isV]
+    have also := one_more_offset number size start next ran
+    cases (printing_labelled_forests_is_total valid)[k, v, w] as [z post]
+    exists z split { evaluate } { evaluate } }
+qed

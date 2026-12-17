@@ -1,0 +1,127 @@
+import labelshift
+import ../Checking/termination
+
+define fillsAt(k, gap, base, block, whole) := forall d p q e z.
+  prints(base, k, d, p, q) -> plus(gap, d, e) -> prints(block, k, e, q, z) ->
+  prints(whole, k, d, p, z)
+
+define hole(f, k, a, gap, base) :=
+  tick(gap) /\ decorated(base) /\ (exists c. moves(f, Nil, c, base))
+  /\ (forall b h. tick(b) -> before(b, a) -> decorated(h) ->
+    exists j v. moves(f, b :: h, j, v) /\ decorated(v) /\ fillsAt(k, gap, base, crown(b, h), v))
+
+theorem a_leaf_is_a_hole :
+  forall a k. hole(crown(a, Nil), k, a, 0, Nil)
+proof
+  intro a k
+  split { exact first_tick } { split { evaluate } { split { exists Drop evaluate }
+    { intro b h number smaller valid exists Plug crown(b, h)
+      split { evaluate } { split { evaluate }
+        { intro d p q e z
+          have same : prints(Nil, k, d, p, p) { evaluate }
+          have zero : plus(0, d, d) { evaluate }
+          intro ran sum post rewrite (evaluates_one_value ran same) in post
+          rewrite (evaluates_one_value sum zero) in post exact post } } } } }
+qed
+
+theorem a_hole_in_the_final_summand :
+  forall x y k a gap base. decorated(x) -> hole(y, k, a, gap, base) ->
+    hole(joined(x, y), k, a, gap, joined(x, base))
+proof
+  intro x y k a gap base first old cases old as [size good [c erase] fill]
+  split { exact size } { split { evaluate } { split { exists (c :: Right) evaluate }
+    { intro b h number smaller valid
+      cases fill[b, h] number smaller valid as [j v ran ok place]
+      exists (j :: Right) joined(x, v)
+      split { evaluate } { split { evaluate }
+        { intro d p q e z made sum post
+          cases splitting_a_printed_sum first good made as [r pre middle]
+          exact printing_a_sum pre (place[d, r, q, e, z] middle sum post) } } } } }
+qed
+
+theorem skipping_a_label :
+  forall b a c. tick(b) -> tick(a) -> tick(c) -> before(b, a) -> not before(c, a) -> before(b, c)
+proof
+  intro b a c isB isA isC less skip
+  cases tick_comparison isC isB as [m ran]
+  { rewrite h in skip contradiction }
+  { have smaller : before(c, b) { exists m exact ran }
+    exfalso exact skip (ticks_chain isA isC isB smaller less) }
+  { exists m exact ran }
+qed
+
+theorem inside_a_full_root :
+  forall c f k d p q. not (k = 1) -> decorated(f) -> prints(crown(c, f), k, d, p, q) ->
+    prints(f, k, S :: d, [d, c] :: p, q)
+proof
+  intro c f k d p q wide valid
+  cases (printing_labelled_forests_is_total valid)[k, S :: d, [d, c] :: p] as [r pre]
+  have made : prints(crown(c, f), k, d, p, r) { evaluate }
+  intro given rewrite (evaluates_one_value given made) exact pre
+qed
+
+theorem a_hole_below_a_skipped_root :
+  forall c f k a gap base. not (k = 1) -> tick(c) -> tick(a) -> not before(c, a) ->
+    hole(f, k, a, gap, base) -> hole(crown(c, f), k, a, S :: gap, crown(c, base))
+proof
+  intro c f k a gap base wide isC isA skip old cases old as [size good [cmd erase] fill]
+  split { exact next_tick size } { split { evaluate } { split { exists (cmd :: Down) evaluate }
+    { intro b h number smaller valid
+      cases fill[b, h] number smaller valid as [j v ran ok place]
+      have less := skipping_a_label number isA isC smaller skip
+      exists (j :: Down) crown(c, v)
+      split { evaluate } { split { evaluate }
+        { intro d p q e z made
+          have inner := inside_a_full_root wide good made
+          cases add_returns[gap, d] size as [r prev]
+          have more : plus(S :: gap, d, S :: r) { evaluate }
+          intro sum post rewrite (evaluates_one_value sum more) in post
+          have act := place[S :: d, [d, c] :: p, q, S :: r, z] inner (adding_a_successor size prev) post
+          evaluate } } } } }
+qed
+
+theorem one_more_root_in_the_gap :
+  forall gap d e. tick(gap) -> plus(gap, S :: d, e) -> plus(S :: gap, d, e)
+proof
+  intro gap d e size
+  cases add_returns[gap, d] size as [r prev]
+  intro ran rewrite (evaluates_one_value ran (adding_a_successor size prev)) evaluate
+qed
+
+theorem nesting_produces_the_shifted_copies :
+  forall n b f k a gap base. tick(n) -> not (k = 1) -> tick(b) -> before(b, a) ->
+    hole(f, k, a, gap, base) ->
+    exists c g. moves(crown(b, f), Nil, c, crown(b, g)) /\ decorated(g)
+      /\ (forall d p. tick(d) -> exists z. prints(crown(b, g), k, d, p, z)
+            /\ shifted(crown(b, base), k, S :: gap, n, d, p, z))
+proof
+  intro n induction n as tag j ihTag ih
+  { intro b f k a gap base number wide isB smaller open
+    cases open as [size good [c erase] fill]
+    cases number as [m test] symex test depth 5 opaque isNumber
+    exists (c :: Down) base split { evaluate }
+    { split { exact good }
+      { intro d p start
+        have valid : decorated(crown(b, base)) { evaluate }
+        cases (printing_labelled_forests_is_total valid)[k, d, p] as [z made]
+        exists z split { exact made } { evaluate } } } }
+  { intro b f k a gap base number wide isB smaller open
+    have same : tag = S { cases number as [fuel test] symex test depth 5 opaque isNumber reflexivity }
+    rewrite same in number rewrite same
+    cases ih[b, f, k, a, gap, base] (previous_tick number) wide isB smaller open as [c g move ok prior]
+    cases open as [size good erase fill]
+    cases fill[b, g] isB smaller ok as [cmd u plug valid place]
+    exists (c :: Next :: cmd) u split { evaluate }
+    { split { exact valid }
+      { intro d p start
+        have root : decorated(crown(b, base)) { evaluate }
+        cases (printing_labelled_forests_is_total root)[k, d, p] as [q made]
+        have inner := inside_a_full_root wide good made
+        cases sums_of_depths_are_numbers size (next_tick start) as [e amount isE]
+        cases prior[e, q] isE as [z post old]
+        have act := place[S :: d, [d, b] :: p, q, e, z] inner amount post
+        cases starting_the_shift_one_copy_later (previous_tick number) root (next_tick size)
+          start (one_more_root_in_the_gap size amount) made as [v last rest]
+        rewrite (evaluates_one_value last old) in rest
+        exists z split { evaluate } { exact rest } } } }
+qed

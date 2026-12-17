@@ -1705,11 +1705,15 @@ tests =
         , rests theories "theories/Shared/Ordinals/labeltrim.px" "all_trimming_outcomes"
         , rests theories "theories/Shared/Ordinals/grantbounds.px"
             "outer_bounds_limit_every_grant_and_survive_every_move"
+        , rests theories "theories/Shared/Ordinals/labelshift.px"
+            "starting_the_shift_one_copy_later"
+        , rests theories "theories/Shared/Ordinals/labelhole.px"
+            "nesting_produces_the_shifted_copies"
         , rests theories "theories/Shared/Ordinals/graftcuts.px"
             "the_cut_which_grows_the_second_row_is_parallel"
         , testCase "labelled forest moves replay" $
             mapM_ (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px") >>= replay)
-              ["grafts", "labels", "grantbounds", "graftcuts", "labelprint", "labeltrim"]
+              ["grafts", "labels", "grantbounds", "graftcuts", "labelprint", "labeltrim", "labelshift", "labelhole"]
         , rests theories "theories/Shared/Ordinals/forestmatrix.px" "matching_a_specific_forest_child"
         , testCase "raw matrix descent replays" $
             mapM_ (\name -> theories ("theories/Shared/Ordinals/" ++ name ++ ".px") >>= replay)
