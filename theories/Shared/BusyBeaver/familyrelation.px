@@ -1,0 +1,121 @@
+import indexedrelations
+import reflectionfamily
+
+def oldOrders = fun out i -> relationAt out (S :: S :: i)
+notation ordersOf(out) := Clo [out] code[i, out](oldOrders out i)
+notation familyRel(out) := productRel(ordersOf(out))
+
+theorem obtaining_an_order :
+  forall out i r. returns2(relationAt, out, S :: S :: i, r) -> returns1(ordersOf(out), i, r)
+proof
+  intro out i r made evaluate
+qed
+
+theorem the_family_indices_have_relations :
+  forall out. relation(out) -> indexedRelations(ordersOf(out))
+proof
+  intro out valid i isI
+  cases (diagonals_work_at_every_finite_order[S :: S :: i] (next_tick (next_tick isI))) valid
+    as [base built formed diag]
+  exists base split { exact obtaining_an_order built } { exact formed }
+qed
+
+theorem a_promotion_family_satisfies_the_product :
+  forall out ops. relation(out) -> promotionFamily(out, ops) -> related(familyRel(out), ops, ops, ops)
+proof
+  intro out ops valid ready
+  apply related_components_give_related_families (the_family_indices_have_relations valid)
+  intro i r isI made
+  cases ready[i] isI as [op ran base built maps]
+  rewrite (evaluates_one_value made (obtaining_an_order built))
+  exists op op op split { exact ran } { split { exact ran } { split { exact ran } { exact maps } } }
+qed
+
+theorem the_product_recovers_a_promotion_family :
+  forall out ops. relation(out) -> related(familyRel(out), ops, ops, ops) -> promotionFamily(out, ops)
+proof
+  intro out ops valid maps i isI
+  cases (diagonals_work_at_every_finite_order[S :: S :: i] (next_tick (next_tick isI))) valid
+    as [base built formed diag]
+  have all := related_families_have_related_components (the_family_indices_have_relations valid) maps
+  cases all isI (obtaining_an_order built) as [op other third ran called last results]
+  rewrite (evaluates_one_value called ran) in results
+  rewrite (evaluates_one_value last ran) in results
+  exists op split { exact ran } { exists base split { exact built } { exact results } }
+qed
+
+def onEqual = fun r xs -> case xs of { a :: b :: c ->
+  if (b :: c) == (a :: a) then r xs else Id Tree A B }
+
+notation sameInputs(r) := Clo [r] code[xs, r](onEqual r xs)
+
+theorem requiring_equal_arguments_preserves_relations :
+  forall r. relation(r) -> relation(sameInputs(r))
+proof
+  intro r valid a b c
+  by_cases b :: c = a :: a as eq
+  { cases eq as [one two] rewrite one rewrite two
+    cases valid[a, a, a] as [p typed prop]
+    exists p split { cases typed as [k ran] symex ran depth 1 evaluate } { exact prop } }
+  { exists never() split { evaluate } { exact a_test_is_a_proposition[A, B] } }
+qed
+
+theorem a_related_triple_passes_the_equality_test :
+  forall r a. related(r, a, a, a) -> related(sameInputs(r), a, a, a)
+proof
+  intro r a input
+  cases input as [t typed ok]
+  exists t split { cases typed as [k ran] symex ran depth 1 evaluate } { exact ok }
+qed
+
+theorem the_equality_test_gives_the_same_argument :
+  forall r a b c. relation(r) -> related(sameInputs(r), a, b, c)
+    -> b = a /\ c = a /\ related(r, a, a, a)
+proof
+  intro r a b c valid
+  by_cases b :: c = a :: a as eq
+  { cases eq as [one two] rewrite one rewrite two
+    cases valid[a, a, a] as [p made formed canonical]
+    have actual : applies(sameInputs(r), a :: a :: a, p) { cases made as [k ran] symex ran depth 1 evaluate }
+    intro inputs cases inputs as [t typed standing]
+    rewrite (a_program_returns_one_value typed actual) in standing
+    split { reflexivity } { split { reflexivity } { exists p split { exact made } { exact standing } } }
+  }
+  { have actual : applies(sameInputs(r), a :: b :: c, never()) { evaluate }
+    intro inputs cases inputs as [t typed standing]
+    rewrite (a_program_returns_one_value typed actual) in standing
+    have bad := a_test_that_stands_passed standing contradiction
+  }
+qed
+
+notation familyTransformRel(out) := arrowRel(sameInputs(familyRel(out)), familyRel(out))
+
+theorem family_transformations_are_represented_at_level_zero :
+  forall out. relation(out) -> relation(familyTransformRel(out)) /\ (forall h.
+    (transformsFamilies(out, h) -> related(familyTransformRel(out), h, h, h))
+    /\ (related(familyTransformRel(out), h, h, h) -> transformsFamilies(out, h)))
+proof
+  intro out valid
+  have range := the_product_of_relations_is_a_relation (the_family_indices_have_relations valid)
+  have domain := requiring_equal_arguments_preserves_relations range
+  split { exact the_arrow_of_two_relations_is_a_relation domain range }
+  { intro h split
+    { intro step
+      apply programs_preserving_related_inputs_are_related domain range
+      intro a b c args
+      cases the_equality_test_gives_the_same_argument range args as [one two maps]
+      rewrite one rewrite two
+      cases step (the_product_recovers_a_promotion_family valid maps) as [next made ready]
+      exists next next next split { exact made } { split { exact made } { split { exact made }
+        { exact a_promotion_family_satisfies_the_product valid ready }
+      } }
+    }
+    { intro maps ops ready
+      have same := a_related_triple_passes_the_equality_test (a_promotion_family_satisfies_the_product valid ready)
+      cases (applying_related_programs range maps) same as [result other third first second last relatedOps]
+      rewrite (evaluates_one_value second first) in relatedOps
+      rewrite (evaluates_one_value last first) in relatedOps
+      exists result split { exact first } { exact the_product_recovers_a_promotion_family valid relatedOps }
+    }
+  }
+qed
