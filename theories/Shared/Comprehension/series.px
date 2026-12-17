@@ -1,0 +1,161 @@
+import history
+import least
+
+def rowQuery = fun input -> case input of { y :: i :: x -> i :: y }
+def rowElement = fun input -> case input of { i :: x -> x }
+
+notation withIndex(i) := Clo [i] (Pair (Var 1) (Var 0))
+notation atRow(i, p) := Pull :: withIndex(i) :: p
+notation rowClosed(p) := Objects :: If :: (Pull :: rowQuery :: p) :: onFirst(Head)
+notation rowLeast(p) := Classes :: If :: rowClosed(p) :: (Pull :: rowElement :: Head)
+
+theorem specifying_the_row :
+  forall t r p s i x. arithmeticClasses(t, r) ->
+    (reads(t, r, atRow(i, p), x, s) -> reads(t, r, p, i :: x, s))
+    /\ (reads(t, r, p, i :: x, s) -> reads(t, r, atRow(i, p), x, s))
+proof
+  intro t r p s i x logic
+  cases logic as [empty headTest skip pull arrow objects]
+  cases pull[withIndex(i), p, x, s] as [out back]
+  have made : returns1(withIndex(i), x, i :: x) { evaluate }
+  split
+  { intro held cases out held as [cell ran hit]
+    rewrite (evaluates_one_value ran made) in hit exact hit }
+  { intro hit apply back exists (i :: x) split { exact made } { exact hit } }
+qed
+
+theorem testing_for_a_closed_row :
+  forall t r p s a i x. arithmeticClasses(t, r) ->
+    (reads(t, r, rowClosed(p), i :: x, a :: s) -> closedClass(t, r, atRow(i, p), s, a))
+    /\ (closedClass(t, r, atRow(i, p), s, a) -> reads(t, r, rowClosed(p), i :: x, a :: s))
+proof
+  intro t r p s a i x logic
+  cases logic as [empty headTest skip pull arrow objects]
+  cases objects[If :: (Pull :: rowQuery :: p) :: onFirst(Head), i :: x, a :: s] as [out back]
+  split
+  { intro good y held
+    cases specifying_the_row[t, r, p, a :: s, i, y] logic as [take pack]
+    cases arrow[Pull :: rowQuery :: p, onFirst(Head), y :: i :: x, a :: s] as [use make]
+    cases a_test_on_the_first_object[t, r, Head, y, i :: x, a :: s] logic as [get put]
+    cases headTest[y, a, s] as [read write]
+    cases pull[rowQuery, p, y :: i :: x, a :: s] as [pick place]
+    apply read apply get apply use ((out good)[y])
+    apply place exists (i :: y) split { evaluate } { exact take held } }
+  { intro stable apply back intro y
+    cases specifying_the_row[t, r, p, a :: s, i, y] logic as [take pack]
+    cases arrow[Pull :: rowQuery :: p, onFirst(Head), y :: i :: x, a :: s] as [use make]
+    cases a_test_on_the_first_object[t, r, Head, y, i :: x, a :: s] logic as [get put]
+    cases headTest[y, a, s] as [read write]
+    cases pull[rowQuery, p, y :: i :: x, a :: s] as [pick place]
+    have made : returns1(rowQuery, y :: i :: x, i :: y) { evaluate }
+    apply make intro hit cases pick hit as [cell ran held]
+    rewrite (evaluates_one_value ran made) in held
+    exact put (write (stable[y] (pack held))) }
+qed
+
+theorem testing_the_intersection_for_a_row :
+  forall t e r p s i x. arithmeticClasses(t, r) -> projectsClasses(t, e, r) ->
+    (reads(t, e, rowLeast(p), i :: x, s) ->
+      forall a. closedClass(t, r, atRow(i, p), s, a) -> belongs(t, a, x))
+    /\ ((forall a. closedClass(t, r, atRow(i, p), s, a) -> belongs(t, a, x)) ->
+      reads(t, e, rowLeast(p), i :: x, s))
+proof
+  intro t e r p s i x logic project
+  cases logic as [empty headTest skip pull arrow objects]
+  cases project[If :: rowClosed(p) :: Pull :: rowElement :: Head, i :: x, s] as [out back]
+  have made : returns1(rowElement, i :: x, x) { evaluate }
+  split
+  { intro hit a stable
+    cases testing_for_a_closed_row[t, r, p, s, a, i, x] logic as [take pack]
+    cases arrow[rowClosed(p), Pull :: rowElement :: Head, i :: x, a :: s] as [use make]
+    cases pull[rowElement, Head, i :: x, a :: s] as [pick place]
+    cases pick (use ((out hit)[a]) (pack stable)) as [cell ran held]
+    rewrite (evaluates_one_value ran made) in held
+    cases headTest[x, a, s] as [read write]
+    exact read held }
+  { intro each apply back intro a
+    cases testing_for_a_closed_row[t, r, p, s, a, i, x] logic as [take pack]
+    cases arrow[rowClosed(p), Pull :: rowElement :: Head, i :: x, a :: s] as [use make]
+    cases pull[rowElement, Head, i :: x, a :: s] as [pick place]
+    cases headTest[x, a, s] as [read write]
+    apply make intro held apply place exists x
+    split { exact made } { exact write (each[a] (take held)) } }
+qed
+
+define closureUsesEarlierRows(t, r, p, s) :=
+  forall i h k. tick(i) -> sameBefore(t, h, k, i) -> forall a.
+    (closedClass(t, r, atRow(i, p), h :: s, a) -> closedClass(t, r, atRow(i, p), k :: s, a))
+    /\ (closedClass(t, r, atRow(i, p), k :: s, a) -> closedClass(t, r, atRow(i, p), h :: s, a))
+
+theorem the_intersections_depend_only_on_earlier_rows :
+  forall t e r p s. arithmeticClasses(t, r) -> projectsClasses(t, e, r) ->
+    closureUsesEarlierRows(t, r, p, s) -> usesOnlyEarlierRows(t, e, rowLeast(p), s)
+proof
+  intro t e r p s logic project causal i h k number same x
+  cases testing_the_intersection_for_a_row[t, e, r, p, h :: s, i, x] logic project as [outH backH]
+  cases testing_the_intersection_for_a_row[t, e, r, p, k :: s, i, x] logic project as [outK backK]
+  have bothWays := causal[i, h, k] number same
+  split
+  { intro hit apply backK intro a stable
+    cases bothWays[a] as [forth away] exact (outH hit)[a] (away stable) }
+  { intro hit apply backH intro a stable
+    cases bothWays[a] as [forth away] exact (outK hit)[a] (forth stable) }
+qed
+
+notation allStages(d, p, s) := historyName(d, rowLeast(p), s)
+
+define inductiveHistory(t, r, p, s, h) := forall i. tick(i) -> exists a.
+  (forall x. (belongs(t, h, i :: x) -> belongs(t, a, x)) /\ (belongs(t, a, x) -> belongs(t, h, i :: x)))
+  /\ closedClass(t, r, atRow(i, p), h :: s, a)
+  /\ subsetOf(t, a, image(r, atRow(i, p), h :: s, a))
+  /\ (forall b. closedClass(t, r, atRow(i, p), h :: s, b) -> subsetOf(t, a, b))
+
+define rowsIncrease(t, r, p, s) :=
+  forall i h. tick(i) -> increasingClass(t, r, atRow(i, p), h :: s)
+
+theorem two_class_quantifiers_give_an_omega_sequence_of_inductive_definitions :
+  forall t d e r p s. arithmeticClasses(t, e) -> projectsClasses(t, d, e) ->
+    arithmeticClasses(t, r) -> projectsClasses(t, e, r) ->
+    closureUsesEarlierRows(t, r, p, s) -> rowsIncrease(t, r, p, s) ->
+    inductiveHistory(t, r, p, s, allStages(d, p, s))
+proof
+  intro t d e r p s outer first inner second causal mono i number
+  let h := allStages(d, p, s)
+  let body := atRow(i, p)
+  have prior := the_intersections_depend_only_on_earlier_rows[t, e, r, p, s] inner second causal
+  have row := (one_class_contains_every_stage_of_the_recursion[t, d, e, rowLeast(p), s]
+    outer first prior)[i] number
+  cases one_class_quantifier_supplies_a_least_fixed_point[t, e, r, body, h :: s]
+    inner second (mono[i, h] number) as [fold unfold]
+  exists leastName(e, body, h :: s)
+  split
+  { intro x
+    cases row[x] as [get put]
+    cases testing_the_intersection_for_a_row[t, e, r, p, h :: s, i, x] inner second as [read write]
+    cases membership_in_the_intersection_of_closed_classes[t, e, r, body, h :: s, x]
+      inner second as [out back]
+    split { intro hit exact back (read (get hit)) } { intro hit exact put (write (out hit)) } }
+  { split { exact fold } { split { exact unfold }
+    { exact one_class_quantifier_supplies_induction[t, e, r, body, h :: s] inner second } } }
+qed
+
+def buildStages = fun input -> case input of { d :: p :: s ->
+  let test = Objects :: If :: (Pull :: rowQuery :: p) :: (Pull :: firstObject :: Head) in
+  let row = Classes :: If :: test :: (Pull :: rowElement :: Head) in
+  let prior = Pull :: earlierIndex :: (If :: Empty :: Empty) in
+  let prefix = fun a b ->
+    Objects :: If :: prior :: Objects :: Pull :: earlierCell :: If :: a :: b in
+  Class :: d :: (Classes :: If :: (prefix Head row) :: If :: (prefix row Head) :: row) :: s }
+
+theorem the_same_program_builds_all_the_stages :
+  forall t d e r p s. arithmeticClasses(t, e) -> projectsClasses(t, d, e) ->
+    arithmeticClasses(t, r) -> projectsClasses(t, e, r) ->
+    closureUsesEarlierRows(t, r, p, s) -> rowsIncrease(t, r, p, s) ->
+    exists h. returns1(buildStages, d :: p :: s, h) /\ inductiveHistory(t, r, p, s, h)
+proof
+  intro t d e r p s outer first inner second causal mono
+  exists allStages(d, p, s)
+  split { evaluate }
+  { exact two_class_quantifiers_give_an_omega_sequence_of_inductive_definitions[t, d, e, r, p, s]
+      outer first inner second causal mono }
+qed

@@ -368,6 +368,19 @@ tests =
         , rests theories "theories/Shared/Comprehension/graphs.px" "class_induction_justifies_recursive_calls"
         , rests theories "theories/Shared/Comprehension/signed.px" "a_signed_inductive_definition_cannot_explain_the_table"
         , rests theories "theories/Shared/Comprehension/history.px" "one_class_contains_every_stage_of_the_recursion"
+        , rests theories "theories/Shared/Comprehension/series.px" "the_same_program_builds_all_the_stages"
+        , testCase "the inductive series replays and constructs an actual class name" $ do
+            series <- theories "theories/Shared/Comprehension/series.px"
+            replay series
+            let program name = series.context.globals Map.! name
+                closed = "Objects" :. "If" :. ("Pull" :. program "rowQuery" :. "P")
+                         :. "Pull" :. program "firstObject" :. "Head"
+                row = "Classes" :. "If" :. closed :. "Pull" :. program "rowElement" :. "Head"
+                prior = "Pull" :. program "earlierIndex" :. "If" :. "Empty" :. "Empty"
+                prefix a b = "Objects" :. "If" :. prior :. "Objects" :. "Pull" :. program "earlierCell" :. "If" :. a :. b
+                history = "Classes" :. "If" :. prefix "Head" row :. "If" :. prefix row "Head" :. row
+            Recheck.answer budget (program "buildStages") ("D" :. "P" :. "S") @?=
+              Right ("Class" :. "D" :. history :. "S")
         , testCase "the recursion on class histories replays" $
             theories "theories/Shared/Comprehension/history.px" >>= replay
         , testCase "the signed diagonal proofs replay" $
