@@ -11,8 +11,7 @@ open import Relation.Binary.PropositionalEquality using (cong₂) public
 
 record Col : Set where
   constructor ⟨_,_,_⟩
-  field depth middle : ℕ
-        top : Bit
+  field depth middle top : ℕ
 
 open Col public
 Mat = List Col
@@ -24,10 +23,22 @@ private
     p q w : Mat
     i j : Bit
 
+num : Bit → ℕ
+num O = 0
+num I = 1
+
+bit : ℕ → Bit
+bit 0 = O
+bit (suc _) = I
+
+bit-num : ∀ i → bit (num i) ≡ i
+bit-num O = refl
+bit-num I = refl
+
 draw : F → ℕ → Mat → Mat
 draw ε d p = p
 draw (x ⊕ y) d p = draw y d (draw x d p)
-draw (node c i x) d p = draw x (suc d) (⟨ d , c , i ⟩ ∷ p)
+draw (node c i x) d p = draw x (suc d) (⟨ d , c , num i ⟩ ∷ p)
 draw (stone _) d p = p
 
 lt : ℕ → ℕ → Bit
@@ -56,10 +67,10 @@ path row v (c ∷ p) = ifI (lt (row c) v) (c ∷ path row (row c) p) (path row v
 anc = path depth
 chain = path middle
 
-zeros : Mat → Maybe Col
-zeros [] = nothing
-zeros (c@(⟨ _ , _ , O ⟩) ∷ _) = just c
-zeros (⟨ _ , _ , I ⟩ ∷ p) = zeros p
+higher : ℕ → Mat → Maybe Col
+higher 0 _ = nothing
+higher (suc a) [] = nothing
+higher (suc a) (c ∷ p) = ifI (lt (top c) (suc a)) (just c) (higher (suc a) p)
 
 on : ℕ → ℕ → Mat → Bit
 on h b [] = I
@@ -110,16 +121,16 @@ cut : ℕ → Col → Mat → Mat
 cut n ⟨ d , c , i ⟩ p =
   let l = anc d p
       s = chain c l
-  in choose n d c p l s (ifI i (zeros s) nothing)
+  in choose n d c p l s (higher i s)
 
 outside-path : ∀ x d p → e ≤ d → anc e (draw x d p) ≡ anc e p
 outside-path ε _ _ _ = refl
 outside-path (x ⊕ y) d p le = trans (outside-path y d (draw x d p) le) (outside-path x d p le)
 outside-path (node c i x) d p le
-  rewrite outside-path x (suc d) (⟨ d , c , i ⟩ ∷ p) (m≤n⇒m≤1+n le) | skip≥ le = refl
+  rewrite outside-path x (suc d) (⟨ d , c , num i ⟩ ∷ p) (m≤n⇒m≤1+n le) | skip≥ le = refl
 outside-path (stone _) _ _ _ = refl
 
-descend : ∀ d c i p → anc (suc d) (⟨ d , c , i ⟩ ∷ p) ≡ ⟨ d , c , i ⟩ ∷ anc d p
+descend : ∀ d c i p → anc (suc d) (⟨ d , c , num i ⟩ ∷ p) ≡ ⟨ d , c , num i ⟩ ∷ anc d p
 descend d c i p rewrite less {c = d} ≤-refl = refl
 
 dye : ℕ → ℕ → F → F
@@ -188,14 +199,14 @@ copy-forest (x ⊕ y) d p q h b u v le
         | outside-path x d p ≤-refl
         | copy-forest x d p q h b u v le = refl
 copy-forest (node c i x) d p q h b u v le
-  rewrite copy-forest x (suc d) (⟨ d , c , i ⟩ ∷ p) q h b u v (m≤n⇒m≤1+n le)
+  rewrite copy-forest x (suc d) (⟨ d , c , num i ⟩ ∷ p) q h b u v (m≤n⇒m≤1+n le)
         | tint-node (on h b (anc d p)) b v c i x
         | descend d c i p | less le | +-suc u d = refl
 
 whole-block : ∀ x h b i p q u v →
   copy h b u v (draw (node b i x) h p) q ≡ draw (node (v + b) i (dye b v x)) (u + h) q
 whole-block x h b i p q u v
-  rewrite copy-forest x (suc h) (⟨ h , b , i ⟩ ∷ p) q h b u v ≤-refl
+  rewrite copy-forest x (suc h) (⟨ h , b , num i ⟩ ∷ p) q h b u v ≤-refl
         | descend h b i p | skip≥ {d = h} ≤-refl | +-suc u h = refl
 
 whole : ∀ x h b i p q d k n →

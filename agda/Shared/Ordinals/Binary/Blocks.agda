@@ -50,7 +50,7 @@ append-at end v x d p = refl
 append-at (beside {x = y} l) v x d p = append-at l v x d (draw (dye _ v y) d p)
 append-at {b = b} (through {c = c} {i = i} {B = B} le r l) v x d p
   rewrite raised le v i (fill B x) | raised le v i (fill B ε)
-        | append-at l v x (suc d) (⟨ d , v + c , i ⟩ ∷ p) | +-suc (levels B) d = refl
+        | append-at l v x (suc d) (⟨ d , v + c , num i ⟩ ∷ p) | +-suc (levels B) d = refl
 
 data Kind (b : ℕ) : Bit → ℕ → Bit → ℕ → Signal → Set where
   second : b < m → Kind b i m j 0 low
@@ -102,7 +102,7 @@ printed-tower {b} {i} {k = k} {B = B} a l h p q zero r =
 printed-tower {b} {i} {k = k} {B = B} a l h p q (suc n) r
   rewrite whole (fill B ε) h b i p q (δ B) k r
         | append-at l (offset r k) (node (k + b) i (dye b k (tower B b i k n)))
-            (suc (offset r (δ B) + h)) (⟨ offset r (δ B) + h , offset r k + b , i ⟩ ∷ q)
+            (suc (offset r (δ B) + h)) (⟨ offset r (δ B) + h , offset r k + b , num i ⟩ ∷ q)
         | raised-copy a r (tower B b i k n)
         | next-height B r h = printed-tower a l h p _ n (suc r)
 
